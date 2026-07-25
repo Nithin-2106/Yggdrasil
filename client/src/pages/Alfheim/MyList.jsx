@@ -20,7 +20,6 @@ const C = {
   textMuted:    '#7ABFB8',
   textDim:      '#2E5A56',
   borderPrimary:'rgba(94,234,212,0.2)',
-  borderAurora: 'rgba(192,132,252,0.18)',
 }
 
 const STATUS_TABS = ['All', 'Watching', 'Completed', 'Plan to Watch', 'On Hold', 'Dropped']
@@ -45,6 +44,7 @@ const SORT_OPTIONS = [
   { key: 'year',          label: 'Year' },
   { key: 'dateCompleted', label: 'Date Completed' },
   { key: 'rating',        label: 'My Score' },
+  { key: 'rewatchCount',  label: 'Times Watched' },
 ]
 
 const COLUMNS = [
@@ -54,6 +54,7 @@ const COLUMNS = [
   { key: 'year',          label: 'Year',      sortable: true,  width: '90px',  rune: 'ᚢ' },
   { key: 'dateCompleted', label: 'Completed', sortable: true,  width: '150px', rune: 'ᛞ' },
   { key: 'format',        label: 'Format',    sortable: true,  width: '110px', rune: 'ᚠ' },
+  { key: 'rewatchCount',  label: 'Rewatches', sortable: true,  width: '100px', rune: '⟳' },
   { key: 'rating',        label: 'My Score',  sortable: true,  width: '140px', rune: '★'  },
 ]
 
@@ -91,6 +92,19 @@ function ScoreDisplay({ rating }) {
   )
 }
 
+function WatchCountDisplay({ count }) {
+  const n = count || 0
+  return (
+    <span style={{
+      fontFamily: '"Cinzel", serif', fontSize: '14px', fontWeight: 700,
+      color: n > 0 ? C.primary : C.textDim,
+    }}>
+      {n > 0 && <span style={{ fontSize: '12px', marginRight: '3px', opacity: 0.7 }}>⟳</span>}
+      {n}
+    </span>
+  )
+}
+
 function SortIndicator({ direction }) {
   return (
     <span style={{ display: 'inline-flex', alignItems: 'center', marginLeft: '6px', fontSize: '13px', color: C.primary }}>
@@ -103,6 +117,7 @@ function SortIndicator({ direction }) {
 function HeaderCell({ col, sortKey, sortDir, onSort }) {
   const [hovered, setHovered] = useState(false)
   const isActive = sortKey === col.key
+  const isCentered = col.key === 'rating' || col.key === 'rewatchCount'
   return (
     <th
       onClick={() => col.sortable && onSort(col.key)}
@@ -111,7 +126,7 @@ function HeaderCell({ col, sortKey, sortDir, onSort }) {
       style={{
         width: col.width,
         padding: '16px 18px',
-        textAlign: col.key === 'rating' ? 'center' : 'left',
+        textAlign: isCentered ? 'center' : 'left',
         fontFamily: '"Cinzel", serif',
         fontSize: '11px', letterSpacing: '0.25em', fontWeight: 700, textTransform: 'uppercase',
         color: isActive ? C.primary : hovered && col.sortable ? C.text : C.textMuted,
@@ -235,6 +250,11 @@ function AnimeRow({ anime, index, onNavigate }) {
         </span>
       </td>
 
+      {/* Rewatches */}
+      <td style={{ ...tdBase, padding: '14px 18px', textAlign: 'center' }}>
+        <WatchCountDisplay count={anime.rewatchCount} />
+      </td>
+
       {/* Score */}
       <td style={{ ...tdBase, borderRight: 'none', padding: '14px 18px', textAlign: 'center' }}>
         <ScoreDisplay rating={anime.rating} />
@@ -262,11 +282,13 @@ function StatusTab({ label, count, active, onClick, isCompact }) {
         borderRight:  `1px solid ${active ? color + '55' : C.borderPrimary}`,
         borderBottom: `2px solid ${active ? color : 'transparent'}`,
         padding: isCompact ? '11px 18px' : '10px 20px',
-        minHeight: isCompact ? '40px' : 'auto',
+        minHeight: isCompact ? '44px' : 'auto',
         flexShrink: 0,
         cursor: 'pointer',
         transition: 'all 0.2s ease',
         display: 'flex', alignItems: 'center', gap: '8px', whiteSpace: 'nowrap',
+        WebkitTapHighlightColor: 'transparent',
+        touchAction: 'manipulation',
       }}
     >
       {label}
@@ -284,12 +306,14 @@ function MobileAnimeCard({ anime, onNavigate }) {
   const sc = STATUS_COLOR[anime.status] || C.textMuted
   const fc = FORMAT_COLOR[anime.format] || C.primary
   const canNavigate = !!anime.anilistId
+  const rewatches = anime.rewatchCount || 0
 
   const meta = [anime.format, anime.year].filter(Boolean).join(' · ')
 
   return (
     <div
       onClick={() => canNavigate && onNavigate('Info', anime.anilistId)}
+      role={canNavigate ? 'button' : undefined}
       style={{
         display: 'flex', gap: '12px',
         padding: '12px',
@@ -298,6 +322,8 @@ function MobileAnimeCard({ anime, onNavigate }) {
         borderLeft: `3px solid ${sc}`,
         boxShadow: '0 4px 16px rgba(0,0,0,0.4)',
         cursor: canNavigate ? 'pointer' : 'default',
+        WebkitTapHighlightColor: 'transparent',
+        touchAction: 'manipulation',
       }}
     >
       <div style={{
@@ -319,7 +345,10 @@ function MobileAnimeCard({ anime, onNavigate }) {
         }}>{anime.title}</span>
 
         {meta && (
-          <span style={{ fontSize: '11px', color: fc, fontFamily: '"Cinzel", serif', letterSpacing: '0.05em' }}>
+          <span style={{
+            fontSize: '11px', color: fc, fontFamily: '"Cinzel", serif', letterSpacing: '0.05em',
+            overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap',
+          }}>
             {meta}
           </span>
         )}
@@ -332,6 +361,13 @@ function MobileAnimeCard({ anime, onNavigate }) {
           ) : (
             <span style={{ fontSize: '11px', color: C.textDim }}>—</span>
           )}
+
+          {rewatches > 0 && (
+            <span style={{ fontSize: '11px', color: C.primary, fontFamily: '"Cinzel", serif', fontWeight: 700 }}>
+              ⟳ {rewatches}
+            </span>
+          )}
+
           {anime.dateCompleted && (
             <span style={{ fontSize: '10px', color: C.textDim, fontFamily: '"Cinzel", serif' }}>
               {formatDate(anime.dateCompleted)}
@@ -374,7 +410,8 @@ function SortPopup({ sortKey, sortDir, onSort, onClose }) {
           </span>
           <button
             onClick={onClose}
-            style={{ background: 'none', border: 'none', color: C.textDim, fontSize: '20px', cursor: 'pointer' }}
+            aria-label="Close"
+            style={{ background: 'none', border: 'none', color: C.textDim, fontSize: '22px', cursor: 'pointer', padding: '4px 8px', WebkitTapHighlightColor: 'transparent' }}
           >×</button>
         </div>
 
@@ -390,8 +427,9 @@ function SortPopup({ sortKey, sortDir, onSort, onClose }) {
                   color: active ? C.primary : C.textMuted,
                   background: active ? C.primarySoft : 'transparent',
                   border: `1px solid ${active ? C.primary + '66' : C.borderPrimary}`,
-                  padding: '9px 14px', cursor: 'pointer',
+                  padding: '10px 14px', minHeight: '40px', cursor: 'pointer',
                   display: 'flex', alignItems: 'center', gap: '6px',
+                  WebkitTapHighlightColor: 'transparent', touchAction: 'manipulation',
                 }}
               >
                 {opt.label}
@@ -467,6 +505,8 @@ export default function MyList({ onNavigate }) {
       let aVal, bVal
       if (sortKey === 'rating') {
         aVal = a.rating ?? -1; bVal = b.rating ?? -1
+      } else if (sortKey === 'rewatchCount') {
+        aVal = a.rewatchCount ?? 0; bVal = b.rewatchCount ?? 0
       } else if (sortKey === 'dateCompleted') {
         aVal = a.dateCompleted ? new Date(a.dateCompleted).getTime() : 0
         bVal = b.dateCompleted ? new Date(b.dateCompleted).getTime() : 0
@@ -516,6 +556,11 @@ export default function MyList({ onNavigate }) {
                 onChange={(e) => setSearch(e.target.value)}
                 onFocus={() => setFocused(true)}
                 onBlur={() => setFocused(false)}
+                inputMode="search"
+                enterKeyHint="search"
+                autoComplete="off"
+                autoCorrect="off"
+                spellCheck="false"
                 style={{
                   paddingLeft: '34px', paddingRight: '28px',
                   height: '44px', width: '100%', boxSizing: 'border-box',
@@ -529,7 +574,13 @@ export default function MyList({ onNavigate }) {
               {searchQuery && (
                 <button
                   onClick={() => setSearch('')}
-                  style={{ position: 'absolute', right: '10px', background: 'none', border: 'none', color: C.textDim, cursor: 'pointer', fontSize: '15px', lineHeight: 1, padding: 0 }}
+                  aria-label="Clear search"
+                  style={{
+                    position: 'absolute', right: '4px',
+                    background: 'none', border: 'none',
+                    color: C.textDim, cursor: 'pointer', fontSize: '18px', lineHeight: 1,
+                    padding: '10px', WebkitTapHighlightColor: 'transparent',
+                  }}
                 >×</button>
               )}
             </div>
@@ -544,6 +595,7 @@ export default function MyList({ onNavigate }) {
                 border: `1px solid ${sortKey !== 'createdAt' ? C.primary + '66' : C.borderPrimary}`,
                 color: sortKey !== 'createdAt' ? C.primary : C.gold,
                 fontSize: '16px', cursor: 'pointer',
+                WebkitTapHighlightColor: 'transparent', touchAction: 'manipulation',
               }}
             >☰</button>
           </div>
@@ -584,6 +636,7 @@ export default function MyList({ onNavigate }) {
             {searchQuery && (
               <button
                 onClick={() => setSearch('')}
+                aria-label="Clear search"
                 style={{ position: 'absolute', right: '10px', background: 'none', border: 'none', color: C.textDim, cursor: 'pointer', fontSize: '15px', lineHeight: 1, padding: 0 }}
                 onMouseEnter={(e) => { e.currentTarget.style.color = C.text }}
                 onMouseLeave={(e) => { e.currentTarget.style.color = C.textDim }}

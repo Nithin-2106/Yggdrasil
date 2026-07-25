@@ -19,6 +19,10 @@ const API        = '/api/media/anime'
 const TOP10_LIST = '/api/animetop10/list'
 const TOP10_SLOT = '/api/animetop10'
 
+// Number of items pulled for the horizontal-scroll rails.
+const TRENDING_COUNT = 45
+const SEASONAL_COUNT = 45
+
 const C = {
   bg:           '#050C10',
   surface:      '#0A1A20',
@@ -306,7 +310,7 @@ function SkeletonCard({ isCompact }) {
 }
 
 // ── 1. STATS ROW ──────────────────────────────────────────────────────────────
-function StatCard({ label, value, color, rune }) {
+function StatCard({ label, value, color, rune, isCompact }) {
   const [hovered, setHovered] = useState(false)
   const isNumeric = typeof value === 'number' ||
     (typeof value === 'string' && !isNaN(parseFloat(value)) && value !== '—')
@@ -317,7 +321,7 @@ function StatCard({ label, value, color, rune }) {
       onMouseEnter={() => setHovered(true)}
       onMouseLeave={() => setHovered(false)}
       style={{
-        flex: '1 1 140px', padding: '28px 20px 22px',
+        padding: isCompact ? '18px 10px 14px' : '28px 20px 22px',
         background: hovered
           ? `linear-gradient(135deg, ${C.surfaceHover}, ${C.surface})`
           : `linear-gradient(135deg, ${C.surface}, ${C.bg})`,
@@ -327,58 +331,68 @@ function StatCard({ label, value, color, rune }) {
           : 'none',
         transition: 'border-color 0.35s ease, box-shadow 0.35s ease, background 0.35s ease',
         cursor: 'default', position: 'relative', overflow: 'hidden', textAlign: 'center',
+        minWidth: 0, boxSizing: 'border-box',
       }}
     >
-      <Corners color={hovered ? color : C.primary} size={10} opacity={hovered ? 0.8 : 0.3} />
+      <Corners color={hovered ? color : C.primary} size={isCompact ? 8 : 10} opacity={hovered ? 0.8 : 0.3} />
       <div style={{
         position: 'absolute', top: 0, left: '15%', right: '15%', height: '1px',
         background: `linear-gradient(to right, transparent, ${color}, transparent)`,
         opacity: hovered ? 1 : 0.25, transition: 'opacity 0.35s',
       }} />
       <div style={{
-        fontFamily: '"Cinzel", serif', fontSize: '14px', letterSpacing: '0.1em',
-        color: hovered ? color : C.textDim, marginBottom: '10px', transition: 'color 0.35s',
+        fontFamily: '"Cinzel", serif', fontSize: isCompact ? '11px' : '14px', letterSpacing: '0.1em',
+        color: hovered ? color : C.textDim, marginBottom: isCompact ? '6px' : '10px', transition: 'color 0.35s',
       }}>{rune}</div>
-      <div style={{ marginBottom: '10px', display: 'flex', justifyContent: 'center', alignItems: 'baseline' }}>
+      <div style={{
+        marginBottom: isCompact ? '6px' : '10px',
+        display: 'flex', justifyContent: 'center', alignItems: 'baseline',
+      }}>
         {isNumeric ? (
           <Counter
-            value={numericValue} fontSize={36} padding={4} gap={1}
+            value={numericValue} fontSize={isCompact ? 24 : 36} padding={4} gap={1}
             horizontalPadding={0} borderRadius={0} gradientHeight={0}
             textColor={hovered ? color : C.text} fontWeight={700}
             counterStyle={{ fontFamily: '"Cinzel", serif', transition: 'color 0.35s' }}
           />
         ) : (
           <span style={{
-            fontSize: '36px', fontWeight: 700, lineHeight: 1,
+            fontSize: isCompact ? '24px' : '36px', fontWeight: 700, lineHeight: 1,
             color: hovered ? color : C.text,
             fontFamily: '"Cinzel", serif', transition: 'color 0.35s',
           }}>{value}</span>
         )}
       </div>
       <div style={{
-        fontSize: '10px', letterSpacing: '0.25em',
+        fontSize: isCompact ? '8px' : '10px', letterSpacing: isCompact ? '0.15em' : '0.25em',
         color: hovered ? color : C.textMuted,
         textTransform: 'uppercase', fontFamily: '"Cinzel", serif', transition: 'color 0.35s',
+        whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis',
       }}>{label}</div>
     </div>
   )
 }
 
-function StatsRow({ anime }) {
+function StatsRow({ anime, isCompact }) {
   const rated = anime.filter(a => a.rating)
   const avgRating = rated.length
     ? (rated.reduce((s, a) => s + a.rating, 0) / rated.length).toFixed(1)
     : '—'
 
   return (
-    <div style={{ display: 'flex', gap: '12px', flexWrap: 'wrap', marginBottom: '52px' }}>
-      <StatCard label="Total"         value={anime.length}                                          color={C.primary} rune="ᚨ" />
-      <StatCard label="Watching"      value={anime.filter(a => a.status === 'Watching').length}      color={C.primary} rune="ᚹ" />
-      <StatCard label="Completed"     value={anime.filter(a => a.status === 'Completed').length}     color={C.green}   rune="ᚲ" />
-      <StatCard label="Plan to Watch" value={anime.filter(a => a.status === 'Plan to Watch').length} color={C.aurora}  rune="ᛈ" />
-      <StatCard label="On Hold"       value={anime.filter(a => a.status === 'On Hold').length}       color={C.crystal} rune="ᚺ" />
-      <StatCard label="Dropped"       value={anime.filter(a => a.status === 'Dropped').length}       color={C.red}     rune="ᛞ" />
-      <StatCard label="Avg Rating"    value={avgRating}                                              color={C.gold}    rune="★" />
+    <div style={{
+      display: 'grid',
+      gridTemplateColumns: isCompact ? 'repeat(2, 1fr)' : 'repeat(auto-fit, minmax(140px, 1fr))',
+      gap: isCompact ? '8px' : '12px',
+      marginBottom: isCompact ? '36px' : '52px',
+    }}>
+      <StatCard label="Total"         value={anime.length}                                          color={C.primary} rune="ᚨ" isCompact={isCompact} />
+      <StatCard label="Watching"      value={anime.filter(a => a.status === 'Watching').length}      color={C.primary} rune="ᚹ" isCompact={isCompact} />
+      <StatCard label="Completed"     value={anime.filter(a => a.status === 'Completed').length}     color={C.green}   rune="ᚲ" isCompact={isCompact} />
+      <StatCard label="Plan to Watch" value={anime.filter(a => a.status === 'Plan to Watch').length} color={C.aurora}  rune="ᛈ" isCompact={isCompact} />
+      <StatCard label="On Hold"       value={anime.filter(a => a.status === 'On Hold').length}       color={C.crystal} rune="ᚺ" isCompact={isCompact} />
+      <StatCard label="Dropped"       value={anime.filter(a => a.status === 'Dropped').length}       color={C.red}     rune="ᛞ" isCompact={isCompact} />
+      <StatCard label="Avg Rating"    value={avgRating}                                              color={C.gold}    rune="★" isCompact={isCompact} />
     </div>
   )
 }
@@ -390,7 +404,7 @@ function TrendingSection({ onNavigate, isCompact }) {
 
   useEffect(() => {
     let cancelled = false
-    fetchTrending(25)
+    fetchTrending(TRENDING_COUNT)
       .then(data => { if (!cancelled) setItems(data) })
       .catch(() => {})
       .finally(() => { if (!cancelled) setLoading(false) })
@@ -997,7 +1011,7 @@ function RecentlyReleasedSection({ onNavigate, isCompact }) {
 
   useEffect(() => {
     let cancelled = false
-    fetchSeasonal(25)
+    fetchSeasonal(SEASONAL_COUNT)
       .then(data => { if (!cancelled) setItems(data) })
       .catch(() => {})
       .finally(() => { if (!cancelled) setLoading(false) })
@@ -1241,7 +1255,7 @@ export default function Dashboard({ onNavigate, isCompact = false }) {
         .hide-scroll { -ms-overflow-style: none; scrollbar-width: none; }
       `}</style>
 
-      <StatsRow anime={anime} />
+      <StatsRow anime={anime} isCompact={isCompact} />
       <TrendingSection onNavigate={onNavigate} isCompact={isCompact} />
       {!loading && <CurrentlyWatchingSection anime={anime} onNavigate={onNavigate} isCompact={isCompact} />}
       <Top10Section onNavigate={onNavigate} isCompact={isCompact} />

@@ -823,9 +823,9 @@ function Top10Card({ entry, index, onEdit, onClear, onNavigate, isCompact }) {
 
   const posterW      = isCompact ? CARD_W.compact : CARD_W.full
   const posterH      = isCompact ? CARD_H.compact : CARD_H.full
-  const rankFontSize = isCompact ? '110px' : '220px'
-  const rankStroke   = isCompact ? '3.5px' : '5px'
-  const actionsGap   = isCompact ? '34px' : '38px'
+  const rankFontSize  = isCompact ? '110px' : '150px'
+  const rankStroke    = isCompact ? '3.5px' : '3px'
+  const actionsGap    = isCompact ? '34px' : '38px'
 
   // Long press (mobile) reveals Edit/Clear without needing hover.
   const startLongPress = () => {
