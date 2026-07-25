@@ -321,6 +321,7 @@ function StatCard({ label, value, color, rune, isCompact }) {
       onMouseEnter={() => setHovered(true)}
       onMouseLeave={() => setHovered(false)}
       style={{
+        flex: isCompact ? '1 1 100px' : '1 1 140px',
         padding: isCompact ? '18px 10px 14px' : '28px 20px 22px',
         background: hovered
           ? `linear-gradient(135deg, ${C.surfaceHover}, ${C.surface})`
@@ -381,9 +382,7 @@ function StatsRow({ anime, isCompact }) {
 
   return (
     <div style={{
-      display: 'grid',
-      gridTemplateColumns: isCompact ? 'repeat(2, 1fr)' : 'repeat(auto-fit, minmax(140px, 1fr))',
-      gap: isCompact ? '8px' : '12px',
+      display: 'flex', gap: isCompact ? '8px' : '12px', flexWrap: 'wrap',
       marginBottom: isCompact ? '36px' : '52px',
     }}>
       <StatCard label="Total"         value={anime.length}                                          color={C.primary} rune="ᚨ" isCompact={isCompact} />
