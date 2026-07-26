@@ -36,9 +36,16 @@ const REALMS = [
   { key: 'drama', type: 'drama', label: 'Midgard',     rune: 'ᛗ', color: '#38BDF8' },
 ]
 
+const STATUS_DEFS = [
+  { label: 'Watching',      match: ['watching', 'reading'],                        rune: 'ᛒ' },
+  { label: 'Completed',     match: ['completed'],                                  rune: 'ᚲ' },
+  { label: 'On Hold',       match: ['on hold', 'paused'],                          rune: 'ᚺ' },
+  { label: 'Dropped',       match: ['dropped'],                                    rune: 'ᛁ' },
+  { label: 'Plan to Watch', match: ['plan to watch', 'planning', 'plan to read'],   rune: 'ᛟ' },
+]
+
 const DAY_MS = 24 * 60 * 60 * 1000
 const MONTH_ABBR = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec']
-const MONTH_FULL = ['January','February','March','April','May','June','July','August','September','October','November','December']
 const WEEKDAY_LABELS = ['Sun','Mon','Tue','Wed','Thu','Fri','Sat']
 
 // ── Field resolvers (adjust if your Mongo schema uses different keys) ─────────
@@ -46,6 +53,24 @@ function rewatchFor(e) {
   if (e.__type === 'anime') return e.rewatchCount || 0
   if (e.__type === 'manga') return e.rereadCount || 0
   return 0
+}
+
+// Progress units used for Hours Tracked. Anime/manga are confirmed against your
+// schema; drama tries several likely field names — confirm the real one with Nithin.
+function progressUnitsFor(e) {
+  if (e.__type === 'manga') return e.chapters?.current || 0
+  if (e.__type === 'anime') return e.episodes?.current || 0
+  return (
+    e.episodes?.current ??
+    e.episodesWatched ??
+    e.currentEpisode ??
+    e.progress?.current ??
+    0
+  )
+}
+
+function normalizedStatus(s) {
+  return (s || '').toLowerCase().trim()
 }
 
 function resolveYear(e) {
@@ -57,48 +82,9 @@ function resolveYear(e) {
   )
 }
 
-function resolveFormatLabel(e) {
-  if (e.__type === 'anime') return e.format || null
-  if (e.__type === 'manga') {
-    const co = e.countryOfOrigin || e.country || e.originCountry
-    if (co === 'JP') return 'Manga'
-    if (co === 'KR') return 'Manhwa'
-    if (co === 'CN') return 'Manhua'
-    return e.format || null
-  }
-  if (e.__type === 'drama') {
-    const co = e.country || e.originCountry || e.countryOfOrigin || e.region
-    if (!co) return null
-    const key = String(co).toUpperCase()
-    if (key === 'KR' || key === 'KOREAN') return 'Korean'
-    if (key === 'CN' || key === 'CHINESE') return 'Chinese'
-    if (key === 'JP' || key === 'JAPANESE') return 'Japanese'
-    return co
-  }
-  return null
-}
-
-function computeStreaks(countsByDate) {
-  const dates = Object.keys(countsByDate).sort()
-  if (!dates.length) return { current: 0, longest: 0 }
-
-  let longest = 1, run = 1
-  for (let i = 1; i < dates.length; i++) {
-    const diff = Math.round((new Date(dates[i]) - new Date(dates[i - 1])) / DAY_MS)
-    if (diff === 1) { run++; longest = Math.max(longest, run) }
-    else run = 1
-  }
-
-  const cursor = new Date()
-  cursor.setHours(0, 0, 0, 0)
-  if (!countsByDate[cursor.toISOString().split('T')[0]]) cursor.setDate(cursor.getDate() - 1)
-  let current = 0
-  while (countsByDate[cursor.toISOString().split('T')[0]]) {
-    current++
-    cursor.setDate(cursor.getDate() - 1)
-  }
-
-  return { current, longest }
+function shadesOf(color, count) {
+  const alphas = ['ff', 'cc', '99', '77', '55', '44', '33']
+  return Array.from({ length: count }, (_, i) => color + (alphas[i % alphas.length]))
 }
 
 // ── Shared ornament ─────────────────────────────────────────────────────────
@@ -209,28 +195,7 @@ function StatCard({ label, value, color, rune, suffix }) {
   )
 }
 
-// ── Info card (static text value, for non-numeric stats) ───────────────────
-function InfoCard({ label, value, sub, subColor, color, rune }) {
-  return (
-    <div style={{
-      flex: '1 1 150px', padding: '26px 20px 20px',
-      background: `linear-gradient(135deg, ${C.surface}, ${C.bg})`,
-      border: `1px solid ${C.border}`,
-      position: 'relative', overflow: 'hidden', textAlign: 'center',
-    }}>
-      <Corners color={C.gold} size={9} opacity={0.3} />
-      <div style={{ fontFamily: '"Cinzel", serif', fontSize: '13px', color: C.textDim, marginBottom: '10px' }}>{rune}</div>
-      <div style={{ fontFamily: '"Cinzel", serif', fontSize: '18px', fontWeight: 700, color, marginBottom: '6px' }}>{value}</div>
-      {sub && <div style={{ fontSize: '11px', color: subColor || C.textDim, marginBottom: '8px' }}>{sub}</div>}
-      <div style={{
-        fontSize: '10px', letterSpacing: '0.22em', color: C.textMuted,
-        textTransform: 'uppercase', fontFamily: '"Cinzel", serif',
-      }}>{label}</div>
-    </div>
-  )
-}
-
-// ── Generic horizontal bar list (genre, status, rating, year, format, weekday) ─
+// ── Generic horizontal bar list (genre, realm split, year, weekday) ────────
 function BarList({ data, accent, emptyText = 'No data yet.', limit }) {
   const items = limit ? data.slice(0, limit) : data
   const max = items.length ? Math.max(...items.map(([, v]) => v), 1) : 1
@@ -261,6 +226,87 @@ function BarList({ data, accent, emptyText = 'No data yet.', limit }) {
           }}>{count}</div>
         </div>
       ))}
+    </div>
+  )
+}
+
+// ── Status breakdown pie chart ──────────────────────────────────────────────
+function PieChart({ data, accent, size = 160, emptyText = 'No status data yet.' }) {
+  const total = data.reduce((s, [, v]) => s + v, 0)
+  if (!total) {
+    return <div style={{ color: C.textDim, fontSize: '13px', fontFamily: '"Cinzel", serif', padding: '24px 0' }}>{emptyText}</div>
+  }
+
+  const colors = shadesOf(accent, data.length)
+  let cursor = 0
+  const stops = data.map(([, value], i) => {
+    const pct = (value / total) * 100
+    const segment = `${colors[i]} ${cursor}% ${cursor + pct}%`
+    cursor += pct
+    return segment
+  }).join(', ')
+
+  return (
+    <div style={{ display: 'flex', gap: '28px', alignItems: 'center', flexWrap: 'wrap' }}>
+      <div style={{
+        width: size, height: size, borderRadius: '50%', flexShrink: 0,
+        background: `conic-gradient(${stops})`,
+        border: `1px solid ${C.border}`,
+        boxShadow: `0 0 30px ${accent}22`,
+      }} />
+      <div style={{ display: 'flex', flexDirection: 'column', gap: '9px' }}>
+        {data.map(([label, value], i) => (
+          <div key={label} style={{ display: 'flex', alignItems: 'center', gap: '10px', fontSize: '12px', color: C.textMuted }}>
+            <span style={{ width: '10px', height: '10px', background: colors[i], flexShrink: 0, display: 'inline-block' }} />
+            {label}
+            <span style={{ color: accent, fontFamily: '"Cinzel", serif', fontWeight: 700, marginLeft: '4px' }}>{value}</span>
+          </div>
+        ))}
+      </div>
+    </div>
+  )
+}
+
+// ── Rating distribution — smooth area/line curve instead of bars/pie ───────
+function RatingCurve({ data, accent }) {
+  const total = data.reduce((s, [, v]) => s + v, 0)
+  if (!total) {
+    return <div style={{ color: C.textDim, fontSize: '13px', fontFamily: '"Cinzel", serif', padding: '24px 0' }}>No ratings yet.</div>
+  }
+
+  const max = Math.max(...data.map(([, v]) => v), 1)
+  const W = 560, H = 180, padX = 24, padY = 22
+  const stepX = (W - padX * 2) / (data.length - 1)
+  const points = data.map(([label, v], i) => ({
+    x: padX + i * stepX,
+    y: H - padY - (v / max) * (H - padY * 2),
+    label, v,
+  }))
+  const linePath = points.map((p, i) => `${i === 0 ? 'M' : 'L'} ${p.x} ${p.y}`).join(' ')
+  const areaPath = `${linePath} L ${points[points.length - 1].x} ${H - padY} L ${points[0].x} ${H - padY} Z`
+  const gradId = 'ratingFill-' + accent.replace('#', '')
+
+  return (
+    <div style={{ overflowX: 'auto' }} className="hide-scroll">
+      <svg viewBox={`0 0 ${W} ${H}`} style={{ width: '100%', minWidth: '480px', height: 'auto', display: 'block' }}>
+        <defs>
+          <linearGradient id={gradId} x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stopColor={accent} stopOpacity="0.45" />
+            <stop offset="100%" stopColor={accent} stopOpacity="0" />
+          </linearGradient>
+        </defs>
+        <path d={areaPath} fill={`url(#${gradId})`} />
+        <path d={linePath} fill="none" stroke={accent} strokeWidth="2" />
+        {points.map((p, i) => (
+          <g key={i}>
+            <circle cx={p.x} cy={p.y} r="3.5" fill={C.bg} stroke={accent} strokeWidth="2" />
+            <text x={p.x} y={H - 4} textAnchor="middle" fontSize="10" fill={C.textDim} fontFamily='"Cinzel", serif'>{p.label}</text>
+            {p.v > 0 && (
+              <text x={p.x} y={p.y - 10} textAnchor="middle" fontSize="10" fill={accent} fontFamily='"Cinzel", serif' fontWeight="700">{p.v}</text>
+            )}
+          </g>
+        ))}
+      </svg>
     </div>
   )
 }
@@ -419,55 +465,6 @@ function Top10Strip({ label, rune, items, accent }) {
   )
 }
 
-// ── Wrapped / share card ─────────────────────────────────────────────────────
-function WrappedCard({ activeRealm, stats, topGenre, streaks, busiestMonth, onCopy, copied }) {
-  return (
-    <div style={{
-      padding: '32px 28px', textAlign: 'center', position: 'relative', overflow: 'hidden',
-      background: `linear-gradient(160deg, ${C.surface}, ${C.bg})`,
-      border: `1px solid ${activeRealm.color}55`,
-      boxShadow: `0 0 60px ${activeRealm.color}22`,
-    }}>
-      <Corners color={activeRealm.color} size={14} opacity={0.6} />
-      <div style={{
-        fontFamily: '"Cinzel", serif', fontSize: '11px', letterSpacing: '0.35em',
-        color: activeRealm.color, marginBottom: '6px', textTransform: 'uppercase',
-      }}>{activeRealm.label} Wrapped</div>
-      <div style={{ fontFamily: '"Cinzel", serif', fontSize: '30px', fontWeight: 700, color: C.text, marginBottom: '18px' }}>
-        {stats.hours} hrs
-      </div>
-      <div style={{ display: 'flex', justifyContent: 'center', gap: '28px', flexWrap: 'wrap', marginBottom: '24px' }}>
-        <div>
-          <div style={{ color: activeRealm.color, fontFamily: '"Cinzel", serif', fontWeight: 700 }}>{stats.total}</div>
-          <div style={{ fontSize: '10px', color: C.textDim }}>entries</div>
-        </div>
-        <div>
-          <div style={{ color: activeRealm.color, fontFamily: '"Cinzel", serif', fontWeight: 700 }}>{topGenre}</div>
-          <div style={{ fontSize: '10px', color: C.textDim }}>top genre</div>
-        </div>
-        <div>
-          <div style={{ color: activeRealm.color, fontFamily: '"Cinzel", serif', fontWeight: 700 }}>{streaks.longest}d</div>
-          <div style={{ fontSize: '10px', color: C.textDim }}>longest streak</div>
-        </div>
-        {busiestMonth && (
-          <div>
-            <div style={{ color: activeRealm.color, fontFamily: '"Cinzel", serif', fontWeight: 700 }}>{busiestMonth.label}</div>
-            <div style={{ fontSize: '10px', color: C.textDim }}>busiest month</div>
-          </div>
-        )}
-      </div>
-      <button
-        onClick={onCopy}
-        style={{
-          fontFamily: '"Cinzel", serif', fontSize: '11px', letterSpacing: '0.2em', color: activeRealm.color,
-          background: `${activeRealm.color}18`, border: `1px solid ${activeRealm.color}66`,
-          padding: '10px 24px', cursor: 'pointer',
-        }}
-      >{copied ? 'Copied ✓' : 'Copy Summary'}</button>
-    </div>
-  )
-}
-
 // ── Main page ─────────────────────────────────────────────────────────────────
 export default function AnalyticsPage() {
   const { user, loading: authLoading } = useAuth()
@@ -480,8 +477,6 @@ export default function AnalyticsPage() {
 
   const [top10, setTop10]               = useState({ anime: [], manga: [], drama: [] })
   const [top10Loading, setTop10Loading] = useState(true)
-
-  const [copied, setCopied] = useState(false)
 
   useEffect(() => {
     if (!user) return
@@ -520,10 +515,8 @@ export default function AnalyticsPage() {
 
   const stats = useMemo(() => {
     const rated = entries.filter(e => e.rating)
-    const completed = entries.filter(e => e.status === 'Completed')
-    const totalRewatches = entries.reduce((sum, e) => sum + rewatchFor(e), 0)
     const totalMinutes = entries.reduce((sum, e) => {
-      const units = e.__type === 'manga' ? (e.chapters?.current || 0) : (e.episodes?.current || 0)
+      const units = progressUnitsFor(e)
       const passes = 1 + rewatchFor(e)
       return sum + units * AVG_MINUTES[e.__type] * passes
     }, 0)
@@ -531,10 +524,20 @@ export default function AnalyticsPage() {
       total: entries.length,
       hours: Math.round(totalMinutes / 60),
       avgRating: rated.length ? +(rated.reduce((s, e) => s + e.rating, 0) / rated.length).toFixed(1) : 0,
-      completed: completed.length,
-      rewatches: totalRewatches,
     }
   }, [entries])
+
+  const statusCounts = useMemo(() => {
+    return STATUS_DEFS.map(def => ({
+      ...def,
+      count: entries.filter(e => def.match.includes(normalizedStatus(e.status))).length,
+    }))
+  }, [entries])
+
+  const statusPieData = useMemo(
+    () => statusCounts.filter(s => s.count > 0).map(s => [s.label, s.count]),
+    [statusCounts]
+  )
 
   const countsByDate = useMemo(() => {
     const counts = {}
@@ -549,12 +552,6 @@ export default function AnalyticsPage() {
   const genreData = useMemo(() => {
     const counts = {}
     entries.forEach(e => (e.genres || []).forEach(g => { counts[g] = (counts[g] || 0) + 1 }))
-    return Object.entries(counts).sort((a, b) => b[1] - a[1])
-  }, [entries])
-
-  const statusData = useMemo(() => {
-    const counts = {}
-    entries.forEach(e => { if (e.status) counts[e.status] = (counts[e.status] || 0) + 1 })
     return Object.entries(counts).sort((a, b) => b[1] - a[1])
   }, [entries])
 
@@ -579,12 +576,6 @@ export default function AnalyticsPage() {
     return Object.entries(counts).sort((a, b) => Number(a[0]) - Number(b[0]))
   }, [entries])
 
-  const formatData = useMemo(() => {
-    const counts = {}
-    entries.forEach(e => { const f = resolveFormatLabel(e); if (f) counts[f] = (counts[f] || 0) + 1 })
-    return Object.entries(counts).sort((a, b) => b[1] - a[1])
-  }, [entries])
-
   const weekdayData = useMemo(() => {
     const counts = [0, 0, 0, 0, 0, 0, 0]
     Object.entries(countsByDate).forEach(([date, count]) => {
@@ -592,34 +583,6 @@ export default function AnalyticsPage() {
       counts[d.getDay()] += count
     })
     return counts.some(c => c > 0) ? WEEKDAY_LABELS.map((label, i) => [label, counts[i]]) : []
-  }, [countsByDate])
-
-  const streaks = useMemo(() => computeStreaks(countsByDate), [countsByDate])
-
-  const busiestMonth = useMemo(() => {
-    const counts = {}
-    Object.entries(countsByDate).forEach(([date, count]) => {
-      const key = date.slice(0, 7)
-      counts[key] = (counts[key] || 0) + count
-    })
-    const top = Object.entries(counts).sort((a, b) => b[1] - a[1])[0]
-    if (!top) return null
-    const [y, m] = top[0].split('-')
-    return { label: `${MONTH_FULL[Number(m) - 1]} ${y}`, count: top[1] }
-  }, [countsByDate])
-
-  const monthComparison = useMemo(() => {
-    const now = new Date()
-    const thisKey = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`
-    const prevD = new Date(now.getFullYear(), now.getMonth() - 1, 1)
-    const prevKey = `${prevD.getFullYear()}-${String(prevD.getMonth() + 1).padStart(2, '0')}`
-    let thisMonth = 0, prevMonth = 0
-    Object.entries(countsByDate).forEach(([date, count]) => {
-      const key = date.slice(0, 7)
-      if (key === thisKey) thisMonth += count
-      if (key === prevKey) prevMonth += count
-    })
-    return { thisMonth, prevMonth, delta: thisMonth - prevMonth }
   }, [countsByDate])
 
   const onThisDay = useMemo(() => {
@@ -635,23 +598,6 @@ export default function AnalyticsPage() {
       })
       .map(e => ({ ...e, yearsAgo: now.getFullYear() - new Date(e.createdAt).getFullYear() }))
   }, [entries])
-
-  const handleCopySummary = () => {
-    const topGenre = genreData[0]?.[0] || 'N/A'
-    const lines = [
-      `My Yggdrasil Stats — ${activeRealm.label}`,
-      `${stats.total} entries tracked`,
-      `${stats.hours} hours logged`,
-      `${stats.completed} completed`,
-      `Top genre: ${topGenre}`,
-      `Longest streak: ${streaks.longest} days`,
-      busiestMonth ? `Busiest month: ${busiestMonth.label}` : null,
-    ].filter(Boolean).join('\n')
-    navigator.clipboard.writeText(lines).then(() => {
-      setCopied(true)
-      setTimeout(() => setCopied(false), 2000)
-    })
-  }
 
   if (authLoading) return null
 
@@ -676,7 +622,6 @@ export default function AnalyticsPage() {
     )
   }
 
-  const topGenreLabel = genreData[0]?.[0] || '—'
   const activeTop10 = filter === 'all'
     ? [
         { label: 'Alfheim Top 10', rune: 'ᚨ', items: top10.anime, accent: '#5EEAD4' },
@@ -745,7 +690,7 @@ export default function AnalyticsPage() {
         {loading ? (
           <div style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
             <div style={{ display: 'flex', gap: '12px', flexWrap: 'wrap' }}>
-              {Array(5).fill(0).map((_, i) => <SkeletonBlock key={i} h="110px" style={{ flex: '1 1 150px' }} />)}
+              {Array(8).fill(0).map((_, i) => <SkeletonBlock key={i} h="110px" style={{ flex: '1 1 150px' }} />)}
             </div>
             <SkeletonBlock h="220px" />
             <SkeletonBlock h="160px" />
@@ -758,30 +703,14 @@ export default function AnalyticsPage() {
           </div>
         ) : (
           <>
-            {/* Stats row */}
-            <div style={{ display: 'flex', gap: '12px', flexWrap: 'wrap', marginBottom: '20px' }}>
+            {/* Stats row — overview first, then status counts */}
+            <div style={{ display: 'flex', gap: '12px', flexWrap: 'wrap', marginBottom: '52px' }}>
               <StatCard label="Total Entries" value={stats.total} color={activeRealm.color} rune="ᛏ" />
               <StatCard label="Hours Tracked" value={stats.hours} suffix="hrs" color={activeRealm.color} rune="ᛚ" />
-              <StatCard label="Completed" value={stats.completed} color={activeRealm.color} rune="ᚲ" />
               <StatCard label="Avg Rating" value={stats.avgRating} suffix="/10" color={activeRealm.color} rune="★" />
-              <StatCard label="Rewatches" value={stats.rewatches} color={activeRealm.color} rune="ᛞ" />
-            </div>
-
-            {/* Momentum row: streaks + busiest month + month-over-month */}
-            <div style={{ display: 'flex', gap: '12px', flexWrap: 'wrap', marginBottom: '52px' }}>
-              <InfoCard label="Current Streak" value={`${streaks.current}d`} color={activeRealm.color} rune="ᛊ" />
-              <InfoCard label="Longest Streak" value={`${streaks.longest}d`} color={activeRealm.color} rune="ᛊ" />
-              {busiestMonth && (
-                <InfoCard label="Busiest Month" value={busiestMonth.label} sub={`${busiestMonth.count} added`} color={activeRealm.color} rune="ᛗ" />
-              )}
-              <InfoCard
-                label="This Month vs Last"
-                value={monthComparison.delta === 0 ? 'No change' : `${monthComparison.delta > 0 ? '+' : ''}${monthComparison.delta}`}
-                sub={`${monthComparison.thisMonth} this month · ${monthComparison.prevMonth} last month`}
-                subColor={monthComparison.delta > 0 ? C.green : monthComparison.delta < 0 ? C.red : C.textDim}
-                color={monthComparison.delta > 0 ? C.green : monthComparison.delta < 0 ? C.red : activeRealm.color}
-                rune="ᚱ"
-              />
+              {statusCounts.map(s => (
+                <StatCard key={s.label} label={s.label} value={s.count} color={activeRealm.color} rune={s.rune} />
+              ))}
             </div>
 
             {/* Realm split — only meaningful in All Realms view */}
@@ -792,10 +721,10 @@ export default function AnalyticsPage() {
               </div>
             )}
 
-            {/* Status breakdown */}
+            {/* Status breakdown — pie */}
             <div style={{ marginBottom: '52px' }}>
               <SectionHeader title="Status Breakdown" rune="ᚲ" />
-              <BarList data={statusData} accent={activeRealm.color} emptyText="No status data yet." />
+              <PieChart data={statusPieData} accent={activeRealm.color} />
             </div>
 
             {/* Genre breakdown */}
@@ -804,22 +733,16 @@ export default function AnalyticsPage() {
               <BarList data={genreData} accent={activeRealm.color} emptyText="No genre data yet." limit={10} />
             </div>
 
-            {/* Rating distribution */}
+            {/* Rating distribution — curve */}
             <div style={{ marginBottom: '52px' }}>
               <SectionHeader title="Rating Distribution" rune="★" />
-              <BarList data={ratingData} accent={activeRealm.color} emptyText="No ratings yet." />
+              <RatingCurve data={ratingData} accent={activeRealm.color} />
             </div>
 
             {/* Release year */}
             <div style={{ marginBottom: '52px' }}>
               <SectionHeader title="Release Year" rune="ᛏ" />
               <BarList data={yearData} accent={activeRealm.color} emptyText="No release year data yet." />
-            </div>
-
-            {/* Format breakdown */}
-            <div style={{ marginBottom: '52px' }}>
-              <SectionHeader title="Format Breakdown" rune="ᛞ" />
-              <BarList data={formatData} accent={activeRealm.color} emptyText="No format data yet." />
             </div>
 
             {/* Day-of-week activity */}
@@ -844,27 +767,13 @@ export default function AnalyticsPage() {
 
             {/* Top 10 tie-in */}
             {!top10Loading && activeTop10.some(g => g.items.length > 0) && (
-              <div style={{ marginBottom: '52px' }}>
+              <div style={{ marginBottom: '20px' }}>
                 <SectionHeader title="Top 10" rune="ᚨ" />
                 {activeTop10.map(g => (
                   <Top10Strip key={g.label} label={g.label} rune={g.rune} items={g.items} accent={g.accent} />
                 ))}
               </div>
             )}
-
-            {/* Wrapped / share card */}
-            <div style={{ marginBottom: '20px' }}>
-              <SectionHeader title="Wrapped" rune="ᛟ" />
-              <WrappedCard
-                activeRealm={activeRealm}
-                stats={stats}
-                topGenre={topGenreLabel}
-                streaks={streaks}
-                busiestMonth={busiestMonth}
-                onCopy={handleCopySummary}
-                copied={copied}
-              />
-            </div>
           </>
         )}
       </main>
