@@ -37,27 +37,27 @@ const REALMS = [
 ]
 
 const STATUS_DEFS = [
-  { label: 'Watching',      match: ['watching', 'reading'],                        rune: 'ᛒ' },
-  { label: 'Completed',     match: ['completed'],                                  rune: 'ᚲ' },
-  { label: 'On Hold',       match: ['on hold', 'paused'],                          rune: 'ᚺ' },
-  { label: 'Dropped',       match: ['dropped'],                                    rune: 'ᛁ' },
-  { label: 'Plan to Watch', match: ['plan to watch', 'planning', 'plan to read'],   rune: 'ᛟ' },
+  { label: 'Watching',      match: ['watching', 'reading'],                      rune: 'ᛒ' },
+  { label: 'Completed',     match: ['completed'],                                rune: 'ᚲ' },
+  { label: 'On Hold',       match: ['on hold', 'paused'],                        rune: 'ᚺ' },
+  { label: 'Dropped',       match: ['dropped'],                                  rune: 'ᛁ' },
+  { label: 'Plan to Watch', match: ['plan to watch', 'planning', 'plan to read'], rune: 'ᛟ' },
 ]
 
 const DAY_MS = 24 * 60 * 60 * 1000
 const MONTH_ABBR = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec']
 const WEEKDAY_LABELS = ['Sun','Mon','Tue','Wed','Thu','Fri','Sat']
 
-// ── Field resolvers (adjust if your Mongo schema uses different keys) ─────────
+// ── Field resolvers ─────────────────────────────────────────────────────────
+// Confirmed against Drama.ts: drama uses `rewatchCount` + `episodes.current`,
+// same shape as Anime. Manga is the only realm with a different field name.
 function rewatchFor(e) {
   if (e.__type === 'manga') return e.rereadCount || 0
-  // anime and drama both use rewatchCount
   return e.rewatchCount || 0
 }
 
 function progressUnitsFor(e) {
   if (e.__type === 'manga') return e.chapters?.current || 0
-  // anime and drama both use episodes.current
   return e.episodes?.current || 0
 }
 
@@ -77,6 +77,11 @@ function resolveYear(e) {
 function shadesOf(color, count) {
   const alphas = ['ff', 'cc', '99', '77', '55', '44', '33']
   return Array.from({ length: count }, (_, i) => color + (alphas[i % alphas.length]))
+}
+
+function polarToCartesian(cx, cy, r, angleDeg) {
+  const a = (angleDeg * Math.PI) / 180
+  return { x: cx + r * Math.sin(a), y: cy - r * Math.cos(a) }
 }
 
 // ── Shared ornament ─────────────────────────────────────────────────────────
@@ -149,14 +154,15 @@ function RealmTab({ realm, active, onClick, isCompact }) {
 }
 
 // ── Stat card (animated number) ─────────────────────────────────────────────
-function StatCard({ label, value, color, rune, suffix }) {
+function StatCard({ label, value, color, rune, suffix, isCompact }) {
   const [hovered, setHovered] = useState(false)
   return (
     <div
       onMouseEnter={() => setHovered(true)}
       onMouseLeave={() => setHovered(false)}
       style={{
-        flex: '1 1 150px', padding: '26px 20px 20px',
+        flex: isCompact ? '1 1 42%' : '1 1 150px',
+        padding: isCompact ? '20px 14px 16px' : '26px 20px 20px',
         background: hovered
           ? `linear-gradient(135deg, ${C.surfaceHover}, ${C.surface})`
           : `linear-gradient(135deg, ${C.surface}, ${C.bg})`,
@@ -172,7 +178,7 @@ function StatCard({ label, value, color, rune, suffix }) {
       }}>{rune}</div>
       <div style={{ marginBottom: '8px', display: 'flex', justifyContent: 'center', alignItems: 'baseline', gap: '4px' }}>
         <Counter
-          value={value} fontSize={32} padding={4} gap={1}
+          value={value} fontSize={isCompact ? 26 : 32} padding={4} gap={1}
           horizontalPadding={0} borderRadius={0} gradientHeight={0}
           textColor={hovered ? color : C.text} fontWeight={700}
           counterStyle={{ fontFamily: '"Cinzel", serif' }}
@@ -180,7 +186,7 @@ function StatCard({ label, value, color, rune, suffix }) {
         {suffix && <span style={{ fontSize: '13px', color: C.textDim }}>{suffix}</span>}
       </div>
       <div style={{
-        fontSize: '10px', letterSpacing: '0.22em', color: C.textMuted,
+        fontSize: isCompact ? '9px' : '10px', letterSpacing: '0.2em', color: C.textMuted,
         textTransform: 'uppercase', fontFamily: '"Cinzel", serif',
       }}>{label}</div>
     </div>
@@ -188,7 +194,7 @@ function StatCard({ label, value, color, rune, suffix }) {
 }
 
 // ── Generic horizontal bar list (genre, realm split, year, weekday) ────────
-function BarList({ data, accent, emptyText = 'No data yet.', limit }) {
+function BarList({ data, accent, emptyText = 'No data yet.', limit, isCompact }) {
   const items = limit ? data.slice(0, limit) : data
   const max = items.length ? Math.max(...items.map(([, v]) => v), 1) : 1
 
@@ -199,9 +205,9 @@ function BarList({ data, accent, emptyText = 'No data yet.', limit }) {
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
       {items.map(([label, count]) => (
-        <div key={label} style={{ display: 'flex', alignItems: 'center', gap: '14px' }}>
+        <div key={label} style={{ display: 'flex', alignItems: 'center', gap: isCompact ? '10px' : '14px' }}>
           <div style={{
-            width: '110px', flexShrink: 0, fontSize: '12px', color: C.textMuted,
+            width: isCompact ? '78px' : '110px', flexShrink: 0, fontSize: isCompact ? '11px' : '12px', color: C.textMuted,
             whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis',
           }}>{label}</div>
           <div style={{ flex: 1, height: '16px', background: C.input, position: 'relative' }}>
@@ -213,7 +219,7 @@ function BarList({ data, accent, emptyText = 'No data yet.', limit }) {
             }} />
           </div>
           <div style={{
-            width: '32px', flexShrink: 0, textAlign: 'right', fontSize: '12px',
+            width: '30px', flexShrink: 0, textAlign: 'right', fontSize: isCompact ? '11px' : '12px',
             color: accent, fontFamily: '"Cinzel", serif', fontWeight: 700,
           }}>{count}</div>
         </div>
@@ -222,52 +228,76 @@ function BarList({ data, accent, emptyText = 'No data yet.', limit }) {
   )
 }
 
-// ── Status breakdown pie chart ──────────────────────────────────────────────
-function PieChart({ data, accent, size = 160, emptyText = 'No status data yet.' }) {
+// ── Status breakdown — SVG pie with labels drawn inside each slice ─────────
+function PieChart({ data, accent, isCompact, emptyText = 'No status data yet.' }) {
   const total = data.reduce((s, [, v]) => s + v, 0)
   if (!total) {
     return <div style={{ color: C.textDim, fontSize: '13px', fontFamily: '"Cinzel", serif', padding: '24px 0' }}>{emptyText}</div>
   }
 
   const colors = shadesOf(accent, data.length)
-  let cursor = 0
-  const stops = data.map(([, value], i) => {
-    const pct = (value / total) * 100
-    const segment = `${colors[i]} ${cursor}% ${cursor + pct}%`
-    cursor += pct
-    return segment
-  }).join(', ')
+  const cx = 100, cy = 100, r = 92
+  let cumulative = 0
+
+  const slices = data.map(([label, value], i) => {
+    const pct = value / total
+    const startAngle = cumulative
+    const endAngle = cumulative + pct * 360
+    cumulative = endAngle
+
+    const startPt = polarToCartesian(cx, cy, r, startAngle)
+    const endPt = polarToCartesian(cx, cy, r, endAngle)
+    const largeArc = endAngle - startAngle > 180 ? 1 : 0
+    const path = `M ${cx} ${cy} L ${startPt.x.toFixed(2)} ${startPt.y.toFixed(2)} A ${r} ${r} 0 ${largeArc} 1 ${endPt.x.toFixed(2)} ${endPt.y.toFixed(2)} Z`
+
+    const midAngle = (startAngle + endAngle) / 2
+    const labelPt = polarToCartesian(cx, cy, r * 0.62, midAngle)
+    const showLabel = pct >= 0.06 // skip text on slivers too thin to hold it legibly
+
+    return { label, value, path, color: colors[i], labelPt, showLabel }
+  })
+
+  const size = isCompact ? 240 : 320
 
   return (
-    <div style={{ display: 'flex', gap: '28px', alignItems: 'center', flexWrap: 'wrap' }}>
-      <div style={{
-        width: size, height: size, borderRadius: '50%', flexShrink: 0,
-        background: `conic-gradient(${stops})`,
-        border: `1px solid ${C.border}`,
-        boxShadow: `0 0 30px ${accent}22`,
-      }} />
-      <div style={{ display: 'flex', flexDirection: 'column', gap: '9px' }}>
-        {data.map(([label, value], i) => (
-          <div key={label} style={{ display: 'flex', alignItems: 'center', gap: '10px', fontSize: '12px', color: C.textMuted }}>
-            <span style={{ width: '10px', height: '10px', background: colors[i], flexShrink: 0, display: 'inline-block' }} />
-            {label}
-            <span style={{ color: accent, fontFamily: '"Cinzel", serif', fontWeight: 700, marginLeft: '4px' }}>{value}</span>
-          </div>
+    <div style={{ display: 'flex', justifyContent: 'center' }}>
+      <svg
+        viewBox="0 0 200 200"
+        style={{ width: '100%', maxWidth: size, height: 'auto', display: 'block' }}
+      >
+        {slices.map((s, i) => (
+          <path key={s.label} d={s.path} fill={s.color} stroke={C.bg} strokeWidth="1.5" />
         ))}
-      </div>
+        {slices.filter(s => s.showLabel).map(s => (
+          <g key={s.label + '-label'}>
+            <text
+              x={s.labelPt.x} y={s.labelPt.y - 5}
+              textAnchor="middle" dominantBaseline="middle"
+              fontSize="8.5" fontFamily='"Cinzel", serif' fontWeight="700"
+              fill={C.bg}
+            >{s.label}</text>
+            <text
+              x={s.labelPt.x} y={s.labelPt.y + 8}
+              textAnchor="middle" dominantBaseline="middle"
+              fontSize="9.5" fontFamily='"Cinzel", serif' fontWeight="700"
+              fill={C.bg}
+            >{s.value}</text>
+          </g>
+        ))}
+      </svg>
     </div>
   )
 }
 
-// ── Rating distribution — smooth area/line curve instead of bars/pie ───────
-function RatingCurve({ data, accent }) {
+// ── Rating distribution — smooth area/line curve ────────────────────────────
+function RatingCurve({ data, accent, isCompact }) {
   const total = data.reduce((s, [, v]) => s + v, 0)
   if (!total) {
     return <div style={{ color: C.textDim, fontSize: '13px', fontFamily: '"Cinzel", serif', padding: '24px 0' }}>No ratings yet.</div>
   }
 
   const max = Math.max(...data.map(([, v]) => v), 1)
-  const W = 560, H = 180, padX = 24, padY = 22
+  const W = isCompact ? 420 : 560, H = isCompact ? 160 : 180, padX = 22, padY = 22
   const stepX = (W - padX * 2) / (data.length - 1)
   const points = data.map(([label, v], i) => ({
     x: padX + i * stepX,
@@ -280,7 +310,7 @@ function RatingCurve({ data, accent }) {
 
   return (
     <div style={{ overflowX: 'auto' }} className="hide-scroll">
-      <svg viewBox={`0 0 ${W} ${H}`} style={{ width: '100%', minWidth: '480px', height: 'auto', display: 'block' }}>
+      <svg viewBox={`0 0 ${W} ${H}`} style={{ width: '100%', minWidth: isCompact ? '380px' : '480px', height: 'auto', display: 'block' }}>
         <defs>
           <linearGradient id={gradId} x1="0" y1="0" x2="0" y2="1">
             <stop offset="0%" stopColor={accent} stopOpacity="0.45" />
@@ -337,6 +367,9 @@ function levelFor(count) {
   return 4
 }
 
+const CELL = 14
+const CELL_GAP = 4
+
 function ActivityHeatmap({ countsByDate, accent }) {
   const weeks = useMemo(() => buildHeatmapWeeks(countsByDate), [countsByDate])
   const [tooltip, setTooltip] = useState(null)
@@ -360,18 +393,18 @@ function ActivityHeatmap({ countsByDate, accent }) {
   return (
     <div>
       <div style={{ overflowX: 'auto', paddingBottom: '4px' }} className="hide-scroll">
-        <div style={{ display: 'inline-flex', flexDirection: 'column', gap: '4px', minWidth: 'max-content' }}>
-          <div style={{ display: 'flex', gap: '3px', marginLeft: '2px' }}>
+        <div style={{ display: 'inline-flex', flexDirection: 'column', gap: '5px', minWidth: 'max-content' }}>
+          <div style={{ display: 'flex', gap: `${CELL_GAP}px`, marginLeft: '2px' }}>
             {weeks.map((_, i) => (
               <div key={i} style={{
-                width: '11px', fontSize: '9px', color: C.textDim,
+                width: `${CELL}px`, fontSize: '9px', color: C.textDim,
                 fontFamily: '"Cinzel", serif',
               }}>{monthLabels[i] || ''}</div>
             ))}
           </div>
-          <div style={{ display: 'flex', gap: '3px' }}>
+          <div style={{ display: 'flex', gap: `${CELL_GAP}px` }}>
             {weeks.map((week, wi) => (
-              <div key={wi} style={{ display: 'flex', flexDirection: 'column', gap: '3px' }}>
+              <div key={wi} style={{ display: 'flex', flexDirection: 'column', gap: `${CELL_GAP}px` }}>
                 {week.map((day, di) => {
                   const level = levelFor(day.count)
                   return (
@@ -380,7 +413,7 @@ function ActivityHeatmap({ countsByDate, accent }) {
                       onMouseEnter={() => !day.future && setTooltip(day)}
                       onMouseLeave={() => setTooltip(null)}
                       style={{
-                        width: '11px', height: '11px',
+                        width: `${CELL}px`, height: `${CELL}px`,
                         background: day.future ? 'transparent' : (level === 0 ? C.input : levelColor(level)),
                         border: `1px solid ${level === 0 ? C.border : accent + '33'}`,
                         cursor: day.future ? 'default' : 'pointer',
@@ -395,11 +428,11 @@ function ActivityHeatmap({ countsByDate, accent }) {
         </div>
       </div>
 
-      <div style={{ display: 'flex', alignItems: 'center', gap: '10px', marginTop: '12px' }}>
+      <div style={{ display: 'flex', alignItems: 'center', gap: '10px', marginTop: '14px', flexWrap: 'wrap' }}>
         <span style={{ fontSize: '10px', color: C.textDim, fontFamily: '"Cinzel", serif' }}>Less</span>
         {[0, 1, 2, 3, 4].map(l => (
           <div key={l} style={{
-            width: '11px', height: '11px',
+            width: `${CELL}px`, height: `${CELL}px`,
             background: l === 0 ? C.input : levelColor(l),
             border: `1px solid ${l === 0 ? C.border : accent + '33'}`,
           }} />
@@ -643,27 +676,28 @@ export default function AnalyticsPage() {
             ANALYTICS
           </span>
         </div>
-        <div style={{ flex: 1, display: 'flex', justifyContent: 'flex-end', alignItems: 'center', gap: '14px' }}>
+        <div style={{ flex: 1, display: 'flex', justifyContent: 'flex-end', alignItems: 'center', gap: isCompact ? '10px' : '14px' }}>
           <button
             onClick={() => navigate('/')}
             style={{
-              fontFamily: '"Cinzel", serif', fontSize: '11px', letterSpacing: '0.2em', color: C.textMuted,
-              background: 'transparent', border: `1px solid ${C.border}`, padding: '8px 16px', cursor: 'pointer',
+              fontFamily: '"Cinzel", serif', fontSize: isCompact ? '10px' : '11px', letterSpacing: '0.2em', color: C.textMuted,
+              background: 'transparent', border: `1px solid ${C.border}`, padding: isCompact ? '7px 10px' : '8px 16px', cursor: 'pointer',
+              whiteSpace: 'nowrap',
             }}
             onMouseEnter={e => { e.currentTarget.style.color = C.gold; e.currentTarget.style.borderColor = C.gold + '88' }}
             onMouseLeave={e => { e.currentTarget.style.color = C.textMuted; e.currentTarget.style.borderColor = C.border }}
-          >ᛟ YGGDRASIL</button>
-          <ProfileIcon borderColor="rgba(201,168,76,0.35)" size={34} />
+          >ᛟ {isCompact ? '' : 'YGGDRASIL'}</button>
+          <ProfileIcon borderColor="rgba(201,168,76,0.35)" size={isCompact ? 30 : 34} />
         </div>
       </div>
 
       <main style={{
         maxWidth: '1100px', margin: '0 auto',
-        padding: isCompact ? '84px 16px 56px' : '96px 36px 80px',
+        padding: isCompact ? '84px 14px 56px' : '96px 36px 80px',
       }}>
         {/* Title + realm filter */}
         <div style={{ marginBottom: '10px' }}>
-          <div style={{ fontSize: '10px', letterSpacing: '0.45em', color: C.textDim, textTransform: 'uppercase', fontFamily: '"Cinzel", serif', marginBottom: '4px' }}>
+          <div style={{ fontSize: isCompact ? '9px' : '10px', letterSpacing: '0.4em', color: C.textDim, textTransform: 'uppercase', fontFamily: '"Cinzel", serif', marginBottom: '4px' }}>
             Across the Three Realms
           </div>
           <h1 style={{
@@ -673,7 +707,7 @@ export default function AnalyticsPage() {
           <div style={{ height: '1px', marginTop: '16px', background: `linear-gradient(to right, ${C.gold}88, transparent)` }} />
         </div>
 
-        <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap', margin: '28px 0 44px' }}>
+        <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap', margin: isCompact ? '22px 0 34px' : '28px 0 44px' }}>
           {REALMS.map(r => (
             <RealmTab key={r.key} realm={r} active={filter === r.key} onClick={() => setFilter(r.key)} isCompact={isCompact} />
           ))}
@@ -682,76 +716,76 @@ export default function AnalyticsPage() {
         {loading ? (
           <div style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
             <div style={{ display: 'flex', gap: '12px', flexWrap: 'wrap' }}>
-              {Array(8).fill(0).map((_, i) => <SkeletonBlock key={i} h="110px" style={{ flex: '1 1 150px' }} />)}
+              {Array(8).fill(0).map((_, i) => <SkeletonBlock key={i} h="110px" style={{ flex: isCompact ? '1 1 42%' : '1 1 150px' }} />)}
             </div>
             <SkeletonBlock h="220px" />
             <SkeletonBlock h="160px" />
           </div>
         ) : entries.length === 0 ? (
-          <div style={{ padding: '64px 24px', textAlign: 'center', border: `1px dashed ${C.border}` }}>
-            <div style={{ fontFamily: '"Cinzel", serif', fontSize: '13px', letterSpacing: '0.25em', color: C.textDim }}>
+          <div style={{ padding: '64px 20px', textAlign: 'center', border: `1px dashed ${C.border}` }}>
+            <div style={{ fontFamily: '"Cinzel", serif', fontSize: '13px', letterSpacing: '0.2em', color: C.textDim }}>
               Nothing tracked in {activeRealm.label} yet
             </div>
           </div>
         ) : (
           <>
-            {/* Stats row — overview first, then status counts */}
-            <div style={{ display: 'flex', gap: '12px', flexWrap: 'wrap', marginBottom: '52px' }}>
-              <StatCard label="Total Entries" value={stats.total} color={activeRealm.color} rune="ᛏ" />
-              <StatCard label="Hours Tracked" value={stats.hours} suffix="hrs" color={activeRealm.color} rune="ᛚ" />
-              <StatCard label="Avg Rating" value={stats.avgRating} suffix="/10" color={activeRealm.color} rune="★" />
+            {/* Stats row — Total → status counts → Hours/Avg Rating occupy the final row */}
+            <div style={{ display: 'flex', gap: isCompact ? '10px' : '12px', flexWrap: 'wrap', marginBottom: isCompact ? '36px' : '52px' }}>
+              <StatCard label="Total Entries" value={stats.total} color={activeRealm.color} rune="ᛏ" isCompact={isCompact} />
               {statusCounts.map(s => (
-                <StatCard key={s.label} label={s.label} value={s.count} color={activeRealm.color} rune={s.rune} />
+                <StatCard key={s.label} label={s.label} value={s.count} color={activeRealm.color} rune={s.rune} isCompact={isCompact} />
               ))}
+              <StatCard label="Hours Tracked" value={stats.hours} suffix="hrs" color={activeRealm.color} rune="ᛚ" isCompact={isCompact} />
+              <StatCard label="Avg Rating" value={stats.avgRating} suffix="/10" color={activeRealm.color} rune="★" isCompact={isCompact} />
             </div>
 
             {/* Realm split — only meaningful in All Realms view */}
             {filter === 'all' && (
-              <div style={{ marginBottom: '52px' }}>
+              <div style={{ marginBottom: isCompact ? '36px' : '52px' }}>
                 <SectionHeader title="Realm Split" rune="ᛟ" />
-                <BarList data={realmSplitData} accent={activeRealm.color} emptyText="No entries yet." />
+                <BarList data={realmSplitData} accent={activeRealm.color} emptyText="No entries yet." isCompact={isCompact} />
               </div>
             )}
 
-            {/* Status breakdown — pie */}
-            <div style={{ marginBottom: '52px' }}>
+            {/* Status breakdown — pie with inline labels */}
+            <div style={{ marginBottom: isCompact ? '36px' : '52px' }}>
               <SectionHeader title="Status Breakdown" rune="ᚲ" />
-              <PieChart data={statusPieData} accent={activeRealm.color} />
+              <PieChart data={statusPieData} accent={activeRealm.color} isCompact={isCompact} />
             </div>
 
             {/* Genre breakdown */}
-            <div style={{ marginBottom: '52px' }}>
+            <div style={{ marginBottom: isCompact ? '36px' : '52px' }}>
               <SectionHeader title="Genre Breakdown" rune="ᚱ" />
-              <BarList data={genreData} accent={activeRealm.color} emptyText="No genre data yet." limit={10} />
+              <BarList data={genreData} accent={activeRealm.color} emptyText="No genre data yet." limit={10} isCompact={isCompact} />
             </div>
 
             {/* Rating distribution — curve */}
-            <div style={{ marginBottom: '52px' }}>
+            <div style={{ marginBottom: isCompact ? '36px' : '52px' }}>
               <SectionHeader title="Rating Distribution" rune="★" />
-              <RatingCurve data={ratingData} accent={activeRealm.color} />
+              <RatingCurve data={ratingData} accent={activeRealm.color} isCompact={isCompact} />
             </div>
 
             {/* Release year */}
-            <div style={{ marginBottom: '52px' }}>
+            <div style={{ marginBottom: isCompact ? '36px' : '52px' }}>
               <SectionHeader title="Release Year" rune="ᛏ" />
-              <BarList data={yearData} accent={activeRealm.color} emptyText="No release year data yet." />
+              <BarList data={yearData} accent={activeRealm.color} emptyText="No release year data yet." isCompact={isCompact} />
             </div>
 
             {/* Day-of-week activity */}
-            <div style={{ marginBottom: '52px' }}>
+            <div style={{ marginBottom: isCompact ? '36px' : '52px' }}>
               <SectionHeader title="Activity by Weekday" rune="ᚹ" />
-              <BarList data={weekdayData} accent={activeRealm.color} emptyText="No activity data yet." />
+              <BarList data={weekdayData} accent={activeRealm.color} emptyText="No activity data yet." isCompact={isCompact} />
             </div>
 
             {/* Activity heatmap */}
-            <div style={{ marginBottom: '52px' }}>
+            <div style={{ marginBottom: isCompact ? '36px' : '52px' }}>
               <SectionHeader title="Activity" rune="ᛊ" />
               <ActivityHeatmap countsByDate={countsByDate} accent={activeRealm.color} />
             </div>
 
             {/* On this day */}
             {onThisDay.length > 0 && (
-              <div style={{ marginBottom: '52px' }}>
+              <div style={{ marginBottom: isCompact ? '36px' : '52px' }}>
                 <SectionHeader title="On This Day" rune="ᛟ" />
                 <OnThisDayList items={onThisDay} accent={activeRealm.color} />
               </div>
