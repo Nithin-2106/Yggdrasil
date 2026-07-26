@@ -50,23 +50,15 @@ const WEEKDAY_LABELS = ['Sun','Mon','Tue','Wed','Thu','Fri','Sat']
 
 // ── Field resolvers (adjust if your Mongo schema uses different keys) ─────────
 function rewatchFor(e) {
-  if (e.__type === 'anime') return e.rewatchCount || 0
   if (e.__type === 'manga') return e.rereadCount || 0
-  return 0
+  // anime and drama both use rewatchCount
+  return e.rewatchCount || 0
 }
 
-// Progress units used for Hours Tracked. Anime/manga are confirmed against your
-// schema; drama tries several likely field names — confirm the real one with Nithin.
 function progressUnitsFor(e) {
   if (e.__type === 'manga') return e.chapters?.current || 0
-  if (e.__type === 'anime') return e.episodes?.current || 0
-  return (
-    e.episodes?.current ??
-    e.episodesWatched ??
-    e.currentEpisode ??
-    e.progress?.current ??
-    0
-  )
+  // anime and drama both use episodes.current
+  return e.episodes?.current || 0
 }
 
 function normalizedStatus(s) {
