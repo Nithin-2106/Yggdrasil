@@ -6,19 +6,19 @@ const IMG_BASE  = 'https://image.tmdb.org/t/p'
 
 // Kept in sync with Dashboard.jsx's C object so Browse reads as the same realm.
 const C = {
-  bg:           '#0B0710',
-  surface:      '#181227',
-  surfaceHover: '#221B33',
+  bg:           '#0B0E1A',
+  surface:      '#141B2E',
+  surfaceHover: '#1B2438',
   ember:        '#7A3B12',
   gold:         '#F0B429',
   goldBright:   '#FFCB57',
   electric:     '#38BDF8',
   electricSoft: 'rgba(56,189,248,0.12)',
-  violet:       '#F5468C',
+  violet:       '#A855F7',
   indigo:       '#FF9F45',
   text:         '#EDEAF5',
-  textMuted:    '#9C93B4',
-  textDim:      '#453D5C',
+  textMuted:    '#8C97B4',
+  textDim:      '#3E4A66',
   borderGold:   'rgba(240,180,41,0.2)',
 }
 

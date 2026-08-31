@@ -12,10 +12,10 @@ const TOP10_API  = '/api/top10'
 
 // ── Palette ──────────────────────────────────────────────────────────────────
 const C = {
-  bg:           '#0B0710',
-  surface:      '#181227',
-  surfaceHover: '#221B33',
-  input:        '#120C1C',
+  bg:           '#0B0E1A',
+surface:      '#141B2E',
+surfaceHover: '#1B2438',
+input:        '#0E1424',
   ember:        '#7A3B12',
   emberSoft:    'rgba(122,59,18,0.18)',
   gold:         '#F0B429',
@@ -23,15 +23,15 @@ const C = {
   goldBright:   '#FFCB57',
   electric:     '#38BDF8', // Korean
   electricSoft: 'rgba(56,189,248,0.12)',
-  violet:       '#F5468C', // Chinese
-  violetSoft:   'rgba(245,70,140,0.15)',
+  violet:       '#A855F7', // Chinese
+violetSoft:   'rgba(168,85,247,0.15)',
   indigo:       '#FF9F45', // Japanese
   indigoSoft:   'rgba(255,159,69,0.15)',
   green:        '#22C55E',
   red:          '#EF4444',
   text:         '#EDEAF5',
-  textMuted:    '#9C93B4',
-  textDim:      '#453D5C',
+  textMuted:    '#8C97B4',
+textDim:      '#3E4A66',
   borderGold:   'rgba(240,180,41,0.2)',
   borderElec:   'rgba(56,189,248,0.15)',
 }
@@ -534,10 +534,11 @@ function TrendingSection({ onNavigate, isCompact }) {
   const [loading, setLoading] = useState(true)
 
   useEffect(() => {
+    const currentYear = new Date().getFullYear()
     const countries = ['KR', 'CN', 'JP', 'TW']
     const fetches   = countries.flatMap(country =>
       [1, 2, 3].map(page =>
-        fetch(`${TMDB_BASE}?path=discover/tv&with_origin_country=${country}&sort_by=popularity.desc&page=${page}`)
+        fetch(`${TMDB_BASE}?path=discover/tv&with_origin_country=${country}&first_air_date_year=${currentYear}&sort_by=popularity.desc&page=${page}`)
           .then(r => r.json())
           .then(d => d.results || [])
           .catch(() => [])
@@ -549,7 +550,8 @@ function TrendingSection({ onNavigate, isCompact }) {
       const filtered = pages.flat().filter(item => {
         if (seen.has(item.id)) return false
         seen.add(item.id)
-        return isValidDrama(item)
+        const year = item.first_air_date ? item.first_air_date.split('-')[0] : null
+        return isValidDrama(item) && year === String(currentYear)
       }).sort((a, b) => (b.popularity || 0) - (a.popularity || 0)).slice(0, 45)
       setItems(filtered)
     }).finally(() => setLoading(false))

@@ -7,8 +7,6 @@ import ProfileIcon from '../../components/ProfileIcon'
 import Counter from '../../components/Counter'
 
 const API = { anime: '/api/media/anime', manga: '/api/media/manga', drama: '/api/media/drama' }
-const TOP10_API = { anime: '/api/animetop10', manga: '/api/mangatop10' }
-const DRAMA_REGIONS = ['korean', 'chinese', 'japanese'] // NOTE: verify these match your /api/top10/[region] route params
 
 // Rough, clearly-labeled watch/read-time estimates — not exact.
 // Multiplied by (1 + rewatch/reread count) so repeat passes count toward hours.
@@ -36,17 +34,18 @@ const REALMS = [
   { key: 'drama', type: 'drama', label: 'Midgard',     rune: 'ᛗ', color: '#38BDF8' },
 ]
 
+// Fixed per-status colors — same across every realm and the All Realms view,
+// so the pie legend stays consistent no matter which tab is active.
 const STATUS_DEFS = [
-  { label: 'Watching',      match: ['watching', 'reading'],                      rune: 'ᛒ' },
-  { label: 'Completed',     match: ['completed'],                                rune: 'ᚲ' },
-  { label: 'On Hold',       match: ['on hold', 'paused'],                        rune: 'ᚺ' },
-  { label: 'Dropped',       match: ['dropped'],                                  rune: 'ᛁ' },
-  { label: 'Plan to Watch', match: ['plan to watch', 'planning', 'plan to read'], rune: 'ᛟ' },
+  { label: 'Watching',      match: ['watching', 'reading', 'current'],           rune: 'ᛒ', color: '#5EEAD4' },
+  { label: 'Completed',     match: ['completed'],                                rune: 'ᚲ', color: '#22C55E' },
+  { label: 'On Hold',       match: ['on hold', 'paused'],                        rune: 'ᚺ', color: '#FCD34D' },
+  { label: 'Dropped',       match: ['dropped'],                                  rune: 'ᛁ', color: '#EF4444' },
+  { label: 'Plan to Watch', match: ['plan to watch', 'planning', 'plan to read'], rune: 'ᛟ', color: '#A78BFA' },
 ]
 
 const DAY_MS = 24 * 60 * 60 * 1000
 const MONTH_ABBR = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec']
-const WEEKDAY_LABELS = ['Sun','Mon','Tue','Wed','Thu','Fri','Sat']
 
 // ── Field resolvers ─────────────────────────────────────────────────────────
 // Confirmed against Drama.ts: drama uses `rewatchCount` + `episodes.current`,
@@ -72,11 +71,6 @@ function resolveYear(e) {
     (e.first_air_date ? new Date(e.first_air_date).getFullYear() : null) ||
     null
   )
-}
-
-function shadesOf(color, count) {
-  const alphas = ['ff', 'cc', '99', '77', '55', '44', '33']
-  return Array.from({ length: count }, (_, i) => color + (alphas[i % alphas.length]))
 }
 
 function polarToCartesian(cx, cy, r, angleDeg) {
@@ -145,6 +139,7 @@ function RealmTab({ realm, active, onClick, isCompact }) {
         minHeight: isCompact ? '44px' : 'auto',
         display: 'inline-flex', alignItems: 'center', gap: '8px',
         cursor: 'pointer', transition: 'all 0.2s ease', whiteSpace: 'nowrap',
+        WebkitTapHighlightColor: 'transparent', touchAction: 'manipulation',
       }}
     >
       <span style={{ fontSize: '13px', opacity: 0.8 }}>{realm.rune}</span>
@@ -193,7 +188,7 @@ function StatCard({ label, value, color, rune, suffix, isCompact }) {
   )
 }
 
-// ── Generic horizontal bar list (genre, realm split, year, weekday) ────────
+// ── Generic horizontal bar list (genre, realm split, year) ─────────────────
 function BarList({ data, accent, emptyText = 'No data yet.', limit, isCompact }) {
   const items = limit ? data.slice(0, limit) : data
   const max = items.length ? Math.max(...items.map(([, v]) => v), 1) : 1
@@ -228,19 +223,18 @@ function BarList({ data, accent, emptyText = 'No data yet.', limit, isCompact })
   )
 }
 
-// ── Status breakdown — SVG pie with labels drawn inside each slice ─────────
-function PieChart({ data, accent, isCompact, emptyText = 'No status data yet.' }) {
-  const total = data.reduce((s, [, v]) => s + v, 0)
+// ── Status breakdown — SVG pie, fixed per-status colors + color legend ─────
+function PieChart({ data, isCompact, emptyText = 'No status data yet.' }) {
+  const total = data.reduce((s, d) => s + d.value, 0)
   if (!total) {
     return <div style={{ color: C.textDim, fontSize: '13px', fontFamily: '"Cinzel", serif', padding: '24px 0' }}>{emptyText}</div>
   }
 
-  const colors = shadesOf(accent, data.length)
   const cx = 100, cy = 100, r = 92
   let cumulative = 0
 
-  const slices = data.map(([label, value], i) => {
-    const pct = value / total
+  const slices = data.map(d => {
+    const pct = d.value / total
     const startAngle = cumulative
     const endAngle = cumulative + pct * 360
     cumulative = endAngle
@@ -250,41 +244,39 @@ function PieChart({ data, accent, isCompact, emptyText = 'No status data yet.' }
     const largeArc = endAngle - startAngle > 180 ? 1 : 0
     const path = `M ${cx} ${cy} L ${startPt.x.toFixed(2)} ${startPt.y.toFixed(2)} A ${r} ${r} 0 ${largeArc} 1 ${endPt.x.toFixed(2)} ${endPt.y.toFixed(2)} Z`
 
-    const midAngle = (startAngle + endAngle) / 2
-    const labelPt = polarToCartesian(cx, cy, r * 0.62, midAngle)
-    const showLabel = pct >= 0.06 // skip text on slivers too thin to hold it legibly
-
-    return { label, value, path, color: colors[i], labelPt, showLabel }
+    return { ...d, path }
   })
 
-  const size = isCompact ? 240 : 320
+  const size = isCompact ? 220 : 300
 
   return (
-    <div style={{ display: 'flex', justifyContent: 'center' }}>
-      <svg
-        viewBox="0 0 200 200"
-        style={{ width: '100%', maxWidth: size, height: 'auto', display: 'block' }}
-      >
-        {slices.map((s, i) => (
-          <path key={s.label} d={s.path} fill={s.color} stroke={C.bg} strokeWidth="1.5" />
+    <div>
+      <div style={{ display: 'flex', justifyContent: 'center' }}>
+        <svg
+          viewBox="0 0 200 200"
+          style={{ width: '100%', maxWidth: size, height: 'auto', display: 'block' }}
+        >
+          {slices.map(s => (
+            <path key={s.label} d={s.path} fill={s.color} stroke={C.bg} strokeWidth="1.5" />
+          ))}
+        </svg>
+      </div>
+      <div style={{
+        display: 'flex', flexWrap: 'wrap', justifyContent: 'center',
+        gap: isCompact ? '8px 14px' : '10px 20px', marginTop: isCompact ? '16px' : '20px',
+      }}>
+        {data.map(d => (
+          <div key={d.label} style={{ display: 'flex', alignItems: 'center', gap: '7px' }}>
+            <span style={{ width: '10px', height: '10px', flexShrink: 0, background: d.color, borderRadius: '2px' }} />
+            <span style={{
+              fontFamily: '"Cinzel", serif', fontSize: isCompact ? '10px' : '11px',
+              color: C.textMuted, letterSpacing: '0.03em', whiteSpace: 'nowrap',
+            }}>
+              {d.label} <span style={{ color: d.color, fontWeight: 700 }}>{d.value}</span>
+            </span>
+          </div>
         ))}
-        {slices.filter(s => s.showLabel).map(s => (
-          <g key={s.label + '-label'}>
-            <text
-              x={s.labelPt.x} y={s.labelPt.y - 5}
-              textAnchor="middle" dominantBaseline="middle"
-              fontSize="8.5" fontFamily='"Cinzel", serif' fontWeight="700"
-              fill={C.bg}
-            >{s.label}</text>
-            <text
-              x={s.labelPt.x} y={s.labelPt.y + 8}
-              textAnchor="middle" dominantBaseline="middle"
-              fontSize="9.5" fontFamily='"Cinzel", serif' fontWeight="700"
-              fill={C.bg}
-            >{s.value}</text>
-          </g>
-        ))}
-      </svg>
+      </div>
     </div>
   )
 }
@@ -467,29 +459,6 @@ function OnThisDayList({ items, accent }) {
   )
 }
 
-// ── Top 10 tie-in strip ──────────────────────────────────────────────────────
-function Top10Strip({ label, rune, items, accent }) {
-  if (!items.length) return null
-  return (
-    <div style={{ marginBottom: '24px' }}>
-      <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '12px' }}>
-        <span style={{ fontFamily: '"Cinzel", serif', fontSize: '12px', color: accent }}>{rune}</span>
-        <span style={{ fontFamily: '"Cinzel", serif', fontSize: '11px', letterSpacing: '0.15em', color: C.textMuted, textTransform: 'uppercase' }}>{label}</span>
-      </div>
-      <div style={{ display: 'flex', gap: '10px', overflowX: 'auto', paddingBottom: '4px' }} className="hide-scroll">
-        {items.slice(0, 10).map((item, i) => (
-          <div key={item._id || i} style={{ flex: '0 0 auto', width: '92px', textAlign: 'center' }}>
-            <div style={{ fontFamily: '"Cinzel", serif', fontSize: '11px', color: accent, marginBottom: '4px' }}>#{i + 1}</div>
-            <div style={{
-              fontSize: '11px', color: C.textMuted, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis',
-            }}>{item.title || 'Untitled'}</div>
-          </div>
-        ))}
-      </div>
-    </div>
-  )
-}
-
 // ── Main page ─────────────────────────────────────────────────────────────────
 export default function AnalyticsPage() {
   const { user, loading: authLoading } = useAuth()
@@ -500,9 +469,6 @@ export default function AnalyticsPage() {
   const [loading, setLoading] = useState(true)
   const [filter, setFilter]   = useState('all')
 
-  const [top10, setTop10]               = useState({ anime: [], manga: [], drama: [] })
-  const [top10Loading, setTop10Loading] = useState(true)
-
   useEffect(() => {
     if (!user) return
     Promise.all([
@@ -512,23 +478,6 @@ export default function AnalyticsPage() {
     ]).then(([a, m, d]) => {
       setData({ anime: a.data, manga: m.data, drama: d.data })
     }).finally(() => setLoading(false))
-  }, [user])
-
-  useEffect(() => {
-    if (!user) return
-    Promise.all([
-      axios.get(TOP10_API.anime).catch(() => ({ data: [] })),
-      axios.get(TOP10_API.manga).catch(() => ({ data: [] })),
-      Promise.all(DRAMA_REGIONS.map(region =>
-        axios.get(`/api/top10/${region}`).catch(() => ({ data: [] }))
-      )),
-    ]).then(([a, m, dRegions]) => {
-      setTop10({
-        anime: a.data || [],
-        manga: m.data || [],
-        drama: dRegions.flatMap(r => r.data || []),
-      })
-    }).finally(() => setTop10Loading(false))
   }, [user])
 
   const activeRealm = REALMS.find(r => r.key === filter)
@@ -560,7 +509,7 @@ export default function AnalyticsPage() {
   }, [entries])
 
   const statusPieData = useMemo(
-    () => statusCounts.filter(s => s.count > 0).map(s => [s.label, s.count]),
+    () => statusCounts.filter(s => s.count > 0).map(s => ({ label: s.label, value: s.count, color: s.color })),
     [statusCounts]
   )
 
@@ -601,15 +550,6 @@ export default function AnalyticsPage() {
     return Object.entries(counts).sort((a, b) => Number(a[0]) - Number(b[0]))
   }, [entries])
 
-  const weekdayData = useMemo(() => {
-    const counts = [0, 0, 0, 0, 0, 0, 0]
-    Object.entries(countsByDate).forEach(([date, count]) => {
-      const d = new Date(date + 'T00:00:00')
-      counts[d.getDay()] += count
-    })
-    return counts.some(c => c > 0) ? WEEKDAY_LABELS.map((label, i) => [label, counts[i]]) : []
-  }, [countsByDate])
-
   const onThisDay = useMemo(() => {
     const now = new Date()
     const mmdd = `${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`
@@ -646,14 +586,6 @@ export default function AnalyticsPage() {
       </div>
     )
   }
-
-  const activeTop10 = filter === 'all'
-    ? [
-        { label: 'Alfheim Top 10', rune: 'ᚨ', items: top10.anime, accent: '#5EEAD4' },
-        { label: 'Valhalla Top 10', rune: 'ᚹ', items: top10.manga, accent: '#A78BFA' },
-        { label: 'Midgard Top 10', rune: 'ᛗ', items: top10.drama, accent: '#38BDF8' },
-      ]
-    : [{ label: `${activeRealm.label} Top 10`, rune: activeRealm.rune, items: top10[filter] || [], accent: activeRealm.color }]
 
   return (
     <div style={{ minHeight: '100vh', background: C.bg, color: C.text }}>
@@ -747,10 +679,10 @@ export default function AnalyticsPage() {
               </div>
             )}
 
-            {/* Status breakdown — pie with inline labels */}
+            {/* Status breakdown — pie with fixed status colors + legend */}
             <div style={{ marginBottom: isCompact ? '36px' : '52px' }}>
               <SectionHeader title="Status Breakdown" rune="ᚲ" />
-              <PieChart data={statusPieData} accent={activeRealm.color} isCompact={isCompact} />
+              <PieChart data={statusPieData} isCompact={isCompact} />
             </div>
 
             {/* Genre breakdown */}
@@ -771,12 +703,6 @@ export default function AnalyticsPage() {
               <BarList data={yearData} accent={activeRealm.color} emptyText="No release year data yet." isCompact={isCompact} />
             </div>
 
-            {/* Day-of-week activity */}
-            <div style={{ marginBottom: isCompact ? '36px' : '52px' }}>
-              <SectionHeader title="Activity by Weekday" rune="ᚹ" />
-              <BarList data={weekdayData} accent={activeRealm.color} emptyText="No activity data yet." isCompact={isCompact} />
-            </div>
-
             {/* Activity heatmap */}
             <div style={{ marginBottom: isCompact ? '36px' : '52px' }}>
               <SectionHeader title="Activity" rune="ᛊ" />
@@ -788,16 +714,6 @@ export default function AnalyticsPage() {
               <div style={{ marginBottom: isCompact ? '36px' : '52px' }}>
                 <SectionHeader title="On This Day" rune="ᛟ" />
                 <OnThisDayList items={onThisDay} accent={activeRealm.color} />
-              </div>
-            )}
-
-            {/* Top 10 tie-in */}
-            {!top10Loading && activeTop10.some(g => g.items.length > 0) && (
-              <div style={{ marginBottom: '20px' }}>
-                <SectionHeader title="Top 10" rune="ᚨ" />
-                {activeTop10.map(g => (
-                  <Top10Strip key={g.label} label={g.label} rune={g.rune} items={g.items} accent={g.accent} />
-                ))}
               </div>
             )}
           </>

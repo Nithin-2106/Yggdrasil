@@ -10,10 +10,10 @@ const API       = '/api/media/drama'
 
 // ── Palette — matched to Dashboard.jsx ──────────────────────────────────────
 const C = {
-  bg:           '#0B0710',
-  surface:      '#181227',
-  surfaceHover: '#221B33',
-  input:        '#120C1C',
+  bg:           '#0B0E1A',
+surface:      '#141B2E',
+surfaceHover: '#1B2438',
+input:        '#0E1424',
   ember:        '#7A3B12',
   emberSoft:    'rgba(122,59,18,0.18)',
   gold:         '#F0B429',
@@ -21,8 +21,8 @@ const C = {
   goldBright:   '#FFCB57',
   electric:     '#38BDF8',
   electricSoft: 'rgba(56,189,248,0.12)',
-  violet:       '#F5468C',
-  violetSoft:   'rgba(245,70,140,0.15)',
+  violet:       '#A855F7',
+violetSoft:   'rgba(168,85,247,0.15)',
   indigo:       '#FF9F45',
   indigoSoft:   'rgba(255,159,69,0.15)',
   green:        '#22C55E',
@@ -30,8 +30,8 @@ const C = {
   red:          '#EF4444',
   redSoft:      'rgba(239,68,68,0.12)',
   text:         '#EDEAF5',
-  textMuted:    '#9C93B4',
-  textDim:      '#453D5C',
+  textMuted:    '#8C97B4',
+textDim:      '#3E4A66',
   borderGold:   'rgba(240,180,41,0.2)',
   borderElec:   'rgba(56,189,248,0.15)',
 }
