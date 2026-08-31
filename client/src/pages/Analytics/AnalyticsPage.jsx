@@ -231,9 +231,14 @@ function PieChart({ data, isCompact, emptyText = 'No status data yet.' }) {
   }
 
   const cx = 100, cy = 100, r = 92
+  // A single 100%-share status is a full circle — the arc's start/end angle
+  // both land on the exact same point (360° === 0° on the unit circle),
+  // which collapses the SVG arc path to nothing and renders invisible.
+  // Draw a plain <circle> in that case instead of an arc path.
+  const isFullCircle = data.length === 1
   let cumulative = 0
 
-  const slices = data.map(d => {
+  const slices = isFullCircle ? [] : data.map(d => {
     const pct = d.value / total
     const startAngle = cumulative
     const endAngle = cumulative + pct * 360
@@ -256,9 +261,13 @@ function PieChart({ data, isCompact, emptyText = 'No status data yet.' }) {
           viewBox="0 0 200 200"
           style={{ width: '100%', maxWidth: size, height: 'auto', display: 'block' }}
         >
-          {slices.map(s => (
-            <path key={s.label} d={s.path} fill={s.color} stroke={C.bg} strokeWidth="1.5" />
-          ))}
+          {isFullCircle ? (
+            <circle cx={cx} cy={cy} r={r} fill={data[0].color} stroke={C.bg} strokeWidth="1.5" />
+          ) : (
+            slices.map(s => (
+              <path key={s.label} d={s.path} fill={s.color} stroke={C.bg} strokeWidth="1.5" />
+            ))
+          )}
         </svg>
       </div>
       <div style={{
