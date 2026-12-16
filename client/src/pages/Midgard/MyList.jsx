@@ -1,13 +1,24 @@
-import { useState, useEffect, useMemo } from 'react'
+// client/src/pages/Midgard/MyList.jsx
+import { useState, useEffect, useMemo, useRef, useCallback, useId } from 'react'
 import axios from 'axios'
 import { useIsCompact } from '../../hooks/useMediaQuery'
-import { C, STATUS_COLOR, TYPE_COLOR } from './theme'
+import { C, FONT, STATUS_COLOR, TYPE_COLOR } from './theme'
+import { SerpentEmblem, Filigree, RuneStone, KnotRule } from './ornaments'
+import { clickable } from './a11y'
 
 const API = '/api/media/drama'
 
-
 const STATUS_TABS = ['All', 'Watching', 'Completed', 'Plan to Watch', 'On Hold', 'Dropped']
 
+// Same runes as the Info page's status chips. On Hold uses Isa (ice).
+const STATUS_CONFIG = {
+  'All':           { color: C.gold,                         rune: 'ᚨ' },
+  'Watching':      { color: STATUS_COLOR.Watching,          rune: 'ᚹ' },
+  'Completed':     { color: STATUS_COLOR.Completed,         rune: 'ᚲ' },
+  'Plan to Watch': { color: STATUS_COLOR['Plan to Watch'],  rune: 'ᛈ' },
+  'On Hold':       { color: STATUS_COLOR['On Hold'],        rune: 'ᛁ' },
+  'Dropped':       { color: STATUS_COLOR.Dropped,           rune: 'ᛞ' },
+}
 
 const TYPE_COUNTRY = { Kdrama: 'Korea', Cdrama: 'China', Jdrama: 'Japan' }
 
@@ -27,16 +38,16 @@ const SORT_OPTIONS = [
   { key: 'rewatchCount',  label: 'Times Watched' },
 ]
 
+// The poster thumbnail sits inside the Title cell.
 const COLUMNS = [
-  { key: 'index',         label: '#',            sortable: false, width: '52px' },
-  { key: 'cover',         label: 'Poster',       sortable: false, width: '100px', rune: 'ᛈ' },
-  { key: 'title',         label: 'Title',        sortable: true,  width: 'auto',  rune: 'ᛏ' },
-  { key: 'country',       label: 'Country',      sortable: true,  width: '150px', rune: 'ᚱ' },
-  { key: 'year',          label: 'Year',         sortable: true,  width: '90px',  rune: 'ᚢ' },
-  { key: 'dateCompleted', label: 'Completed',    sortable: true,  width: '150px', rune: 'ᛞ' },
-  { key: 'format',        label: 'Format',       sortable: true,  width: '100px', rune: 'ᚠ' },
-  { key: 'rewatchCount',  label: 'Times Watched', sortable: true,  width: '120px', rune: 'ᚲ' },
-  { key: 'rating',        label: 'My Score',     sortable: true,  width: '140px', rune: '★' },
+  { key: 'index',         label: '#',             sortable: false, width: '56px',  align: 'center' },
+  { key: 'title',         label: 'Title',         sortable: true,  width: 'auto',  align: 'left'   },
+  { key: 'country',       label: 'Country',       sortable: true,  width: '128px', align: 'center' },
+  { key: 'year',          label: 'Year',          sortable: true,  width: '84px',  align: 'center' },
+  { key: 'dateCompleted', label: 'Completed',     sortable: true,  width: '136px', align: 'left'   },
+  { key: 'format',        label: 'Format',        sortable: true,  width: '108px', align: 'center' },
+  { key: 'rewatchCount',  label: 'Times Watched', sortable: true,  width: '150px', align: 'center' },
+  { key: 'rating',        label: 'My Score',      sortable: true,  width: '150px', align: 'center' },
 ]
 
 const TOTAL_COLUMNS = COLUMNS.length
@@ -61,269 +72,357 @@ function emptyMessage(status, searchQuery, countryFiltered = false) {
   return `Nothing under "${status}" yet`
 }
 
-// ── Sub-components ────────────────────────────────────────────────────────────
-function ScoreDisplay({ rating }) {
-  if (!rating) return (
-    <span style={{ color: C.textDim, fontSize: '14px', fontFamily: '"Cinzel", serif' }}>—</span>
+function scoreColor(r) {
+  if (r >= 8) return C.gold
+  if (r >= 6) return C.primary
+  if (r >= 4) return C.aurora
+  return C.red
+}
+
+const glass = {
+  position: 'relative', borderRadius: 16,
+  background: 'linear-gradient(180deg, rgba(21,35,46,0.72), rgba(14,24,32,0.6))',
+  border: '1px solid rgba(255,255,255,0.07)',
+  boxShadow: 'inset 0 1px 0 rgba(255,255,255,0.05), 0 18px 50px rgba(0,0,0,0.35)',
+}
+
+const placeholder = (size = 18) => (
+  <div style={{
+    width: '100%', height: '100%', display: 'grid', placeItems: 'center',
+    background: `radial-gradient(circle at 50% 40%, ${C.surfaceHover}, ${C.bg})`,
+  }}>
+    <SerpentEmblem size={size} color={C.textDim} strokeWidth={1.2} />
+  </div>
+)
+
+// ── Icons ─────────────────────────────────────────────────────────────────────
+const svgBase = { fill: 'none', stroke: 'currentColor', strokeLinecap: 'round', strokeLinejoin: 'round', 'aria-hidden': true }
+
+function SearchIcon({ size = 15, color }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 24 24" {...svgBase} stroke={color} strokeWidth="1.8">
+      <circle cx="10.5" cy="10.5" r="6.5" /><path d="M15.5 15.5L21 21" />
+    </svg>
   )
-  const color  = rating >= 8 ? C.gold : rating >= 6 ? C.primary : rating >= 4 ? C.aurora : C.red
+}
+
+function CloseIcon({ size = 14 }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 24 24" {...svgBase} strokeWidth="2">
+      <path d="M6 6l12 12M18 6L6 18" />
+    </svg>
+  )
+}
+
+function SortIcon({ size = 18 }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 24 24" {...svgBase} strokeWidth="1.8">
+      <path d="M4 7h16M7 12h10M10 17h4" />
+    </svg>
+  )
+}
+
+function ArrowIcon({ dir = 'asc', size = 12 }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 24 24" {...svgBase} strokeWidth="2.2">
+      {dir === 'asc' ? <path d="M12 19V5M6 11l6-6 6 6" /> : <path d="M12 5v14M6 13l6 6 6-6" />}
+    </svg>
+  )
+}
+
+function SortBothIcon({ size = 12 }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 24 24" {...svgBase} strokeWidth="2">
+      <path d="M8 10l4-4 4 4M8 14l4 4 4-4" />
+    </svg>
+  )
+}
+
+function RewatchIcon({ size = 13 }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 24 24" {...svgBase} strokeWidth="1.9">
+      <path d="M20 12a8 8 0 1 1-2.3-5.6M20 4v5h-5" />
+    </svg>
+  )
+}
+
+function StarIcon({ size = 12, color, filled = true }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 24 24" aria-hidden="true" style={{ flexShrink: 0 }}>
+      <path
+        d="M12 2.8l2.75 5.9 6.45.75-4.78 4.4 1.27 6.37L12 17.02 6.31 20.22l1.27-6.37L2.8 9.45l6.45-.75z"
+        fill={filled ? color : 'none'} stroke={color} strokeWidth="1.4" strokeLinejoin="round"
+        opacity={filled ? 1 : 0.3}
+      />
+    </svg>
+  )
+}
+
+function CalendarIcon({ size = 12 }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 24 24" {...svgBase} strokeWidth="1.8">
+      <rect x="4" y="5" width="16" height="15" rx="3" /><path d="M8 3v4M16 3v4M4 10h16" />
+    </svg>
+  )
+}
+
+function CheckIcon({ size = 12 }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 24 24" {...svgBase} strokeWidth="2.4">
+      <path d="M5 12.5l4.5 4.5L19 7.5" />
+    </svg>
+  )
+}
+
+// ── Small pieces ──────────────────────────────────────────────────────────────
+function StatusChip({ status, small }) {
+  const sc = STATUS_COLOR[status] || C.textMuted
+  return (
+    <span style={{
+      display: 'inline-flex', alignItems: 'center', gap: 6, alignSelf: 'flex-start',
+      fontSize: small ? 9 : 10, fontWeight: 600, letterSpacing: '0.1em', color: sc,
+      padding: small ? '3px 9px' : '4px 11px', borderRadius: 999,
+      border: `1px solid ${sc}44`, background: `${sc}12`,
+      fontFamily: FONT.display, whiteSpace: 'nowrap',
+    }}>
+      <span aria-hidden="true" style={{ width: 6, height: 6, borderRadius: '50%', background: sc, boxShadow: `0 0 8px ${sc}` }} />
+      {status}
+    </span>
+  )
+}
+
+function FormatBadge({ format, type }) {
+  if (!format) return <span style={{ color: C.textDim, fontFamily: FONT.display }}>—</span>
+  const fc = TYPE_COLOR[type] || C.primary
+  return (
+    <span style={{
+      display: 'inline-block', fontSize: 10, fontWeight: 600, letterSpacing: '0.14em', color: fc,
+      padding: '4px 11px', borderRadius: 999, border: `1px solid ${fc}55`, background: `${fc}12`,
+      fontFamily: FONT.display, whiteSpace: 'nowrap',
+    }}>{format}</span>
+  )
+}
+
+function CountryPill({ drama }) {
+  const country = getCountry(drama)
+  if (country === '—') return <span style={{ color: C.textDim, fontFamily: FONT.display }}>—</span>
+  const tc = TYPE_COLOR[drama.type] || C.textMuted
+  return (
+    <span style={{
+      display: 'inline-flex', alignItems: 'center', gap: 6,
+      fontSize: 10, fontWeight: 600, letterSpacing: '0.14em', color: tc,
+      padding: '4px 11px', borderRadius: 999, border: `1px solid ${tc}44`, background: `${tc}10`,
+      fontFamily: FONT.display, whiteSpace: 'nowrap',
+    }}>
+      <span aria-hidden="true" style={{ width: 5, height: 5, borderRadius: '50%', background: tc }} />
+      {country}
+    </span>
+  )
+}
+
+// Small dark-glass badge that sits on posters (as on the Dashboard).
+function PosterBadge({ color, children, style }) {
+  return (
+    <div style={{
+      position: 'absolute', padding: '2px 7px', borderRadius: 999,
+      background: C.veil, border: `1px solid ${color}66`,
+      fontSize: 8, letterSpacing: '0.12em', color, fontFamily: FONT.display, fontWeight: 600,
+      lineHeight: 1.3, whiteSpace: 'nowrap',
+      ...style,
+    }}>{children}</div>
+  )
+}
+
+// ── Score display ─────────────────────────────────────────────────────────────
+function ScoreDisplay({ rating }) {
+  if (!rating) {
+    return <span style={{ color: C.textDim, fontSize: 14, fontFamily: FONT.display }}>—</span>
+  }
+  const color  = scoreColor(rating)
   const filled = Math.round(rating / 2)
   return (
-    <div style={{ display: 'flex', alignItems: 'center', gap: '7px', justifyContent: 'center' }}>
-      <div style={{ display: 'flex', gap: '2px' }}>
-        {Array.from({ length: 5 }, (_, i) => (
-          <span key={i} style={{
-            fontSize: '14px',
-            color: i < filled ? color : C.textDim + '44',
-            textShadow: i < filled ? `0 0 6px ${color}` : 'none',
-          }}>★</span>
-        ))}
+    <div style={{ display: 'flex', alignItems: 'center', gap: 8, justifyContent: 'center' }} aria-label={`${rating} out of 10`}>
+      <div style={{ display: 'flex', gap: 2 }}>
+        {Array.from({ length: 5 }, (_, i) => <StarIcon key={i} size={12} color={color} filled={i < filled} />)}
       </div>
-      <span style={{
-        fontFamily: '"Cinzel", serif', fontSize: '15px', fontWeight: 700,
-        color, textShadow: `0 0 10px ${color}66`,
-      }}>{rating}</span>
+      <span style={{ fontFamily: FONT.display, fontSize: 15, fontWeight: 700, color, textShadow: `0 0 12px ${color}55`, minWidth: 22, textAlign: 'left' }}>
+        {rating}
+      </span>
     </div>
   )
 }
 
+// Midgard shows rewatches as "N×", and a dash when there are none.
 function RewatchDisplay({ count }) {
-  if (!count) return (
-    <span style={{ color: C.textDim, fontSize: '14px', fontFamily: '"Cinzel", serif' }}>—</span>
-  )
+  if (!count) {
+    return <span style={{ color: C.textDim, fontSize: 14, fontFamily: FONT.display }}>—</span>
+  }
   return (
     <span style={{
-      fontFamily: '"Cinzel", serif', fontSize: '14px', fontWeight: 700,
-      color: C.gold, display: 'inline-flex', alignItems: 'center', gap: '4px',
+      display: 'inline-flex', alignItems: 'center', gap: 6,
+      fontFamily: FONT.display, fontSize: 14, fontWeight: 700, color: C.gold,
     }}>
-      <span style={{ fontSize: '12px', opacity: 0.75 }}>↻</span>{count}×
+      <span style={{ opacity: 0.75, display: 'inline-flex' }}><RewatchIcon size={13} /></span>
+      {count}×
     </span>
   )
 }
 
-function SortIndicator({ direction }) {
-  return (
-    <span style={{ display: 'inline-flex', alignItems: 'center', marginLeft: '6px', fontSize: '13px', color: C.primary }}>
-      {direction === 'asc' ? '↑' : '↓'}
-    </span>
-  )
-}
-
+// ── Table header cell ─────────────────────────────────────────────────────────
 function HeaderCell({ col, sortKey, sortDir, onSort }) {
-  const [hovered, setHovered] = useState(false)
-  const isActive = sortKey === col.key
-  const isCentered = col.key === 'rating' || col.key === 'rewatchCount'
+  const isActive = col.sortable && sortKey === col.key
+  const ariaSort = col.sortable ? (isActive ? (sortDir === 'asc' ? 'ascending' : 'descending') : 'none') : undefined
+  const labelStyle = {
+    fontFamily: FONT.display, fontSize: 10.5, letterSpacing: '0.24em', fontWeight: 700, textTransform: 'uppercase',
+    whiteSpace: 'nowrap',
+  }
 
   return (
     <th
-      onClick={() => col.sortable && onSort(col.key)}
-      onMouseEnter={() => setHovered(true)}
-      onMouseLeave={() => setHovered(false)}
+      scope="col"
+      aria-sort={ariaSort}
       style={{
-        width: col.width,
-        padding: '16px 18px',
-        textAlign: isCentered ? 'center' : 'left',
-        fontFamily: '"Cinzel", serif',
-        fontSize: '11px', letterSpacing: '0.25em', fontWeight: 700,
-        textTransform: 'uppercase',
-        color: isActive ? C.primary : hovered && col.sortable ? C.text : C.textMuted,
-        background: isActive
-          ? `linear-gradient(180deg, ${C.primarySoft}, transparent)`
-          : hovered && col.sortable ? C.surfaceHover : 'transparent',
-        borderTop: 'none', borderLeft: 'none',
-        borderRight: col.key !== 'rating' ? `1px solid ${C.borderGold}` : 'none',
-        borderBottom: `2px solid ${isActive ? C.primary : C.borderGold}`,
-        cursor: col.sortable ? 'pointer' : 'default',
-        userSelect: 'none',
-        transition: 'all 0.2s ease',
-        whiteSpace: 'nowrap',
+        width: col.width, padding: 0, textAlign: col.align,
+        borderBottom: `1px solid ${isActive ? C.gold + '66' : C.borderGold}`,
+        background: isActive ? `linear-gradient(180deg, transparent, ${C.goldSoft})` : 'transparent',
       }}
     >
-      <span style={{ color: C.gold + '66', marginRight: '6px', fontSize: '13px' }}>{col.rune}</span>
-      {col.label}
-      {isActive && <SortIndicator direction={sortDir} />}
-      {!isActive && col.sortable && hovered && (
-        <span style={{ marginLeft: '6px', fontSize: '12px', color: C.textDim, opacity: 0.5 }}>↕</span>
+      {col.sortable ? (
+        <button
+          type="button"
+          className="mid-ml-th"
+          onClick={() => onSort(col.key)}
+          style={{
+            ...labelStyle,
+            width: '100%', minHeight: 50, padding: '0 16px',
+            display: 'flex', alignItems: 'center', gap: 7,
+            justifyContent: col.align === 'center' ? 'center' : 'flex-start',
+            color: isActive ? C.gold : C.textMuted,
+            background: 'transparent', border: 'none', cursor: 'pointer',
+          }}
+        >
+          {col.label}
+          <span className={isActive ? undefined : 'mid-ml-th-hint'} style={{ display: 'inline-flex', color: isActive ? C.gold : C.textDim }}>
+            {isActive ? <ArrowIcon dir={sortDir} size={12} /> : <SortBothIcon size={12} />}
+          </span>
+        </button>
+      ) : (
+        <span style={{ ...labelStyle, display: 'block', padding: '0 16px', lineHeight: '50px', color: C.textDim }}>{col.label}</span>
       )}
     </th>
   )
 }
 
+// ── Drama row (desktop table) ─────────────────────────────────────────────────
 function DramaRow({ drama, index, onNavigate }) {
-  const [hovered, setHovered] = useState(false)
   const sc = STATUS_COLOR[drama.status] || C.textMuted
-  const tc = TYPE_COLOR[drama.type]    || C.textMuted
   const canNavigate = !!drama.tmdbId
+  const goToInfo = () => onNavigate('Info', drama.tmdbId)
 
-  const goToInfo = () => { if (canNavigate) onNavigate('Info', drama.tmdbId) }
-
-  const tdBase = {
-    borderBottom: `1px solid ${C.borderGold}`,
-    borderRight:  `1px solid ${C.borderGold}`,
-    verticalAlign: 'middle',
-  }
+  const td = { padding: '12px 16px', borderBottom: '1px solid rgba(255,255,255,0.05)', verticalAlign: 'middle' }
 
   return (
     <tr
-      onMouseEnter={() => setHovered(true)}
-      onMouseLeave={() => setHovered(false)}
-      style={{
-        background: hovered
-          ? `linear-gradient(90deg, ${sc}0a, ${C.surfaceHover}, ${C.surface})`
-          : index % 2 === 0 ? C.surface : C.bg,
-        borderLeft: `2px solid ${hovered ? sc : 'transparent'}`,
-        transition: 'all 0.2s ease',
-      }}
+      className="mid-ml-row"
+      {...clickable(goToInfo, canNavigate)}
+      aria-label={canNavigate ? drama.title : undefined}
+      style={{ '--sc': sc, cursor: canNavigate ? 'pointer' : 'default' }}
     >
-      <td style={{ ...tdBase, padding: '0 18px', textAlign: 'center', width: '52px' }}>
-        <span style={{ fontFamily: '"Cinzel", serif', fontSize: '13px', color: C.textDim }}>
-          {index + 1}
-        </span>
+      {/* # with the status gem on the left edge */}
+      <td style={{ ...td, textAlign: 'center', position: 'relative' }}>
+        <span aria-hidden="true" className="mid-ml-gem" style={{ position: 'absolute', left: 0, top: '22%', bottom: '22%', width: 2, borderRadius: 2, background: sc, boxShadow: `0 0 10px ${sc}` }} />
+        <span style={{ fontFamily: FONT.display, fontSize: 13, color: C.textDim }}>{index + 1}</span>
       </td>
 
-      <td style={{ ...tdBase, padding: '8px 10px', width: '100px' }}>
-        <div
-          onClick={goToInfo}
-          style={{
-            width: '95px', height: '140px',
-            background: C.input,
-            border: `1px solid ${hovered && canNavigate ? sc + '99' : C.borderGold}`,
-            overflow: 'hidden',
-            cursor: canNavigate ? 'pointer' : 'default',
-            transition: 'border-color 0.2s, box-shadow 0.2s',
-            boxShadow: hovered && canNavigate ? `0 4px 16px ${sc}33` : 'none',
-          }}
-        >
-          {drama.coverImage
-            ? <img src={drama.coverImage} alt={drama.title} style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }} />
-            : <div style={{
-                width: '100%', height: '100%',
-                display: 'flex', alignItems: 'center', justifyContent: 'center',
-                fontSize: '20px', color: C.textDim,
-                background: `linear-gradient(135deg, ${C.surface}, ${C.bg})`,
-              }}>📺</div>
-          }
-        </div>
-      </td>
-
-      <td style={{ ...tdBase, padding: '14px 18px' }}>
-        <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
-          <span
-            onClick={goToInfo}
-            style={{
-              fontSize: '16px', fontWeight: 600,
-              color: hovered ? C.primary : C.text,
-              cursor: canNavigate ? 'pointer' : 'default',
-              transition: 'color 0.2s',
-              textDecoration: hovered && canNavigate ? 'underline' : 'none',
-              textDecorationColor: C.primary + '66',
-              textUnderlineOffset: '3px',
-              lineHeight: 1.3,
-            }}
-          >
-            {drama.title}
-          </span>
-          {!canNavigate && (
-            <span style={{ fontSize: '10px', color: C.textDim + '88', fontFamily: '"Cinzel", serif', letterSpacing: '0.1em' }}>
-              (no TMDB link — re-add to enable)
-            </span>
-          )}
-          <span style={{
-            fontSize: '11px', letterSpacing: '0.12em',
-            color: sc, padding: '4px 10px',
-            border: `1px solid ${sc}55`,
-            background: `${sc}10`,
-            fontFamily: '"Cinzel", serif', whiteSpace: 'nowrap', alignSelf: 'flex-start',
+      {/* Poster + title + status */}
+      <td style={td}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 16, minWidth: 0 }}>
+          <div className="mid-ml-thumb" style={{
+            width: 46, height: 66, flexShrink: 0, borderRadius: 8, overflow: 'hidden',
+            background: C.surface, border: '1px solid rgba(255,255,255,0.08)',
+            boxShadow: '0 6px 16px rgba(0,0,0,0.45)',
           }}>
-            {drama.status}
-          </span>
+            {drama.coverImage
+              ? <img src={drama.coverImage} alt="" loading="lazy" style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }} />
+              : placeholder(16)
+            }
+          </div>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 7, minWidth: 0 }}>
+            <span className="mid-ml-title" style={{
+              fontSize: 15, fontWeight: 600, lineHeight: 1.3, color: C.textMuted,
+              overflow: 'hidden', display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical',
+            }}>
+              {drama.title}
+            </span>
+            {!canNavigate && (
+              <span style={{ fontSize: 13, color: C.textDim, fontFamily: FONT.story, fontStyle: 'italic' }}>
+                No TMDB link. Re-add to enable.
+              </span>
+            )}
+            <StatusChip status={drama.status} />
+          </div>
         </div>
       </td>
 
-      <td style={{ ...tdBase, padding: '14px 18px', width: '150px' }}>
-        <span style={{ fontSize: '14px', color: tc, fontFamily: '"Cinzel", serif', letterSpacing: '0.05em' }}>
-          {getCountry(drama)}
-        </span>
+      <td style={{ ...td, textAlign: 'center' }}>
+        <CountryPill drama={drama} />
       </td>
 
-      <td style={{ ...tdBase, padding: '14px 18px', width: '90px', textAlign: 'center' }}>
-        <span style={{ fontFamily: '"Cinzel", serif', fontSize: '15px', color: C.textMuted }}>
-          {drama.year || '—'}
-        </span>
+      <td style={{ ...td, textAlign: 'center' }}>
+        <span style={{ fontFamily: FONT.display, fontSize: 14, color: drama.year ? C.textMuted : C.textDim }}>{drama.year || '—'}</span>
       </td>
 
-      <td style={{ ...tdBase, padding: '14px 18px', width: '150px' }}>
-        <span style={{ fontSize: '13px', color: drama.dateCompleted ? C.textMuted : C.textDim, fontFamily: '"Cinzel", serif', letterSpacing: '0.03em' }}>
+      <td style={td}>
+        <span style={{ fontSize: 13, color: drama.dateCompleted ? C.textMuted : C.textDim, fontFamily: FONT.display, letterSpacing: '0.03em', whiteSpace: 'nowrap' }}>
           {formatDate(drama.dateCompleted)}
         </span>
       </td>
 
-      <td style={{ ...tdBase, padding: '14px 18px', width: '100px', textAlign: 'center' }}>
-        <span style={{ fontSize: '11px', letterSpacing: '0.12em', color: C.textMuted, padding: '4px 10px', border: `1px solid ${C.borderGold}`, background: C.bg, fontFamily: '"Cinzel", serif', whiteSpace: 'nowrap' }}>
-          {drama.format || '—'}
-        </span>
+      <td style={{ ...td, textAlign: 'center' }}>
+        <FormatBadge format={drama.format} type={drama.type} />
       </td>
 
-      <td style={{ ...tdBase, padding: '14px 18px', width: '120px', textAlign: 'center' }}>
+      <td style={{ ...td, textAlign: 'center' }}>
         <RewatchDisplay count={drama.rewatchCount} />
       </td>
 
-      <td style={{ ...tdBase, borderRight: 'none', padding: '14px 18px', width: '140px', textAlign: 'center' }}>
+      <td style={{ ...td, textAlign: 'center' }}>
         <ScoreDisplay rating={drama.rating} />
       </td>
     </tr>
   )
 }
 
-function EmptyState({ status, searchQuery, countryFiltered }) {
-  return (
-    <tr>
-      <td colSpan={TOTAL_COLUMNS}>
-        <div style={{ padding: '64px 24px', textAlign: 'center' }}>
-          <div style={{ fontFamily: '"Cinzel", serif', fontSize: '32px', color: C.gold + '22', letterSpacing: '0.4em', marginBottom: '16px' }}>ᛗ</div>
-          <div style={{ fontFamily: '"Cinzel", serif', fontSize: '13px', letterSpacing: '0.3em', color: C.textDim, textTransform: 'uppercase' }}>
-            {emptyMessage(status, searchQuery, countryFiltered)}
-          </div>
-        </div>
-      </td>
-    </tr>
-  )
-}
-
+// ── Status tab (rune chip) ────────────────────────────────────────────────────
 function StatusTab({ label, count, active, onClick, isCompact }) {
-  const [hovered, setHovered] = useState(false)
-  const activeColor = STATUS_COLOR[label] || C.primary
-
+  const { color, rune } = STATUS_CONFIG[label] || STATUS_CONFIG.All
   return (
     <button
+      type="button"
+      className="mid-ml-tab"
       onClick={onClick}
-      onMouseEnter={() => setHovered(true)}
-      onMouseLeave={() => setHovered(false)}
+      aria-pressed={active}
       style={{
-        fontFamily: '"Cinzel", serif', fontSize: '11px',
-        letterSpacing: '0.2em', textTransform: 'uppercase',
-        color: active ? activeColor : hovered ? C.text : C.textMuted,
-        background: active ? `${activeColor}15` : hovered ? C.surfaceHover : 'transparent',
-        borderTop:    `1px solid ${active ? activeColor + '55' : hovered ? C.borderPrimary : C.borderGold}`,
-        borderLeft:   `1px solid ${active ? activeColor + '55' : hovered ? C.borderPrimary : C.borderGold}`,
-        borderRight:  `1px solid ${active ? activeColor + '55' : hovered ? C.borderPrimary : C.borderGold}`,
-        borderBottom: `2px solid ${active ? activeColor : 'transparent'}`,
-        padding: isCompact ? '11px 18px' : '10px 20px',
-        minHeight: isCompact ? '40px' : 'auto',
-        flexShrink: 0,
+        display: 'inline-flex', alignItems: 'center', gap: 8, flexShrink: 0,
+        minHeight: isCompact ? 44 : 40, padding: isCompact ? '0 14px' : '0 16px', borderRadius: 999,
+        fontFamily: FONT.display, fontSize: 11, fontWeight: 600, letterSpacing: '0.1em', whiteSpace: 'nowrap',
+        color: active ? C.bg : color,
+        background: active ? color : `${color}10`,
+        border: `1px solid ${active ? color : color + '40'}`,
+        boxShadow: active ? `0 0 18px ${color}55` : 'none',
         cursor: 'pointer',
-        transition: 'all 0.2s ease',
-        display: 'flex', alignItems: 'center', gap: '8px', whiteSpace: 'nowrap',
+        WebkitTapHighlightColor: 'transparent', touchAction: 'manipulation',
       }}
     >
+      <span aria-hidden="true" style={{ fontSize: 13, lineHeight: 1 }}>{rune}</span>
       {label}
       {count > 0 && (
         <span style={{
-          fontSize: '10px',
-          color: active ? activeColor : C.textDim,
-          background: active ? `${activeColor}20` : C.surface,
-          border: `1px solid ${active ? activeColor + '44' : C.borderGold}`,
-          padding: '1px 6px', borderRadius: '2px', fontWeight: 700, transition: 'all 0.2s',
+          fontSize: 10, fontWeight: 700, letterSpacing: '0.04em', lineHeight: 1,
+          padding: '3px 7px', borderRadius: 999, minWidth: 12, textAlign: 'center',
+          color,
+          background: active ? C.bg : `${color}1c`,
+          border: `1px solid ${active ? C.bg : color + '33'}`,
         }}>
           {count}
         </span>
@@ -332,161 +431,267 @@ function StatusTab({ label, count, active, onClick, isCompact }) {
   )
 }
 
-// ── Mobile floating card ─────────────────────────────────────────────────────
+// ── Search field (navbar pill style) ─────────────────────────────────────────
+function FilterField({ value, onChange, isCompact }) {
+  const [focused, setFocused] = useState(false)
+  return (
+    <div style={{ position: 'relative', display: 'flex', alignItems: 'center', flex: isCompact ? 1 : 'none', minWidth: 0 }}>
+      <span style={{ position: 'absolute', left: isCompact ? 15 : 13, top: '50%', transform: 'translateY(-50%)', display: 'flex', pointerEvents: 'none' }}>
+        <SearchIcon size={isCompact ? 17 : 15} color={focused ? C.primary : C.textMuted} />
+      </span>
+      <input
+        type="search"
+        className="mid-ml-search"
+        aria-label="Filter your list by title"
+        placeholder="Filter by title…"
+        value={value}
+        onChange={(e) => onChange(e.target.value)}
+        onFocus={() => setFocused(true)}
+        onBlur={() => setFocused(false)}
+        inputMode="search"
+        enterKeyHint="search"
+        autoComplete="off"
+        autoCorrect="off"
+        spellCheck="false"
+        style={{
+          paddingLeft: isCompact ? 42 : 36, paddingRight: value ? 44 : 16,
+          height: isCompact ? 46 : 38,
+          width: isCompact ? '100%' : 230,
+          boxSizing: 'border-box',
+          background: focused ? 'rgba(14,24,32,0.95)' : 'rgba(9,16,21,0.7)',
+          border: `1px solid ${focused ? C.primary + '88' : C.borderPrimary}`,
+          borderRadius: 999,
+          color: C.text, fontSize: isCompact ? 16 : 15, fontFamily: FONT.story, fontStyle: 'italic',
+          outline: 'none',
+          boxShadow: focused ? `0 0 0 3px ${C.primary}1a, 0 0 22px ${C.primary}22` : 'none',
+          WebkitAppearance: 'none',
+        }}
+      />
+      {value && (
+        <button
+          type="button"
+          onClick={() => onChange('')}
+          aria-label="Clear filter"
+          style={{
+            position: 'absolute', right: isCompact ? 1 : 3, top: '50%', transform: 'translateY(-50%)',
+            width: isCompact ? 44 : 32, height: isCompact ? 44 : 32, borderRadius: '50%',
+            display: 'grid', placeItems: 'center',
+            background: 'none', border: 'none', color: C.textMuted, cursor: 'pointer', padding: 0,
+            WebkitTapHighlightColor: 'transparent',
+          }}
+        >
+          <CloseIcon size={isCompact ? 15 : 13} />
+        </button>
+      )}
+    </div>
+  )
+}
+
+// ── Mobile card ───────────────────────────────────────────────────────────────
 function MobileDramaCard({ drama, onNavigate }) {
   const sc = STATUS_COLOR[drama.status] || C.textMuted
-  const tc = TYPE_COLOR[drama.type]    || C.textMuted
+  const tc = TYPE_COLOR[drama.type] || C.textMuted
   const canNavigate = !!drama.tmdbId
-
-  const meta = [getCountry(drama), drama.format, drama.year].filter(Boolean).join(' · ')
+  const rewatches = drama.rewatchCount || 0
+  const rc = drama.rating ? scoreColor(drama.rating) : C.textDim
+  const country = TYPE_COUNTRY[drama.type]
 
   return (
     <div
-      onClick={() => canNavigate && onNavigate('Info', drama.tmdbId)}
+      className="mid-ml-card"
+      {...clickable(() => onNavigate('Info', drama.tmdbId), canNavigate)}
+      aria-label={canNavigate ? drama.title : undefined}
       style={{
-        display: 'flex', gap: '12px',
-        padding: '12px',
-        background: C.surface,
-        border: `1px solid ${C.borderGold}`,
-        borderLeft: `3px solid ${sc}`,
-        boxShadow: '0 4px 16px rgba(0,0,0,0.4)',
+        position: 'relative', overflow: 'hidden',
+        display: 'flex', gap: 12, padding: '10px 12px 10px 10px',
+        borderRadius: 14,
+        background: `linear-gradient(90deg, ${sc}10, rgba(21,35,46,0.62) 38%, rgba(14,24,32,0.5))`,
+        border: '1px solid rgba(255,255,255,0.06)',
+        boxShadow: '0 8px 22px rgba(0,0,0,0.35)',
         cursor: canNavigate ? 'pointer' : 'default',
+        WebkitTapHighlightColor: 'transparent', touchAction: 'manipulation',
       }}
     >
+      <span aria-hidden="true" style={{ position: 'absolute', left: 0, top: '18%', bottom: '18%', width: 2, borderRadius: 2, background: sc, boxShadow: `0 0 10px ${sc}` }} />
+
       <div style={{
-        width: '76px', height: '108px', flexShrink: 0,
-        background: C.input,
-        border: `1px solid ${C.borderGold}`,
-        overflow: 'hidden',
+        width: 72, height: 104, flexShrink: 0, position: 'relative',
+        borderRadius: 10, overflow: 'hidden', background: C.surface,
+        border: '1px solid rgba(255,255,255,0.08)',
       }}>
         {drama.coverImage
-          ? <img src={drama.coverImage} alt={drama.title} style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }} />
-          : <div style={{
-              width: '100%', height: '100%',
-              display: 'flex', alignItems: 'center', justifyContent: 'center',
-              fontSize: '20px', color: C.textDim,
-            }}>📺</div>
+          ? <img src={drama.coverImage} alt="" loading="lazy" style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }} />
+          : placeholder(22)
         }
+        {country && (
+          <>
+            <div aria-hidden="true" style={{ position: 'absolute', inset: 0, background: 'linear-gradient(180deg, rgba(6,12,16,0.5), transparent 35%)' }} />
+            <PosterBadge color={tc} style={{ top: 5, left: 5 }}>{country.toUpperCase()}</PosterBadge>
+          </>
+        )}
       </div>
 
-      <div style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', gap: '6px' }}>
+      <div style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', gap: 6 }}>
         <span style={{
-          fontSize: '14px', fontWeight: 600, color: C.text, lineHeight: 1.3,
+          fontSize: 14, fontWeight: 600, color: C.text, lineHeight: 1.3,
           display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflow: 'hidden',
+          overflowWrap: 'anywhere',
         }}>{drama.title}</span>
 
-        {meta && (
-          <span style={{ fontSize: '11px', color: tc, fontFamily: '"Cinzel", serif', letterSpacing: '0.05em' }}>
-            {meta}
-          </span>
-        )}
-
-        <div style={{ display: 'flex', alignItems: 'center', gap: '10px', marginTop: 'auto', flexWrap: 'wrap' }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap', fontFamily: FONT.display }}>
           {drama.rating ? (
-            <span style={{ fontSize: '12px', color: C.gold, fontFamily: '"Cinzel", serif', fontWeight: 700 }}>
-              ★ {drama.rating}
+            <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4, fontSize: 13, fontWeight: 700, color: rc }}>
+              <StarIcon size={12} color={rc} />{drama.rating}
             </span>
           ) : (
-            <span style={{ fontSize: '11px', color: C.textDim }}>—</span>
+            <span style={{ fontSize: 12, color: C.textDim }}>—</span>
           )}
-          {drama.rewatchCount > 0 && (
-            <span style={{ fontSize: '11px', color: C.gold, fontFamily: '"Cinzel", serif', fontWeight: 700, display: 'inline-flex', alignItems: 'center', gap: '3px' }}>
-              <span style={{ fontSize: '10px', opacity: 0.75 }}>↻</span>{drama.rewatchCount}×
-            </span>
-          )}
-          {drama.dateCompleted && (
-            <span style={{ fontSize: '10px', color: C.textDim, fontFamily: '"Cinzel", serif' }}>
-              {formatDate(drama.dateCompleted)}
+          {drama.format && <span style={{ fontSize: 11, color: tc, letterSpacing: '0.05em' }}>{drama.format}</span>}
+          {drama.year && <span style={{ fontSize: 11, color: C.textDim }}>{drama.year}</span>}
+          {rewatches > 0 && (
+            <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4, fontSize: 11, fontWeight: 700, color: C.gold }}>
+              <RewatchIcon size={12} />{rewatches}×
             </span>
           )}
         </div>
 
-        <span style={{
-          fontSize: '9px', letterSpacing: '0.1em', color: sc,
-          padding: '2px 8px', border: `1px solid ${sc}55`, background: `${sc}12`,
-          fontFamily: '"Cinzel", serif', alignSelf: 'flex-start',
-        }}>{drama.status}</span>
+        {drama.dateCompleted && (
+          <span style={{ display: 'inline-flex', alignItems: 'center', gap: 5, fontSize: 10.5, color: C.textDim, fontFamily: FONT.display, letterSpacing: '0.03em' }}>
+            <CalendarIcon size={11} />{formatDate(drama.dateCompleted)}
+          </span>
+        )}
+
+        <div style={{ marginTop: 'auto' }}>
+          <StatusChip status={drama.status} small />
+        </div>
       </div>
     </div>
   )
 }
 
-// ── Mobile sort + country filter popup ───────────────────────────────────────
+// ── Sort + country filter popup (glass sheet) ────────────────────────────────
+const sheetLabel = {
+  fontFamily: FONT.display, fontSize: 10, fontWeight: 700, letterSpacing: '0.24em',
+  color: C.textDim, marginBottom: 10,
+}
+
 function FilterPopup({ sortKey, sortDir, onSort, selectedCountries, onToggleCountry, onClose }) {
+  const headingId = useId()
+  const sheetRef  = useRef(null)
+
+  // Escape closes; focus moves into the sheet on open
+  useEffect(() => {
+    const onKey = e => { if (e.key === 'Escape') onClose() }
+    window.addEventListener('keydown', onKey)
+    sheetRef.current?.querySelector('[aria-pressed="true"]')?.focus()
+    return () => window.removeEventListener('keydown', onKey)
+  }, [onClose])
+
   return (
     <div
       onClick={e => e.target === e.currentTarget && onClose()}
       style={{
         position: 'fixed', inset: 0, zIndex: 9999,
-        background: 'rgba(6,12,16,0.88)',
+        background: 'rgba(3,7,10,0.86)',
         display: 'flex', alignItems: 'flex-end', justifyContent: 'center',
       }}
     >
-      <div style={{
-        width: '100%', maxWidth: '480px',
-        background: C.surface, border: `1px solid ${C.borderGold}`,
-        borderBottom: 'none',
-        padding: '20px 20px calc(96px + env(safe-area-inset-bottom, 0px))',
-        boxShadow: '0 -20px 60px rgba(0,0,0,0.6)',
-        maxHeight: '80vh', overflowY: 'auto',
-      }}>
-        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '18px' }}>
-          <span style={{ fontFamily: '"Cinzel", serif', fontSize: '12px', letterSpacing: '0.25em', color: C.gold }}>
-            SORT &amp; FILTER
+      <div
+        ref={sheetRef}
+        role="dialog" aria-modal="true" aria-labelledby={headingId}
+        style={{
+          position: 'relative', boxSizing: 'border-box',
+          width: '100%', maxWidth: 480,
+          background: `linear-gradient(180deg, ${C.surfaceHover}, ${C.surface} 45%)`,
+          border: `1px solid ${C.borderGold}`, borderBottom: 'none',
+          borderRadius: '20px 20px 0 0',
+          padding: '18px 20px calc(96px + env(safe-area-inset-bottom, 0px))',
+          boxShadow: `0 -24px 70px rgba(0,0,0,0.7), 0 0 50px ${C.gold}10`,
+          maxHeight: '80vh', overflowY: 'auto',
+          animation: 'mid-rise .35s cubic-bezier(.16,1,.3,1)',
+        }}
+      >
+        <Filigree color={C.gold} size={13} opacity={0.55} inset={8} />
+
+        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 10 }}>
+          <span style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+            <RuneStone rune="ᚱ" color={C.gold} size={26} />
+            <span id={headingId} style={{ fontFamily: FONT.display, fontSize: 12, fontWeight: 700, letterSpacing: '0.26em', color: C.gold }}>
+              SORT &amp; FILTER
+            </span>
           </span>
           <button
+            type="button"
             onClick={onClose}
-            style={{ background: 'none', border: 'none', color: C.textDim, fontSize: '20px', cursor: 'pointer' }}
-          >×</button>
+            aria-label="Close"
+            style={{
+              width: 44, height: 44, borderRadius: '50%', display: 'grid', placeItems: 'center',
+              background: 'rgba(255,255,255,0.04)', border: '1px solid rgba(255,255,255,0.08)',
+              color: C.textMuted, cursor: 'pointer', padding: 0, WebkitTapHighlightColor: 'transparent',
+            }}
+          ><CloseIcon size={15} /></button>
         </div>
 
-        <div style={{ fontSize: '10px', letterSpacing: '0.2em', color: C.textDim, fontFamily: '"Cinzel", serif', marginBottom: '10px' }}>
-          SORT BY
-        </div>
-        <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px', marginBottom: '22px' }}>
+        <KnotRule color={C.gold} style={{ marginBottom: 16 }} />
+
+        <div style={sheetLabel}>SORT BY</div>
+        <div role="group" aria-label="Sort by" style={{ display: 'flex', flexWrap: 'wrap', gap: 8, marginBottom: 22 }}>
           {SORT_OPTIONS.map(opt => {
             const active = sortKey === opt.key
             return (
               <button
                 key={opt.key}
+                type="button"
                 onClick={() => onSort(opt.key)}
+                aria-pressed={active}
+                aria-label={active ? `${opt.label}, ${sortDir === 'asc' ? 'ascending' : 'descending'}` : opt.label}
                 style={{
-                  fontFamily: '"Cinzel", serif', fontSize: '11px', letterSpacing: '0.1em',
-                  color: active ? C.primary : C.textMuted,
-                  background: active ? C.primarySoft : 'transparent',
-                  border: `1px solid ${active ? C.primary + '66' : C.borderGold}`,
-                  padding: '9px 14px', cursor: 'pointer',
-                  display: 'flex', alignItems: 'center', gap: '6px',
+                  fontFamily: FONT.display, fontSize: 11, fontWeight: 600, letterSpacing: '0.1em',
+                  color: active ? C.bg : C.textMuted,
+                  background: active ? C.primary : 'rgba(255,255,255,0.03)',
+                  border: `1px solid ${active ? C.primary : 'rgba(255,255,255,0.1)'}`,
+                  boxShadow: active ? `0 0 16px ${C.primary}44` : 'none',
+                  borderRadius: 999, padding: '0 16px', minHeight: 44, cursor: 'pointer',
+                  display: 'inline-flex', alignItems: 'center', gap: 7,
+                  WebkitTapHighlightColor: 'transparent', touchAction: 'manipulation',
                 }}
               >
                 {opt.label}
-                {active && <span style={{ fontSize: '11px' }}>{sortDir === 'asc' ? '↑' : '↓'}</span>}
+                {active && <ArrowIcon dir={sortDir} size={12} />}
               </button>
             )
           })}
         </div>
 
-        <div style={{ fontSize: '10px', letterSpacing: '0.2em', color: C.textDim, fontFamily: '"Cinzel", serif', marginBottom: '10px' }}>
-          COUNTRY
-        </div>
-        <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px' }}>
+        <div style={sheetLabel}>COUNTRY</div>
+        <div role="group" aria-label="Country" style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
           {COUNTRY_FILTERS.map(({ type, label }) => {
             const checked = selectedCountries.includes(type)
             const tc = TYPE_COLOR[type]
             return (
               <button
                 key={type}
+                type="button"
                 onClick={() => onToggleCountry(type)}
+                aria-pressed={checked}
                 style={{
-                  fontFamily: '"Cinzel", serif', fontSize: '11px', letterSpacing: '0.1em',
+                  fontFamily: FONT.display, fontSize: 11, fontWeight: 600, letterSpacing: '0.1em',
                   color: checked ? tc : C.textDim,
-                  background: checked ? `${tc}15` : 'transparent',
-                  border: `1px solid ${checked ? tc + '66' : C.borderGold}`,
-                  padding: '9px 14px', cursor: 'pointer',
-                  display: 'flex', alignItems: 'center', gap: '6px',
+                  background: checked ? `${tc}14` : 'rgba(255,255,255,0.03)',
+                  border: `1px solid ${checked ? tc + '66' : 'rgba(255,255,255,0.1)'}`,
+                  boxShadow: checked ? `0 0 14px ${tc}22` : 'none',
+                  borderRadius: 999, padding: '0 16px', minHeight: 44, cursor: 'pointer',
+                  display: 'inline-flex', alignItems: 'center', gap: 8,
+                  WebkitTapHighlightColor: 'transparent', touchAction: 'manipulation',
                 }}
               >
-                <span>{checked ? '☑' : '☐'}</span>
+                <span aria-hidden="true" style={{
+                  width: 16, height: 16, borderRadius: '50%', display: 'grid', placeItems: 'center',
+                  border: `1px solid ${checked ? tc : C.textDim + '88'}`,
+                  background: checked ? tc : 'transparent', color: C.bg,
+                }}>
+                  {checked && <CheckIcon size={10} />}
+                </span>
                 {label}
               </button>
             )
@@ -497,19 +702,41 @@ function FilterPopup({ sortKey, sortDir, onSort, selectedCountries, onToggleCoun
   )
 }
 
+// ── Empty / error states ─────────────────────────────────────────────────────
+function EmptyNotice({ status, searchQuery, countryFiltered, compact }) {
+  return (
+    <div style={{ padding: compact ? '48px 16px' : '64px 24px', textAlign: 'center', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 14 }}>
+      <SerpentEmblem size={compact ? 40 : 48} color={C.gold} strokeWidth={1} style={{ opacity: 0.5 }} />
+      <div style={{ fontFamily: FONT.story, fontStyle: 'italic', fontSize: compact ? 18 : 20, color: C.textMuted, maxWidth: 420, overflowWrap: 'anywhere' }}>
+        {emptyMessage(status, searchQuery, countryFiltered)}
+      </div>
+    </div>
+  )
+}
+
+function EmptyState({ status, searchQuery, countryFiltered }) {
+  return (
+    <tr>
+      <td colSpan={TOTAL_COLUMNS}>
+        <EmptyNotice status={status} searchQuery={searchQuery} countryFiltered={countryFiltered} />
+      </td>
+    </tr>
+  )
+}
+
 // ── Main MyList ───────────────────────────────────────────────────────────────
 export default function MyList({ onNavigate }) {
   const [dramas, setDramas]                       = useState([])
   const [loading, setLoading]                     = useState(true)
   const [activeTab, setActiveTab]                 = useState('All')
   const [searchQuery, setSearch]                  = useState('')
-  const [focused, setFocused]                     = useState(false)
   const [sortKey, setSortKey]                     = useState('createdAt')
   const [sortDir, setSortDir]                     = useState('desc')
   const [selectedCountries, setSelectedCountries] = useState(ALL_COUNTRY_TYPES)
   const [filterOpen, setFilterOpen]               = useState(false)
   const [loadError, setLoadError]                 = useState(false)
   const [reloadKey, setReloadKey]                 = useState(0)
+  const filterBtnRef = useRef(null)
   const isCompact = useIsCompact()
 
   // The country filter can only be changed from the mobile Sort & Filter popup,
@@ -557,6 +784,12 @@ export default function MyList({ onNavigate }) {
     )
   }
 
+  // Closing the sheet hands focus back to the button that opened it
+  const closeFilter = useCallback(() => {
+    setFilterOpen(false)
+    filterBtnRef.current?.focus()
+  }, [])
+
   const filtered = useMemo(() => {
     let list = dramas
 
@@ -599,173 +832,132 @@ export default function MyList({ onNavigate }) {
     })
   }, [dramas, activeTab, searchQuery, sortKey, sortDir, selectedCountries, countryFiltered])
 
+  // The mobile sheet button lights up when the view differs from the default
+  const tuned = countryFiltered || sortKey !== 'createdAt'
+
+  const tabs = STATUS_TABS.map(tab => (
+    <StatusTab
+      key={tab} label={tab}
+      count={counts[tab] || 0}
+      active={activeTab === tab}
+      onClick={() => setActiveTab(tab)}
+      isCompact={isCompact}
+    />
+  ))
+
   return (
-    <div>
+    <div style={{ minWidth: 0 }}>
       <style>{`
-        .hide-scroll::-webkit-scrollbar { display: none; }
-        .hide-scroll { -ms-overflow-style: none; scrollbar-width: none; }
+        .mid-ml-search::placeholder { color: ${C.textDim}; font-style: italic; opacity: 1; }
+        .mid-ml-search::-webkit-search-cancel-button { -webkit-appearance: none; display: none; }
+        .mid-ml-tab { transition: transform .25s cubic-bezier(.16,1,.3,1); }
+        .mid-ml-tab[aria-pressed="false"]:hover { transform: translateY(-2px); }
+        .mid-ml-tab:active { transform: scale(.97); }
+        .mid-ml-th:hover { color: ${C.text} !important; }
+        .mid-ml-th-hint { opacity: .35; transition: opacity .2s; }
+        .mid-ml-th:hover .mid-ml-th-hint, .mid-ml-th:focus-visible .mid-ml-th-hint { opacity: 1; }
+        .mid-ml-row:hover td, .mid-ml-row:focus-visible td { background: rgba(21,35,46,0.55); }
+        .mid-ml-row:hover .mid-ml-title, .mid-ml-row:focus-visible .mid-ml-title { color: ${C.text} !important; }
+        .mid-ml-gem { opacity: .3; transition: opacity .25s; }
+        .mid-ml-row:hover .mid-ml-gem, .mid-ml-row:focus-visible .mid-ml-gem { opacity: 1; }
+        .mid-ml-thumb img { transition: transform .5s cubic-bezier(.16,1,.3,1); }
+        .mid-ml-row[role="link"]:hover .mid-ml-thumb img { transform: scale(1.08); }
+        .mid-root .mid-ml-row:focus-visible { outline-offset: -2px; }
+        .mid-ml-card { transition: transform .2s ease; }
+        .mid-ml-card[role="link"]:active { transform: scale(.985); }
+        .mid-ml-spin { animation: mid-ml-turn 6s linear infinite; }
+        @keyframes mid-ml-turn { to { transform: rotate(360deg); } }
+        @media (prefers-reduced-motion: reduce) {
+          .mid-ml-tab, .mid-ml-card, .mid-ml-thumb img { transition: none; }
+          .mid-ml-spin { animation: none; }
+        }
       `}</style>
 
       {/* ── Controls ── */}
       {isCompact ? (
-        <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
-          <div className="hide-scroll" style={{ display: 'flex', gap: '6px', overflowX: 'auto', paddingBottom: '2px' }}>
-            {STATUS_TABS.map(tab => (
-              <StatusTab
-                key={tab} label={tab}
-                count={counts[tab] || 0}
-                active={activeTab === tab}
-                onClick={() => setActiveTab(tab)}
-                isCompact
-              />
-            ))}
+        <div className="mid-section" style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+          <div
+            className="hide-scroll"
+            role="group" aria-label="Filter by status"
+            style={{ display: 'flex', gap: 6, overflowX: 'auto', padding: '4px 2px 6px', margin: '0 -2px' }}
+          >
+            {tabs}
           </div>
 
-          <div style={{ display: 'flex', gap: '8px', alignItems: 'center' }}>
-            <div style={{ position: 'relative', flex: 1, display: 'flex', alignItems: 'center', minWidth: 0 }}>
-              <span style={{
-                position: 'absolute', left: '12px',
-                color: focused ? C.primary : C.textDim,
-                fontSize: '15px', pointerEvents: 'none',
-              }}>⌕</span>
-              <input
-                placeholder="Filter by title..."
-                value={searchQuery}
-                onChange={e => setSearch(e.target.value)}
-                onFocus={() => setFocused(true)}
-                onBlur={() => setFocused(false)}
-                style={{
-                  paddingLeft: '34px', paddingRight: '28px',
-                  height: '44px', width: '100%', boxSizing: 'border-box',
-                  background: C.input,
-                  border: `1px solid ${focused ? C.primary + '88' : C.borderGold}`,
-                  color: C.text, fontSize: '13px',
-                  fontFamily: '"Cinzel", serif', letterSpacing: '0.05em',
-                  outline: 'none', transition: 'all 0.3s ease',
-                }}
-              />
-              {searchQuery && (
-                <button
-                  onClick={() => setSearch('')}
-                  style={{
-                    position: 'absolute', right: '10px',
-                    background: 'none', border: 'none',
-                    color: C.textDim, cursor: 'pointer', fontSize: '15px', lineHeight: 1, padding: 0,
-                  }}
-                >×</button>
-              )}
-            </div>
-
+          <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
+            <FilterField value={searchQuery} onChange={setSearch} isCompact />
             <button
+              ref={filterBtnRef}
+              type="button"
               onClick={() => setFilterOpen(true)}
               aria-label="Sort and filter"
+              aria-haspopup="dialog"
+              aria-expanded={filterOpen}
               style={{
-                width: '44px', height: '44px', flexShrink: 0,
-                display: 'flex', alignItems: 'center', justifyContent: 'center',
-                background: countryFiltered ? C.primarySoft : C.surface,
-                border: `1px solid ${countryFiltered ? C.primary + '66' : C.borderGold}`,
-                color: countryFiltered ? C.primary : C.gold,
-                fontSize: '16px', cursor: 'pointer',
+                width: 46, height: 46, flexShrink: 0, borderRadius: '50%',
+                display: 'grid', placeItems: 'center', padding: 0,
+                background: tuned ? C.primarySoft : 'rgba(9,16,21,0.7)',
+                border: `1px solid ${tuned ? C.primary + '77' : C.borderGold}`,
+                color: tuned ? C.primary : C.gold,
+                boxShadow: tuned ? `0 0 16px ${C.primary}33` : 'none',
+                cursor: 'pointer',
+                WebkitTapHighlightColor: 'transparent', touchAction: 'manipulation',
               }}
-            >☰</button>
+            ><SortIcon size={18} /></button>
           </div>
         </div>
       ) : (
-        <div style={{ display: 'flex', alignItems: 'flex-end', justifyContent: 'space-between', flexWrap: 'wrap', gap: '12px' }}>
-          <div style={{ display: 'flex', gap: '4px', flexWrap: 'wrap' }}>
-            {STATUS_TABS.map(tab => (
-              <StatusTab
-                key={tab} label={tab}
-                count={counts[tab] || 0}
-                active={activeTab === tab}
-                onClick={() => setActiveTab(tab)}
-                isCompact={false}
-              />
-            ))}
+        <div className="mid-section" style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 14 }}>
+          <div role="group" aria-label="Filter by status" style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+            {tabs}
           </div>
-
-          <div style={{ position: 'relative', display: 'flex', alignItems: 'center' }}>
-            <span style={{
-              position: 'absolute', left: '12px',
-              color: focused ? C.primary : C.textDim,
-              fontSize: '15px', pointerEvents: 'none', transition: 'color 0.2s',
-            }}>⌕</span>
-            <input
-              placeholder="Filter by title..."
-              value={searchQuery}
-              onChange={e => setSearch(e.target.value)}
-              onFocus={() => setFocused(true)}
-              onBlur={() => setFocused(false)}
-              style={{
-                paddingLeft: '34px', paddingRight: '28px',
-                height: '40px', width: focused ? '230px' : '180px',
-                background: C.input,
-                border: `1px solid ${focused ? C.primary + '88' : C.borderGold}`,
-                color: C.text, fontSize: '13px',
-                fontFamily: '"Cinzel", serif', letterSpacing: '0.05em',
-                outline: 'none', transition: 'all 0.3s ease',
-              }}
-            />
-            {searchQuery && (
-              <button
-                onClick={() => setSearch('')}
-                style={{
-                  position: 'absolute', right: '10px',
-                  background: 'none', border: 'none',
-                  color: C.textDim, cursor: 'pointer', fontSize: '15px', lineHeight: 1, padding: 0,
-                }}
-                onMouseEnter={e => e.currentTarget.style.color = C.text}
-                onMouseLeave={e => e.currentTarget.style.color = C.textDim}
-              >×</button>
-            )}
-          </div>
+          <FilterField value={searchQuery} onChange={setSearch} isCompact={false} />
         </div>
       )}
 
-      {/* ── Count row ── */}
-      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'flex-end', padding: '10px 0 0' }}>
-        <span style={{ fontSize: '13px', color: C.textDim, fontFamily: '"Cinzel", serif', letterSpacing: '0.1em' }}>
-          <span style={{ color: C.primary }}>{filtered.length}</span> entr{filtered.length !== 1 ? 'ies' : 'y'}
+      {/* Count */}
+      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'flex-end', gap: 10, padding: isCompact ? '14px 0 0' : '18px 0 0' }}>
+        <span aria-live="polite" style={{ fontSize: 12, color: C.textDim, fontFamily: FONT.display, letterSpacing: '0.16em', textTransform: 'uppercase' }}>
+          <span style={{ color: C.gold, fontWeight: 700 }}>{filtered.length}</span> entr{filtered.length !== 1 ? 'ies' : 'y'}
         </span>
       </div>
+      <KnotRule color={C.gold} style={{ marginTop: 10 }} />
 
-      <div style={{
-        height: '1px', margin: '12px 0 0',
-        background: `linear-gradient(to right, ${C.aurora}88, ${C.primary}44, transparent)`,
-      }} />
-
-      {/* ── List ── */}
+      {/* List / Table */}
       {loading ? (
-        <div style={{ padding: '64px', textAlign: 'center', fontFamily: '"Cinzel", serif', fontSize: '13px', letterSpacing: '0.3em', color: C.textDim }}>
-          Loading the realm...
+        <div role="status" style={{ padding: '64px 16px', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 14 }}>
+          <span className="mid-ml-spin" style={{ display: 'inline-flex' }}>
+            <SerpentEmblem size={38} color={C.gold} strokeWidth={1.1} style={{ opacity: 0.6 }} />
+          </span>
+          <span style={{ fontFamily: FONT.story, fontStyle: 'italic', fontSize: 19, color: C.textMuted }}>
+            Loading the realm…
+          </span>
         </div>
       ) : loadError ? (
-        <div style={{ padding: isCompact ? '48px 16px' : '64px 24px', textAlign: 'center' }}>
-          <div style={{ fontFamily: '"Cinzel", serif', fontSize: isCompact ? '28px' : '32px', color: C.aurora + '66', letterSpacing: '0.4em', marginBottom: '14px' }}>ᛗ</div>
-          <div style={{ fontFamily: '"Cinzel", serif', fontSize: isCompact ? '12px' : '13px', letterSpacing: '0.25em', color: C.textMuted, textTransform: 'uppercase', marginBottom: '20px' }}>
+        <div role="alert" style={{ padding: isCompact ? '48px 16px' : '64px 24px', textAlign: 'center', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 16 }}>
+          <RuneStone rune="ᚾ" color={C.red} size={44} />
+          <div style={{ fontFamily: FONT.story, fontStyle: 'italic', fontSize: 20, color: C.textMuted }}>
             Couldn't load your list
           </div>
           <button
+            type="button"
             onClick={retryLoad}
             style={{
-              fontFamily: '"Cinzel", serif', fontSize: '11px', letterSpacing: '0.2em',
+              display: 'inline-flex', alignItems: 'center', gap: 8,
+              fontFamily: FONT.display, fontSize: 11, fontWeight: 600, letterSpacing: '0.2em',
               color: C.primary, background: C.primarySoft,
-              border: `1px solid ${C.primary}66`,
-              padding: '0 22px', minHeight: '44px', cursor: 'pointer',
+              border: `1px solid ${C.primary}55`, borderRadius: 999,
+              padding: '0 24px', minHeight: 44, cursor: 'pointer',
             }}
           >
+            <RewatchIcon size={14} />
             RETRY
           </button>
         </div>
       ) : isCompact ? (
-        <div style={{ display: 'flex', flexDirection: 'column', gap: '10px', marginTop: '14px' }}>
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 8, marginTop: 14 }}>
           {filtered.length === 0 ? (
-            <div style={{ padding: '48px 16px', textAlign: 'center' }}>
-              <div style={{ fontFamily: '"Cinzel", serif', fontSize: '28px', color: C.gold + '22', letterSpacing: '0.4em', marginBottom: '14px' }}>ᛗ</div>
-              <div style={{ fontFamily: '"Cinzel", serif', fontSize: '12px', letterSpacing: '0.25em', color: C.textDim, textTransform: 'uppercase' }}>
-                {emptyMessage(activeTab, searchQuery, countryFiltered)}
-              </div>
-            </div>
+            <EmptyNotice status={activeTab} searchQuery={searchQuery} countryFiltered={countryFiltered} compact />
           ) : (
             filtered.map(drama => (
               <MobileDramaCard key={drama._id} drama={drama} onNavigate={onNavigate} />
@@ -773,24 +965,27 @@ export default function MyList({ onNavigate }) {
           )}
         </div>
       ) : (
-        <div style={{ overflowX: 'auto' }}>
-          <table style={{ width: '100%', borderCollapse: 'collapse', borderSpacing: 0 }}>
-            <thead>
-              <tr style={{ background: `linear-gradient(180deg, ${C.surface}, ${C.bg})` }}>
-                {COLUMNS.map(col => (
-                  <HeaderCell key={col.key} col={col} sortKey={sortKey} sortDir={sortDir} onSort={handleSort} />
-                ))}
-              </tr>
-            </thead>
-            <tbody>
-              {filtered.length === 0
-                ? <EmptyState status={activeTab} searchQuery={searchQuery} countryFiltered={countryFiltered} />
-                : filtered.map((drama, i) => (
-                    <DramaRow key={drama._id} drama={drama} index={i} onNavigate={onNavigate} />
-                  ))
-              }
-            </tbody>
-          </table>
+        <div className="mid-section" style={{ ...glass, marginTop: 18 }}>
+          <Filigree color={C.gold} size={12} opacity={0.45} />
+          <div style={{ overflowX: 'auto', borderRadius: 16 }}>
+            <table style={{ width: '100%', minWidth: 900, borderCollapse: 'separate', borderSpacing: 0 }}>
+              <thead>
+                <tr>
+                  {COLUMNS.map(col => (
+                    <HeaderCell key={col.key} col={col} sortKey={sortKey} sortDir={sortDir} onSort={handleSort} />
+                  ))}
+                </tr>
+              </thead>
+              <tbody>
+                {filtered.length === 0
+                  ? <EmptyState status={activeTab} searchQuery={searchQuery} countryFiltered={countryFiltered} />
+                  : filtered.map((drama, i) => (
+                      <DramaRow key={drama._id} drama={drama} index={i} onNavigate={onNavigate} />
+                    ))
+                }
+              </tbody>
+            </table>
+          </div>
         </div>
       )}
 
@@ -801,7 +996,7 @@ export default function MyList({ onNavigate }) {
           onSort={handleSort}
           selectedCountries={selectedCountries}
           onToggleCountry={toggleCountry}
-          onClose={() => setFilterOpen(false)}
+          onClose={closeFilter}
         />
       )}
     </div>

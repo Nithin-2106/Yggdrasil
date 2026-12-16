@@ -9,77 +9,122 @@ import {
   getCover,
   formatScore,
 } from '../../utils/anilistAnimeSearch'
-import { C } from './theme'
-
-
-const FORMAT_COLOR = {
-  Series:  C.primary,
-  Movie:   C.gold,
-  OVA:     C.aurora,
-  Special: C.crystal,
-}
+import { C, FONT, FORMAT_COLOR } from './theme'
+import { ElvenStar, Filigree, RuneStone, KnotRule } from './ornaments'
+import { clickable } from './a11y'
 
 const FILTERS = [
   { label: 'All',     display: 'All',     color: C.primary },
-  { label: 'Series',  display: 'Series',  color: C.primary },
-  { label: 'Movie',   display: 'Movie',   color: C.gold },
-  { label: 'OVA',     display: 'OVA',     color: C.aurora },
-  { label: 'Special', display: 'Special', color: C.crystal },
+  { label: 'Series',  display: 'Series',  color: FORMAT_COLOR.Series },
+  { label: 'Movie',   display: 'Movie',   color: FORMAT_COLOR.Movie },
+  { label: 'OVA',     display: 'OVA',     color: FORMAT_COLOR.OVA },
+  { label: 'Special', display: 'Special', color: FORMAT_COLOR.Special },
 ]
 
+const RADIUS = 12
+const POSTER_RATIO = '164 / 236' // same proportions as the Dashboard posters
+const EASE = 'cubic-bezier(.16,1,.3,1)'
+
 function formatColor(format) { return FORMAT_COLOR[format] || C.primary }
+
+// ── Icons ─────────────────────────────────────────────────────────────────────
+function SearchIcon({ size = 16, color }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke={color} strokeWidth="1.8" strokeLinecap="round" aria-hidden="true">
+      <circle cx="10.5" cy="10.5" r="6.5" />
+      <path d="M15.5 15.5L21 21" />
+    </svg>
+  )
+}
+
+function StarIcon({ size = 10, color }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 24 24" fill={color} aria-hidden="true" style={{ flexShrink: 0 }}>
+      <path d="M12 2.5l2.9 6.1 6.6.8-4.9 4.6 1.3 6.6L12 17.3l-5.9 3.3 1.3-6.6-4.9-4.6 6.6-.8z" />
+    </svg>
+  )
+}
+
+// Small dark-glass badge that sits on posters (mirrors the Dashboard's).
+function PosterBadge({ color, children, style }) {
+  return (
+    <div style={{
+      position: 'absolute', padding: '3px 8px', borderRadius: 999,
+      background: C.veil, border: `1px solid ${color}66`,
+      fontSize: 9, letterSpacing: '0.14em', color, fontFamily: FONT.display, fontWeight: 600,
+      lineHeight: 1.3, whiteSpace: 'nowrap',
+      display: 'inline-flex', alignItems: 'center', gap: 4,
+      ...style,
+    }}>{children}</div>
+  )
+}
+
+const shimmerBg = {
+  background: `linear-gradient(110deg, ${C.surface} 30%, ${C.surfaceHover} 50%, ${C.surface} 70%)`,
+  backgroundSize: '200% 100%', animation: 'shimmer 1.6s infinite',
+}
 
 // ── Skeleton card ─────────────────────────────────────────────────────────────
 function SkeletonCard() {
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
-      <div style={{
-        height: '240px',
-        background: `linear-gradient(110deg, ${C.surface} 30%, ${C.surfaceHover} 50%, ${C.surface} 70%)`,
-        backgroundSize: '200% 100%',
-        animation: 'shimmer 1.4s infinite',
-        border: `1px solid ${C.borderPrimary}`,
-      }} />
-      <div style={{ height: '12px', width: '80%', background: C.surface, borderRadius: '2px' }} />
-      <div style={{ height: '10px', width: '40%', background: C.surface, borderRadius: '2px' }} />
+    <div aria-hidden="true" style={{ display: 'flex', flexDirection: 'column', gap: 8, minWidth: 0 }}>
+      <div style={{ width: '100%', aspectRatio: POSTER_RATIO, borderRadius: RADIUS, ...shimmerBg }} />
+      <div style={{ height: 12, width: '80%', borderRadius: 4, ...shimmerBg }} />
+      <div style={{ height: 10, width: '45%', borderRadius: 4, ...shimmerBg }} />
     </div>
   )
 }
 
 // ── Filter pill ───────────────────────────────────────────────────────────────
-function FilterPill({ label, active, color, onClick, isCompact }) {
+function FilterPill({ label, count, active, color, onClick, isCompact }) {
   const [hovered, setHovered] = useState(false)
   const c = color || C.primary
+  const lit = active || hovered
   return (
     <button
+      type="button"
       onClick={onClick}
+      aria-pressed={active}
+      aria-label={`${label}, ${count} result${count !== 1 ? 's' : ''}`}
       onMouseEnter={() => setHovered(true)}
       onMouseLeave={() => setHovered(false)}
       style={{
-        fontFamily: '"Cinzel", serif',
-        fontSize: isCompact ? '9px' : '10px',
-        letterSpacing: '0.15em',
-        textTransform: 'uppercase',
-        color: active ? C.bg : hovered ? c : C.textMuted,
-        background: active ? c : hovered ? `${c}18` : 'transparent',
-        border: `1px solid ${active ? c : hovered ? `${c}66` : C.borderPrimary}`,
-        padding: isCompact ? '8px 10px' : '6px 16px',
-        minHeight: isCompact ? '32px' : 'auto',
-        flexShrink: 0,
-        display: 'inline-flex',
-        alignItems: 'center',
+        display: 'inline-flex', alignItems: 'center', gap: 8, flexShrink: 0,
+        fontFamily: FONT.display, fontSize: isCompact ? 10 : 10.5, fontWeight: 600,
+        letterSpacing: '0.16em', textTransform: 'uppercase', whiteSpace: 'nowrap',
+        color: lit ? c : C.textMuted,
+        background: active ? `${c}1f` : hovered ? `${c}10` : 'rgba(10,17,32,0.7)',
+        border: `1px solid ${active ? c : hovered ? `${c}66` : 'rgba(255,255,255,0.08)'}`,
+        boxShadow: active ? `0 0 18px ${c}2e, inset 0 1px 0 rgba(255,255,255,0.06)` : 'none',
+        borderRadius: 999,
+        padding: isCompact ? '0 8px 0 16px' : '0 7px 0 16px',
+        minHeight: isCompact ? 44 : 38,
         cursor: 'pointer',
-        transition: 'all 0.2s ease',
-        whiteSpace: 'nowrap',
+        opacity: count === 0 && !active ? 0.55 : 1,
+        transform: hovered && !active ? 'translateY(-1px)' : 'none',
+        transition: `transform .25s ${EASE}, opacity .2s`,
       }}
     >
+      <span aria-hidden="true" style={{
+        width: 6, height: 6, borderRadius: '50%', background: c,
+        opacity: lit ? 1 : 0.45, boxShadow: active ? `0 0 8px ${c}` : 'none',
+      }} />
       {label}
+      <span style={{
+        minWidth: 22, height: 22, padding: '0 6px', boxSizing: 'border-box', borderRadius: 999,
+        display: 'inline-grid', placeItems: 'center',
+        fontSize: 10, letterSpacing: '0.04em', fontWeight: 700,
+        color: active ? C.bg : lit ? c : C.textDim,
+        background: active ? c : 'rgba(255,255,255,0.06)',
+      }}>
+        {count}
+      </span>
     </button>
   )
 }
 
 // ── Result card ───────────────────────────────────────────────────────────────
-function ResultCard({ item, onSelect }) {
+function ResultCard({ item, onSelect, isCompact, index }) {
   const [hovered, setHovered] = useState(false)
   const format = detectAnimeFormat(item)
   const fColor = formatColor(format)
@@ -87,114 +132,99 @@ function ResultCard({ item, onSelect }) {
   const title  = getTitle(item)
   const year   = getYear(item)
   const score  = formatScore(item.averageScore)
+  const hasScore = score && parseFloat(score) > 0
+
+  const on  = () => setHovered(true)
+  const off = () => setHovered(false)
 
   return (
     <div
-      onClick={() => onSelect(item)}
-      onMouseEnter={() => setHovered(true)}
-      onMouseLeave={() => setHovered(false)}
+      {...clickable(() => onSelect(item))}
+      aria-label={title}
+      onMouseEnter={on}
+      onMouseLeave={off}
+      onFocus={on}
+      onBlur={off}
       style={{
-        cursor: 'pointer',
-        display: 'flex',
-        flexDirection: 'column',
-        transform: hovered ? 'translateY(-6px)' : 'translateY(0)',
-        transition: 'transform 0.25s ease',
+        cursor: 'pointer', display: 'flex', flexDirection: 'column', minWidth: 0,
+        borderRadius: RADIUS,
+        transform: hovered ? 'translateY(-8px)' : 'none',
+        transition: `transform .45s ${EASE}`,
+        animation: `alf-rise .6s ${EASE} ${Math.min(index, 14) * 35}ms backwards`,
       }}
     >
-      <div style={{
-        position: 'relative',
-        height: '240px',
-        background: C.surface,
-        border: `1px solid ${hovered ? fColor + '99' : C.borderPrimary}`,
-        overflow: 'hidden',
-        boxShadow: hovered
-          ? `0 12px 40px rgba(0,0,0,0.6), 0 0 0 1px ${fColor}44`
-          : '0 4px 16px rgba(0,0,0,0.4)',
-        transition: 'all 0.25s ease',
-      }}>
-        {cover ? (
-          <img src={cover} alt={title} style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }} />
-        ) : (
-          <div style={{
-            width: '100%', height: '100%',
-            display: 'flex', flexDirection: 'column',
-            alignItems: 'center', justifyContent: 'center',
-            color: C.textDim, gap: '8px',
-            background: `linear-gradient(135deg, ${C.surface}, ${C.bg})`,
-          }}>
-            <div style={{ fontSize: '36px' }}>✦</div>
-            <div style={{ fontSize: '10px', fontFamily: '"Cinzel", serif', letterSpacing: '0.15em', color: C.textDim }}>No Cover</div>
-          </div>
-        )}
-
-        <div style={{
-          position: 'absolute', top: '8px', left: '8px',
-          padding: '3px 8px',
-          background: 'rgba(7,11,22,0.92)',
-          border: `1px solid ${fColor}66`,
-          fontSize: '9px', letterSpacing: '0.15em',
-          color: fColor,
-          fontFamily: '"Cinzel", serif',
-        }}>
-          {format}
-        </div>
-
-        {score && parseFloat(score) > 0 && (
-          <div style={{
-            position: 'absolute', top: '8px', right: '8px',
-            padding: '3px 8px',
-            background: 'rgba(7,11,22,0.92)',
-            border: `1px solid ${C.gold}55`,
-            fontSize: '10px',
-            color: C.gold,
-            fontFamily: '"Cinzel", serif',
-            fontWeight: 700,
-          }}>
-            ★ {score}
-          </div>
-        )}
-
-        {hovered && (
-          <>
-            <div style={{ position: 'absolute', top: 6, left: 6, width: 10, height: 10, borderTop: `1px solid ${fColor}`, borderLeft: `1px solid ${fColor}` }} />
-            <div style={{ position: 'absolute', top: 6, right: 6, width: 10, height: 10, borderTop: `1px solid ${fColor}`, borderRight: `1px solid ${fColor}` }} />
-            <div style={{ position: 'absolute', bottom: 6, left: 6, width: 10, height: 10, borderBottom: `1px solid ${fColor}`, borderLeft: `1px solid ${fColor}` }} />
-            <div style={{ position: 'absolute', bottom: 6, right: 6, width: 10, height: 10, borderBottom: `1px solid ${fColor}`, borderRight: `1px solid ${fColor}` }} />
-          </>
-        )}
-
-        <div style={{
-          position: 'absolute', inset: 0,
-          background: `linear-gradient(to top, ${fColor}22, transparent 60%)`,
-          opacity: hovered ? 1 : 0,
-          transition: 'opacity 0.25s',
-          pointerEvents: 'none',
+      <div style={{ position: 'relative', width: '100%', aspectRatio: POSTER_RATIO }}>
+        {/* deep hover shadow, faded in by opacity alone */}
+        <div aria-hidden="true" style={{
+          position: 'absolute', inset: 0, borderRadius: RADIUS,
+          boxShadow: `0 22px 50px rgba(0,0,0,0.65), 0 0 30px ${fColor}33`,
+          opacity: hovered ? 1 : 0, transition: 'opacity .35s ease',
         }} />
+        <div style={{
+          position: 'absolute', inset: 0, background: C.surface, borderRadius: RADIUS,
+          border: '1px solid rgba(255,255,255,0.06)',
+          overflow: 'hidden',
+          boxShadow: '0 8px 22px rgba(0,0,0,0.45)',
+        }}>
+          {cover ? (
+            <img
+              src={cover} alt="" loading="lazy" decoding="async"
+              style={{
+                width: '100%', height: '100%', objectFit: 'cover', display: 'block',
+                transform: hovered ? 'scale(1.06)' : 'none',
+                transition: `transform .6s ${EASE}`,
+              }}
+            />
+          ) : (
+            <div style={{
+              width: '100%', height: '100%', display: 'grid', placeItems: 'center',
+              background: `radial-gradient(circle at 50% 40%, ${C.surfaceHover}, ${C.bg})`,
+            }}>
+              <ElvenStar size={isCompact ? 26 : 34} color={C.textDim} strokeWidth={1.2} />
+            </div>
+          )}
+
+          {/* soft shade so badges read on bright art */}
+          <div style={{ position: 'absolute', inset: 0, background: 'linear-gradient(180deg, rgba(7,11,22,0.45), transparent 28%, transparent 62%, rgba(7,11,22,0.7))' }} />
+
+          <PosterBadge color={fColor} style={{ top: 8, left: 8, fontSize: isCompact ? 8 : 9 }}>{format}</PosterBadge>
+          {hasScore && (
+            <PosterBadge color={C.gold} style={{ bottom: 8, right: 8, fontSize: isCompact ? 9 : 10, fontWeight: 700 }}>
+              <StarIcon size={isCompact ? 8 : 9} color={C.gold} />{score}
+            </PosterBadge>
+          )}
+
+          <div style={{
+            position: 'absolute', inset: 0,
+            background: `linear-gradient(to top, ${fColor}40, transparent 55%)`,
+            opacity: hovered ? 1 : 0, transition: 'opacity .3s',
+          }} />
+          {/* coloured rim, faded in rather than transitioning border-color */}
+          <div aria-hidden="true" style={{
+            position: 'absolute', inset: 0, borderRadius: RADIUS,
+            border: `1px solid ${fColor}aa`,
+            opacity: hovered ? 1 : 0, transition: 'opacity .3s',
+          }} />
+          <div style={{ opacity: hovered ? 1 : 0, transition: 'opacity .3s' }}>
+            <Filigree color={fColor} size={isCompact ? 10 : 13} opacity={0.9} />
+          </div>
+        </div>
       </div>
 
-      <div style={{ marginTop: '10px', padding: '0 2px' }}>
+      <div style={{ marginTop: 10, padding: '0 2px' }}>
         <div style={{
-          fontSize: '13px',
-          fontWeight: 600,
+          fontSize: isCompact ? 12 : 13.5, fontWeight: 600,
           color: hovered ? C.text : C.textMuted,
-          transition: 'color 0.25s',
           lineHeight: 1.35,
-          overflow: 'hidden',
-          display: '-webkit-box',
-          WebkitLineClamp: 2,
-          WebkitBoxOrient: 'vertical',
-        }}>
-          {title}
-        </div>
-        <div style={{ display: 'flex', gap: '8px', alignItems: 'center', marginTop: '5px' }}>
-          {year && <span style={{ fontSize: '11px', color: C.textDim }}>{year}</span>}
+          overflow: 'hidden', display: '-webkit-box',
+          WebkitLineClamp: 2, WebkitBoxOrient: 'vertical',
+          overflowWrap: 'anywhere',
+        }}>{title}</div>
+        <div style={{ display: 'flex', gap: 8, alignItems: 'center', marginTop: 5, flexWrap: 'wrap' }}>
+          {year && <span style={{ fontSize: 11, color: C.textDim }}>{year}</span>}
+          {year && item.episodes > 0 && <span aria-hidden="true" style={{ width: 3, height: 3, borderRadius: '50%', background: C.textDim }} />}
           {item.episodes > 0 && (
-            <span style={{
-              fontSize: '9px',
-              color: fColor + 'aa',
-              fontFamily: '"Cinzel", serif',
-              letterSpacing: '0.1em',
-            }}>
+            <span style={{ fontSize: 10, color: fColor, opacity: .85, fontFamily: FONT.display, letterSpacing: '0.08em' }}>
               {item.episodes} eps
             </span>
           )}
@@ -205,32 +235,32 @@ function ResultCard({ item, onSelect }) {
 }
 
 // ── Empty state ───────────────────────────────────────────────────────────────
-function EmptyResults({ query }) {
-  const corners = [
-    { top: 10, left: 10, borderTop: `1px solid ${C.primary}44`, borderLeft: `1px solid ${C.primary}44` },
-    { top: 10, right: 10, borderTop: `1px solid ${C.primary}44`, borderRight: `1px solid ${C.primary}44` },
-    { bottom: 10, left: 10, borderBottom: `1px solid ${C.primary}44`, borderLeft: `1px solid ${C.primary}44` },
-    { bottom: 10, right: 10, borderBottom: `1px solid ${C.primary}44`, borderRight: `1px solid ${C.primary}44` },
-  ]
+function EmptyResults({ query, isCompact }) {
   return (
     <div style={{
       gridColumn: '1 / -1',
-      padding: '64px 24px',
-      textAlign: 'center',
-      border: `1px dashed ${C.borderPrimary}`,
-      position: 'relative',
+      position: 'relative', overflow: 'hidden',
+      padding: isCompact ? '44px 20px' : '64px 32px',
+      textAlign: 'center', borderRadius: 18,
+      background: `radial-gradient(90% 80% at 50% 0%, ${C.primary}10, transparent 65%), linear-gradient(180deg, rgba(21,32,57,0.6), rgba(14,21,38,0.5))`,
+      border: '1px solid rgba(255,255,255,0.07)',
+      animation: `alf-rise .6s ${EASE} backwards`,
     }}>
-      {corners.map((s, i) => (
-        <div key={i} style={{ position: 'absolute', width: 12, height: 12, ...s }} />
-      ))}
-      <div style={{ fontFamily: '"Cinzel", serif', fontSize: '24px', color: C.primary + '33', letterSpacing: '0.4em', marginBottom: '16px' }}>
-        ᚨ
+      <Filigree color={C.gold} size={isCompact ? 11 : 14} opacity={0.5} />
+      <div style={{ display: 'flex', justifyContent: 'center', alignItems: 'center', gap: 14, marginBottom: 18 }}>
+        <ElvenStar size={16} color={C.primary} strokeWidth={1.4} style={{ opacity: 0.5 }} />
+        <RuneStone rune="ᚨ" color={C.gold} size={isCompact ? 34 : 40} />
+        <ElvenStar size={16} color={C.primary} strokeWidth={1.4} style={{ opacity: 0.5 }} />
       </div>
-      <div style={{ fontFamily: '"Cinzel", serif', fontSize: '13px', letterSpacing: '0.25em', color: C.textMuted, marginBottom: '8px' }}>
+      <div style={{
+        fontFamily: FONT.display, fontSize: isCompact ? 13 : 14, fontWeight: 700,
+        letterSpacing: isCompact ? '0.18em' : '0.26em', color: C.text,
+        textTransform: 'uppercase', marginBottom: 10,
+      }}>
         No results found
       </div>
-      <div style={{ fontSize: '12px', color: C.textDim, letterSpacing: '0.05em' }}>
-        No anime found for <span style={{ color: C.primary }}>"{query}"</span> — try a different title
+      <div style={{ fontFamily: FONT.story, fontStyle: 'italic', fontSize: isCompact ? 16 : 18, color: C.textMuted, lineHeight: 1.5, overflowWrap: 'anywhere' }}>
+        No anime found for <span style={{ color: C.primary }}>“{query}”</span> — try a different title
       </div>
     </div>
   )
@@ -245,6 +275,7 @@ export default function SearchPage({ query: initialQuery, onSearch, onSelectAnim
   const [searched, setSearched]         = useState(false)
   const [activeFilter, setActiveFilter] = useState('All')
   const [focused, setFocused]           = useState(false)
+  const [btnHover, setBtnHover]         = useState(false)
   const requestId = useRef(0)
   const isCompact = useIsCompact()
 
@@ -284,6 +315,16 @@ export default function SearchPage({ query: initialQuery, onSearch, onSelectAnim
     [results, activeFilter],
   )
 
+  // Per-format counts for the filter pill chips
+  const counts = useMemo(() => {
+    const out = { All: results.length }
+    for (const item of results) {
+      const f = detectAnimeFormat(item)
+      out[f] = (out[f] || 0) + 1
+    }
+    return out
+  }, [results])
+
   // Push the query into the URL; the effect above runs the actual search.
   // Re-submitting the same query won't change the URL, so search directly.
   const submitSearch = () => {
@@ -297,147 +338,156 @@ export default function SearchPage({ query: initialQuery, onSearch, onSelectAnim
     if (e.key === 'Enter') submitSearch()
   }
 
-  return (
-    <>
-      <style>{`
-        @keyframes shimmer {
-          0%   { background-position: -200% 0; }
-          100% { background-position:  200% 0; }
-        }
-        .hide-scroll::-webkit-scrollbar { display: none; }
-        .hide-scroll { -ms-overflow-style: none; scrollbar-width: none; }
-      `}</style>
+  const fieldH = isCompact ? 50 : 52
 
+  return (
+    <div style={{ width: '100%', minWidth: 0 }}>
       {/* Search bar row */}
-      <div style={{ display: 'flex', gap: '12px', marginBottom: '28px', alignItems: 'center' }}>
-        <div style={{ flex: 1, position: 'relative' }}>
+      <div className="alf-section" role="search" style={{ display: 'flex', gap: isCompact ? 8 : 12, marginBottom: isCompact ? 28 : 36, alignItems: 'center' }}>
+        <div style={{ flex: 1, minWidth: 0, position: 'relative' }}>
           <span style={{
-            position: 'absolute', left: '14px', top: '50%',
-            transform: 'translateY(-50%)',
-            color: focused ? C.primary : C.textDim,
-            fontSize: '16px', pointerEvents: 'none',
-            transition: 'color 0.25s',
-          }}>⌕</span>
+            position: 'absolute', left: isCompact ? 16 : 18, top: '50%',
+            transform: 'translateY(-50%)', display: 'grid', placeItems: 'center',
+            pointerEvents: 'none',
+          }}>
+            <SearchIcon size={17} color={focused ? C.primary : C.textMuted} />
+          </span>
           <input
+            type="search"
+            aria-label="Search anime title"
+            enterKeyHint="search"
             value={query}
             onChange={e => setQuery(e.target.value)}
             onKeyDown={handleKeyDown}
             onFocus={() => setFocused(true)}
             onBlur={() => setFocused(false)}
-            placeholder="Search for an anime title..."
+            placeholder="Seek an anime title…"
             style={{
-              width: '100%',
-              padding: '13px 14px 13px 44px',
-              background: C.input,
-              border: `1px solid ${focused ? C.primary + '99' : C.borderPrimary}`,
+              width: '100%', height: fieldH,
+              padding: isCompact ? '0 16px 0 44px' : '0 20px 0 48px',
+              borderRadius: 999,
+              background: focused ? 'rgba(14,21,38,0.95)' : 'rgba(10,17,32,0.78)',
+              border: `1px solid ${focused ? C.primary + '88' : C.borderPrimary}`,
+              boxShadow: focused ? `0 0 0 3px ${C.primary}1a, 0 0 22px ${C.primary}22` : 'inset 0 1px 0 rgba(255,255,255,0.04)',
               color: C.text,
-              fontSize: '14px',
-              fontFamily: 'inherit',
+              fontSize: isCompact ? 16 : 17,
+              fontFamily: FONT.story, fontStyle: 'italic',
               outline: 'none',
               boxSizing: 'border-box',
-              boxShadow: focused ? '0 0 20px rgba(125,242,196,0.12)' : 'none',
-              transition: 'all 0.25s ease',
             }}
           />
         </div>
         <button
+          type="button"
           onClick={submitSearch}
           disabled={loading}
+          onMouseEnter={() => setBtnHover(true)}
+          onMouseLeave={() => setBtnHover(false)}
           style={{
-            fontFamily: '"Cinzel", serif',
-            fontSize: '11px', letterSpacing: '0.2em',
-            color: C.primary,
-            background: C.primarySoft,
-            border: `1px solid ${C.primary}55`,
-            padding: '0 28px',
-            height: '48px',
+            flexShrink: 0,
+            display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: 8,
+            fontFamily: FONT.display, fontSize: isCompact ? 10.5 : 11.5, fontWeight: 700,
+            letterSpacing: isCompact ? '0.14em' : '0.2em', textTransform: 'uppercase',
+            color: C.bg,
+            background: `linear-gradient(135deg, ${C.gold}, #D9A85C)`,
+            border: 'none', borderRadius: 999,
+            padding: isCompact ? '0 18px' : '0 30px',
+            height: fieldH, minWidth: isCompact ? 0 : 140,
+            boxShadow: `0 6px 20px rgba(0,0,0,0.45), 0 0 18px ${C.gold}2e, inset 0 1px 0 rgba(255,255,255,0.35)`,
             cursor: loading ? 'wait' : 'pointer',
-            transition: 'all 0.25s',
             whiteSpace: 'nowrap',
-            opacity: loading ? 0.6 : 1,
+            opacity: loading ? 0.65 : 1,
+            transform: btnHover && !loading ? 'translateY(-2px)' : 'none',
+            transition: `transform .3s ${EASE}, opacity .2s`,
           }}
-          onMouseEnter={e => { if (!loading) e.currentTarget.style.background = 'rgba(125,242,196,0.2)' }}
-          onMouseLeave={e => { if (!loading) e.currentTarget.style.background = C.primarySoft }}
         >
-          {loading ? 'Searching...' : 'Search'}
+          {!isCompact && <ElvenStar size={13} color={C.bg} strokeWidth={2.4} />}
+          {loading ? 'Searching…' : 'Search'}
         </button>
       </div>
 
-      {/* Filter pills — single scrollable line on mobile, wraps on desktop */}
-      {searched && !loading && results.length > 0 && (
-        <>
-          <div
-            className={isCompact ? 'hide-scroll' : undefined}
-            style={{
-              display: 'flex',
-              gap: '8px',
-              marginBottom: '10px',
-              alignItems: 'center',
-              flexWrap: isCompact ? 'nowrap' : 'wrap',
-              overflowX: isCompact ? 'auto' : 'visible',
-              paddingBottom: isCompact ? '2px' : 0,
-            }}
-          >
-            <span style={{ fontSize: '10px', letterSpacing: '0.25em', color: C.textDim, fontFamily: '"Cinzel", serif', marginRight: '4px', textTransform: 'uppercase', flexShrink: 0 }}>Filter</span>
-            <div style={{ width: '1px', height: '16px', background: C.borderPrimary, flexShrink: 0 }} />
-            {FILTERS.map(f => (
-              <FilterPill
-                key={f.label}
-                label={f.display}
-                color={f.color}
-                active={activeFilter === f.label}
-                onClick={() => setActiveFilter(f.label)}
-                isCompact={isCompact}
-              />
-            ))}
+      {/* Results header */}
+      {searched && (
+        <div className="alf-section" style={{ marginBottom: isCompact ? 16 : 20 }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: isCompact ? 10 : 14, minWidth: 0 }}>
+            <RuneStone rune="ᚲ" color={C.gold} size={isCompact ? 26 : 30} />
+            <h2 style={{
+              fontFamily: FONT.display, fontSize: isCompact ? 13 : 15, fontWeight: 700,
+              letterSpacing: isCompact ? '0.16em' : '0.26em', color: C.text, margin: 0,
+              textTransform: 'uppercase', whiteSpace: 'nowrap',
+            }}>Results</h2>
+            {!loading && (
+              <span aria-live="polite" style={{
+                fontSize: 11, color: C.primary, fontFamily: FONT.display, fontWeight: 600,
+                border: `1px solid ${C.primary}44`, padding: '2px 9px', borderRadius: 999, background: C.primarySoft,
+                whiteSpace: 'nowrap',
+              }}>
+                {filtered.length} result{filtered.length !== 1 ? 's' : ''}
+              </span>
+            )}
           </div>
-          <div style={{
-            display: 'flex', justifyContent: isCompact ? 'flex-start' : 'flex-end',
-            marginBottom: '18px',
-            fontSize: '11px', color: C.textDim,
-            fontFamily: '"Cinzel", serif', letterSpacing: '0.1em',
-          }}>
-            <span style={{ color: C.primary }}>{filtered.length}</span>&nbsp;result{filtered.length !== 1 ? 's' : ''}
-          </div>
-        </>
+          <KnotRule color={C.gold} style={{ marginTop: 12 }} />
+        </div>
       )}
 
-      {/* Divider before results */}
-      {searched && (
-        <div style={{
-          height: '1px', marginBottom: '32px',
-          background: `linear-gradient(to right, ${C.primary}66, ${C.aurora}33, transparent)`,
-        }} />
+      {/* Filter pills — single scrollable line on mobile, wraps on desktop */}
+      {searched && !loading && results.length > 0 && (
+        <div
+          role="group"
+          aria-label="Filter by format"
+          className={isCompact ? 'hide-scroll' : undefined}
+          style={{
+            display: 'flex', gap: 8, alignItems: 'center',
+            flexWrap: isCompact ? 'nowrap' : 'wrap',
+            overflowX: isCompact ? 'auto' : 'visible',
+            margin: isCompact ? '0 0 22px' : '0 0 30px',
+            padding: isCompact ? '2px 2px 4px' : 0,
+            minWidth: 0,
+          }}
+        >
+          {FILTERS.map(f => (
+            <FilterPill
+              key={f.label}
+              label={f.display}
+              color={f.color}
+              count={counts[f.label] || 0}
+              active={activeFilter === f.label}
+              onClick={() => setActiveFilter(f.label)}
+              isCompact={isCompact}
+            />
+          ))}
+        </div>
       )}
 
       {/* Results grid */}
       <div style={{
         display: 'grid',
-        gridTemplateColumns: 'repeat(auto-fill, minmax(150px, 1fr))',
-        gap: '20px 16px',
+        gridTemplateColumns: `repeat(auto-fill, minmax(${isCompact ? 100 : 156}px, 1fr))`,
+        gap: isCompact ? '18px 10px' : '28px 18px',
       }}>
         {loading && Array.from({ length: 12 }).map((_, i) => <SkeletonCard key={i} />)}
 
-        {!loading && searched && filtered.length === 0 && <EmptyResults query={query} />}
+        {!loading && searched && filtered.length === 0 && <EmptyResults query={query} isCompact={isCompact} />}
 
-        {!loading && filtered.map(item => (
-          <ResultCard key={item.id} item={item} onSelect={onSelectAnime} />
+        {!loading && filtered.map((item, i) => (
+          <ResultCard key={item.id} item={item} index={i} onSelect={onSelectAnime} isCompact={isCompact} />
         ))}
       </div>
 
       {/* Pre-search prompt */}
       {!searched && (
-        <div style={{
+        <div className="alf-section" style={{
           display: 'flex', flexDirection: 'column',
-          alignItems: 'center', justifyContent: 'center',
-          minHeight: '35vh', gap: '16px',
+          alignItems: 'center', justifyContent: 'center', textAlign: 'center',
+          minHeight: '35vh', gap: 16, padding: '0 16px',
         }}>
-          <div style={{ fontFamily: '"Cinzel", serif', fontSize: '40px', color: C.primary + '22', letterSpacing: '0.3em' }}>ᚨ</div>
-          <div style={{ fontFamily: '"Cinzel", serif', fontSize: '12px', letterSpacing: '0.3em', color: C.textDim, textTransform: 'uppercase' }}>
+          <ElvenStar size={isCompact ? 44 : 56} color={C.gold} strokeWidth={1} style={{ opacity: 0.45 }} />
+          <div style={{ fontFamily: FONT.display, fontSize: isCompact ? 11 : 12, fontWeight: 600, letterSpacing: isCompact ? '0.22em' : '0.3em', color: C.textMuted, textTransform: 'uppercase' }}>
             Search the realm of light elves
           </div>
+          <KnotRule color={C.gold} style={{ width: 160, opacity: 0.4 }} />
         </div>
       )}
-    </>
+    </div>
   )
 }

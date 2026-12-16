@@ -1,14 +1,24 @@
-import { useState, useEffect, useMemo } from 'react'
+// client/src/pages/Valhalla/MyList.jsx
+import { useState, useEffect, useMemo, useRef, useCallback, useId } from 'react'
 import { useIsCompact } from '../../hooks/useMediaQuery'
 import axios from 'axios'
-import { C, STATUS_COLOR, TYPE_COLOR } from './theme'
+import { C, FONT, STATUS_COLOR, TYPE_COLOR } from './theme'
+import { ShieldEmblem, Filigree, RuneStone, KnotRule } from './ornaments'
+import { clickable } from './a11y'
 
 const API = '/api/media/manga'
 
-
 const STATUS_TABS = ['All', 'Reading', 'Completed', 'Plan to Read', 'On Hold', 'Dropped']
 
-
+// Same runes as the Info page's status chips. On Hold uses Isa (ice).
+const STATUS_CONFIG = {
+  'All':          { color: C.gold,                        rune: 'ᚨ' },
+  'Reading':      { color: STATUS_COLOR.Reading,          rune: 'ᚹ' },
+  'Completed':    { color: STATUS_COLOR.Completed,        rune: 'ᚲ' },
+  'Plan to Read': { color: STATUS_COLOR['Plan to Read'],  rune: 'ᛈ' },
+  'On Hold':      { color: STATUS_COLOR['On Hold'],       rune: 'ᛁ' },
+  'Dropped':      { color: STATUS_COLOR.Dropped,          rune: 'ᛞ' },
+}
 
 const TYPE_FILTERS = [
   { type: 'Manhwa', label: 'Manhwa' },
@@ -23,19 +33,19 @@ const SORT_OPTIONS = [
   { key: 'year',          label: 'Year' },
   { key: 'dateCompleted', label: 'Date Completed' },
   { key: 'rating',        label: 'My Score' },
-  { key: 'rereadCount',     label: 'Times Read' },
+  { key: 'rereadCount',   label: 'Times Read' },
 ]
 
+// The cover thumbnail now sits inside the Title cell.
 const COLUMNS = [
-  { key: 'index',         label: '#',          sortable: false, width: '52px'  },
-  { key: 'cover',         label: 'Cover',      sortable: false, width: '100px', rune: 'ᛈ' },
-  { key: 'title',         label: 'Title',      sortable: true,  width: 'auto',  rune: 'ᛏ' },
-  { key: 'type',          label: 'Type',       sortable: true,  width: '130px', rune: 'ᚱ' },
-  { key: 'year',          label: 'Year',       sortable: true,  width: '90px',  rune: 'ᚢ' },
-  { key: 'dateCompleted', label: 'Completed',  sortable: true,  width: '150px', rune: 'ᛞ' },
-  { key: 'format',        label: 'Format',     sortable: true,  width: '100px', rune: 'ᚠ' },
-  { key: 'rereadCount',   label: 'Rereads',    sortable: true,  width: '100px', rune: '⟳' },
-  { key: 'rating',        label: 'My Score',   sortable: true,  width: '140px', rune: '★' },
+  { key: 'index',         label: '#',         sortable: false, width: '56px',  align: 'center' },
+  { key: 'title',         label: 'Title',     sortable: true,  width: 'auto',  align: 'left'   },
+  { key: 'type',          label: 'Type',      sortable: true,  width: '118px', align: 'center' },
+  { key: 'year',          label: 'Year',      sortable: true,  width: '84px',  align: 'center' },
+  { key: 'dateCompleted', label: 'Completed', sortable: true,  width: '136px', align: 'left'   },
+  { key: 'format',        label: 'Format',    sortable: true,  width: '108px', align: 'center' },
+  { key: 'rereadCount',   label: 'Rereads',   sortable: true,  width: '108px', align: 'center' },
+  { key: 'rating',        label: 'My Score',  sortable: true,  width: '150px', align: 'center' },
 ]
 
 const TOTAL_COLUMNS = COLUMNS.length
@@ -52,28 +62,176 @@ function emptyMessage(status, searchQuery, typeFiltered = false) {
   return `Nothing under "${status}" yet`
 }
 
-// ── Sub-components ────────────────────────────────────────────────────────────
-function ScoreDisplay({ rating }) {
-  if (!rating) return (
-    <span style={{ color: C.textDim, fontSize: '14px', fontFamily: '"Cinzel", serif' }}>—</span>
+function scoreColor(r) {
+  if (r >= 8) return C.gold
+  if (r >= 6) return C.primary
+  if (r >= 4) return C.aurora
+  return C.red
+}
+
+const glass = {
+  position: 'relative', borderRadius: 16,
+  background: 'linear-gradient(180deg, rgba(38,26,19,0.72), rgba(26,18,14,0.6))',
+  border: '1px solid rgba(255,255,255,0.07)',
+  boxShadow: 'inset 0 1px 0 rgba(255,255,255,0.05), 0 18px 50px rgba(0,0,0,0.35)',
+}
+
+const placeholder = (size = 18) => (
+  <div style={{
+    width: '100%', height: '100%', display: 'grid', placeItems: 'center',
+    background: `radial-gradient(circle at 50% 40%, ${C.surfaceHover}, ${C.bg})`,
+  }}>
+    <ShieldEmblem size={size} color={C.textDim} strokeWidth={1.2} />
+  </div>
+)
+
+// ── Icons ─────────────────────────────────────────────────────────────────────
+const svgBase = { fill: 'none', stroke: 'currentColor', strokeLinecap: 'round', strokeLinejoin: 'round', 'aria-hidden': true }
+
+function SearchIcon({ size = 15, color }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 24 24" {...svgBase} stroke={color} strokeWidth="1.8">
+      <circle cx="10.5" cy="10.5" r="6.5" /><path d="M15.5 15.5L21 21" />
+    </svg>
   )
-  const color  = rating >= 8 ? C.gold : rating >= 6 ? C.primary : rating >= 4 ? C.aurora : C.red
+}
+
+function CloseIcon({ size = 14 }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 24 24" {...svgBase} strokeWidth="2">
+      <path d="M6 6l12 12M18 6L6 18" />
+    </svg>
+  )
+}
+
+function SortIcon({ size = 18 }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 24 24" {...svgBase} strokeWidth="1.8">
+      <path d="M4 7h16M7 12h10M10 17h4" />
+    </svg>
+  )
+}
+
+function ArrowIcon({ dir = 'asc', size = 12 }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 24 24" {...svgBase} strokeWidth="2.2">
+      {dir === 'asc' ? <path d="M12 19V5M6 11l6-6 6 6" /> : <path d="M12 5v14M6 13l6 6 6-6" />}
+    </svg>
+  )
+}
+
+function SortBothIcon({ size = 12 }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 24 24" {...svgBase} strokeWidth="2">
+      <path d="M8 10l4-4 4 4M8 14l4 4 4-4" />
+    </svg>
+  )
+}
+
+function RereadIcon({ size = 13 }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 24 24" {...svgBase} strokeWidth="1.9">
+      <path d="M20 12a8 8 0 1 1-2.3-5.6M20 4v5h-5" />
+    </svg>
+  )
+}
+
+function CheckIcon({ size = 12 }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 24 24" {...svgBase} strokeWidth="2.4">
+      <path d="M5 12.5l4.5 4.5L19 7" />
+    </svg>
+  )
+}
+
+function StarIcon({ size = 12, color, filled = true }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 24 24" aria-hidden="true" style={{ flexShrink: 0 }}>
+      <path
+        d="M12 2.8l2.75 5.9 6.45.75-4.78 4.4 1.27 6.37L12 17.02 6.31 20.22l1.27-6.37L2.8 9.45l6.45-.75z"
+        fill={filled ? color : 'none'} stroke={color} strokeWidth="1.4" strokeLinejoin="round"
+        opacity={filled ? 1 : 0.3}
+      />
+    </svg>
+  )
+}
+
+function CalendarIcon({ size = 12 }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 24 24" {...svgBase} strokeWidth="1.8">
+      <rect x="4" y="5" width="16" height="15" rx="3" /><path d="M8 3v4M16 3v4M4 10h16" />
+    </svg>
+  )
+}
+
+// ── Small pieces ──────────────────────────────────────────────────────────────
+function StatusChip({ status, small }) {
+  const sc = STATUS_COLOR[status] || C.textMuted
+  return (
+    <span style={{
+      display: 'inline-flex', alignItems: 'center', gap: 6, alignSelf: 'flex-start',
+      fontSize: small ? 9 : 10, fontWeight: 600, letterSpacing: '0.1em', color: sc,
+      padding: small ? '3px 9px' : '4px 11px', borderRadius: 999,
+      border: `1px solid ${sc}44`, background: `${sc}12`,
+      fontFamily: FONT.display, whiteSpace: 'nowrap',
+    }}>
+      <span aria-hidden="true" style={{ width: 6, height: 6, borderRadius: '50%', background: sc, boxShadow: `0 0 8px ${sc}` }} />
+      {status}
+    </span>
+  )
+}
+
+function TypeBadge({ type }) {
+  if (!type) return <span style={{ color: C.textDim, fontFamily: FONT.display }}>—</span>
+  const tc = TYPE_COLOR[type] || C.primary
+  return (
+    <span style={{
+      display: 'inline-block', fontSize: 10, fontWeight: 600, letterSpacing: '0.14em', color: tc,
+      padding: '4px 11px', borderRadius: 999, border: `1px solid ${tc}55`, background: `${tc}12`,
+      fontFamily: FONT.display, whiteSpace: 'nowrap',
+    }}>{type}</span>
+  )
+}
+
+function FormatBadge({ format }) {
+  if (!format) return <span style={{ color: C.textDim, fontFamily: FONT.display }}>—</span>
+  return (
+    <span style={{
+      display: 'inline-block', fontSize: 10, fontWeight: 600, letterSpacing: '0.14em', color: C.textMuted,
+      padding: '4px 11px', borderRadius: 999, border: '1px solid rgba(255,255,255,0.12)', background: 'rgba(255,255,255,0.03)',
+      fontFamily: FONT.display, whiteSpace: 'nowrap',
+    }}>{format}</span>
+  )
+}
+
+// Small dark-glass badge that sits on covers (as on the Dashboard).
+function PosterBadge({ color, children, style }) {
+  return (
+    <div style={{
+      position: 'absolute', padding: '2px 7px', borderRadius: 999,
+      background: C.veil, border: `1px solid ${color}66`,
+      fontSize: 8, letterSpacing: '0.12em', color, fontFamily: FONT.display, fontWeight: 600,
+      lineHeight: 1.3, whiteSpace: 'nowrap',
+      ...style,
+    }}>{children}</div>
+  )
+}
+
+// ── Score display ─────────────────────────────────────────────────────────────
+function ScoreDisplay({ rating }) {
+  if (!rating) {
+    return <span style={{ color: C.textDim, fontSize: 14, fontFamily: FONT.display }}>—</span>
+  }
+  const color  = scoreColor(rating)
   const filled = Math.round(rating / 2)
   return (
-    <div style={{ display: 'flex', alignItems: 'center', gap: '7px', justifyContent: 'center' }}>
-      <div style={{ display: 'flex', gap: '2px' }}>
-        {Array.from({ length: 5 }, (_, i) => (
-          <span key={i} style={{
-            fontSize: '14px',
-            color: i < filled ? color : C.textDim + '44',
-            textShadow: i < filled ? `0 0 6px ${color}` : 'none',
-          }}>★</span>
-        ))}
+    <div style={{ display: 'flex', alignItems: 'center', gap: 8, justifyContent: 'center' }} aria-label={`${rating} out of 10`}>
+      <div style={{ display: 'flex', gap: 2 }}>
+        {Array.from({ length: 5 }, (_, i) => <StarIcon key={i} size={12} color={color} filled={i < filled} />)}
       </div>
-      <span style={{
-        fontFamily: '"Cinzel", serif', fontSize: '15px', fontWeight: 700,
-        color, textShadow: `0 0 10px ${color}66`,
-      }}>{rating}</span>
+      <span style={{ fontFamily: FONT.display, fontSize: 15, fontWeight: 700, color, textShadow: `0 0 12px ${color}55`, minWidth: 22, textAlign: 'left' }}>
+        {rating}
+      </span>
     </div>
   )
 }
@@ -82,411 +240,442 @@ function ReadCountDisplay({ count }) {
   const n = count || 0
   return (
     <span style={{
-      fontFamily: '"Cinzel", serif', fontSize: '14px', fontWeight: 700,
+      display: 'inline-flex', alignItems: 'center', gap: 6,
+      fontFamily: FONT.display, fontSize: 14, fontWeight: 700,
       color: n > 0 ? C.primary : C.textDim,
     }}>
-      {n > 0 && <span style={{ fontSize: '12px', marginRight: '3px', opacity: 0.7 }}>⟳</span>}
+      {n > 0 && <span style={{ opacity: 0.75, display: 'inline-flex' }}><RereadIcon size={13} /></span>}
       {n}
     </span>
   )
 }
 
-function SortIndicator({ direction }) {
-  return (
-    <span style={{ display: 'inline-flex', alignItems: 'center', marginLeft: '6px', fontSize: '13px', color: C.primary }}>
-      {direction === 'asc' ? '↑' : '↓'}
-    </span>
-  )
-}
-
+// ── Table header cell ─────────────────────────────────────────────────────────
 function HeaderCell({ col, sortKey, sortDir, onSort }) {
-  const [hovered, setHovered] = useState(false)
-  const isActive = sortKey === col.key
-  const isCentered = col.key === 'rating' || col.key === 'rereadCount'
+  const isActive = col.sortable && sortKey === col.key
+  const ariaSort = col.sortable ? (isActive ? (sortDir === 'asc' ? 'ascending' : 'descending') : 'none') : undefined
+  const labelStyle = {
+    fontFamily: FONT.display, fontSize: 10.5, letterSpacing: '0.24em', fontWeight: 700, textTransform: 'uppercase',
+    whiteSpace: 'nowrap',
+  }
 
   return (
     <th
-      onClick={() => col.sortable && onSort(col.key)}
-      onMouseEnter={() => setHovered(true)}
-      onMouseLeave={() => setHovered(false)}
+      scope="col"
+      aria-sort={ariaSort}
       style={{
-        width: col.width,
-        padding: '16px 18px',
-        textAlign: isCentered ? 'center' : 'left',
-        fontFamily: '"Cinzel", serif',
-        fontSize: '11px', letterSpacing: '0.25em', fontWeight: 700, textTransform: 'uppercase',
-        color: isActive ? C.primary : hovered && col.sortable ? C.text : C.textMuted,
-        background: isActive
-          ? `linear-gradient(180deg, ${C.primarySoft}, transparent)`
-          : hovered && col.sortable ? C.surfaceHover : 'transparent',
-        borderTop: 'none', borderLeft: 'none',
-        borderRight: col.key !== 'rating' ? `1px solid ${C.borderPrimary}` : 'none',
-        borderBottom: `2px solid ${isActive ? C.primary : C.borderPrimary}`,
-        cursor: col.sortable ? 'pointer' : 'default',
-        userSelect: 'none', transition: 'all 0.2s ease', whiteSpace: 'nowrap',
+        width: col.width, padding: 0, textAlign: col.align,
+        borderBottom: `1px solid ${isActive ? C.gold + '66' : C.borderGold}`,
+        background: isActive ? `linear-gradient(180deg, transparent, ${C.goldSoft})` : 'transparent',
       }}
     >
-      <span style={{ color: C.gold + '66', marginRight: '6px', fontSize: '13px' }}>{col.rune}</span>
-      {col.label}
-      {isActive && <SortIndicator direction={sortDir} />}
-      {!isActive && col.sortable && hovered && (
-        <span style={{ marginLeft: '6px', fontSize: '12px', color: C.textDim, opacity: 0.5 }}>↕</span>
+      {col.sortable ? (
+        <button
+          type="button"
+          className="val-ml-th"
+          onClick={() => onSort(col.key)}
+          style={{
+            ...labelStyle,
+            width: '100%', minHeight: 50, padding: '0 16px',
+            display: 'flex', alignItems: 'center', gap: 7,
+            justifyContent: col.align === 'center' ? 'center' : 'flex-start',
+            color: isActive ? C.gold : C.textMuted,
+            background: 'transparent', border: 'none', cursor: 'pointer',
+          }}
+        >
+          {col.label}
+          <span className={isActive ? undefined : 'val-ml-th-hint'} style={{ display: 'inline-flex', color: isActive ? C.gold : C.textDim }}>
+            {isActive ? <ArrowIcon dir={sortDir} size={12} /> : <SortBothIcon size={12} />}
+          </span>
+        </button>
+      ) : (
+        <span style={{ ...labelStyle, display: 'block', padding: '0 16px', lineHeight: '50px', color: C.textDim }}>{col.label}</span>
       )}
     </th>
   )
 }
 
+// ── Manga row (desktop table) ───────────────────────────────────────────────
 function MangaRow({ manga, index, onNavigate }) {
-  const [hovered, setHovered] = useState(false)
   const sc = STATUS_COLOR[manga.status] || C.textMuted
-  const tc = TYPE_COLOR[manga.type]    || C.primary
   const canNavigate = !!manga.anilistId
+  const goToInfo = () => onNavigate('Info', manga.anilistId)
 
-  const goToInfo = () => { if (canNavigate) onNavigate('Info', manga.anilistId) }
-
-  const tdBase = {
-    borderBottom: `1px solid ${C.borderPrimary}`,
-    borderRight:  `1px solid ${C.borderPrimary}`,
-    verticalAlign: 'middle',
-  }
+  const td = { padding: '12px 16px', borderBottom: '1px solid rgba(255,255,255,0.05)', verticalAlign: 'middle' }
 
   return (
     <tr
-      onMouseEnter={() => setHovered(true)}
-      onMouseLeave={() => setHovered(false)}
-      style={{
-        background: hovered
-          ? `linear-gradient(90deg, ${sc}0a, ${C.surfaceHover}, ${C.surface})`
-          : index % 2 === 0 ? C.surface : C.bg,
-        borderLeft: `2px solid ${hovered ? sc : 'transparent'}`,
-        transition: 'all 0.2s ease',
-      }}
+      className="val-ml-row"
+      {...clickable(goToInfo, canNavigate)}
+      aria-label={canNavigate ? manga.title : undefined}
+      style={{ '--sc': sc, cursor: canNavigate ? 'pointer' : 'default' }}
     >
-      {/* # */}
-      <td style={{ ...tdBase, padding: '0 18px', textAlign: 'center', width: '52px' }}>
-        <span style={{ fontFamily: '"Cinzel", serif', fontSize: '13px', color: C.textDim }}>{index + 1}</span>
+      {/* # with the status ember on the left edge */}
+      <td style={{ ...td, textAlign: 'center', position: 'relative' }}>
+        <span aria-hidden="true" className="val-ml-gem" style={{ position: 'absolute', left: 0, top: '22%', bottom: '22%', width: 2, borderRadius: 2, background: sc, boxShadow: `0 0 10px ${sc}` }} />
+        <span style={{ fontFamily: FONT.display, fontSize: 13, color: C.textDim }}>{index + 1}</span>
       </td>
 
-      {/* Cover */}
-      <td style={{ ...tdBase, padding: '8px 10px', width: '100px' }}>
-        <div
-          onClick={goToInfo}
-          style={{
-            width: '95px', height: '134px', background: C.input,
-            border: `1px solid ${hovered && canNavigate ? sc + '99' : C.borderPrimary}`,
-            overflow: 'hidden',
-            cursor: canNavigate ? 'pointer' : 'default',
-            transition: 'border-color 0.2s, box-shadow 0.2s',
-            boxShadow: hovered && canNavigate ? `0 4px 16px ${sc}33` : 'none',
-            flexShrink: 0,
-          }}
-        >
-          {manga.coverImage
-            ? <img src={manga.coverImage} alt={manga.title} style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }} />
-            : <div style={{
-                width: '100%', height: '100%',
-                display: 'flex', alignItems: 'center', justifyContent: 'center',
-                fontSize: '20px', color: C.textDim,
-                background: `linear-gradient(135deg, ${C.surface}, ${C.bg})`,
-              }}>⚔</div>
-          }
-        </div>
-      </td>
-
-      {/* Title + status badge */}
-      <td style={{ ...tdBase, padding: '14px 18px' }}>
-        <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
-          <span
-            onClick={goToInfo}
-            style={{
-              fontSize: '16px', fontWeight: 600,
-              color: hovered ? C.primary : C.text,
-              cursor: canNavigate ? 'pointer' : 'default',
-              transition: 'color 0.2s',
-              textDecoration: hovered && canNavigate ? 'underline' : 'none',
-              textDecorationColor: C.primary + '66',
-              textUnderlineOffset: '3px',
-              lineHeight: 1.3,
-            }}
-          >{manga.title}</span>
-
-          {!canNavigate && (
-            <span style={{ fontSize: '10px', color: C.textDim + '88', fontFamily: '"Cinzel", serif', letterSpacing: '0.1em' }}>
-              (no AniList link — re-add to enable)
+      {/* Cover + title + status */}
+      <td style={td}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 16, minWidth: 0 }}>
+          <div className="val-ml-thumb" style={{
+            width: 46, height: 66, flexShrink: 0, borderRadius: 8, overflow: 'hidden',
+            background: C.surface, border: '1px solid rgba(255,255,255,0.08)',
+            boxShadow: '0 6px 16px rgba(0,0,0,0.45)',
+          }}>
+            {manga.coverImage
+              ? <img src={manga.coverImage} alt="" loading="lazy" style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }} />
+              : placeholder(16)
+            }
+          </div>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 7, minWidth: 0 }}>
+            <span className="val-ml-title" style={{
+              fontSize: 15, fontWeight: 600, lineHeight: 1.3, color: C.textMuted,
+              overflow: 'hidden', display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical',
+            }}>
+              {manga.title}
             </span>
-          )}
-
-          <span style={{
-            fontSize: '11px', letterSpacing: '0.12em', color: sc,
-            padding: '4px 10px', border: `1px solid ${sc}55`,
-            background: `${sc}10`, fontFamily: '"Cinzel", serif',
-            whiteSpace: 'nowrap', alignSelf: 'flex-start',
-          }}>{manga.status}</span>
+            {!canNavigate && (
+              <span style={{ fontSize: 13, color: C.textDim, fontFamily: FONT.story, fontStyle: 'italic' }}>
+                No AniList link. Re-add to enable.
+              </span>
+            )}
+            <StatusChip status={manga.status} />
+          </div>
         </div>
       </td>
 
-      {/* Type */}
-      <td style={{ ...tdBase, padding: '14px 18px', width: '130px' }}>
-        <span style={{
-          fontSize: '13px', color: tc, fontFamily: '"Cinzel", serif',
-          letterSpacing: '0.06em', padding: '4px 10px',
-          border: `1px solid ${tc}44`, background: `${tc}0f`,
-        }}>{manga.type || '—'}</span>
+      <td style={{ ...td, textAlign: 'center' }}>
+        <TypeBadge type={manga.type} />
       </td>
 
-      {/* Year */}
-      <td style={{ ...tdBase, padding: '14px 18px', width: '90px', textAlign: 'center' }}>
-        <span style={{ fontFamily: '"Cinzel", serif', fontSize: '15px', color: C.textMuted }}>
-          {manga.year || '—'}
-        </span>
+      <td style={{ ...td, textAlign: 'center' }}>
+        <span style={{ fontFamily: FONT.display, fontSize: 14, color: manga.year ? C.textMuted : C.textDim }}>{manga.year || '—'}</span>
       </td>
 
-      {/* Date Completed */}
-      <td style={{ ...tdBase, padding: '14px 18px', width: '150px' }}>
-        <span style={{ fontSize: '13px', color: manga.dateCompleted ? C.textMuted : C.textDim, fontFamily: '"Cinzel", serif', letterSpacing: '0.03em' }}>
+      <td style={td}>
+        <span style={{ fontSize: 13, color: manga.dateCompleted ? C.textMuted : C.textDim, fontFamily: FONT.display, letterSpacing: '0.03em', whiteSpace: 'nowrap' }}>
           {formatDate(manga.dateCompleted)}
         </span>
       </td>
 
-      {/* Format */}
-      <td style={{ ...tdBase, padding: '14px 18px', width: '100px', textAlign: 'center' }}>
-        <span style={{
-          fontSize: '11px', letterSpacing: '0.12em', color: C.textMuted,
-          padding: '4px 10px', border: `1px solid ${C.borderPrimary}`,
-          background: C.bg, fontFamily: '"Cinzel", serif', whiteSpace: 'nowrap',
-        }}>{manga.format || '—'}</span>
+      <td style={{ ...td, textAlign: 'center' }}>
+        <FormatBadge format={manga.format} />
       </td>
 
-      {/* Times Read */}
-      <td style={{ ...tdBase, padding: '14px 18px', width: '100px', textAlign: 'center' }}>
+      <td style={{ ...td, textAlign: 'center' }}>
         <ReadCountDisplay count={manga.rereadCount} />
       </td>
 
-      {/* My Score */}
-      <td style={{ ...tdBase, borderRight: 'none', padding: '14px 18px', width: '140px', textAlign: 'center' }}>
+      <td style={{ ...td, textAlign: 'center' }}>
         <ScoreDisplay rating={manga.rating} />
       </td>
     </tr>
   )
 }
 
-function EmptyState({ status, searchQuery, typeFiltered }) {
-  return (
-    <tr>
-      <td colSpan={TOTAL_COLUMNS}>
-        <div style={{ padding: '64px 24px', textAlign: 'center' }}>
-          <div style={{ fontFamily: '"Cinzel", serif', fontSize: '32px', color: C.primary + '22', letterSpacing: '0.4em', marginBottom: '16px' }}>⚔</div>
-          <div style={{ fontFamily: '"Cinzel", serif', fontSize: '13px', letterSpacing: '0.3em', color: C.textDim, textTransform: 'uppercase' }}>
-            {emptyMessage(status, searchQuery, typeFiltered)}
-          </div>
-        </div>
-      </td>
-    </tr>
-  )
-}
-
+// ── Status tab (rune chip) ────────────────────────────────────────────────────
 function StatusTab({ label, count, active, onClick, isCompact }) {
-  const [hovered, setHovered] = useState(false)
-  const color       = STATUS_COLOR[label] || C.primary
-  const activeColor = label === 'All' ? C.primary : color
-
+  const { color, rune } = STATUS_CONFIG[label] || STATUS_CONFIG.All
   return (
     <button
+      type="button"
+      className="val-ml-tab"
       onClick={onClick}
-      onMouseEnter={() => setHovered(true)}
-      onMouseLeave={() => setHovered(false)}
+      aria-pressed={active}
       style={{
-        fontFamily: '"Cinzel", serif', fontSize: '11px',
-        letterSpacing: '0.2em', textTransform: 'uppercase',
-        color: active ? activeColor : hovered ? C.text : C.textMuted,
-        background: active ? `${activeColor}15` : hovered ? C.surfaceHover : 'transparent',
-        borderTop:    `1px solid ${active || hovered ? activeColor + '55' : C.borderPrimary}`,
-        borderLeft:   `1px solid ${active || hovered ? activeColor + '55' : C.borderPrimary}`,
-        borderRight:  `1px solid ${active || hovered ? activeColor + '55' : C.borderPrimary}`,
-        borderBottom: `2px solid ${active ? activeColor : 'transparent'}`,
-        padding: isCompact ? '11px 18px' : '10px 20px',
-        minHeight: isCompact ? '40px' : 'auto',
-        flexShrink: 0,
+        display: 'inline-flex', alignItems: 'center', gap: 8, flexShrink: 0,
+        minHeight: isCompact ? 44 : 40, padding: isCompact ? '0 14px' : '0 16px', borderRadius: 999,
+        fontFamily: FONT.display, fontSize: 11, fontWeight: 600, letterSpacing: '0.1em', whiteSpace: 'nowrap',
+        color: active ? C.bg : color,
+        background: active ? color : `${color}10`,
+        border: `1px solid ${active ? color : color + '40'}`,
+        boxShadow: active ? `0 0 18px ${color}55` : 'none',
         cursor: 'pointer',
-        transition: 'all 0.2s ease',
-        display: 'flex', alignItems: 'center', gap: '8px', whiteSpace: 'nowrap',
+        WebkitTapHighlightColor: 'transparent', touchAction: 'manipulation',
       }}
     >
+      <span aria-hidden="true" style={{ fontSize: 13, lineHeight: 1 }}>{rune}</span>
       {label}
       {count > 0 && (
         <span style={{
-          fontSize: '10px',
-          color: active ? activeColor : C.textDim,
-          background: active ? `${activeColor}20` : C.surface,
-          border: `1px solid ${active ? activeColor + '44' : C.borderPrimary}`,
-          padding: '1px 6px', borderRadius: '2px', fontWeight: 700, transition: 'all 0.2s',
-        }}>{count}</span>
+          fontSize: 10, fontWeight: 700, letterSpacing: '0.04em', lineHeight: 1,
+          padding: '3px 7px', borderRadius: 999, minWidth: 12, textAlign: 'center',
+          color,
+          background: active ? C.bg : `${color}1c`,
+          border: `1px solid ${active ? C.bg : color + '33'}`,
+        }}>
+          {count}
+        </span>
       )}
     </button>
   )
 }
 
-// ── Mobile floating card ─────────────────────────────────────────────────────
+// ── Search field (navbar pill style) ─────────────────────────────────────────
+function FilterField({ value, onChange, isCompact }) {
+  const [focused, setFocused] = useState(false)
+  return (
+    <div style={{ position: 'relative', display: 'flex', alignItems: 'center', flex: isCompact ? 1 : 'none', minWidth: 0 }}>
+      <span style={{ position: 'absolute', left: isCompact ? 15 : 13, top: '50%', transform: 'translateY(-50%)', display: 'flex', pointerEvents: 'none' }}>
+        <SearchIcon size={isCompact ? 17 : 15} color={focused ? C.primary : C.textMuted} />
+      </span>
+      <input
+        type="search"
+        className="val-ml-search"
+        aria-label="Filter your list by title"
+        placeholder="Filter by title…"
+        value={value}
+        onChange={(e) => onChange(e.target.value)}
+        onFocus={() => setFocused(true)}
+        onBlur={() => setFocused(false)}
+        inputMode="search"
+        enterKeyHint="search"
+        autoComplete="off"
+        autoCorrect="off"
+        spellCheck="false"
+        style={{
+          paddingLeft: isCompact ? 42 : 36, paddingRight: value ? 44 : 16,
+          height: isCompact ? 46 : 38,
+          width: isCompact ? '100%' : 230,
+          boxSizing: 'border-box',
+          background: focused ? 'rgba(26,18,14,0.95)' : 'rgba(16,11,8,0.7)',
+          border: `1px solid ${focused ? C.primary + '88' : C.borderPrimary}`,
+          borderRadius: 999,
+          color: C.text, fontSize: isCompact ? 16 : 15, fontFamily: FONT.story, fontStyle: 'italic',
+          outline: 'none',
+          boxShadow: focused ? `0 0 0 3px ${C.primary}1a, 0 0 22px ${C.primary}22` : 'none',
+          WebkitAppearance: 'none',
+        }}
+      />
+      {value && (
+        <button
+          type="button"
+          onClick={() => onChange('')}
+          aria-label="Clear filter"
+          style={{
+            position: 'absolute', right: isCompact ? 1 : 3, top: '50%', transform: 'translateY(-50%)',
+            width: isCompact ? 44 : 32, height: isCompact ? 44 : 32, borderRadius: '50%',
+            display: 'grid', placeItems: 'center',
+            background: 'none', border: 'none', color: C.textMuted, cursor: 'pointer', padding: 0,
+            WebkitTapHighlightColor: 'transparent',
+          }}
+        >
+          <CloseIcon size={isCompact ? 15 : 13} />
+        </button>
+      )}
+    </div>
+  )
+}
+
+// ── Mobile card ───────────────────────────────────────────────────────────────
 function MobileMangaCard({ manga, onNavigate }) {
   const sc = STATUS_COLOR[manga.status] || C.textMuted
-  const tc = TYPE_COLOR[manga.type]    || C.primary
+  const tc = TYPE_COLOR[manga.type] || C.primary
   const canNavigate = !!manga.anilistId
   const reads = manga.rereadCount || 0
-
-  const meta = [manga.type, manga.format, manga.year].filter(Boolean).join(' · ')
+  const rc = manga.rating ? scoreColor(manga.rating) : C.textDim
 
   return (
     <div
-      onClick={() => canNavigate && onNavigate('Info', manga.anilistId)}
+      className="val-ml-card"
+      {...clickable(() => onNavigate('Info', manga.anilistId), canNavigate)}
+      aria-label={canNavigate ? manga.title : undefined}
       style={{
-        display: 'flex', gap: '12px',
-        padding: '12px',
-        background: C.surface,
-        border: `1px solid ${C.borderPrimary}`,
-        borderLeft: `3px solid ${sc}`,
-        boxShadow: '0 4px 16px rgba(0,0,0,0.4)',
+        position: 'relative', overflow: 'hidden',
+        display: 'flex', gap: 12, padding: '10px 12px 10px 10px',
+        borderRadius: 14,
+        background: `linear-gradient(90deg, ${sc}10, rgba(38,26,19,0.62) 38%, rgba(26,18,14,0.5))`,
+        border: '1px solid rgba(255,255,255,0.06)',
+        boxShadow: '0 8px 22px rgba(0,0,0,0.35)',
         cursor: canNavigate ? 'pointer' : 'default',
+        WebkitTapHighlightColor: 'transparent', touchAction: 'manipulation',
       }}
     >
+      <span aria-hidden="true" style={{ position: 'absolute', left: 0, top: '18%', bottom: '18%', width: 2, borderRadius: 2, background: sc, boxShadow: `0 0 10px ${sc}` }} />
+
       <div style={{
-        width: '76px', height: '108px', flexShrink: 0,
-        background: C.input,
-        border: `1px solid ${C.borderPrimary}`,
-        overflow: 'hidden',
+        width: 72, height: 104, flexShrink: 0, position: 'relative',
+        borderRadius: 10, overflow: 'hidden', background: C.surface,
+        border: '1px solid rgba(255,255,255,0.08)',
       }}>
         {manga.coverImage
-          ? <img src={manga.coverImage} alt={manga.title} style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }} />
-          : <div style={{
-              width: '100%', height: '100%',
-              display: 'flex', alignItems: 'center', justifyContent: 'center',
-              fontSize: '20px', color: C.textDim,
-            }}>⚔</div>
+          ? <img src={manga.coverImage} alt="" loading="lazy" style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }} />
+          : placeholder(22)
         }
+        {manga.type && (
+          <>
+            <div aria-hidden="true" style={{ position: 'absolute', inset: 0, background: 'linear-gradient(180deg, rgba(12,8,6,0.5), transparent 35%)' }} />
+            <PosterBadge color={tc} style={{ top: 5, left: 5 }}>{manga.type}</PosterBadge>
+          </>
+        )}
       </div>
 
-      <div style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', gap: '6px' }}>
+      <div style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', gap: 6 }}>
         <span style={{
-          fontSize: '14px', fontWeight: 600, color: C.text, lineHeight: 1.3,
+          fontSize: 14, fontWeight: 600, color: C.text, lineHeight: 1.3,
           display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflow: 'hidden',
+          overflowWrap: 'anywhere',
         }}>{manga.title}</span>
 
-        {meta && (
-          <span style={{
-            fontSize: '11px', color: tc, fontFamily: '"Cinzel", serif', letterSpacing: '0.05em',
-            overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap',
-          }}>
-            {meta}
-          </span>
-        )}
-
-        <div style={{ display: 'flex', alignItems: 'center', gap: '10px', marginTop: 'auto', flexWrap: 'wrap' }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap', fontFamily: FONT.display }}>
           {manga.rating ? (
-            <span style={{ fontSize: '12px', color: C.gold, fontFamily: '"Cinzel", serif', fontWeight: 700 }}>
-              ★ {manga.rating}
+            <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4, fontSize: 13, fontWeight: 700, color: rc }}>
+              <StarIcon size={12} color={rc} />{manga.rating}
             </span>
           ) : (
-            <span style={{ fontSize: '11px', color: C.textDim }}>—</span>
+            <span style={{ fontSize: 12, color: C.textDim }}>—</span>
           )}
-
+          {manga.format && <span style={{ fontSize: 11, color: C.textMuted, letterSpacing: '0.06em' }}>{manga.format}</span>}
+          {manga.year && <span style={{ fontSize: 11, color: C.textDim }}>{manga.year}</span>}
           {reads > 0 && (
-            <span style={{ fontSize: '11px', color: C.primary, fontFamily: '"Cinzel", serif', fontWeight: 700 }}>
-              ⟳ {reads}
-            </span>
-          )}
-
-          {manga.dateCompleted && (
-            <span style={{ fontSize: '10px', color: C.textDim, fontFamily: '"Cinzel", serif' }}>
-              {formatDate(manga.dateCompleted)}
+            <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4, fontSize: 11, fontWeight: 700, color: C.primary }}>
+              <RereadIcon size={12} />{reads}
             </span>
           )}
         </div>
 
-        <span style={{
-          fontSize: '9px', letterSpacing: '0.1em', color: sc,
-          padding: '2px 8px', border: `1px solid ${sc}55`, background: `${sc}12`,
-          fontFamily: '"Cinzel", serif', alignSelf: 'flex-start',
-        }}>{manga.status}</span>
+        {manga.dateCompleted && (
+          <span style={{ display: 'inline-flex', alignItems: 'center', gap: 5, fontSize: 10.5, color: C.textDim, fontFamily: FONT.display, letterSpacing: '0.03em' }}>
+            <CalendarIcon size={11} />{formatDate(manga.dateCompleted)}
+          </span>
+        )}
+
+        <div style={{ marginTop: 'auto' }}>
+          <StatusChip status={manga.status} small />
+        </div>
       </div>
     </div>
   )
 }
 
-// ── Mobile sort + type filter popup ──────────────────────────────────────────
+// ── Sort + type filter sheet (glass) ─────────────────────────────────────────
+const sheetLabel = {
+  fontFamily: FONT.display, fontSize: 10, fontWeight: 700, letterSpacing: '0.24em',
+  color: C.textDim, marginBottom: 10,
+}
+
 function FilterPopup({ sortKey, sortDir, onSort, selectedTypes, onToggleType, onClose }) {
+  const headingId = useId()
+  const sortLabelId = useId()
+  const typeLabelId = useId()
+  const sheetRef  = useRef(null)
+
+  // Escape closes; focus moves into the sheet on open
+  useEffect(() => {
+    const onKey = e => { if (e.key === 'Escape') onClose() }
+    window.addEventListener('keydown', onKey)
+    sheetRef.current?.querySelector('[data-sort][aria-pressed="true"]')?.focus()
+    return () => window.removeEventListener('keydown', onKey)
+  }, [onClose])
+
+  const pill = {
+    fontFamily: FONT.display, fontSize: 11, fontWeight: 600, letterSpacing: '0.1em',
+    borderRadius: 999, padding: '0 16px', minHeight: 44, cursor: 'pointer',
+    display: 'inline-flex', alignItems: 'center', gap: 7,
+    WebkitTapHighlightColor: 'transparent', touchAction: 'manipulation',
+  }
+
   return (
     <div
       onClick={e => e.target === e.currentTarget && onClose()}
       style={{
         position: 'fixed', inset: 0, zIndex: 9999,
-        background: 'rgba(12,8,6,0.88)',
+        background: 'rgba(7,4,3,0.86)',
         display: 'flex', alignItems: 'flex-end', justifyContent: 'center',
       }}
     >
-      <div style={{
-        width: '100%', maxWidth: '480px',
-        background: C.surface, border: `1px solid ${C.borderPrimary}`,
-        borderBottom: 'none',
-        padding: '20px 20px calc(96px + env(safe-area-inset-bottom, 0px))',
-        boxShadow: '0 -20px 60px rgba(0,0,0,0.6)',
-        maxHeight: '80vh', overflowY: 'auto',
-      }}>
-        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '18px' }}>
-          <span style={{ fontFamily: '"Cinzel", serif', fontSize: '12px', letterSpacing: '0.25em', color: C.gold }}>
-            SORT &amp; FILTER
+      <div
+        ref={sheetRef}
+        role="dialog" aria-modal="true" aria-labelledby={headingId}
+        style={{
+          position: 'relative', boxSizing: 'border-box',
+          width: '100%', maxWidth: 480,
+          background: `linear-gradient(180deg, ${C.surfaceHover}, ${C.surface} 45%)`,
+          border: `1px solid ${C.borderGold}`, borderBottom: 'none',
+          borderRadius: '20px 20px 0 0',
+          padding: '18px 20px calc(96px + env(safe-area-inset-bottom, 0px))',
+          boxShadow: `0 -24px 70px rgba(0,0,0,0.7), 0 0 50px ${C.gold}10`,
+          maxHeight: '80vh', overflowY: 'auto',
+          animation: 'val-rise .35s cubic-bezier(.16,1,.3,1)',
+        }}
+      >
+        <Filigree color={C.gold} size={13} opacity={0.55} inset={8} />
+
+        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 10 }}>
+          <span style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+            <RuneStone rune="ᚱ" color={C.gold} size={26} />
+            <span id={headingId} style={{ fontFamily: FONT.display, fontSize: 12, fontWeight: 700, letterSpacing: '0.26em', color: C.gold }}>
+              SORT &amp; FILTER
+            </span>
           </span>
           <button
+            type="button"
             onClick={onClose}
-            style={{ background: 'none', border: 'none', color: C.textDim, fontSize: '20px', cursor: 'pointer' }}
-          >×</button>
+            aria-label="Close"
+            style={{
+              width: 44, height: 44, borderRadius: '50%', display: 'grid', placeItems: 'center',
+              background: 'rgba(255,255,255,0.04)', border: '1px solid rgba(255,255,255,0.08)',
+              color: C.textMuted, cursor: 'pointer', padding: 0, WebkitTapHighlightColor: 'transparent',
+            }}
+          ><CloseIcon size={15} /></button>
         </div>
 
-        <div style={{ fontSize: '10px', letterSpacing: '0.2em', color: C.textDim, fontFamily: '"Cinzel", serif', marginBottom: '10px' }}>
-          SORT BY
-        </div>
-        <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px', marginBottom: '22px' }}>
+        <KnotRule color={C.gold} style={{ marginBottom: 16 }} />
+
+        <div id={sortLabelId} style={sheetLabel}>SORT BY</div>
+        <div role="group" aria-labelledby={sortLabelId} style={{ display: 'flex', flexWrap: 'wrap', gap: 8, marginBottom: 22 }}>
           {SORT_OPTIONS.map(opt => {
             const active = sortKey === opt.key
             return (
               <button
                 key={opt.key}
+                type="button"
+                data-sort=""
                 onClick={() => onSort(opt.key)}
+                aria-pressed={active}
+                aria-label={active ? `${opt.label}, ${sortDir === 'asc' ? 'ascending' : 'descending'}` : opt.label}
                 style={{
-                  fontFamily: '"Cinzel", serif', fontSize: '11px', letterSpacing: '0.1em',
-                  color: active ? C.primary : C.textMuted,
-                  background: active ? C.primarySoft : 'transparent',
-                  border: `1px solid ${active ? C.primary + '66' : C.borderPrimary}`,
-                  padding: '9px 14px', cursor: 'pointer',
-                  display: 'flex', alignItems: 'center', gap: '6px',
+                  ...pill,
+                  color: active ? C.bg : C.textMuted,
+                  background: active ? C.primary : 'rgba(255,255,255,0.03)',
+                  border: `1px solid ${active ? C.primary : 'rgba(255,255,255,0.1)'}`,
+                  boxShadow: active ? `0 0 16px ${C.primary}44` : 'none',
                 }}
               >
                 {opt.label}
-                {active && <span style={{ fontSize: '11px' }}>{sortDir === 'asc' ? '↑' : '↓'}</span>}
+                {active && <ArrowIcon dir={sortDir} size={12} />}
               </button>
             )
           })}
         </div>
 
-        <div style={{ fontSize: '10px', letterSpacing: '0.2em', color: C.textDim, fontFamily: '"Cinzel", serif', marginBottom: '10px' }}>
-          TYPE
-        </div>
-        <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px' }}>
+        <div id={typeLabelId} style={sheetLabel}>TYPE</div>
+        <div role="group" aria-labelledby={typeLabelId} style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
           {TYPE_FILTERS.map(({ type, label }) => {
             const checked = selectedTypes.includes(type)
             const tc = TYPE_COLOR[type]
             return (
               <button
                 key={type}
+                type="button"
                 onClick={() => onToggleType(type)}
+                aria-pressed={checked}
                 style={{
-                  fontFamily: '"Cinzel", serif', fontSize: '11px', letterSpacing: '0.1em',
+                  ...pill,
                   color: checked ? tc : C.textDim,
-                  background: checked ? `${tc}15` : 'transparent',
-                  border: `1px solid ${checked ? tc + '66' : C.borderPrimary}`,
-                  padding: '9px 14px', cursor: 'pointer',
-                  display: 'flex', alignItems: 'center', gap: '6px',
+                  background: checked ? `${tc}14` : 'rgba(255,255,255,0.03)',
+                  border: `1px solid ${checked ? tc + '66' : 'rgba(255,255,255,0.1)'}`,
                 }}
               >
-                <span>{checked ? '☑' : '☐'}</span>
+                <span aria-hidden="true" style={{
+                  width: 16, height: 16, borderRadius: '50%', display: 'grid', placeItems: 'center',
+                  background: checked ? tc : 'transparent', color: C.bg,
+                  border: `1px solid ${checked ? tc : C.textDim}`,
+                }}>
+                  {checked && <CheckIcon size={10} />}
+                </span>
                 {label}
               </button>
             )
@@ -497,19 +686,41 @@ function FilterPopup({ sortKey, sortDir, onSort, selectedTypes, onToggleType, on
   )
 }
 
+// ── Empty / error states ─────────────────────────────────────────────────────
+function EmptyNotice({ status, searchQuery, typeFiltered, compact }) {
+  return (
+    <div style={{ padding: compact ? '48px 16px' : '64px 24px', textAlign: 'center', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 14 }}>
+      <ShieldEmblem size={compact ? 40 : 48} color={C.gold} strokeWidth={1} style={{ opacity: 0.5 }} />
+      <div style={{ fontFamily: FONT.story, fontStyle: 'italic', fontSize: compact ? 18 : 20, color: C.textMuted, maxWidth: 420, overflowWrap: 'anywhere' }}>
+        {emptyMessage(status, searchQuery, typeFiltered)}
+      </div>
+    </div>
+  )
+}
+
+function EmptyState({ status, searchQuery, typeFiltered }) {
+  return (
+    <tr>
+      <td colSpan={TOTAL_COLUMNS}>
+        <EmptyNotice status={status} searchQuery={searchQuery} typeFiltered={typeFiltered} />
+      </td>
+    </tr>
+  )
+}
+
 // ── Main MyList ───────────────────────────────────────────────────────────────
 export default function MyList({ onNavigate }) {
-  const [manga, setManga]                   = useState([])
-  const [loading, setLoading]               = useState(true)
-  const [loadError, setLoadError]           = useState(false)
-  const [reloadKey, setReloadKey]           = useState(0)
-  const [activeTab, setActiveTab]           = useState('All')
-  const [searchQuery, setSearch]            = useState('')
-  const [focused, setFocused]               = useState(false)
-  const [sortKey, setSortKey]               = useState('createdAt')
-  const [sortDir, setSortDir]               = useState('desc')
-  const [selectedTypes, setSelectedTypes]   = useState(ALL_TYPE_VALUES)
-  const [filterOpen, setFilterOpen]         = useState(false)
+  const [manga,         setManga]         = useState([])
+  const [loading,       setLoading]       = useState(true)
+  const [loadError,     setLoadError]     = useState(false)
+  const [reloadKey,     setReloadKey]     = useState(0)
+  const [activeTab,     setActiveTab]     = useState('All')
+  const [searchQuery,   setSearch]        = useState('')
+  const [sortKey,       setSortKey]       = useState('createdAt')
+  const [sortDir,       setSortDir]       = useState('desc')
+  const [selectedTypes, setSelectedTypes] = useState(ALL_TYPE_VALUES)
+  const [filterOpen,    setFilterOpen]    = useState(false)
+  const filterBtnRef = useRef(null)
   const isCompact = useIsCompact()
 
   useEffect(() => {
@@ -530,9 +741,10 @@ export default function MyList({ onNavigate }) {
     setReloadKey(k => k + 1)
   }
 
-  // The type filter can only be changed from the mobile popup, so it only
+  // The type filter can only be changed from the mobile sheet, so it only
   // applies in the compact layout.
-  const typeFilterActive = isCompact && selectedTypes.length < ALL_TYPE_VALUES.length
+  const typesNarrowed = selectedTypes.length < ALL_TYPE_VALUES.length
+  const typeFilterActive = isCompact && typesNarrowed
 
   const counts = useMemo(() => {
     const map = { All: manga.length }
@@ -545,6 +757,7 @@ export default function MyList({ onNavigate }) {
       setSortDir(d => d === 'asc' ? 'desc' : 'asc')
     } else {
       setSortKey(key)
+      // Date Added is the default view: newest first
       setSortDir(key === 'createdAt' ? 'desc' : 'asc')
     }
   }
@@ -555,21 +768,21 @@ export default function MyList({ onNavigate }) {
     )
   }
 
+  // Closing the sheet hands focus back to the button that opened it
+  const closeFilter = useCallback(() => {
+    setFilterOpen(false)
+    filterBtnRef.current?.focus()
+  }, [])
+
   const filtered = useMemo(() => {
     let list = manga
 
-    if (activeTab !== 'All') {
-      list = list.filter(m => m.status === activeTab)
-    }
+    if (activeTab !== 'All') list = list.filter(m => m.status === activeTab)
 
-    if (typeFilterActive) {
-      list = list.filter(m => selectedTypes.includes(m.type))
-    }
+    if (typeFilterActive) list = list.filter(m => selectedTypes.includes(m.type))
 
     const q = searchQuery.trim().toLowerCase()
-    if (q) {
-      list = list.filter(m => m.title?.toLowerCase().includes(q))
-    }
+    if (q) list = list.filter(m => m.title?.toLowerCase().includes(q))
 
     return [...list].sort((a, b) => {
       let aVal, bVal
@@ -597,173 +810,132 @@ export default function MyList({ onNavigate }) {
     })
   }, [manga, activeTab, searchQuery, sortKey, sortDir, selectedTypes, typeFilterActive])
 
+  const typeFilteredEmpty = typeFilterActive && manga.length > 0
+  const filterLit = typesNarrowed || sortKey !== 'createdAt'
+
+  const tabs = STATUS_TABS.map(tab => (
+    <StatusTab
+      key={tab} label={tab}
+      count={counts[tab] || 0}
+      active={activeTab === tab}
+      onClick={() => setActiveTab(tab)}
+      isCompact={isCompact}
+    />
+  ))
+
   return (
-    <div>
+    <div style={{ minWidth: 0 }}>
       <style>{`
-        .hide-scroll::-webkit-scrollbar { display: none; }
-        .hide-scroll { -ms-overflow-style: none; scrollbar-width: none; }
+        .val-ml-search::placeholder { color: ${C.textDim}; font-style: italic; opacity: 1; }
+        .val-ml-search::-webkit-search-cancel-button { -webkit-appearance: none; display: none; }
+        .val-ml-tab { transition: transform .25s cubic-bezier(.16,1,.3,1); }
+        .val-ml-tab[aria-pressed="false"]:hover { transform: translateY(-2px); }
+        .val-ml-tab:active { transform: scale(.97); }
+        .val-ml-th:hover { color: ${C.text} !important; }
+        .val-ml-th-hint { opacity: .35; transition: opacity .2s; }
+        .val-ml-th:hover .val-ml-th-hint, .val-ml-th:focus-visible .val-ml-th-hint { opacity: 1; }
+        .val-ml-row:hover td, .val-ml-row:focus-visible td { background: rgba(38,26,19,0.55); }
+        .val-ml-row:hover .val-ml-title, .val-ml-row:focus-visible .val-ml-title { color: ${C.text} !important; }
+        .val-ml-gem { opacity: .3; transition: opacity .25s; }
+        .val-ml-row:hover .val-ml-gem, .val-ml-row:focus-visible .val-ml-gem { opacity: 1; }
+        .val-ml-thumb img { transition: transform .5s cubic-bezier(.16,1,.3,1); }
+        .val-ml-row[role="link"]:hover .val-ml-thumb img { transform: scale(1.08); }
+        .val-root .val-ml-row:focus-visible { outline-offset: -2px; }
+        .val-ml-card { transition: transform .2s ease; }
+        .val-ml-card[role="link"]:active { transform: scale(.985); }
+        .val-ml-spin { animation: val-ml-turn 6s linear infinite; }
+        @keyframes val-ml-turn { to { transform: rotate(360deg); } }
+        @media (prefers-reduced-motion: reduce) {
+          .val-ml-tab, .val-ml-card, .val-ml-thumb img { transition: none; }
+          .val-ml-spin { animation: none; }
+        }
       `}</style>
 
       {/* ── Controls ── */}
       {isCompact ? (
-        <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
-          <div className="hide-scroll" style={{ display: 'flex', gap: '6px', overflowX: 'auto', paddingBottom: '2px' }}>
-            {STATUS_TABS.map(tab => (
-              <StatusTab
-                key={tab} label={tab}
-                count={counts[tab] || 0}
-                active={activeTab === tab}
-                onClick={() => setActiveTab(tab)}
-                isCompact
-              />
-            ))}
+        <div className="val-section" style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+          <div
+            className="hide-scroll"
+            role="group" aria-label="Filter by status"
+            style={{ display: 'flex', gap: 6, overflowX: 'auto', padding: '4px 2px 6px', margin: '0 -2px' }}
+          >
+            {tabs}
           </div>
 
-          <div style={{ display: 'flex', gap: '8px', alignItems: 'center' }}>
-            <div style={{ position: 'relative', flex: 1, display: 'flex', alignItems: 'center', minWidth: 0 }}>
-              <span style={{
-                position: 'absolute', left: '12px',
-                color: focused ? C.primary : C.textDim,
-                fontSize: '15px', pointerEvents: 'none',
-              }}>⌕</span>
-              <input
-                placeholder="Filter by title..."
-                value={searchQuery}
-                onChange={e => setSearch(e.target.value)}
-                onFocus={() => setFocused(true)}
-                onBlur={() => setFocused(false)}
-                style={{
-                  paddingLeft: '34px', paddingRight: '28px',
-                  height: '44px', width: '100%', boxSizing: 'border-box',
-                  background: C.input,
-                  border: `1px solid ${focused ? C.primary + '88' : C.borderPrimary}`,
-                  color: C.text, fontSize: '13px',
-                  fontFamily: '"Cinzel", serif', letterSpacing: '0.05em',
-                  outline: 'none', transition: 'all 0.3s ease',
-                }}
-              />
-              {searchQuery && (
-                <button
-                  onClick={() => setSearch('')}
-                  style={{
-                    position: 'absolute', right: '10px',
-                    background: 'none', border: 'none',
-                    color: C.textDim, cursor: 'pointer', fontSize: '15px', lineHeight: 1, padding: 0,
-                  }}
-                >×</button>
-              )}
-            </div>
-
+          <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
+            <FilterField value={searchQuery} onChange={setSearch} isCompact />
             <button
+              ref={filterBtnRef}
+              type="button"
               onClick={() => setFilterOpen(true)}
               aria-label="Sort and filter"
+              aria-haspopup="dialog"
+              aria-expanded={filterOpen}
               style={{
-                width: '44px', height: '44px', flexShrink: 0,
-                display: 'flex', alignItems: 'center', justifyContent: 'center',
-                background: selectedTypes.length < ALL_TYPE_VALUES.length ? C.primarySoft : C.surface,
-                border: `1px solid ${selectedTypes.length < ALL_TYPE_VALUES.length ? C.primary + '66' : C.borderPrimary}`,
-                color: selectedTypes.length < ALL_TYPE_VALUES.length ? C.primary : C.gold,
-                fontSize: '16px', cursor: 'pointer',
+                width: 46, height: 46, flexShrink: 0, borderRadius: '50%',
+                display: 'grid', placeItems: 'center', padding: 0,
+                background: filterLit ? C.primarySoft : 'rgba(16,11,8,0.7)',
+                border: `1px solid ${filterLit ? C.primary + '77' : C.borderGold}`,
+                color: filterLit ? C.primary : C.gold,
+                boxShadow: filterLit ? `0 0 16px ${C.primary}33` : 'none',
+                cursor: 'pointer',
+                WebkitTapHighlightColor: 'transparent', touchAction: 'manipulation',
               }}
-            >☰</button>
+            ><SortIcon size={18} /></button>
           </div>
         </div>
       ) : (
-        <div style={{ display: 'flex', alignItems: 'flex-end', justifyContent: 'space-between', flexWrap: 'wrap', gap: '12px' }}>
-          <div style={{ display: 'flex', gap: '4px', flexWrap: 'wrap' }}>
-            {STATUS_TABS.map(tab => (
-              <StatusTab
-                key={tab} label={tab}
-                count={counts[tab] || 0}
-                active={activeTab === tab}
-                onClick={() => setActiveTab(tab)}
-                isCompact={false}
-              />
-            ))}
+        <div className="val-section" style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 14 }}>
+          <div role="group" aria-label="Filter by status" style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+            {tabs}
           </div>
-
-          <div style={{ position: 'relative', display: 'flex', alignItems: 'center' }}>
-            <span style={{
-              position: 'absolute', left: '12px',
-              color: focused ? C.primary : C.textDim,
-              fontSize: '15px', pointerEvents: 'none', transition: 'color 0.2s',
-            }}>⌕</span>
-            <input
-              placeholder="Filter by title..."
-              value={searchQuery}
-              onChange={e => setSearch(e.target.value)}
-              onFocus={() => setFocused(true)}
-              onBlur={() => setFocused(false)}
-              style={{
-                paddingLeft: '34px', paddingRight: '28px',
-                height: '40px', width: focused ? '230px' : '180px',
-                background: C.input,
-                border: `1px solid ${focused ? C.primary + '88' : C.borderPrimary}`,
-                color: C.text, fontSize: '13px',
-                fontFamily: '"Cinzel", serif', letterSpacing: '0.05em',
-                outline: 'none', transition: 'all 0.3s ease',
-                boxShadow: focused ? `0 0 16px ${C.primarySoft}` : 'none',
-              }}
-            />
-            {searchQuery && (
-              <button
-                onClick={() => setSearch('')}
-                style={{
-                  position: 'absolute', right: '10px',
-                  background: 'none', border: 'none',
-                  color: C.textDim, cursor: 'pointer', fontSize: '15px', lineHeight: 1, padding: 0,
-                }}
-                onMouseEnter={e => e.currentTarget.style.color = C.text}
-                onMouseLeave={e => e.currentTarget.style.color = C.textDim}
-              >×</button>
-            )}
-          </div>
+          <FilterField value={searchQuery} onChange={setSearch} isCompact={false} />
         </div>
       )}
 
-      {/* ── Count row ── */}
-      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'flex-end', padding: '10px 0 0' }}>
-        <span style={{ fontSize: '13px', color: C.textDim, fontFamily: '"Cinzel", serif', letterSpacing: '0.1em' }}>
-          <span style={{ color: C.primary }}>{filtered.length}</span> entr{filtered.length !== 1 ? 'ies' : 'y'}
+      {/* Count */}
+      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'flex-end', gap: 10, padding: isCompact ? '14px 0 0' : '18px 0 0' }}>
+        <span aria-live="polite" style={{ fontSize: 12, color: C.textDim, fontFamily: FONT.display, letterSpacing: '0.16em', textTransform: 'uppercase' }}>
+          <span style={{ color: C.gold, fontWeight: 700 }}>{filtered.length}</span> entr{filtered.length !== 1 ? 'ies' : 'y'}
         </span>
       </div>
+      <KnotRule color={C.gold} style={{ marginTop: 10 }} />
 
-      <div style={{
-        height: '1px', margin: '12px 0 0',
-        background: `linear-gradient(to right, ${C.primary}88, ${C.red}44, transparent)`,
-      }} />
-
-      {/* ── List ── */}
+      {/* List / Table */}
       {loading ? (
-        <div style={{
-          padding: '64px', textAlign: 'center',
-          fontFamily: '"Cinzel", serif', fontSize: '13px',
-          letterSpacing: '0.3em', color: C.textDim,
-        }}>Loading the realm...</div>
+        <div role="status" style={{ padding: '64px 16px', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 14 }}>
+          <span className="val-ml-spin" style={{ display: 'inline-flex' }}>
+            <ShieldEmblem size={38} color={C.gold} strokeWidth={1.1} style={{ opacity: 0.6 }} />
+          </span>
+          <span style={{ fontFamily: FONT.story, fontStyle: 'italic', fontSize: 19, color: C.textMuted }}>
+            Loading the realm…
+          </span>
+        </div>
       ) : loadError ? (
-        <div style={{ padding: '64px 24px', textAlign: 'center' }}>
-          <div style={{ fontFamily: '"Cinzel", serif', fontSize: '28px', color: C.red + '55', letterSpacing: '0.4em', marginBottom: '14px' }}>⚔</div>
-          <div style={{ fontFamily: '"Cinzel", serif', fontSize: '12px', letterSpacing: '0.25em', color: C.textMuted, textTransform: 'uppercase', marginBottom: '18px' }}>
+        <div role="alert" style={{ padding: '64px 24px', textAlign: 'center', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 16 }}>
+          <RuneStone rune="ᚾ" color={C.red} size={44} />
+          <div style={{ fontFamily: FONT.story, fontStyle: 'italic', fontSize: 20, color: C.textMuted }}>
             Couldn't load your list
           </div>
           <button
+            type="button"
             onClick={retryLoad}
             style={{
-              fontFamily: '"Cinzel", serif', fontSize: '11px', letterSpacing: '0.2em',
+              display: 'inline-flex', alignItems: 'center', gap: 8,
+              fontFamily: FONT.display, fontSize: 11, fontWeight: 600, letterSpacing: '0.2em',
               color: C.primary, background: C.primarySoft,
-              border: `1px solid ${C.primary}66`, padding: '10px 22px', cursor: 'pointer',
+              border: `1px solid ${C.primary}55`, borderRadius: 999,
+              padding: '0 24px', minHeight: 44, cursor: 'pointer',
             }}
-          >RETRY</button>
+          >
+            <RereadIcon size={14} />
+            RETRY
+          </button>
         </div>
       ) : isCompact ? (
-        <div style={{ display: 'flex', flexDirection: 'column', gap: '10px', marginTop: '14px' }}>
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 8, marginTop: 14 }}>
           {filtered.length === 0 ? (
-            <div style={{ padding: '48px 16px', textAlign: 'center' }}>
-              <div style={{ fontFamily: '"Cinzel", serif', fontSize: '28px', color: C.primary + '22', letterSpacing: '0.4em', marginBottom: '14px' }}>⚔</div>
-              <div style={{ fontFamily: '"Cinzel", serif', fontSize: '12px', letterSpacing: '0.25em', color: C.textDim, textTransform: 'uppercase' }}>
-                {emptyMessage(activeTab, searchQuery, typeFilterActive && manga.length > 0)}
-              </div>
-            </div>
+            <EmptyNotice status={activeTab} searchQuery={searchQuery} typeFiltered={typeFilteredEmpty} compact />
           ) : (
             filtered.map(m => (
               <MobileMangaCard key={m._id} manga={m} onNavigate={onNavigate} />
@@ -771,22 +943,27 @@ export default function MyList({ onNavigate }) {
           )}
         </div>
       ) : (
-        <div style={{ overflowX: 'auto' }}>
-          <table style={{ width: '100%', borderCollapse: 'collapse', borderSpacing: 0 }}>
-            <thead>
-              <tr style={{ background: `linear-gradient(180deg, ${C.surface}, ${C.bg})` }}>
-                {COLUMNS.map(col => (
-                  <HeaderCell key={col.key} col={col} sortKey={sortKey} sortDir={sortDir} onSort={handleSort} />
-                ))}
-              </tr>
-            </thead>
-            <tbody>
-              {filtered.length === 0
-                ? <EmptyState status={activeTab} searchQuery={searchQuery} typeFiltered={typeFilterActive && manga.length > 0} />
-                : filtered.map((m, i) => <MangaRow key={m._id} manga={m} index={i} onNavigate={onNavigate} />)
-              }
-            </tbody>
-          </table>
+        <div className="val-section" style={{ ...glass, marginTop: 18 }}>
+          <Filigree color={C.gold} size={12} opacity={0.45} />
+          <div style={{ overflowX: 'auto', borderRadius: 16 }}>
+            <table style={{ width: '100%', minWidth: 860, borderCollapse: 'separate', borderSpacing: 0 }}>
+              <thead>
+                <tr>
+                  {COLUMNS.map(col => (
+                    <HeaderCell key={col.key} col={col} sortKey={sortKey} sortDir={sortDir} onSort={handleSort} />
+                  ))}
+                </tr>
+              </thead>
+              <tbody>
+                {filtered.length === 0
+                  ? <EmptyState status={activeTab} searchQuery={searchQuery} typeFiltered={typeFilteredEmpty} />
+                  : filtered.map((m, i) => (
+                      <MangaRow key={m._id} manga={m} index={i} onNavigate={onNavigate} />
+                    ))
+                }
+              </tbody>
+            </table>
+          </div>
         </div>
       )}
 
@@ -797,7 +974,7 @@ export default function MyList({ onNavigate }) {
           onSort={handleSort}
           selectedTypes={selectedTypes}
           onToggleType={toggleType}
-          onClose={() => setFilterOpen(false)}
+          onClose={closeFilter}
         />
       )}
     </div>
