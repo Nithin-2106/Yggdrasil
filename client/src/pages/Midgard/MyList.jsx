@@ -1,44 +1,15 @@
 import { useState, useEffect, useMemo } from 'react'
 import axios from 'axios'
 import { useIsCompact } from '../../hooks/useMediaQuery'
+import { C, STATUS_COLOR, TYPE_COLOR } from './theme'
 
 const API = '/api/media/drama'
 
-// Kept in sync with Dashboard.jsx's C object so MyList reads as the same
-// realm rather than a differently-tinted page.
-const C = {
-  bg:           '#0B0E1A',
-surface:      '#141B2E',
-surfaceHover: '#1B2438',
-input:        '#0E1424',
-  ember:        '#7A3B12',
-  gold:         '#F0B429',
-  goldBright:   '#FFCB57',
-  electric:     '#38BDF8',
-  electricSoft: 'rgba(56,189,248,0.12)',
-  violet:       '#A855F7',
-  indigo:       '#FF9F45',
-  green:        '#22C55E',
-  red:          '#EF4444',
-  text:         '#EDEAF5',
-  textMuted:    '#8C97B4',
-textDim:      '#3E4A66',
-  borderGold:   'rgba(240,180,41,0.2)',
-  borderElec:   'rgba(56,189,248,0.15)',
-}
 
 const STATUS_TABS = ['All', 'Watching', 'Completed', 'Plan to Watch', 'On Hold', 'Dropped']
 
-const STATUS_COLOR = {
-  Watching:        C.electric,
-  Completed:       C.green,
-  Dropped:         C.red,
-  'Plan to Watch': C.violet,
-  'On Hold':       C.indigo,
-}
 
 const TYPE_COUNTRY = { Kdrama: 'Korea', Cdrama: 'China', Jdrama: 'Japan' }
-const TYPE_COLOR   = { Kdrama: C.electric, Cdrama: C.violet, Jdrama: C.indigo }
 
 const COUNTRY_FILTERS = [
   { type: 'Kdrama', label: 'Korean' },
@@ -95,7 +66,7 @@ function ScoreDisplay({ rating }) {
   if (!rating) return (
     <span style={{ color: C.textDim, fontSize: '14px', fontFamily: '"Cinzel", serif' }}>—</span>
   )
-  const color  = rating >= 8 ? C.green : rating >= 6 ? C.goldBright : rating >= 4 ? C.ember : C.red
+  const color  = rating >= 8 ? C.gold : rating >= 6 ? C.primary : rating >= 4 ? C.aurora : C.red
   const filled = Math.round(rating / 2)
   return (
     <div style={{ display: 'flex', alignItems: 'center', gap: '7px', justifyContent: 'center' }}>
@@ -123,7 +94,7 @@ function RewatchDisplay({ count }) {
   return (
     <span style={{
       fontFamily: '"Cinzel", serif', fontSize: '14px', fontWeight: 700,
-      color: C.goldBright, display: 'inline-flex', alignItems: 'center', gap: '4px',
+      color: C.gold, display: 'inline-flex', alignItems: 'center', gap: '4px',
     }}>
       <span style={{ fontSize: '12px', opacity: 0.75 }}>↻</span>{count}×
     </span>
@@ -132,7 +103,7 @@ function RewatchDisplay({ count }) {
 
 function SortIndicator({ direction }) {
   return (
-    <span style={{ display: 'inline-flex', alignItems: 'center', marginLeft: '6px', fontSize: '13px', color: C.electric }}>
+    <span style={{ display: 'inline-flex', alignItems: 'center', marginLeft: '6px', fontSize: '13px', color: C.primary }}>
       {direction === 'asc' ? '↑' : '↓'}
     </span>
   )
@@ -155,13 +126,13 @@ function HeaderCell({ col, sortKey, sortDir, onSort }) {
         fontFamily: '"Cinzel", serif',
         fontSize: '11px', letterSpacing: '0.25em', fontWeight: 700,
         textTransform: 'uppercase',
-        color: isActive ? C.electric : hovered && col.sortable ? C.text : C.textMuted,
+        color: isActive ? C.primary : hovered && col.sortable ? C.text : C.textMuted,
         background: isActive
-          ? `linear-gradient(180deg, ${C.electricSoft}, transparent)`
+          ? `linear-gradient(180deg, ${C.primarySoft}, transparent)`
           : hovered && col.sortable ? C.surfaceHover : 'transparent',
         borderTop: 'none', borderLeft: 'none',
         borderRight: col.key !== 'rating' ? `1px solid ${C.borderGold}` : 'none',
-        borderBottom: `2px solid ${isActive ? C.electric : C.borderGold}`,
+        borderBottom: `2px solid ${isActive ? C.primary : C.borderGold}`,
         cursor: col.sortable ? 'pointer' : 'default',
         userSelect: 'none',
         transition: 'all 0.2s ease',
@@ -187,7 +158,7 @@ function DramaRow({ drama, index, onNavigate }) {
   const goToInfo = () => { if (canNavigate) onNavigate('Info', drama.tmdbId) }
 
   const tdBase = {
-    borderBottom: `1px solid ${C.borderGold}33`,
+    borderBottom: `1px solid ${C.borderGold}`,
     borderRight:  `1px solid ${C.borderGold}`,
     verticalAlign: 'middle',
   }
@@ -241,11 +212,11 @@ function DramaRow({ drama, index, onNavigate }) {
             onClick={goToInfo}
             style={{
               fontSize: '16px', fontWeight: 600,
-              color: hovered ? C.electric : C.text,
+              color: hovered ? C.primary : C.text,
               cursor: canNavigate ? 'pointer' : 'default',
               transition: 'color 0.2s',
               textDecoration: hovered && canNavigate ? 'underline' : 'none',
-              textDecorationColor: C.electric + '66',
+              textDecorationColor: C.primary + '66',
               textUnderlineOffset: '3px',
               lineHeight: 1.3,
             }}
@@ -321,7 +292,7 @@ function EmptyState({ status, searchQuery, countryFiltered }) {
 
 function StatusTab({ label, count, active, onClick, isCompact }) {
   const [hovered, setHovered] = useState(false)
-  const activeColor = STATUS_COLOR[label] || C.electric
+  const activeColor = STATUS_COLOR[label] || C.primary
 
   return (
     <button
@@ -333,9 +304,9 @@ function StatusTab({ label, count, active, onClick, isCompact }) {
         letterSpacing: '0.2em', textTransform: 'uppercase',
         color: active ? activeColor : hovered ? C.text : C.textMuted,
         background: active ? `${activeColor}15` : hovered ? C.surfaceHover : 'transparent',
-        borderTop:    `1px solid ${active ? activeColor + '55' : hovered ? C.borderElec : C.borderGold}`,
-        borderLeft:   `1px solid ${active ? activeColor + '55' : hovered ? C.borderElec : C.borderGold}`,
-        borderRight:  `1px solid ${active ? activeColor + '55' : hovered ? C.borderElec : C.borderGold}`,
+        borderTop:    `1px solid ${active ? activeColor + '55' : hovered ? C.borderPrimary : C.borderGold}`,
+        borderLeft:   `1px solid ${active ? activeColor + '55' : hovered ? C.borderPrimary : C.borderGold}`,
+        borderRight:  `1px solid ${active ? activeColor + '55' : hovered ? C.borderPrimary : C.borderGold}`,
         borderBottom: `2px solid ${active ? activeColor : 'transparent'}`,
         padding: isCompact ? '11px 18px' : '10px 20px',
         minHeight: isCompact ? '40px' : 'auto',
@@ -412,14 +383,14 @@ function MobileDramaCard({ drama, onNavigate }) {
 
         <div style={{ display: 'flex', alignItems: 'center', gap: '10px', marginTop: 'auto', flexWrap: 'wrap' }}>
           {drama.rating ? (
-            <span style={{ fontSize: '12px', color: C.goldBright, fontFamily: '"Cinzel", serif', fontWeight: 700 }}>
+            <span style={{ fontSize: '12px', color: C.gold, fontFamily: '"Cinzel", serif', fontWeight: 700 }}>
               ★ {drama.rating}
             </span>
           ) : (
             <span style={{ fontSize: '11px', color: C.textDim }}>—</span>
           )}
           {drama.rewatchCount > 0 && (
-            <span style={{ fontSize: '11px', color: C.goldBright, fontFamily: '"Cinzel", serif', fontWeight: 700, display: 'inline-flex', alignItems: 'center', gap: '3px' }}>
+            <span style={{ fontSize: '11px', color: C.gold, fontFamily: '"Cinzel", serif', fontWeight: 700, display: 'inline-flex', alignItems: 'center', gap: '3px' }}>
               <span style={{ fontSize: '10px', opacity: 0.75 }}>↻</span>{drama.rewatchCount}×
             </span>
           )}
@@ -447,7 +418,7 @@ function FilterPopup({ sortKey, sortDir, onSort, selectedCountries, onToggleCoun
       onClick={e => e.target === e.currentTarget && onClose()}
       style={{
         position: 'fixed', inset: 0, zIndex: 9999,
-        background: 'rgba(11,7,16,0.88)', backdropFilter: 'blur(6px)',
+        background: 'rgba(6,12,16,0.88)',
         display: 'flex', alignItems: 'flex-end', justifyContent: 'center',
       }}
     >
@@ -460,7 +431,7 @@ function FilterPopup({ sortKey, sortDir, onSort, selectedCountries, onToggleCoun
         maxHeight: '80vh', overflowY: 'auto',
       }}>
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '18px' }}>
-          <span style={{ fontFamily: '"Cinzel", serif', fontSize: '12px', letterSpacing: '0.25em', color: C.goldBright }}>
+          <span style={{ fontFamily: '"Cinzel", serif', fontSize: '12px', letterSpacing: '0.25em', color: C.gold }}>
             SORT &amp; FILTER
           </span>
           <button
@@ -481,9 +452,9 @@ function FilterPopup({ sortKey, sortDir, onSort, selectedCountries, onToggleCoun
                 onClick={() => onSort(opt.key)}
                 style={{
                   fontFamily: '"Cinzel", serif', fontSize: '11px', letterSpacing: '0.1em',
-                  color: active ? C.electric : C.textMuted,
-                  background: active ? C.electricSoft : 'transparent',
-                  border: `1px solid ${active ? C.electric + '66' : C.borderGold}`,
+                  color: active ? C.primary : C.textMuted,
+                  background: active ? C.primarySoft : 'transparent',
+                  border: `1px solid ${active ? C.primary + '66' : C.borderGold}`,
                   padding: '9px 14px', cursor: 'pointer',
                   display: 'flex', alignItems: 'center', gap: '6px',
                 }}
@@ -654,7 +625,7 @@ export default function MyList({ onNavigate }) {
             <div style={{ position: 'relative', flex: 1, display: 'flex', alignItems: 'center', minWidth: 0 }}>
               <span style={{
                 position: 'absolute', left: '12px',
-                color: focused ? C.electric : C.textDim,
+                color: focused ? C.primary : C.textDim,
                 fontSize: '15px', pointerEvents: 'none',
               }}>⌕</span>
               <input
@@ -667,7 +638,7 @@ export default function MyList({ onNavigate }) {
                   paddingLeft: '34px', paddingRight: '28px',
                   height: '44px', width: '100%', boxSizing: 'border-box',
                   background: C.input,
-                  border: `1px solid ${focused ? C.electric + '88' : C.borderGold}`,
+                  border: `1px solid ${focused ? C.primary + '88' : C.borderGold}`,
                   color: C.text, fontSize: '13px',
                   fontFamily: '"Cinzel", serif', letterSpacing: '0.05em',
                   outline: 'none', transition: 'all 0.3s ease',
@@ -691,9 +662,9 @@ export default function MyList({ onNavigate }) {
               style={{
                 width: '44px', height: '44px', flexShrink: 0,
                 display: 'flex', alignItems: 'center', justifyContent: 'center',
-                background: countryFiltered ? C.electricSoft : C.surface,
-                border: `1px solid ${countryFiltered ? C.electric + '66' : C.borderGold}`,
-                color: countryFiltered ? C.electric : C.gold,
+                background: countryFiltered ? C.primarySoft : C.surface,
+                border: `1px solid ${countryFiltered ? C.primary + '66' : C.borderGold}`,
+                color: countryFiltered ? C.primary : C.gold,
                 fontSize: '16px', cursor: 'pointer',
               }}
             >☰</button>
@@ -716,7 +687,7 @@ export default function MyList({ onNavigate }) {
           <div style={{ position: 'relative', display: 'flex', alignItems: 'center' }}>
             <span style={{
               position: 'absolute', left: '12px',
-              color: focused ? C.electric : C.textDim,
+              color: focused ? C.primary : C.textDim,
               fontSize: '15px', pointerEvents: 'none', transition: 'color 0.2s',
             }}>⌕</span>
             <input
@@ -729,7 +700,7 @@ export default function MyList({ onNavigate }) {
                 paddingLeft: '34px', paddingRight: '28px',
                 height: '40px', width: focused ? '230px' : '180px',
                 background: C.input,
-                border: `1px solid ${focused ? C.electric + '88' : C.borderGold}`,
+                border: `1px solid ${focused ? C.primary + '88' : C.borderGold}`,
                 color: C.text, fontSize: '13px',
                 fontFamily: '"Cinzel", serif', letterSpacing: '0.05em',
                 outline: 'none', transition: 'all 0.3s ease',
@@ -754,13 +725,13 @@ export default function MyList({ onNavigate }) {
       {/* ── Count row ── */}
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'flex-end', padding: '10px 0 0' }}>
         <span style={{ fontSize: '13px', color: C.textDim, fontFamily: '"Cinzel", serif', letterSpacing: '0.1em' }}>
-          <span style={{ color: C.electric }}>{filtered.length}</span> entr{filtered.length !== 1 ? 'ies' : 'y'}
+          <span style={{ color: C.primary }}>{filtered.length}</span> entr{filtered.length !== 1 ? 'ies' : 'y'}
         </span>
       </div>
 
       <div style={{
         height: '1px', margin: '12px 0 0',
-        background: `linear-gradient(to right, ${C.ember}88, ${C.electric}44, transparent)`,
+        background: `linear-gradient(to right, ${C.aurora}88, ${C.primary}44, transparent)`,
       }} />
 
       {/* ── List ── */}
@@ -770,7 +741,7 @@ export default function MyList({ onNavigate }) {
         </div>
       ) : loadError ? (
         <div style={{ padding: isCompact ? '48px 16px' : '64px 24px', textAlign: 'center' }}>
-          <div style={{ fontFamily: '"Cinzel", serif', fontSize: isCompact ? '28px' : '32px', color: C.ember + '66', letterSpacing: '0.4em', marginBottom: '14px' }}>ᛗ</div>
+          <div style={{ fontFamily: '"Cinzel", serif', fontSize: isCompact ? '28px' : '32px', color: C.aurora + '66', letterSpacing: '0.4em', marginBottom: '14px' }}>ᛗ</div>
           <div style={{ fontFamily: '"Cinzel", serif', fontSize: isCompact ? '12px' : '13px', letterSpacing: '0.25em', color: C.textMuted, textTransform: 'uppercase', marginBottom: '20px' }}>
             Couldn't load your list
           </div>
@@ -778,8 +749,8 @@ export default function MyList({ onNavigate }) {
             onClick={retryLoad}
             style={{
               fontFamily: '"Cinzel", serif', fontSize: '11px', letterSpacing: '0.2em',
-              color: C.electric, background: C.electricSoft,
-              border: `1px solid ${C.electric}66`,
+              color: C.primary, background: C.primarySoft,
+              border: `1px solid ${C.primary}66`,
               padding: '0 22px', minHeight: '44px', cursor: 'pointer',
             }}
           >

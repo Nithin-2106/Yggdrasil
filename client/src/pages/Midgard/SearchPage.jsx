@@ -1,27 +1,8 @@
 import { useState, useEffect, useMemo, useRef } from 'react'
 import { searchDramas, detectDramaType } from '../../utils/tmdbSearch'
 import { useIsCompact } from '../../hooks/useMediaQuery'
+import { C, TYPE_COLOR } from './theme'
 
-// Kept in sync with Dashboard.jsx's C object so Search reads as the same realm.
-const C = {
-  bg:           '#0B0E1A',
-surface:      '#141B2E',
-surfaceHover: '#1B2438',
-input:        '#0E1424',
-  gold:         '#F0B429',
-  goldBright:   '#FFCB57',
-  electric:     '#38BDF8',
-  electricSoft: 'rgba(56,189,248,0.12)',
-  violet:       '#A855F7',
-  indigo:       '#FF9F45',
-  ember:        '#7A3B12',
-  text:         '#EDEAF5',
-  textMuted:    '#8C97B4',
-textDim:      '#3E4A66',
-  borderGold:   'rgba(240,180,41,0.2)',
-}
-
-const TYPE_COLOR = { Kdrama: C.electric, Cdrama: C.violet, Jdrama: C.indigo }
 
 function detectType(item) {
   const label = detectDramaType(item)
@@ -55,7 +36,7 @@ function SkeletonCard() {
 // ── Filter pill ───────────────────────────────────────────────────────────────
 function FilterPill({ label, active, color, onClick, isCompact }) {
   const [hovered, setHovered] = useState(false)
-  const c = color || C.electric
+  const c = color || C.primary
   return (
     <button
       onClick={onClick}
@@ -139,7 +120,7 @@ function ResultCard({ item, onSelect }) {
         <div style={{
           position: 'absolute', top: '8px', left: '8px',
           padding: '3px 8px',
-          background: 'rgba(11,7,16,0.92)',
+          background: 'rgba(6,12,16,0.92)',
           border: `1px solid ${type.color}66`,
           fontSize: '9px', letterSpacing: '0.15em',
           color: type.color,
@@ -153,10 +134,10 @@ function ResultCard({ item, onSelect }) {
           <div style={{
             position: 'absolute', top: '8px', right: '8px',
             padding: '3px 8px',
-            background: 'rgba(11,7,16,0.92)',
+            background: 'rgba(6,12,16,0.92)',
             border: `1px solid ${C.gold}55`,
             fontSize: '10px',
-            color: C.goldBright,
+            color: C.gold,
             fontFamily: '"Cinzel", serif',
             fontWeight: 700,
           }}>
@@ -237,16 +218,16 @@ function EmptyResults({ query, filterLabel }) {
         <div key={i} style={{ position: 'absolute', width: 12, height: 12, ...s }} />
       ))}
       <div style={{ fontFamily: '"Cinzel", serif', fontSize: '24px', color: C.gold + '33', letterSpacing: '0.4em', marginBottom: '16px' }}>
-        ᛟ
+        ᛗ
       </div>
       <div style={{ fontFamily: '"Cinzel", serif', fontSize: '13px', letterSpacing: '0.25em', color: C.textMuted, marginBottom: '8px' }}>
         {filterLabel ? 'No matches for this filter' : 'No results found'}
       </div>
       <div style={{ fontSize: '12px', color: C.textDim, letterSpacing: '0.05em' }}>
         {filterLabel ? (
-          <>No {filterLabel} dramas among the results for <span style={{ color: C.electric }}>"{query}"</span> — try another filter</>
+          <>No {filterLabel} dramas among the results for <span style={{ color: C.primary }}>"{query}"</span> — try another filter</>
         ) : (
-          <>No dramas found for <span style={{ color: C.electric }}>"{query}"</span> — try a different title</>
+          <>No dramas found for <span style={{ color: C.primary }}>"{query}"</span> — try a different title</>
         )}
       </div>
     </div>
@@ -269,10 +250,10 @@ export default function SearchPage({ query: initialQuery, onSearch, onSelectDram
   const isCompact = useIsCompact()
 
   const filters = [
-  { label: 'All',    display: 'All',      color: C.electric },
-  { label: 'Kdrama', display: 'Korean',   color: C.electric },
-  { label: 'Cdrama', display: 'Chinese',  color: C.violet },
-  { label: 'Jdrama', display: 'Japanese', color: C.indigo },
+  { label: 'All',    display: 'All',      color: C.primary },
+  { label: 'Kdrama', display: 'Korean',   color: C.primary },
+  { label: 'Cdrama', display: 'Chinese',  color: C.aurora },
+  { label: 'Jdrama', display: 'Japanese', color: C.crystal },
 ]
 
   // Async part of a search; responses from superseded requests are ignored.
@@ -337,7 +318,7 @@ export default function SearchPage({ query: initialQuery, onSearch, onSelectDram
           <span style={{
             position: 'absolute', left: '14px', top: '50%',
             transform: 'translateY(-50%)',
-            color: focused ? C.electric : C.textDim,
+            color: focused ? C.primary : C.textDim,
             fontSize: '16px', pointerEvents: 'none',
             transition: 'color 0.25s',
           }}>⌕</span>
@@ -352,13 +333,13 @@ export default function SearchPage({ query: initialQuery, onSearch, onSelectDram
               width: '100%',
               padding: '13px 14px 13px 44px',
               background: C.input,
-              border: `1px solid ${focused ? C.electric + '99' : C.borderGold}`,
+              border: `1px solid ${focused ? C.primary + '99' : C.borderGold}`,
               color: C.text,
               fontSize: '14px',
               fontFamily: 'inherit',
               outline: 'none',
               boxSizing: 'border-box',
-              boxShadow: focused ? `0 0 20px rgba(56,189,248,0.12)` : 'none',
+              boxShadow: focused ? `0 0 20px rgba(92,200,255,0.12)` : 'none',
               transition: 'all 0.25s ease',
             }}
           />
@@ -369,9 +350,9 @@ export default function SearchPage({ query: initialQuery, onSearch, onSelectDram
           style={{
             fontFamily: '"Cinzel", serif',
             fontSize: '11px', letterSpacing: '0.2em',
-            color: C.electric,
-            background: C.electricSoft,
-            border: `1px solid ${C.electric}55`,
+            color: C.primary,
+            background: C.primarySoft,
+            border: `1px solid ${C.primary}55`,
             padding: '0 28px',
             height: '48px',
             cursor: loading ? 'wait' : 'pointer',
@@ -379,8 +360,8 @@ export default function SearchPage({ query: initialQuery, onSearch, onSelectDram
             whiteSpace: 'nowrap',
             opacity: loading ? 0.6 : 1,
           }}
-          onMouseEnter={e => { if (!loading) e.currentTarget.style.background = 'rgba(56,189,248,0.2)' }}
-          onMouseLeave={e => { if (!loading) e.currentTarget.style.background = C.electricSoft }}
+          onMouseEnter={e => { if (!loading) e.currentTarget.style.background = 'rgba(92,200,255,0.2)' }}
+          onMouseLeave={e => { if (!loading) e.currentTarget.style.background = C.primarySoft }}
         >
           {loading ? 'Searching...' : 'Search'}
         </button>
@@ -420,7 +401,7 @@ export default function SearchPage({ query: initialQuery, onSearch, onSelectDram
       fontSize: '11px', color: C.textDim,
       fontFamily: '"Cinzel", serif', letterSpacing: '0.1em',
     }}>
-      <span style={{ color: C.electric }}>{filtered.length}</span>&nbsp;result{filtered.length !== 1 ? 's' : ''}
+      <span style={{ color: C.primary }}>{filtered.length}</span>&nbsp;result{filtered.length !== 1 ? 's' : ''}
     </div>
   </>
 )}
@@ -429,7 +410,7 @@ export default function SearchPage({ query: initialQuery, onSearch, onSelectDram
       {searched && (
         <div style={{
           height: '1px', marginBottom: '32px',
-          background: `linear-gradient(to right, ${C.ember}66, ${C.electric}33, transparent)`,
+          background: `linear-gradient(to right, ${C.aurora}66, ${C.primary}33, transparent)`,
         }} />
       )}
 
@@ -460,7 +441,7 @@ export default function SearchPage({ query: initialQuery, onSearch, onSelectDram
           alignItems: 'center', justifyContent: 'center',
           minHeight: '35vh', gap: '16px',
         }}>
-          <div style={{ fontFamily: '"Cinzel", serif', fontSize: '40px', color: C.gold + '22', letterSpacing: '0.3em' }}>ᛟ</div>
+          <div style={{ fontFamily: '"Cinzel", serif', fontSize: '40px', color: C.gold + '22', letterSpacing: '0.3em' }}>ᛗ</div>
           <div style={{ fontFamily: '"Cinzel", serif', fontSize: '12px', letterSpacing: '0.3em', color: C.textDim, textTransform: 'uppercase' }}>
             Search the realms
           </div>

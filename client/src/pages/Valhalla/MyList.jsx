@@ -145,7 +145,7 @@ function MangaRow({ manga, index, onNavigate }) {
   const goToInfo = () => { if (canNavigate) onNavigate('Info', manga.anilistId) }
 
   const tdBase = {
-    borderBottom: `1px solid ${C.borderPrimary}33`,
+    borderBottom: `1px solid ${C.borderPrimary}`,
     borderRight:  `1px solid ${C.borderPrimary}`,
     verticalAlign: 'middle',
   }

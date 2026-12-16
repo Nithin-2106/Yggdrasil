@@ -1,26 +1,10 @@
 import { useState, useEffect, useRef, useCallback } from 'react'
 import { useIsCompact } from '../../hooks/useMediaQuery'
+import { C } from './theme'
 
 const TMDB_BASE = '/api/tmdb'
 const IMG_BASE  = 'https://image.tmdb.org/t/p'
 
-// Kept in sync with Dashboard.jsx's C object so Browse reads as the same realm.
-const C = {
-  bg:           '#0B0E1A',
-  surface:      '#141B2E',
-  surfaceHover: '#1B2438',
-  ember:        '#7A3B12',
-  gold:         '#F0B429',
-  goldBright:   '#FFCB57',
-  electric:     '#38BDF8',
-  electricSoft: 'rgba(56,189,248,0.12)',
-  violet:       '#A855F7',
-  indigo:       '#FF9F45',
-  text:         '#EDEAF5',
-  textMuted:    '#8C97B4',
-  textDim:      '#3E4A66',
-  borderGold:   'rgba(240,180,41,0.2)',
-}
 
 const BLOCKED_GENRES  = new Set([16, 10764, 10767, 10763, 10766])
 const INITIAL_PAGES   = 25
@@ -36,9 +20,9 @@ const SORT_MODES = [
 ]
 
 const TYPE_FILTERS = [
-  { key: 'Kdrama', label: 'Korean',   color: C.electric, countries: ['KR'] },
-  { key: 'Cdrama', label: 'Chinese',  color: C.violet,   countries: ['CN', 'TW', 'HK'] },
-  { key: 'Jdrama', label: 'Japanese', color: C.indigo,   countries: ['JP'] },
+  { key: 'Kdrama', label: 'Korean',   color: C.primary, countries: ['KR'] },
+  { key: 'Cdrama', label: 'Chinese',  color: C.aurora,   countries: ['CN', 'TW', 'HK'] },
+  { key: 'Jdrama', label: 'Japanese', color: C.crystal,   countries: ['JP'] },
 ]
 
 // ── Helpers ───────────────────────────────────────────────────────────────────
@@ -52,10 +36,10 @@ function getDramaType(item) {
 }
 
 function typeColor(type) {
-  if (type === 'Kdrama') return C.electric
-  if (type === 'Cdrama') return C.violet
-  if (type === 'Jdrama') return C.indigo
-  return C.electric
+  if (type === 'Kdrama') return C.primary
+  if (type === 'Cdrama') return C.aurora
+  if (type === 'Jdrama') return C.crystal
+  return C.primary
 }
 
 function typeLabel(type) {
@@ -164,7 +148,7 @@ async function buildPool(typeKey, sortMode) {
 }
 
 // ── UI Components ─────────────────────────────────────────────────────────────
-function Corners({ color = C.goldBright, size = 10, opacity = 0.6 }) {
+function Corners({ color = C.gold, size = 10, opacity = 0.6 }) {
   const s = { position: 'absolute', width: size, height: size, opacity }
   const b = `1px solid ${color}`
   return (
@@ -230,7 +214,7 @@ function DramaCard({ item, onNavigate }) {
 
         <div style={{
           position: 'absolute', top: '8px', left: '8px',
-          padding: '3px 8px', background: 'rgba(11,7,16,0.92)',
+          padding: '3px 8px', background: 'rgba(6,12,16,0.92)',
           border: `1px solid ${tColor}66`,
           fontSize: '9px', letterSpacing: '0.15em',
           color: tColor, fontFamily: '"Cinzel", serif',
@@ -239,9 +223,9 @@ function DramaCard({ item, onNavigate }) {
         {rating && parseFloat(rating) > 0 && (
           <div style={{
             position: 'absolute', top: '8px', right: '8px',
-            padding: '3px 8px', background: 'rgba(11,7,16,0.92)',
+            padding: '3px 8px', background: 'rgba(6,12,16,0.92)',
             border: `1px solid ${C.gold}55`,
-            fontSize: '10px', color: C.goldBright,
+            fontSize: '10px', color: C.gold,
             fontFamily: '"Cinzel", serif', fontWeight: 700,
           }}>★ {rating}</div>
         )}
@@ -287,17 +271,17 @@ function SortTab({ mode, active, onClick, isCompact }) {
       style={{
         fontFamily: '"Cinzel", serif',
         fontSize: '11px', letterSpacing: '0.2em', textTransform: 'uppercase',
-        color: active ? C.electric : hovered ? C.text : C.textMuted,
-        background: active ? C.electricSoft : hovered ? C.surfaceHover : 'transparent',
+        color: active ? C.primary : hovered ? C.text : C.textMuted,
+        background: active ? C.primarySoft : hovered ? C.surfaceHover : 'transparent',
         border: 'none',
-        borderBottom: `2px solid ${active ? C.electric : 'transparent'}`,
+        borderBottom: `2px solid ${active ? C.primary : 'transparent'}`,
         padding: isCompact ? '13px 20px' : '10px 20px', cursor: 'pointer',
         transition: 'all 0.2s ease',
         display: 'flex', alignItems: 'center', gap: '8px', whiteSpace: 'nowrap',
         flexShrink: 0,
       }}
     >
-      <span style={{ color: active ? C.electric : C.gold + '66', fontSize: '13px' }}>
+      <span style={{ color: active ? C.primary : C.gold + '66', fontSize: '13px' }}>
         {mode.rune}
       </span>
       {mode.label}
@@ -473,7 +457,7 @@ export default function BrowsePage({ onNavigate }) {
   }, [poolReady, loading, expandPool])
 
   const filterDef    = TYPE_FILTERS.find(f => f.key === typeFilter)
-  const tColor       = filterDef?.color || C.electric
+  const tColor       = filterDef?.color || C.primary
   const displayed    = pool.current.slice(0, visibleCount)
   const allExhausted = filterDef
     ? filterDef.countries.every(c => exhaustedMap.current[c])
@@ -556,7 +540,7 @@ export default function BrowsePage({ onNavigate }) {
       {/* ── Divider ── */}
       <div style={{
         height: '1px', marginBottom: '32px',
-        background: `linear-gradient(to right, ${C.ember}66, ${tColor}44, transparent)`,
+        background: `linear-gradient(to right, ${C.aurora}66, ${tColor}44, transparent)`,
       }} />
 
       {/* ── Grid ── */}
@@ -580,7 +564,7 @@ export default function BrowsePage({ onNavigate }) {
           padding: '64px 24px', textAlign: 'center',
           border: `1px dashed ${C.borderGold}`,
         }}>
-          <div style={{ fontFamily: '"Cinzel", serif', fontSize: '24px', color: C.gold + '33', letterSpacing: '0.4em', marginBottom: '16px' }}>ᛟ</div>
+          <div style={{ fontFamily: '"Cinzel", serif', fontSize: '24px', color: C.gold + '33', letterSpacing: '0.4em', marginBottom: '16px' }}>ᛗ</div>
           <div style={{ fontFamily: '"Cinzel", serif', fontSize: '13px', letterSpacing: '0.25em', color: C.textMuted }}>
             No results found for this combination
           </div>
@@ -597,7 +581,7 @@ export default function BrowsePage({ onNavigate }) {
           fontSize: '11px', letterSpacing: '0.3em',
           color: C.textDim, fontFamily: '"Cinzel", serif',
         }}>
-          ᛟ · End of the Realm · ᛟ
+          ᛗ · End of the Realm · ᛗ
         </div>
       )}
     </>

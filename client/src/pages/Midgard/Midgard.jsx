@@ -1,148 +1,30 @@
-import { useState } from 'react'
+import { useState, useEffect } from 'react'
+import { useIsCompact } from '../../hooks/useMediaQuery'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import SearchPage  from './SearchPage'
 import InfoPage    from './InfoPage'
 import MyList      from './MyList'
 import Dashboard   from './Dashboard'
 import BrowsePage  from './BrowsePage'
+import Backdrop    from './Backdrop'
 import ProfileIcon from '../../components/ProfileIcon'
-import { useAuth } from '../../context/AuthContext'
 import ErrorBoundary from '../../components/ErrorBoundary'
-import { useIsCompact } from '../../hooks/useMediaQuery'
+import { useAuth } from '../../context/AuthContext'
+import { C, FONT } from './theme'
+import { SerpentEmblem, TreeGlyph, KnotRule } from './ornaments'
+import './midgard.css'
 
-// ── Shared Midgard palette ────────────────────────────────────────────────────
-// Kept in sync with Dashboard.jsx's C object so the navbar/watermark/glows and
-// the page content read as one cohesive realm instead of two different blues.
-const C = {
-  bg:           '#0B0E1A',
-  surface:      '#141B2E',
-  input:        '#0E1424',
-  gold:         '#D4A24C',
-  goldBright:   '#F0C36B',
-  goldSoft:     'rgba(212,162,76,0.18)',
-  ember:        '#B4552F',
-  electric:     '#38BDF8',
-  electricSoft: 'rgba(56,189,248,0.12)',
-  violet:       '#A855F7',
-  text:         '#E9EDF6',
-  textMuted:    '#8C97B4',
-  textDim:      '#3E4A66',
-  borderGold:   'rgba(212,162,76,0.22)',
-  borderElec:   'rgba(56,189,248,0.16)',
-}
-
-// ── SVG Vegvisir watermark ────────────────────────────────────────────────────
-function VegvisirWatermark() {
+function SearchIcon({ size = 15, color }) {
   return (
-    <svg
-      viewBox="0 0 200 200"
-      style={{
-        position:      'fixed',
-        top:           '50%',
-        left:          '50%',
-        transform:     'translate(-50%, -50%)',
-        width:         '700px',
-        height:        '700px',
-        opacity:       0.05,
-        pointerEvents: 'none',
-        zIndex:        0,
-      }}
-    >
-      <circle cx="100" cy="100" r="95" fill="none" stroke={C.gold} strokeWidth="1" />
-      <circle cx="100" cy="100" r="80" fill="none" stroke={C.gold} strokeWidth="0.5" />
-      {[0, 45, 90, 135, 180, 225, 270, 315].map((angle, i) => {
-        const rad      = (angle * Math.PI) / 180
-        const x1       = 100 + 20 * Math.cos(rad)
-        const y1       = 100 + 20 * Math.sin(rad)
-        const x2       = 100 + 80 * Math.cos(rad)
-        const y2       = 100 + 80 * Math.sin(rad)
-        const bx       = 100 + 55 * Math.cos(rad)
-        const by       = 100 + 55 * Math.sin(rad)
-        const perpRad  = rad + Math.PI / 2
-        const b1x      = bx + 10 * Math.cos(perpRad)
-        const b1y      = by + 10 * Math.sin(perpRad)
-        const b2x      = bx - 10 * Math.cos(perpRad)
-        const b2y      = by - 10 * Math.sin(perpRad)
-        const tip1x    = b1x + 14 * Math.cos(rad)
-        const tip1y    = b1y + 14 * Math.sin(rad)
-        const tip2x    = b2x + 14 * Math.cos(rad)
-        const tip2y    = b2y + 14 * Math.sin(rad)
-        return (
-          <g key={i} stroke={C.gold} strokeWidth="1.5" fill="none">
-            <line x1={x1}  y1={y1}  x2={x2}    y2={y2}    />
-            <line x1={b1x} y1={b1y} x2={tip1x} y2={tip1y} />
-            <line x1={b2x} y1={b2y} x2={tip2x} y2={tip2y} />
-          </g>
-        )
-      })}
-      <circle cx="100" cy="100" r="20" fill="none" stroke={C.gold} strokeWidth="1" />
-      <circle cx="100" cy="100" r="6"  fill={C.gold} opacity="0.5" />
+    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke={color} strokeWidth="1.8" strokeLinecap="round" aria-hidden="true">
+      <circle cx="10.5" cy="10.5" r="6.5" />
+      <path d="M15.5 15.5L21 21" />
     </svg>
   )
 }
 
-// ── Navbar search bar ─────────────────────────────────────────────────────────
-function SearchBar({ onSearch }) {
-  const [query,   setQuery]   = useState('')
-  const [focused, setFocused] = useState(false)
-
-  const submit = () => {
-    if (query.trim()) {
-      onSearch(query.trim())
-      setQuery('')
-    }
-  }
-
-  return (
-    <div style={{ position: 'relative', display: 'flex', alignItems: 'center' }}>
-      <button
-        onClick={submit}
-        style={{
-          position:   'absolute',
-          left:       '10px',
-          top:        '50%',
-          transform:  'translateY(-50%)',
-          background: 'none',
-          border:     'none',
-          color:      focused ? C.electric : C.textDim,
-          fontSize:   '15px',
-          cursor:     'pointer',
-          padding:    0,
-          lineHeight: 1,
-          transition: 'color 0.25s',
-          zIndex:     1,
-        }}
-      >
-        ⌕
-      </button>
-      <input
-        placeholder="Search dramas..."
-        value={query}
-        onChange={e => setQuery(e.target.value)}
-        onKeyDown={e => e.key === 'Enter' && submit()}
-        onFocus={() => setFocused(true)}
-        onBlur={() => setFocused(false)}
-        style={{
-          paddingLeft:  '32px',
-          paddingRight: '12px',
-          height:       '34px',
-          width:        focused ? '220px' : '160px',
-          background:   C.input,
-          border:       `1px solid ${focused ? C.electric + '99' : C.borderGold}`,
-          color:        C.text,
-          fontSize:     '12px',
-          fontFamily:   '"Cinzel", serif',
-          letterSpacing:'0.05em',
-          outline:      'none',
-          transition:   'all 0.3s ease',
-          boxShadow:    focused ? `0 0 18px rgba(56,189,248,0.15)` : 'none',
-        }}
-      />
-    </div>
-  )
-}
-
-function SearchBarMobile({ onSearch }) {
+// ── Navbar search bar (desktop and mobile share one component) ───────────────
+function SearchBar({ onSearch, mobile = false }) {
   const [query,   setQuery]   = useState('')
   const [focused, setFocused] = useState(false)
 
@@ -151,31 +33,39 @@ function SearchBarMobile({ onSearch }) {
   }
 
   return (
-    <div style={{ position: 'relative', display: 'flex', alignItems: 'center', width: '100%' }}>
-      <button onClick={submit} style={{
-        position: 'absolute', left: '14px', top: '50%', transform: 'translateY(-50%)',
-        background: 'none', border: 'none',
-        color: focused ? C.electric : C.textDim,
-        fontSize: '16px', cursor: 'pointer', padding: 0, lineHeight: 1,
-        transition: 'color 0.25s', zIndex: 1,
-      }}>⌕</button>
+    <div style={{ position: 'relative', display: 'flex', alignItems: 'center', width: mobile ? '100%' : 'auto' }}>
+      <button
+        onClick={submit}
+        aria-label="Search"
+        style={{
+          position: 'absolute', left: mobile ? 8 : 4, top: '50%', transform: 'translateY(-50%)',
+          width: 32, height: 32, display: 'grid', placeItems: 'center',
+          background: 'none', border: 'none', cursor: 'pointer', padding: 0, zIndex: 1,
+        }}
+      >
+        <SearchIcon size={mobile ? 17 : 15} color={focused ? C.primary : C.textMuted} />
+      </button>
       <input
-        placeholder="Search dramas..."
+        type="search"
+        aria-label="Search dramas"
+        placeholder="Seek a drama…"
         value={query}
         onChange={e => setQuery(e.target.value)}
         onKeyDown={e => e.key === 'Enter' && submit()}
         onFocus={() => setFocused(true)}
         onBlur={() => setFocused(false)}
         style={{
-          paddingLeft: '40px', paddingRight: '14px',
-          height: '48px', width: '100%',
-          background: C.input,
-          border: `1px solid ${focused ? C.electric + '99' : C.borderGold}`,
-          color: C.text, fontSize: '14px',
-          fontFamily: '"Cinzel", serif', letterSpacing: '0.05em',
-          outline: 'none', boxSizing: 'border-box',
-          transition: 'all 0.3s ease',
-          boxShadow: focused ? `0 0 18px rgba(56,189,248,0.15)` : 'none',
+          paddingLeft: mobile ? 42 : 36, paddingRight: 14,
+          height: mobile ? 48 : 36,
+          width: mobile ? '100%' : focused ? 240 : 180,
+          boxSizing: 'border-box',
+          background: focused ? 'rgba(14,24,32,0.95)' : 'rgba(10,20,27,0.7)',
+          border: `1px solid ${focused ? C.primary + '88' : C.borderPrimary}`,
+          borderRadius: 999,
+          color: C.text, fontSize: mobile ? 15 : 13, fontFamily: FONT.story, fontStyle: 'italic',
+          outline: 'none',
+          transition: 'width .35s cubic-bezier(.16,1,.3,1), border-color .25s, box-shadow .25s, background .25s',
+          boxShadow: focused ? `0 0 0 3px ${C.primary}1a, 0 0 22px ${C.primary}22` : 'none',
         }}
       />
     </div>
@@ -190,186 +80,161 @@ function NavLink({ label, active, onClick }) {
       onClick={onClick}
       onMouseEnter={() => setHovered(true)}
       onMouseLeave={() => setHovered(false)}
+      aria-current={active ? 'page' : undefined}
       style={{
-        fontFamily:    '"Cinzel", serif',
-        fontSize:      '11px',
-        letterSpacing: '0.2em',
-        color:         active ? C.electric : hovered ? C.text : C.textMuted,
-        background:    active ? C.electricSoft : 'transparent',
-        border:        'none',
-        borderBottom:  active ? `2px solid ${C.electric}` : '2px solid transparent',
-        padding:       '8px 22px',
-        cursor:        'pointer',
-        transition:    'all 0.25s ease',
+        position: 'relative',
+        fontFamily: FONT.display, fontSize: 11, fontWeight: 600, letterSpacing: '0.22em',
         textTransform: 'uppercase',
-        textShadow:    active ? `0 0 12px ${C.electric}` : 'none',
+        color: active ? C.gold : hovered ? C.text : C.textMuted,
+        background: 'transparent', border: 'none',
+        padding: '10px 18px', cursor: 'pointer', whiteSpace: 'nowrap',
+        transition: 'color .25s ease',
       }}
     >
       {label}
+      {/* glowing leaf underline */}
+      <span aria-hidden="true" style={{
+        position: 'absolute', left: '50%', bottom: 2, height: 2, width: 34, marginLeft: -17,
+        borderRadius: 2,
+        background: `linear-gradient(90deg, transparent, ${C.gold}, transparent)`,
+        boxShadow: `0 0 10px ${C.gold}`,
+        transform: `scaleX(${active ? 1 : hovered ? 0.5 : 0})`,
+        opacity: active ? 1 : 0.6,
+        transition: 'transform .35s cubic-bezier(.16,1,.3,1)',
+      }} />
+    </button>
+  )
+}
+
+function HamburgerIcon({ open, color }) {
+  const bar = { display: 'block', height: 1.6, width: '100%', background: color, borderRadius: 2, transition: 'transform .25s ease, opacity .2s ease' }
+  return (
+    <div style={{ width: 20, height: 14, display: 'flex', flexDirection: 'column', justifyContent: 'space-between' }}>
+      <span style={{ ...bar, transform: open ? 'translateY(6.2px) rotate(45deg)' : 'none' }} />
+      <span style={{ ...bar, width: open ? '100%' : '70%', opacity: open ? 0 : 1 }} />
+      <span style={{ ...bar, transform: open ? 'translateY(-6.2px) rotate(-45deg)' : 'none' }} />
+    </div>
+  )
+}
+
+// Return-to-the-World-Tree button (desktop and mobile)
+function TreeButton({ onClick, block = false }) {
+  const [hov, setHov] = useState(false)
+  return (
+    <button
+      onClick={onClick}
+      onMouseEnter={() => setHov(true)}
+      onMouseLeave={() => setHov(false)}
+      style={{
+        display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: 9,
+        fontFamily: FONT.display, fontSize: 11, fontWeight: 600, letterSpacing: '0.24em',
+        color: hov ? C.bg : C.gold,
+        background: hov ? `linear-gradient(135deg, ${C.gold}, #D9AC55)` : 'rgba(238,199,114,0.06)',
+        border: `1px solid ${hov ? C.gold : C.borderGold}`,
+        borderRadius: 999,
+        padding: block ? '0 20px' : '9px 18px 9px 14px',
+        minHeight: block ? 48 : 'auto',
+        cursor: 'pointer',
+        boxShadow: hov ? `0 0 24px ${C.gold}44` : 'none',
+        transition: 'all .3s ease',
+      }}
+    >
+      <TreeGlyph size={15} />
+      YGGDRASIL
     </button>
   )
 }
 
 // ── Navbar ────────────────────────────────────────────────────────────────────
-function HamburgerIcon({ open, color }) {
-  const bar = {
-    display: 'block',
-    height: '2px',
-    width: '100%',
-    background: color,
-    transition: 'transform 0.25s ease, opacity 0.2s ease',
-  }
-  return (
-    <div style={{ width: 20, height: 15, display: 'flex', flexDirection: 'column', justifyContent: 'space-between' }}>
-      <span style={{ ...bar, transform: open ? 'translateY(6.5px) rotate(45deg)' : 'none' }} />
-      <span style={{ ...bar, opacity: open ? 0 : 1 }} />
-      <span style={{ ...bar, transform: open ? 'translateY(-6.5px) rotate(-45deg)' : 'none' }} />
-    </div>
-  )
-}
-
 function Navbar({ activePage, onNavigate, onSearch, isCompact }) {
   const navigate = useNavigate()
   const links    = ['Dashboard', 'Browse', 'My List']
-  // Parent keys this component on isCompact, so the mobile panel resets
-  // (closes) whenever the viewport crosses the breakpoint.
   const [menuOpen, setMenuOpen] = useState(false)
+  const [scrolled, setScrolled] = useState(false)
 
-  const handleNav = (page) => {
-    onNavigate(page)
-    setMenuOpen(false)
-  }
+  // Auto-close the mobile panel if the viewport grows past the breakpoint
+  useEffect(() => { if (!isCompact) setMenuOpen(false) }, [isCompact])
 
-  const handleSearchSubmit = (q) => {
-    onSearch(q)
-    setMenuOpen(false)
-  }
+  // The bar firms up once the page scrolls under it
+  useEffect(() => {
+    const onScroll = () => setScrolled(window.scrollY > 12)
+    onScroll()
+    window.addEventListener('scroll', onScroll, { passive: true })
+    return () => window.removeEventListener('scroll', onScroll)
+  }, [])
+
+  // Escape closes the mobile panel
+  useEffect(() => {
+    if (!menuOpen) return
+    const onKey = e => { if (e.key === 'Escape') setMenuOpen(false) }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [menuOpen])
+
+  const handleNav = page => { onNavigate(page); setMenuOpen(false) }
+  const handleSearchSubmit = q => { onSearch(q); setMenuOpen(false) }
+  const solid = scrolled || menuOpen
 
   return (
     <>
       <style>{`
-        @keyframes midgard-mobile-menu-in {
-          from { opacity: 0; transform: translateY(-8px); }
-          to   { opacity: 1; transform: translateY(0); }
-        }
+        @keyframes alfheim-mobile-menu-in { from { opacity: 0; transform: translateY(-8px); } to { opacity: 1; transform: translateY(0); } }
       `}</style>
 
       <nav style={{
-        position:       'fixed',
-        top:            0,
-        left:           0,
-        right:          0,
-        zIndex:         100,
-        height:         '64px',
-        background:     'rgba(11,14,26,0.92)',
-        backdropFilter: 'blur(20px)',
-        borderBottom:   `1px solid ${C.borderGold}`,
-        display:        'flex',
-        alignItems:     'center',
-        padding:        isCompact ? '0 16px' : '0 36px',
+        position: 'fixed', top: 0, left: 0, right: 0, zIndex: 100,
+        height: 68,
+        background: solid ? 'rgba(6,12,16,0.9)' : 'linear-gradient(180deg, rgba(6,12,16,0.85), rgba(6,12,16,0))',
+        borderBottom: `1px solid ${solid ? C.borderGold : 'transparent'}`,
+        boxShadow: solid ? '0 10px 30px rgba(0,0,0,0.35)' : 'none',
+        display: 'flex', alignItems: 'center',
+        padding: isCompact ? '0 16px' : '0 36px',
+        transition: 'background .35s ease, border-color .35s ease, box-shadow .35s ease',
       }}>
-        {/* Gold top accent */}
-        <div style={{
-          position:   'absolute',
-          top:        0,
-          left:       '10%',
-          right:      '10%',
-          height:     '1px',
-          background: `linear-gradient(to right, transparent, ${C.goldBright}88, transparent)`,
+        {/* aurora thread along the top edge */}
+        <div aria-hidden="true" style={{
+          position: 'absolute', top: 0, left: '8%', right: '8%', height: 1,
+          background: `linear-gradient(90deg, transparent, ${C.primary}aa, ${C.aurora}aa, ${C.gold}aa, transparent)`,
         }} />
 
         {/* Logo */}
-        <div style={{ flex: 1, display: 'flex', alignItems: 'center', gap: '14px', minWidth: 0 }}>
-          <div style={{
-            fontFamily:    '"Cinzel", serif',
-            fontSize:      '11px',
-            letterSpacing: '0.3em',
-            color:         C.gold,
-            userSelect:    'none',
-          }}>⟐</div>
-          {!isCompact && <div style={{ width: '1px', height: '20px', background: C.borderGold }} />}
-          <span style={{
-            fontFamily:    '"Cinzel", serif',
-            fontSize:      isCompact ? '14px' : '16px',
-            fontWeight:    700,
-            letterSpacing: '0.25em',
-            color:         C.text,
-            textShadow:    `0 0 20px ${C.electric}44`,
-            whiteSpace:    'nowrap',
-          }}>
-            MIDGARD
+        <button
+          onClick={() => handleNav('Dashboard')}
+          aria-label="Midgard dashboard"
+          style={{ flex: 1, display: 'flex', alignItems: 'center', gap: 12, minWidth: 0, background: 'none', border: 'none', padding: 0, cursor: 'pointer', color: 'inherit', textAlign: 'left' }}
+        >
+          <SerpentEmblem size={isCompact ? 22 : 26} color={C.gold} style={{ filter: `drop-shadow(0 0 6px ${C.gold}66)` }} />
+          <span style={{ display: 'flex', flexDirection: 'column', lineHeight: 1 }}>
+            <span style={{
+              fontFamily: FONT.deco, fontSize: isCompact ? 17 : 20, fontWeight: 700, letterSpacing: '0.16em',
+              color: C.text, textShadow: `0 0 22px ${C.primary}55`, whiteSpace: 'nowrap',
+              fontVariantLigatures: 'no-common-ligatures no-discretionary-ligatures',
+            }}>MIDGARD</span>
+            {!isCompact && (
+              <span style={{ fontFamily: FONT.display, fontSize: 9, letterSpacing: '0.5em', color: C.primary, opacity: .75, marginTop: 5 }}>
+                ᛗᛁᛞᚷᚨᚱᛞ
+              </span>
+            )}
           </span>
-          {!isCompact && (
-            <div style={{
-              fontSize:      '10px',
-              letterSpacing: '0.2em',
-              color:         C.textDim,
-              fontFamily:    '"Cinzel", serif',
-              marginLeft:    '4px',
-            }}>
-              ᚱᛖᚨᛚᛗ
-            </div>
-          )}
-        </div>
+        </button>
 
         {/* Nav links — desktop only */}
         {!isCompact && (
-          <div style={{ flex: 1, display: 'flex', justifyContent: 'center', gap: '4px' }}>
-            {links.map(link => (
-              <NavLink
-                key={link}
-                label={link}
-                active={activePage === link}
-                onClick={() => onNavigate(link)}
-              />
+          <div style={{ flex: 1, display: 'flex', justifyContent: 'center', alignItems: 'center', gap: 2 }}>
+            {links.map((link, i) => (
+              <span key={link} style={{ display: 'flex', alignItems: 'center' }}>
+                {i > 0 && <span aria-hidden="true" style={{ width: 4, height: 4, transform: 'rotate(45deg)', background: C.gold, opacity: .35 }} />}
+                <NavLink label={link} active={activePage === link} onClick={() => onNavigate(link)} />
+              </span>
             ))}
           </div>
         )}
 
         {/* Right side */}
-        <div style={{ flex: 1, display: 'flex', justifyContent: 'flex-end', alignItems: 'center', gap: isCompact ? '10px' : '12px' }}>
+        <div style={{ flex: 1, display: 'flex', justifyContent: 'flex-end', alignItems: 'center', gap: isCompact ? 10 : 14 }}>
           {!isCompact && <SearchBar onSearch={onSearch} />}
-
-          <ProfileIcon borderColor="rgba(212,162,76,0.35)" size={34} />
-
-          {!isCompact && (
-            <>
-              <div style={{
-                fontFamily:    '"Cinzel", serif',
-                fontSize:      '10px',
-                color:         C.borderGold,
-                userSelect:    'none',
-                letterSpacing: '0.1em',
-              }}>᛭</div>
-
-              <button
-                onClick={() => navigate('/')}
-                style={{
-                  fontFamily:    '"Cinzel", serif',
-                  fontSize:      '11px',
-                  letterSpacing: '0.25em',
-                  color:         C.textMuted,
-                  background:    'transparent',
-                  border:        `1px solid ${C.borderGold}`,
-                  padding:       '8px 18px',
-                  cursor:        'pointer',
-                  transition:    'all 0.3s ease',
-                }}
-                onMouseEnter={e => {
-                  e.currentTarget.style.color       = C.goldBright
-                  e.currentTarget.style.borderColor = `${C.gold}88`
-                  e.currentTarget.style.boxShadow   = `0 0 16px ${C.goldSoft}`
-                }}
-                onMouseLeave={e => {
-                  e.currentTarget.style.color       = C.textMuted
-                  e.currentTarget.style.borderColor = C.borderGold
-                  e.currentTarget.style.boxShadow   = 'none'
-                }}
-              >
-                ᛟ YGGDRASIL
-              </button>
-            </>
-          )}
+          <ProfileIcon borderColor={C.borderGold} size={34} />
+          {!isCompact && <TreeButton onClick={() => navigate('/')} />}
 
           {isCompact && (
             <button
@@ -377,16 +242,14 @@ function Navbar({ activePage, onNavigate, onSearch, isCompact }) {
               aria-label={menuOpen ? 'Close menu' : 'Open menu'}
               aria-expanded={menuOpen}
               style={{
-                width: 44, height: 44,
+                width: 44, height: 44, borderRadius: 12,
                 display: 'flex', alignItems: 'center', justifyContent: 'center',
-                background: menuOpen ? C.electricSoft : 'transparent',
-                border: `1px solid ${menuOpen ? C.electric + '66' : C.borderGold}`,
-                cursor: 'pointer',
-                transition: 'all 0.2s ease',
-                flexShrink: 0,
+                background: menuOpen ? C.goldSoft : 'rgba(14,24,32,0.6)',
+                border: `1px solid ${menuOpen ? C.gold + '88' : C.borderGold}`,
+                cursor: 'pointer', transition: 'all .2s ease', flexShrink: 0,
               }}
             >
-              <HamburgerIcon open={menuOpen} color={menuOpen ? C.electric : C.text} />
+              <HamburgerIcon open={menuOpen} color={menuOpen ? C.gold : C.text} />
             </button>
           )}
         </div>
@@ -394,119 +257,54 @@ function Navbar({ activePage, onNavigate, onSearch, isCompact }) {
 
       {/* Mobile dropdown panel */}
       {isCompact && menuOpen && (
-        <div style={{
-          position:       'fixed',
-          top:            '64px',
-          left:           0,
-          right:          0,
-          zIndex:         99,
-          background:     'rgba(11,14,26,0.97)',
-          backdropFilter: 'blur(20px)',
-          borderBottom:   `1px solid ${C.borderGold}`,
-          padding:        '20px 16px 28px',
-          display:        'flex',
-          flexDirection:  'column',
-          gap:            '20px',
-          animation:      'midgard-mobile-menu-in 0.2s ease-out',
-        }}>
-          <div style={{ width: '100%' }}>
-            <SearchBarMobile onSearch={handleSearchSubmit} />
-          </div>
+        <>
+          <div onClick={() => setMenuOpen(false)} aria-hidden="true" style={{ position: 'fixed', inset: 0, top: 68, zIndex: 98, background: 'rgba(3,7,10,0.55)' }} />
+          <div style={{
+            position: 'fixed', top: 68, left: 0, right: 0, zIndex: 99,
+            background: 'rgba(9,16,21,0.98)',
+            borderBottom: `1px solid ${C.borderGold}`,
+            boxShadow: '0 24px 50px rgba(0,0,0,0.5)',
+            padding: '20px 16px 24px',
+            display: 'flex', flexDirection: 'column', gap: 18,
+            animation: 'alfheim-mobile-menu-in .22s ease-out',
+          }}>
+            <SearchBar mobile onSearch={handleSearchSubmit} />
 
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
-            {links.map(link => {
-              const active = activePage === link
-              return (
-                <button
-                  key={link}
-                  onClick={() => handleNav(link)}
-                  style={{
-                    textAlign:     'left',
-                    minHeight:     '48px',
-                    padding:       '0 14px',
-                    fontFamily:    '"Cinzel", serif',
-                    fontSize:      '13px',
-                    letterSpacing: '0.2em',
-                    textTransform: 'uppercase',
-                    color:         active ? C.electric : C.textMuted,
-                    background:    active ? C.electricSoft : 'transparent',
-                    border:        'none',
-                    borderLeft:    `2px solid ${active ? C.electric : 'transparent'}`,
-                    cursor:        'pointer',
-                    transition:    'all 0.2s ease',
-                  }}
-                >
-                  {link}
-                </button>
-              )
-            })}
-          </div>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
+              {links.map((link, i) => {
+                const active = activePage === link
+                return (
+                  <button
+                    key={link}
+                    onClick={() => handleNav(link)}
+                    aria-current={active ? 'page' : undefined}
+                    style={{
+                      display: 'flex', alignItems: 'center', gap: 14,
+                      textAlign: 'left', minHeight: 50, padding: '0 14px', borderRadius: 12,
+                      fontFamily: FONT.display, fontSize: 13, fontWeight: 600, letterSpacing: '0.2em', textTransform: 'uppercase',
+                      color: active ? C.gold : C.textMuted,
+                      background: active ? C.goldSoft : 'transparent',
+                      border: `1px solid ${active ? C.borderGold : 'transparent'}`,
+                      cursor: 'pointer', transition: 'all .2s ease',
+                    }}
+                  >
+                    <span aria-hidden="true" style={{ fontSize: 15, color: active ? C.gold : C.primary, opacity: active ? 1 : .6, width: 16 }}>{['ᛞ', 'ᚱ', 'ᛗ'][i]}</span>
+                    {link}
+                  </button>
+                )
+              })}
+            </div>
 
-          <button
-            onClick={() => { navigate('/'); setMenuOpen(false) }}
-            style={{
-              fontFamily:    '"Cinzel", serif',
-              fontSize:      '11px',
-              letterSpacing: '0.25em',
-              color:         C.textMuted,
-              background:    'transparent',
-              border:        `1px solid ${C.borderGold}`,
-              minHeight:     '48px',
-              cursor:        'pointer',
-              transition:    'all 0.3s ease',
-            }}
-          >
-            ᛟ YGGDRASIL
-          </button>
-        </div>
+            <TreeButton block onClick={() => { navigate('/'); setMenuOpen(false) }} />
+          </div>
+        </>
       )}
     </>
   )
 }
 
-// ── Ambient background glows ──────────────────────────────────────────────────
-function AmbientGlows() {
-  return (
-    <>
-      {/* Ember — bottom */}
-      <div style={{
-        position:      'fixed',
-        bottom:        0,
-        left:          0,
-        right:         0,
-        height:        '180px',
-        background:    `linear-gradient(to top, ${C.ember}16, transparent)`,
-        pointerEvents: 'none',
-        zIndex:        0,
-      }} />
-      {/* Electric — top right */}
-      <div style={{
-        position:      'fixed',
-        top:           0,
-        right:         0,
-        width:         '400px',
-        height:        '400px',
-        background:    `radial-gradient(ellipse at top right, ${C.electric}0f, transparent 70%)`,
-        pointerEvents: 'none',
-        zIndex:        0,
-      }} />
-      {/* Violet — bottom left */}
-      <div style={{
-        position:      'fixed',
-        bottom:        0,
-        left:          0,
-        width:         '350px',
-        height:        '350px',
-        background:    `radial-gradient(ellipse at bottom left, ${C.violet}0f, transparent 70%)`,
-        pointerEvents: 'none',
-        zIndex:        0,
-      }} />
-    </>
-  )
-}
-
-// ── Page header ───────────────────────────────────────────────────────────────
-function PageHeader({ activePage, searchQuery }) {
+// ── Page title bar ────────────────────────────────────────────────────────────
+function PageTitle({ activePage, searchQuery }) {
   const title =
     activePage === 'Search' ? 'SEARCH'     :
     activePage === 'Info'   ? 'DRAMA INFO' :
@@ -514,49 +312,29 @@ function PageHeader({ activePage, searchQuery }) {
     activePage.toUpperCase()
 
   return (
-    <div style={{ marginBottom: '10px' }}>
-      <div style={{ display: 'flex', alignItems: 'center', gap: '16px', marginBottom: '1px' }}>
-        <span style={{ fontFamily: '"Cinzel", serif', fontSize: '18px', color: C.gold + '66' }}>⟐</span>
-        <div style={{
-          fontSize:      '10px',
-          letterSpacing: '0.45em',
-          color:         C.textDim,
-          textTransform: 'uppercase',
-          fontFamily:    '"Cinzel", serif',
-        }}>
+    <div style={{ marginBottom: 14 }}>
+      <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginBottom: 8 }}>
+        <span aria-hidden="true" style={{ width: 26, height: 1, background: `linear-gradient(90deg, transparent, ${C.gold})` }} />
+        <div style={{ fontSize: 10, letterSpacing: 'min(0.45em, 0.9vw)', color: C.gold, textTransform: 'uppercase', fontFamily: FONT.display, fontWeight: 600, whiteSpace: 'nowrap' }}>
           Realm of Mortals · Drama
         </div>
       </div>
 
-      <h1 style={{
-        fontFamily:    '"Cinzel", serif',
-        fontSize:      'clamp(22px, 3vw, 34px)',
-        fontWeight:    700,
-        letterSpacing: '0.2em',
-        color:         C.text,
-        margin:        0,
-        textShadow:    `0 0 40px ${C.electric}33`,
+      <h1 key={title} className="mid-title-glow" style={{
+        fontFamily: FONT.deco, fontSize: 'clamp(26px, 3.4vw, 42px)', fontWeight: 700, letterSpacing: '0.14em',
+        margin: 0, lineHeight: 1.1,
+        fontVariantLigatures: 'no-common-ligatures no-discretionary-ligatures',
       }}>
         {title}
       </h1>
 
       {activePage === 'Search' && searchQuery && (
-        <div style={{
-          fontSize:      '12px',
-          letterSpacing: '0.2em',
-          color:         C.textMuted,
-          marginTop:     '6px',
-          fontFamily:    '"Cinzel", serif',
-        }}>
-          ᛭ results for <span style={{ color: C.electric }}>"{searchQuery}"</span>
+        <div style={{ fontSize: 16, color: C.textMuted, marginTop: 8, fontFamily: FONT.story, fontStyle: 'italic' }}>
+          Visions for <span style={{ color: C.primary, fontStyle: 'normal', fontFamily: FONT.display, fontSize: 13, letterSpacing: '0.06em' }}>“{searchQuery}”</span>
         </div>
       )}
 
-      <div style={{
-        height:     '1px',
-        marginTop:  '16px',
-        background: `linear-gradient(to right, ${C.ember}88, ${C.electric}44, transparent)`,
-      }} />
+      <KnotRule color={C.gold} style={{ marginTop: 18 }} />
     </div>
   )
 }
@@ -564,34 +342,19 @@ function PageHeader({ activePage, searchQuery }) {
 // ── Sign-in prompt (My List while logged out) ─────────────────────────────────
 function SignInPrompt({ onSignIn }) {
   return (
-    <div style={{
-      textAlign:  'center',
-      padding:    '80px 20px',
-      fontFamily: '"Cinzel", serif',
-    }}>
-      <div style={{ fontSize: '28px', color: C.gold + '66', marginBottom: '16px' }}>ᛉ</div>
-      <div style={{ fontSize: '14px', letterSpacing: '0.2em', color: C.text, marginBottom: '8px' }}>
-        SIGN IN TO VIEW YOUR LIST
-      </div>
-      <div style={{ fontSize: '12px', letterSpacing: '0.08em', color: C.textMuted, marginBottom: '28px' }}>
-        Your drama list is kept with your account.
+    <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', minHeight: '35vh', gap: 18, textAlign: 'center' }}>
+      <SerpentEmblem size={54} color={C.gold} strokeWidth={1} style={{ opacity: .6 }} />
+      <div style={{ fontFamily: FONT.story, fontStyle: 'italic', fontSize: 20, color: C.textMuted }}>
+        Your chronicle waits beyond the gate.
       </div>
       <button
         onClick={onSignIn}
         style={{
-          fontFamily:    '"Cinzel", serif',
-          fontSize:      '11px',
-          letterSpacing: '0.25em',
-          color:         C.electric,
-          background:    C.electricSoft,
-          border:        `1px solid ${C.electric}66`,
-          padding:       '12px 28px',
-          minHeight:     '44px',
-          cursor:        'pointer',
-          transition:    'all 0.25s ease',
+          fontFamily: FONT.display, fontSize: 11, fontWeight: 600, letterSpacing: '0.24em',
+          color: C.bg, background: `linear-gradient(135deg, ${C.gold}, #D9AC55)`,
+          border: 'none', borderRadius: 999, padding: '13px 30px', minHeight: 44, cursor: 'pointer',
+          boxShadow: `0 0 26px ${C.gold}33`,
         }}
-        onMouseEnter={e => { e.currentTarget.style.boxShadow = `0 0 18px rgba(56,189,248,0.2)` }}
-        onMouseLeave={e => { e.currentTarget.style.boxShadow = 'none' }}
       >
         SIGN IN
       </button>
@@ -599,43 +362,43 @@ function SignInPrompt({ onSignIn }) {
   )
 }
 
-// ── Main component ────────────────────────────────────────────────────────────
+// ── Root component ────────────────────────────────────────────────────────────
 export default function Midgard() {
   const { user, loading } = useAuth()
-  const navigate     = useNavigate()
-  const isCompact     = useIsCompact()
+  const navigate    = useNavigate()
+  const isCompact   = useIsCompact()
   const [searchParams, setSearchParams] = useSearchParams()
 
   const activePage      = searchParams.get('page') || 'Dashboard'
   const searchQuery     = searchParams.get('q') || ''
   const selectedDramaId = searchParams.get('id') || null
 
+  // Central navigation handler — navigate is stable here at the top level
   const handleNavigate = (page, payload = '') => {
+    // While auth is still resolving, let the render guard below decide
     if (page === 'My List' && !user && !loading) { navigate('/profile'); return }
-    const next = new URLSearchParams(searchParams)
-    next.set('page', page)
+    // Start from a clean slate so stale q/id params don't linger on other pages
+    const next = new URLSearchParams({ page })
     if (page === 'Search') next.set('q', payload)
     if (page === 'Info')   next.set('id', payload)
     setSearchParams(next)
   }
 
+  // Back from Info: return to wherever the user came from (Dashboard, Browse,
+  // My List, Search) if there is in-app history; otherwise land on Dashboard.
   const handleBack = () => {
     if (window.history.state?.idx > 0) navigate(-1)
     else handleNavigate('Dashboard')
   }
 
-  return (
-    <div style={{ minHeight: '100vh', background: C.bg, color: C.text, overflowX: 'hidden' }}>
-      <link
-        rel="stylesheet"
-        href="https://fonts.googleapis.com/css2?family=Cinzel:wght@400;600;700&display=swap"
-      />
+  // Each page change starts at the top
+  useEffect(() => { window.scrollTo({ top: 0, behavior: 'instant' }) }, [activePage])
 
-      <VegvisirWatermark />
-      <AmbientGlows />
+  return (
+    <div className="mid-root" style={{ minHeight: '100vh', background: C.bg, color: C.text, overflowX: 'clip' }}>
+      <Backdrop />
 
       <Navbar
-        key={isCompact ? 'compact' : 'wide'}
         activePage={activePage}
         onNavigate={handleNavigate}
         onSearch={q => handleNavigate('Search', q)}
@@ -643,16 +406,14 @@ export default function Midgard() {
       />
 
       <main style={{
-        position:  'relative',
-        zIndex:    1,
-        maxWidth:  '1800px',
-        margin:    '0 auto',
-        padding:   isCompact ? '84px 16px 56px' : '96px 96px 80px',
+        position: 'relative', zIndex: 1,
+        maxWidth: 1680, margin: '0 auto',
+        padding: isCompact ? '92px 16px 64px' : '112px 44px 96px',
       }}>
-        <PageHeader activePage={activePage} searchQuery={searchQuery} />
+        <PageTitle activePage={activePage} searchQuery={searchQuery} />
 
         <ErrorBoundary
-          key={activePage === 'Info' ? `Info:${selectedDramaId}` : activePage}
+          key={activePage === 'Info' ? `Info-${selectedDramaId}` : activePage}
           colors={C}
           realmName="Midgard"
           onReturnHome={() => handleNavigate('Dashboard')}
@@ -663,10 +424,11 @@ export default function Midgard() {
           {activePage === 'Browse' && (
             <BrowsePage onNavigate={handleNavigate} />
           )}
-          {activePage === 'My List' && (
-            !user && !loading
-              ? <SignInPrompt onSignIn={() => navigate('/profile')} />
-              : <MyList onNavigate={handleNavigate} />
+          {activePage === 'My List' && user && (
+            <MyList onNavigate={handleNavigate} />
+          )}
+          {activePage === 'My List' && !user && !loading && (
+            <SignInPrompt onSignIn={() => navigate('/profile')} />
           )}
           {activePage === 'Search' && (
             <SearchPage
@@ -677,7 +439,11 @@ export default function Midgard() {
             />
           )}
           {activePage === 'Info' && (
-            <InfoPage tmdbId={selectedDramaId} onBack={handleBack} />
+            <InfoPage
+              key={selectedDramaId}
+              tmdbId={selectedDramaId}
+              onBack={handleBack}
+            />
           )}
         </ErrorBoundary>
       </main>
