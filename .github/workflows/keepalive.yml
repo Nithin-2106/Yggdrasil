@@ -1,0 +1,30 @@
+name: Keep database awake
+
+# MongoDB Atlas pauses free clusters after 60 days without a connection.
+# Once a week this calls the live site's sign-in check, which opens a
+# database connection, so the cluster never goes quiet that long.
+# The call has no login, so it changes nothing and reads no data.
+
+on:
+  schedule:
+    - cron: '0 6 * * 1' # every Monday, 06:00 UTC
+  workflow_dispatch: # also runnable by hand from the Actions tab
+
+jobs:
+  ping:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Ping the live site
+        run: |
+          # 401 ("not signed in") means the site reached the database.
+          # Anything else (e.g. 500) means the database is unreachable,
+          # so the job fails and GitHub emails you.
+          for attempt in 1 2 3; do
+            code=$(curl -s -o /dev/null -w '%{http_code}' -m 30 https://yggdrasil-realms.vercel.app/api/auth/me || true)
+            echo "Attempt $attempt: HTTP $code"
+            if [ "$code" = "401" ]; then exit 0; fi
+            sleep 20
+          done
+          echo "::error::The live site could not reach the database (last HTTP $code). Check MongoDB Atlas — the cluster may be paused."
+          exit 1
