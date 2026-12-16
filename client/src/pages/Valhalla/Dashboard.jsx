@@ -2,7 +2,8 @@ import { useState, useEffect, useRef, useCallback } from 'react'
 import axios from 'axios'
 import Counter from '../../components/Counter'
 import { useAuth } from '../../context/AuthContext'
-import { useNavigate } from 'react-router-dom'
+import { useNavigate, Link } from 'react-router-dom'
+import { usePageTitle } from '../../hooks/usePageTitle'
 import {
   fetchMangaDashboard,
   searchManga,
@@ -17,6 +18,8 @@ import { C, FONT, TYPE_COLOR, STATUS_COLOR, RANK_COLOR } from './theme'
 import { Filigree, RuneStone, ShieldEmblem, KnotRule } from './ornaments'
 import { clickable, useDialog } from './a11y'
 import { ErrorNotice, AniListBusyNote } from './StatusNotes'
+import { infoPath, cardCover } from './links'
+import CoverImg from './CoverImg'
 
 const API   = '/api/media/manga'
 const TOP10 = '/api/mangatop10'
@@ -169,11 +172,11 @@ function HorizontalScroll({
 }
 
 // ── Manga card (shared by Trending / Recently Released / Explore) ─────────────
-function MangaCard({ item, onNavigate, isCompact }) {
+function MangaCard({ item, isCompact }) {
   const [hovered, setHovered] = useState(false)
   const type   = detectMangaType(item)
   const tColor = TYPE_COLOR[type] || C.primary
-  const cover  = getCover(item)
+  const cover  = cardCover(item)
   const year   = getYear(item)
   const score  = formatScore(item.averageScore)
   const title  = getTitle(item)
@@ -183,12 +186,14 @@ function MangaCard({ item, onNavigate, isCompact }) {
   const h = isCompact ? CARD_H.compact : CARD_H.full
 
   return (
-    <div
-      {...clickable(() => onNavigate('Info', item.id))}
+    <Link
+      to={infoPath(item.id)}
+      className="val-card"
       aria-label={title}
       onMouseEnter={() => setHovered(true)}
       onMouseLeave={() => setHovered(false)}
       style={{
+        display: 'block', color: 'inherit', textDecoration: 'none',
         flexShrink: 0, width: w, cursor: 'pointer', scrollSnapAlign: 'start', borderRadius: RADIUS,
         transform: hovered ? 'translateY(-8px)' : 'none',
         transition: 'transform .45s cubic-bezier(.16,1,.3,1)',
@@ -240,7 +245,7 @@ function MangaCard({ item, onNavigate, isCompact }) {
           )}
         </div>
       </div>
-    </div>
+    </Link>
   )
 }
 
@@ -264,6 +269,8 @@ function SkeletonCard({ isCompact }) {
 
 // ── 1. STATS ROW ──────────────────────────────────────────────────────────────
 function StatCard({ label, value, color, rune, isCompact, wide = false }) {
+  // Rolls from the number shown last time this visit, not from 0
+  const memoryKey = `val-stat-${label.toLowerCase().replace(/[^a-z0-9]+/g, '-')}`
   const [hovered, setHovered] = useState(false)
   const isNumeric = typeof value === 'number' ||
     (typeof value === 'string' && !isNaN(parseFloat(value)) && value !== '—')
@@ -302,7 +309,7 @@ function StatCard({ label, value, color, rune, isCompact, wide = false }) {
       <div style={{ marginBottom: isCompact ? 4 : 8, display: 'flex', justifyContent: 'center', alignItems: 'baseline' }}>
         {isNumeric ? (
           <Counter
-            value={numericValue} places={places} fontSize={isCompact ? 24 : 36} padding={4} gap={1}
+            value={numericValue} places={places} memoryKey={memoryKey} fontSize={isCompact ? 24 : 36} padding={4} gap={1}
             horizontalPadding={0} borderRadius={0} gradientHeight={0}
             textColor={hovered ? color : C.text} fontWeight={700}
             counterStyle={{ fontFamily: FONT.display, transition: 'color .35s' }}
@@ -321,21 +328,24 @@ function StatCard({ label, value, color, rune, isCompact, wide = false }) {
   )
 }
 
-function StatsRow({ manga, isCompact }) {
+function StatsRow({ manga, loading, isCompact }) {
   const rated = manga.filter(m => m.rating)
   const avgRating = rated.length
     ? (rated.reduce((s, m) => s + m.rating, 0) / rated.length).toFixed(1)
     : '—'
+  // While the list loads, show dashes rather than zeros, so the counters
+  // don't roll down to 0 and back up again
+  const count = status => (loading ? '—' : manga.filter(m => m.status === status).length)
 
   return (
     <div className="val-section" style={{ display: 'grid', gridTemplateColumns: isCompact ? 'repeat(3, minmax(0, 1fr))' : 'repeat(7, minmax(0, 1fr))', gap: isCompact ? 8 : 12, marginBottom: isCompact ? 40 : 60 }}>
-      <StatCard label="Total"        value={manga.length}                                         color={C.primary}                    rune="ᚨ" isCompact={isCompact} />
-      <StatCard label="Reading"      value={manga.filter(m => m.status === 'Reading').length}      color={STATUS_COLOR.Reading}         rune="ᚹ" isCompact={isCompact} />
-      <StatCard label="Completed"    value={manga.filter(m => m.status === 'Completed').length}    color={STATUS_COLOR.Completed}       rune="ᚲ" isCompact={isCompact} />
-      <StatCard label="Plan to Read" value={manga.filter(m => m.status === 'Plan to Read').length} color={STATUS_COLOR['Plan to Read']} rune="ᛈ" isCompact={isCompact} />
-      <StatCard label="On Hold"      value={manga.filter(m => m.status === 'On Hold').length}      color={STATUS_COLOR['On Hold']}      rune="ᚺ" isCompact={isCompact} />
-      <StatCard label="Dropped"      value={manga.filter(m => m.status === 'Dropped').length}      color={STATUS_COLOR.Dropped}         rune="ᛞ" isCompact={isCompact} />
-      <StatCard label="Avg Rating"   value={avgRating}                                             color={C.gold}                       rune="★" isCompact={isCompact} wide={isCompact} />
+      <StatCard label="Total"        value={loading ? '—' : manga.length}                                         color={C.primary}                    rune="ᚨ" isCompact={isCompact} />
+      <StatCard label="Reading"      value={count('Reading')}      color={STATUS_COLOR.Reading}         rune="ᚹ" isCompact={isCompact} />
+      <StatCard label="Completed"    value={count('Completed')}    color={STATUS_COLOR.Completed}       rune="ᚲ" isCompact={isCompact} />
+      <StatCard label="Plan to Read" value={count('Plan to Read')} color={STATUS_COLOR['Plan to Read']} rune="ᛈ" isCompact={isCompact} />
+      <StatCard label="On Hold"      value={count('On Hold')}      color={STATUS_COLOR['On Hold']}      rune="ᚺ" isCompact={isCompact} />
+      <StatCard label="Dropped"      value={count('Dropped')}      color={STATUS_COLOR.Dropped}         rune="ᛞ" isCompact={isCompact} />
+      <StatCard label="Avg Rating"   value={loading ? '—' : avgRating}                                             color={C.gold}                       rune="★" isCompact={isCompact} wide={isCompact} />
     </div>
   )
 }
@@ -382,7 +392,7 @@ function RailError({ onRetry }) {
 // ── 2. TRENDING ───────────────────────────────────────────────────────────────
 // Manhwa + manhua only. Comes from the Dashboard's single AniList request
 // (fetchMangaDashboard), which filters by country on AniList's side.
-function TrendingSection({ dash, onNavigate, isCompact }) {
+function TrendingSection({ dash, isCompact }) {
   const items = (dash.data?.trending || []).slice(0, TRENDING_COUNT)
 
   if (dash.loading || dash.error) return (
@@ -398,14 +408,14 @@ function TrendingSection({ dash, onNavigate, isCompact }) {
     <section className="val-section" style={sectionGap(isCompact)}>
       <SectionHeader title="Trending Now" rune="ᚦ" count={items.length} isCompact={isCompact} />
       <HorizontalScroll isCompact={isCompact} gap={isCompact ? '10px' : '16px'}>
-        {items.map(item => <MangaCard key={item.id} item={item} onNavigate={onNavigate} isCompact={isCompact} />)}
+        {items.map(item => <MangaCard key={item.id} item={item} isCompact={isCompact} />)}
       </HorizontalScroll>
     </section>
   )
 }
 
 // ── 3. CURRENTLY READING ──────────────────────────────────────────────────────
-function ReadingCard({ manga, onNavigate, isCompact }) {
+function ReadingCard({ manga, isCompact }) {
   const [hovered, setHovered] = useState(false)
   const type     = manga.type || 'Manga'
   const tColor   = TYPE_COLOR[type] || C.primary
@@ -419,13 +429,15 @@ function ReadingCard({ manga, onNavigate, isCompact }) {
   const w = isCompact ? CARD_W.compact : 156
   const h = isCompact ? CARD_H.compact : 224
 
+  // A real link when the entry has an AniList page; a plain card otherwise
+  const Shell = canNav ? Link : 'div'
   return (
-    <div
-      {...clickable(() => onNavigate('Info', manga.anilistId), canNav)}
-      aria-label={manga.title}
+    <Shell
+      {...(canNav ? { to: infoPath(manga.anilistId), className: 'val-card', 'aria-label': manga.title } : {})}
       onMouseEnter={() => setHovered(true)}
       onMouseLeave={() => setHovered(false)}
       style={{
+        display: 'block', color: 'inherit', textDecoration: 'none',
         flexShrink: 0, width: w, borderRadius: RADIUS, scrollSnapAlign: 'start',
         cursor: canNav ? 'pointer' : 'default',
         transform: hovered ? 'translateY(-8px)' : 'none',
@@ -440,7 +452,7 @@ function ReadingCard({ manga, onNavigate, isCompact }) {
         transition: 'border-color .3s ease, box-shadow .3s ease',
       }}>
         {manga.coverImage
-          ? <img src={manga.coverImage} alt="" loading="lazy" style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
+          ? <CoverImg src={manga.coverImage} alt="" loading="lazy" style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
           : placeholder(isCompact ? 26 : 34)
         }
         <div style={{ position: 'absolute', inset: 0, background: 'linear-gradient(180deg, rgba(12,8,6,0.45), transparent 30%, transparent 55%, rgba(12,8,6,0.85))' }} />
@@ -474,11 +486,11 @@ function ReadingCard({ manga, onNavigate, isCompact }) {
         overflow: 'hidden', display: '-webkit-box',
         WebkitLineClamp: 2, WebkitBoxOrient: 'vertical',
       }}>{manga.title}</div>
-    </div>
+    </Shell>
   )
 }
 
-function CurrentlyReadingSection({ manga, onNavigate, isCompact }) {
+function CurrentlyReadingSection({ manga, isCompact }) {
   // Most recently updated first (falls back to when it was added)
   const touched = m => new Date(m.updatedAt || m.createdAt || 0).getTime() || 0
   const reading = manga
@@ -489,7 +501,7 @@ function CurrentlyReadingSection({ manga, onNavigate, isCompact }) {
     <section className="val-section" style={sectionGap(isCompact)}>
       <SectionHeader title="Currently Reading" rune="ᚹ" count={reading.length} isCompact={isCompact} />
       <HorizontalScroll isCompact={isCompact} gap={isCompact ? '10px' : '16px'}>
-        {reading.map(m => <ReadingCard key={m._id} manga={m} onNavigate={onNavigate} isCompact={isCompact} />)}
+        {reading.map(m => <ReadingCard key={m._id} manga={m} isCompact={isCompact} />)}
       </HorizontalScroll>
     </section>
   )
@@ -541,15 +553,17 @@ function Top10SearchModal({ position, existingIds, onClose, onSaved, isCompact }
     if (saving || existingIds.includes(item.id)) return
     setSaving(true); setError('')
     try {
-      await axios.put(`${TOP10}/${position}`, {
+      const entry = {
+        position,
         anilistId:  item.id,
         title:      getTitle(item),
         coverImage: getCover(item),
         year:       getYear(item),
         type:       detectMangaType(item),
         format:     detectMangaFormat(item),
-      })
-      onSaved()
+      }
+      const res = await axios.put(`${TOP10}/${position}`, entry)
+      onSaved(res?.data, entry)
       onClose()
     } catch (err) {
       console.error('Top10 save error:', err)
@@ -679,8 +693,8 @@ function Top10SearchModal({ position, existingIds, onClose, onSaved, isCompact }
                   onMouseEnter={e => { if (!saving && !dup) e.currentTarget.style.borderColor = tColor }}
                   onMouseLeave={e => { e.currentTarget.style.borderColor = C.borderPrimary }}
                 >
-                  {getCover(item)
-                    ? <img src={getCover(item)} alt="" style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
+                  {cardCover(item)
+                    ? <img src={cardCover(item)} alt="" style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
                     : placeholder(24)
                   }
                   {dup && (
@@ -712,7 +726,7 @@ function MoreIcon({ size = 16 }) {
   )
 }
 
-function Top10Card({ entry, index, onEdit, onClear, onNavigate, isCompact }) {
+function Top10Card({ entry, index, onEdit, onClear, isCompact }) {
   const [hovered,    setHovered]    = useState(false)
   const [menuOpen,   setMenuOpen]   = useState(false)
   const [confirming, setConfirming] = useState(false)
@@ -722,16 +736,12 @@ function Top10Card({ entry, index, onEdit, onClear, onNavigate, isCompact }) {
   const rankColor = index < 3 ? RANK_COLOR[index] : index <= 5 ? C.primary : C.aurora
 
   const wrapperRef = useRef(null)
+  const PosterShell = isEmpty ? 'div' : Link
 
   const posterW      = isCompact ? CARD_W.compact : CARD_W.full
   const posterH      = isCompact ? CARD_H.compact : CARD_H.full
   const rankFontSize = isCompact ? 112 : 160
   const actionsGap   = isCompact ? 48 : 52
-
-  const handlePosterClick = () => {
-    if (isEmpty) onEdit()
-    else onNavigate('Info', entry.anilistId)
-  }
 
   const closeMenu = () => { setMenuOpen(false); setConfirming(false) }
 
@@ -793,11 +803,14 @@ function Top10Card({ entry, index, onEdit, onClear, onNavigate, isCompact }) {
         }}>{index + 1}</div>
       </div>
 
-      <div
-        {...clickable(handlePosterClick)}
-        aria-label={isEmpty ? `Add manga to Top 10 slot ${index + 1}` : `${index + 1}. ${entry.title}`}
-        onContextMenu={isEmpty ? undefined : e => e.preventDefault()}
+      {/* A filled slot is a real link to the title; the ⋯ button below is
+          its sibling, never inside it. An empty slot opens the picker. */}
+      <PosterShell
+        {...(isEmpty
+          ? { ...clickable(onEdit), 'aria-label': `Add manga to Top 10 slot ${index + 1}` }
+          : { to: infoPath(entry.anilistId), className: 'val-card', 'aria-label': `${index + 1}. ${entry.title}` })}
         style={{
+          display: 'block', color: 'inherit', textDecoration: 'none',
           width: posterW, height: posterH, flexShrink: 0,
           position: 'relative', zIndex: 2, borderRadius: RADIUS,
           background: isEmpty ? 'rgba(26,18,14,0.6)' : C.bg,
@@ -805,7 +818,6 @@ function Top10Card({ entry, index, onEdit, onClear, onNavigate, isCompact }) {
             ? `1px dashed ${hovered ? C.gold + 'aa' : C.borderGold}`
             : `1px solid ${hovered ? tColor + 'aa' : 'rgba(255,255,255,0.06)'}`,
           overflow: 'hidden', cursor: 'pointer',
-          WebkitTouchCallout: 'none',
           transform: hovered ? 'translateY(-10px)' : 'none',
           transformOrigin: 'bottom center', transition: 'transform .45s cubic-bezier(.16,1,.3,1), border-color .3s, box-shadow .3s',
           boxShadow: hovered && !isEmpty
@@ -823,7 +835,7 @@ function Top10Card({ entry, index, onEdit, onClear, onNavigate, isCompact }) {
         ) : (
           <>
             {entry.coverImage
-              ? <img src={entry.coverImage} alt="" loading="lazy" draggable={false} style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
+              ? <CoverImg src={entry.coverImage} alt="" loading="lazy" draggable={false} style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
               : placeholder(28)
             }
             <div style={{ position: 'absolute', inset: 0, background: 'linear-gradient(180deg, rgba(12,8,6,0.45), transparent 28%)' }} />
@@ -840,7 +852,7 @@ function Top10Card({ entry, index, onEdit, onClear, onNavigate, isCompact }) {
             )}
           </>
         )}
-      </div>
+      </PosterShell>
 
       {/* ⋯ button: Edit / Clear on touch screens without a long press */}
       {!isEmpty && (
@@ -917,7 +929,7 @@ function Top10Skeleton({ isCompact }) {
   )
 }
 
-function Top10Section({ onNavigate, isCompact }) {
+function Top10Section({ isCompact }) {
   const { user, loading: authLoading } = useAuth()
   const navigate = useNavigate()
   // status: 'loading' | 'ready' | 'error'. Slots can only be edited once
@@ -970,6 +982,20 @@ function Top10Section({ onNavigate, isCompact }) {
 
   const closeModal = useCallback(() => setModalSlot(null), [])
 
+  // A saved pick updates the rail from the server's reply (or, if the reply
+  // has no list, from the pick itself) instead of reloading all ten slots.
+  const handleSaved = useCallback((data, entry) => {
+    if (Array.isArray(data?.entries)) {
+      setState({ status: 'ready', entries: normaliseEntries(data.entries) })
+      return
+    }
+    const saved = data?.position === entry.position && data?.anilistId ? data : entry
+    setState(s => ({
+      status: 'ready',
+      entries: s.entries.map(e => (e.position === entry.position ? { ...EMPTY_SLOT(e.position - 1), ...saved } : e)),
+    }))
+  }, [])
+
   // anilistIds already occupying a different slot — used to block duplicates
   // in the search modal.
   const existingIdsForSlot = (pos) =>
@@ -996,7 +1022,6 @@ function Top10Section({ onNavigate, isCompact }) {
               key={entry.position} entry={entry} index={i} isCompact={isCompact}
               onEdit={() => openEdit(entry.position)}
               onClear={() => clearSlot(entry.position)}
-              onNavigate={onNavigate}
             />
           ))}
         </HorizontalScroll>
@@ -1007,7 +1032,7 @@ function Top10Section({ onNavigate, isCompact }) {
           existingIds={existingIdsForSlot(modalSlot)}
           isCompact={isCompact}
           onClose={closeModal}
-          onSaved={reload}
+          onSaved={handleSaved}
         />
       )}
     </section>
@@ -1017,7 +1042,7 @@ function Top10Section({ onNavigate, isCompact }) {
 // ── 5. RECENTLY RELEASED ──────────────────────────────────────────────────────
 // Manhwa only, newest start dates first; titles that haven't started yet
 // are excluded on AniList's side. Shares the Dashboard's single request.
-function RecentlyReleasedSection({ dash, onNavigate, isCompact }) {
+function RecentlyReleasedSection({ dash, isCompact }) {
   const items = (dash.data?.recent || []).slice(0, RELEASED_COUNT)
 
   if (dash.loading || dash.error) return (
@@ -1033,7 +1058,7 @@ function RecentlyReleasedSection({ dash, onNavigate, isCompact }) {
     <section className="val-section" style={sectionGap(isCompact)}>
       <SectionHeader title="Recently Released" rune="ᚾ" count={items.length} isCompact={isCompact} />
       <HorizontalScroll isCompact={isCompact} gap={isCompact ? '10px' : '16px'}>
-        {items.map(item => <MangaCard key={item.id} item={item} onNavigate={onNavigate} isCompact={isCompact} />)}
+        {items.map(item => <MangaCard key={item.id} item={item} isCompact={isCompact} />)}
       </HorizontalScroll>
     </section>
   )
@@ -1054,7 +1079,7 @@ function pick10(arr, excludeIds) {
   return out.slice(0, 10)
 }
 
-function ExploreSection({ dash, onNavigate, isCompact }) {
+function ExploreSection({ dash, isCompact }) {
   const pool    = dash.data?.explore
   const loading = dash.loading
   const [picked,   setPicked]   = useState({ pool: null, shown: [] })
@@ -1110,7 +1135,7 @@ function ExploreSection({ dash, onNavigate, isCompact }) {
         <HorizontalScroll isCompact={isCompact} gap={isCompact ? '10px' : '16px'}>
           {loading
             ? Array.from({ length: 10 }).map((_, i) => <SkeletonCard key={i} isCompact={isCompact} />)
-            : shown.map(item => <MangaCard key={item.id} item={item} onNavigate={onNavigate} isCompact={isCompact} />)
+            : shown.map(item => <MangaCard key={item.id} item={item} isCompact={isCompact} />)
           }
         </HorizontalScroll>
       </div>
@@ -1120,19 +1145,21 @@ function ExploreSection({ dash, onNavigate, isCompact }) {
 }
 
 // ── 7. RECENTLY ADDED ─────────────────────────────────────────────────────────
-function RecentlyAddedCard({ manga, onNavigate, isCompact }) {
+function RecentlyAddedCard({ manga, isCompact }) {
   const [hovered, setHovered] = useState(false)
   const type   = manga.type || 'Manga'
   const tColor = TYPE_COLOR[type] || C.primary
   const sc     = STATUS_COLOR[manga.status] || C.textMuted
   const canNav = !!manga.anilistId
 
+  const Shell = canNav ? Link : 'div'
   return (
-    <div
-      {...clickable(() => onNavigate('Info', manga.anilistId), canNav)}
+    <Shell
+      {...(canNav ? { to: infoPath(manga.anilistId), className: 'val-card' } : {})}
       onMouseEnter={() => setHovered(true)}
       onMouseLeave={() => setHovered(false)}
       style={{
+        color: 'inherit', textDecoration: 'none',
         display: 'flex', alignItems: 'center', gap: isCompact ? 10 : 18,
         padding: isCompact ? '10px 10px' : '12px 20px',
         borderRadius: 14,
@@ -1151,7 +1178,7 @@ function RecentlyAddedCard({ manga, onNavigate, isCompact }) {
         overflow: 'hidden', transition: 'border-color .25s',
       }}>
         {manga.coverImage
-          ? <img src={manga.coverImage} alt="" loading="lazy" style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
+          ? <CoverImg src={manga.coverImage} size="medium" alt="" loading="lazy" style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
           : placeholder(16)
         }
       </div>
@@ -1187,11 +1214,11 @@ function RecentlyAddedCard({ manga, onNavigate, isCompact }) {
         whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis',
         flexShrink: 0, fontFamily: FONT.display,
       }}>{manga.status}</div>
-    </div>
+    </Shell>
   )
 }
 
-function RecentlyAddedSection({ manga, onNavigate, isCompact }) {
+function RecentlyAddedSection({ manga, isCompact }) {
   // Slice recent 10 from already-fetched manga — no second API call needed
   const recent = [...manga]
     .sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt))
@@ -1201,14 +1228,15 @@ function RecentlyAddedSection({ manga, onNavigate, isCompact }) {
     <section className="val-section" style={sectionGap(isCompact)}>
       <SectionHeader title="Recently Added to My List" rune="ᛊ" count={recent.length} isCompact={isCompact} />
       <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
-        {recent.map(m => <RecentlyAddedCard key={m._id} manga={m} onNavigate={onNavigate} isCompact={isCompact} />)}
+        {recent.map(m => <RecentlyAddedCard key={m._id} manga={m} isCompact={isCompact} />)}
       </div>
     </section>
   )
 }
 
 // ── Root Dashboard ────────────────────────────────────────────────────────────
-export default function Dashboard({ onNavigate, isCompact = false }) {
+export default function Dashboard({ isCompact = false }) {
+  usePageTitle('Valhalla')
   const { user, loading: authLoading } = useAuth()
   const [list,    setList]    = useState({ manga: [], loading: true, error: false })
   const [attempt, setAttempt] = useState(0)
@@ -1247,15 +1275,15 @@ export default function Dashboard({ onNavigate, isCompact = false }) {
           style={{ marginBottom: isCompact ? 40 : 60 }}
         />
       ) : (
-        <StatsRow manga={manga} isCompact={isCompact} />
+        <StatsRow manga={manga} loading={loading} isCompact={isCompact} />
       )}
-      <TrendingSection dash={dash} onNavigate={onNavigate} isCompact={isCompact} />
-      {!loading && !error && <CurrentlyReadingSection manga={manga} onNavigate={onNavigate} isCompact={isCompact} />}
-      <Top10Section onNavigate={onNavigate} isCompact={isCompact} />
-      <RecentlyReleasedSection dash={dash} onNavigate={onNavigate} isCompact={isCompact} />
-      <ExploreSection dash={dash} onNavigate={onNavigate} isCompact={isCompact} />
+      <TrendingSection dash={dash} isCompact={isCompact} />
+      {!loading && !error && <CurrentlyReadingSection manga={manga} isCompact={isCompact} />}
+      <Top10Section isCompact={isCompact} />
+      <RecentlyReleasedSection dash={dash} isCompact={isCompact} />
+      <ExploreSection dash={dash} isCompact={isCompact} />
       {/* Recently Added — uses manga already fetched above, no extra API call */}
-      {!loading && !error && <RecentlyAddedSection manga={manga} onNavigate={onNavigate} isCompact={isCompact} />}
+      {!loading && !error && <RecentlyAddedSection manga={manga} isCompact={isCompact} />}
     </div>
   )
 }

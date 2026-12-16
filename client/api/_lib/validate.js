@@ -7,6 +7,32 @@ import { ZodError } from 'zod'
  * and respond with { message } at whatever status code they choose
  * (almost always 400).
  */
+// Plain-English names for fields, so messages read "Episodes watched: …"
+// rather than "episodes.current: …".
+const FIELD_NAMES = {
+  'episodes.current': 'Episodes watched', 'episodes.total': 'Total episodes',
+  'chapters.current': 'Chapters read', 'chapters.total': 'Total chapters',
+  rating: 'Rating', year: 'Year', title: 'Title', review: 'Review',
+  dateStarted: 'Start date', dateCompleted: 'Finish date',
+  coverImage: 'Cover image', platforms: 'Platforms', customTags: 'Tags',
+  rewatchCount: 'Rewatches', rereadCount: 'Re-reads',
+  username: 'Username', email: 'Email', password: 'Password', profileImage: 'Profile picture',
+  status: 'Status', format: 'Format', type: 'Type',
+}
+
+function friendlyMessage(issue) {
+  const path = issue.path.join('.')
+  // Our own messages are already full sentences ("Password must be…").
+  const custom = /^[A-Z]/.test(issue.message) && !/^(Invalid|Expected|Too (big|small)|Required)\b/.test(issue.message)
+  if (custom || !path) return issue.message
+  const name = FIELD_NAMES[path] || FIELD_NAMES[issue.path[0]] || 'This field'
+  if (issue.code === 'invalid_value' || issue.code === 'invalid_enum_value') return `${name} isn’t one of the allowed choices`
+  if (issue.code === 'invalid_type') return `${name} is missing or not the right kind of value`
+  if (issue.code === 'too_big') return `${name} is too ${issue.origin === 'string' || issue.type === 'string' ? 'long' : 'large'}`
+  if (issue.code === 'too_small') return `${name} is too ${issue.origin === 'string' || issue.type === 'string' ? 'short' : 'small'}`
+  return `${name}: ${issue.message}`
+}
+
 export class ValidationError extends Error {
   constructor(message) {
     super(message)
@@ -25,9 +51,7 @@ export function validateBody(schema, body) {
       // in ProfilePage.jsx, InfoPage.jsx modals, etc.) with zero
       // frontend changes required.
       const first = err.issues[0]
-      const field = first.path.join('.')
-      const message = field ? `${field}: ${first.message}` : first.message
-      throw new ValidationError(message)
+      throw new ValidationError(friendlyMessage(first))
     }
     throw err
   }

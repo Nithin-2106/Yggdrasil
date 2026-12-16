@@ -16,7 +16,7 @@ const TTL_DETAIL = 10 * 60 * 1000
 const MEDIA_FIELDS = `
   id
   title { english romaji native }
-  coverImage { large extraLarge }
+  coverImage { medium large extraLarge }
   format
   status
   season
@@ -59,9 +59,37 @@ export function getYear(item) {
   return item.startDate?.year || null
 }
 
-// Get best cover image
+// Get best cover image: the biggest one, for the Info hero (and for what
+// gets stored with a list entry, so later views can pick their own size)
 export function getCover(item) {
   return item.coverImage?.extraLarge || item.coverImage?.large || ''
+}
+
+// Cover for poster cards and rails (~230px wide): AniList's `large`
+export function getCardCover(item) {
+  return item?.coverImage?.large || item?.coverImage?.extraLarge || item?.coverImage?.medium || ''
+}
+
+// Covers saved with list / Top 10 entries are AniList's extraLarge. On
+// AniList's CDN the sizes differ only by folder (extraLarge lives in
+// /cover/large/, large in /cover/medium/, medium in /cover/small/), so a card
+// can ask for a smaller file. Anything else (a custom cover) is left as is.
+const ANILIST_COVER = /^(https:\/\/s4\.anilist\.co\/file\/anilistcdn\/media\/(?:anime|manga)\/cover\/)large\//
+function smallStoredCover(url, size = 'card') {
+  if (!url || !ANILIST_COVER.test(url)) return url || ''
+  return url.replace(ANILIST_COVER, `$1${size === 'thumb' ? 'small' : 'medium'}/`)
+}
+
+// <img> props for a stored cover: the smaller file, falling back to the
+// stored one if the smaller file can't be loaded.
+export function storedCoverProps(url, size = 'card') {
+  const src = smallStoredCover(url, size)
+  return {
+    src,
+    onError: src !== url
+      ? e => { if (e.currentTarget.src !== url) e.currentTarget.src = url }
+      : undefined,
+  }
 }
 
 // Human-readable publication status
@@ -109,16 +137,25 @@ function getCurrentSeason() {
 }
 
 // ── Search ────────────────────────────────────────────────────────────────────
-// Resolves to the matches ([] when nothing matched); rejects when AniList
-// couldn't be reached.
-export async function searchAnime(query) {
-  if (!query?.trim()) return []
-  const q = query.trim()
+const SEARCH_PER_PAGE = 24
 
-  return withCache(`anilist:anime:search:${q}`, TTL_SEARCH, async () => {
+// "  Naruto " and "naruto" are the same search (AniList ignores case), so
+// they share one cache entry and one request.
+export function normaliseSearchQuery(query) {
+  return (query || '').trim().replace(/\s+/g, ' ').toLowerCase()
+}
+
+// One page of matches: { items, hasNextPage }. Rejects when AniList couldn't
+// be reached.
+export async function searchAnimePage(query, page = 1) {
+  const q = normaliseSearchQuery(query)
+  if (!q) return { items: [], hasNextPage: false }
+
+  return withCache(`anilist:anime:search:${q}:p${page}`, TTL_SEARCH, async () => {
     const qGql = `
-      query ($search: String) {
-        Page(page: 1, perPage: 24) {
+      query ($search: String, $page: Int) {
+        Page(page: $page, perPage: ${SEARCH_PER_PAGE}) {
+          pageInfo { hasNextPage }
           media(
             search: $search
             type: ANIME
@@ -131,12 +168,22 @@ export async function searchAnime(query) {
         }
       }
     `
-    const data = await anilistFetch(qGql, { search: q })
+    const data = await anilistFetch(qGql, { search: q, page })
     // A failed request rejects (never cached), so callers can tell "AniList
     // couldn't be reached" apart from "nothing matched".
     if (!data) throw new Error('AniList search failed')
-    return data?.Page?.media || []
+    return {
+      items: data?.Page?.media || [],
+      hasNextPage: !!data?.Page?.pageInfo?.hasNextPage,
+    }
   })
+}
+
+// First page of matches ([] when nothing matched); rejects when AniList
+// couldn't be reached.
+export async function searchAnime(query) {
+  const { items } = await searchAnimePage(query, 1)
+  return items
 }
 
 // ── Dashboard bundle ──────────────────────────────────────────────────────────
@@ -208,7 +255,7 @@ export async function fetchAnimeDetail(id) {
         Media(id: $id, type: ANIME) {
           id
           title { english romaji native }
-          coverImage { large extraLarge }
+          coverImage { medium large extraLarge }
           bannerImage
           format
           status
@@ -262,7 +309,7 @@ export async function fetchAnimeDetail(id) {
               node {
                 id
                 title { english romaji }
-                coverImage { large }
+                coverImage { medium large }
                 type
                 format
                 status

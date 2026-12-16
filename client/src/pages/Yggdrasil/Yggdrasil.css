@@ -303,7 +303,7 @@
   .ygg-title { letter-spacing: .16em; margin-right: -.16em; }
   .ygg-subtitle { letter-spacing: .36em; text-indent: .36em; }
   .ygg .ygg-rune-btn { min-width: 236px; min-height: 54px; font-size: 12px; letter-spacing: .3em; text-indent: .3em; gap: 12px; padding: 0 22px; }
-  .ygg-realm-ui { padding-top: 70px; }
+  .ygg-realm-ui { padding-top: calc(70px + env(safe-area-inset-top)); }
   .ygg-rays, .ygg-mist-b { display: none; }
   .ygg-ring-outer, .ygg-ring-inner { animation-duration: 240s; }
 }

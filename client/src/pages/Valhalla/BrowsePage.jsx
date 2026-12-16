@@ -1,16 +1,23 @@
 // client/src/pages/Valhalla/BrowsePage.jsx
 import { useState, useEffect, useRef, useCallback } from 'react'
+import { Link } from 'react-router-dom'
 import { useIsCompact } from '../../hooks/useMediaQuery'
+import { usePageTitle } from '../../hooks/usePageTitle'
 import { anilistFetchCached } from '../../utils/anilistClient'
 import { C, FONT, TYPE_COLOR } from './theme'
 import { ShieldEmblem, Filigree, RuneStone, KnotRule } from './ornaments'
-import { clickable } from './a11y'
+import { infoPath } from './links'
 import { useUrlParams, pick } from './urlState'
 import { ErrorNotice, AniListBusyNote } from './StatusNotes'
 
 // Browse pages are kept in memory for 15 minutes, so flipping between sort
 // tabs and formats doesn't spend AniList's ~30-a-minute budget again.
 const BROWSE_TTL = 15 * 60 * 1000
+
+// A tab not opened yet this visit waits this long before asking AniList, so
+// flicking through tabs doesn't queue requests for ones the reader skips.
+const SETTLE_MS = 250
+const loadedTabs = new Set()
 
 const PER_PAGE  = 25
 const PAGE_SIZE = 24
@@ -35,7 +42,7 @@ const TYPE_FILTERS = [
 const MEDIA_FIELDS = `
   id
   title { english romaji native }
-  coverImage { large extraLarge }
+  coverImage { large }
   format
   status
   countryOfOrigin
@@ -93,8 +100,10 @@ function getTitle(item) {
   return item.title?.english || item.title?.romaji || item.title?.native || ''
 }
 
+// Grid posters are 100–200px wide, so AniList's `large` cover (~230px) is
+// plenty; extraLarge is kept for the Info page.
 function getCover(item) {
-  return item.coverImage?.extraLarge || item.coverImage?.large || ''
+  return item.coverImage?.large || item.coverImage?.extraLarge || ''
 }
 
 function formatScore(score) {
@@ -150,7 +159,7 @@ function SkeletonCard() {
   )
 }
 
-function MangaCard({ item, onNavigate, isCompact }) {
+function MangaCard({ item, isCompact }) {
   const [hovered, setHovered] = useState(false)
   const type     = detectType(item)
   const tColor   = typeColor(item)
@@ -161,14 +170,16 @@ function MangaCard({ item, onNavigate, isCompact }) {
   const year     = item.startDate?.year || null
 
   return (
-    <div
-      {...clickable(() => onNavigate('Info', item.id))}
+    <Link
+      to={infoPath(item.id)}
+      className="val-card"
       aria-label={title}
       onMouseEnter={() => setHovered(true)}
       onMouseLeave={() => setHovered(false)}
       onFocus={() => setHovered(true)}
       onBlur={() => setHovered(false)}
       style={{
+        color: 'inherit', textDecoration: 'none',
         minWidth: 0, cursor: 'pointer', borderRadius: RADIUS,
         display: 'flex', flexDirection: 'column',
         transform: hovered ? 'translateY(-8px)' : 'none',
@@ -231,7 +242,7 @@ function MangaCard({ item, onNavigate, isCompact }) {
           )}
         </div>
       </div>
-    </div>
+    </Link>
   )
 }
 
@@ -341,7 +352,8 @@ const tinyLabel = {
 const SORT_KEYS = SORT_MODES.map(m => m.key)
 const TYPE_KEYS = TYPE_FILTERS.map(f => f.key)
 
-export default function BrowsePage({ onNavigate }) {
+export default function BrowsePage() {
+  usePageTitle('Browse · Valhalla')
   // Sort and realm live in the URL (?sort=&type=), so Back returns to them
   const [params, updateParams] = useUrlParams()
   const sortMode   = pick(params, 'sort', SORT_KEYS, 'trending')
@@ -385,11 +397,21 @@ export default function BrowsePage({ onNavigate }) {
     setLoadError(false)
     setMoreError(false)
 
+    // Set when the reader moves to another tab: this run's answers are
+    // dropped and it asks AniList for nothing more.
+    let cancelled = false
+    let settleTimer = 0
+    const stale = () => cancelled || currentKey.current !== key
+
     const run = async () => {
+      if (!loadedTabs.has(key)) {
+        await new Promise(resolve => { settleTimer = setTimeout(resolve, SETTLE_MS) })
+        if (stale()) return
+      }
       const results = []
       let failed = false
       for (let p = 1; p <= 2; p++) {
-        if (currentKey.current !== key) return
+        if (stale()) return
         const { query, variables } = buildQuery(sortMode, typeFilter, p)
         const data = await anilistFetchCached(query, variables, { ttl: BROWSE_TTL })
         // Page 2 failing still leaves page 1 to show; the next scroll retries it
@@ -401,7 +423,7 @@ export default function BrowsePage({ onNavigate }) {
         if (!hasNext) { exhausted.current = true; setEnded(true); break }
       }
 
-      if (currentKey.current !== key) return
+      if (stale()) return
 
       if (failed) {
         setLoadError(true)
@@ -418,12 +440,17 @@ export default function BrowsePage({ onNavigate }) {
         return true
       })
 
+      loadedTabs.add(key)
       setItems(pool.current)
       setPoolReady(true)
       setLoading(false)
     }
 
     run()
+    return () => {
+      cancelled = true
+      clearTimeout(settleTimer)
+    }
   }, [sortMode, typeFilter, reloadKey])
 
   const expandPool = useCallback(async () => {
@@ -587,7 +614,7 @@ export default function BrowsePage({ onNavigate }) {
       }}>
         {loading
           ? Array.from({ length: PAGE_SIZE }).map((_, i) => <SkeletonCard key={i} />)
-          : displayed.map(item => <MangaCard key={item.id} item={item} onNavigate={onNavigate} isCompact={isCompact} />)
+          : displayed.map(item => <MangaCard key={item.id} item={item} isCompact={isCompact} />)
         }
       </div>
 

@@ -6,10 +6,11 @@ import { withCache } from '../../utils/apiCache'
 import { detectDramaType, BLOCKED_GENRES } from '../../utils/tmdbSearch'
 import { C, FONT, TYPE_COLOR } from './theme'
 import { SerpentEmblem, Filigree, RuneStone, KnotRule } from './ornaments'
-import { clickable } from './a11y'
+import InfoLink from './InfoLink'
+import { tmdbImg } from './entryShared'
+import { usePageTitle } from '../../hooks/usePageTitle'
 
 const TMDB_BASE = '/api/tmdb'
-const IMG_BASE  = 'https://image.tmdb.org/t/p'
 
 
 // Shared with search: Animation, Reality, Talk Show, News. Soap (10766) is
@@ -22,6 +23,9 @@ const MAX_TMDB_PAGES  = 500
 const RADIUS          = 12
 const PAGE_TTL        = 15 * 60 * 1000 // discover pages, in memory only
 const SNAPSHOT_TTL    = 15 * 60 * 1000 // what Back restores
+// A tab switch waits this long before fetching, so flicking through tabs
+// doesn't fire requests for tabs the user has already left
+const SWITCH_DELAY    = 180
 
 // Runes: Thurisaz (force of the crowd), Tiwaz (glory), Sowilo (the sun that
 // everyone turns toward), Jera (the turning year, the new harvest).
@@ -99,7 +103,9 @@ function getExtraParams(sortMode) {
 
 // One discover page, cached in memory for a while (never persisted).
 // Rejects on failure so callers can tell an error from an empty page.
-function fetchDiscoverPage(country, sortMode, page) {
+// `signal` aborts the request when the user leaves that tab (an aborted
+// request rejects and is never cached).
+function fetchDiscoverPage(country, sortMode, page, signal) {
   const url =
     `${TMDB_BASE}?path=discover/tv` +
     `&with_origin_country=${country}` +
@@ -107,7 +113,7 @@ function fetchDiscoverPage(country, sortMode, page) {
     `${getExtraParams(sortMode)}` +
     `&page=${page}`
   return withCache(`tmdb:browse:${url}`, PAGE_TTL, async () => {
-    const r = await fetch(url)
+    const r = await fetch(url, { signal })
     if (!r.ok) throw new Error(`HTTP ${r.status}`)
     const d = await r.json()
     return { results: d.results || [], totalPages: d.total_pages || 0 }
@@ -116,11 +122,11 @@ function fetchDiscoverPage(country, sortMode, page) {
 
 // Loads `count` pages for one country starting at `startPage`. Stops at the
 // first failed page (so a retry resumes there) or at the last page TMDB has.
-async function fetchCountryPages(country, sortMode, startPage, count) {
+async function fetchCountryPages(country, sortMode, startPage, count, signal) {
   const last = Math.min(startPage + count - 1, MAX_TMDB_PAGES)
   if (startPage > last) return { items: [], nextPage: startPage, exhausted: true, failed: false }
   const pages = Array.from({ length: last - startPage + 1 }, (_, i) => startPage + i)
-  const settled = await Promise.allSettled(pages.map(p => fetchDiscoverPage(country, sortMode, p)))
+  const settled = await Promise.allSettled(pages.map(p => fetchDiscoverPage(country, sortMode, p, signal)))
 
   const items = []
   let nextPage = startPage, exhausted = false, failed = false
@@ -194,7 +200,7 @@ function SkeletonCard() {
   )
 }
 
-function DramaCard({ item, onNavigate, isCompact }) {
+function DramaCard({ item, isCompact }) {
   const [hovered, setHovered] = useState(false)
   const type   = getDramaType(item) || 'Kdrama'
   const tColor = typeColor(type)
@@ -204,8 +210,8 @@ function DramaCard({ item, onNavigate, isCompact }) {
   const hasRating = rating && parseFloat(rating) > 0
 
   return (
-    <div
-      {...clickable(() => onNavigate('Info', item.id))}
+    <InfoLink
+      id={item.id}
       aria-label={title}
       onMouseEnter={() => setHovered(true)}
       onMouseLeave={() => setHovered(false)}
@@ -232,8 +238,8 @@ function DramaCard({ item, onNavigate, isCompact }) {
           boxShadow: '0 8px 22px rgba(0,0,0,0.45)',
         }}>
           <img
-            src={`${IMG_BASE}/w300${item.poster_path}`}
-            alt="" loading="lazy"
+            src={tmdbImg(item.poster_path, isCompact ? 'w185' : 'w342')}
+            alt="" loading="lazy" decoding="async"
             style={{
               width: '100%', height: '100%', objectFit: 'cover', display: 'block',
               transform: hovered ? 'scale(1.06)' : 'none', transition: `transform .6s ${EASE}`,
@@ -278,7 +284,7 @@ function DramaCard({ item, onNavigate, isCompact }) {
           )}
         </div>
       </div>
-    </div>
+    </InfoLink>
   )
 }
 
@@ -416,7 +422,8 @@ const dot = { width: 3, height: 3, borderRadius: '50%', background: C.textDim }
 const SORT_KEYS = new Set(SORT_MODES.map(m => m.key))
 const TYPE_KEYS = new Set(TYPE_FILTERS.map(f => f.key))
 
-export default function BrowsePage({ onNavigate }) {
+export default function BrowsePage() {
+  usePageTitle('Browse · Midgard')
   // Sort and realm live in the URL (?sort=&realm=) so Back restores them
   const [searchParams, setSearchParams] = useSearchParams()
   const sortParam  = searchParams.get('sort')
@@ -439,6 +446,9 @@ export default function BrowsePage({ onNavigate }) {
   const exhaustedMap  = useRef({})
   const currentKey    = useRef('')
   const visibleCountRef = useRef(PAGE_SIZE)
+  // Aborts the in-flight requests of a tab the user has left
+  const abortRef      = useRef(null)
+  const firstLoad     = useRef(true)
 
   const [visibleCount, setVisibleCount] = useState(PAGE_SIZE)
   const [loading,      setLoading]      = useState(true)
@@ -458,6 +468,7 @@ export default function BrowsePage({ onNavigate }) {
   // some, merges the new titles into the pool. Resolves true if any failed.
   const loadMore = useCallback(async (pagesPerCountry) => {
     const key = currentKey.current
+    const signal = abortRef.current?.signal
     // Capture this filter's maps so late writes can't land in a newer filter's maps
     const exhausted = exhaustedMap.current
     const nextPages = nextPageMap.current
@@ -467,9 +478,9 @@ export default function BrowsePage({ onNavigate }) {
     if (!countries.length) return false
 
     const outcomes = await Promise.all(countries.map(country =>
-      fetchCountryPages(country, sortMode, nextPages[country] || 1, pagesPerCountry)
+      fetchCountryPages(country, sortMode, nextPages[country] || 1, pagesPerCountry, signal)
     ))
-    if (currentKey.current !== key) return false
+    if (currentKey.current !== key || signal?.aborted) return false
 
     let anyFailed = false
     const newRaw = []
@@ -495,6 +506,10 @@ export default function BrowsePage({ onNavigate }) {
   useEffect(() => {
     const key = `${typeFilter}__${sortMode}`
     currentKey.current = key
+    const controller = new AbortController()
+    abortRef.current = controller
+    const isFirst = firstLoad.current
+    firstLoad.current = false
 
     const snap = browseSnapshot
     if (snap && snap.key === key && Date.now() - snap.at < SNAPSHOT_TTL && attempt === 0) {
@@ -508,7 +523,7 @@ export default function BrowsePage({ onNavigate }) {
       setLoadError(false)
       setMoreError(false)
       setLoading(false)
-      return
+      return () => controller.abort()
     }
 
     pool.current         = []
@@ -522,20 +537,29 @@ export default function BrowsePage({ onNavigate }) {
     setMoreError(false)
     setLoading(true)
 
-    loadMore(INITIAL_PAGES)
+    const start = () => loadMore(INITIAL_PAGES)
       .then(failed => {
-        if (currentKey.current !== key) return
+        if (currentKey.current !== key || controller.signal.aborted) return
         if (failed && pool.current.length === 0) setLoadError(true)
         else if (failed) setMoreError(true)
         setPoolReady(true)
       })
       .catch(err => {
+        if (controller.signal.aborted) return
         console.error('Browse load error:', err)
         if (currentKey.current === key) setLoadError(true)
       })
       .finally(() => {
-        if (currentKey.current === key) setLoading(false)
+        if (currentKey.current === key && !controller.signal.aborted) setLoading(false)
       })
+
+    // The first load starts at once; a tab switch waits a moment, and both
+    // the wait and any requests already sent are cancelled if the user moves
+    // on to another tab (or leaves Browse) before they finish.
+    let timer = 0
+    if (isFirst) start()
+    else timer = setTimeout(start, SWITCH_DELAY)
+    return () => { clearTimeout(timer); controller.abort() }
   }, [sortMode, typeFilter, attempt, loadMore])
 
   // Remember the list for Back (only once something has loaded)
@@ -698,7 +722,7 @@ export default function BrowsePage({ onNavigate }) {
         {loading
           ? Array.from({ length: PAGE_SIZE }).map((_, i) => <SkeletonCard key={i} />)
           : displayed.map(item => (
-              <DramaCard key={item.id} item={item} onNavigate={onNavigate} isCompact={isCompact} />
+              <DramaCard key={item.id} item={item} isCompact={isCompact} />
             ))
         }
       </div>

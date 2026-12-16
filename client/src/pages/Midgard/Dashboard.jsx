@@ -9,7 +9,9 @@ import { C, FONT, TYPE_COLOR, STATUS_COLOR, RANK_COLOR } from './theme'
 import { Filigree, RuneStone, SerpentEmblem, KnotRule } from './ornaments'
 import { clickable } from './a11y'
 import EntryModal from './EntryModal'
-import { episodeProgress } from './entryShared'
+import { episodeProgress, sizedCover, tmdbImg } from './entryShared'
+import InfoLink from './InfoLink'
+import { usePageTitle } from '../../hooks/usePageTitle'
 import { useDialog } from './useDialog'
 
 const TMDB_BASE  = '/api/tmdb'
@@ -251,7 +253,7 @@ function HorizontalScroll({
 }
 
 // ── Drama card (shared by Trending / Recently Released / Explore) ─────────────
-function DramaCard({ item, onNavigate, isCompact }) {
+function DramaCard({ item, isCompact }) {
   const [hovered, setHovered] = useState(false)
   const type    = getDramaType(item)
   const tColor  = typeColor(type)
@@ -265,8 +267,8 @@ function DramaCard({ item, onNavigate, isCompact }) {
   const h = isCompact ? CARD_H.compact : CARD_H.full
 
   return (
-    <div
-      {...clickable(() => onNavigate('Info', item.id))}
+    <InfoLink
+      id={item.id}
       aria-label={title}
       onMouseEnter={() => setHovered(true)}
       onMouseLeave={() => setHovered(false)}
@@ -286,7 +288,7 @@ function DramaCard({ item, onNavigate, isCompact }) {
         transition: 'border-color .3s ease, box-shadow .3s ease',
       }}>
         {item.poster_path
-          ? <img src={`${IMG_BASE}/w300${item.poster_path}`} alt="" loading="lazy" style={{ width: '100%', height: '100%', objectFit: 'cover', transform: hovered ? 'scale(1.06)' : 'none', transition: 'transform .6s cubic-bezier(.16,1,.3,1)' }} />
+          ? <img src={tmdbImg(item.poster_path, isCompact ? 'w185' : 'w342')} alt="" loading="lazy" decoding="async" style={{ width: '100%', height: '100%', objectFit: 'cover', transform: hovered ? 'scale(1.06)' : 'none', transition: 'transform .6s cubic-bezier(.16,1,.3,1)' }} />
           : placeholder(isCompact ? 26 : 34)
         }
         {/* soft shade so badges read on bright art */}
@@ -322,7 +324,7 @@ function DramaCard({ item, onNavigate, isCompact }) {
           )}
         </div>
       </div>
-    </div>
+    </InfoLink>
   )
 }
 
@@ -345,7 +347,7 @@ function SkeletonCard({ isCompact }) {
 }
 
 // ── 1. STATS ROW ──────────────────────────────────────────────────────────────
-function StatCard({ label, value, color, rune, isCompact, wide = false }) {
+function StatCard({ label, value, color, rune, isCompact, wide = false, loading = false }) {
   const [hovered, setHovered] = useState(false)
   const isNumeric = typeof value === 'number' ||
     (typeof value === 'string' && !isNaN(parseFloat(value)) && value !== '—')
@@ -382,8 +384,13 @@ function StatCard({ label, value, color, rune, isCompact, wide = false }) {
         <RuneStone rune={rune} color={color} size={isCompact ? 22 : 28} />
       </div>
       <div style={{ marginBottom: isCompact ? 4 : 8, display: 'flex', justifyContent: 'center', alignItems: 'baseline' }}>
-        {isNumeric ? (
+        {loading ? (
+          // Holds the counter's height; the Counter mounts once the list is in,
+          // so it rolls from the value last shown this visit, not via 0.
+          <span aria-hidden="true" style={{ display: 'block', width: isCompact ? 28 : 40, height: (isCompact ? 24 : 36) + 4, borderRadius: 6, ...shimmerBg }} />
+        ) : isNumeric ? (
           <Counter
+            memoryKey={`mid-stat-${label.toLowerCase().replace(/\s+/g, '-')}`}
             value={numericValue} places={places} fontSize={isCompact ? 24 : 36} padding={4} gap={1}
             horizontalPadding={0} borderRadius={0} gradientHeight={0}
             textColor={hovered ? color : C.text} fontWeight={700}
@@ -403,7 +410,7 @@ function StatCard({ label, value, color, rune, isCompact, wide = false }) {
   )
 }
 
-function StatsRow({ dramas, isCompact }) {
+function StatsRow({ dramas, loading, isCompact }) {
   const rated = dramas.filter(d => d.rating)
   const avgRating = rated.length
     ? (rated.reduce((s, d) => s + d.rating, 0) / rated.length).toFixed(1)
@@ -411,13 +418,13 @@ function StatsRow({ dramas, isCompact }) {
 
   return (
     <div className="mid-section" style={{ display: 'grid', gridTemplateColumns: isCompact ? 'repeat(3, minmax(0, 1fr))' : 'repeat(7, minmax(0, 1fr))', gap: isCompact ? 8 : 12, marginBottom: isCompact ? 40 : 60 }}>
-      <StatCard label="Total"         value={dramas.length}                                          color={C.primary}                     rune="ᛗ" isCompact={isCompact} />
-      <StatCard label="Watching"      value={dramas.filter(d => d.status === 'Watching').length}      color={STATUS_COLOR.Watching}         rune="ᚹ" isCompact={isCompact} />
-      <StatCard label="Completed"     value={dramas.filter(d => d.status === 'Completed').length}     color={STATUS_COLOR.Completed}        rune="ᛃ" isCompact={isCompact} />
-      <StatCard label="Plan to Watch" value={dramas.filter(d => d.status === 'Plan to Watch').length} color={STATUS_COLOR['Plan to Watch']} rune="ᚱ" isCompact={isCompact} />
-      <StatCard label="On Hold"       value={dramas.filter(d => d.status === 'On Hold').length}       color={STATUS_COLOR['On Hold']}       rune="ᛁ" isCompact={isCompact} />
-      <StatCard label="Dropped"       value={dramas.filter(d => d.status === 'Dropped').length}       color={STATUS_COLOR.Dropped}          rune="ᚺ" isCompact={isCompact} />
-      <StatCard label="Avg Rating"    value={avgRating}                                               color={C.gold}                        rune="★" isCompact={isCompact} wide={isCompact} />
+      <StatCard label="Total"         value={dramas.length}                                          color={C.primary}                     rune="ᛗ" loading={loading} isCompact={isCompact} />
+      <StatCard label="Watching"      value={dramas.filter(d => d.status === 'Watching').length}      color={STATUS_COLOR.Watching}         rune="ᚹ" loading={loading} isCompact={isCompact} />
+      <StatCard label="Completed"     value={dramas.filter(d => d.status === 'Completed').length}     color={STATUS_COLOR.Completed}        rune="ᛃ" loading={loading} isCompact={isCompact} />
+      <StatCard label="Plan to Watch" value={dramas.filter(d => d.status === 'Plan to Watch').length} color={STATUS_COLOR['Plan to Watch']} rune="ᚱ" loading={loading} isCompact={isCompact} />
+      <StatCard label="On Hold"       value={dramas.filter(d => d.status === 'On Hold').length}       color={STATUS_COLOR['On Hold']}       rune="ᛁ" loading={loading} isCompact={isCompact} />
+      <StatCard label="Dropped"       value={dramas.filter(d => d.status === 'Dropped').length}       color={STATUS_COLOR.Dropped}          rune="ᚺ" loading={loading} isCompact={isCompact} />
+      <StatCard label="Avg Rating"    value={avgRating}                                               color={C.gold}                        rune="★" loading={loading} isCompact={isCompact} wide={isCompact} />
     </div>
   )
 }
@@ -509,7 +516,7 @@ const loadTrending = () => {
   })
 }
 
-function TrendingSection({ onNavigate, isCompact }) {
+function TrendingSection({ isCompact }) {
   const { items, loading, error, retry } = useRail(loadTrending)
 
   if (loading) return <RailSkeleton title="Trending This Week" rune="ᛚ" isCompact={isCompact} />
@@ -521,14 +528,14 @@ function TrendingSection({ onNavigate, isCompact }) {
     <section className="mid-section" style={sectionGap(isCompact)}>
       <SectionHeader title="Trending This Week" rune="ᛚ" count={items.length} isCompact={isCompact} />
       <HorizontalScroll isCompact={isCompact} gap={isCompact ? '10px' : '16px'}>
-        {items.map(item => <DramaCard key={item.id} item={item} onNavigate={onNavigate} isCompact={isCompact} />)}
+        {items.map(item => <DramaCard key={item.id} item={item} isCompact={isCompact} />)}
       </HorizontalScroll>
     </section>
   )
 }
 
 // ── 3. CURRENTLY WATCHING ─────────────────────────────────────────────────────
-function WatchingCard({ drama, onNavigate, onEdit, isCompact }) {
+function WatchingCard({ drama, onEdit, isCompact }) {
   const [hovered, setHovered] = useState(false)
   const type     = drama.type || 'Drama'
   const tColor   = typeColor(type)
@@ -537,14 +544,15 @@ function WatchingCard({ drama, onNavigate, onEdit, isCompact }) {
   const progress = ep.pct
   const canNav = !!drama.tmdbId
   // No TMDB link: open the editor instead of a dead card
-  const activate = canNav ? () => onNavigate('Info', drama.tmdbId) : () => onEdit?.(drama)
+  const activate = onEdit ? () => onEdit(drama) : undefined
 
   const w = isCompact ? CARD_W.compact : 156
   const h = isCompact ? CARD_H.compact : 224
 
   return (
-    <div
-      {...clickable(activate, canNav || !!onEdit)}
+    <InfoLink
+      id={canNav ? drama.tmdbId : null}
+      onActivate={activate}
       aria-label={canNav ? drama.title : `Edit ${drama.title}`}
       onMouseEnter={() => setHovered(true)}
       onMouseLeave={() => setHovered(false)}
@@ -563,7 +571,7 @@ function WatchingCard({ drama, onNavigate, onEdit, isCompact }) {
         transition: 'border-color .3s ease, box-shadow .3s ease',
       }}>
         {drama.coverImage
-          ? <img src={drama.coverImage} alt="" loading="lazy" style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
+          ? <img src={sizedCover(drama.coverImage, isCompact ? 'w185' : 'w342')} alt="" loading="lazy" decoding="async" style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
           : placeholder(isCompact ? 26 : 34)
         }
         <div style={{ position: 'absolute', inset: 0, background: 'linear-gradient(180deg, rgba(6,12,16,0.45), transparent 30%, transparent 55%, rgba(6,12,16,0.85))' }} />
@@ -598,14 +606,14 @@ function WatchingCard({ drama, onNavigate, onEdit, isCompact }) {
         overflow: 'hidden', display: '-webkit-box',
         WebkitLineClamp: 2, WebkitBoxOrient: 'vertical',
       }}>{drama.title}</div>
-    </div>
+    </InfoLink>
   )
 }
 
 // Most recently touched first (updatedAt, falling back to createdAt)
 const touchedAt = d => new Date(d.updatedAt || d.createdAt || 0).getTime() || 0
 
-function CurrentlyWatchingSection({ dramas, onNavigate, onEdit, isCompact }) {
+function CurrentlyWatchingSection({ dramas, onEdit, isCompact }) {
   const watching = dramas
     .filter(d => d.status === 'Watching')
     .sort((a, b) => touchedAt(b) - touchedAt(a))
@@ -614,7 +622,7 @@ function CurrentlyWatchingSection({ dramas, onNavigate, onEdit, isCompact }) {
     <section className="mid-section" style={sectionGap(isCompact)}>
       <SectionHeader title="Currently Watching" rune="ᚹ" count={watching.length} isCompact={isCompact} />
       <HorizontalScroll isCompact={isCompact} gap={isCompact ? '10px' : '16px'}>
-        {watching.map(d => <WatchingCard key={d._id} drama={d} onNavigate={onNavigate} onEdit={onEdit} isCompact={isCompact} />)}
+        {watching.map(d => <WatchingCard key={d._id} drama={d} onEdit={onEdit} isCompact={isCompact} />)}
       </HorizontalScroll>
     </section>
   )
@@ -676,7 +684,7 @@ function Top10SearchModal({ position, region, existingIds, onClose, onSaved, isC
       const { data } = await axios.put(`${TOP10_API}/${region}/${position}`, {
         tmdbId:     item.id,
         title:      item.name || item.original_name || '',
-        coverImage: item.poster_path ? `${IMG_BASE}/w500${item.poster_path}` : '',
+        coverImage: tmdbImg(item.poster_path, 'w342'),
         year:       item.first_air_date ? parseInt(item.first_air_date.split('-')[0]) : null,
         type:       getDramaType(item),
       })
@@ -848,7 +856,7 @@ function MoreIcon({ color }) {
   )
 }
 
-function Top10Card({ entry, index, onEdit, onClear, onNavigate, isCompact }) {
+function Top10Card({ entry, index, onEdit, onClear, isCompact }) {
   const [hovered,      setHovered]      = useState(false)
   const [showActions,  setShowActionsRaw] = useState(false)
   // Clear asks twice: the first tap arms it, the second clears.
@@ -865,6 +873,7 @@ function Top10Card({ entry, index, onEdit, onClear, onNavigate, isCompact }) {
   const wrapperRef     = useRef(null)
   const longPressTimer = useRef(null)
   const longPressFired = useRef(false)
+  const lastTouch      = useRef(0)
 
   const posterW      = isCompact ? CARD_W.compact : CARD_W.full
   const posterH      = isCompact ? CARD_H.compact : CARD_H.full
@@ -873,6 +882,7 @@ function Top10Card({ entry, index, onEdit, onClear, onNavigate, isCompact }) {
 
   // Long press (mobile) — reveals the action buttons without triggering navigation.
   const startLongPress = () => {
+    lastTouch.current = Date.now()
     if (isEmpty) return
     longPressFired.current = false
     longPressTimer.current = setTimeout(() => {
@@ -886,10 +896,9 @@ function Top10Card({ entry, index, onEdit, onClear, onNavigate, isCompact }) {
       longPressTimer.current = null
     }
   }
-  const handlePosterClick = () => {
-    if (longPressFired.current) { longPressFired.current = false; return }
-    if (isEmpty) onEdit()
-    else onNavigate('Info', entry.tmdbId)
+  // The poster is a real link; a click that ends a long press doesn't follow it
+  const handlePosterClick = e => {
+    if (longPressFired.current) { longPressFired.current = false; e.preventDefault() }
   }
 
   // Clear a pending long-press timer on unmount
@@ -933,7 +942,9 @@ function Top10Card({ entry, index, onEdit, onClear, onNavigate, isCompact }) {
       onTouchStart={startLongPress}
       onTouchEnd={cancelLongPress}
       onTouchMove={cancelLongPress}
-      onContextMenu={e => { if (!isEmpty) e.preventDefault() }}
+      // Touch long-press opens the actions, not the system menu; a mouse
+      // right-click keeps the browser menu ("Open in new tab")
+      onContextMenu={e => { if (!isEmpty && Date.now() - lastTouch.current < 1500) e.preventDefault() }}
     >
       {/* the rank numeral, carved in outline behind the poster */}
       <div aria-hidden="true" style={{
@@ -950,8 +961,11 @@ function Top10Card({ entry, index, onEdit, onClear, onNavigate, isCompact }) {
         }}>{index + 1}</div>
       </div>
 
-      <div
-        {...clickable(handlePosterClick)}
+      <InfoLink
+        id={isEmpty ? null : entry.tmdbId}
+        onActivate={isEmpty ? onEdit : undefined}
+        onClick={handlePosterClick}
+        draggable={false}
         aria-label={isEmpty ? `Add drama to Top 10 slot ${index + 1}` : `${index + 1}. ${entry.title}`}
         style={{
           width: posterW, height: posterH, flexShrink: 0,
@@ -978,7 +992,7 @@ function Top10Card({ entry, index, onEdit, onClear, onNavigate, isCompact }) {
         ) : (
           <>
             {entry.coverImage
-              ? <img src={entry.coverImage} alt="" loading="lazy" draggable={false} style={{ width: '100%', height: '100%', objectFit: 'cover', WebkitTouchCallout: 'none', userSelect: 'none' }} />
+              ? <img src={sizedCover(entry.coverImage, isCompact ? 'w185' : 'w342')} alt="" loading="lazy" decoding="async" draggable={false} style={{ width: '100%', height: '100%', objectFit: 'cover', WebkitTouchCallout: 'none', userSelect: 'none' }} />
               : placeholder(28)
             }
             <div style={{ position: 'absolute', inset: 0, background: 'linear-gradient(180deg, rgba(6,12,16,0.45), transparent 28%)' }} />
@@ -995,7 +1009,7 @@ function Top10Card({ entry, index, onEdit, onClear, onNavigate, isCompact }) {
             )}
           </>
         )}
-      </div>
+      </InfoLink>
 
       {/* Visible "more" button on every filled slot (touch users no longer
           need to discover the long-press). 44px hit area, small glass disc. */}
@@ -1105,7 +1119,7 @@ function RegionTabs({ region, onChange, isCompact }) {
   )
 }
 
-function Top10Section({ onNavigate, isCompact }) {
+function Top10Section({ isCompact }) {
   const [region,    setRegion]    = useState('Korean')
   const [entries,   setEntries]   = useState(EMPTY_ENTRIES)
   const [loading,   setLoading]   = useState(true)
@@ -1192,7 +1206,6 @@ function Top10Section({ onNavigate, isCompact }) {
               key={entry.position} entry={entry} index={i} isCompact={isCompact}
               onEdit={() => openEdit(entry.position)}
               onClear={() => clearSlot(entry.position)}
-              onNavigate={onNavigate}
             />
           ))}
         </HorizontalScroll>
@@ -1207,8 +1220,11 @@ function Top10Section({ onNavigate, isCompact }) {
           existingIds={existingIdsForSlot(modalSlot)}
           isCompact={isCompact}
           onClose={closeModal}
+          // The PUT returns the region's whole list: use it as-is instead of
+          // refetching the rail (only reload if the response lacks it).
           onSaved={updatedEntries => {
-            setEntries(normaliseEntries(updatedEntries))
+            if (Array.isArray(updatedEntries)) setEntries(normaliseEntries(updatedEntries))
+            else load(region)
             setModalSlot(null)
           }}
         />
@@ -1234,7 +1250,7 @@ const loadRecentlyReleased = () => {
   })
 }
 
-function RecentlyReleasedSection({ onNavigate, isCompact }) {
+function RecentlyReleasedSection({ isCompact }) {
   const { items, loading, error, retry } = useRail(loadRecentlyReleased)
 
   if (loading) return <RailSkeleton title="Recently Released" rune="ᛞ" isCompact={isCompact} />
@@ -1246,7 +1262,7 @@ function RecentlyReleasedSection({ onNavigate, isCompact }) {
     <section className="mid-section" style={sectionGap(isCompact)}>
       <SectionHeader title="Recently Released" rune="ᛞ" count={items.length} isCompact={isCompact} />
       <HorizontalScroll isCompact={isCompact} gap={isCompact ? '10px' : '16px'}>
-        {items.map(item => <DramaCard key={item.id} item={item} onNavigate={onNavigate} isCompact={isCompact} />)}
+        {items.map(item => <DramaCard key={item.id} item={item} isCompact={isCompact} />)}
       </HorizontalScroll>
     </section>
   )
@@ -1267,7 +1283,7 @@ function pickN(arr, excludeIds, n) {
   return out.slice(0, n)
 }
 
-function ExploreSection({ onNavigate, isCompact }) {
+function ExploreSection({ isCompact }) {
   const [pool,     setPool]     = useState([])
   const [shown,    setShown]    = useState([])
   const [loading,  setLoading]  = useState(true)
@@ -1360,7 +1376,7 @@ function ExploreSection({ onNavigate, isCompact }) {
         <HorizontalScroll isCompact={isCompact} gap={isCompact ? '10px' : '16px'}>
           {loading
             ? Array.from({ length: EXPLORE_COUNT }).map((_, i) => <SkeletonCard key={i} isCompact={isCompact} />)
-            : shown.map(item => <DramaCard key={item.id} item={item} onNavigate={onNavigate} isCompact={isCompact} />)
+            : shown.map(item => <DramaCard key={item.id} item={item} isCompact={isCompact} />)
           }
         </HorizontalScroll>
       </div>
@@ -1370,18 +1386,19 @@ function ExploreSection({ onNavigate, isCompact }) {
 }
 
 // ── 7. RECENTLY ADDED (my list) ───────────────────────────────────────────────
-function RecentlyAddedCard({ drama, onNavigate, onEdit, isCompact }) {
+function RecentlyAddedCard({ drama, onEdit, isCompact }) {
   const [hovered, setHovered] = useState(false)
   const type   = drama.type || 'Drama'
   const tColor = typeColor(type)
   const sc     = STATUS_COLOR[drama.status] || C.textMuted
   const canNav = !!drama.tmdbId
   // No TMDB link: open the editor instead of a dead row
-  const activate = canNav ? () => onNavigate('Info', drama.tmdbId) : () => onEdit?.(drama)
+  const activate = onEdit ? () => onEdit(drama) : undefined
 
   return (
-    <div
-      {...clickable(activate, canNav || !!onEdit)}
+    <InfoLink
+      id={canNav ? drama.tmdbId : null}
+      onActivate={activate}
       aria-label={canNav ? undefined : `Edit ${drama.title}`}
       onMouseEnter={() => setHovered(true)}
       onMouseLeave={() => setHovered(false)}
@@ -1404,7 +1421,7 @@ function RecentlyAddedCard({ drama, onNavigate, onEdit, isCompact }) {
         overflow: 'hidden', transition: 'border-color .25s',
       }}>
         {drama.coverImage
-          ? <img src={drama.coverImage} alt="" loading="lazy" style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
+          ? <img src={sizedCover(drama.coverImage, 'w185')} alt="" loading="lazy" decoding="async" style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
           : placeholder(16)
         }
       </div>
@@ -1443,12 +1460,12 @@ function RecentlyAddedCard({ drama, onNavigate, onEdit, isCompact }) {
         whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis',
         flexShrink: 0, fontFamily: FONT.display,
       }}>{drama.status}</div>
-    </div>
+    </InfoLink>
   )
 }
 
 // Receives the list fetched once by Dashboard (no separate GET here).
-function RecentlyAddedSection({ dramas, onNavigate, onEdit, isCompact }) {
+function RecentlyAddedSection({ dramas, onEdit, isCompact }) {
   const recent = [...dramas]
     .sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt))
     .slice(0, 10)
@@ -1457,14 +1474,15 @@ function RecentlyAddedSection({ dramas, onNavigate, onEdit, isCompact }) {
     <section className="mid-section" style={sectionGap(isCompact)}>
       <SectionHeader title="Recently Added to My List" rune="ᛊ" count={recent.length} isCompact={isCompact} />
       <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
-        {recent.map(d => <RecentlyAddedCard key={d._id} drama={d} onNavigate={onNavigate} onEdit={onEdit} isCompact={isCompact} />)}
+        {recent.map(d => <RecentlyAddedCard key={d._id} drama={d} onEdit={onEdit} isCompact={isCompact} />)}
       </div>
     </section>
   )
 }
 
 // ── Root Dashboard ────────────────────────────────────────────────────────────
-export default function Dashboard({ onNavigate, isCompact = false }) {
+export default function Dashboard({ isCompact = false }) {
+  usePageTitle('Midgard')
   const { user, loading: authLoading } = useAuth()
   const [dramas,  setDramas]  = useState([])
   const [loading, setLoading] = useState(true)
@@ -1510,15 +1528,15 @@ export default function Dashboard({ onNavigate, isCompact = false }) {
           <InlineError text="Couldn’t load your list, so your stats and Currently Watching are hidden." onRetry={retryList} isCompact={isCompact} />
         </div>
       ) : (
-        <StatsRow dramas={dramas} isCompact={isCompact} />
+        <StatsRow dramas={dramas} loading={loading || authLoading} isCompact={isCompact} />
       )}
-      <TrendingSection onNavigate={onNavigate} isCompact={isCompact} />
-      {!loading && !listError && <CurrentlyWatchingSection dramas={dramas} onNavigate={onNavigate} onEdit={setEditing} isCompact={isCompact} />}
-      <Top10Section onNavigate={onNavigate} isCompact={isCompact} />
-      <RecentlyReleasedSection onNavigate={onNavigate} isCompact={isCompact} />
-      <ExploreSection onNavigate={onNavigate} isCompact={isCompact} />
+      <TrendingSection isCompact={isCompact} />
+      {!loading && !listError && <CurrentlyWatchingSection dramas={dramas} onEdit={setEditing} isCompact={isCompact} />}
+      <Top10Section isCompact={isCompact} />
+      <RecentlyReleasedSection isCompact={isCompact} />
+      <ExploreSection isCompact={isCompact} />
       {/* Recently Added — uses dramas already fetched above, no extra API call */}
-      {!loading && !listError && <RecentlyAddedSection dramas={dramas} onNavigate={onNavigate} onEdit={setEditing} isCompact={isCompact} />}
+      {!loading && !listError && <RecentlyAddedSection dramas={dramas} onEdit={setEditing} isCompact={isCompact} />}
       {editing && (
         <EntryModal
           key={editing._id}

@@ -1,7 +1,8 @@
 // client/src/pages/Alfheim/MyList.jsx
 import { useState, useEffect, useMemo, useRef, useCallback, useId } from 'react'
-import { useSearchParams } from 'react-router-dom'
+import { Link, useSearchParams } from 'react-router-dom'
 import { useIsCompact } from '../../hooks/useMediaQuery'
+import { usePageTitle } from '../../hooks/usePageTitle'
 import axios from 'axios'
 import { C, FONT, FORMAT_COLOR, STATUS_COLOR } from './theme'
 import { ElvenStar, Filigree, RuneStone, KnotRule } from './ornaments'
@@ -9,6 +10,8 @@ import { clickable } from './a11y'
 import EntryModal from './EntryModal'
 import { episodeProgress } from './entryShared'
 import { useDialog } from './useDialog'
+import { infoTo, linkReset } from './infoLink'
+import { storedCoverProps } from '../../utils/anilistAnimeSearch'
 
 const API = '/api/media/anime'
 
@@ -47,6 +50,22 @@ const COLUMNS = [
 ]
 
 const TOTAL_COLUMNS = COLUMNS.length
+
+// Title matching for the filter: case, accents and punctuation don't count
+// ("pokemon" finds "Pokémon", "rezero" finds "Re:Zero"). Entries store a
+// single `title`, so that is what is matched.
+function foldTitle(str) {
+  return (str || '')
+    .normalize('NFKD').replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
+    .replace(/[^\p{L}\p{N}]+/gu, ' ')
+    .trim()
+}
+
+const shimmerBg = {
+  background: `linear-gradient(110deg, ${C.surface} 30%, ${C.surfaceHover} 50%, ${C.surface} 70%)`,
+  backgroundSize: '200% 100%', animation: 'shimmer 1.6s infinite',
+}
 
 function formatDate(iso) {
   if (!iso) return '—'
@@ -336,17 +355,21 @@ function HeaderCell({ col, sortKey, sortDir, onSort }) {
 function AnimeRow({ anime, index, onNavigate, onEdit }) {
   const sc = STATUS_COLOR[anime.status] || C.textMuted
   const canNavigate = !!anime.anilistId
-  // No AniList link: the row opens the editor instead of being dead
-  const activate = canNavigate ? () => onNavigate('Info', anime.anilistId) : onEdit
 
   const td = { padding: '12px 16px', borderBottom: '1px solid rgba(255,255,255,0.05)', verticalAlign: 'middle' }
+
+  // With an AniList link, the poster + title is a real link (new tab,
+  // middle-click) and a click anywhere else on the row opens the title too.
+  // Without one, the row opens the editor instead of being dead.
+  const rowProps = canNavigate
+    ? { onClick: e => { if (!e.target.closest('a, button')) onNavigate('Info', anime.anilistId) } }
+    : { ...clickable(onEdit), role: 'button', 'aria-label': `Edit ${anime.title}` }
+  const TitleWrap = canNavigate ? Link : 'div'
 
   return (
     <tr
       className="alf-ml-row"
-      {...clickable(activate)}
-      role={canNavigate ? 'link' : 'button'}
-      aria-label={canNavigate ? anime.title : `Edit ${anime.title}`}
+      {...rowProps}
       style={{ '--sc': sc, cursor: 'pointer' }}
     >
       {/* # with the status gem on the left edge */}
@@ -357,14 +380,17 @@ function AnimeRow({ anime, index, onNavigate, onEdit }) {
 
       {/* Poster + title + status */}
       <td style={td}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: 16, minWidth: 0 }}>
+        <TitleWrap
+          {...(canNavigate ? { to: infoTo(anime.anilistId), className: 'alf-ml-link', 'aria-label': anime.title } : {})}
+          style={{ ...linkReset, display: 'flex', alignItems: 'center', gap: 16, minWidth: 0 }}
+        >
           <div className="alf-ml-thumb" style={{
             width: 46, height: 66, flexShrink: 0, borderRadius: 8, overflow: 'hidden',
             background: C.surface, border: '1px solid rgba(255,255,255,0.08)',
             boxShadow: '0 6px 16px rgba(0,0,0,0.45)',
           }}>
             {anime.coverImage
-              ? <img src={anime.coverImage} alt="" loading="lazy" style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }} />
+              ? <img {...storedCoverProps(anime.coverImage, 'thumb')} alt="" loading="lazy" style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }} />
               : placeholder(16)
             }
           </div>
@@ -382,7 +408,7 @@ function AnimeRow({ anime, index, onNavigate, onEdit }) {
             )}
             <StatusChip status={anime.status} />
           </div>
-        </div>
+        </TitleWrap>
       </td>
 
       <td style={{ ...td, textAlign: 'center' }}>
@@ -515,22 +541,21 @@ function FilterField({ value, onChange, isCompact }) {
 }
 
 // ── Mobile card ───────────────────────────────────────────────────────────────
-function MobileAnimeCard({ anime, onNavigate, onEdit }) {
+function MobileAnimeCard({ anime, onEdit }) {
   const sc = STATUS_COLOR[anime.status] || C.textMuted
   const fc = FORMAT_COLOR[anime.format] || C.primary
   const canNavigate = !!anime.anilistId
   const rewatches = anime.rewatchCount || 0
   const rc = anime.rating ? scoreColor(anime.rating) : C.textDim
   const progress = progressText(anime.episodes)
-  // No AniList link: the card opens the editor instead of being dead
-  const activate = canNavigate ? () => onNavigate('Info', anime.anilistId) : onEdit
 
+  // With an AniList link, a real link covers the card and the Edit button
+  // sits above it (a sibling, never inside the link). Without one, the card
+  // opens the editor instead of being dead.
   return (
     <div
       className="alf-ml-card"
-      {...clickable(activate)}
-      role={canNavigate ? 'link' : 'button'}
-      aria-label={canNavigate ? anime.title : `Edit ${anime.title}`}
+      {...(canNavigate ? {} : { ...clickable(onEdit), role: 'button', 'aria-label': `Edit ${anime.title}` })}
       style={{
         position: 'relative', overflow: 'hidden',
         display: 'flex', gap: 12, padding: '10px 12px 10px 10px',
@@ -544,13 +569,22 @@ function MobileAnimeCard({ anime, onNavigate, onEdit }) {
     >
       <span aria-hidden="true" style={{ position: 'absolute', left: 0, top: '18%', bottom: '18%', width: 2, borderRadius: 2, background: sc, boxShadow: `0 0 10px ${sc}` }} />
 
+      {canNavigate && (
+        <Link
+          to={infoTo(anime.anilistId)}
+          className="alf-ml-cardlink"
+          aria-label={anime.title}
+          style={{ ...linkReset, position: 'absolute', inset: 0, zIndex: 1, borderRadius: 14 }}
+        />
+      )}
+
       <div style={{
         width: 72, height: 104, flexShrink: 0, position: 'relative',
         borderRadius: 10, overflow: 'hidden', background: C.surface,
         border: '1px solid rgba(255,255,255,0.08)',
       }}>
         {anime.coverImage
-          ? <img src={anime.coverImage} alt="" loading="lazy" style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }} />
+          ? <img {...storedCoverProps(anime.coverImage)} alt="" loading="lazy" style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }} />
           : placeholder(22)
         }
         {anime.format && (
@@ -607,7 +641,7 @@ function MobileAnimeCard({ anime, onNavigate, onEdit }) {
         </div>
       </div>
 
-      <div style={{ alignSelf: 'center', marginRight: -4 }}>
+      <div style={{ alignSelf: 'center', marginRight: -4, position: 'relative', zIndex: 2 }}>
         <EditButton title={anime.title} onEdit={onEdit} size={44} iconSize={17} />
       </div>
     </div>
@@ -727,6 +761,7 @@ function EmptyState({ status, searchQuery }) {
 
 // ── Main MyList ───────────────────────────────────────────────────────────────
 export default function MyList({ onNavigate }) {
+  usePageTitle('My List · Alfheim')
   const [anime,       setAnime]       = useState([])
   const [loading,     setLoading]     = useState(true)
   const [loadError,   setLoadError]   = useState(false)
@@ -820,13 +855,22 @@ export default function MyList({ onNavigate }) {
   // (useDialog in the sheet does that)
   const closeSort = useCallback(() => setSortOpen(false), [])
 
+  // Titles folded once per list load, not on every keystroke
+  const foldedTitles = useMemo(() => new Map(anime.map((a) => [a._id, foldTitle(a.title)])), [anime])
+
   const filtered = useMemo(() => {
     let list = anime
 
     if (activeTab !== 'All') list = list.filter((a) => a.status === activeTab)
 
-    const q = searchQuery.trim().toLowerCase()
-    if (q) list = list.filter((a) => a.title?.toLowerCase().includes(q))
+    const q = foldTitle(searchQuery)
+    if (q) {
+      const qCompact = q.replace(/ /g, '')
+      list = list.filter((a) => {
+        const t = foldedTitles.get(a._id) ?? foldTitle(a.title)
+        return t.includes(q) || t.replace(/ /g, '').includes(qCompact)
+      })
+    }
 
     return [...list].sort((a, b) => {
       let aVal, bVal
@@ -850,7 +894,7 @@ export default function MyList({ onNavigate }) {
       if (aVal > bVal) return sortDir === 'asc' ? 1 : -1
       return 0
     })
-  }, [anime, activeTab, searchQuery, sortKey, sortDir])
+  }, [anime, foldedTitles, activeTab, searchQuery, sortKey, sortDir])
 
   const sorted = sortKey !== 'createdAt'
 
@@ -875,10 +919,13 @@ export default function MyList({ onNavigate }) {
         .alf-ml-th:hover { color: ${C.text} !important; }
         .alf-ml-th-hint { opacity: .35; transition: opacity .2s; }
         .alf-ml-th:hover .alf-ml-th-hint, .alf-ml-th:focus-visible .alf-ml-th-hint { opacity: 1; }
-        .alf-ml-row:hover td, .alf-ml-row:focus-visible td { background: rgba(21,32,57,0.55); }
-        .alf-ml-row:hover .alf-ml-title, .alf-ml-row:focus-visible .alf-ml-title { color: ${C.text} !important; }
+        .alf-ml-row:hover td, .alf-ml-row:focus-visible td, .alf-ml-row:focus-within td { background: rgba(21,32,57,0.55); }
+        .alf-ml-row:hover .alf-ml-title, .alf-ml-row:focus-visible .alf-ml-title, .alf-ml-row:focus-within .alf-ml-title { color: ${C.text} !important; }
         .alf-ml-gem { opacity: .3; transition: opacity .25s; }
-        .alf-ml-row:hover .alf-ml-gem, .alf-ml-row:focus-visible .alf-ml-gem { opacity: 1; }
+        .alf-ml-row:hover .alf-ml-gem, .alf-ml-row:focus-visible .alf-ml-gem, .alf-ml-row:focus-within .alf-ml-gem { opacity: 1; }
+        .alf-root .alf-ml-link { border-radius: 10px; }
+        .alf-root .alf-ml-cardlink:focus-visible { outline-offset: -2px; }
+        .alf-ml-sortchip:hover { color: ${C.text} !important; border-color: ${C.gold}88 !important; }
         .alf-ml-thumb img { transition: transform .5s cubic-bezier(.16,1,.3,1); }
         .alf-ml-row:hover .alf-ml-thumb img { transform: scale(1.08); }
         .alf-root .alf-ml-row:focus-visible { outline-offset: -2px; }
@@ -936,10 +983,46 @@ export default function MyList({ onNavigate }) {
         </div>
       )}
 
-      {/* Count */}
-      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'flex-end', gap: 10, padding: isCompact ? '14px 0 0' : '18px 0 0' }}>
-        <span aria-live="polite" style={{ fontSize: 12, color: C.textDim, fontFamily: FONT.display, letterSpacing: '0.16em', textTransform: 'uppercase' }}>
-          <span style={{ color: C.gold, fontWeight: 700 }}>{filtered.length}</span> entr{filtered.length !== 1 ? 'ies' : 'y'}
+      {/* Count (and, on desktop, the way back to "date added" order: the
+          table's columns sort everything else) */}
+      <div style={{ display: 'flex', alignItems: 'center', justifyContent: isCompact ? 'flex-end' : 'space-between', gap: 10, flexWrap: 'wrap', padding: isCompact ? '14px 0 0' : '18px 0 0' }}>
+        {!isCompact && (
+          <button
+            type="button"
+            className="alf-ml-sortchip"
+            onClick={() => handleSort('createdAt')}
+            aria-pressed={sortKey === 'createdAt'}
+            aria-label={sortKey === 'createdAt'
+              ? `Sorted by date added, ${sortDir === 'asc' ? 'oldest' : 'newest'} first`
+              : 'Sort by date added'}
+            style={{
+              display: 'inline-flex', alignItems: 'center', gap: 8,
+              fontFamily: FONT.display, fontSize: 10.5, fontWeight: 700, letterSpacing: '0.2em', textTransform: 'uppercase',
+              color: sortKey === 'createdAt' ? C.gold : C.textMuted,
+              background: sortKey === 'createdAt' ? C.goldSoft : 'rgba(10,17,32,0.6)',
+              border: `1px solid ${sortKey === 'createdAt' ? C.gold + '66' : C.borderGold}`,
+              borderRadius: 999, padding: '0 14px', minHeight: 36, cursor: 'pointer',
+              transition: 'color .2s, border-color .2s',
+            }}
+          >
+            <CalendarIcon size={13} />
+            Date added
+            {sortKey === 'createdAt' ? <ArrowIcon dir={sortDir} size={12} /> : <span style={{ opacity: 0.4, display: 'inline-flex' }}><SortBothIcon size={12} /></span>}
+          </button>
+        )}
+        <span aria-live="polite" style={{ fontSize: 12, color: C.textDim, fontFamily: FONT.display, letterSpacing: '0.16em', textTransform: 'uppercase', display: 'inline-flex', alignItems: 'center', gap: 6 }}>
+          {loading ? (
+            // Not "0 entries" while the list is still on its way
+            <>
+              <span aria-hidden="true" style={{ display: 'inline-block', width: 22, height: 12, borderRadius: 4, ...shimmerBg }} />
+              <span style={{ position: 'absolute', width: 1, height: 1, overflow: 'hidden', clip: 'rect(0 0 0 0)' }}>Loading</span>
+              <span aria-hidden="true">entries</span>
+            </>
+          ) : (
+            <>
+              <span style={{ color: C.gold, fontWeight: 700 }}>{filtered.length}</span> entr{filtered.length !== 1 ? 'ies' : 'y'}
+            </>
+          )}
         </span>
       </div>
       <KnotRule color={C.gold} style={{ marginTop: 10 }} />
@@ -981,7 +1064,7 @@ export default function MyList({ onNavigate }) {
             <EmptyNotice status={activeTab} searchQuery={searchQuery} compact />
           ) : (
             filtered.map((a) => (
-              <MobileAnimeCard key={a._id} anime={a} onNavigate={onNavigate} onEdit={() => setEditing(a)} />
+              <MobileAnimeCard key={a._id} anime={a} onEdit={() => setEditing(a)} />
             ))
           )}
         </div>

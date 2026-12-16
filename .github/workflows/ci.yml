@@ -29,7 +29,10 @@ jobs:
         uses: actions/cache@v4
         with:
           path: ~/.cache/mongodb-binaries
-          key: mongodb-binaries-${{ runner.os }}
+          # Tied to the lockfile, so a mongodb-memory-server upgrade (which
+          # may want a different MongoDB build) gets a fresh cache.
+          key: mongodb-binaries-${{ runner.os }}-${{ hashFiles('client/package-lock.json') }}
+          restore-keys: mongodb-binaries-${{ runner.os }}-
 
       - name: Install dependencies
         run: npm ci

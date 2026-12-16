@@ -3,6 +3,7 @@ import axios from 'axios'
 import { useNavigate } from 'react-router-dom'
 import { useAuth } from '../../context/AuthContext'
 import { useIsCompact } from '../../hooks/useMediaQuery'
+import { usePageTitle } from '../../hooks/usePageTitle'
 import ProfileIcon from '../../components/ProfileIcon'
 import Counter from '../../components/Counter'
 import WorldBackdrop, { Knot } from '../../components/WorldBackdrop'
@@ -13,6 +14,8 @@ const API = { anime: '/api/media/anime', manga: '/api/media/manga', drama: '/api
 // Rough, clearly-labeled watch/read-time estimates — not exact.
 // Multiplied by (1 + rewatch/reread count) so repeat passes count toward hours.
 const AVG_MINUTES = { anime: 24, manga: 5, drama: 65 }
+// A film is one long sitting, not one 24-minute episode.
+const MOVIE_MINUTES = { anime: 100, drama: 115 }
 
 // Each realm's own colour, as used inside it; "All" is the tree's gold.
 const REALMS = [
@@ -33,7 +36,6 @@ const STATUS_DEFS = [
   { label: 'Plan to Watch', match: ['plan to watch', 'planning', 'plan to read'], rune: 'ᛈ', color: '#9B7BEA' },
 ]
 
-const DAY_MS = 24 * 60 * 60 * 1000
 const MONTH_ABBR = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec']
 
 // ── Field resolvers ─────────────────────────────────────────────────────────
@@ -193,6 +195,7 @@ function StatusDonut({ data }) {
               className={on && on !== s.label ? 'is-dim' : ''}
               onMouseEnter={() => setOn(s.label)}
               onMouseLeave={() => setOn(null)}
+              onClick={() => setOn(o => (o === s.label ? null : s.label))}
             />
           ))}
         </svg>
@@ -225,6 +228,20 @@ function StatusDonut({ data }) {
   )
 }
 
+// Left/Right (and Home/End) move a chart's highlighted point.
+function stepKeys(e, setOn, count) {
+  const moves = { ArrowRight: 1, ArrowLeft: -1 }
+  if (e.key in moves) {
+    e.preventDefault()
+    setOn(o => (o == null ? 0 : Math.min(count - 1, Math.max(0, o + moves[e.key]))))
+  } else if (e.key === 'Home' || e.key === 'End') {
+    e.preventDefault()
+    setOn(e.key === 'Home' ? 0 : count - 1)
+  } else if (e.key === 'Escape') {
+    setOn(null)
+  }
+}
+
 // ── Rating distribution — area curve with a hover crosshair ────────────────
 function RatingCurve({ data, accent }) {
   const [on, setOn] = useState(null)
@@ -245,7 +262,7 @@ function RatingCurve({ data, accent }) {
   const hit = on != null ? pts[on] : null
 
   return (
-    <div className="ya-plot" onMouseLeave={() => setOn(null)}>
+    <div className="ya-plot" onMouseLeave={() => setOn(null)} tabIndex={0} onKeyDown={e => stepKeys(e, setOn, pts.length)} onBlur={() => setOn(null)} aria-label="Ratings chart — use the arrow keys to read each score">
       {hit && (
         <div className="ya-tip" style={{ left: `${(hit.x / W) * 100}%`, top: `${(hit.y / H) * 100}%`, marginTop: -10 }}>
           Rated <b>{hit.label}</b> · {hit.v} {hit.v === 1 ? 'title' : 'titles'}
@@ -270,7 +287,7 @@ function RatingCurve({ data, accent }) {
             <circle cx={p.x} cy={p.y} r={on === i ? 8 : 5.5} fill="#08141a" stroke={accent} strokeWidth="3" />
             <text className="ya-axis" x={p.x} y={H - 10} textAnchor="middle" style={{ fontSize: 15 }}>{p.label}</text>
             {/* wide invisible hit area per score */}
-            <rect x={p.x - stepX / 2} y={0} width={stepX} height={H} fill="transparent" onMouseEnter={() => setOn(i)} />
+            <rect x={p.x - stepX / 2} y={0} width={stepX} height={H} fill="transparent" onMouseEnter={() => setOn(i)} onClick={() => setOn(i)} />
           </g>
         ))}
         {!hit && peak.v > 0 && (
@@ -297,7 +314,7 @@ function YearColumns({ data, accent }) {
   const hit = on != null ? { year: years[on], v: counts[years[on]] || 0, x: on * slot + slot / 2 } : null
 
   return (
-    <div className="ya-plot" onMouseLeave={() => setOn(null)}>
+    <div className="ya-plot" onMouseLeave={() => setOn(null)} tabIndex={0} onKeyDown={e => stepKeys(e, setOn, years.length)} onBlur={() => setOn(null)} aria-label="Release years chart — use the arrow keys to read each year">
       {hit && (
         <div className="ya-tip" style={{ left: `${(hit.x / W) * 100}%`, top: 0 }}>
           <b>{hit.year}</b> · {hit.v} {hit.v === 1 ? 'title' : 'titles'}
@@ -312,7 +329,7 @@ function YearColumns({ data, accent }) {
           return (
             <g key={y}>
               {v > 0 && <rect className={`ya-col${on === i ? ' is-on' : ''}`} x={x} y={H - bottom - h} width={bw} height={h} rx="2" fill={accent} />}
-              <rect x={i * slot} y="0" width={slot} height={H} fill="transparent" onMouseEnter={() => setOn(i)} />
+              <rect x={i * slot} y="0" width={slot} height={H} fill="transparent" onMouseEnter={() => setOn(i)} onClick={() => setOn(i)} />
             </g>
           )
         })}
@@ -330,8 +347,9 @@ function YearColumns({ data, accent }) {
 function buildHeatmapWeeks(countsByDate) {
   const today = new Date()
   today.setHours(0, 0, 0, 0)
-  const start = new Date(today.getTime() - 370 * DAY_MS)
-  start.setDate(start.getDate() - start.getDay()) // snap back to Sunday
+  // 52 full weeks ending with this one — a year, not 53+ weeks.
+  const start = new Date(today)
+  start.setDate(start.getDate() - start.getDay() - 51 * 7) // Sunday, 51 weeks back
 
   const weeks = []
   const cur = new Date(start)
@@ -385,7 +403,7 @@ function ActivityHeatmap({ countsByDate }) {
   return (
     <div>
       <div className="ya-heat-scroll" ref={scrollRef}>
-        <div className="ya-heat" role="img" aria-label={`${yearTotal} entries added in the last 12 months`}>
+        <div className="ya-heat" role="img" aria-label={`${yearTotal} titles added in the last 52 weeks`}>
           {weeks.map((week, wi) => [
             <span key={`m${wi}`} className="ya-heat-month">{monthLabels[wi]}</span>,
             ...week.map((day, di) => (
@@ -395,6 +413,7 @@ function ActivityHeatmap({ countsByDate }) {
                 data-l={day.future ? undefined : levelFor(day.count)}
                 onMouseEnter={() => !day.future && setTooltip(day)}
                 onMouseLeave={() => setTooltip(null)}
+                onClick={() => !day.future && setTooltip(day)}
               />
             )),
           ])}
@@ -408,7 +427,7 @@ function ActivityHeatmap({ countsByDate }) {
         <output aria-live="polite">
           {tooltip
             ? `${tooltip.count} added · ${prettyDate(tooltip.dateStr)}`
-            : `${yearTotal} added in the last 12 months`}
+            : `${yearTotal} added in the last 52 weeks`}
         </output>
       </div>
     </div>
@@ -420,6 +439,7 @@ export default function AnalyticsPage() {
   const { user, loading: authLoading } = useAuth()
   const navigate = useNavigate()
   const isCompact = useIsCompact()
+  usePageTitle('Analytics')
 
   const [data, setData]           = useState({ anime: [], manga: [], drama: [] })
   const [loadedFor, setLoadedFor] = useState(null)
@@ -469,9 +489,12 @@ export default function AnalyticsPage() {
   const stats = useMemo(() => {
     const rated = entries.filter(e => e.rating)
     const totalMinutes = entries.reduce((sum, e) => {
-      const units = progressUnitsFor(e)
       const passes = 1 + rewatchFor(e)
-      return sum + units * AVG_MINUTES[e.__type] * passes
+      if (e.format === 'Movie' && MOVIE_MINUTES[e.__type]) {
+        const watched = progressUnitsFor(e) > 0 || normalizedStatus(e.status) === 'completed'
+        return sum + (watched ? MOVIE_MINUTES[e.__type] * passes : 0)
+      }
+      return sum + progressUnitsFor(e) * AVG_MINUTES[e.__type] * passes
     }, 0)
     return {
       total: entries.length,
@@ -512,11 +535,15 @@ export default function AnalyticsPage() {
   const ratingData = useMemo(() => {
     const counts = {}
     let any = false
+    // Half ratings (7.5) get their own point instead of being rounded up,
+    // whenever any rating in view uses one.
+    const halves = entries.some(e => e.rating && e.rating % 1 !== 0)
+    const step = halves ? 0.5 : 1
     entries.forEach(e => {
-      if (e.rating) { any = true; const r = Math.round(e.rating); counts[r] = (counts[r] || 0) + 1 }
+      if (e.rating) { any = true; const r = Math.round(e.rating / step) * step; counts[r] = (counts[r] || 0) + 1 }
     })
     if (!any) return []
-    return Array.from({ length: 10 }, (_, i) => i + 1).map(r => [String(r), counts[r] || 0])
+    return Array.from({ length: Math.round(9 / step) + 1 }, (_, i) => 1 + i * step).map(r => [String(r), counts[r] || 0])
   }, [entries])
 
   const realmSplitData = useMemo(() => {
@@ -695,7 +722,7 @@ export default function AnalyticsPage() {
                 <YearColumns data={yearData} accent={activeRealm.color} />
               </Panel>
 
-              <Panel title="Activity" rune="ᛊ" note="entries added, last 12 months" className="ya-span-12" i={8}>
+              <Panel title="Activity" rune="ᛊ" note="when titles were added to your lists · last 52 weeks" className="ya-span-12" i={8}>
                 <ActivityHeatmap countsByDate={countsByDate} />
               </Panel>
 

@@ -15,6 +15,12 @@ import { ElvenStar, TreeGlyph, KnotRule } from './ornaments'
 import { useScrollMemory } from './useScrollMemory'
 import './alfheim.css'
 
+// iPhone notch / status bar: the fixed navbar grows by the top safe area
+// (the page sets viewport-fit=cover), and what hangs below it moves down too.
+const SAFE_TOP  = 'env(safe-area-inset-top, 0px)'
+const NAV_H     = 68
+const BELOW_NAV = `calc(${NAV_H}px + ${SAFE_TOP})`
+
 function SearchIcon({ size = 15, color }) {
   return (
     <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke={color} strokeWidth="1.8" strokeLinecap="round" aria-hidden="true">
@@ -186,12 +192,14 @@ function Navbar({ activePage, onNavigate, onSearch, isCompact }) {
 
       <nav style={{
         position: 'fixed', top: 0, left: 0, right: 0, zIndex: 100,
-        height: 68,
+        height: NAV_H, boxSizing: 'content-box',
         background: solid ? 'rgba(7,11,22,0.9)' : 'linear-gradient(180deg, rgba(7,11,22,0.85), rgba(7,11,22,0))',
         borderBottom: `1px solid ${solid ? C.borderGold : 'transparent'}`,
         boxShadow: solid ? '0 10px 30px rgba(0,0,0,0.35)' : 'none',
         display: 'flex', alignItems: 'center',
-        padding: isCompact ? '0 16px' : '0 36px',
+        padding: isCompact
+          ? `${SAFE_TOP} max(16px, env(safe-area-inset-right, 0px)) 0 max(16px, env(safe-area-inset-left, 0px))`
+          : `${SAFE_TOP} max(36px, env(safe-area-inset-right, 0px)) 0 max(36px, env(safe-area-inset-left, 0px))`,
         transition: 'background .35s ease, border-color .35s ease, box-shadow .35s ease',
       }}>
         {/* aurora thread along the top edge */}
@@ -262,13 +270,14 @@ function Navbar({ activePage, onNavigate, onSearch, isCompact }) {
       {/* Mobile dropdown panel */}
       {isCompact && menuOpen && (
         <>
-          <div onClick={() => setMenuOpen(false)} aria-hidden="true" style={{ position: 'fixed', inset: 0, top: 68, zIndex: 98, background: 'rgba(4,6,14,0.55)' }} />
+          <div onClick={() => setMenuOpen(false)} aria-hidden="true" style={{ position: 'fixed', inset: 0, top: BELOW_NAV, zIndex: 98, background: 'rgba(4,6,14,0.55)' }} />
           <div style={{
-            position: 'fixed', top: 68, left: 0, right: 0, zIndex: 99,
+            position: 'fixed', top: BELOW_NAV, left: 0, right: 0, zIndex: 99,
+            maxHeight: `calc(100dvh - ${NAV_H}px - ${SAFE_TOP})`, overflowY: 'auto', boxSizing: 'border-box',
             background: 'rgba(9,14,28,0.98)',
             borderBottom: `1px solid ${C.borderGold}`,
             boxShadow: '0 24px 50px rgba(0,0,0,0.5)',
-            padding: '20px 16px 24px',
+            padding: '20px max(16px, env(safe-area-inset-right, 0px)) calc(24px + env(safe-area-inset-bottom, 0px)) max(16px, env(safe-area-inset-left, 0px))',
             display: 'flex', flexDirection: 'column', gap: 18,
             animation: 'alfheim-mobile-menu-in .22s ease-out',
           }}>
@@ -412,7 +421,9 @@ export default function Alfheim() {
       <main style={{
         position: 'relative', zIndex: 1,
         maxWidth: 1680, margin: '0 auto',
-        padding: isCompact ? '92px 16px 64px' : '112px 44px 96px',
+        padding: isCompact
+          ? `calc(92px + ${SAFE_TOP}) 16px 64px`
+          : `calc(112px + ${SAFE_TOP}) 44px 96px`,
       }}>
         <PageTitle activePage={activePage} searchQuery={searchQuery} />
 
@@ -423,10 +434,10 @@ export default function Alfheim() {
           onReturnHome={() => handleNavigate('Dashboard')}
         >
           {activePage === 'Dashboard' && (
-            <Dashboard onNavigate={handleNavigate} isCompact={isCompact} />
+            <Dashboard isCompact={isCompact} />
           )}
           {activePage === 'Browse' && (
-            <BrowsePage onNavigate={handleNavigate} />
+            <BrowsePage />
           )}
           {activePage === 'My List' && user && (
             <MyList onNavigate={handleNavigate} />
@@ -438,7 +449,6 @@ export default function Alfheim() {
             <SearchPage
               query={searchQuery}
               onSearch={q => handleNavigate('Search', q)}
-              onSelectAnime={item => handleNavigate('Info', item.id)}
             />
           )}
           {activePage === 'Info' && (

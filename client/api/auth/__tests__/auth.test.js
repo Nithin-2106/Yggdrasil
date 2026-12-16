@@ -80,7 +80,7 @@ describe('POST /api/auth/register', () => {
     await handler(req, res)
 
     expect(res.statusCode).toBe(400)
-    expect(res._json.message).toMatch(/already taken/i)
+    expect(res._json.message).toMatch(/sign in instead/i)
   })
 
   it('rejects a duplicate username (case-insensitive)', async () => {
@@ -98,13 +98,13 @@ describe('POST /api/auth/register', () => {
   })
 
   it('treats regex characters in a username literally', async () => {
-    await User.create({ username: 'Shadow', email: 'a@example.com', password: 'hunter22' })
+    await User.create({ username: 'axb', email: 'a@example.com', password: 'hunter22' })
 
-    // ".*" would have matched every existing username before escaping
+    // Unescaped, the "." in "a.b" would match the existing "axb"
     const { req, res } = mockReqRes({
       method: 'POST',
       query: { action: 'register' },
-      body: { username: '.*', email: 'b@example.com', password: 'hunter22' },
+      body: { username: 'a.b', email: 'b@example.com', password: 'hunter22' },
     })
 
     await handler(req, res)
@@ -424,5 +424,29 @@ describe('Sessions', () => {
     const { req, res } = mockReqRes({ method: 'POST', query: { action: 'register' }, body: { username: 'freeName', email: 'free@example.com', password: 'hunter22' } })
     await handler(req, res)
     expect(res.statusCode).toBe(201)
+  })
+})
+
+describe('Usernames and messages', () => {
+  const register = body => {
+    const { req, res } = mockReqRes({ method: 'POST', query: { action: 'register' }, body })
+    return handler(req, res).then(() => res)
+  }
+
+  it('rejects emoji in a username with a clear message', async () => {
+    const res = await register({ username: 'thor⚡', email: 'thor@example.com', password: 'hunter22' })
+    expect(res.statusCode).toBe(400)
+    expect(res._json.message).toMatch(/letters, numbers/)
+  })
+
+  it('accepts non-English letters and spaces', async () => {
+    const res = await register({ username: 'Ásgeir Óðinn', email: 'asgeir@example.com', password: 'hunter22' })
+    expect(res.statusCode).toBe(201)
+  })
+
+  it('names fields in plain words', async () => {
+    const res = await register({ username: 'x', email: 'not-an-email', password: 'hunter22' })
+    expect(res.statusCode).toBe(400)
+    expect(res._json.message).not.toMatch(/^email:/)
   })
 })

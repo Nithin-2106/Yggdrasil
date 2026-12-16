@@ -1,18 +1,20 @@
 // client/src/pages/Alfheim/SearchPage.jsx
 import { useState, useEffect, useRef, useMemo } from 'react'
+import { Link } from 'react-router-dom'
 import { useIsCompact } from '../../hooks/useMediaQuery'
+import { usePageTitle } from '../../hooks/usePageTitle'
 import {
-  searchAnime,
+  searchAnimePage,
   detectAnimeFormat,
   getTitle,
   getYear,
-  getCover,
+  getCardCover,
   formatScore,
 } from '../../utils/anilistAnimeSearch'
 import { C, FONT, FORMAT_COLOR } from './theme'
 import { ElvenStar, Filigree, RuneStone, KnotRule } from './ornaments'
-import { clickable } from './a11y'
-import { ErrorNotice, BusyNote } from './feedback'
+import { ErrorNotice, InlineError, BusyNote } from './feedback'
+import { infoTo, linkReset } from './infoLink'
 
 const FILTERS = [
   { label: 'All',     display: 'All',     color: C.primary },
@@ -125,11 +127,11 @@ function FilterPill({ label, count, active, color, onClick, isCompact }) {
 }
 
 // ── Result card ───────────────────────────────────────────────────────────────
-function ResultCard({ item, onSelect, isCompact, index }) {
+function ResultCard({ item, isCompact, index }) {
   const [hovered, setHovered] = useState(false)
   const format = detectAnimeFormat(item)
   const fColor = formatColor(format)
-  const cover  = getCover(item)
+  const cover  = getCardCover(item)
   const title  = getTitle(item)
   const year   = getYear(item)
   const score  = formatScore(item.averageScore)
@@ -139,14 +141,15 @@ function ResultCard({ item, onSelect, isCompact, index }) {
   const off = () => setHovered(false)
 
   return (
-    <div
-      {...clickable(() => onSelect(item))}
+    <Link
+      to={infoTo(item.id)}
       aria-label={title}
       onMouseEnter={on}
       onMouseLeave={off}
       onFocus={on}
       onBlur={off}
       style={{
+        ...linkReset,
         cursor: 'pointer', display: 'flex', flexDirection: 'column', minWidth: 0,
         borderRadius: RADIUS,
         transform: hovered ? 'translateY(-8px)' : 'none',
@@ -231,7 +234,7 @@ function ResultCard({ item, onSelect, isCompact, index }) {
           )}
         </div>
       </div>
-    </div>
+    </Link>
   )
 }
 
@@ -268,7 +271,8 @@ function EmptyResults({ query, isCompact }) {
 }
 
 // ── Main SearchPage ───────────────────────────────────────────────────────────
-export default function SearchPage({ query: initialQuery, onSearch, onSelectAnime }) {
+export default function SearchPage({ query: initialQuery, onSearch }) {
+  usePageTitle(initialQuery ? `Search: ${initialQuery} · Alfheim` : 'Search · Alfheim')
   const [query, setQuery]               = useState(initialQuery || '')
   const [prevInitial, setPrevInitial]   = useState(initialQuery)
   const [results, setResults]           = useState([])
@@ -278,6 +282,8 @@ export default function SearchPage({ query: initialQuery, onSearch, onSelectAnim
   const [activeFilter, setActiveFilter] = useState('All')
   const [focused, setFocused]           = useState(false)
   const [btnHover, setBtnHover]         = useState(false)
+  // Further pages of the same search ("Load more")
+  const [more, setMore] = useState({ query: '', page: 1, hasNext: false, loading: false, failed: false })
   const requestId = useRef(0)
   const isCompact = useIsCompact()
 
@@ -288,10 +294,12 @@ export default function SearchPage({ query: initialQuery, onSearch, onSelectAnim
     setSearched(true)
     setFailed(false)
     setActiveFilter('All')
+    setMore({ query: q, page: 1, hasNext: false, loading: false, failed: false })
     try {
-      const res = await searchAnime(q)
+      const res = await searchAnimePage(q, 1)
       if (id !== requestId.current) return
-      setResults(res)
+      setResults(res.items)
+      setMore(m => ({ ...m, hasNext: res.hasNextPage }))
     } catch {
       // AniList couldn't be reached: an error with Retry, not "No results"
       if (id !== requestId.current) return
@@ -299,6 +307,26 @@ export default function SearchPage({ query: initialQuery, onSearch, onSelectAnim
       setFailed(true)
     } finally {
       if (id === requestId.current) setLoading(false)
+    }
+  }
+
+  // Next page of the current search, appended (a new search drops it)
+  const loadMore = async () => {
+    if (more.loading || !more.hasNext) return
+    const id = requestId.current
+    const nextPage = more.page + 1
+    setMore(m => ({ ...m, loading: true, failed: false }))
+    try {
+      const res = await searchAnimePage(more.query, nextPage)
+      if (id !== requestId.current) return
+      setResults(prev => {
+        const seen = new Set(prev.map(i => i.id))
+        return [...prev, ...res.items.filter(i => !seen.has(i.id))]
+      })
+      setMore(m => ({ ...m, page: nextPage, hasNext: res.hasNextPage, loading: false }))
+    } catch {
+      if (id !== requestId.current) return
+      setMore(m => ({ ...m, loading: false, failed: true }))
     }
   }
 
@@ -427,7 +455,7 @@ export default function SearchPage({ query: initialQuery, onSearch, onSelectAnim
                 border: `1px solid ${C.primary}44`, padding: '2px 9px', borderRadius: 999, background: C.primarySoft,
                 whiteSpace: 'nowrap',
               }}>
-                {filtered.length} result{filtered.length !== 1 ? 's' : ''}
+                {filtered.length}{more.hasNext ? '+' : ''} result{filtered.length !== 1 || more.hasNext ? 's' : ''}
               </span>
             )}
           </div>
@@ -484,9 +512,38 @@ export default function SearchPage({ query: initialQuery, onSearch, onSelectAnim
         {!loading && searched && !failed && filtered.length === 0 && <EmptyResults query={query} isCompact={isCompact} />}
 
         {!loading && filtered.map((item, i) => (
-          <ResultCard key={item.id} item={item} index={i} onSelect={onSelectAnime} isCompact={isCompact} />
+          <ResultCard key={item.id} item={item} index={i} isCompact={isCompact} />
         ))}
       </div>
+
+      {/* More pages of this search */}
+      {!loading && !failed && results.length > 0 && more.hasNext && !more.failed && (
+        <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 12, padding: isCompact ? '28px 0 8px' : '36px 0 8px' }}>
+          <button
+            type="button"
+            onClick={loadMore}
+            disabled={more.loading}
+            aria-busy={more.loading || undefined}
+            style={{
+              display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: 10,
+              fontFamily: FONT.display, fontSize: 11, fontWeight: 600, letterSpacing: '0.22em', textTransform: 'uppercase',
+              color: C.gold, background: 'rgba(242,207,126,0.06)',
+              border: `1px solid ${C.borderGold}`, borderRadius: 999,
+              padding: '0 26px', minHeight: 46, cursor: more.loading ? 'wait' : 'pointer',
+              opacity: more.loading ? 0.7 : 1,
+            }}
+          >
+            <span className={more.loading ? 'alf-busy-spin' : undefined} style={{ display: 'inline-flex' }}>
+              <ElvenStar size={14} color={C.gold} strokeWidth={1.8} />
+            </span>
+            {more.loading ? 'Seeking more…' : 'Load more'}
+          </button>
+          <BusyNote active={more.loading} />
+        </div>
+      )}
+      {!loading && more.failed && (
+        <InlineError message="Couldn’t load more results from AniList." onRetry={loadMore} style={{ margin: '28px 0 0' }} />
+      )}
 
       {/* Pre-search prompt */}
       {!searched && (

@@ -58,3 +58,54 @@ export function episodeProgress(episodes) {
     pct: hasTotal ? Math.min(100, (current / total) * 100) : null,
   }
 }
+
+// ── Navigation ────────────────────────────────────────────────────────────────
+// Location state carried by every navigation made inside Midgard. The Info
+// page's Back only steps back through history when its entry has this flag
+// (i.e. the previous page was a Midgard page); otherwise it goes to the
+// Midgard Dashboard instead of leaving the realm.
+export const MID_NAV = { midgard: true }
+
+// Relative link target for a drama's Info page (keeps the realm's path)
+export const infoPath = id => `?page=Info&id=${encodeURIComponent(id)}`
+
+// ── TMDB image sizes ──────────────────────────────────────────────────────────
+// Small cards and rails use w185/w342; only the Info hero uses w500 and up.
+const TMDB_IMG = 'https://image.tmdb.org/t/p'
+export const tmdbImg = (path, size = 'w342') => (path ? `${TMDB_IMG}/${size}${path}` : '')
+
+// Stored covers are often full w500 TMDB URLs: rewrite them to a smaller size
+// for thumbnails. Custom (non-TMDB) covers are returned unchanged.
+export function sizedCover(url, size = 'w342') {
+  if (typeof url !== 'string' || !url.includes('image.tmdb.org/t/p/')) return url
+  return url.replace(/\/t\/p\/[^/]+\//, `/t/p/${size}/`)
+}
+
+// ── Text matching ─────────────────────────────────────────────────────────────
+// Lowercase, strip diacritics, turn punctuation into spaces and collapse them:
+// "Hotel Del Luna!" and "hotel del-luna" both fold to "hotel del luna".
+export function foldText(text) {
+  return String(text ?? '')
+    .normalize('NFKD')
+    .replace(/\p{M}/gu, '')
+    .toLowerCase()
+    .replace(/[^\p{L}\p{N}]+/gu, ' ')
+    .trim()
+}
+
+// Does a list entry match a typed filter? Checks the stored title and any
+// original-language names the entry carries, ignoring case, accents and
+// punctuation (spaces too, so "hoteldelluna" still finds it).
+export function entryMatches(entry, query) {
+  const q = foldText(query)
+  if (!q) return true
+  const qTight = q.replace(/ /g, '')
+  const names = [
+    entry?.title, entry?.originalTitle, entry?.original_name, entry?.nativeTitle,
+    ...(Array.isArray(entry?.altTitles) ? entry.altTitles : []),
+  ].filter(Boolean)
+  return names.some(name => {
+    const f = foldText(name)
+    return f.includes(q) || f.replace(/ /g, '').includes(qTight)
+  })
+}

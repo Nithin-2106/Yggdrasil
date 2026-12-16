@@ -1,3 +1,4 @@
+import { useState } from 'react'
 import { useNavigate, useLocation } from 'react-router-dom'
 import { useAuth } from '../context/AuthContext'
 
@@ -5,6 +6,8 @@ export default function ProfileIcon({ borderColor = 'rgba(201,168,76,0.3)', size
   const { user } = useAuth()
   const navigate = useNavigate()
   const location = useLocation()
+  // A profile-picture link that no longer works falls back to the initial.
+  const [brokenSrc, setBrokenSrc] = useState(null)
   // Remember where you were, so signing in brings you back here.
   const from = location.pathname === '/profile' ? undefined : location.pathname + location.search
 
@@ -37,10 +40,11 @@ export default function ProfileIcon({ borderColor = 'rgba(201,168,76,0.3)', size
         e.currentTarget.style.boxShadow = 'none'
       }}
     >
-      {user?.profileImage ? (
+      {user?.profileImage && brokenSrc !== user.profileImage ? (
         <img
           src={user.profileImage}
           alt=""
+          onError={() => setBrokenSrc(user.profileImage)}
           style={{ width: '100%', height: '100%', objectFit: 'cover' }}
         />
       ) : (

@@ -4,7 +4,7 @@
 .mid-root { --mid-bg: #060C10; --mid-sea: #5CC8FF; --mid-gold: #EEC772; --mid-coral: #FF8A6E; }
 .mid-root ::selection { background: var(--mid-sea); color: var(--mid-bg); }
 .mid-root :focus-visible { outline: 2px solid var(--mid-gold); outline-offset: 3px; }
-.mid-root [role="link"]:focus-visible { outline-offset: 4px; }
+.mid-root [role="link"]:focus-visible, .mid-root a:focus-visible { outline-offset: 4px; }
 
 @keyframes shimmer { 0% { background-position: -200% 0; } 100% { background-position: 200% 0; } }
 @keyframes fadeIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }

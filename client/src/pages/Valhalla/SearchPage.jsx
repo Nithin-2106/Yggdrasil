@@ -1,17 +1,18 @@
 import { useState, useEffect, useRef, useMemo } from 'react'
+import { Link } from 'react-router-dom'
 import { useIsCompact } from '../../hooks/useMediaQuery'
+import { usePageTitle } from '../../hooks/usePageTitle'
 import {
-  searchManga,
+  searchMangaPage,
   detectMangaType,
   getTitle,
   getYear,
-  getCover,
   formatScore,
 } from '../../utils/anilistSearch'
 import { C, FONT, TYPE_COLOR } from './theme'
 import { ShieldEmblem, Filigree, RuneStone, KnotRule } from './ornaments'
-import { clickable } from './a11y'
 import { ErrorNotice, AniListBusyNote } from './StatusNotes'
+import { infoPath, cardCover } from './links'
 
 // The "Include 18+ titles" choice is remembered on this device.
 const ADULT_KEY = 'val:search:includeAdult'
@@ -169,11 +170,11 @@ function FilterPill({ label, count, active, color, onClick, isCompact }) {
 }
 
 // ── Result card ───────────────────────────────────────────────────────────────
-function ResultCard({ item, onSelect, isCompact, index }) {
+function ResultCard({ item, isCompact, index }) {
   const [hovered, setHovered] = useState(false)
   const type   = detectMangaType(item)
   const tColor = typeColor(type)
-  const cover  = getCover(item)
+  const cover  = cardCover(item)
   const title  = getTitle(item)
   const year   = getYear(item)
   const score  = formatScore(item.averageScore)
@@ -183,14 +184,16 @@ function ResultCard({ item, onSelect, isCompact, index }) {
   const off = () => setHovered(false)
 
   return (
-    <div
-      {...clickable(() => onSelect(item))}
+    <Link
+      to={infoPath(item.id)}
+      className="val-card"
       aria-label={title}
       onMouseEnter={on}
       onMouseLeave={off}
       onFocus={on}
       onBlur={off}
       style={{
+        color: 'inherit', textDecoration: 'none',
         cursor: 'pointer', display: 'flex', flexDirection: 'column', minWidth: 0,
         borderRadius: RADIUS,
         transform: hovered ? 'translateY(-8px)' : 'none',
@@ -275,7 +278,7 @@ function ResultCard({ item, onSelect, isCompact, index }) {
           )}
         </div>
       </div>
-    </div>
+    </Link>
   )
 }
 
@@ -312,12 +315,18 @@ function EmptyResults({ query, isCompact }) {
 }
 
 // ── Main SearchPage ───────────────────────────────────────────────────────────
-export default function SearchPage({ query: initialQuery, onSelectManga, onSearch }) {
+export default function SearchPage({ query: initialQuery, onSearch }) {
   const [query, setQuery]               = useState(initialQuery || '')
   const [prevInitial, setPrevInitial]   = useState(initialQuery)
   const [results, setResults]           = useState([])
   const [failed, setFailed]             = useState(false)
   const [loading, setLoading]           = useState(false)
+  // Further pages ("Load more"): the last page loaded and whether AniList
+  // has another one.
+  const [page, setPage]                 = useState(1)
+  const [hasNext, setHasNext]           = useState(false)
+  const [loadingMore, setLoadingMore]   = useState(false)
+  const [moreFailed, setMoreFailed]     = useState(false)
   const [includeAdult, setIncludeAdult] = useState(readAdultPref)
   const adultRef = useRef(includeAdult)
   const [searched, setSearched]         = useState(false)
@@ -327,6 +336,8 @@ export default function SearchPage({ query: initialQuery, onSelectManga, onSearc
   const [btnHover, setBtnHover]         = useState(false)
   const searchId = useRef(0)
   const isCompact = useIsCompact()
+
+  usePageTitle(initialQuery ? `Search: ${initialQuery} · Valhalla` : 'Search · Valhalla')
 
   // Keep the input in sync when the URL query changes (navbar search, Back/Forward)
   if (initialQuery !== prevInitial) {
@@ -341,15 +352,48 @@ export default function SearchPage({ query: initialQuery, onSelectManga, onSearc
     setSearched(true)
     setSearchedTerm(q.trim())
     setActiveFilter('All')
+    setPage(1)
+    setHasNext(false)
+    setLoadingMore(false)
+    setMoreFailed(false)
     try {
       // null means AniList couldn't be reached: show an error, not "no results"
-      const res = await searchManga(q, { includeAdult: adultRef.current })
-      if (id === searchId.current) { setResults(res || []); setFailed(res == null) }
+      const res = await searchMangaPage(q, { includeAdult: adultRef.current, page: 1 })
+      if (id === searchId.current) {
+        setResults(res?.media || [])
+        setHasNext(!!res?.hasNextPage)
+        setFailed(res == null)
+      }
     } catch {
       if (id === searchId.current) { setResults([]); setFailed(true) }
     } finally {
       if (id === searchId.current) setLoading(false)
     }
+  }
+
+  // The next page of the same search (same 18+ choice), added below
+  const loadMore = async () => {
+    if (loading || loadingMore || !hasNext || !searchedTerm) return
+    const id = searchId.current
+    const nextPage = page + 1
+    setLoadingMore(true)
+    setMoreFailed(false)
+    let res = null
+    try {
+      res = await searchMangaPage(searchedTerm, { includeAdult: adultRef.current, page: nextPage })
+    } catch { res = null }
+    if (id !== searchId.current) return
+    if (!res) {
+      setMoreFailed(true)
+    } else {
+      setResults(prev => {
+        const seen = new Set(prev.map(i => i.id))
+        return [...prev, ...res.media.filter(i => !seen.has(i.id))]
+      })
+      setPage(nextPage)
+      setHasNext(res.hasNextPage)
+    }
+    setLoadingMore(false)
   }
 
   // In-page submit: push the term into the URL (?q=) so Back/headers stay in
@@ -547,9 +591,37 @@ export default function SearchPage({ query: initialQuery, onSelectManga, onSearc
         {!loading && searched && !failed && filtered.length === 0 && <EmptyResults query={searchedTerm} isCompact={isCompact} />}
 
         {!loading && filtered.map((item, i) => (
-          <ResultCard key={item.id} item={item} index={i} onSelect={onSelectManga} isCompact={isCompact} />
+          <ResultCard key={item.id} item={item} index={i} isCompact={isCompact} />
         ))}
       </div>
+
+      {/* More results from AniList, one page at a time */}
+      {searched && !loading && !failed && hasNext && (
+        <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 14, margin: isCompact ? '30px 0 8px' : '40px 0 8px' }}>
+          {loadingMore && <AniListBusyNote />}
+          {moreFailed && !loadingMore ? (
+            <ErrorNotice compact message="Couldn't load more results." onRetry={loadMore} style={{ width: '100%', maxWidth: 520, boxSizing: 'border-box' }} />
+          ) : (
+            <button
+              type="button"
+              onClick={loadMore}
+              disabled={loadingMore}
+              aria-busy={loadingMore || undefined}
+              style={{
+                display: 'inline-flex', alignItems: 'center', gap: 10,
+                fontFamily: FONT.display, fontSize: 11, fontWeight: 600, letterSpacing: '0.2em', textTransform: 'uppercase',
+                color: C.gold, background: C.goldSoft,
+                border: `1px solid ${C.borderGold}`, borderRadius: 999,
+                padding: '0 26px', minHeight: 44,
+                cursor: loadingMore ? 'wait' : 'pointer', opacity: loadingMore ? 0.65 : 1,
+              }}
+            >
+              <ShieldEmblem size={13} color={C.gold} strokeWidth={2} />
+              {loadingMore ? 'Seeking more…' : 'Load more'}
+            </button>
+          )}
+        </div>
+      )}
 
       {/* Pre-search prompt */}
       {!searched && (

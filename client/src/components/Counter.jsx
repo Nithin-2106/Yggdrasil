@@ -1,6 +1,16 @@
 import { motion, useSpring, useTransform } from 'motion/react'
-import { useEffect } from 'react'
+import { useEffect, useState } from 'react'
 import './Counter.css'
+
+// With a memoryKey, a counter rolls from the value it last showed in this
+// visit (not from 0), so moving between pages doesn't replay the count-up.
+const MEMORY_PREFIX = 'ygg:counter:'
+function readMemory(key) {
+  try {
+    const v = Number(sessionStorage.getItem(MEMORY_PREFIX + key))
+    return Number.isFinite(v) && sessionStorage.getItem(MEMORY_PREFIX + key) !== null ? v : null
+  } catch { return null }
+}
 
 function Number({ mv, number, height }) {
   let y = useTransform(mv, latest => {
@@ -28,10 +38,10 @@ function getValueRoundedToPlace(value, place) {
   return Math.floor(normalizeNearInteger(scaled))
 }
 
-function Digit({ place, value, height, digitStyle }) {
+function Digit({ place, value, startValue, height, digitStyle }) {
   const isDecimal = place === '.'
   const valueRoundedToPlace = isDecimal ? 0 : getValueRoundedToPlace(value, place)
-  const animatedValue = useSpring(0, { stiffness: 80, damping: 18 })
+  const animatedValue = useSpring(isDecimal ? 0 : getValueRoundedToPlace(startValue, place), { stiffness: 80, damping: 18 })
 
   useEffect(() => {
     if (!isDecimal) animatedValue.set(valueRoundedToPlace)
@@ -72,7 +82,14 @@ export default function Counter({
   gradientTo = 'transparent',
   topGradientStyle,
   bottomGradientStyle,
+  memoryKey,
 }) {
+  const [startValue] = useState(() => (memoryKey ? readMemory(memoryKey) ?? 0 : 0))
+  useEffect(() => {
+    if (!memoryKey) return
+    try { sessionStorage.setItem(MEMORY_PREFIX + memoryKey, String(value)) } catch { /* storage blocked */ }
+  }, [memoryKey, value])
+
   const resolvedPlaces = places ?? [...value.toString()].map((ch, i, a) => {
     if (ch === '.') return '.'
     const dotIdx = a.indexOf('.')
@@ -99,7 +116,7 @@ export default function Counter({
       <span className="counter-sr">{value}</span>
       <span className="counter-counter" aria-hidden="true" style={{ ...defaultCounterStyle, ...counterStyle }}>
         {resolvedPlaces.map((place, i) => (
-          <Digit key={i} place={place} value={value} height={height} digitStyle={digitStyle} />
+          <Digit key={i} place={place} value={value} startValue={startValue} height={height} digitStyle={digitStyle} />
         ))}
       </span>
       <span className="gradient-container" aria-hidden="true">

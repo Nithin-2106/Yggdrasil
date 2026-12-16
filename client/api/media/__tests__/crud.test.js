@@ -411,3 +411,14 @@ describe('media validation', () => {
     expect(res._json.message).toMatch(/date/i)
   })
 })
+
+describe('list count', () => {
+  it('?count=1 returns only the number of entries', async () => {
+    await Anime.create({ ...sampleAnime, userId: userA })
+    await Anime.create({ ...sampleAnime, anilistId: 7, title: 'Two', userId: userA })
+    await Anime.create({ ...sampleAnime, anilistId: 8, title: 'Theirs', userId: userB })
+    const { req, res } = mockReqRes({ method: 'GET', query: { type: 'anime', count: '1' }, headers: authHeader(tokenA) })
+    await listHandler(req, res)
+    expect(res._json).toEqual({ count: 2 })
+  })
+})

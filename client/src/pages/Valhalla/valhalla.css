@@ -5,6 +5,9 @@
 .val-root ::selection { background: var(--val-ember); color: var(--val-bg); }
 .val-root :focus-visible { outline: 2px solid var(--val-gold); outline-offset: 3px; }
 .val-root [role="link"]:focus-visible { outline-offset: 4px; }
+/* poster cards and rows are real links (middle-click, open in new tab) */
+.val-root a.val-card { -webkit-tap-highlight-color: transparent; }
+.val-root a.val-card:focus-visible { outline-offset: 4px; }
 
 @keyframes shimmer { 0% { background-position: -200% 0; } 100% { background-position: 200% 0; } }
 @keyframes fadeIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }

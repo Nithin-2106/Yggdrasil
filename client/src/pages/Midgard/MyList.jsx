@@ -1,13 +1,15 @@
 // client/src/pages/Midgard/MyList.jsx
 import { useState, useEffect, useMemo, useRef, useCallback, useId } from 'react'
 import axios from 'axios'
-import { useSearchParams } from 'react-router-dom'
+import { useNavigate, useSearchParams } from 'react-router-dom'
 import { useIsCompact } from '../../hooks/useMediaQuery'
 import { C, FONT, STATUS_COLOR, TYPE_COLOR } from './theme'
 import { SerpentEmblem, Filigree, RuneStone, KnotRule } from './ornaments'
 import { clickable } from './a11y'
 import EntryModal from './EntryModal'
-import { episodeProgress } from './entryShared'
+import { episodeProgress, entryMatches, sizedCover, infoPath, MID_NAV } from './entryShared'
+import InfoLink from './InfoLink'
+import { usePageTitle } from '../../hooks/usePageTitle'
 import { useDialog } from './useDialog'
 
 const API = '/api/media/drama'
@@ -376,19 +378,28 @@ function HeaderCell({ col, sortKey, sortDir, onSort }) {
 }
 
 // ── Drama row (desktop table) ─────────────────────────────────────────────────
-function DramaRow({ drama, index, onNavigate, onEdit }) {
+function DramaRow({ drama, index, onOpen, onEdit }) {
   const sc = STATUS_COLOR[drama.status] || C.textMuted
   const canNavigate = !!drama.tmdbId
-  // Rows without a TMDB link open the editor instead of being dead
-  const activate = canNavigate ? () => onNavigate('Info', drama.tmdbId) : () => onEdit(drama)
 
   const td = { padding: '12px 16px', borderBottom: '1px solid rgba(255,255,255,0.05)', verticalAlign: 'middle' }
 
+  // Linked rows: the poster + title is a real link (middle-click, new tab,
+  // keyboard focus); a plain click anywhere else on the row opens it too.
+  // Rows without a TMDB link open the editor instead of being dead.
+  const rowProps = canNavigate
+    ? {
+        onClick: e => {
+          if (e.defaultPrevented || e.target.closest('a, button')) return
+          onOpen(drama.tmdbId)
+        },
+      }
+    : { ...clickable(() => onEdit(drama)), 'aria-label': `Edit ${drama.title}` }
+
   return (
     <tr
-      className="mid-ml-row"
-      {...clickable(activate)}
-      aria-label={canNavigate ? drama.title : `Edit ${drama.title}`}
+      className={canNavigate ? 'mid-ml-row mid-ml-row-nav' : 'mid-ml-row'}
+      {...rowProps}
       style={{ '--sc': sc, cursor: 'pointer' }}
     >
       {/* # with the status gem on the left edge */}
@@ -400,13 +411,19 @@ function DramaRow({ drama, index, onNavigate, onEdit }) {
       {/* Poster + title + status */}
       <td style={td}>
         <div style={{ display: 'flex', alignItems: 'center', gap: 16, minWidth: 0 }}>
+          <InfoLink
+            id={canNavigate ? drama.tmdbId : null}
+            aria-label={canNavigate ? drama.title : undefined}
+            className="mid-ml-link"
+            style={{ display: 'flex', alignItems: 'center', gap: 16, minWidth: 0, flex: 1, borderRadius: 8 }}
+          >
           <div className="mid-ml-thumb" style={{
             width: 46, height: 66, flexShrink: 0, borderRadius: 8, overflow: 'hidden',
             background: C.surface, border: '1px solid rgba(255,255,255,0.08)',
             boxShadow: '0 6px 16px rgba(0,0,0,0.45)',
           }}>
             {drama.coverImage
-              ? <img src={drama.coverImage} alt="" loading="lazy" style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }} />
+              ? <img src={sizedCover(drama.coverImage, 'w185')} alt="" loading="lazy" decoding="async" style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }} />
               : placeholder(16)
             }
           </div>
@@ -424,6 +441,7 @@ function DramaRow({ drama, index, onNavigate, onEdit }) {
             )}
             <StatusChip status={drama.status} />
           </div>
+          </InfoLink>
           <EditButton drama={drama} onEdit={onEdit} size={36} />
         </div>
       </td>
@@ -556,24 +574,22 @@ function FilterField({ value, onChange, isCompact }) {
 }
 
 // ── Mobile card ───────────────────────────────────────────────────────────────
-function MobileDramaCard({ drama, onNavigate, onEdit }) {
+function MobileDramaCard({ drama, onEdit }) {
   const sc = STATUS_COLOR[drama.status] || C.textMuted
   const tc = TYPE_COLOR[drama.type] || C.textMuted
   const canNavigate = !!drama.tmdbId
   const rewatches = drama.rewatchCount || 0
   const rc = drama.rating ? scoreColor(drama.rating) : C.textDim
   const country = TYPE_COUNTRY[drama.type]
-  // Cards without a TMDB link open the editor instead of being dead
-  const activate = canNavigate ? () => onNavigate('Info', drama.tmdbId) : () => onEdit(drama)
 
+  // The card body is the link (or, with no TMDB link, opens the editor); the
+  // Edit button sits beside it, never inside it.
   return (
     <div
       className="mid-ml-card"
-      {...clickable(activate)}
-      aria-label={canNavigate ? drama.title : `Edit ${drama.title}`}
       style={{
         position: 'relative', overflow: 'hidden',
-        display: 'flex', gap: 12, padding: '10px 8px 10px 10px',
+        display: 'flex', gap: 4, padding: '10px 8px 10px 10px',
         borderRadius: 14,
         background: `linear-gradient(90deg, ${sc}10, rgba(21,35,46,0.62) 38%, rgba(14,24,32,0.5))`,
         border: '1px solid rgba(255,255,255,0.06)',
@@ -584,13 +600,20 @@ function MobileDramaCard({ drama, onNavigate, onEdit }) {
     >
       <span aria-hidden="true" style={{ position: 'absolute', left: 0, top: '18%', bottom: '18%', width: 2, borderRadius: 2, background: sc, boxShadow: `0 0 10px ${sc}` }} />
 
+      <InfoLink
+        id={canNavigate ? drama.tmdbId : null}
+        onActivate={() => onEdit(drama)}
+        className="mid-ml-card-link"
+        aria-label={canNavigate ? drama.title : `Edit ${drama.title}`}
+        style={{ display: 'flex', gap: 12, flex: 1, minWidth: 0, borderRadius: 10, cursor: 'pointer', WebkitTapHighlightColor: 'transparent' }}
+      >
       <div style={{
         width: 72, height: 104, flexShrink: 0, position: 'relative',
         borderRadius: 10, overflow: 'hidden', background: C.surface,
         border: '1px solid rgba(255,255,255,0.08)',
       }}>
         {drama.coverImage
-          ? <img src={drama.coverImage} alt="" loading="lazy" style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }} />
+          ? <img src={sizedCover(drama.coverImage, 'w185')} alt="" loading="lazy" decoding="async" style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }} />
           : placeholder(22)
         }
         {country && (
@@ -647,6 +670,7 @@ function MobileDramaCard({ drama, onNavigate, onEdit }) {
           <StatusChip status={drama.status} small />
         </div>
       </div>
+      </InfoLink>
 
       <div style={{ alignSelf: 'flex-start' }}>
         <EditButton drama={drama} onEdit={onEdit} size={44} />
@@ -808,7 +832,11 @@ function EmptyState({ status, searchQuery, countryFiltered }) {
 }
 
 // ── Main MyList ───────────────────────────────────────────────────────────────
-export default function MyList({ onNavigate }) {
+export default function MyList() {
+  usePageTitle('My List · Midgard')
+  const navigate = useNavigate()
+  // Plain click on a linked desktop row (outside its title link)
+  const openInfo = useCallback(id => navigate(infoPath(id), { state: MID_NAV }), [navigate])
   const [dramas, setDramas]                       = useState([])
   const [loading, setLoading]                     = useState(true)
   const [filterOpen, setFilterOpen]               = useState(false)
@@ -925,9 +953,10 @@ export default function MyList({ onNavigate }) {
       list = list.filter(d => selectedCountries.includes(d.type))
     }
 
-    const q = searchQuery.trim().toLowerCase()
-    if (q) {
-      list = list.filter(d => d.title?.toLowerCase().includes(q))
+    // Case-, accent- and punctuation-insensitive; original-language names
+    // count too when the entry stores them
+    if (searchQuery.trim()) {
+      list = list.filter(d => entryMatches(d, searchQuery))
     }
 
     return [...list].sort((a, b) => {
@@ -977,7 +1006,7 @@ export default function MyList({ onNavigate }) {
         .mid-ml-tab { transition: transform .25s cubic-bezier(.16,1,.3,1); }
         .mid-ml-tab[aria-pressed="false"]:hover { transform: translateY(-2px); }
         .mid-ml-tab:active { transform: scale(.97); }
-        .mid-ml-th:hover { color: ${C.text} !important; }
+        .mid-ml-th:hover, .mid-ml-dateadded[aria-pressed="false"]:hover { color: ${C.text} !important; }
         .mid-ml-th-hint { opacity: .35; transition: opacity .2s; }
         .mid-ml-th:hover .mid-ml-th-hint, .mid-ml-th:focus-visible .mid-ml-th-hint { opacity: 1; }
         .mid-ml-row:hover td, .mid-ml-row:focus-visible td { background: rgba(21,35,46,0.55); }
@@ -985,13 +1014,14 @@ export default function MyList({ onNavigate }) {
         .mid-ml-gem { opacity: .3; transition: opacity .25s; }
         .mid-ml-row:hover .mid-ml-gem, .mid-ml-row:focus-visible .mid-ml-gem { opacity: 1; }
         .mid-ml-thumb img { transition: transform .5s cubic-bezier(.16,1,.3,1); }
-        .mid-ml-row[role="link"]:hover .mid-ml-thumb img { transform: scale(1.08); }
+        .mid-ml-row-nav:hover .mid-ml-thumb img { transform: scale(1.08); }
+        .mid-ml-row:has(.mid-ml-link:focus-visible) td { background: rgba(21,35,46,0.55); }
+        .mid-ml-row:has(.mid-ml-link:focus-visible) .mid-ml-title { color: ${C.text} !important; }
         .mid-root .mid-ml-row:focus-visible { outline-offset: -2px; }
         .mid-ml-card { transition: transform .2s ease; }
-        .mid-ml-card[role="link"]:active { transform: scale(.985); }
+        .mid-ml-card:has(.mid-ml-card-link:active) { transform: scale(.985); }
         .mid-ml-edit { transition: background .2s, border-color .2s; }
         .mid-ml-edit:hover { background: ${C.goldSoft} !important; border-color: ${C.gold} !important; }
-        .mid-ml-card[role="link"]:has(.mid-ml-edit:active):active { transform: none; }
         .mid-ml-spin { animation: mid-ml-turn 6s linear infinite; }
         @keyframes mid-ml-turn { to { transform: rotate(360deg); } }
         @media (prefers-reduced-motion: reduce) {
@@ -1038,14 +1068,42 @@ export default function MyList({ onNavigate }) {
           <div role="group" aria-label="Filter by status" style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
             {tabs}
           </div>
-          <FilterField value={searchQuery} onChange={setSearch} isCompact={false} />
+          <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
+            {/* The table has no Date Added column, so its sort lives here */}
+            <button
+              type="button"
+              className="mid-ml-dateadded"
+              onClick={() => handleSort('createdAt')}
+              aria-pressed={sortKey === 'createdAt'}
+              aria-label={sortKey === 'createdAt'
+                ? `Sorted by date added, ${sortDir === 'asc' ? 'oldest' : 'newest'} first`
+                : 'Sort by date added'}
+              style={{
+                display: 'inline-flex', alignItems: 'center', gap: 7, minHeight: 38, padding: '0 14px',
+                borderRadius: 999, cursor: 'pointer', whiteSpace: 'nowrap',
+                fontFamily: FONT.display, fontSize: 10.5, fontWeight: 600, letterSpacing: '0.16em', textTransform: 'uppercase',
+                color: sortKey === 'createdAt' ? C.gold : C.textMuted,
+                background: sortKey === 'createdAt' ? C.goldSoft : 'rgba(9,16,21,0.7)',
+                border: `1px solid ${sortKey === 'createdAt' ? C.gold + '77' : C.borderGold}`,
+              }}
+            >
+              <CalendarIcon size={13} />
+              Date added
+              {sortKey === 'createdAt' && <ArrowIcon dir={sortDir} size={12} />}
+            </button>
+            <FilterField value={searchQuery} onChange={setSearch} isCompact={false} />
+          </div>
         </div>
       )}
 
       {/* Count */}
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'flex-end', gap: 10, padding: isCompact ? '14px 0 0' : '18px 0 0' }}>
         <span aria-live="polite" style={{ fontSize: 12, color: C.textDim, fontFamily: FONT.display, letterSpacing: '0.16em', textTransform: 'uppercase' }}>
-          <span style={{ color: C.gold, fontWeight: 700 }}>{filtered.length}</span> entr{filtered.length !== 1 ? 'ies' : 'y'}
+          {loading ? (
+            'Counting…'
+          ) : loadError ? null : (
+            <><span style={{ color: C.gold, fontWeight: 700 }}>{filtered.length}</span> entr{filtered.length !== 1 ? 'ies' : 'y'}</>
+          )}
         </span>
       </div>
       <KnotRule color={C.gold} style={{ marginTop: 10 }} />
@@ -1087,7 +1145,7 @@ export default function MyList({ onNavigate }) {
             <EmptyNotice status={activeTab} searchQuery={searchQuery} countryFiltered={countryFiltered} compact />
           ) : (
             filtered.map(drama => (
-              <MobileDramaCard key={drama._id} drama={drama} onNavigate={onNavigate} onEdit={setEditing} />
+              <MobileDramaCard key={drama._id} drama={drama} onEdit={setEditing} />
             ))
           )}
         </div>
@@ -1107,7 +1165,7 @@ export default function MyList({ onNavigate }) {
                 {filtered.length === 0
                   ? <EmptyState status={activeTab} searchQuery={searchQuery} countryFiltered={countryFiltered} />
                   : filtered.map((drama, i) => (
-                      <DramaRow key={drama._id} drama={drama} index={i} onNavigate={onNavigate} onEdit={setEditing} />
+                      <DramaRow key={drama._id} drama={drama} index={i} onOpen={openInfo} onEdit={setEditing} />
                     ))
                 }
               </tbody>

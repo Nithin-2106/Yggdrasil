@@ -12,6 +12,8 @@ import ErrorBoundary from '../../components/ErrorBoundary'
 import { useAuth } from '../../context/AuthContext'
 import { C, FONT } from './theme'
 import { SerpentEmblem, TreeGlyph, KnotRule } from './ornaments'
+import { MID_NAV } from './entryShared'
+import { usePageTitle } from '../../hooks/usePageTitle'
 import './midgard.css'
 
 function SearchIcon({ size = 15, color }) {
@@ -145,6 +147,9 @@ function TreeButton({ onClick, block = false }) {
   )
 }
 
+// iPhone status bar / notch height (0 elsewhere)
+const SAFE_TOP = 'env(safe-area-inset-top, 0px)'
+
 // ── Navbar ────────────────────────────────────────────────────────────────────
 function Navbar({ activePage, onNavigate, onSearch, isCompact }) {
   const navigate = useNavigate()
@@ -183,12 +188,14 @@ function Navbar({ activePage, onNavigate, onSearch, isCompact }) {
 
       <nav style={{
         position: 'fixed', top: 0, left: 0, right: 0, zIndex: 100,
-        height: 68,
+        // Clears the iPhone status bar / notch (viewport-fit=cover)
+        height: `calc(68px + ${SAFE_TOP})`, paddingTop: SAFE_TOP, boxSizing: 'border-box',
         background: solid ? 'rgba(6,12,16,0.9)' : 'linear-gradient(180deg, rgba(6,12,16,0.85), rgba(6,12,16,0))',
         borderBottom: `1px solid ${solid ? C.borderGold : 'transparent'}`,
         boxShadow: solid ? '0 10px 30px rgba(0,0,0,0.35)' : 'none',
         display: 'flex', alignItems: 'center',
-        padding: isCompact ? '0 16px' : '0 36px',
+        paddingLeft: isCompact ? 'max(16px, env(safe-area-inset-left, 0px))' : 36,
+        paddingRight: isCompact ? 'max(16px, env(safe-area-inset-right, 0px))' : 36,
         transition: 'background .35s ease, border-color .35s ease, box-shadow .35s ease',
       }}>
         {/* aurora thread along the top edge */}
@@ -258,9 +265,10 @@ function Navbar({ activePage, onNavigate, onSearch, isCompact }) {
       {/* Mobile dropdown panel */}
       {isCompact && menuOpen && (
         <>
-          <div onClick={() => setMenuOpen(false)} aria-hidden="true" style={{ position: 'fixed', inset: 0, top: 68, zIndex: 98, background: 'rgba(3,7,10,0.55)' }} />
+          <div onClick={() => setMenuOpen(false)} aria-hidden="true" style={{ position: 'fixed', inset: 0, top: `calc(68px + ${SAFE_TOP})`, zIndex: 98, background: 'rgba(3,7,10,0.55)' }} />
           <div style={{
-            position: 'fixed', top: 68, left: 0, right: 0, zIndex: 99,
+            position: 'fixed', top: `calc(68px + ${SAFE_TOP})`, left: 0, right: 0, zIndex: 99,
+            maxHeight: `calc(100dvh - 68px - ${SAFE_TOP})`, overflowY: 'auto',
             background: 'rgba(9,16,21,0.98)',
             borderBottom: `1px solid ${C.borderGold}`,
             boxShadow: '0 24px 50px rgba(0,0,0,0.5)',
@@ -341,6 +349,7 @@ function PageTitle({ activePage, searchQuery }) {
 
 // ── Sign-in prompt (My List while logged out) ─────────────────────────────────
 function SignInPrompt({ onSignIn }) {
+  usePageTitle('My List · Midgard')
   return (
     <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', minHeight: '35vh', gap: 18, textAlign: 'center' }}>
       <SerpentEmblem size={54} color={C.gold} strokeWidth={1} style={{ opacity: .6 }} />
@@ -438,13 +447,18 @@ export default function Midgard() {
     const next = new URLSearchParams({ page })
     if (page === 'Search') next.set('q', payload)
     if (page === 'Info')   next.set('id', payload)
-    setSearchParams(next)
+    // The flag tells Info's Back that the previous entry is a Midgard page
+    setSearchParams(next, { state: MID_NAV })
   }
 
-  // Back from Info: return to wherever the user came from (Dashboard, Browse,
-  // My List, Search) if there is in-app history; otherwise land on Dashboard.
+  // Back from Info: step back only when the previous history entry is a
+  // Midgard page (this entry was reached from inside the realm). Opened
+  // directly, from a bookmark or from another realm, Back lands on the
+  // Midgard Dashboard instead of leaving the realm.
+  const location = useLocation()
+  const cameFromMidgard = !!location.state?.midgard
   const handleBack = () => {
-    if (window.history.state?.idx > 0) navigate(-1)
+    if (cameFromMidgard && window.history.state?.idx > 0) navigate(-1)
     else handleNavigate('Dashboard')
   }
 
@@ -465,7 +479,9 @@ export default function Midgard() {
       <main style={{
         position: 'relative', zIndex: 1,
         maxWidth: 1680, margin: '0 auto',
-        padding: isCompact ? '92px 16px 64px' : '112px 44px 96px',
+        padding: isCompact
+          ? `calc(92px + ${SAFE_TOP}) max(16px, env(safe-area-inset-right, 0px)) 64px max(16px, env(safe-area-inset-left, 0px))`
+          : `calc(112px + ${SAFE_TOP}) 44px 96px`,
       }}>
         <PageTitle activePage={activePage} searchQuery={searchQuery} />
 
@@ -476,13 +492,13 @@ export default function Midgard() {
           onReturnHome={() => handleNavigate('Dashboard')}
         >
           {activePage === 'Dashboard' && (
-            <Dashboard onNavigate={handleNavigate} isCompact={isCompact} />
+            <Dashboard isCompact={isCompact} />
           )}
           {activePage === 'Browse' && (
-            <BrowsePage onNavigate={handleNavigate} />
+            <BrowsePage />
           )}
           {activePage === 'My List' && user && (
-            <MyList onNavigate={handleNavigate} />
+            <MyList />
           )}
           {activePage === 'My List' && !user && !loading && (
             <SignInPrompt onSignIn={() => navigate('/profile')} />
@@ -492,7 +508,6 @@ export default function Midgard() {
               key={searchQuery}
               query={searchQuery}
               onSearch={q => handleNavigate('Search', q)}
-              onSelectDrama={item => handleNavigate('Info', item.id)}
             />
           )}
           {activePage === 'Info' && (

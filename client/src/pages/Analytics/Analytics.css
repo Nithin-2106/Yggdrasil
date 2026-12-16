@@ -32,8 +32,10 @@
 
 /* ---------------- top bar ---------------- */
 .ya-bar {
-  position: sticky; top: 0; z-index: 50; height: 64px;
-  display: flex; align-items: center; gap: 14px; padding: 0 clamp(14px, 4vw, 40px);
+  /* On iPhones the bar grows to clear the status bar / notch. */
+  position: sticky; top: 0; z-index: 50; height: calc(64px + env(safe-area-inset-top)); box-sizing: border-box;
+  display: flex; align-items: center; gap: 14px;
+  padding: env(safe-area-inset-top) max(clamp(14px, 4vw, 40px), env(safe-area-inset-right)) 0 max(clamp(14px, 4vw, 40px), env(safe-area-inset-left));
   background: linear-gradient(180deg, rgba(4, 10, 14, .96), rgba(4, 10, 14, .82));
   border-bottom: 1px solid var(--line);
 }
@@ -197,7 +199,9 @@
 .ya-legend-row em { font-style: normal; font-size: 11px; color: var(--dim); min-width: 3.4ch; text-align: right; }
 
 /* ---------------- curve & columns ---------------- */
-.ya-plot { position: relative; }
+.ya-plot { position: relative; border-radius: 10px; }
+.ya-plot:focus { outline: none; }
+.ya-plot:focus-visible { outline: 2px solid rgba(243, 220, 149, .7); outline-offset: 4px; }
 .ya-plot svg { display: block; width: 100%; height: auto; overflow: visible; }
 .ya-axis { font-family: var(--cinzel); font-size: 10px; fill: var(--dim); }
 .ya-gridline { stroke: rgba(255, 255, 255, .06); stroke-width: 1; }

@@ -77,14 +77,17 @@ async function handler(req, res) {
         return res.status(429).json({ message: 'Too many accounts created from this network. Please try again later.' })
       }
 
-      const exists = await User.findOne({
-        $or: [
-          { email: email.toLowerCase() },
-          { username: { $regex: `^${escapeRegex(username.trim())}$`, $options: 'i' } }
-        ]
-      })
-      if (exists)
-        return res.status(400).json({ message: 'Username or email already taken' })
+      // A taken username is public anyway, so say so plainly (and don't
+      // count it). A taken email is not said outright, and does count toward
+      // the limit, so sign-up can't be used to probe which emails have accounts.
+      const nameTaken = await User.exists({ username: { $regex: `^${escapeRegex(username.trim())}$`, $options: 'i' } })
+      if (nameTaken)
+        return res.status(400).json({ message: 'That username is taken — try another' })
+      const emailTaken = await User.exists({ email: email.toLowerCase() })
+      if (emailTaken) {
+        await recordAttempt(key, REGISTER_WINDOW_MS)
+        return res.status(400).json({ message: 'We couldn’t create an account with that email. If it’s yours, sign in instead.' })
+      }
 
       const user = await User.create({
         username: username.trim(),

@@ -15,7 +15,7 @@ const TTL_DETAIL = 10 * 60 * 1000
 const MEDIA_FIELDS = `
   id
   title { english romaji native }
-  coverImage { large extraLarge }
+  coverImage { medium large extraLarge }
   format
   status
   countryOfOrigin
@@ -82,18 +82,27 @@ export function formatStatus(status) {
 }
 
 // ── Search ────────────────────────────────────────────────────────────────────
-// Resolves to the matching titles, or to `null` when AniList couldn't be
-// reached (so callers can tell "no results" from "search failed"). Adult
-// titles are left out unless `includeAdult` is set; the default stays off.
-export async function searchManga(query, { includeAdult = false } = {}) {
-  if (!query?.trim()) return []
-  const q = query.trim()
+const SEARCH_PER_PAGE = 24
+
+// "Solo", " solo " and "SOLO  leveling" are one search as far as AniList is
+// concerned, so they share one cache entry (and one request).
+export function normaliseSearchQuery(query) {
+  return String(query || '').trim().replace(/\s+/g, ' ').toLowerCase()
+}
+
+// One page of results: `{ media, hasNextPage }`, or `null` when AniList
+// couldn't be reached (so callers can tell "no results" from "search
+// failed"). Adult titles are left out unless `includeAdult` is set.
+export async function searchMangaPage(query, { includeAdult = false, page = 1 } = {}) {
+  const q = normaliseSearchQuery(query)
+  if (!q) return { media: [], hasNextPage: false }
   const adultFilter = includeAdult ? '' : 'isAdult: false'
 
-  return withCache(`anilist:search:${includeAdult ? 'adult:' : ''}${q}`, TTL_SEARCH, async () => {
+  return withCache(`anilist:search:${includeAdult ? 'adult:' : ''}p${page}:${q}`, TTL_SEARCH, async () => {
     const qGql = `
-      query ($search: String) {
-        Page(page: 1, perPage: 24) {
+      query ($search: String, $page: Int) {
+        Page(page: $page, perPage: ${SEARCH_PER_PAGE}) {
+          pageInfo { hasNextPage }
           media(
             search: $search
             type: MANGA
@@ -106,10 +115,19 @@ export async function searchManga(query, { includeAdult = false } = {}) {
         }
       }
     `
-    const data = await anilistFetch(qGql, { search: q })
+    const data = await anilistFetch(qGql, { search: q, page })
     if (!data) throw new Uncached(null)
-    return data?.Page?.media || []
+    return {
+      media: data?.Page?.media || [],
+      hasNextPage: !!data?.Page?.pageInfo?.hasNextPage,
+    }
   })
+}
+
+// First page only, as a plain list (or `null` when AniList is unreachable).
+export async function searchManga(query, opts = {}) {
+  const res = await searchMangaPage(query, { ...opts, page: 1 })
+  return res ? res.media : null
 }
 
 // ── Dashboard bundle ──────────────────────────────────────────────────────────

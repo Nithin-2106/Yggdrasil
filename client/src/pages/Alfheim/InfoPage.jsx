@@ -1,21 +1,23 @@
 import { useState, useEffect, useCallback } from 'react'
 import axios from 'axios'
-import { useNavigate } from 'react-router-dom'
+import { Link, useNavigate } from 'react-router-dom'
 import { useAuth } from '../../context/AuthContext'
 import { useIsCompact } from '../../hooks/useMediaQuery'
+import { usePageTitle } from '../../hooks/usePageTitle'
 import {
   fetchAnimeDetail,
   detectAnimeFormat,
   getTitle,
   getYear,
   getCover,
+  getCardCover,
   formatScore,
   formatStatus,
   formatSource,
 } from '../../utils/anilistAnimeSearch'
 import { C, FONT, FORMAT_COLOR } from './theme'
 import { Filigree, RuneStone, ElvenStar, KnotRule } from './ornaments'
-import { clickable } from './a11y'
+import { infoTo, linkReset } from './infoLink'
 import EntryModal from './EntryModal'
 import { RetryButton, BusyNote } from './feedback'
 import { STATUS_CONFIG, myRatingColor, episodeProgress } from './entryShared'
@@ -174,23 +176,33 @@ function StaffCard({ edge }) {
 }
 
 // ── Relation card ─────────────────────────────────────────────────────────────
-function RelationCard({ edge, onOpen }) {
+// ANIME relations open in Alfheim; MANGA relations in Valhalla's Info page
+function relationTo(rel) {
+  if (!rel?.id) return null
+  if (rel.type === 'ANIME') return infoTo(rel.id)
+  if (rel.type === 'MANGA') return `/valhalla?page=Info&id=${encodeURIComponent(rel.id)}`
+  return null
+}
+
+function RelationCard({ edge }) {
   const [hov, setHov] = useState(false)
   const rel      = edge.node
   const relType  = edge.relationType
-  const cover    = rel.coverImage?.large
+  const cover    = getCardCover(rel)
   const relColor = {
     PREQUEL: C.primary, SEQUEL: C.aurora, ADAPTATION: C.gold,
     SIDE_STORY: C.silver, SPIN_OFF: C.silver, ALTERNATIVE: C.silver, SOURCE: C.crystal,
   }[relType] || C.textMuted
-  const canOpen = !!onOpen && !!rel?.id && (rel.type === 'ANIME' || rel.type === 'MANGA')
+  const to       = relationTo(rel)
+  const canOpen  = !!to
   const relTitle = rel.title?.english || rel.title?.romaji
+  // A real link when the title can be opened; otherwise a plain card
+  const Wrap     = canOpen ? Link : 'div'
 
   return (
-    <div onMouseEnter={() => setHov(true)} onMouseLeave={() => setHov(false)}
-      {...clickable(() => onOpen(rel), canOpen)}
-      aria-label={canOpen ? `${relType?.replace(/_/g, ' ').toLowerCase()}: ${relTitle}` : undefined}
-      style={{ width: 122, flexShrink: 0, borderRadius: 12, transform: hov ? 'translateY(-5px)' : 'none', transition: 'transform .4s cubic-bezier(.16,1,.3,1)', cursor: canOpen ? 'pointer' : 'default' }}
+    <Wrap onMouseEnter={() => setHov(true)} onMouseLeave={() => setHov(false)}
+      {...(canOpen ? { to, 'aria-label': `${relType?.replace(/_/g, ' ').toLowerCase()}: ${relTitle}` } : {})}
+      style={{ ...linkReset, display: 'block', width: 122, flexShrink: 0, borderRadius: 12, transform: hov ? 'translateY(-5px)' : 'none', transition: 'transform .4s cubic-bezier(.16,1,.3,1)', cursor: canOpen ? 'pointer' : 'default' }}
     >
       <div style={{ width: 122, height: 172, background: C.surface, borderRadius: 12, border: `1px solid ${hov ? relColor + '99' : 'rgba(255,255,255,0.06)'}`, overflow: 'hidden', position: 'relative', transition: 'border-color .25s' }}>
         {cover ? <img src={cover} alt="" loading="lazy" style={{ width: '100%', height: '100%', objectFit: 'cover' }} /> : placeholder(24)}
@@ -205,7 +217,7 @@ function RelationCard({ edge, onOpen }) {
       <div style={{ fontSize: 9.5, color: C.textDim, marginTop: 3, letterSpacing: '0.06em', fontFamily: FONT.display }}>
         {rel.format?.replace(/_/g, ' ')} · {rel.type}
       </div>
-    </div>
+    </Wrap>
   )
 }
 
@@ -256,11 +268,10 @@ function HeroStat({ label, rune, children, sub }) {
 // ── Main InfoPage ─────────────────────────────────────────────────────────────
 export default function InfoPage({ anilistId, onBack }) {
   const navigate = useNavigate()
-  const { user } = useAuth()
+  const { user, loading: authLoading } = useAuth()
   const isCompact = useIsCompact()
 
   const [data,         setData]         = useState(null)
-  const [existing,     setExisting]     = useState(null)
   const [loading,      setLoading]      = useState(true)
   const [reloadKey,    setReloadKey]    = useState(0)
   const [showModal,    setShowModal]    = useState(false)
@@ -268,15 +279,41 @@ export default function InfoPage({ anilistId, onBack }) {
   const [showSpoilers, setShowSpoilers] = useState(false)
   const [synopsisOpen, setSynopsisOpen] = useState(false)
 
-  const fetchExisting = useCallback(async (animeId) => {
-    if (!user) { setExisting(null); return }
-    try {
-      const r = await axios.get(API, { params: { anilistId: animeId } })
-      setExisting(r.data?.[0] ?? null)
-    } catch {
-      // list lookup failed — the page still works without it
-    }
-  }, [user])
+  // The user's own entry for this title. It belongs to one user + title
+  // (`lookup.key`), so a stale answer is never shown, and until the check
+  // has finished the page shows neither "Add" nor the entry.
+  const userKey   = user ? String(user._id || user.id || user.email || 'me') : null
+  const lookupKey = `${userKey}:${anilistId}`
+  const [lookup, setLookup] = useState({ key: null, entry: null })
+  const existing      = user && lookup.key === lookupKey ? lookup.entry : null
+  const existingReady = !authLoading && (!user || lookup.key === lookupKey)
+  const setExisting   = useCallback(entry => setLookup({ key: lookupKey, entry }), [lookupKey])
+
+  // Resolves to the entry (or null), or undefined when the lookup failed
+  const lookUpEntry = useCallback(
+    () => axios.get(API, { params: { anilistId: Number(anilistId) } })
+      .then(r => r.data?.[0] ?? null)
+      .catch(() => undefined),
+    [anilistId],
+  )
+  // A failed lookup keeps what's known (the page still works without it)
+  // but stops the waiting
+  const applyLookup = useCallback(entry => setLookup(l => (
+    entry === undefined && l.key === lookupKey ? l : { key: lookupKey, entry: entry ?? null }
+  )), [lookupKey])
+  const fetchExisting = useCallback(() => {
+    if (user && anilistId) lookUpEntry().then(applyLookup)
+  }, [user, anilistId, lookUpEntry, applyLookup])
+
+  // Even when AniList fails, the user's own entry is looked up so it can
+  // still be edited or deleted from the failure screen. Signed out (once
+  // auth has settled) there is nothing to look up.
+  useEffect(() => {
+    if (authLoading || !user || !anilistId) return
+    let cancelled = false
+    lookUpEntry().then(entry => { if (!cancelled) applyLookup(entry) })
+    return () => { cancelled = true }
+  }, [authLoading, user, anilistId, lookUpEntry, applyLookup])
 
   // Alfheim scrolls a newly opened title to the top (and restores the
   // position on Back), so this page doesn't scroll itself.
@@ -284,25 +321,21 @@ export default function InfoPage({ anilistId, onBack }) {
     if (!anilistId) return
     // Per-title state starts fresh: Alfheim keys InfoPage by anilistId,
     // so a different title remounts this component instead of resetting here.
-
     let cancelled = false
-    const run = async () => {
-      let d = null
-      try {
-        d = await fetchAnimeDetail(Number(anilistId))
-      } catch (err) {
+    fetchAnimeDetail(Number(anilistId))
+      .catch(err => {
         if (!cancelled) console.error('InfoPage fetch error:', err)
-      }
-      if (cancelled) return
-      setData(d)
-      // Even when AniList fails, look up the user's own entry so it can
-      // still be edited or deleted from the failure screen.
-      await fetchExisting(d ? d.id : Number(anilistId))
-      if (!cancelled) setLoading(false)
-    }
-    run()
+        return null
+      })
+      .then(d => {
+        if (cancelled) return
+        setData(d)
+        setLoading(false)
+      })
     return () => { cancelled = true }
-  }, [anilistId, fetchExisting, reloadKey])
+  }, [anilistId, reloadKey])
+
+  usePageTitle(data ? `${getTitle(data)} · Alfheim` : 'Alfheim')
 
   const closeModal = useCallback(() => setShowModal(false), [])
   const retry = () => { setLoading(true); setReloadKey(k => k + 1) }
@@ -338,7 +371,7 @@ export default function InfoPage({ anilistId, onBack }) {
           animeData={null}
           existingEntry={existing}
           onClose={closeModal}
-          onSaved={() => { setShowModal(false); fetchExisting(Number(anilistId)) }}
+          onSaved={() => { setShowModal(false); fetchExisting() }}
           onDeleted={() => { setShowModal(false); setExisting(null) }}
           onFoundExisting={setExisting}
           isCompact={isCompact}
@@ -380,13 +413,6 @@ export default function InfoPage({ anilistId, onBack }) {
     .slice(0, 24)
 
   const relationEdges = data.relations?.edges || []
-
-  // ANIME relations open here; MANGA relations jump to Valhalla's Info page
-  const openRelation = (node) => {
-    if (!node?.id) return
-    if (node.type === 'ANIME') navigate(`/alfheim?page=Info&id=${node.id}`)
-    else if (node.type === 'MANGA') navigate(`/valhalla?page=Info&id=${node.id}`)
-  }
 
   const allTags = [...(data.tags || [])].sort((a, b) => (b.rank || 0) - (a.rank || 0))
   const spoilerCount = allTags.filter(t => t.isMediaSpoiler).length
@@ -445,6 +471,11 @@ export default function InfoPage({ anilistId, onBack }) {
               </div>
             </div>
 
+            {!existingReady ? (
+              // Still checking the list: a quiet placeholder, so "Add to My
+              // List" never flashes before the user's entry arrives
+              <div role="status" aria-label="Checking your list" style={{ width: posterW, height: 46, borderRadius: 999, border: '1px solid rgba(255,255,255,0.07)', boxSizing: 'border-box', ...shimmerBg }} />
+            ) : (
             <button
               type="button"
               onClick={() => { if (!user) { navigate('/profile'); return } setShowModal(true) }}
@@ -465,6 +496,7 @@ export default function InfoPage({ anilistId, onBack }) {
                 ? <><span aria-hidden="true" style={{ fontSize: 14 }}>{statusCfg?.rune}</span> {existing.status} · Edit</>
                 : <>+ Add to My List</>}
             </button>
+            )}
           </div>
 
           {/* Info column */}
@@ -508,7 +540,7 @@ export default function InfoPage({ anilistId, onBack }) {
                   </div>
                 </HeroStat>
               )}
-              <HeroStat label="Mine" rune="★" sub={!existing ? 'Not in list' : null}>
+              <HeroStat label="Mine" rune="★" sub={existingReady && !existing ? 'Not in list' : null}>
                 <div style={{ display: 'flex', alignItems: 'baseline', gap: 4, justifyContent: isCompact ? 'center' : 'flex-start' }}>
                   <span style={{ fontFamily: FONT.display, fontSize: isCompact ? 34 : 42, fontWeight: 700, color: myRatingColor(existing?.rating), lineHeight: 1, transition: 'color .3s' }}>
                     {existing?.rating || '—'}
@@ -734,7 +766,7 @@ export default function InfoPage({ anilistId, onBack }) {
         <section className="alf-section" style={sectionStyle}>
           <SectionDivider title="Related Titles" rune="ᚦ" right={`${relationEdges.length} related`} />
           <div style={{ display: 'flex', gap: 16, flexWrap: 'wrap', justifyContent: isCompact ? 'center' : 'flex-start' }}>
-            {relationEdges.map((edge, i) => <RelationCard key={i} edge={edge} onOpen={openRelation} />)}
+            {relationEdges.map((edge, i) => <RelationCard key={i} edge={edge} />)}
           </div>
         </section>
       )}
@@ -745,7 +777,7 @@ export default function InfoPage({ anilistId, onBack }) {
           animeData={data}
           existingEntry={existing}
           onClose={closeModal}
-          onSaved={() => { setShowModal(false); fetchExisting(data.id) }}
+          onSaved={() => { setShowModal(false); fetchExisting() }}
           onDeleted={() => { setShowModal(false); setExisting(null) }}
           // Saving as new hit "already in your list": the modal switches to
           // the stored entry and the page follows it

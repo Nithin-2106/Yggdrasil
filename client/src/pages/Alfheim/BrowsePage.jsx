@@ -1,13 +1,14 @@
 // client/src/pages/Alfheim/BrowsePage.jsx
 import { useState, useEffect, useRef, useCallback } from 'react'
-import { useSearchParams } from 'react-router-dom'
+import { Link, useSearchParams } from 'react-router-dom'
 import { useIsCompact } from '../../hooks/useMediaQuery'
+import { usePageTitle } from '../../hooks/usePageTitle'
 import { anilistFetchCached } from '../../utils/anilistClient'
-import { detectAnimeFormat } from '../../utils/anilistAnimeSearch'
+import { detectAnimeFormat, getCardCover } from '../../utils/anilistAnimeSearch'
 import { C, FONT, FORMAT_COLOR } from './theme'
 import { ElvenStar, Filigree, RuneStone, KnotRule } from './ornaments'
-import { clickable } from './a11y'
 import { ErrorNotice, InlineError, BusyNote } from './feedback'
+import { infoTo, linkReset } from './infoLink'
 
 // Browse pages are kept in memory for 15 minutes, so flipping between sort
 // tabs and formats doesn't spend AniList's ~30-a-minute budget again.
@@ -16,6 +17,9 @@ const BROWSE_TTL = 15 * 60 * 1000
 const PER_PAGE  = 25
 const PAGE_SIZE = 24
 const RADIUS    = 12
+// Flicking through tabs: a tab only starts loading once it has been open
+// this long, so tabs passed on the way don't spend requests
+const TAB_SETTLE_MS = 220
 
 // Runes: Wunjo (joy, now showing), Tiwaz (glory), Thurisaz (force of the
 // crowd), Naudiz (the waiting need).
@@ -37,7 +41,7 @@ const FORMAT_FILTERS = [
 const MEDIA_FIELDS = `
   id
   title { english romaji native }
-  coverImage { large extraLarge }
+  coverImage { medium large }
   format
   status
   averageScore
@@ -81,10 +85,6 @@ function buildQuery(sortKey, formatKey, page) {
 
 function getTitle(item) {
   return item.title?.english || item.title?.romaji || item.title?.native || ''
-}
-
-function getCover(item) {
-  return item.coverImage?.extraLarge || item.coverImage?.large || ''
 }
 
 function formatScore(score) {
@@ -133,25 +133,26 @@ function SkeletonCard() {
   )
 }
 
-function AnimeCard({ item, onNavigate, isCompact }) {
+function AnimeCard({ item, isCompact }) {
   const [hovered, setHovered] = useState(false)
   const format   = detectAnimeFormat(item)
   const fColor   = FORMAT_COLOR[format] || C.primary
   const title    = getTitle(item)
-  const cover    = getCover(item)
+  const cover    = getCardCover(item)
   const score    = formatScore(item.averageScore)
   const hasScore = score && parseFloat(score) > 0
   const year     = item.startDate?.year || null
 
   return (
-    <div
-      {...clickable(() => onNavigate('Info', item.id))}
+    <Link
+      to={infoTo(item.id)}
       aria-label={title}
       onMouseEnter={() => setHovered(true)}
       onMouseLeave={() => setHovered(false)}
       onFocus={() => setHovered(true)}
       onBlur={() => setHovered(false)}
       style={{
+        ...linkReset,
         minWidth: 0, cursor: 'pointer', borderRadius: RADIUS,
         display: 'flex', flexDirection: 'column',
         transform: hovered ? 'translateY(-8px)' : 'none',
@@ -214,7 +215,7 @@ function AnimeCard({ item, onNavigate, isCompact }) {
           )}
         </div>
       </div>
-    </div>
+    </Link>
   )
 }
 
@@ -322,13 +323,15 @@ const tinyLabel = {
 // ── Loading ───────────────────────────────────────────────────────────────────
 
 // Fetches up to `count` pages from `startPage`. Stops at the last page or at
-// a failure; anything that arrived before a failure is kept.
-async function fetchPages(sortKey, formatKey, startPage, count) {
+// a failure; anything that arrived before a failure is kept. `isStale` says
+// the user has moved to another tab: no further page is requested then.
+async function fetchPages(sortKey, formatKey, startPage, count, isStale = () => false) {
   const items = []
   let page = startPage
   let exhausted = false
   let failed = false
   for (let i = 0; i < count; i++) {
+    if (isStale()) break
     const { query, variables } = buildQuery(sortKey, formatKey, page)
     const data = await anilistFetchCached(query, variables, { ttl: BROWSE_TTL })
     if (!data) { failed = true; break }
@@ -345,7 +348,7 @@ async function fetchPages(sortKey, formatKey, startPage, count) {
 function mergeItems(pool, items) {
   const seen = new Set(pool.map(i => i.id))
   const fresh = items.filter(i => {
-    if (seen.has(i.id) || getCover(i) === '') return false
+    if (seen.has(i.id) || getCardCover(i) === '') return false
     seen.add(i.id)
     return true
   })
@@ -374,7 +377,8 @@ const validFormat = v => (FORMAT_FILTERS.some(f => f.key === v) ? v : 'all')
 
 // ── Main ──────────────────────────────────────────────────────────────────────
 
-export default function BrowsePage({ onNavigate }) {
+export default function BrowsePage() {
+  usePageTitle('Browse · Alfheim')
   // Sort and format live in the URL (?browse=…&format=…), so Back restores them
   const [searchParams, setSearchParams] = useSearchParams()
   const sortMode     = validSort(searchParams.get('browse'))
@@ -394,37 +398,49 @@ export default function BrowsePage({ onNavigate }) {
   // A new sort/format starts from its own (possibly remembered) state
   if (st.key !== key) setSt(initialState(key))
 
-  const fetching = useRef(false)
+  // Which sort/format is on screen (for requests that outlive their tab),
+  // and which one is loading more right now
+  const activeKey  = useRef(key)
+  const fetching   = useRef(null)
+  const firstLoad  = useRef(true)
+  useEffect(() => { activeKey.current = key }, [key])
 
   useEffect(() => {
     if (!st.loading && st.pool.length) remember(st)
   }, [st])
 
-  // First two pages for this sort/format (also re-run by Retry)
+  // First two pages for this sort/format (also re-run by Retry). After the
+  // first load it waits a moment, so a tab the user only passes through
+  // never sends a request; leaving mid-load stops before the next page.
   useEffect(() => {
     if (!st.loading || st.key !== key) return
     let cancelled = false
-    fetchPages(sortMode, formatFilter, 1, 2).then(res => {
-      if (cancelled) return
-      setSt(s => (s.key !== key ? s : {
-        ...s,
-        pool:      mergeItems([], res.items),
-        nextPage:  res.nextPage,
-        exhausted: res.exhausted,
-        loading:   false,
-        // Page 1 arrived but page 2 failed: no error yet, the scroll retries it
-        error:     res.failed && res.items.length === 0,
-      }))
-    })
-    return () => { cancelled = true }
+    const delay = firstLoad.current ? 0 : TAB_SETTLE_MS
+    firstLoad.current = false
+    const timer = setTimeout(() => {
+      fetchPages(sortMode, formatFilter, 1, 2, () => cancelled).then(res => {
+        if (cancelled) return
+        setSt(s => (s.key !== key ? s : {
+          ...s,
+          pool:      mergeItems([], res.items),
+          nextPage:  res.nextPage,
+          exhausted: res.exhausted,
+          loading:   false,
+          // Page 1 arrived but page 2 failed: no error yet, the scroll retries it
+          error:     res.failed && res.items.length === 0,
+        }))
+      })
+    }, delay)
+    return () => { cancelled = true; clearTimeout(timer) }
   }, [st.loading, st.key, key, sortMode, formatFilter])
 
   const expandPool = useCallback(async (fromPage) => {
-    if (fetching.current) return
-    fetching.current = true
-    setSt(s => ({ ...s, expanding: true, error: false }))
-    const res = await fetchPages(sortMode, formatFilter, fromPage, 1)
-    fetching.current = false
+    if (fetching.current === key) return
+    fetching.current = key
+    setSt(s => (s.key !== key ? s : { ...s, expanding: true, error: false }))
+    const res = await fetchPages(sortMode, formatFilter, fromPage, 1, () => activeKey.current !== key)
+    if (fetching.current === key) fetching.current = null
+    // A reply for a tab the user has left is dropped
     setSt(s => (s.key !== key ? s : {
       ...s,
       expanding: false,
@@ -559,7 +575,7 @@ export default function BrowsePage({ onNavigate }) {
       }}>
         {loading
           ? Array.from({ length: PAGE_SIZE }).map((_, i) => <SkeletonCard key={i} />)
-          : displayed.map(item => <AnimeCard key={item.id} item={item} onNavigate={onNavigate} isCompact={isCompact} />)
+          : displayed.map(item => <AnimeCard key={item.id} item={item} isCompact={isCompact} />)
         }
       </div>
 

@@ -446,7 +446,7 @@ export default function EntryModal({ animeData, existingEntry: existingProp, onC
           position: 'fixed', inset: 0, zIndex: 500,
           background: 'rgba(4,6,14,0.86)',
           display: 'flex', alignItems: isCompact ? 'flex-end' : 'center', justifyContent: 'center',
-          padding: isCompact ? '64px 0 0' : '88px 24px 24px',
+          padding: isCompact ? 'calc(64px + env(safe-area-inset-top, 0px)) 0 0' : '88px 24px 24px',
         }}
       >
         <div
@@ -458,7 +458,7 @@ export default function EntryModal({ animeData, existingEntry: existingProp, onC
             background: `linear-gradient(180deg, ${C.surfaceHover}, ${C.surface} 30%)`,
             border: `1px solid ${C.borderGold}`,
             borderRadius: isCompact ? '20px 20px 0 0' : 20,
-            width: '100%', maxWidth: 760, maxHeight: isCompact ? 'calc(100dvh - 64px)' : 'calc(100vh - 112px)',
+            width: '100%', maxWidth: 760, maxHeight: isCompact ? 'calc(100dvh - 64px - env(safe-area-inset-top, 0px))' : 'calc(100vh - 112px)',
             overflowY: 'auto', position: 'relative',
             boxShadow: `0 30px 90px rgba(0,0,0,0.8), 0 0 70px ${C.gold}12`,
             animation: 'alf-rise .4s cubic-bezier(.16,1,.3,1)',

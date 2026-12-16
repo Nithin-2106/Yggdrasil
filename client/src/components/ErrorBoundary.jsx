@@ -146,8 +146,7 @@ function ErrorFallback({ colors: C, realmName, error, onRetry, onReturnHome, ret
 
 // A page file that failed to download (usually: the app was updated while
 // this tab was open) can't be fixed by re-rendering — only a reload helps.
-// eslint-disable-next-line react-refresh/only-export-components
-export function isChunkLoadError(error) {
+function isChunkLoadError(error) {
   const text = `${error?.name || ''} ${error?.message || ''}`
   return /ChunkLoadError|Failed to fetch dynamically imported module|Importing a module script failed|error loading dynamically imported module|Unable to preload CSS/i.test(text)
 }

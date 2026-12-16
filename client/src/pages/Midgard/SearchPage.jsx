@@ -1,10 +1,12 @@
 // client/src/pages/Midgard/SearchPage.jsx
 import { useState, useEffect, useMemo, useRef } from 'react'
-import { searchDramas, detectDramaType } from '../../utils/tmdbSearch'
+import { searchDramasWithMeta, searchDramasPage, detectDramaType } from '../../utils/tmdbSearch'
 import { useIsCompact } from '../../hooks/useMediaQuery'
 import { C, FONT, TYPE_COLOR } from './theme'
 import { SerpentEmblem, Filigree, RuneStone, KnotRule } from './ornaments'
-import { clickable } from './a11y'
+import InfoLink from './InfoLink'
+import { tmdbImg } from './entryShared'
+import { usePageTitle } from '../../hooks/usePageTitle'
 
 const FILTERS = [
   { label: 'All',    display: 'All',      color: C.primary },
@@ -126,7 +128,7 @@ function FilterPill({ label, count, active, color, onClick, isCompact }) {
 }
 
 // ── Result card ───────────────────────────────────────────────────────────────
-function ResultCard({ item, onSelect, isCompact, index }) {
+function ResultCard({ item, isCompact, index }) {
   const [hovered, setHovered] = useState(false)
   const type = detectType(item)
   const tColor = type.color
@@ -140,8 +142,8 @@ function ResultCard({ item, onSelect, isCompact, index }) {
   const off = () => setHovered(false)
 
   return (
-    <div
-      {...clickable(() => onSelect(item))}
+    <InfoLink
+      id={item.id}
       aria-label={title}
       onMouseEnter={on}
       onMouseLeave={off}
@@ -170,7 +172,7 @@ function ResultCard({ item, onSelect, isCompact, index }) {
         }}>
           {item.poster_path ? (
             <img
-              src={`https://image.tmdb.org/t/p/w300${item.poster_path}`}
+              src={tmdbImg(item.poster_path, isCompact ? 'w185' : 'w342')}
               alt="" loading="lazy" decoding="async"
               style={{
                 width: '100%', height: '100%', objectFit: 'cover', display: 'block',
@@ -233,7 +235,7 @@ function ResultCard({ item, onSelect, isCompact, index }) {
           )}
         </div>
       </div>
-    </div>
+    </InfoLink>
   )
 }
 
@@ -305,8 +307,9 @@ function SearchError({ query, onRetry, isCompact }) {
 // ── Main SearchPage ───────────────────────────────────────────────────────────
 // Midgard keys this component on the URL query (?q=), so a new query remounts
 // it with fresh state; the URL is the source of truth for the active search.
-export default function SearchPage({ query: initialQuery, onSearch, onSelectDrama }) {
+export default function SearchPage({ query: initialQuery, onSearch }) {
   const initialTerm = (initialQuery || '').trim()
+  usePageTitle(initialTerm ? `Search: ${initialTerm} · Midgard` : 'Search · Midgard')
   const [query, setQuery]               = useState(initialQuery || '')
   const [results, setResults]           = useState([])
   // Seeded from the URL query so the mount search needs no synchronous setState
@@ -316,6 +319,10 @@ export default function SearchPage({ query: initialQuery, onSearch, onSelectDram
   const [activeFilter, setActiveFilter] = useState('All')
   const [focused, setFocused]           = useState(false)
   const [btnHover, setBtnHover]         = useState(false)
+  // "Load more": the next TMDB page to fetch (null = no more), its state
+  const [nextPage, setNextPage]         = useState(null)
+  const [moreLoading, setMoreLoading]   = useState(false)
+  const [moreFailed, setMoreFailed]     = useState(false)
   const searchReq = useRef(0)
   const isCompact = useIsCompact()
 
@@ -323,10 +330,10 @@ export default function SearchPage({ query: initialQuery, onSearch, onSelectDram
   const fetchResults = async (q) => {
     const reqId = ++searchReq.current
     try {
-      const res = await searchDramas(q)
-      if (reqId === searchReq.current) { setResults(res); setFailed(false) }
+      const res = await searchDramasWithMeta(q)
+      if (reqId === searchReq.current) { setResults(res.results); setNextPage(res.nextPage); setFailed(false) }
     } catch {
-      if (reqId === searchReq.current) { setResults([]); setFailed(true) }
+      if (reqId === searchReq.current) { setResults([]); setNextPage(null); setFailed(true) }
     } finally {
       if (reqId === searchReq.current) setLoading(false)
     }
@@ -337,8 +344,40 @@ export default function SearchPage({ query: initialQuery, onSearch, onSelectDram
     setLoading(true)
     setSearched(q.trim())
     setFailed(false)
+    setNextPage(null)
+    setMoreFailed(false)
     setActiveFilter('All')
     fetchResults(q)
+  }
+
+  // Appends the next TMDB page (ranked within itself, after what's shown).
+  // A page with no valid dramas moves straight on to the next one.
+  const loadMore = async () => {
+    if (!nextPage || moreLoading) return
+    const reqId = searchReq.current
+    const term = searched
+    setMoreLoading(true)
+    setMoreFailed(false)
+    try {
+      let page = nextPage, added = []
+      let res
+      for (let tries = 0; tries < 3 && page; tries++) {
+        res = await searchDramasPage(term, page)
+        if (reqId !== searchReq.current) return
+        added = res.results
+        page = res.nextPage
+        if (added.length) break
+      }
+      setResults(prev => {
+        const seen = new Set(prev.map(i => i.id))
+        return [...prev, ...added.filter(i => !seen.has(i.id))]
+      })
+      setNextPage(page)
+    } catch {
+      if (reqId === searchReq.current) setMoreFailed(true)
+    } finally {
+      if (reqId === searchReq.current) setMoreLoading(false)
+    }
   }
 
   // Run the search for the URL query (navbar or in-page submit) on mount;
@@ -517,9 +556,35 @@ export default function SearchPage({ query: initialQuery, onSearch, onSelectDram
         )}
 
         {!loading && filtered.map((item, i) => (
-          <ResultCard key={item.id} item={item} index={i} onSelect={onSelectDrama} isCompact={isCompact} />
+          <ResultCard key={item.id} item={item} index={i} isCompact={isCompact} />
         ))}
       </div>
+
+      {/* Load more: further TMDB pages until total_pages is reached */}
+      {searched && !loading && !failed && results.length > 0 && (nextPage || moreFailed) && (
+        <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 10, marginTop: isCompact ? 26 : 36 }}>
+          {moreFailed && (
+            <div role="alert" style={{ fontFamily: FONT.story, fontStyle: 'italic', fontSize: 16, color: C.textMuted }}>
+              Couldn’t load more results.
+            </div>
+          )}
+          <button
+            type="button"
+            onClick={loadMore}
+            disabled={moreLoading}
+            style={{
+              display: 'inline-flex', alignItems: 'center', gap: 9,
+              fontFamily: FONT.display, fontSize: 11, fontWeight: 700, letterSpacing: '0.2em', textTransform: 'uppercase',
+              color: C.gold, background: C.goldSoft, border: `1px solid ${C.borderGold}`, borderRadius: 999,
+              padding: '0 28px', minHeight: 44, cursor: moreLoading ? 'wait' : 'pointer',
+              opacity: moreLoading ? 0.7 : 1,
+            }}
+          >
+            <SerpentEmblem size={13} color={C.gold} strokeWidth={2} />
+            {moreLoading ? 'Casting nets…' : moreFailed ? 'Retry' : 'Load more'}
+          </button>
+        </div>
+      )}
 
       {/* Pre-search prompt */}
       {!searched && (

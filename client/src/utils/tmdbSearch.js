@@ -36,7 +36,16 @@ async function fetchPage(query, page = 1) {
   const data = await safeFetch(
     `${BASE}?path=search/tv&query=${encodeURIComponent(query)}&include_adult=false&page=${page}`
   )
-  return data.results || []
+  return { results: data.results || [], totalPages: Number(data.total_pages) || 0 }
+}
+
+// ── Cache-key normalisation ──────────────────────────────────────────────────
+// "Goblin", " goblin " and "GOBLIN  " are the same search: trim, collapse
+// runs of whitespace and lowercase, so they share one cache entry (and one
+// set of requests). TMDB's search is case-insensitive, so the normalised
+// form is also what gets sent.
+export function normalizeSearchQuery(query) {
+  return String(query ?? '').trim().replace(/\s+/g, ' ').toLowerCase()
 }
 
 // ── Check if an item is a valid Asian drama ───────────────────────────────────
@@ -129,9 +138,12 @@ function buildQueryVariants(query) {
 }
 
 // ── Main exported search function ─────────────────────────────────────────────
-export async function searchDramas(query) {
-  if (!query?.trim()) return []
-  const q = query.trim()
+// Resolves { results, totalPages, nextPage }: the first two TMDB pages of the
+// query (plus fallback variants), filtered and ranked. `nextPage` is the next
+// TMDB page searchDramasPage() can load, or null when there is none.
+export async function searchDramasWithMeta(query) {
+  const q = normalizeSearchQuery(query)
+  if (!q) return { results: [], totalPages: 0, nextPage: null }
 
   return withCache(`tmdb:search:${q}`, TTL_SEARCH, async () => {
     const variants = buildQueryVariants(q)
@@ -148,14 +160,39 @@ export async function searchDramas(query) {
     if (pages.every(p => p.status === 'rejected')) {
       throw new Error('Search failed', { cause: pages[0].reason })
     }
-    const allResults = pages.flatMap(p => p.status === 'fulfilled' ? p.value : [])
+    const allResults = pages.flatMap(p => p.status === 'fulfilled' ? p.value.results : [])
+    const totalPages = Math.max(0, ...pages.slice(0, 2).map(p => (p.status === 'fulfilled' ? p.value.totalPages : 0)))
 
     const unique = dedupe(allResults)
     const valid  = unique.filter(isValidDrama)
     const scored = valid.map(item => ({ item, score: scoreItem(item, q) }))
     scored.sort((a, b) => b.score - a.score)
 
-    return scored.map(s => s.item)
+    return { results: scored.map(s => s.item), totalPages, nextPage: totalPages > 2 ? 3 : null }
+  })
+}
+
+// Same results as searchDramasWithMeta, as a plain array (Top 10 picker etc.)
+export async function searchDramas(query) {
+  const { results } = await searchDramasWithMeta(query)
+  return results
+}
+
+// One further TMDB page of a search ("Load more"). Resolves
+// { results, totalPages, nextPage } with that page's valid dramas, ranked.
+export async function searchDramasPage(query, page) {
+  const q = normalizeSearchQuery(query)
+  if (!q || !(page > 0)) return { results: [], totalPages: 0, nextPage: null }
+  return withCache(`tmdb:search:${q}:p${page}`, TTL_SEARCH, async () => {
+    const { results, totalPages } = await fetchPage(q, page)
+    const scored = dedupe(results).filter(isValidDrama)
+      .map(item => ({ item, score: scoreItem(item, q) }))
+      .sort((a, b) => b.score - a.score)
+    return {
+      results: scored.map(s => s.item),
+      totalPages,
+      nextPage: page < totalPages ? page + 1 : null,
+    }
   })
 }
 

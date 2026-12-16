@@ -19,7 +19,9 @@ if (!cached) cached = global.mongoose = { conn: null, promise: null }
 export async function connectDB(): Promise<typeof mongoose> {
   if (cached!.conn) return cached!.conn
   if (!cached!.promise) {
-    cached!.promise = mongoose.connect(MONGODB_URI as string).then(m => m)
+    // Fail in a few seconds rather than Mongoose's default 30 when the
+    // database can't be reached, so the page shows an error instead of hanging.
+    cached!.promise = mongoose.connect(MONGODB_URI as string, { serverSelectionTimeoutMS: 6000 }).then(m => m)
   }
   try {
     cached!.conn = await cached!.promise

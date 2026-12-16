@@ -1,12 +1,16 @@
 // client/src/pages/Valhalla/MyList.jsx
 import { useState, useEffect, useMemo, useRef, useCallback, useId } from 'react'
+import { Link } from 'react-router-dom'
 import { useIsCompact } from '../../hooks/useMediaQuery'
+import { usePageTitle } from '../../hooks/usePageTitle'
 import axios from 'axios'
 import { C, FONT, STATUS_COLOR, TYPE_COLOR } from './theme'
 import { ShieldEmblem, Filigree, RuneStone, KnotRule } from './ornaments'
 import { clickable, useDialog } from './a11y'
 import { useUrlParams, pick } from './urlState'
 import EntryModal from './EntryModal'
+import CoverImg from './CoverImg'
+import { infoPath, foldText } from './links'
 
 const API = '/api/media/manga'
 
@@ -81,6 +85,22 @@ function ProgressDisplay({ manga, align = 'center' }) {
       )}
     </span>
   )
+}
+
+// The title filter ignores case, accents and punctuation ("Re:Zero" matches
+// "rezero", "Pokémon" matches "pokemon"), and also checks any alternative
+// names an entry carries.
+function entryNames(m) {
+  const extra = [m.altTitles, m.alternativeTitles, m.synonyms].flat().filter(v => typeof v === 'string')
+  return [m.title, m.romajiTitle, m.englishTitle, m.nativeTitle, ...extra].filter(Boolean)
+}
+
+function matchesQuery(m, folded) {
+  const tight = folded.replace(/ /g, '')
+  return entryNames(m).some(name => {
+    const f = foldText(name)
+    return f.includes(folded) || (tight && f.replace(/ /g, '').includes(tight))
+  })
 }
 
 function formatDate(iso) {
@@ -373,13 +393,19 @@ function MangaRow({ manga, index, onNavigate, onEdit }) {
 
   const td = { padding: '12px 16px', borderBottom: '1px solid rgba(255,255,255,0.05)', verticalAlign: 'middle' }
 
+  // With an Info page, the title is a real link stretched over the whole
+  // row (so middle-click and "open in new tab" work anywhere on it); the
+  // Edit button sits above that overlay as its sibling. The row's own click
+  // handler is only a fallback for a click that lands outside the overlay.
+  const rowProps = canNavigate
+    ? { onClick: e => { if (!e.target.closest('a, button')) activate() } }
+    : { ...clickable(activate), role: 'button', 'aria-label': `Edit ${manga.title}` }
+
   return (
     <tr
-      className="val-ml-row"
-      {...clickable(activate)}
-      role={canNavigate ? 'link' : 'button'}
-      aria-label={canNavigate ? manga.title : `Edit ${manga.title}`}
-      style={{ '--sc': sc, cursor: 'pointer' }}
+      className={`val-ml-row${canNavigate ? ' is-link' : ''}`}
+      {...rowProps}
+      style={{ '--sc': sc, cursor: 'pointer', position: 'relative' }}
     >
       {/* # with the status ember on the left edge */}
       <td style={{ ...td, textAlign: 'center', position: 'relative' }}>
@@ -396,17 +422,26 @@ function MangaRow({ manga, index, onNavigate, onEdit }) {
             boxShadow: '0 6px 16px rgba(0,0,0,0.45)',
           }}>
             {manga.coverImage
-              ? <img src={manga.coverImage} alt="" loading="lazy" style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }} />
+              ? <CoverImg src={manga.coverImage} size="medium" alt="" loading="lazy" style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }} />
               : placeholder(16)
             }
           </div>
           <div style={{ display: 'flex', flexDirection: 'column', gap: 7, minWidth: 0 }}>
-            <span className="val-ml-title" style={{
-              fontSize: 15, fontWeight: 600, lineHeight: 1.3, color: C.textMuted,
-              overflow: 'hidden', display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical',
-            }}>
-              {manga.title}
-            </span>
+            {canNavigate ? (
+              <Link to={infoPath(manga.anilistId)} className="val-ml-title val-ml-link" style={{
+                fontSize: 15, fontWeight: 600, lineHeight: 1.3, color: C.textMuted, textDecoration: 'none',
+                overflow: 'hidden', display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical',
+              }}>
+                {manga.title}
+              </Link>
+            ) : (
+              <span className="val-ml-title" style={{
+                fontSize: 15, fontWeight: 600, lineHeight: 1.3, color: C.textMuted,
+                overflow: 'hidden', display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical',
+              }}>
+                {manga.title}
+              </span>
+            )}
             {!canNavigate && (
               <span style={{ fontSize: 13, color: C.textDim, fontFamily: FONT.story, fontStyle: 'italic' }}>
                 Edit only — no AniList link
@@ -448,7 +483,9 @@ function MangaRow({ manga, index, onNavigate, onEdit }) {
       </td>
 
       <td style={{ ...td, textAlign: 'center' }}>
-        <EditButton title={manga.title} onEdit={() => onEdit(manga)} size={40} />
+        <span style={{ position: 'relative', zIndex: 1, display: 'inline-flex' }}>
+          <EditButton title={manga.title} onEdit={() => onEdit(manga)} size={40} />
+        </span>
       </td>
     </tr>
   )
@@ -549,7 +586,7 @@ function FilterField({ value, onChange, isCompact }) {
 }
 
 // ── Mobile card ───────────────────────────────────────────────────────────────
-function MobileMangaCard({ manga, onNavigate, onEdit }) {
+function MobileMangaCard({ manga, onEdit }) {
   const sc = STATUS_COLOR[manga.status] || C.textMuted
   const tc = TYPE_COLOR[manga.type] || C.primary
   const canNavigate = !!manga.anilistId
@@ -557,12 +594,13 @@ function MobileMangaCard({ manga, onNavigate, onEdit }) {
   const rc = manga.rating ? scoreColor(manga.rating) : C.textDim
   const prog = progressParts(manga)
 
+  // With an Info page: a real link laid over the card, and the Edit button
+  // above it as a sibling (never a button inside a link). Without one, the
+  // whole card opens the edit form.
   return (
     <div
       className="val-ml-card"
-      {...clickable(() => (canNavigate ? onNavigate('Info', manga.anilistId) : onEdit(manga)))}
-      role={canNavigate ? 'link' : 'button'}
-      aria-label={canNavigate ? manga.title : `Edit ${manga.title}`}
+      {...(canNavigate ? {} : { ...clickable(() => onEdit(manga)), role: 'button', 'aria-label': `Edit ${manga.title}` })}
       style={{
         position: 'relative', overflow: 'hidden',
         display: 'flex', gap: 12, padding: '10px 12px 10px 10px',
@@ -575,6 +613,14 @@ function MobileMangaCard({ manga, onNavigate, onEdit }) {
       }}
     >
       <span aria-hidden="true" style={{ position: 'absolute', left: 0, top: '18%', bottom: '18%', width: 2, borderRadius: 2, background: sc, boxShadow: `0 0 10px ${sc}` }} />
+      {canNavigate && (
+        <Link
+          to={infoPath(manga.anilistId)}
+          className="val-ml-card-link"
+          aria-label={manga.title}
+          style={{ position: 'absolute', inset: 0, zIndex: 1, borderRadius: 14, WebkitTapHighlightColor: 'transparent' }}
+        />
+      )}
 
       <div style={{
         width: 72, height: 104, flexShrink: 0, position: 'relative',
@@ -582,7 +628,7 @@ function MobileMangaCard({ manga, onNavigate, onEdit }) {
         border: '1px solid rgba(255,255,255,0.08)',
       }}>
         {manga.coverImage
-          ? <img src={manga.coverImage} alt="" loading="lazy" style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }} />
+          ? <CoverImg src={manga.coverImage} alt="" loading="lazy" style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }} />
           : placeholder(22)
         }
         {manga.type && (
@@ -646,7 +692,7 @@ function MobileMangaCard({ manga, onNavigate, onEdit }) {
         </div>
       </div>
 
-      <div style={{ alignSelf: 'center', flexShrink: 0 }}>
+      <div style={{ alignSelf: 'center', flexShrink: 0, position: 'relative', zIndex: 2 }}>
         <EditButton title={manga.title} onEdit={() => onEdit(manga)} size={44} />
       </div>
     </div>
@@ -786,6 +832,33 @@ function FilterPopup({ sortKey, sortDir, onSort, selectedTypes, onToggleType, on
   )
 }
 
+// ── Desktop "Date added" sort ────────────────────────────────────────────────
+function DateAddedSort({ active, dir, onClick }) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      aria-pressed={active}
+      aria-label={active ? `Sorted by date added, ${dir === 'asc' ? 'oldest' : 'newest'} first` : 'Sort by date added'}
+      className="val-ml-th"
+      style={{
+        display: 'inline-flex', alignItems: 'center', gap: 8,
+        fontFamily: FONT.display, fontSize: 10.5, fontWeight: 700, letterSpacing: '0.22em', textTransform: 'uppercase',
+        color: active ? C.gold : C.textMuted,
+        background: active ? C.goldSoft : 'rgba(16,11,8,0.6)',
+        border: `1px solid ${active ? C.gold + '66' : C.borderGold}`,
+        borderRadius: 999, padding: '0 16px', minHeight: 38, cursor: 'pointer',
+      }}
+    >
+      <CalendarIcon size={13} />
+      Date added
+      <span className={active ? undefined : 'val-ml-th-hint'} style={{ display: 'inline-flex', color: active ? C.gold : C.textDim }}>
+        {active ? <ArrowIcon dir={dir} size={12} /> : <SortBothIcon size={12} />}
+      </span>
+    </button>
+  )
+}
+
 // ── Empty / error states ─────────────────────────────────────────────────────
 function EmptyNotice({ status, searchQuery, typeFiltered, compact }) {
   return (
@@ -810,6 +883,7 @@ function EmptyState({ status, searchQuery, typeFiltered }) {
 
 // ── Main MyList ───────────────────────────────────────────────────────────────
 export default function MyList({ onNavigate }) {
+  usePageTitle('My List · Valhalla')
   const [manga,         setManga]         = useState([])
   const [loading,       setLoading]       = useState(true)
   const [loadError,     setLoadError]     = useState(false)
@@ -907,8 +981,8 @@ export default function MyList({ onNavigate }) {
 
     if (typeFilterActive) list = list.filter(m => selectedTypes.includes(m.type))
 
-    const q = searchQuery.trim().toLowerCase()
-    if (q) list = list.filter(m => m.title?.toLowerCase().includes(q))
+    const q = foldText(searchQuery)
+    if (q) list = list.filter(m => matchesQuery(m, q))
 
     return [...list].sort((a, b) => {
       let aVal, bVal
@@ -960,17 +1034,22 @@ export default function MyList({ onNavigate }) {
         .val-ml-th:hover { color: ${C.text} !important; }
         .val-ml-th-hint { opacity: .35; transition: opacity .2s; }
         .val-ml-th:hover .val-ml-th-hint, .val-ml-th:focus-visible .val-ml-th-hint { opacity: 1; }
-        .val-ml-row:hover td, .val-ml-row:focus-visible td { background: rgba(38,26,19,0.55); }
-        .val-ml-row:hover .val-ml-title, .val-ml-row:focus-visible .val-ml-title { color: ${C.text} !important; }
+        .val-ml-row:hover td, .val-ml-row:focus-visible td, .val-ml-row:has(.val-ml-link:focus-visible) td { background: rgba(38,26,19,0.55); }
+        .val-ml-row:hover .val-ml-title, .val-ml-row:focus-visible .val-ml-title, .val-ml-row:has(.val-ml-link:focus-visible) .val-ml-title { color: ${C.text} !important; }
+        .val-ml-link::after { content: ''; position: absolute; inset: 0; }
+        .val-root .val-ml-link:focus-visible { outline: none; }
+        .val-root .val-ml-row:has(.val-ml-link:focus-visible) td:first-child { box-shadow: inset 2px 0 0 ${C.gold}; }
         .val-ml-gem { opacity: .3; transition: opacity .25s; }
-        .val-ml-row:hover .val-ml-gem, .val-ml-row:focus-visible .val-ml-gem { opacity: 1; }
+        .val-ml-row:hover .val-ml-gem, .val-ml-row:focus-visible .val-ml-gem, .val-ml-row:has(.val-ml-link:focus-visible) .val-ml-gem { opacity: 1; }
         .val-ml-thumb img { transition: transform .5s cubic-bezier(.16,1,.3,1); }
-        .val-ml-row[role="link"]:hover .val-ml-thumb img { transform: scale(1.08); }
+        .val-ml-row.is-link:hover .val-ml-thumb img { transform: scale(1.08); }
         .val-ml-edit { transition: background .2s, border-color .2s, box-shadow .2s; }
         .val-ml-edit:hover { background: ${C.goldSoft} !important; border-color: ${C.gold}aa !important; box-shadow: 0 0 14px ${C.gold}33; }
         .val-root .val-ml-row:focus-visible { outline-offset: -2px; }
         .val-ml-card { transition: transform .2s ease; }
-        .val-ml-card[tabindex]:active:not(:has(.val-ml-edit:active)) { transform: scale(.985); }
+        .val-ml-card:active:not(:has(.val-ml-edit:active)) { transform: scale(.985); }
+        .val-root .val-ml-card:has(.val-ml-card-link:focus-visible) { outline: 2px solid var(--val-gold); outline-offset: 3px; }
+        .val-root .val-ml-card-link:focus-visible { outline: none; }
         .val-ml-spin { animation: val-ml-turn 6s linear infinite; }
         @keyframes val-ml-turn { to { transform: rotate(360deg); } }
         @media (prefers-reduced-motion: reduce) {
@@ -1021,10 +1100,18 @@ export default function MyList({ onNavigate }) {
         </div>
       )}
 
-      {/* Count */}
-      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'flex-end', gap: 10, padding: isCompact ? '14px 0 0' : '18px 0 0' }}>
+      {/* Count (and, on desktop, the way back to Date Added order — the
+          table has no column for it) */}
+      <div style={{ display: 'flex', alignItems: 'center', justifyContent: isCompact ? 'flex-end' : 'space-between', flexWrap: 'wrap', gap: 10, padding: isCompact ? '14px 0 0' : '18px 0 0' }}>
+        {!isCompact && (
+          <DateAddedSort active={sortKey === 'createdAt'} dir={sortDir} onClick={() => handleSort('createdAt')} />
+        )}
         <span aria-live="polite" style={{ fontSize: 12, color: C.textDim, fontFamily: FONT.display, letterSpacing: '0.16em', textTransform: 'uppercase' }}>
-          <span style={{ color: C.gold, fontWeight: 700 }}>{filtered.length}</span> entr{filtered.length !== 1 ? 'ies' : 'y'}
+          {loading ? (
+            <span style={{ fontFamily: FONT.story, fontStyle: 'italic', fontSize: 15, letterSpacing: 0, textTransform: 'none', color: C.textMuted }}>Counting entries…</span>
+          ) : loadError ? null : (
+            <><span style={{ color: C.gold, fontWeight: 700 }}>{filtered.length}</span> entr{filtered.length !== 1 ? 'ies' : 'y'}</>
+          )}
         </span>
       </div>
       <KnotRule color={C.gold} style={{ marginTop: 10 }} />
@@ -1066,7 +1153,7 @@ export default function MyList({ onNavigate }) {
             <EmptyNotice status={activeTab} searchQuery={searchQuery} typeFiltered={typeFilteredEmpty} compact />
           ) : (
             filtered.map(m => (
-              <MobileMangaCard key={m._id} manga={m} onNavigate={onNavigate} onEdit={openEdit} />
+              <MobileMangaCard key={m._id} manga={m} onEdit={openEdit} />
             ))
           )}
         </div>

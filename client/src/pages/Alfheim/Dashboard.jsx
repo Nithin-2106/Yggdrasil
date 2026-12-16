@@ -1,8 +1,9 @@
 import { useState, useEffect, useRef, useCallback } from 'react'
 import axios from 'axios'
 import { useAuth } from '../../context/AuthContext'
-import { useNavigate } from 'react-router-dom'
+import { Link, useNavigate } from 'react-router-dom'
 import Counter from '../../components/Counter'
+import { usePageTitle } from '../../hooks/usePageTitle'
 import {
   fetchAnimeDashboard,
   searchAnime,
@@ -10,6 +11,8 @@ import {
   getTitle,
   getYear,
   getCover,
+  getCardCover,
+  storedCoverProps,
   formatScore,
 } from '../../utils/anilistAnimeSearch'
 import { C, FONT, FORMAT_COLOR, STATUS_COLOR, RANK_COLOR } from './theme'
@@ -18,6 +21,7 @@ import { clickable } from './a11y'
 import { episodeProgress } from './entryShared'
 import { ErrorNotice, InlineError, BusyNote } from './feedback'
 import { useDialog } from './useDialog'
+import { infoTo, linkReset } from './infoLink'
 
 const API        = '/api/media/anime'
 const TOP10_LIST = '/api/animetop10/list'
@@ -171,11 +175,11 @@ function HorizontalScroll({
 }
 
 // ── Anime card (shared by Trending / Recently Released / Explore) ─────────────
-function AnimeCard({ item, onNavigate, isCompact }) {
+function AnimeCard({ item, isCompact }) {
   const [hovered, setHovered] = useState(false)
   const format = detectAnimeFormat(item)
   const fColor = FORMAT_COLOR[format] || C.primary
-  const cover  = getCover(item)
+  const cover  = getCardCover(item)
   const year   = getYear(item)
   const score  = formatScore(item.averageScore)
   const title  = getTitle(item)
@@ -185,12 +189,13 @@ function AnimeCard({ item, onNavigate, isCompact }) {
   const h = isCompact ? CARD_H.compact : CARD_H.full
 
   return (
-    <div
-      {...clickable(() => onNavigate('Info', item.id))}
+    <Link
+      to={infoTo(item.id)}
       aria-label={title}
       onMouseEnter={() => setHovered(true)}
       onMouseLeave={() => setHovered(false)}
       style={{
+        ...linkReset, display: 'block',
         flexShrink: 0, width: w, cursor: 'pointer', scrollSnapAlign: 'start', borderRadius: RADIUS,
         transform: hovered ? 'translateY(-8px)' : 'none',
         transition: 'transform .45s cubic-bezier(.16,1,.3,1)',
@@ -242,7 +247,7 @@ function AnimeCard({ item, onNavigate, isCompact }) {
           )}
         </div>
       </div>
-    </div>
+    </Link>
   )
 }
 
@@ -265,7 +270,7 @@ function SkeletonCard({ isCompact }) {
 }
 
 // ── 1. STATS ROW ──────────────────────────────────────────────────────────────
-function StatCard({ label, value, color, rune, isCompact, wide = false }) {
+function StatCard({ label, value, color, rune, isCompact, wide = false, loading = false }) {
   const [hovered, setHovered] = useState(false)
   const isNumeric = typeof value === 'number' ||
     (typeof value === 'string' && !isNaN(parseFloat(value)) && value !== '—')
@@ -302,8 +307,13 @@ function StatCard({ label, value, color, rune, isCompact, wide = false }) {
         <RuneStone rune={rune} color={color} size={isCompact ? 22 : 28} />
       </div>
       <div style={{ marginBottom: isCompact ? 4 : 8, display: 'flex', justifyContent: 'center', alignItems: 'baseline' }}>
-        {isNumeric ? (
+        {loading ? (
+          // Until the list is in, a quiet placeholder: a 0 here would be
+          // remembered and the real count would roll up from it
+          <span aria-hidden="true" style={{ display: 'block', width: isCompact ? 30 : 46, height: isCompact ? 28 : 40, borderRadius: 8, ...shimmerBg }} />
+        ) : isNumeric ? (
           <Counter
+            memoryKey={`alf-stat-${label.toLowerCase().replace(/\s+/g, '-')}`}
             value={numericValue} places={places} fontSize={isCompact ? 24 : 36} padding={4} gap={1}
             horizontalPadding={0} borderRadius={0} gradientHeight={0}
             textColor={hovered ? color : C.text} fontWeight={700}
@@ -323,7 +333,7 @@ function StatCard({ label, value, color, rune, isCompact, wide = false }) {
   )
 }
 
-function StatsRow({ anime, isCompact }) {
+function StatsRow({ anime, isCompact, loading }) {
   const rated = anime.filter(a => a.rating)
   const avgRating = rated.length
     ? (rated.reduce((s, a) => s + a.rating, 0) / rated.length).toFixed(1)
@@ -331,13 +341,13 @@ function StatsRow({ anime, isCompact }) {
 
   return (
     <div className="alf-section" style={{ display: 'grid', gridTemplateColumns: isCompact ? 'repeat(3, minmax(0, 1fr))' : 'repeat(7, minmax(0, 1fr))', gap: isCompact ? 8 : 12, marginBottom: isCompact ? 40 : 60 }}>
-      <StatCard label="Total"         value={anime.length}                                          color={C.primary}                 rune="ᚨ" isCompact={isCompact} />
-      <StatCard label="Watching"      value={anime.filter(a => a.status === 'Watching').length}      color={STATUS_COLOR.Watching}      rune="ᚹ" isCompact={isCompact} />
-      <StatCard label="Completed"     value={anime.filter(a => a.status === 'Completed').length}     color={STATUS_COLOR.Completed}     rune="ᚲ" isCompact={isCompact} />
-      <StatCard label="Plan to Watch" value={anime.filter(a => a.status === 'Plan to Watch').length} color={STATUS_COLOR['Plan to Watch']} rune="ᛈ" isCompact={isCompact} />
-      <StatCard label="On Hold"       value={anime.filter(a => a.status === 'On Hold').length}       color={STATUS_COLOR['On Hold']}    rune="ᚺ" isCompact={isCompact} />
-      <StatCard label="Dropped"       value={anime.filter(a => a.status === 'Dropped').length}       color={STATUS_COLOR.Dropped}       rune="ᛞ" isCompact={isCompact} />
-      <StatCard label="Avg Rating"    value={avgRating}                                              color={C.gold}                    rune="★" isCompact={isCompact} wide={isCompact} />
+      <StatCard label="Total"         value={anime.length}                                          color={C.primary}                 rune="ᚨ" isCompact={isCompact} loading={loading} />
+      <StatCard label="Watching"      value={anime.filter(a => a.status === 'Watching').length}      color={STATUS_COLOR.Watching}      rune="ᚹ" isCompact={isCompact} loading={loading} />
+      <StatCard label="Completed"     value={anime.filter(a => a.status === 'Completed').length}     color={STATUS_COLOR.Completed}     rune="ᚲ" isCompact={isCompact} loading={loading} />
+      <StatCard label="Plan to Watch" value={anime.filter(a => a.status === 'Plan to Watch').length} color={STATUS_COLOR['Plan to Watch']} rune="ᛈ" isCompact={isCompact} loading={loading} />
+      <StatCard label="On Hold"       value={anime.filter(a => a.status === 'On Hold').length}       color={STATUS_COLOR['On Hold']}    rune="ᚺ" isCompact={isCompact} loading={loading} />
+      <StatCard label="Dropped"       value={anime.filter(a => a.status === 'Dropped').length}       color={STATUS_COLOR.Dropped}       rune="ᛞ" isCompact={isCompact} loading={loading} />
+      <StatCard label="Avg Rating"    value={avgRating}                                              color={C.gold}                    rune="★" isCompact={isCompact} wide={isCompact} loading={loading} />
     </div>
   )
 }
@@ -371,7 +381,7 @@ function RailFallback({ title, rune, rails, isCompact, showBusy = false }) {
   )
 }
 
-function TrendingSection({ rails, onNavigate, isCompact }) {
+function TrendingSection({ rails, isCompact }) {
   if (rails.loading || rails.error) {
     // The busy note sits on the first rail; all three share one request
     return <RailFallback title="Trending Now" rune="ᚦ" rails={rails} isCompact={isCompact} showBusy />
@@ -384,14 +394,14 @@ function TrendingSection({ rails, onNavigate, isCompact }) {
     <section className="alf-section" style={sectionGap(isCompact)}>
       <SectionHeader title="Trending Now" rune="ᚦ" count={items.length} isCompact={isCompact} />
       <HorizontalScroll isCompact={isCompact} gap={isCompact ? '10px' : '16px'}>
-        {items.map(item => <AnimeCard key={item.id} item={item} onNavigate={onNavigate} isCompact={isCompact} />)}
+        {items.map(item => <AnimeCard key={item.id} item={item} isCompact={isCompact} />)}
       </HorizontalScroll>
     </section>
   )
 }
 
 // ── 3. CURRENTLY WATCHING ─────────────────────────────────────────────────────
-function WatchingCard({ anime, onNavigate, isCompact }) {
+function WatchingCard({ anime, isCompact }) {
   const [hovered, setHovered] = useState(false)
   // With an unknown total, episodes watched still show ("EP 5"), just no bar
   const ep = episodeProgress(anime.episodes)
@@ -401,13 +411,15 @@ function WatchingCard({ anime, onNavigate, isCompact }) {
   const w = isCompact ? CARD_W.compact : 156
   const h = isCompact ? CARD_H.compact : 224
 
+  // A real link when the entry is tied to AniList; otherwise a plain card
+  const Wrap = canNav ? Link : 'div'
   return (
-    <div
-      {...clickable(() => onNavigate('Info', anime.anilistId), canNav)}
-      aria-label={anime.title}
+    <Wrap
+      {...(canNav ? { to: infoTo(anime.anilistId), 'aria-label': anime.title } : {})}
       onMouseEnter={() => setHovered(true)}
       onMouseLeave={() => setHovered(false)}
       style={{
+        ...linkReset, display: 'block',
         flexShrink: 0, width: w, borderRadius: RADIUS, scrollSnapAlign: 'start',
         cursor: canNav ? 'pointer' : 'default',
         transform: hovered ? 'translateY(-8px)' : 'none',
@@ -422,7 +434,7 @@ function WatchingCard({ anime, onNavigate, isCompact }) {
         transition: 'border-color .3s ease, box-shadow .3s ease',
       }}>
         {anime.coverImage
-          ? <img src={anime.coverImage} alt="" loading="lazy" style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
+          ? <img {...storedCoverProps(anime.coverImage)} alt="" loading="lazy" style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
           : placeholder(isCompact ? 26 : 34)
         }
         <div style={{ position: 'absolute', inset: 0, background: 'linear-gradient(180deg, rgba(7,11,22,0.45), transparent 30%, transparent 55%, rgba(7,11,22,0.85))' }} />
@@ -456,14 +468,14 @@ function WatchingCard({ anime, onNavigate, isCompact }) {
         overflow: 'hidden', display: '-webkit-box',
         WebkitLineClamp: 2, WebkitBoxOrient: 'vertical',
       }}>{anime.title}</div>
-    </div>
+    </Wrap>
   )
 }
 
 // Most recently touched first: updatedAt, falling back to createdAt
 const lastTouched = a => new Date(a.updatedAt || a.createdAt || 0).getTime() || 0
 
-function CurrentlyWatchingSection({ anime, onNavigate, isCompact }) {
+function CurrentlyWatchingSection({ anime, isCompact }) {
   const watching = anime
     .filter(a => a.status === 'Watching')
     .sort((a, b) => lastTouched(b) - lastTouched(a))
@@ -472,7 +484,7 @@ function CurrentlyWatchingSection({ anime, onNavigate, isCompact }) {
     <section className="alf-section" style={sectionGap(isCompact)}>
       <SectionHeader title="Currently Watching" rune="ᚹ" count={watching.length} isCompact={isCompact} />
       <HorizontalScroll isCompact={isCompact} gap={isCompact ? '10px' : '16px'}>
-        {watching.map(a => <WatchingCard key={a._id} anime={a} onNavigate={onNavigate} isCompact={isCompact} />)}
+        {watching.map(a => <WatchingCard key={a._id} anime={a} isCompact={isCompact} />)}
       </HorizontalScroll>
     </section>
   )
@@ -660,8 +672,8 @@ function Top10SearchModal({ position, existingIds, onClose, onSaved, isCompact }
                   onMouseEnter={e => { if (!saving && !dup) e.currentTarget.style.borderColor = fColor }}
                   onMouseLeave={e => { e.currentTarget.style.borderColor = C.borderPrimary }}
                 >
-                  {getCover(item)
-                    ? <img src={getCover(item)} alt="" style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
+                  {getCardCover(item)
+                    ? <img src={getCardCover(item)} alt="" style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
                     : placeholder(24)
                   }
                   {dup && (
@@ -693,7 +705,7 @@ function DotsIcon({ size = 16 }) {
   )
 }
 
-function Top10Card({ entry, index, onEdit, onClear, onNavigate, isCompact }) {
+function Top10Card({ entry, index, onEdit, onClear, isCompact }) {
   const [hovered,     setHovered]     = useState(false)
   const [showActions, setActions]     = useState(false)
   const [confirming,  setConfirming]  = useState(false)
@@ -707,6 +719,7 @@ function Top10Card({ entry, index, onEdit, onClear, onNavigate, isCompact }) {
   const wrapperRef     = useRef(null)
   const longPressTimer = useRef(null)
   const longPressFired = useRef(false)
+  const touching       = useRef(false)
 
   const posterW      = isCompact ? CARD_W.compact : CARD_W.full
   const posterH      = isCompact ? CARD_H.compact : CARD_H.full
@@ -716,6 +729,7 @@ function Top10Card({ entry, index, onEdit, onClear, onNavigate, isCompact }) {
   // Long press (mobile) — reveals the action buttons without triggering navigation.
   const startLongPress = () => {
     if (isEmpty) return
+    touching.current = true
     longPressFired.current = false
     longPressTimer.current = setTimeout(() => {
       longPressFired.current = true
@@ -728,10 +742,10 @@ function Top10Card({ entry, index, onEdit, onClear, onNavigate, isCompact }) {
       longPressTimer.current = null
     }
   }
-  const handlePosterClick = () => {
-    if (longPressFired.current) { longPressFired.current = false; return }
-    if (isEmpty) onEdit()
-    else onNavigate('Info', entry.anilistId)
+  const endTouch = () => { touching.current = false; cancelLongPress() }
+  // The tap that ends a long press only opens the actions, not the title
+  const handlePosterClick = e => {
+    if (longPressFired.current) { longPressFired.current = false; e.preventDefault() }
   }
 
   // Clear a pending long-press timer on unmount
@@ -767,6 +781,21 @@ function Top10Card({ entry, index, onEdit, onClear, onNavigate, isCompact }) {
     WebkitTapHighlightColor: 'transparent', touchAction: 'manipulation',
   })
 
+  const posterStyle = {
+    width: posterW, height: posterH, flexShrink: 0,
+    position: 'relative', zIndex: 2, borderRadius: RADIUS,
+    background: isEmpty ? 'rgba(14,21,38,0.6)' : C.bg,
+    border: isEmpty
+      ? `1px dashed ${hovered ? C.gold + 'aa' : C.borderGold}`
+      : `1px solid ${hovered ? fColor + 'aa' : 'rgba(255,255,255,0.06)'}`,
+    overflow: 'hidden', cursor: 'pointer',
+    transform: hovered ? 'translateY(-10px)' : 'none',
+    transformOrigin: 'bottom center', transition: 'transform .45s cubic-bezier(.16,1,.3,1), border-color .3s, box-shadow .3s',
+    boxShadow: hovered && !isEmpty
+      ? `0 24px 54px rgba(0,0,0,0.75), 0 0 30px ${rankColor}33`
+      : '0 8px 22px rgba(0,0,0,0.45)',
+  }
+
   // Edit from the menu: focus parks on ⋯ first, so it comes back there when
   // the picker closes (the menu itself disappears)
   const editFromMenu = () => { menuBtnRef.current?.focus(); setShowActions(false); onEdit() }
@@ -785,9 +814,12 @@ function Top10Card({ entry, index, onEdit, onClear, onNavigate, isCompact }) {
       style={{ position: 'relative', flexShrink: 0, display: 'flex', alignItems: 'flex-end', paddingBottom: actionsGap, scrollSnapAlign: 'start' }}
       onMouseEnter={() => { setHovered(true); setActions(true) }}
       onMouseLeave={() => { setHovered(false); setShowActions(false) }}
-      onContextMenu={isEmpty ? undefined : e => e.preventDefault()}
+      // A long press opens the actions, not the browser's menu; a mouse
+      // right-click still gets the menu (with "Open in new tab")
+      onContextMenu={isEmpty ? undefined : e => { if (touching.current) e.preventDefault() }}
       onTouchStart={startLongPress}
-      onTouchEnd={cancelLongPress}
+      onTouchEnd={endTouch}
+      onTouchCancel={endTouch}
       onTouchMove={cancelLongPress}
     >
       {/* the rank numeral, carved in outline behind the poster */}
@@ -805,52 +837,46 @@ function Top10Card({ entry, index, onEdit, onClear, onNavigate, isCompact }) {
         }}>{index + 1}</div>
       </div>
 
-      <div
-        {...clickable(handlePosterClick)}
-        aria-label={isEmpty ? `Add anime to Top 10 slot ${index + 1}` : `${index + 1}. ${entry.title}`}
-        style={{
-          width: posterW, height: posterH, flexShrink: 0,
-          position: 'relative', zIndex: 2, borderRadius: RADIUS,
-          background: isEmpty ? 'rgba(14,21,38,0.6)' : C.bg,
-          border: isEmpty
-            ? `1px dashed ${hovered ? C.gold + 'aa' : C.borderGold}`
-            : `1px solid ${hovered ? fColor + 'aa' : 'rgba(255,255,255,0.06)'}`,
-          overflow: 'hidden', cursor: 'pointer',
-          transform: hovered ? 'translateY(-10px)' : 'none',
-          transformOrigin: 'bottom center', transition: 'transform .45s cubic-bezier(.16,1,.3,1), border-color .3s, box-shadow .3s',
-          boxShadow: hovered && !isEmpty
-            ? `0 24px 54px rgba(0,0,0,0.75), 0 0 30px ${rankColor}33`
-            : '0 8px 22px rgba(0,0,0,0.45)',
-        }}
-      >
-        {isEmpty ? (
+      {isEmpty ? (
+        <div
+          {...clickable(onEdit)}
+          aria-label={`Add anime to Top 10 slot ${index + 1}`}
+          style={posterStyle}
+        >
           <div style={{ width: '100%', height: '100%', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 12 }}>
             <div style={{ width: 40, height: 40, borderRadius: '50%', border: `1px solid ${C.borderGold}`, display: 'grid', placeItems: 'center', color: C.gold, fontSize: 22, opacity: hovered ? 1 : .6, transition: 'opacity .3s' }}>+</div>
             <div style={{ fontSize: 9, letterSpacing: '0.2em', fontFamily: FONT.display, color: C.textDim, textAlign: 'center', padding: '0 12px' }}>
               {isCompact ? 'TAP' : 'CLICK'} TO ADD
             </div>
           </div>
-        ) : (
-          <>
-            {entry.coverImage
-              ? <img src={entry.coverImage} alt="" loading="lazy" draggable={false} style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
-              : placeholder(28)
-            }
-            <div style={{ position: 'absolute', inset: 0, background: 'linear-gradient(180deg, rgba(7,11,22,0.45), transparent 28%)' }} />
-            {entry.format && <PosterBadge color={fColor} style={{ top: 8, left: 8 }}>{entry.format}</PosterBadge>}
-            <div style={{
-              position: 'absolute', inset: 0,
-              background: `linear-gradient(to top, ${rankColor}40, transparent 60%)`,
-              opacity: hovered ? 1 : 0, transition: 'opacity .3s',
-            }} />
-            {index < 3 && (
-              <div style={{ opacity: hovered ? 1 : .55, transition: 'opacity .3s' }}>
-                <Filigree color={rankColor} size={isCompact ? 10 : 13} opacity={1} />
-              </div>
-            )}
-          </>
-        )}
-      </div>
+        </div>
+      ) : (
+        // A real link to the title; the ⋯ button below is its sibling
+        <Link
+          to={infoTo(entry.anilistId)}
+          onClick={handlePosterClick}
+          draggable={false}
+          aria-label={`${index + 1}. ${entry.title}`}
+          style={{ ...linkReset, display: 'block', ...posterStyle }}
+        >
+          {entry.coverImage
+            ? <img {...storedCoverProps(entry.coverImage)} alt="" loading="lazy" draggable={false} style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
+            : placeholder(28)
+          }
+          <div style={{ position: 'absolute', inset: 0, background: 'linear-gradient(180deg, rgba(7,11,22,0.45), transparent 28%)' }} />
+          {entry.format && <PosterBadge color={fColor} style={{ top: 8, left: 8 }}>{entry.format}</PosterBadge>}
+          <div style={{
+            position: 'absolute', inset: 0,
+            background: `linear-gradient(to top, ${rankColor}40, transparent 60%)`,
+            opacity: hovered ? 1 : 0, transition: 'opacity .3s',
+          }} />
+          {index < 3 && (
+            <div style={{ opacity: hovered ? 1 : .55, transition: 'opacity .3s' }}>
+              <Filigree color={rankColor} size={isCompact ? 10 : 13} opacity={1} />
+            </div>
+          )}
+        </Link>
+      )}
 
       {/* Visible ⋯ on every filled slot: Edit / Clear without a long press */}
       {!isEmpty && (
@@ -928,7 +954,7 @@ function Top10Skeleton({ isCompact }) {
   )
 }
 
-function Top10Section({ onNavigate, isCompact }) {
+function Top10Section({ isCompact }) {
   const [entries,   setEntries]   = useState(EMPTY_ENTRIES)
   // 'loading' | 'ready' | 'error'. Slots can only be edited once the real
   // list is in: picking into placeholder slots would overwrite the Top 10.
@@ -1009,7 +1035,6 @@ function Top10Section({ onNavigate, isCompact }) {
               key={entry.position} entry={entry} index={i} isCompact={isCompact}
               onEdit={() => openEdit(entry.position)}
               onClear={() => clearSlot(entry.position)}
-              onNavigate={onNavigate}
             />
           ))}
         </HorizontalScroll>
@@ -1030,7 +1055,7 @@ function Top10Section({ onNavigate, isCompact }) {
 // ── 5. RECENTLY RELEASED ─────────────────────────────────────────────────────
 // Current-season airing anime, sorted by popularity. AniList's
 // season/seasonYear filter is accurate server-side, so no pooling is needed.
-function RecentlyReleasedSection({ rails, onNavigate, isCompact }) {
+function RecentlyReleasedSection({ rails, isCompact }) {
   if (rails.loading || rails.error) {
     return <RailFallback title="Recently Released" rune="ᚾ" rails={rails} isCompact={isCompact} />
   }
@@ -1042,7 +1067,7 @@ function RecentlyReleasedSection({ rails, onNavigate, isCompact }) {
     <section className="alf-section" style={sectionGap(isCompact)}>
       <SectionHeader title="Recently Released" rune="ᚾ" count={items.length} isCompact={isCompact} />
       <HorizontalScroll isCompact={isCompact} gap={isCompact ? '10px' : '16px'}>
-        {items.map(item => <AnimeCard key={item.id} item={item} onNavigate={onNavigate} isCompact={isCompact} />)}
+        {items.map(item => <AnimeCard key={item.id} item={item} isCompact={isCompact} />)}
       </HorizontalScroll>
     </section>
   )
@@ -1062,7 +1087,7 @@ function pick10(arr, excludeIds) {
   return out.slice(0, 10)
 }
 
-function ExploreSection({ rails, onNavigate, isCompact }) {
+function ExploreSection({ rails, isCompact }) {
   // Shares the Dashboard's single AniList request with Trending and
   // Recently Released.
   const pool    = rails.data?.explore || []
@@ -1122,7 +1147,7 @@ function ExploreSection({ rails, onNavigate, isCompact }) {
         <HorizontalScroll isCompact={isCompact} gap={isCompact ? '10px' : '16px'}>
           {loading
             ? Array.from({ length: 10 }).map((_, i) => <SkeletonCard key={i} isCompact={isCompact} />)
-            : shown.map(item => <AnimeCard key={item.id} item={item} onNavigate={onNavigate} isCompact={isCompact} />)
+            : shown.map(item => <AnimeCard key={item.id} item={item} isCompact={isCompact} />)
           }
         </HorizontalScroll>
       </div>
@@ -1131,17 +1156,20 @@ function ExploreSection({ rails, onNavigate, isCompact }) {
 }
 
 // ── 7. RECENTLY ADDED ─────────────────────────────────────────────────────────
-function RecentlyAddedCard({ anime, onNavigate, isCompact }) {
+function RecentlyAddedCard({ anime, isCompact }) {
   const [hovered, setHovered] = useState(false)
   const sc     = STATUS_COLOR[anime.status] || C.textMuted
   const canNav = !!anime.anilistId
+  // A real link when the entry is tied to AniList; otherwise a plain row
+  const Wrap   = canNav ? Link : 'div'
 
   return (
-    <div
-      {...clickable(() => onNavigate('Info', anime.anilistId), canNav)}
+    <Wrap
+      {...(canNav ? { to: infoTo(anime.anilistId) } : {})}
       onMouseEnter={() => setHovered(true)}
       onMouseLeave={() => setHovered(false)}
       style={{
+        ...linkReset,
         display: 'flex', alignItems: 'center', gap: isCompact ? 10 : 18,
         padding: isCompact ? '10px 10px' : '12px 20px',
         borderRadius: 14,
@@ -1160,7 +1188,7 @@ function RecentlyAddedCard({ anime, onNavigate, isCompact }) {
         overflow: 'hidden', transition: 'border-color .25s',
       }}>
         {anime.coverImage
-          ? <img src={anime.coverImage} alt="" loading="lazy" style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
+          ? <img {...storedCoverProps(anime.coverImage, 'thumb')} alt="" loading="lazy" style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
           : placeholder(16)
         }
       </div>
@@ -1196,11 +1224,11 @@ function RecentlyAddedCard({ anime, onNavigate, isCompact }) {
         whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis',
         flexShrink: 0, fontFamily: FONT.display,
       }}>{anime.status}</div>
-    </div>
+    </Wrap>
   )
 }
 
-function RecentlyAddedSection({ anime, onNavigate, isCompact }) {
+function RecentlyAddedSection({ anime, isCompact }) {
   const recent = [...anime]
     .sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt))
     .slice(0, 10)
@@ -1209,7 +1237,7 @@ function RecentlyAddedSection({ anime, onNavigate, isCompact }) {
     <section className="alf-section" style={sectionGap(isCompact)}>
       <SectionHeader title="Recently Added to My List" rune="ᛊ" count={recent.length} isCompact={isCompact} />
       <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
-        {recent.map(a => <RecentlyAddedCard key={a._id} anime={a} onNavigate={onNavigate} isCompact={isCompact} />)}
+        {recent.map(a => <RecentlyAddedCard key={a._id} anime={a} isCompact={isCompact} />)}
       </div>
     </section>
   )
@@ -1238,7 +1266,8 @@ function useDashboardRails() {
   return { ...state, retry }
 }
 
-export default function Dashboard({ onNavigate, isCompact = false }) {
+export default function Dashboard({ isCompact = false }) {
+  usePageTitle('Alfheim')
   const { user, loading: authLoading } = useAuth()
   const [list,      setList]      = useState({ anime: [], loading: true, error: false })
   const [reloadKey, setReloadKey] = useState(0)
@@ -1276,14 +1305,14 @@ export default function Dashboard({ onNavigate, isCompact = false }) {
           style={{ marginBottom: isCompact ? 40 : 60 }}
         />
       ) : (
-        <StatsRow anime={anime} isCompact={isCompact} />
+        <StatsRow anime={anime} isCompact={isCompact} loading={loading} />
       )}
-      <TrendingSection rails={rails} onNavigate={onNavigate} isCompact={isCompact} />
-      {!loading && !error && <CurrentlyWatchingSection anime={anime} onNavigate={onNavigate} isCompact={isCompact} />}
-      <Top10Section onNavigate={onNavigate} isCompact={isCompact} />
-      <RecentlyReleasedSection rails={rails} onNavigate={onNavigate} isCompact={isCompact} />
-      <ExploreSection rails={rails} onNavigate={onNavigate} isCompact={isCompact} />
-      {!loading && !error && <RecentlyAddedSection anime={anime} onNavigate={onNavigate} isCompact={isCompact} />}
+      <TrendingSection rails={rails} isCompact={isCompact} />
+      {!loading && !error && <CurrentlyWatchingSection anime={anime} isCompact={isCompact} />}
+      <Top10Section isCompact={isCompact} />
+      <RecentlyReleasedSection rails={rails} isCompact={isCompact} />
+      <ExploreSection rails={rails} isCompact={isCompact} />
+      {!loading && !error && <RecentlyAddedSection anime={anime} isCompact={isCompact} />}
     </div>
   )
 }

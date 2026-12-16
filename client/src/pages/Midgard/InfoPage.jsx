@@ -10,6 +10,7 @@ import { clickable } from './a11y'
 import EntryModal from './EntryModal'
 import { API, STATUS_CONFIG, detectType, myRatingColor, episodeProgress } from './entryShared'
 import { useDialog } from './useDialog'
+import { usePageTitle } from '../../hooks/usePageTitle'
 
 const TMDB_BASE = '/api/tmdb'
 const IMG_BASE  = 'https://image.tmdb.org/t/p'
@@ -181,23 +182,94 @@ function CastCard({ person }) {
 }
 
 // ── Lightbox ──────────────────────────────────────────────────────────────────
-function Lightbox({ src, onClose }) {
+function LightboxChevron({ dir }) {
+  return (
+    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <path d={dir < 0 ? 'M15 5l-7 7 7 7' : 'M9 5l7 7-7 7'} />
+    </svg>
+  )
+}
+
+// Full-size viewer over a list of images: previous/next buttons, Left/Right
+// arrow keys and a horizontal swipe on touch screens, plus an "n / total"
+// counter. Clicking the dark backdrop closes it.
+function Lightbox({ images, index, onIndex, onClose }) {
   // Focus moves in on open and back to the tile on close; Escape closes;
   // the page behind doesn't scroll.
   const dialogRef = useDialog(onClose)
+  const total = images.length
+  const img = images[index]
+  const many = total > 1
+  const go = useCallback(step => onIndex(i => (i + step + total) % total), [onIndex, total])
+  const swipe = useRef(null)
+
+  useEffect(() => {
+    if (!many) return
+    const onKey = e => {
+      if (e.key === 'ArrowLeft')  { e.preventDefault(); go(-1) }
+      if (e.key === 'ArrowRight') { e.preventDefault(); go(1) }
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [many, go])
+
+  const onTouchStart = e => {
+    const t = e.touches[0]
+    swipe.current = e.touches.length === 1 ? { x: t.clientX, y: t.clientY } : null
+  }
+  const onTouchEnd = e => {
+    const start = swipe.current
+    swipe.current = null
+    if (!start || !many) return
+    const t = e.changedTouches[0]
+    const dx = t.clientX - start.x, dy = t.clientY - start.y
+    if (Math.abs(dx) > 50 && Math.abs(dx) > Math.abs(dy) * 1.5) go(dx < 0 ? 1 : -1)
+  }
+
+  const navBtn = side => ({
+    position: 'absolute', top: '50%', [side]: 'max(12px, env(safe-area-inset-' + side + ', 0px))', transform: 'translateY(-50%)',
+    width: 44, height: 44, borderRadius: '50%', display: 'grid', placeItems: 'center', padding: 0,
+    background: 'rgba(9,16,21,0.82)', border: `1px solid ${C.borderGold}`, color: C.gold,
+    cursor: 'pointer', boxShadow: '0 6px 20px rgba(0,0,0,0.6)', zIndex: 2,
+  })
 
   return (
     <div
       ref={dialogRef} tabIndex={-1}
-      role="dialog" aria-modal="true" aria-label="Image preview"
+      role="dialog" aria-modal="true" aria-label={many ? `Image ${index + 1} of ${total}` : 'Image preview'}
       onClick={onClose}
+      onTouchStart={onTouchStart}
+      onTouchEnd={onTouchEnd}
       style={{ outline: 'none', position: 'fixed', inset: 0, zIndex: 999, background: 'rgba(3,7,10,0.96)', display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'zoom-out', padding: 16, animation: 'fadeIn .25s ease' }}
     >
       <button
         type="button" onClick={onClose} aria-label="Close image"
-        style={{ position: 'absolute', top: 16, right: 16, width: 44, height: 44, borderRadius: '50%', background: 'rgba(255,255,255,0.06)', border: `1px solid ${C.borderGold}`, color: C.text, fontSize: 22, cursor: 'pointer', lineHeight: 1 }}
+        style={{ position: 'absolute', top: 'calc(16px + env(safe-area-inset-top, 0px))', right: 16, width: 44, height: 44, borderRadius: '50%', background: 'rgba(255,255,255,0.06)', border: `1px solid ${C.borderGold}`, color: C.text, fontSize: 22, cursor: 'pointer', lineHeight: 1, zIndex: 2 }}
       >×</button>
-      <img src={src} alt="" style={{ maxWidth: '100%', maxHeight: '90vh', objectFit: 'contain', borderRadius: 12, border: `1px solid ${C.borderGold}`, boxShadow: '0 30px 90px rgba(0,0,0,0.8)' }} />
+      {many && (
+        <div aria-live="polite" style={{
+          position: 'absolute', top: 'calc(26px + env(safe-area-inset-top, 0px))', left: '50%', transform: 'translateX(-50%)',
+          fontFamily: FONT.display, fontSize: 12, fontWeight: 600, letterSpacing: '0.2em', color: C.gold,
+          padding: '4px 12px', borderRadius: 999, background: C.veil, border: `1px solid ${C.borderGold}`, whiteSpace: 'nowrap',
+        }}>{index + 1} / {total}</div>
+      )}
+      {many && (
+        <button type="button" aria-label="Previous image" onClick={e => { e.stopPropagation(); go(-1) }} style={navBtn('left')}>
+          <LightboxChevron dir={-1} />
+        </button>
+      )}
+      {img && (
+        <img
+          key={img.file_path}
+          src={`${IMG_BASE}/original${img.file_path}`} alt=""
+          style={{ maxWidth: '100%', maxHeight: '86vh', objectFit: 'contain', borderRadius: 12, border: `1px solid ${C.borderGold}`, boxShadow: '0 30px 90px rgba(0,0,0,0.8)' }}
+        />
+      )}
+      {many && (
+        <button type="button" aria-label="Next image" onClick={e => { e.stopPropagation(); go(1) }} style={navBtn('right')}>
+          <LightboxChevron dir={1} />
+        </button>
+      )}
     </div>
   )
 }
@@ -207,7 +279,7 @@ function ImageTile({ img, isBack, index, onOpen }) {
   const [hov, setHov] = useState(false)
   return (
     <div
-      {...clickable(() => onOpen(`${IMG_BASE}/original${img.file_path}`))}
+      {...clickable(() => onOpen(index))}
       aria-label={`Open ${isBack ? 'backdrop' : 'poster'} ${index + 1}`}
       onMouseEnter={() => setHov(true)} onMouseLeave={() => setHov(false)}
       style={{ aspectRatio: isBack ? '16 / 9' : '2 / 3', overflow: 'hidden', position: 'relative', cursor: 'zoom-in', borderRadius: 10, background: C.surface, border: `1px solid ${hov ? C.primary + '77' : 'rgba(255,255,255,0.06)'}`, transition: 'border-color .25s', boxShadow: '0 6px 16px rgba(0,0,0,0.35)' }}
@@ -228,6 +300,8 @@ function ImageGrid({ images, type = 'backdrop', isCompact }) {
   const visible = showAll ? images : images.slice(0, 6)
   const minCol  = isBack ? (isCompact ? 140 : 200) : (isCompact ? 90 : 110)
   const closeLightbox = useCallback(() => setLightbox(null), [])
+  // The viewer steps through every image of this kind, not only the shown ones
+  const stepLightbox = useCallback(update => setLightbox(i => (i == null ? i : update(i))), [])
 
   return (
     <div>
@@ -246,14 +320,23 @@ function ImageGrid({ images, type = 'backdrop', isCompact }) {
           onMouseLeave={e => { e.currentTarget.style.borderColor = C.primary + '44' }}
         >{showAll ? '▲ Show Less' : `▼ Show All ${images.length}`}</button>
       )}
-      {lightbox && <Lightbox src={lightbox} onClose={closeLightbox} />}
+      {lightbox != null && images[lightbox] && (
+        <Lightbox images={images} index={lightbox} onIndex={stepLightbox} onClose={closeLightbox} />
+      )}
     </div>
   )
 }
 
 // ── Trailer section ───────────────────────────────────────────────────────────
+// Trailers and teasers first, then any other YouTube videos (clips, etc.)
+function playableVideos(videos) {
+  const yt = (videos || []).filter(v => v.site === 'YouTube' && v.key)
+  return [...yt.filter(isTrailer), ...yt.filter(v => !isTrailer(v))]
+}
+const isTrailer = v => v.type === 'Trailer' || v.type === 'Teaser'
+
 function TrailerSection({ videos, isCompact }) {
-  const trailers = (videos || []).filter(v => v.site === 'YouTube')
+  const trailers = playableVideos(videos)
   const [activeKey, setActiveKey] = useState(trailers[0]?.key ?? null)
   const [playing, setPlaying]     = useState(false)
   if (!trailers.length) return <div style={{ color: C.textDim, fontSize: 13 }}>No trailers available</div>
@@ -334,7 +417,7 @@ function HeroStat({ label, rune, children, sub }) {
 export default function InfoPage({ tmdbId: tmdbIdProp, anilistId, onBack }) {
   const tmdbId = tmdbIdProp ?? anilistId
   const navigate = useNavigate()
-  const { user } = useAuth()
+  const { user, loading: authLoading } = useAuth()
   const isCompact = useIsCompact()
   const trailerSectionRef = useRef(null)
 
@@ -354,11 +437,17 @@ export default function InfoPage({ tmdbId: tmdbIdProp, anilistId, onBack }) {
   const [modalNote, setModalNote] = useState('')
   // { text, lang } when the English overview is empty
   const [origSynopsis, setOrigSynopsis] = useState(null)
+  // The signed-in user whose list was last checked for this drama. Until
+  // that check finishes the list button shows a neutral placeholder rather
+  // than flashing "Add to My List" (signed out: no check, Add right away).
+  const [checkedFor, setCheckedFor] = useState(undefined)
 
-  // Used both inside the load effect and after modal saves. Skips the list
-  // lookup entirely when nobody is signed in.
+  usePageTitle(data ? `${data.name || data.original_name} · Midgard` : 'Midgard')
+
+  // Re-reads the user's entry after a modal save that didn't return it.
+  // Skips the list lookup entirely when nobody is signed in.
   const fetchExisting = useCallback(async (tmdbIdToMatch, isCancelled = () => false) => {
-    if (!user) { setExisting(null); return }
+    if (!user) return
     try {
       const r = await axios.get(API, { params: { tmdbId: tmdbIdToMatch } })
       if (isCancelled()) return
@@ -366,7 +455,23 @@ export default function InfoPage({ tmdbId: tmdbIdProp, anilistId, onBack }) {
     } catch {
       // list lookup failed — the page still works without it
     }
+    if (!isCancelled()) setCheckedFor(user)
   }, [user])
+
+  // The user's own entry, looked up by the TMDB id from the URL alongside
+  // the TMDB request (not after it). Waits for auth to settle, so a reload
+  // doesn't first look up "nobody" and flash the Add button. If TMDB is down
+  // it still finds the entry, so it can be edited or deleted from the
+  // failure screen.
+  useEffect(() => {
+    if (!tmdbId || authLoading || !user) return
+    let cancelled = false
+    axios.get(API, { params: { tmdbId: Number(tmdbId) || tmdbId } })
+      .then(r => { if (!cancelled) setExisting(Array.isArray(r.data) ? (r.data[0] ?? null) : null) })
+      .catch(() => { /* list lookup failed — the page still works without it */ })
+      .finally(() => { if (!cancelled) setCheckedFor(user) })
+    return () => { cancelled = true }
+  }, [tmdbId, authLoading, user, attempt])
 
   // The shell keys this page by id, so a new drama always remounts with
   // fresh state — no manual reset needed here.
@@ -376,7 +481,7 @@ export default function InfoPage({ tmdbId: tmdbIdProp, anilistId, onBack }) {
     // (Scroll position is handled by the shell: top on a new page, restored on Back.)
 
     fetchDrama(tmdbId)
-      .then(async d => {
+      .then(d => {
         if (cancelled) return
         setData(d)
         setCredits(d.credits || null)
@@ -389,19 +494,20 @@ export default function InfoPage({ tmdbId: tmdbIdProp, anilistId, onBack }) {
             .then(text => { if (!cancelled && text) setOrigSynopsis({ text, lang }) })
             .catch(() => { /* no synopsis either way */ })
         }
-        await fetchExisting(d.id, () => cancelled)
       })
-      .catch(async err => {
+      .catch(err => {
         if (cancelled) return
         console.error('InfoPage fetch error:', err)
-        // TMDB is down or the id is gone: still find the user's own entry so
-        // it can be edited or deleted from the failure screen.
-        await fetchExisting(tmdbId, () => cancelled)
       })
       .finally(() => { if (!cancelled) setLoading(false) })
 
     return () => { cancelled = true }
-  }, [tmdbId, fetchExisting, attempt])
+  }, [tmdbId, attempt])
+
+  // Signed out: nothing to check. Signed in: wait for this user's lookup.
+  const entryKnown = !authLoading && (!user || checkedFor === user)
+  // Signing out while here drops the entry from view
+  const myEntry = user ? existing : null
 
   const retry = () => { setLoading(true); setAttempt(a => a + 1) }
 
@@ -447,7 +553,7 @@ export default function InfoPage({ tmdbId: tmdbIdProp, anilistId, onBack }) {
           {onBack && (
             <button type="button" onClick={onBack} style={{ fontFamily: FONT.display, fontSize: 11, letterSpacing: '0.22em', color: C.gold, background: C.goldSoft, border: `1px solid ${C.borderGold}`, borderRadius: 999, padding: '0 22px', minHeight: 44, cursor: 'pointer' }}>← BACK</button>
           )}
-          {existing && (
+          {myEntry && (
             <button
               type="button" onClick={() => setShowModal(true)}
               style={{ fontFamily: FONT.display, fontSize: 11, letterSpacing: '0.22em', color: C.primary, background: C.primarySoft, border: `1px solid ${C.primary}55`, borderRadius: 999, padding: '0 22px', minHeight: 44, cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: 8 }}
@@ -458,10 +564,10 @@ export default function InfoPage({ tmdbId: tmdbIdProp, anilistId, onBack }) {
           )}
         </div>
       )}
-      {showModal && existing && (
+      {showModal && myEntry && (
         <EntryModal
           tmdbData={null}
-          existingEntry={existing}
+          existingEntry={myEntry}
           onClose={closeModal}
           onSaved={(saved) => handleSaved(saved, tmdbId)}
           onDeleted={handleDeleted}
@@ -476,7 +582,8 @@ export default function InfoPage({ tmdbId: tmdbIdProp, anilistId, onBack }) {
   // ── Derived values ──────────────────────────────────────────────────────────
   const type         = detectType(data)
   const tColor       = typeColor(type)
-  const backdrop     = data.backdrop_path ? `${IMG_BASE}/w1280${data.backdrop_path}` : null
+  // Faded behind the hero: w780 is plenty on phones, w1280 on wide screens
+  const backdrop     = data.backdrop_path ? `${IMG_BASE}/${isCompact ? 'w780' : 'w1280'}${data.backdrop_path}` : null
   const poster       = data.poster_path   ? `${IMG_BASE}/w500${data.poster_path}`    : null
   const year         = data.first_air_date ? data.first_air_date.split('-')[0] : null
   const title        = data.name || data.original_name
@@ -486,8 +593,10 @@ export default function InfoPage({ tmdbId: tmdbIdProp, anilistId, onBack }) {
   const cast         = credits?.cast || []
   const backdrops    = images?.backdrops || []
   const posters      = images?.posters   || []
-  const trailerCount = (videos?.results || []).filter(v => v.site === 'YouTube').length
-  const statusCfg    = existing ? (STATUS_CONFIG[existing.status] || {}) : null
+  const videoList    = playableVideos(videos?.results)
+  // The Trailers button only appears when TMDB lists a trailer or teaser
+  const trailerCount = videoList.filter(isTrailer).length
+  const statusCfg    = myEntry ? (STATUS_CONFIG[myEntry.status] || {}) : null
   const enSynopsis   = (data.overview || '').trim()
   const synopsis     = enSynopsis || origSynopsis?.text || ''
   const synopsisLang = !enSynopsis && origSynopsis ? origSynopsis.lang : undefined
@@ -502,7 +611,7 @@ export default function InfoPage({ tmdbId: tmdbIdProp, anilistId, onBack }) {
   const gridCols = `repeat(auto-fill, minmax(${isCompact ? 96 : 112}px, 1fr))`
 
   // Progress shows even with an unknown total ("3 / ?"), just without a bar
-  const myProg = episodeProgress(existing?.episodes)
+  const myProg = episodeProgress(myEntry?.episodes)
 
   const sectionStyle = { marginBottom: isCompact ? 44 : 60 }
   const subLabel = { ...tinyLabel, marginBottom: 12, display: 'flex', gap: 6, alignItems: 'center' }
@@ -564,24 +673,33 @@ export default function InfoPage({ tmdbId: tmdbIdProp, anilistId, onBack }) {
               </div>
             </div>
 
+            {!entryKnown ? (
+              // Still checking the user's list: a neutral, inert placeholder
+              <div role="status" aria-label="Checking your list" style={{
+                ...heroBtn, marginTop: 2, cursor: 'default',
+                border: '1px solid rgba(255,255,255,0.1)', ...shimmerBg,
+              }} />
+            ) : (
             <button
               type="button"
               onClick={() => { if (!user) { navigate('/profile'); return } setShowModal(true) }}
               style={{
                 ...heroBtn,
                 marginTop: 2,
-                color: existing ? (statusCfg?.color || C.gold) : C.bg,
-                background: existing ? `${statusCfg?.color || C.gold}18` : `linear-gradient(135deg, ${C.gold}, #D9A856)`,
-                border: `1px solid ${existing ? (statusCfg?.color || C.gold) + '77' : C.gold}`,
-                boxShadow: existing ? 'none' : `0 0 28px ${C.gold}44`,
+                color: myEntry ? (statusCfg?.color || C.gold) : C.bg,
+                background: myEntry ? `${statusCfg?.color || C.gold}18` : `linear-gradient(135deg, ${C.gold}, #D9A856)`,
+                border: `1px solid ${myEntry ? (statusCfg?.color || C.gold) + '77' : C.gold}`,
+                boxShadow: myEntry ? 'none' : `0 0 28px ${C.gold}44`,
               }}
               {...lift}
             >
-              {existing
-                ? <><span aria-hidden="true" style={{ fontSize: 14 }}>{statusCfg?.rune}</span> {existing.status} · Edit</>
+              {myEntry
+                ? <><span aria-hidden="true" style={{ fontSize: 14 }}>{statusCfg?.rune}</span> {myEntry.status} · Edit</>
                 : <>+ Add to My List</>}
             </button>
+            )}
 
+            {trailerCount > 0 && (
             <button
               type="button"
               onClick={toggleTrailers}
@@ -595,8 +713,9 @@ export default function InfoPage({ tmdbId: tmdbIdProp, anilistId, onBack }) {
               {...lift}
             >
               <svg width="12" height="12" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.5v13l11-6.5z" fill="currentColor" /></svg>
-              Trailers {trailerCount > 0 && <span style={{ fontSize: 10, opacity: 0.75 }}>({trailerCount})</span>}
+              Trailers <span style={{ fontSize: 10, opacity: 0.75 }}>({trailerCount})</span>
             </button>
+            )}
           </div>
 
           {/* Info column */}
@@ -634,10 +753,10 @@ export default function InfoPage({ tmdbId: tmdbIdProp, anilistId, onBack }) {
                   </div>
                 </HeroStat>
               )}
-              <HeroStat label="Mine" rune="★" sub={!existing ? 'Not in list' : null}>
+              <HeroStat label="Mine" rune="★" sub={!myEntry && entryKnown ? 'Not in list' : null}>
                 <div style={{ display: 'flex', alignItems: 'baseline', gap: 4, justifyContent: isCompact ? 'center' : 'flex-start' }}>
-                  <span style={{ fontFamily: FONT.display, fontSize: isCompact ? 34 : 42, fontWeight: 700, color: myRatingColor(existing?.rating), lineHeight: 1, transition: 'color .3s' }}>
-                    {existing?.rating || '—'}
+                  <span style={{ fontFamily: FONT.display, fontSize: isCompact ? 34 : 42, fontWeight: 700, color: myRatingColor(myEntry?.rating), lineHeight: 1, transition: 'color .3s' }}>
+                    {myEntry?.rating || '—'}
                   </span>
                   <span style={{ fontSize: 12, color: C.textDim }}>/10</span>
                 </div>
@@ -688,21 +807,21 @@ export default function InfoPage({ tmdbId: tmdbIdProp, anilistId, onBack }) {
       </div>
 
       {/* Trailers */}
-      {showTrailers && (
+      {showTrailers && trailerCount > 0 && (
         <section ref={trailerSectionRef} className="mid-section" style={{ ...sectionStyle, scrollMarginTop: 16 }}>
-          <SectionDivider title="Trailers" rune="ᛉ" right={`${trailerCount} available`} />
+          <SectionDivider title="Trailers" rune="ᛉ" right={`${videoList.length} available`} />
           <TrailerSection videos={videos?.results} isCompact={isCompact} />
         </section>
       )}
 
       {/* My Review */}
-      {existing?.review && (
+      {myEntry?.review && (
         <section className="mid-section" style={sectionStyle}>
           <SectionDivider title="My Review" rune="ᚾ" />
           <Panel style={{ padding: isCompact ? '22px 22px' : '28px 34px' }}>
             <span aria-hidden="true" style={{ position: 'absolute', top: -6, left: 18, fontFamily: FONT.story, fontSize: 70, lineHeight: 1, color: C.gold, opacity: .35 }}>“</span>
             <p style={{ fontSize: 18, color: C.text, lineHeight: 1.7, margin: 0, fontStyle: 'italic', fontFamily: FONT.story, whiteSpace: 'pre-line', overflowWrap: 'anywhere' }}>
-              {existing.review}
+              {myEntry.review}
             </p>
           </Panel>
         </section>
@@ -763,12 +882,12 @@ export default function InfoPage({ tmdbId: tmdbIdProp, anilistId, onBack }) {
           })()}
 
           {/* My entry grid */}
-          {existing && (() => {
+          {myEntry && (() => {
             const myRows = [
-              existing.dateStarted   && { label: 'My Start Date', value: formatDate(existing.dateStarted),   rune: 'ᛞ' },
-              existing.dateCompleted && { label: 'My End Date',   value: formatDate(existing.dateCompleted), rune: 'ᛞ' },
-              existing.rewatchCount > 0 && { label: 'Times Watched', value: `${existing.rewatchCount}×`,     rune: 'ᚲ' },
-              existing.platforms?.length > 0 && { label: 'Watching On', value: existing.platforms.map((p) => p.name).join(', '), rune: 'ᛚ' },
+              myEntry.dateStarted   && { label: 'My Start Date', value: formatDate(myEntry.dateStarted),   rune: 'ᛞ' },
+              myEntry.dateCompleted && { label: 'My End Date',   value: formatDate(myEntry.dateCompleted), rune: 'ᛞ' },
+              myEntry.rewatchCount > 0 && { label: 'Times Watched', value: `${myEntry.rewatchCount}×`,     rune: 'ᚲ' },
+              myEntry.platforms?.length > 0 && { label: 'Watching On', value: myEntry.platforms.map((p) => p.name).join(', '), rune: 'ᛚ' },
             ].filter(Boolean)
             if (!myRows.length) return null
             return (
@@ -871,9 +990,9 @@ export default function InfoPage({ tmdbId: tmdbIdProp, anilistId, onBack }) {
       {/* Add/Edit modal */}
       {showModal && (
         <EntryModal
-          key={existing?._id || 'new'}
+          key={myEntry?._id || 'new'}
           tmdbData={data}
-          existingEntry={existing}
+          existingEntry={myEntry}
           notice={modalNote}
           onConflict={handleConflict}
           onClose={closeModal}

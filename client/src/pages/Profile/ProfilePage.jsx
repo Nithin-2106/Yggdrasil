@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { useNavigate, useLocation } from 'react-router-dom'
 import axios from 'axios'
 import { useAuth } from '../../context/AuthContext'
+import { usePageTitle } from '../../hooks/usePageTitle'
 import WorldBackdrop, { Knot, NAME_RUNES, FUTHARK } from '../../components/WorldBackdrop'
 import './Profile.css'
 
@@ -121,7 +122,9 @@ function LoginForm({ onSwitch }) {
       login(res.data.token, res.data.user)
       navigate(returnTo, { replace: true })
     } catch (err) {
-      setError(err.response?.data?.message || 'Login failed. Check your credentials.')
+      setError(!err.response
+        ? 'Couldn’t reach the server. Check your connection and try again.'
+        : err.response.data?.message || 'Sign-in failed. Please try again.')
     } finally {
       setLoading(false)
     }
@@ -191,7 +194,9 @@ function RegisterForm({ onSwitch }) {
       login(res.data.token, res.data.user)
       navigate(returnTo, { replace: true })
     } catch (err) {
-      setError(err.response?.data?.message || 'Registration failed.')
+      setError(!err.response
+        ? 'Couldn’t reach the server. Check your connection and try again.'
+        : err.response.data?.message || 'Registration failed. Please try again.')
     } finally {
       setLoading(false)
     }
@@ -264,6 +269,8 @@ function ProfileView() {
   const navigate = useNavigate()
   const [counts, setCounts] = useState({})
   const [everywhere, setEverywhere] = useState('idle') // idle | armed | busy | failed
+  // A profile-picture link that no longer works falls back to the initial.
+  const [avatarBroken, setAvatarBroken] = useState(false)
   const [armed, setArmed] = useState(false)
   const disarm = useRef(null)
 
@@ -271,8 +278,13 @@ function ProfileView() {
   useEffect(() => {
     let live = true
     REALMS.forEach(r => {
-      axios.get(`/api/media/${r.id}`)
-        .then(res => { if (live && Array.isArray(res.data)) setCounts(c => ({ ...c, [r.id]: res.data.length })) })
+      // Just the number — not the whole list.
+      axios.get(`/api/media/${r.id}`, { params: { count: 1 } })
+        .then(res => {
+          // An older server (mid-deploy) still sends the whole list.
+          const n = typeof res.data?.count === 'number' ? res.data.count : Array.isArray(res.data) ? res.data.length : null
+          if (live && n != null) setCounts(c => ({ ...c, [r.id]: n }))
+        })
         .catch(() => {})
     })
     return () => { live = false }
@@ -321,8 +333,8 @@ function ProfileView() {
             </g>
           </svg>
           <div className="yp-av-face">
-            {user?.profileImage
-              ? <img src={user.profileImage} alt={user.username} />
+            {user?.profileImage && !avatarBroken
+              ? <img src={user.profileImage} alt={user.username} onError={() => setAvatarBroken(true)} />
               : <span aria-hidden="true">{initial}</span>}
           </div>
         </div>
@@ -404,6 +416,17 @@ export default function ProfilePage() {
   const { user, loading } = useAuth()
   const navigate = useNavigate()
   const [mode, setMode] = useState('login')
+  usePageTitle(user ? 'Your Legend' : mode === 'login' ? 'Sign In' : 'Register')
+
+  // Arrow keys move between the Sign In / Register tabs, as tabs should.
+  const onTabKey = e => {
+    if (!['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(e.key)) return
+    e.preventDefault()
+    const next = e.key === 'Home' ? 'login' : e.key === 'End' ? 'register' : mode === 'login' ? 'register' : 'login'
+    setMode(next)
+    // Both tabs are always rendered, so focus can move right away.
+    e.currentTarget.parentElement?.querySelector(`[data-tab="${next}"]`)?.focus()
+  }
 
   if (loading) {
     return (
@@ -459,7 +482,10 @@ export default function ProfilePage() {
                       type="button"
                       role="tab"
                       className="yp-tab"
+                      data-tab={tab.key}
                       aria-selected={mode === tab.key}
+                      tabIndex={mode === tab.key ? 0 : -1}
+                      onKeyDown={onTabKey}
                       onClick={() => setMode(tab.key)}
                     >
                       <span aria-hidden="true">{tab.rune}</span>{tab.label}

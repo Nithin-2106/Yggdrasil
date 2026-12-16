@@ -167,7 +167,9 @@ export default function EntryModal({ tmdbData = null, existingEntry = null, noti
   const tmdb   = tmdbData || null
   const type   = tmdb ? detectType(tmdb) : (existingEntry?.type || 'Kdrama')
   const year   = tmdb?.first_air_date ? tmdb.first_air_date.split('-')[0] : (existingEntry?.year ? String(existingEntry.year) : null)
-  const poster = tmdb?.poster_path ? `${IMG_BASE}/w500${tmdb.poster_path}` : (existingEntry?.coverImage || '')
+  // TMDB's own poster (when TMDB data is available), to restore after a custom cover
+  const tmdbPoster = tmdb?.poster_path ? `${IMG_BASE}/w500${tmdb.poster_path}` : ''
+  const poster = tmdbPoster || (existingEntry?.coverImage || '')
   const title  = tmdb ? (tmdb.name || tmdb.original_name || '') : (existingEntry?.title || '')
   const uid    = useId()
   const fid    = name => `${uid}-${name}`
@@ -220,6 +222,9 @@ export default function EntryModal({ tmdbData = null, existingEntry = null, noti
   const set   = (k, v) => setForm((f) => ({ ...f, [k]: v }))
   const setEp = (k, v) => setForm((f) => ({ ...f, episodes: { ...f.episodes, [k]: v === '' ? null : Number(v) } }))
   const coverSrc = coverOverride || form.coverImage
+  // Offered when the cover isn't TMDB's poster (at any size)
+  const canRestorePoster = !!tmdbPoster && !(coverSrc || '').endsWith(tmdb.poster_path)
+  const restoreTmdbPoster = () => { setCover(''); set('coverImage', tmdbPoster) }
 
   const isDirty = JSON.stringify(form) !== initialSnapshot
     || coverOverride.trim() !== ''
@@ -451,6 +456,23 @@ export default function EntryModal({ tmdbData = null, existingEntry = null, noti
                   {...focusProps('cover')}
                   style={{ ...inputStyle('cover'), fontSize: 12 }}
                 />
+                {canRestorePoster && (
+                  <button
+                    type="button"
+                    onClick={restoreTmdbPoster}
+                    style={{
+                      marginTop: 8, width: '100%', minHeight: 44, borderRadius: 999, cursor: 'pointer',
+                      display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: 7,
+                      fontFamily: FONT.display, fontSize: 10, fontWeight: 600, letterSpacing: '0.14em', textTransform: 'uppercase',
+                      color: C.primary, background: C.primarySoft, border: `1px solid ${C.primary}55`,
+                    }}
+                  >
+                    <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                      <path d="M4 12a8 8 0 1 0 2.3-5.6M4 4v5h5" />
+                    </svg>
+                    Use TMDB poster
+                  </button>
+                )}
               </div>
             </div>
 

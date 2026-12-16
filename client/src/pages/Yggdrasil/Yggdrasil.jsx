@@ -2,6 +2,7 @@ import { useState, useEffect, useRef, useCallback } from 'react'
 import { useNavigate } from 'react-router-dom'
 import ProfileIcon from '../../components/ProfileIcon'
 import { useMediaQuery } from '../../hooks/useMediaQuery'
+import { usePageTitle } from '../../hooks/usePageTitle'
 import './Yggdrasil.css'
 
 // Landing page. Page 1 is the living World Tree; "Enter the Tree" dives into
@@ -152,6 +153,7 @@ export default function Yggdrasil() {
   const layout = isPhone ? 'branches' : 'gates'
   // Within one visit, coming Back from a realm returns to the realm choice
   // rather than replaying the tree.
+  usePageTitle(null)
   const [phase, setPhaseState] = useState(() => (sessionStorage.getItem(PHASE_KEY) === 'realms' ? 'realms' : 'tree'))
   const setPhase = useCallback(p => { sessionStorage.setItem(PHASE_KEY, p); setPhaseState(p) }, [])
   // The realm paintings (~2 MB) load only once you head for the realms.
