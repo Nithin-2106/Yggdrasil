@@ -8,6 +8,7 @@ import '@fontsource/cinzel/700.css'
 import '@fontsource/cinzel-decorative/400.css'
 import '@fontsource/cinzel-decorative/700.css'
 import '@fontsource/cinzel-decorative/900.css'
+import '@fontsource/cormorant-garamond/400-italic.css'
 import './index.css'
 import App from './App.jsx'
 
