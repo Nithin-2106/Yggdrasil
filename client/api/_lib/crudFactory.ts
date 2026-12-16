@@ -5,6 +5,11 @@ import { validateBody, ValidationError } from './validate.js'
 import { MEDIA_SCHEMAS, MEDIA_UPDATE_SCHEMAS } from './schemas/media.js'
 import type { ApiRequest, ApiResponse } from './httpTypes.js'
 
+// MongoDB's error for a unique-index clash (the same title added twice).
+function isDuplicateKey(err: unknown): boolean {
+  return typeof err === 'object' && err !== null && (err as { code?: number }).code === 11000
+}
+
 // The external API id each media type is keyed by.
 const EXTERNAL_ID_FIELD = { anime: 'anilistId', manga: 'anilistId', drama: 'tmdbId' } as const
 
@@ -60,6 +65,7 @@ export function createListHandler() {
         return res.status(201).json(item)
       } catch (err) {
         if (err instanceof ValidationError) return res.status(400).json({ message: err.message })
+        if (isDuplicateKey(err)) return res.status(409).json({ message: 'This title is already in your list' })
         throw err
       }
     }
@@ -103,6 +109,7 @@ export function createItemHandler() {
         return res.json(item)
       } catch (err) {
         if (err instanceof ValidationError) return res.status(400).json({ message: err.message })
+        if (isDuplicateKey(err)) return res.status(409).json({ message: 'This title is already in your list' })
         throw err
       }
     }

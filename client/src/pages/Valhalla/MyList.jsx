@@ -5,6 +5,7 @@ import axios from 'axios'
 import { C, FONT, STATUS_COLOR, TYPE_COLOR } from './theme'
 import { ShieldEmblem, Filigree, RuneStone, KnotRule } from './ornaments'
 import { clickable } from './a11y'
+import EntryModal from './EntryModal'
 
 const API = '/api/media/manga'
 
@@ -46,6 +47,7 @@ const COLUMNS = [
   { key: 'format',        label: 'Format',    sortable: true,  width: '108px', align: 'center' },
   { key: 'rereadCount',   label: 'Rereads',   sortable: true,  width: '108px', align: 'center' },
   { key: 'rating',        label: 'My Score',  sortable: true,  width: '150px', align: 'center' },
+  { key: 'edit',          label: 'Edit',      sortable: false, width: '76px',  align: 'center' },
 ]
 
 const TOTAL_COLUMNS = COLUMNS.length
@@ -161,6 +163,40 @@ function CalendarIcon({ size = 12 }) {
     <svg width={size} height={size} viewBox="0 0 24 24" {...svgBase} strokeWidth="1.8">
       <rect x="4" y="5" width="16" height="15" rx="3" /><path d="M8 3v4M16 3v4M4 10h16" />
     </svg>
+  )
+}
+
+function PencilIcon({ size = 16 }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 24 24" {...svgBase} strokeWidth="1.8">
+      <path d="M4 20h4L19 9l-4-4L4 16v4z" /><path d="M13.5 6.5l4 4" />
+    </svg>
+  )
+}
+
+// Opens the edit form for one entry. Sits inside a clickable row/card, so
+// clicks and key presses must not reach the row (which opens the Info page).
+function EditButton({ title, onEdit, size = 40 }) {
+  const stop = e => e.stopPropagation()
+  return (
+    <button
+      type="button"
+      className="val-ml-edit"
+      aria-label={`Edit ${title}`}
+      title="Edit"
+      onClick={e => { e.stopPropagation(); onEdit() }}
+      onKeyDown={stop}
+      onPointerDown={stop}
+      style={{
+        width: size, height: size, flexShrink: 0, borderRadius: '50%',
+        display: 'grid', placeItems: 'center', padding: 0,
+        background: 'rgba(16,11,8,0.7)', border: `1px solid ${C.borderGold}`,
+        color: C.gold, cursor: 'pointer',
+        WebkitTapHighlightColor: 'transparent', touchAction: 'manipulation',
+      }}
+    >
+      <PencilIcon size={size >= 44 ? 17 : 15} />
+    </button>
   )
 }
 
@@ -296,19 +332,21 @@ function HeaderCell({ col, sortKey, sortDir, onSort }) {
 }
 
 // ── Manga row (desktop table) ───────────────────────────────────────────────
-function MangaRow({ manga, index, onNavigate }) {
+function MangaRow({ manga, index, onNavigate, onEdit }) {
   const sc = STATUS_COLOR[manga.status] || C.textMuted
   const canNavigate = !!manga.anilistId
-  const goToInfo = () => onNavigate('Info', manga.anilistId)
+  // Entries without an AniList link have no Info page: clicking edits them
+  const activate = () => (canNavigate ? onNavigate('Info', manga.anilistId) : onEdit(manga))
 
   const td = { padding: '12px 16px', borderBottom: '1px solid rgba(255,255,255,0.05)', verticalAlign: 'middle' }
 
   return (
     <tr
       className="val-ml-row"
-      {...clickable(goToInfo, canNavigate)}
-      aria-label={canNavigate ? manga.title : undefined}
-      style={{ '--sc': sc, cursor: canNavigate ? 'pointer' : 'default' }}
+      {...clickable(activate)}
+      role={canNavigate ? 'link' : 'button'}
+      aria-label={canNavigate ? manga.title : `Edit ${manga.title}`}
+      style={{ '--sc': sc, cursor: 'pointer' }}
     >
       {/* # with the status ember on the left edge */}
       <td style={{ ...td, textAlign: 'center', position: 'relative' }}>
@@ -338,7 +376,7 @@ function MangaRow({ manga, index, onNavigate }) {
             </span>
             {!canNavigate && (
               <span style={{ fontSize: 13, color: C.textDim, fontFamily: FONT.story, fontStyle: 'italic' }}>
-                No AniList link. Re-add to enable.
+                Edit only — no AniList link
               </span>
             )}
             <StatusChip status={manga.status} />
@@ -370,6 +408,10 @@ function MangaRow({ manga, index, onNavigate }) {
 
       <td style={{ ...td, textAlign: 'center' }}>
         <ScoreDisplay rating={manga.rating} />
+      </td>
+
+      <td style={{ ...td, textAlign: 'center' }}>
+        <EditButton title={manga.title} onEdit={() => onEdit(manga)} size={40} />
       </td>
     </tr>
   )
@@ -470,7 +512,7 @@ function FilterField({ value, onChange, isCompact }) {
 }
 
 // ── Mobile card ───────────────────────────────────────────────────────────────
-function MobileMangaCard({ manga, onNavigate }) {
+function MobileMangaCard({ manga, onNavigate, onEdit }) {
   const sc = STATUS_COLOR[manga.status] || C.textMuted
   const tc = TYPE_COLOR[manga.type] || C.primary
   const canNavigate = !!manga.anilistId
@@ -480,8 +522,9 @@ function MobileMangaCard({ manga, onNavigate }) {
   return (
     <div
       className="val-ml-card"
-      {...clickable(() => onNavigate('Info', manga.anilistId), canNavigate)}
-      aria-label={canNavigate ? manga.title : undefined}
+      {...clickable(() => (canNavigate ? onNavigate('Info', manga.anilistId) : onEdit(manga)))}
+      role={canNavigate ? 'link' : 'button'}
+      aria-label={canNavigate ? manga.title : `Edit ${manga.title}`}
       style={{
         position: 'relative', overflow: 'hidden',
         display: 'flex', gap: 12, padding: '10px 12px 10px 10px',
@@ -489,7 +532,7 @@ function MobileMangaCard({ manga, onNavigate }) {
         background: `linear-gradient(90deg, ${sc}10, rgba(38,26,19,0.62) 38%, rgba(26,18,14,0.5))`,
         border: '1px solid rgba(255,255,255,0.06)',
         boxShadow: '0 8px 22px rgba(0,0,0,0.35)',
-        cursor: canNavigate ? 'pointer' : 'default',
+        cursor: 'pointer',
         WebkitTapHighlightColor: 'transparent', touchAction: 'manipulation',
       }}
     >
@@ -542,9 +585,19 @@ function MobileMangaCard({ manga, onNavigate }) {
           </span>
         )}
 
+        {!canNavigate && (
+          <span style={{ fontSize: 12.5, color: C.textDim, fontFamily: FONT.story, fontStyle: 'italic' }}>
+            Edit only — no AniList link
+          </span>
+        )}
+
         <div style={{ marginTop: 'auto' }}>
           <StatusChip status={manga.status} small />
         </div>
+      </div>
+
+      <div style={{ alignSelf: 'center', flexShrink: 0 }}>
+        <EditButton title={manga.title} onEdit={() => onEdit(manga)} size={44} />
       </div>
     </div>
   )
@@ -720,6 +773,7 @@ export default function MyList({ onNavigate }) {
   const [sortDir,       setSortDir]       = useState('desc')
   const [selectedTypes, setSelectedTypes] = useState(ALL_TYPE_VALUES)
   const [filterOpen,    setFilterOpen]    = useState(false)
+  const [editing,       setEditing]       = useState(null)
   const filterBtnRef = useRef(null)
   const isCompact = useIsCompact()
 
@@ -766,6 +820,19 @@ export default function MyList({ onNavigate }) {
     setSelectedTypes(prev =>
       prev.includes(type) ? prev.filter(t => t !== type) : [...prev, type]
     )
+  }
+
+  // Edit form: changes land in the list in place, without reloading it
+  const openEdit  = useCallback((entry) => setEditing(entry), [])
+  const closeEdit = useCallback(() => setEditing(null), [])
+  const handleSaved = (saved) => {
+    setEditing(null)
+    if (saved?._id) setManga(list => list.map(m => (m._id === saved._id ? saved : m)))
+    else setReloadKey(k => k + 1)
+  }
+  const handleDeleted = (id) => {
+    setEditing(null)
+    setManga(list => list.filter(m => m._id !== id))
   }
 
   // Closing the sheet hands focus back to the button that opened it
@@ -840,9 +907,11 @@ export default function MyList({ onNavigate }) {
         .val-ml-row:hover .val-ml-gem, .val-ml-row:focus-visible .val-ml-gem { opacity: 1; }
         .val-ml-thumb img { transition: transform .5s cubic-bezier(.16,1,.3,1); }
         .val-ml-row[role="link"]:hover .val-ml-thumb img { transform: scale(1.08); }
+        .val-ml-edit { transition: background .2s, border-color .2s, box-shadow .2s; }
+        .val-ml-edit:hover { background: ${C.goldSoft} !important; border-color: ${C.gold}aa !important; box-shadow: 0 0 14px ${C.gold}33; }
         .val-root .val-ml-row:focus-visible { outline-offset: -2px; }
         .val-ml-card { transition: transform .2s ease; }
-        .val-ml-card[role="link"]:active { transform: scale(.985); }
+        .val-ml-card[tabindex]:active:not(:has(.val-ml-edit:active)) { transform: scale(.985); }
         .val-ml-spin { animation: val-ml-turn 6s linear infinite; }
         @keyframes val-ml-turn { to { transform: rotate(360deg); } }
         @media (prefers-reduced-motion: reduce) {
@@ -938,7 +1007,7 @@ export default function MyList({ onNavigate }) {
             <EmptyNotice status={activeTab} searchQuery={searchQuery} typeFiltered={typeFilteredEmpty} compact />
           ) : (
             filtered.map(m => (
-              <MobileMangaCard key={m._id} manga={m} onNavigate={onNavigate} />
+              <MobileMangaCard key={m._id} manga={m} onNavigate={onNavigate} onEdit={openEdit} />
             ))
           )}
         </div>
@@ -946,7 +1015,7 @@ export default function MyList({ onNavigate }) {
         <div className="val-section" style={{ ...glass, marginTop: 18 }}>
           <Filigree color={C.gold} size={12} opacity={0.45} />
           <div style={{ overflowX: 'auto', borderRadius: 16 }}>
-            <table style={{ width: '100%', minWidth: 860, borderCollapse: 'separate', borderSpacing: 0 }}>
+            <table style={{ width: '100%', minWidth: 930, borderCollapse: 'separate', borderSpacing: 0 }}>
               <thead>
                 <tr>
                   {COLUMNS.map(col => (
@@ -958,7 +1027,7 @@ export default function MyList({ onNavigate }) {
                 {filtered.length === 0
                   ? <EmptyState status={activeTab} searchQuery={searchQuery} typeFiltered={typeFilteredEmpty} />
                   : filtered.map((m, i) => (
-                      <MangaRow key={m._id} manga={m} index={i} onNavigate={onNavigate} />
+                      <MangaRow key={m._id} manga={m} index={i} onNavigate={onNavigate} onEdit={openEdit} />
                     ))
                 }
               </tbody>
@@ -975,6 +1044,18 @@ export default function MyList({ onNavigate }) {
           selectedTypes={selectedTypes}
           onToggleType={toggleType}
           onClose={closeFilter}
+        />
+      )}
+
+      {editing && (
+        <EntryModal
+          key={editing._id}
+          mangaData={null}
+          existingEntry={editing}
+          onClose={closeEdit}
+          onSaved={handleSaved}
+          onDeleted={handleDeleted}
+          isCompact={isCompact}
         />
       )}
     </div>

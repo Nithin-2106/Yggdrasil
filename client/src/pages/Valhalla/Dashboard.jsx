@@ -383,9 +383,11 @@ function ReadingCard({ manga, onNavigate, isCompact }) {
   const [hovered, setHovered] = useState(false)
   const type     = manga.type || 'Manga'
   const tColor   = TYPE_COLOR[type] || C.primary
-  const progress = manga.chapters?.total
-    ? (manga.chapters.current / manga.chapters.total) * 100
-    : null
+  // Ongoing titles often have no known total: still show the chapter
+  // reached, just without a bar.
+  const chCur    = manga.chapters?.current || 0
+  const chTotal  = manga.chapters?.total > 0 ? manga.chapters.total : null
+  const progress = chTotal ? (chCur / chTotal) * 100 : null
   const canNav = !!manga.anilistId
 
   const w = isCompact ? CARD_W.compact : 156
@@ -417,11 +419,11 @@ function ReadingCard({ manga, onNavigate, isCompact }) {
         }
         <div style={{ position: 'absolute', inset: 0, background: 'linear-gradient(180deg, rgba(12,8,6,0.45), transparent 30%, transparent 55%, rgba(12,8,6,0.85))' }} />
         <PosterBadge color={tColor} style={{ top: 8, left: 8, fontSize: isCompact ? 8 : 9 }}>{type}</PosterBadge>
-        {manga.chapters?.total > 0 && (
+        {(chTotal || chCur > 0) && (
           <div style={{ position: 'absolute', left: 10, right: 10, bottom: 10, display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', fontFamily: FONT.display }}>
             <span style={{ fontSize: isCompact ? 9 : 10, letterSpacing: '0.18em', color: C.primary }}>CH</span>
             <span style={{ fontSize: isCompact ? 12 : 14, fontWeight: 700, color: C.text }}>
-              {manga.chapters.current}<span style={{ color: C.textMuted, fontWeight: 400 }}> / {manga.chapters.total}</span>
+              {chCur}{chTotal && <span style={{ color: C.textMuted, fontWeight: 400 }}> / {chTotal}</span>}
             </span>
           </div>
         )}

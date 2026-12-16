@@ -1,6 +1,7 @@
 import { Suspense, lazy } from 'react'
 import { BrowserRouter, Routes, Route } from 'react-router-dom'
 import { AuthProvider } from './context/AuthContext'
+import ErrorBoundary from './components/ErrorBoundary'
 import Yggdrasil   from './pages/Yggdrasil/Yggdrasil'
 
 // Code-split every realm + Profile — only the visited page's bundle
@@ -33,10 +34,37 @@ function RouteLoading() {
   )
 }
 
+// Neutral palette for the app-wide crash screen (outside any realm).
+const APP_COLORS = {
+  primary: '#E9C46A',
+  primarySoft: 'rgba(233,196,106,0.12)',
+  borderPrimary: 'rgba(233,196,106,0.3)',
+  surface: 'rgba(8,13,26,0.92)',
+  text: '#EEF1F8',
+  textMuted: '#8899B4',
+  textDim: '#5B6A85',
+}
+
+function NotFound() {
+  return (
+    <div style={{ minHeight: '100vh', display: 'grid', placeItems: 'center', background: '#080D1A', color: '#8899B4', padding: 24, textAlign: 'center' }}>
+      <div>
+        <div style={{ fontFamily: '"Cinzel", serif', fontSize: 13, letterSpacing: '0.35em', textTransform: 'uppercase', marginBottom: 18 }}>
+          ᚾ No branch of the tree leads here
+        </div>
+        <a href="/" style={{ fontFamily: '"Cinzel", serif', fontSize: 11, letterSpacing: '0.22em', color: '#E9C46A', textDecoration: 'none', border: '1px solid rgba(233,196,106,0.35)', borderRadius: 999, padding: '12px 24px', display: 'inline-block' }}>
+          RETURN TO YGGDRASIL
+        </a>
+      </div>
+    </div>
+  )
+}
+
 function App() {
   return (
     <AuthProvider>
       <BrowserRouter>
+        <ErrorBoundary colors={APP_COLORS} returnLabel="Return to Yggdrasil" onReturnHome={() => { window.location.href = '/' }}>
         <Suspense fallback={<RouteLoading />}>
           <Routes>
             <Route path="/"           element={<Yggdrasil />} />
@@ -45,8 +73,10 @@ function App() {
             <Route path="/midgard/*"  element={<Midgard />} />
             <Route path="/profile"    element={<ProfilePage />} />
             <Route path="/analytics"  element={<AnalyticsPage />} />
+            <Route path="*"           element={<NotFound />} />
           </Routes>
         </Suspense>
+        </ErrorBoundary>
       </BrowserRouter>
     </AuthProvider>
   )

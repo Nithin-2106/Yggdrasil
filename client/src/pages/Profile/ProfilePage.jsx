@@ -93,7 +93,7 @@ function RuneButton({ busy, busyLabel, children }) {
 
 // ── Login Form ────────────────────────────────────────────────────────────────
 function LoginForm({ onSwitch }) {
-  const { login } = useAuth()
+  const { login, sessionExpired } = useAuth()
   const navigate  = useNavigate()
 
   const [email,    setEmail]    = useState('')
@@ -122,6 +122,11 @@ function LoginForm({ onSwitch }) {
 
   return (
     <form className="yp-form" onSubmit={handleSubmit} noValidate>
+      {sessionExpired && !error && (
+        <div className="yp-notice" role="status">
+          {Icon.warn}<span>Your session has expired. Sign in again to keep tracking.</span>
+        </div>
+      )}
       <Field
         id="yp-login-email" rune="ᛖ" label="Email" type="email"
         value={email} onChange={e => setEmail(e.target.value)}

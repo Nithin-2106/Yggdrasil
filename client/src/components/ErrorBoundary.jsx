@@ -25,7 +25,7 @@ function Corners({ color, size = 14, opacity = 0.5 }) {
   )
 }
 
-function ErrorFallback({ colors: C, realmName, error, onRetry, onReturnHome }) {
+function ErrorFallback({ colors: C, realmName, error, onRetry, onReturnHome, returnLabel }) {
   // Palette-agnostic lookups — each realm names its accent/border keys
   // differently (Midgard: electric/borderGold, Alfheim: primary/borderPrimary,
   // Valhalla: primary/borderPrimary), so resolve whichever exists.
@@ -117,7 +117,7 @@ function ErrorFallback({ colors: C, realmName, error, onRetry, onReturnHome }) {
                 textTransform: 'uppercase',
               }}
             >
-              Return to Dashboard
+              {returnLabel || 'Return to Dashboard'}
             </button>
           )}
         </div>
@@ -144,6 +144,14 @@ function ErrorFallback({ colors: C, realmName, error, onRetry, onReturnHome }) {
   )
 }
 
+// A page file that failed to download (usually: the app was updated while
+// this tab was open) can't be fixed by re-rendering — only a reload helps.
+// eslint-disable-next-line react-refresh/only-export-components
+export function isChunkLoadError(error) {
+  const text = `${error?.name || ''} ${error?.message || ''}`
+  return /ChunkLoadError|Failed to fetch dynamically imported module|Importing a module script failed|error loading dynamically imported module|Unable to preload CSS/i.test(text)
+}
+
 export default class ErrorBoundary extends Component {
   constructor(props) {
     super(props)
@@ -166,6 +174,10 @@ export default class ErrorBoundary extends Component {
   }
 
   handleRetry() {
+    if (isChunkLoadError(this.state.error)) {
+      window.location.reload()
+      return
+    }
     this.setState({ error: null })
   }
 
@@ -183,6 +195,7 @@ export default class ErrorBoundary extends Component {
           error={this.state.error}
           onRetry={this.handleRetry}
           onReturnHome={this.props.onReturnHome ? () => this.handleReturnHome() : null}
+          returnLabel={this.props.returnLabel}
         />
       )
     }

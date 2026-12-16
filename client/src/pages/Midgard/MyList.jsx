@@ -5,6 +5,7 @@ import { useIsCompact } from '../../hooks/useMediaQuery'
 import { C, FONT, STATUS_COLOR, TYPE_COLOR } from './theme'
 import { SerpentEmblem, Filigree, RuneStone, KnotRule } from './ornaments'
 import { clickable } from './a11y'
+import EntryModal from './EntryModal'
 
 const API = '/api/media/drama'
 
@@ -166,6 +167,38 @@ function CalendarIcon({ size = 12 }) {
   )
 }
 
+function PencilIcon({ size = 15 }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 24 24" {...svgBase} strokeWidth="1.8">
+      <path d="M4 20h4L19 9l-4-4L4 16v4z" /><path d="M13.5 6.5l4 4" />
+    </svg>
+  )
+}
+
+// Explicit edit control on each row/card. Stops the click (and Enter/Space,
+// which the row's key handler would otherwise swallow) from reaching the row.
+function EditButton({ drama, onEdit, size }) {
+  return (
+    <button
+      type="button"
+      className="mid-ml-edit"
+      aria-label={`Edit ${drama.title}`}
+      title="Edit entry"
+      onClick={e => { e.stopPropagation(); onEdit(drama) }}
+      onKeyDown={e => e.stopPropagation()}
+      style={{
+        width: size, height: size, flexShrink: 0, borderRadius: '50%',
+        display: 'grid', placeItems: 'center', padding: 0,
+        background: 'rgba(9,16,21,0.7)', border: `1px solid ${C.borderGold}`,
+        color: C.gold, cursor: 'pointer',
+        WebkitTapHighlightColor: 'transparent', touchAction: 'manipulation',
+      }}
+    >
+      <PencilIcon size={size >= 44 ? 17 : 15} />
+    </button>
+  )
+}
+
 function CheckIcon({ size = 12 }) {
   return (
     <svg width={size} height={size} viewBox="0 0 24 24" {...svgBase} strokeWidth="2.4">
@@ -314,19 +347,20 @@ function HeaderCell({ col, sortKey, sortDir, onSort }) {
 }
 
 // ── Drama row (desktop table) ─────────────────────────────────────────────────
-function DramaRow({ drama, index, onNavigate }) {
+function DramaRow({ drama, index, onNavigate, onEdit }) {
   const sc = STATUS_COLOR[drama.status] || C.textMuted
   const canNavigate = !!drama.tmdbId
-  const goToInfo = () => onNavigate('Info', drama.tmdbId)
+  // Rows without a TMDB link open the editor instead of being dead
+  const activate = canNavigate ? () => onNavigate('Info', drama.tmdbId) : () => onEdit(drama)
 
   const td = { padding: '12px 16px', borderBottom: '1px solid rgba(255,255,255,0.05)', verticalAlign: 'middle' }
 
   return (
     <tr
       className="mid-ml-row"
-      {...clickable(goToInfo, canNavigate)}
-      aria-label={canNavigate ? drama.title : undefined}
-      style={{ '--sc': sc, cursor: canNavigate ? 'pointer' : 'default' }}
+      {...clickable(activate)}
+      aria-label={canNavigate ? drama.title : `Edit ${drama.title}`}
+      style={{ '--sc': sc, cursor: 'pointer' }}
     >
       {/* # with the status gem on the left edge */}
       <td style={{ ...td, textAlign: 'center', position: 'relative' }}>
@@ -347,7 +381,7 @@ function DramaRow({ drama, index, onNavigate }) {
               : placeholder(16)
             }
           </div>
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 7, minWidth: 0 }}>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 7, minWidth: 0, flex: 1 }}>
             <span className="mid-ml-title" style={{
               fontSize: 15, fontWeight: 600, lineHeight: 1.3, color: C.textMuted,
               overflow: 'hidden', display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical',
@@ -356,11 +390,12 @@ function DramaRow({ drama, index, onNavigate }) {
             </span>
             {!canNavigate && (
               <span style={{ fontSize: 13, color: C.textDim, fontFamily: FONT.story, fontStyle: 'italic' }}>
-                No TMDB link. Re-add to enable.
+                Edit only — no TMDB link
               </span>
             )}
             <StatusChip status={drama.status} />
           </div>
+          <EditButton drama={drama} onEdit={onEdit} size={36} />
         </div>
       </td>
 
@@ -488,27 +523,29 @@ function FilterField({ value, onChange, isCompact }) {
 }
 
 // ── Mobile card ───────────────────────────────────────────────────────────────
-function MobileDramaCard({ drama, onNavigate }) {
+function MobileDramaCard({ drama, onNavigate, onEdit }) {
   const sc = STATUS_COLOR[drama.status] || C.textMuted
   const tc = TYPE_COLOR[drama.type] || C.textMuted
   const canNavigate = !!drama.tmdbId
   const rewatches = drama.rewatchCount || 0
   const rc = drama.rating ? scoreColor(drama.rating) : C.textDim
   const country = TYPE_COUNTRY[drama.type]
+  // Cards without a TMDB link open the editor instead of being dead
+  const activate = canNavigate ? () => onNavigate('Info', drama.tmdbId) : () => onEdit(drama)
 
   return (
     <div
       className="mid-ml-card"
-      {...clickable(() => onNavigate('Info', drama.tmdbId), canNavigate)}
-      aria-label={canNavigate ? drama.title : undefined}
+      {...clickable(activate)}
+      aria-label={canNavigate ? drama.title : `Edit ${drama.title}`}
       style={{
         position: 'relative', overflow: 'hidden',
-        display: 'flex', gap: 12, padding: '10px 12px 10px 10px',
+        display: 'flex', gap: 12, padding: '10px 8px 10px 10px',
         borderRadius: 14,
         background: `linear-gradient(90deg, ${sc}10, rgba(21,35,46,0.62) 38%, rgba(14,24,32,0.5))`,
         border: '1px solid rgba(255,255,255,0.06)',
         boxShadow: '0 8px 22px rgba(0,0,0,0.35)',
-        cursor: canNavigate ? 'pointer' : 'default',
+        cursor: 'pointer',
         WebkitTapHighlightColor: 'transparent', touchAction: 'manipulation',
       }}
     >
@@ -561,9 +598,19 @@ function MobileDramaCard({ drama, onNavigate }) {
           </span>
         )}
 
+        {!canNavigate && (
+          <span style={{ fontSize: 12, color: C.textDim, fontFamily: FONT.story, fontStyle: 'italic' }}>
+            Edit only — no TMDB link
+          </span>
+        )}
+
         <div style={{ marginTop: 'auto' }}>
           <StatusChip status={drama.status} small />
         </div>
+      </div>
+
+      <div style={{ alignSelf: 'flex-start' }}>
+        <EditButton drama={drama} onEdit={onEdit} size={44} />
       </div>
     </div>
   )
@@ -756,6 +803,22 @@ export default function MyList({ onNavigate }) {
     return () => { cancelled = true }
   }, [reloadKey])
 
+  // Entry being edited in the modal (opened from a row's Edit button, or by
+  // clicking a row that has no TMDB link). Save/delete update the list in place.
+  const [editing, setEditing] = useState(null)
+  const closeEdit = useCallback(() => setEditing(null), [])
+  const handleSaved = (saved) => {
+    const id = editing?._id
+    setEditing(null)
+    if (saved && id) setDramas(ds => ds.map(d => (d._id === id ? saved : d)))
+    else setReloadKey(k => k + 1) // no entry in the response: refetch quietly
+  }
+  const handleDeleted = () => {
+    const id = editing?._id
+    setEditing(null)
+    setDramas(ds => ds.filter(d => d._id !== id))
+  }
+
   const retryLoad = () => {
     setLoadError(false)
     setLoading(true)
@@ -865,6 +928,9 @@ export default function MyList({ onNavigate }) {
         .mid-root .mid-ml-row:focus-visible { outline-offset: -2px; }
         .mid-ml-card { transition: transform .2s ease; }
         .mid-ml-card[role="link"]:active { transform: scale(.985); }
+        .mid-ml-edit { transition: background .2s, border-color .2s; }
+        .mid-ml-edit:hover { background: ${C.goldSoft} !important; border-color: ${C.gold} !important; }
+        .mid-ml-card[role="link"]:has(.mid-ml-edit:active):active { transform: none; }
         .mid-ml-spin { animation: mid-ml-turn 6s linear infinite; }
         @keyframes mid-ml-turn { to { transform: rotate(360deg); } }
         @media (prefers-reduced-motion: reduce) {
@@ -960,7 +1026,7 @@ export default function MyList({ onNavigate }) {
             <EmptyNotice status={activeTab} searchQuery={searchQuery} countryFiltered={countryFiltered} compact />
           ) : (
             filtered.map(drama => (
-              <MobileDramaCard key={drama._id} drama={drama} onNavigate={onNavigate} />
+              <MobileDramaCard key={drama._id} drama={drama} onNavigate={onNavigate} onEdit={setEditing} />
             ))
           )}
         </div>
@@ -980,7 +1046,7 @@ export default function MyList({ onNavigate }) {
                 {filtered.length === 0
                   ? <EmptyState status={activeTab} searchQuery={searchQuery} countryFiltered={countryFiltered} />
                   : filtered.map((drama, i) => (
-                      <DramaRow key={drama._id} drama={drama} index={i} onNavigate={onNavigate} />
+                      <DramaRow key={drama._id} drama={drama} index={i} onNavigate={onNavigate} onEdit={setEditing} />
                     ))
                 }
               </tbody>
@@ -997,6 +1063,18 @@ export default function MyList({ onNavigate }) {
           selectedCountries={selectedCountries}
           onToggleCountry={toggleCountry}
           onClose={closeFilter}
+        />
+      )}
+
+      {editing && (
+        <EntryModal
+          key={editing._id}
+          tmdbData={null}
+          existingEntry={editing}
+          onClose={closeEdit}
+          onSaved={handleSaved}
+          onDeleted={handleDeleted}
+          isCompact={isCompact}
         />
       )}
     </div>

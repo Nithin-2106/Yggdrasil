@@ -152,6 +152,14 @@
   background: rgba(255, 92, 110, .1); border: 1px solid rgba(255, 122, 134, .35);
 }
 .yp-error .yp-i { color: var(--red); margin-top: 2px; }
+.yp-notice {
+  display: flex; gap: 10px; align-items: flex-start;
+  padding: 12px 14px; border-radius: 12px;
+  font-size: 14px; line-height: 1.45; color: var(--text);
+  background: rgba(233, 196, 106, 0.1);
+  border: 1px solid rgba(233, 196, 106, 0.35);
+}
+.yp-notice .yp-i { color: #E9C46A; margin-top: 2px; }
 
 .yp-switch { margin: 4px 0 0; text-align: center; font-family: var(--story); font-style: italic; font-size: 16px; color: var(--dim); }
 .yp .yp-link {

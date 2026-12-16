@@ -8,6 +8,8 @@ import Counter          from '../../components/Counter'
 import { C, FONT, TYPE_COLOR, STATUS_COLOR, RANK_COLOR } from './theme'
 import { Filigree, RuneStone, SerpentEmblem, KnotRule } from './ornaments'
 import { clickable } from './a11y'
+import EntryModal from './EntryModal'
+import { episodeProgress } from './entryShared'
 
 const TMDB_BASE  = '/api/tmdb'
 const IMG_BASE   = 'https://image.tmdb.org/t/p'
@@ -460,27 +462,29 @@ function TrendingSection({ onNavigate, isCompact }) {
 }
 
 // ── 3. CURRENTLY WATCHING ─────────────────────────────────────────────────────
-function WatchingCard({ drama, onNavigate, isCompact }) {
+function WatchingCard({ drama, onNavigate, onEdit, isCompact }) {
   const [hovered, setHovered] = useState(false)
   const type     = drama.type || 'Drama'
   const tColor   = typeColor(type)
-  const progress = drama.episodes?.total
-    ? (drama.episodes.current / drama.episodes.total) * 100
-    : null
+  // Unknown total (null/0) still shows "EP n", just without the bar
+  const ep       = episodeProgress(drama.episodes)
+  const progress = ep.pct
   const canNav = !!drama.tmdbId
+  // No TMDB link: open the editor instead of a dead card
+  const activate = canNav ? () => onNavigate('Info', drama.tmdbId) : () => onEdit?.(drama)
 
   const w = isCompact ? CARD_W.compact : 156
   const h = isCompact ? CARD_H.compact : 224
 
   return (
     <div
-      {...clickable(() => onNavigate('Info', drama.tmdbId), canNav)}
-      aria-label={drama.title}
+      {...clickable(activate, canNav || !!onEdit)}
+      aria-label={canNav ? drama.title : `Edit ${drama.title}`}
       onMouseEnter={() => setHovered(true)}
       onMouseLeave={() => setHovered(false)}
       style={{
         flexShrink: 0, width: w, borderRadius: RADIUS, scrollSnapAlign: 'start',
-        cursor: canNav ? 'pointer' : 'default',
+        cursor: canNav || onEdit ? 'pointer' : 'default',
         transform: hovered ? 'translateY(-8px)' : 'none',
         transition: 'transform .45s cubic-bezier(.16,1,.3,1)',
       }}
@@ -498,11 +502,12 @@ function WatchingCard({ drama, onNavigate, isCompact }) {
         }
         <div style={{ position: 'absolute', inset: 0, background: 'linear-gradient(180deg, rgba(6,12,16,0.45), transparent 30%, transparent 55%, rgba(6,12,16,0.85))' }} />
         <PosterBadge color={tColor} style={{ top: 8, left: 8, fontSize: isCompact ? 8 : 9 }}>{typeLabel(type, isCompact)}</PosterBadge>
-        {drama.episodes?.total > 0 && (
+        {ep.show && (
           <div style={{ position: 'absolute', left: 10, right: 10, bottom: 10, display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', fontFamily: FONT.display }}>
             <span style={{ fontSize: isCompact ? 9 : 10, letterSpacing: '0.18em', color: C.primary }}>EP</span>
             <span style={{ fontSize: isCompact ? 12 : 14, fontWeight: 700, color: C.text }}>
-              {drama.episodes.current}<span style={{ color: C.textMuted, fontWeight: 400 }}> / {drama.episodes.total}</span>
+              {ep.current}
+              {ep.hasTotal && <span style={{ color: C.textMuted, fontWeight: 400 }}> / {ep.total}</span>}
             </span>
           </div>
         )}
@@ -510,7 +515,7 @@ function WatchingCard({ drama, onNavigate, isCompact }) {
           <Filigree color={C.primary} size={isCompact ? 10 : 13} opacity={0.9} />
         </div>
       </div>
-      {progress !== null && (
+      {progress != null && (
         <div style={{ height: 3, background: 'rgba(255,255,255,0.07)', marginTop: 8, borderRadius: 3, overflow: 'hidden' }}>
           <div style={{
             height: '100%', width: `${Math.min(progress, 100)}%`, borderRadius: 3,
@@ -531,14 +536,14 @@ function WatchingCard({ drama, onNavigate, isCompact }) {
   )
 }
 
-function CurrentlyWatchingSection({ dramas, onNavigate, isCompact }) {
+function CurrentlyWatchingSection({ dramas, onNavigate, onEdit, isCompact }) {
   const watching = dramas.filter(d => d.status === 'Watching')
   if (!watching.length) return null
   return (
     <section className="mid-section" style={sectionGap(isCompact)}>
       <SectionHeader title="Currently Watching" rune="ᚹ" count={watching.length} isCompact={isCompact} />
       <HorizontalScroll isCompact={isCompact} gap={isCompact ? '10px' : '16px'}>
-        {watching.map(d => <WatchingCard key={d._id} drama={d} onNavigate={onNavigate} isCompact={isCompact} />)}
+        {watching.map(d => <WatchingCard key={d._id} drama={d} onNavigate={onNavigate} onEdit={onEdit} isCompact={isCompact} />)}
       </HorizontalScroll>
     </section>
   )
@@ -1223,16 +1228,19 @@ function ExploreSection({ onNavigate, isCompact }) {
 }
 
 // ── 7. RECENTLY ADDED (my list) ───────────────────────────────────────────────
-function RecentlyAddedCard({ drama, onNavigate, isCompact }) {
+function RecentlyAddedCard({ drama, onNavigate, onEdit, isCompact }) {
   const [hovered, setHovered] = useState(false)
   const type   = drama.type || 'Drama'
   const tColor = typeColor(type)
   const sc     = STATUS_COLOR[drama.status] || C.textMuted
   const canNav = !!drama.tmdbId
+  // No TMDB link: open the editor instead of a dead row
+  const activate = canNav ? () => onNavigate('Info', drama.tmdbId) : () => onEdit?.(drama)
 
   return (
     <div
-      {...clickable(() => onNavigate('Info', drama.tmdbId), canNav)}
+      {...clickable(activate, canNav || !!onEdit)}
+      aria-label={canNav ? undefined : `Edit ${drama.title}`}
       onMouseEnter={() => setHovered(true)}
       onMouseLeave={() => setHovered(false)}
       style={{
@@ -1241,7 +1249,7 @@ function RecentlyAddedCard({ drama, onNavigate, isCompact }) {
         borderRadius: 14,
         background: hovered ? `linear-gradient(90deg, ${sc}14, rgba(21,35,46,0.6) 40%, transparent)` : 'rgba(14,24,32,0.35)',
         border: `1px solid ${hovered ? sc + '44' : 'rgba(255,255,255,0.04)'}`,
-        cursor: canNav ? 'pointer' : 'default',
+        cursor: canNav || onEdit ? 'pointer' : 'default',
         transition: 'all .25s ease', position: 'relative', overflow: 'hidden', minWidth: 0,
       }}
     >
@@ -1298,7 +1306,7 @@ function RecentlyAddedCard({ drama, onNavigate, isCompact }) {
 }
 
 // Receives the list fetched once by Dashboard (no separate GET here).
-function RecentlyAddedSection({ dramas, onNavigate, isCompact }) {
+function RecentlyAddedSection({ dramas, onNavigate, onEdit, isCompact }) {
   const recent = [...dramas]
     .sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt))
     .slice(0, 10)
@@ -1307,7 +1315,7 @@ function RecentlyAddedSection({ dramas, onNavigate, isCompact }) {
     <section className="mid-section" style={sectionGap(isCompact)}>
       <SectionHeader title="Recently Added to My List" rune="ᛊ" count={recent.length} isCompact={isCompact} />
       <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
-        {recent.map(d => <RecentlyAddedCard key={d._id} drama={d} onNavigate={onNavigate} isCompact={isCompact} />)}
+        {recent.map(d => <RecentlyAddedCard key={d._id} drama={d} onNavigate={onNavigate} onEdit={onEdit} isCompact={isCompact} />)}
       </div>
     </section>
   )
@@ -1331,17 +1339,44 @@ export default function Dashboard({ onNavigate, isCompact = false }) {
     return () => { cancelled = true }
   }, [user, authLoading])
 
+  // Entries without a TMDB link can't open the Info page, so they open the
+  // editor here; the list updates in place afterwards.
+  const [editing, setEditing] = useState(null)
+  const closeEdit = useCallback(() => setEditing(null), [])
+  const handleSaved = saved => {
+    const id = editing?._id
+    setEditing(null)
+    if (saved && id) setDramas(ds => ds.map(d => (d._id === id ? saved : d)))
+    else axios.get(API).then(r => setDramas(r.data)).catch(console.error)
+  }
+  const handleDeleted = () => {
+    const id = editing?._id
+    setEditing(null)
+    setDramas(ds => ds.filter(d => d._id !== id))
+  }
+
   return (
     <div style={{ width: '100%' }}>
       {/* Stats always render (shows zeros while loading) */}
       <StatsRow dramas={dramas} isCompact={isCompact} />
       <TrendingSection onNavigate={onNavigate} isCompact={isCompact} />
-      {!loading && <CurrentlyWatchingSection dramas={dramas} onNavigate={onNavigate} isCompact={isCompact} />}
+      {!loading && <CurrentlyWatchingSection dramas={dramas} onNavigate={onNavigate} onEdit={setEditing} isCompact={isCompact} />}
       <Top10Section onNavigate={onNavigate} isCompact={isCompact} />
       <RecentlyReleasedSection onNavigate={onNavigate} isCompact={isCompact} />
       <ExploreSection onNavigate={onNavigate} isCompact={isCompact} />
       {/* Recently Added — uses dramas already fetched above, no extra API call */}
-      {!loading && <RecentlyAddedSection dramas={dramas} onNavigate={onNavigate} isCompact={isCompact} />}
+      {!loading && <RecentlyAddedSection dramas={dramas} onNavigate={onNavigate} onEdit={setEditing} isCompact={isCompact} />}
+      {editing && (
+        <EntryModal
+          key={editing._id}
+          tmdbData={null}
+          existingEntry={editing}
+          onClose={closeEdit}
+          onSaved={handleSaved}
+          onDeleted={handleDeleted}
+          isCompact={isCompact}
+        />
+      )}
     </div>
   )
 }

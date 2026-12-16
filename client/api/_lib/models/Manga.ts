@@ -53,4 +53,14 @@ const mangaSchema = new mongoose.Schema<IManga>({
   userId: { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true },
 }, { timestamps: true })
 
+// Lists are always read per user, sorted by title.
+mangaSchema.index({ userId: 1, title: 1 })
+// One entry per title per user, enforced by the database: the API's
+// "already in your list" check alone could be beaten by a double tap or two
+// open tabs. Entries without an id (old data) are exempt.
+mangaSchema.index(
+  { userId: 1, anilistId: 1 },
+  { unique: true, partialFilterExpression: { anilistId: { $type: 'number' } } }
+)
+
 export default (mongoose.models.Manga as Model<IManga>) || mongoose.model<IManga>('Manga', mangaSchema)

@@ -15,6 +15,7 @@ import {
 import { C, FONT, FORMAT_COLOR, STATUS_COLOR, RANK_COLOR } from './theme'
 import { Filigree, RuneStone, ElvenStar, KnotRule } from './ornaments'
 import { clickable } from './a11y'
+import { episodeProgress } from './entryShared'
 
 const API        = '/api/media/anime'
 const TOP10_LIST = '/api/animetop10/list'
@@ -379,9 +380,9 @@ function TrendingSection({ onNavigate, isCompact }) {
 // ── 3. CURRENTLY WATCHING ─────────────────────────────────────────────────────
 function WatchingCard({ anime, onNavigate, isCompact }) {
   const [hovered, setHovered] = useState(false)
-  const progress = anime.episodes?.total
-    ? (anime.episodes.current / anime.episodes.total) * 100
-    : null
+  // With an unknown total, episodes watched still show ("EP 5"), just no bar
+  const ep = episodeProgress(anime.episodes)
+  const progress = ep?.pct ?? null
   const canNav = !!anime.anilistId
 
   const w = isCompact ? CARD_W.compact : 156
@@ -413,11 +414,11 @@ function WatchingCard({ anime, onNavigate, isCompact }) {
         }
         <div style={{ position: 'absolute', inset: 0, background: 'linear-gradient(180deg, rgba(7,11,22,0.45), transparent 30%, transparent 55%, rgba(7,11,22,0.85))' }} />
         {anime.format && <PosterBadge color={C.gold} style={{ top: 8, left: 8, fontSize: isCompact ? 8 : 9 }}>{anime.format}</PosterBadge>}
-        {anime.episodes?.total > 0 && (
+        {ep && (
           <div style={{ position: 'absolute', left: 10, right: 10, bottom: 10, display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', fontFamily: FONT.display }}>
             <span style={{ fontSize: isCompact ? 9 : 10, letterSpacing: '0.18em', color: C.primary }}>EP</span>
             <span style={{ fontSize: isCompact ? 12 : 14, fontWeight: 700, color: C.text }}>
-              {anime.episodes.current}<span style={{ color: C.textMuted, fontWeight: 400 }}> / {anime.episodes.total}</span>
+              {ep.current}{ep.total && <span style={{ color: C.textMuted, fontWeight: 400 }}> / {ep.total}</span>}
             </span>
           </div>
         )}

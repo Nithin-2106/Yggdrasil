@@ -345,6 +345,30 @@ describe('createListHandler — lookup and duplicates', () => {
     expect(await Anime.countDocuments({ userId: userA })).toBe(1)
   })
 
+  it('lets only one of two simultaneous adds through (unique index)', async () => {
+    await Anime.init() // make sure the indexes exist before racing
+    const post = () => {
+      const { req, res } = mockReqRes({
+        method: 'POST',
+        query: { type: 'anime' },
+        headers: authHeader(tokenA),
+        body: sampleAnime,
+      })
+      return listHandler(req, res).then(() => res.statusCode)
+    }
+    const codes = await Promise.all([post(), post(), post()])
+    expect(codes.filter(c => c === 201)).toHaveLength(1)
+    expect(codes.filter(c => c === 409)).toHaveLength(2)
+    expect(await Anime.countDocuments({ userId: userA })).toBe(1)
+  })
+
+  it('still allows several entries without an AniList id', async () => {
+    await Anime.init()
+    await Anime.create({ ...sampleAnime, anilistId: null, title: 'Old 1', userId: userA })
+    await Anime.create({ ...sampleAnime, anilistId: null, title: 'Old 2', userId: userA })
+    expect(await Anime.countDocuments({ userId: userA })).toBe(2)
+  })
+
   it('lets a different user add the same title', async () => {
     await Anime.create({ ...sampleAnime, userId: userA })
     const { req, res } = mockReqRes({

@@ -5,6 +5,7 @@ import axios from 'axios'
 import { C, FONT, FORMAT_COLOR, STATUS_COLOR } from './theme'
 import { ElvenStar, Filigree, RuneStone, KnotRule } from './ornaments'
 import { clickable } from './a11y'
+import EntryModal from './EntryModal'
 
 const API = '/api/media/anime'
 
@@ -38,6 +39,7 @@ const COLUMNS = [
   { key: 'format',        label: 'Format',    sortable: true,  width: '108px', align: 'center' },
   { key: 'rewatchCount',  label: 'Rewatches', sortable: true,  width: '112px', align: 'center' },
   { key: 'rating',        label: 'My Score',  sortable: true,  width: '150px', align: 'center' },
+  { key: 'edit',          label: 'Edit',      sortable: false, width: '76px',  align: 'center' },
 ]
 
 const TOTAL_COLUMNS = COLUMNS.length
@@ -144,6 +146,38 @@ function CalendarIcon({ size = 12 }) {
     <svg width={size} height={size} viewBox="0 0 24 24" {...svgBase} strokeWidth="1.8">
       <rect x="4" y="5" width="16" height="15" rx="3" /><path d="M8 3v4M16 3v4M4 10h16" />
     </svg>
+  )
+}
+
+function PencilIcon({ size = 16 }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 24 24" {...svgBase} strokeWidth="1.8">
+      <path d="M4 20h4L19 9l-4-4L4 16v4z" /><path d="M13.5 6.5l4 4" />
+    </svg>
+  )
+}
+
+// Opens the edit modal. Clicks and keys stop here so the row/card behind it
+// (which opens the Info page) doesn't also fire.
+function EditButton({ title, onEdit, size = 36, iconSize = 15 }) {
+  return (
+    <button
+      type="button"
+      className="alf-ml-edit"
+      aria-label={`Edit ${title}`}
+      title="Edit entry"
+      onClick={(e) => { e.stopPropagation(); onEdit() }}
+      onKeyDown={(e) => e.stopPropagation()}
+      style={{
+        width: size, height: size, flexShrink: 0, borderRadius: '50%', padding: 0,
+        display: 'grid', placeItems: 'center',
+        background: 'rgba(10,17,32,0.7)', border: `1px solid ${C.borderGold}`,
+        color: C.gold, cursor: 'pointer',
+        WebkitTapHighlightColor: 'transparent', touchAction: 'manipulation',
+      }}
+    >
+      <PencilIcon size={iconSize} />
+    </button>
   )
 }
 
@@ -268,19 +302,21 @@ function HeaderCell({ col, sortKey, sortDir, onSort }) {
 }
 
 // ── Anime row (desktop table) ───────────────────────────────────────────────
-function AnimeRow({ anime, index, onNavigate }) {
+function AnimeRow({ anime, index, onNavigate, onEdit }) {
   const sc = STATUS_COLOR[anime.status] || C.textMuted
   const canNavigate = !!anime.anilistId
-  const goToInfo = () => onNavigate('Info', anime.anilistId)
+  // No AniList link: the row opens the editor instead of being dead
+  const activate = canNavigate ? () => onNavigate('Info', anime.anilistId) : onEdit
 
   const td = { padding: '12px 16px', borderBottom: '1px solid rgba(255,255,255,0.05)', verticalAlign: 'middle' }
 
   return (
     <tr
       className="alf-ml-row"
-      {...clickable(goToInfo, canNavigate)}
-      aria-label={canNavigate ? anime.title : undefined}
-      style={{ '--sc': sc, cursor: canNavigate ? 'pointer' : 'default' }}
+      {...clickable(activate)}
+      role={canNavigate ? 'link' : 'button'}
+      aria-label={canNavigate ? anime.title : `Edit ${anime.title}`}
+      style={{ '--sc': sc, cursor: 'pointer' }}
     >
       {/* # with the status gem on the left edge */}
       <td style={{ ...td, textAlign: 'center', position: 'relative' }}>
@@ -310,7 +346,7 @@ function AnimeRow({ anime, index, onNavigate }) {
             </span>
             {!canNavigate && (
               <span style={{ fontSize: 13, color: C.textDim, fontFamily: FONT.story, fontStyle: 'italic' }}>
-                No AniList link. Re-add to enable.
+                Edit only — no AniList link
               </span>
             )}
             <StatusChip status={anime.status} />
@@ -338,6 +374,12 @@ function AnimeRow({ anime, index, onNavigate }) {
 
       <td style={{ ...td, textAlign: 'center' }}>
         <ScoreDisplay rating={anime.rating} />
+      </td>
+
+      <td style={{ ...td, textAlign: 'center' }}>
+        <div style={{ display: 'flex', justifyContent: 'center' }}>
+          <EditButton title={anime.title} onEdit={onEdit} />
+        </div>
       </td>
     </tr>
   )
@@ -438,18 +480,21 @@ function FilterField({ value, onChange, isCompact }) {
 }
 
 // ── Mobile card ───────────────────────────────────────────────────────────────
-function MobileAnimeCard({ anime, onNavigate }) {
+function MobileAnimeCard({ anime, onNavigate, onEdit }) {
   const sc = STATUS_COLOR[anime.status] || C.textMuted
   const fc = FORMAT_COLOR[anime.format] || C.primary
   const canNavigate = !!anime.anilistId
   const rewatches = anime.rewatchCount || 0
   const rc = anime.rating ? scoreColor(anime.rating) : C.textDim
+  // No AniList link: the card opens the editor instead of being dead
+  const activate = canNavigate ? () => onNavigate('Info', anime.anilistId) : onEdit
 
   return (
     <div
       className="alf-ml-card"
-      {...clickable(() => onNavigate('Info', anime.anilistId), canNavigate)}
-      aria-label={canNavigate ? anime.title : undefined}
+      {...clickable(activate)}
+      role={canNavigate ? 'link' : 'button'}
+      aria-label={canNavigate ? anime.title : `Edit ${anime.title}`}
       style={{
         position: 'relative', overflow: 'hidden',
         display: 'flex', gap: 12, padding: '10px 12px 10px 10px',
@@ -457,7 +502,7 @@ function MobileAnimeCard({ anime, onNavigate }) {
         background: `linear-gradient(90deg, ${sc}10, rgba(21,32,57,0.62) 38%, rgba(14,21,38,0.5))`,
         border: '1px solid rgba(255,255,255,0.06)',
         boxShadow: '0 8px 22px rgba(0,0,0,0.35)',
-        cursor: canNavigate ? 'pointer' : 'default',
+        cursor: 'pointer',
         WebkitTapHighlightColor: 'transparent', touchAction: 'manipulation',
       }}
     >
@@ -509,9 +554,19 @@ function MobileAnimeCard({ anime, onNavigate }) {
           </span>
         )}
 
+        {!canNavigate && (
+          <span style={{ fontSize: 13, color: C.textDim, fontFamily: FONT.story, fontStyle: 'italic', lineHeight: 1.2 }}>
+            Edit only — no AniList link
+          </span>
+        )}
+
         <div style={{ marginTop: 'auto' }}>
           <StatusChip status={anime.status} small />
         </div>
+      </div>
+
+      <div style={{ alignSelf: 'center', marginRight: -4 }}>
+        <EditButton title={anime.title} onEdit={onEdit} size={44} iconSize={17} />
       </div>
     </div>
   )
@@ -652,6 +707,30 @@ export default function MyList({ onNavigate }) {
       .finally(() => setLoading(false))
   }, [reloadKey])
 
+  // ── Edit modal (works without the Info page / AniList) ──
+  const [editing, setEditing] = useState(null)
+  const closeEdit = useCallback(() => setEditing(null), [])
+
+  // Quiet refetch: no spinner, the list stays on screen
+  const refreshList = useCallback(() => {
+    axios.get(API).then((r) => setAnime(r.data)).catch((err) => console.error(err))
+  }, [])
+
+  // Update in place when the API returns the saved entry, else refetch
+  const handleSaved = (saved) => {
+    setEditing(null)
+    if (saved && saved._id) {
+      setAnime((list) => list.map((a) => (a._id === saved._id ? { ...a, ...saved } : a)))
+    } else {
+      refreshList()
+    }
+  }
+
+  const handleDeleted = (id) => {
+    setEditing(null)
+    setAnime((list) => list.filter((a) => a._id !== id))
+  }
+
   const retryLoad = () => {
     setLoading(true)
     setLoadError(false)
@@ -740,10 +819,12 @@ export default function MyList({ onNavigate }) {
         .alf-ml-gem { opacity: .3; transition: opacity .25s; }
         .alf-ml-row:hover .alf-ml-gem, .alf-ml-row:focus-visible .alf-ml-gem { opacity: 1; }
         .alf-ml-thumb img { transition: transform .5s cubic-bezier(.16,1,.3,1); }
-        .alf-ml-row[role="link"]:hover .alf-ml-thumb img { transform: scale(1.08); }
+        .alf-ml-row:hover .alf-ml-thumb img { transform: scale(1.08); }
         .alf-root .alf-ml-row:focus-visible { outline-offset: -2px; }
         .alf-ml-card { transition: transform .2s ease; }
-        .alf-ml-card[role="link"]:active { transform: scale(.985); }
+        .alf-ml-card:active { transform: scale(.985); }
+        .alf-ml-edit { transition: border-color .2s, background .2s, box-shadow .2s; }
+        .alf-ml-edit:hover, .alf-ml-edit:focus-visible { border-color: ${C.gold} !important; background: ${C.goldSoft} !important; box-shadow: 0 0 14px ${C.gold}33; }
         .alf-ml-spin { animation: alf-ml-turn 6s linear infinite; }
         @keyframes alf-ml-turn { to { transform: rotate(360deg); } }
         @media (prefers-reduced-motion: reduce) {
@@ -839,7 +920,7 @@ export default function MyList({ onNavigate }) {
             <EmptyNotice status={activeTab} searchQuery={searchQuery} compact />
           ) : (
             filtered.map((a) => (
-              <MobileAnimeCard key={a._id} anime={a} onNavigate={onNavigate} />
+              <MobileAnimeCard key={a._id} anime={a} onNavigate={onNavigate} onEdit={() => setEditing(a)} />
             ))
           )}
         </div>
@@ -847,7 +928,7 @@ export default function MyList({ onNavigate }) {
         <div className="alf-section" style={{ ...glass, marginTop: 18 }}>
           <Filigree color={C.gold} size={12} opacity={0.45} />
           <div style={{ overflowX: 'auto', borderRadius: 16 }}>
-            <table style={{ width: '100%', minWidth: 760, borderCollapse: 'separate', borderSpacing: 0 }}>
+            <table style={{ width: '100%', minWidth: 836, borderCollapse: 'separate', borderSpacing: 0 }}>
               <thead>
                 <tr>
                   {COLUMNS.map((col) => (
@@ -859,7 +940,7 @@ export default function MyList({ onNavigate }) {
                 {filtered.length === 0
                   ? <EmptyState status={activeTab} searchQuery={searchQuery} />
                   : filtered.map((a, i) => (
-                      <AnimeRow key={a._id} anime={a} index={i} onNavigate={onNavigate} />
+                      <AnimeRow key={a._id} anime={a} index={i} onNavigate={onNavigate} onEdit={() => setEditing(a)} />
                     ))
                 }
               </tbody>
@@ -874,6 +955,19 @@ export default function MyList({ onNavigate }) {
           sortDir={sortDir}
           onSort={handleSort}
           onClose={closeSort}
+        />
+      )}
+
+      {/* Keyed by entry so each edit starts from a fresh snapshot */}
+      {editing && (
+        <EntryModal
+          key={editing._id}
+          animeData={null}
+          existingEntry={editing}
+          onClose={closeEdit}
+          onSaved={handleSaved}
+          onDeleted={handleDeleted}
+          isCompact={isCompact}
         />
       )}
     </div>

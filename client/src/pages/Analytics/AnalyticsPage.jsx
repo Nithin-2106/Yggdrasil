@@ -417,6 +417,10 @@ export default function AnalyticsPage() {
   const [data, setData]           = useState({ anime: [], manga: [], drama: [] })
   const [loadedFor, setLoadedFor] = useState(null)
   const [filter, setFilter]       = useState('all')
+  // Realms whose list failed to load. Shown as an error with Retry — before,
+  // a failure was swapped for an empty list and read "Nothing tracked yet".
+  const [failed, setFailed]       = useState([])
+  const [attempt, setAttempt]     = useState(0)
 
   // Track which user the current data belongs to, so switching accounts shows
   // the loading state instead of the previous user's numbers.
@@ -426,17 +430,26 @@ export default function AnalyticsPage() {
   useEffect(() => {
     if (!userKey) return
     let cancelled = false
-    Promise.all([
-      axios.get(API.anime).catch(() => ({ data: [] })),
-      axios.get(API.manga).catch(() => ({ data: [] })),
-      axios.get(API.drama).catch(() => ({ data: [] })),
-    ]).then(([a, m, d]) => {
+    const keys = ['anime', 'manga', 'drama']
+    Promise.allSettled(keys.map(k => axios.get(API[k]))).then(results => {
       if (cancelled) return
-      setData({ anime: a.data, manga: m.data, drama: d.data })
+      const next = {}
+      const bad = []
+      results.forEach((r, i) => {
+        next[keys[i]] = r.status === 'fulfilled' && Array.isArray(r.value.data) ? r.value.data : []
+        if (r.status === 'rejected') bad.push(keys[i])
+      })
+      setData(next)
+      setFailed(bad)
       setLoadedFor(userKey)
     })
     return () => { cancelled = true }
-  }, [userKey])
+  }, [userKey, attempt])
+
+  const retry = () => {
+    setLoadedFor(null)
+    setAttempt(n => n + 1)
+  }
 
   const realmIndex = REALMS.findIndex(r => r.key === filter)
   const activeRealm = REALMS[realmIndex]
@@ -598,6 +611,18 @@ export default function AnalyticsPage() {
             <div className="ya-span-5 ya-skel" style={{ height: 300 }} />
             <div className="ya-span-12 ya-skel" style={{ height: 220 }} />
           </div>
+        ) : (filter === 'all' ? failed.length === 3 : failed.includes(filter)) ? (
+          <section className="ya-panel ya-none" role="alert">
+            <div className="ya-panel-in">
+              <Knot pos="tl" /><Knot pos="tr" /><Knot pos="bl" /><Knot pos="br" />
+              <span className="ya-none-rune" aria-hidden="true">ᚾ</span>
+              <h2>Couldn't load {filter === 'all' ? 'your lists' : `${activeRealm.label}`}</h2>
+              <p>Your data is safe — the connection failed. Try again in a moment.</p>
+              <button type="button" className="ya-rune-btn" onClick={retry}>
+                <span className="ya-orn" aria-hidden="true" /><span>Retry</span><span className="ya-orn" aria-hidden="true" />
+              </button>
+            </div>
+          </section>
         ) : entries.length === 0 ? (
           <section className="ya-panel ya-none">
             <div className="ya-panel-in">
@@ -609,6 +634,14 @@ export default function AnalyticsPage() {
           </section>
         ) : (
           <>
+            {filter === 'all' && failed.length > 0 && (
+              <div className="ya-warn" role="alert">
+                <span>
+                  Couldn't load {failed.map(k => REALMS.find(r => r.key === k)?.label || k).join(' and ')} — these numbers leave {failed.length > 1 ? 'them' : 'it'} out.
+                </span>
+                <button type="button" className="ya-warn-btn" onClick={retry}>Retry</button>
+              </div>
+            )}
             <div className="ya-grid">
               <div className="ya-span-12">
                 <div className="ya-hero">
