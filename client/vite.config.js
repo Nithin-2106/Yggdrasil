@@ -65,7 +65,9 @@ export default defineConfig({
               /^(s4\.anilist\.co|image\.tmdb\.org)$/.test(url.hostname),
             handler: 'CacheFirst',
             options: {
-              cacheName: 'yggdrasil-cover-images',
+              // v2: renamed so sw.js changes and browsers replace the worker
+              // installed under the old security policy, which blocked covers.
+              cacheName: 'yggdrasil-cover-images-v2',
               // Cross-site images count as several MB each against the
               // browser's storage quota, so keep fewer and clear the cache
               // rather than fail when the quota is hit.
