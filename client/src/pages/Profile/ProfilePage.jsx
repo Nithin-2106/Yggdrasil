@@ -2,27 +2,16 @@ import { useEffect, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import axios from 'axios'
 import { useAuth } from '../../context/AuthContext'
+import WorldBackdrop, { Knot, NAME_RUNES, FUTHARK } from '../../components/WorldBackdrop'
 import './Profile.css'
 
 const AUTH_API = '/api/auth'
-const NAME_RUNES = 'ᛃ ᚷ ᚷ ᛞ ᚱ ᚨ ᛊ ᛁ ᛚ' // "Yggdrasil"
-const FUTHARK = 'ᚠ ᚢ ᚦ ᚨ ᚱ ᚲ ᚷ ᚹ · ᚺ ᚾ ᛁ ᛃ ᛇ ᛈ ᛉ ᛊ · ᛏ ᛒ ᛖ ᛗ ᛚ ᛜ ᛞ'
-
 // Each realm's own colour, as used inside it.
 const REALMS = [
   { id: 'anime', name: 'Alfheim',  sub: 'Anime', rune: 'ᚨ', path: '/alfheim',  image: '/landing/alfheim.webp',  accent: '#7DF2C4' },
   { id: 'manga', name: 'Valhalla', sub: 'Manga', rune: 'ᚹ', path: '/valhalla', image: '/landing/valhalla.webp', accent: '#FF9F5A' },
   { id: 'drama', name: 'Midgard',  sub: 'Drama', rune: 'ᛗ', path: '/midgard',  image: '/landing/midgard.webp',  accent: '#5CC8FF' },
 ]
-
-// Fixed, evenly scattered motes (no randomness during render).
-const MOTES = Array.from({ length: 16 }, (_, i) => ({
-  left: `${(i * 37 + 11) % 100}%`,
-  '--d': `${16 + (i * 7) % 14}s`,
-  '--w': `${-((i * 5.3) % 24)}s`,
-  '--x': `${((i * 23) % 60) - 30}px`,
-  '--s': (0.6 + ((i * 13) % 9) / 10).toFixed(2),
-}))
 
 // ── Icons ─────────────────────────────────────────────────────────────────────
 const Icon = {
@@ -33,14 +22,6 @@ const Icon = {
   chart: <svg className="yp-i" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2" /></svg>,
   tree: <svg className="yp-i" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 22V9" /><path d="M12 13l-4-3M12 11l4-3M12 16l-5 2M12 16l5 2" /><circle cx="12" cy="6" r="3" /></svg>,
   leave: <svg className="yp-i" viewBox="0 0 24 24" aria-hidden="true"><path d="M14 4h5v16h-5" /><path d="M10 8l-4 4 4 4" /><path d="M6 12h10" /></svg>,
-}
-
-function Knot({ pos }) {
-  return (
-    <span className={`yp-knot ${pos}`} aria-hidden="true">
-      <svg viewBox="0 0 30 30"><path d="M2 28V10C2 5 5 2 10 2h18" /><path d="M7 28V12c0-3 2-5 5-5h16" opacity=".55" /><circle cx="10" cy="10" r="2.2" /></svg>
-    </span>
-  )
 }
 
 function Seal({ rune }) {
@@ -54,29 +35,6 @@ function Seal({ rune }) {
         </g>
       </svg>
       <b>{rune}</b>
-    </div>
-  )
-}
-
-function Backdrop() {
-  return (
-    <div className="yp-bg" aria-hidden="true">
-      <img className="yp-bg-art" src="/landing/yggdrasil_blur.webp" alt="" />
-      <div className="yp-bg-shade" />
-      <div className="yp-bg-ring">
-        <svg viewBox="0 0 200 200" className="yp-ring-a" style={{ transformOrigin: '50% 50%' }}>
-          <defs><path id="yp-ring-a" d="M100 100m-92 0a92 92 0 1 1 184 0a92 92 0 1 1-184 0" /></defs>
-          <circle cx="100" cy="100" r="97" />
-          <circle cx="100" cy="100" r="87" />
-          <text><textPath href="#yp-ring-a" textLength="570">{FUTHARK} · {FUTHARK} ·</textPath></text>
-        </svg>
-        <svg viewBox="0 0 200 200" className="yp-ring-b" style={{ transformOrigin: '50% 50%' }}>
-          <defs><path id="yp-ring-b" d="M100 100m-70 0a70 70 0 1 1 140 0a70 70 0 1 1-140 0" /></defs>
-          <circle cx="100" cy="100" r="74" />
-          <text><textPath href="#yp-ring-b" textLength="435">{NAME_RUNES} · {NAME_RUNES} · {NAME_RUNES} ·</textPath></text>
-        </svg>
-      </div>
-      <div className="yp-motes">{MOTES.map((s, i) => <i key={i} style={s} />)}</div>
     </div>
   )
 }
@@ -410,7 +368,7 @@ export default function ProfilePage() {
   if (loading) {
     return (
       <div className="yp">
-        <Backdrop />
+        <WorldBackdrop />
         <div className="yp-loading" role="status">
           <Seal rune="ᚱ" />
           <p>Consulting the runes…</p>
@@ -428,7 +386,7 @@ export default function ProfilePage() {
 
   return (
     <div className="yp">
-      <Backdrop />
+      <WorldBackdrop />
 
       <header className="yp-top">
         <button type="button" className="yp-back" onClick={() => navigate('/')}>

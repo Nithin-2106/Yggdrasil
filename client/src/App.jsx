@@ -27,7 +27,7 @@ function RouteLoading() {
         letterSpacing: '0.35em',
         textTransform: 'uppercase',
       }}>
-        ᛟ Crossing the Bifrost…
+        ᚱ Crossing the Bifrost…
       </div>
     </div>
   )

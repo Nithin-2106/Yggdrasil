@@ -5,6 +5,8 @@ import { useAuth } from '../../context/AuthContext'
 import { useIsCompact } from '../../hooks/useMediaQuery'
 import ProfileIcon from '../../components/ProfileIcon'
 import Counter from '../../components/Counter'
+import WorldBackdrop, { Knot } from '../../components/WorldBackdrop'
+import './Analytics.css'
 
 const API = { anime: '/api/media/anime', manga: '/api/media/manga', drama: '/api/media/drama' }
 
@@ -12,34 +14,23 @@ const API = { anime: '/api/media/anime', manga: '/api/media/manga', drama: '/api
 // Multiplied by (1 + rewatch/reread count) so repeat passes count toward hours.
 const AVG_MINUTES = { anime: 24, manga: 5, drama: 65 }
 
-const C = {
-  bg:           '#050C14',
-  surface:      '#0D1420',
-  surfaceHover: '#121B2C',
-  input:        '#0A121F',
-  gold:         '#C9A84C',
-  goldSoft:     'rgba(201,168,76,0.13)',
-  text:         '#E8EDF5',
-  textMuted:    '#8899B4',
-  textDim:      '#3D4F6B',
-  border:       'rgba(201,168,76,0.2)',
-}
-
+// Each realm's own colour, as used inside it; "All" is the tree's gold.
 const REALMS = [
-  { key: 'all',   type: null,    label: 'All Realms', rune: 'ᛟ', color: C.gold },
-  { key: 'anime', type: 'anime', label: 'Alfheim',     rune: 'ᚨ', color: '#5EEAD4' },
-  { key: 'manga', type: 'manga', label: 'Valhalla',    rune: 'ᚹ', color: '#A78BFA' },
-  { key: 'drama', type: 'drama', label: 'Midgard',     rune: 'ᛗ', color: '#38BDF8' },
+  { key: 'all',   type: null,    label: 'All Realms', short: 'All',      rune: 'ᛃ', color: '#E9C46A' },
+  { key: 'anime', type: 'anime', label: 'Alfheim',    short: 'Alfheim',  rune: 'ᚨ', color: '#7DF2C4', sub: 'Anime' },
+  { key: 'manga', type: 'manga', label: 'Valhalla',   short: 'Valhalla', rune: 'ᚹ', color: '#FF9F5A', sub: 'Manga' },
+  { key: 'drama', type: 'drama', label: 'Midgard',    short: 'Midgard',  rune: 'ᛗ', color: '#5CC8FF', sub: 'Drama' },
 ]
 
 // Fixed per-status colors — same across every realm and the All Realms view,
-// so the pie legend stays consistent no matter which tab is active.
+// so the donut legend stays consistent no matter which tab is active.
+// Validated as a categorical set on the dark surface (adjacent pairs, CVD-safe).
 const STATUS_DEFS = [
-  { label: 'Watching',      match: ['watching', 'reading', 'current'],           rune: 'ᛒ', color: '#5EEAD4' },
-  { label: 'Completed',     match: ['completed'],                                rune: 'ᚲ', color: '#22C55E' },
-  { label: 'On Hold',       match: ['on hold', 'paused'],                        rune: 'ᚺ', color: '#FCD34D' },
-  { label: 'Dropped',       match: ['dropped'],                                  rune: 'ᛁ', color: '#EF4444' },
-  { label: 'Plan to Watch', match: ['plan to watch', 'planning', 'plan to read'], rune: 'ᛟ', color: '#A78BFA' },
+  { label: 'Watching',      match: ['watching', 'reading', 'current'],            rune: 'ᛒ', color: '#3A8FD9' },
+  { label: 'Completed',     match: ['completed'],                                 rune: 'ᚲ', color: '#2FA872' },
+  { label: 'On Hold',       match: ['on hold', 'paused'],                         rune: 'ᛁ', color: '#C08A1E' },
+  { label: 'Dropped',       match: ['dropped'],                                   rune: 'ᛞ', color: '#D94F63' },
+  { label: 'Plan to Watch', match: ['plan to watch', 'planning', 'plan to read'], rune: 'ᛈ', color: '#9B7BEA' },
 ]
 
 const DAY_MS = 24 * 60 * 60 * 1000
@@ -69,263 +60,268 @@ function ymd(date) {
   return `${date.getFullYear()}-${m}-${d}`
 }
 
-function polarToCartesian(cx, cy, r, angleDeg) {
-  const a = (angleDeg * Math.PI) / 180
-  return { x: cx + r * Math.sin(a), y: cy - r * Math.cos(a) }
+function prettyDate(dateStr) {
+  const [y, m, d] = dateStr.split('-').map(Number)
+  return `${d} ${MONTH_ABBR[m - 1]} ${y}`
 }
 
-// ── Shared ornament ─────────────────────────────────────────────────────────
-function Corners({ color = C.gold, size = 12, opacity = 0.4 }) {
-  const s = { position: 'absolute', width: size, height: size, opacity }
-  const b = `1px solid ${color}`
-  return (
-    <>
-      <div style={{ ...s, top: 8, left: 8,     borderTop: b, borderLeft: b }} />
-      <div style={{ ...s, top: 8, right: 8,    borderTop: b, borderRight: b }} />
-      <div style={{ ...s, bottom: 8, left: 8,  borderBottom: b, borderLeft: b }} />
-      <div style={{ ...s, bottom: 8, right: 8, borderBottom: b, borderRight: b }} />
-    </>
-  )
+const Icon = {
+  tree: <svg className="ya-i" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 22V9" /><path d="M12 13l-4-3M12 11l4-3M12 16l-5 2M12 16l5 2" /><circle cx="12" cy="6" r="3" /></svg>,
 }
 
-function SectionHeader({ title, rune, right }) {
+// ── Building blocks ─────────────────────────────────────────────────────────
+function Panel({ title, rune, note, className = '', i = 0, children }) {
   return (
-    <div style={{ marginBottom: '20px' }}>
-      <div style={{ display: 'flex', alignItems: 'center', gap: '14px' }}>
-        <span style={{ fontFamily: '"Cinzel", serif', fontSize: '16px', color: C.gold + '88' }}>{rune}</span>
-        <h2 style={{
-          fontFamily: '"Cinzel", serif', fontSize: '13px', fontWeight: 600,
-          letterSpacing: '0.3em', color: C.text, margin: 0, textTransform: 'uppercase',
-        }}>{title}</h2>
-        {right && <div style={{ marginLeft: 'auto' }}>{right}</div>}
-      </div>
-      <div style={{
-        height: '1px', marginTop: '14px',
-        background: `linear-gradient(to right, ${C.gold}55, transparent)`,
-      }} />
-    </div>
-  )
-}
-
-function SkeletonBlock({ h = '80px', style = {} }) {
-  return (
-    <div style={{
-      height: h,
-      background: `linear-gradient(110deg, ${C.surface} 30%, ${C.surfaceHover} 50%, ${C.surface} 70%)`,
-      backgroundSize: '200% 100%', animation: 'shimmer 1.4s infinite',
-      border: `1px solid ${C.border}`, ...style,
-    }} />
-  )
-}
-
-// ── Realm filter tabs ───────────────────────────────────────────────────────
-function RealmTab({ realm, active, onClick, isCompact }) {
-  const [hovered, setHovered] = useState(false)
-  return (
-    <button
-      onClick={onClick}
-      onMouseEnter={() => setHovered(true)}
-      onMouseLeave={() => setHovered(false)}
-      style={{
-        fontFamily: '"Cinzel", serif', fontSize: '11px', letterSpacing: '0.2em', textTransform: 'uppercase',
-        color: active ? realm.color : hovered ? C.text : C.textMuted,
-        background: active ? `${realm.color}18` : 'transparent',
-        border: `1px solid ${active ? realm.color + '66' : C.border}`,
-        padding: isCompact ? '11px 16px' : '9px 18px',
-        minHeight: isCompact ? '44px' : 'auto',
-        display: 'inline-flex', alignItems: 'center', gap: '8px',
-        cursor: 'pointer', transition: 'all 0.2s ease', whiteSpace: 'nowrap',
-        WebkitTapHighlightColor: 'transparent', touchAction: 'manipulation',
-      }}
-    >
-      <span style={{ fontSize: '13px', opacity: 0.8 }}>{realm.rune}</span>
-      {realm.label}
-    </button>
-  )
-}
-
-// ── Stat card (animated number) ─────────────────────────────────────────────
-function StatCard({ label, value, color, rune, suffix, isCompact }) {
-  const [hovered, setHovered] = useState(false)
-  return (
-    <div
-      onMouseEnter={() => setHovered(true)}
-      onMouseLeave={() => setHovered(false)}
-      style={{
-        flex: isCompact ? '1 1 42%' : '1 1 150px',
-        padding: isCompact ? '20px 14px 16px' : '26px 20px 20px',
-        background: hovered
-          ? `linear-gradient(135deg, ${C.surfaceHover}, ${C.surface})`
-          : `linear-gradient(135deg, ${C.surface}, ${C.bg})`,
-        border: `1px solid ${hovered ? color + 'cc' : C.border}`,
-        boxShadow: hovered ? `0 0 40px ${color}33` : 'none',
-        transition: 'all 0.3s ease', position: 'relative', overflow: 'hidden', textAlign: 'center',
-      }}
-    >
-      <Corners color={hovered ? color : C.gold} size={9} opacity={hovered ? 0.8 : 0.3} />
-      <div style={{
-        fontFamily: '"Cinzel", serif', fontSize: '13px', color: hovered ? color : C.textDim,
-        marginBottom: '10px', transition: 'color 0.3s',
-      }}>{rune}</div>
-      <div style={{ marginBottom: '8px', display: 'flex', justifyContent: 'center', alignItems: 'baseline', gap: '4px' }}>
-        <Counter
-          value={value} fontSize={isCompact ? 26 : 32} padding={4} gap={1}
-          horizontalPadding={0} borderRadius={0} gradientHeight={0}
-          textColor={hovered ? color : C.text} fontWeight={700}
-          counterStyle={{ fontFamily: '"Cinzel", serif' }}
-        />
-        {suffix && <span style={{ fontSize: '13px', color: C.textDim }}>{suffix}</span>}
-      </div>
-      <div style={{
-        fontSize: isCompact ? '9px' : '10px', letterSpacing: '0.2em', color: C.textMuted,
-        textTransform: 'uppercase', fontFamily: '"Cinzel", serif',
-      }}>{label}</div>
-    </div>
-  )
-}
-
-// ── Generic horizontal bar list (genre, realm split, year) ─────────────────
-function BarList({ data, accent, emptyText = 'No data yet.', limit, isCompact }) {
-  const items = limit ? data.slice(0, limit) : data
-  const max = items.length ? Math.max(...items.map(([, v]) => v), 1) : 1
-
-  if (!items.length) {
-    return <div style={{ color: C.textDim, fontSize: '13px', fontFamily: '"Cinzel", serif', padding: '24px 0' }}>{emptyText}</div>
-  }
-
-  return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
-      {items.map(([label, count]) => (
-        <div key={label} style={{ display: 'flex', alignItems: 'center', gap: isCompact ? '10px' : '14px' }}>
-          <div style={{
-            width: isCompact ? '78px' : '110px', flexShrink: 0, fontSize: isCompact ? '11px' : '12px', color: C.textMuted,
-            whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis',
-          }}>{label}</div>
-          <div style={{ flex: 1, height: '16px', background: C.input, position: 'relative' }}>
-            <div style={{
-              height: '100%', width: `${(count / max) * 100}%`,
-              background: `linear-gradient(to right, ${accent}66, ${accent})`,
-              boxShadow: `0 0 10px ${accent}55`,
-              transition: 'width 0.6s ease',
-            }} />
+    <section className={`ya-panel ${className}`} style={{ '--i': i }} aria-label={title}>
+      <div className="ya-panel-in">
+        <Knot pos="tl" /><Knot pos="br" />
+        {title && (
+          <div className="ya-panel-h">
+            <span className="ya-stone" aria-hidden="true"><span>{rune}</span></span>
+            <h2>{title}</h2>
+            {note && <p>{note}</p>}
           </div>
-          <div style={{
-            width: '30px', flexShrink: 0, textAlign: 'right', fontSize: isCompact ? '11px' : '12px',
-            color: accent, fontFamily: '"Cinzel", serif', fontWeight: 700,
-          }}>{count}</div>
+        )}
+        {children}
+      </div>
+    </section>
+  )
+}
+
+function Empty({ children }) {
+  return <p className="ya-empty">{children}</p>
+}
+
+function StatTile({ label, value, rune, suffix, note, isCompact, i }) {
+  return (
+    <div className="ya-panel ya-tile" style={{ '--i': i }}>
+      <div className="ya-panel-in">
+        <Knot pos="tl" /><Knot pos="br" />
+        <span className="ya-tile-rune" aria-hidden="true">{rune}</span>
+        <div className="ya-tile-val">
+          <Counter
+            value={value} fontSize={isCompact ? 30 : 40} padding={4} gap={1}
+            horizontalPadding={0} borderRadius={0} gradientHeight={0}
+            textColor="#E8F4F0" fontWeight={700}
+            counterStyle={{ fontFamily: '"Cinzel", serif' }}
+          />
+          {suffix && <small>{suffix}</small>}
+        </div>
+        <span className="ya-tile-label">{label}</span>
+        {note && <span className="ya-tile-note">{note}</span>}
+      </div>
+    </div>
+  )
+}
+
+// ── Horizontal bars (genres) ────────────────────────────────────────────────
+function BarList({ data, color, emptyText, limit }) {
+  const items = limit ? data.slice(0, limit) : data
+  if (!items.length) return <Empty>{emptyText}</Empty>
+  const max = Math.max(...items.map(([, v]) => v), 1)
+  return (
+    <ul className="ya-bars">
+      {items.map(([label, count], i) => (
+        <li key={label} className="ya-bar-row" title={`${label}: ${count}`}>
+          <span className="ya-bar-label">{label}</span>
+          <span className="ya-bar-track" aria-hidden="true">
+            <span className="ya-bar-fill" style={{ display: 'block', width: `${(count / max) * 100}%`, '--bc': color, '--i': i }} />
+          </span>
+          <span className="ya-bar-val ya-num">{count}</span>
+        </li>
+      ))}
+    </ul>
+  )
+}
+
+// ── Realm split ─────────────────────────────────────────────────────────────
+function RealmSplit({ data }) {
+  const total = data.reduce((s, r) => s + r.count, 0)
+  const max = Math.max(...data.map(r => r.count), 1)
+  return (
+    <div className="ya-split">
+      {data.map((r, i) => (
+        <div key={r.key} className="ya-split-row" style={{ '--bc': r.color }}>
+          <span className="ya-split-rune" aria-hidden="true">{r.rune}</span>
+          <div>
+            <div className="ya-split-name">
+              <span>{r.label}</span>
+              <em>{total ? Math.round((r.count / total) * 100) : 0}%</em>
+            </div>
+            <div className="ya-bar-track" aria-hidden="true">
+              <span className="ya-bar-fill" style={{ display: 'block', width: `${(r.count / max) * 100}%`, '--i': i }} />
+            </div>
+          </div>
+          <b className="ya-num">{r.count}</b>
         </div>
       ))}
     </div>
   )
 }
 
-// ── Status breakdown — SVG pie, fixed per-status colors + color legend ─────
-function PieChart({ data, isCompact, emptyText = 'No status data yet.' }) {
+// ── Status donut, with a legend that doubles as its hover control ──────────
+function StatusDonut({ data }) {
+  const [on, setOn] = useState(null)
   const total = data.reduce((s, d) => s + d.value, 0)
-  if (!total) {
-    return <div style={{ color: C.textDim, fontSize: '13px', fontFamily: '"Cinzel", serif', padding: '24px 0' }}>{emptyText}</div>
+  if (!total) return <Empty>No status data yet.</Empty>
+
+  const R = 74, W = 30
+  const circ = 2 * Math.PI * R
+  const gap = data.length > 1 ? 3 : 0 // a hairline of surface between slices
+  const slices = []
+  let offset = 0
+  for (const d of data) {
+    const len = (d.value / total) * circ
+    slices.push({ ...d, dash: Math.max(len - gap, 0.5), offset: -offset })
+    offset += len
   }
-
-  const cx = 100, cy = 100, r = 92
-  // A single 100%-share status is a full circle — the arc's start/end angle
-  // both land on the exact same point (360° === 0° on the unit circle),
-  // which collapses the SVG arc path to nothing and renders invisible.
-  // Draw a plain <circle> in that case instead of an arc path.
-  const isFullCircle = data.length === 1
-  let cumulative = 0
-
-  const slices = isFullCircle ? [] : data.map(d => {
-    const pct = d.value / total
-    const startAngle = cumulative
-    const endAngle = cumulative + pct * 360
-    cumulative = endAngle
-
-    const startPt = polarToCartesian(cx, cy, r, startAngle)
-    const endPt = polarToCartesian(cx, cy, r, endAngle)
-    const largeArc = endAngle - startAngle > 180 ? 1 : 0
-    const path = `M ${cx} ${cy} L ${startPt.x.toFixed(2)} ${startPt.y.toFixed(2)} A ${r} ${r} 0 ${largeArc} 1 ${endPt.x.toFixed(2)} ${endPt.y.toFixed(2)} Z`
-
-    return { ...d, path }
-  })
-
-  const size = isCompact ? 220 : 300
+  const active = data.find(d => d.label === on)
 
   return (
-    <div>
-      <div style={{ display: 'flex', justifyContent: 'center' }}>
-        <svg
-          viewBox="0 0 200 200"
-          style={{ width: '100%', maxWidth: size, height: 'auto', display: 'block' }}
-        >
-          {isFullCircle ? (
-            <circle cx={cx} cy={cy} r={r} fill={data[0].color} stroke={C.bg} strokeWidth="1.5" />
-          ) : (
-            slices.map(s => (
-              <path key={s.label} d={s.path} fill={s.color} stroke={C.bg} strokeWidth="1.5" />
-            ))
-          )}
+    <div className="ya-donut-wrap">
+      <div className="ya-donut">
+        <svg viewBox="0 0 200 200" role="img" aria-label={data.map(d => `${d.label} ${d.value}`).join(', ')}>
+          <circle cx="100" cy="100" r={R} stroke="rgba(255,255,255,0.04)" strokeWidth={W} />
+          {slices.map(s => (
+            <circle
+              key={s.label}
+              cx="100" cy="100" r={R}
+              stroke={s.color}
+              strokeWidth={on === s.label ? W + 6 : W}
+              strokeDasharray={`${s.dash} ${circ - s.dash}`}
+              strokeDashoffset={s.offset}
+              className={on && on !== s.label ? 'is-dim' : ''}
+              onMouseEnter={() => setOn(s.label)}
+              onMouseLeave={() => setOn(null)}
+            />
+          ))}
         </svg>
+        <div className="ya-donut-mid" aria-hidden="true">
+          <b className="ya-num">{active ? active.value : total}</b>
+          <span>{active ? active.label : 'Entries'}</span>
+        </div>
       </div>
-      <div style={{
-        display: 'flex', flexWrap: 'wrap', justifyContent: 'center',
-        gap: isCompact ? '8px 14px' : '10px 20px', marginTop: isCompact ? '16px' : '20px',
-      }}>
+      <ul className={`ya-legend${on ? ' has-on' : ''}`}>
         {data.map(d => (
-          <div key={d.label} style={{ display: 'flex', alignItems: 'center', gap: '7px' }}>
-            <span style={{ width: '10px', height: '10px', flexShrink: 0, background: d.color, borderRadius: '2px' }} />
-            <span style={{
-              fontFamily: '"Cinzel", serif', fontSize: isCompact ? '10px' : '11px',
-              color: C.textMuted, letterSpacing: '0.03em', whiteSpace: 'nowrap',
-            }}>
-              {d.label} <span style={{ color: d.color, fontWeight: 700 }}>{d.value}</span>
-            </span>
-          </div>
+          <li key={d.label}>
+            <button
+              type="button"
+              className={`ya-legend-row${on === d.label ? ' is-on' : ''}`}
+              style={{ '--sc': d.color }}
+              onMouseEnter={() => setOn(d.label)}
+              onMouseLeave={() => setOn(null)}
+              onFocus={() => setOn(d.label)}
+              onBlur={() => setOn(null)}
+            >
+              <span className="ya-swatch" aria-hidden="true" />
+              <span className="ya-legend-name">{d.label}</span>
+              <b className="ya-num">{d.value}</b>
+              <em className="ya-num">{Math.round((d.value / total) * 100)}%</em>
+            </button>
+          </li>
         ))}
-      </div>
+      </ul>
     </div>
   )
 }
 
-// ── Rating distribution — smooth area/line curve ────────────────────────────
-function RatingCurve({ data, accent, isCompact }) {
+// ── Rating distribution — area curve with a hover crosshair ────────────────
+function RatingCurve({ data, accent }) {
+  const [on, setOn] = useState(null)
   const total = data.reduce((s, [, v]) => s + v, 0)
-  if (!total) {
-    return <div style={{ color: C.textDim, fontSize: '13px', fontFamily: '"Cinzel", serif', padding: '24px 0' }}>No ratings yet.</div>
-  }
+  if (!total) return <Empty>No ratings yet.</Empty>
 
   const max = Math.max(...data.map(([, v]) => v), 1)
-  const W = isCompact ? 420 : 560, H = isCompact ? 160 : 180, padX = 22, padY = 22
+  const W = 560, H = 330, padX = 22, top = 30, bottom = 36
   const stepX = (W - padX * 2) / (data.length - 1)
-  const points = data.map(([label, v], i) => ({
+  const pts = data.map(([label, v], i) => ({
     x: padX + i * stepX,
-    y: H - padY - (v / max) * (H - padY * 2),
+    y: top + (1 - v / max) * (H - top - bottom),
     label, v,
   }))
-  const linePath = points.map((p, i) => `${i === 0 ? 'M' : 'L'} ${p.x} ${p.y}`).join(' ')
-  const areaPath = `${linePath} L ${points[points.length - 1].x} ${H - padY} L ${points[0].x} ${H - padY} Z`
-  const gradId = 'ratingFill-' + accent.replace('#', '')
+  const line = pts.map((p, i) => `${i ? 'L' : 'M'} ${p.x.toFixed(1)} ${p.y.toFixed(1)}`).join(' ')
+  const area = `${line} L ${pts.at(-1).x} ${H - bottom} L ${pts[0].x} ${H - bottom} Z`
+  const peak = pts.reduce((a, b) => (b.v > a.v ? b : a))
+  const hit = on != null ? pts[on] : null
 
   return (
-    <div style={{ overflowX: 'auto' }} className="hide-scroll">
-      <svg viewBox={`0 0 ${W} ${H}`} style={{ width: '100%', minWidth: isCompact ? '380px' : '480px', height: 'auto', display: 'block' }}>
+    <div className="ya-plot" onMouseLeave={() => setOn(null)}>
+      {hit && (
+        <div className="ya-tip" style={{ left: `${(hit.x / W) * 100}%`, top: `${(hit.y / H) * 100}%`, marginTop: -10 }}>
+          Rated <b>{hit.label}</b> · {hit.v} {hit.v === 1 ? 'title' : 'titles'}
+        </div>
+      )}
+      <svg viewBox={`0 0 ${W} ${H}`} role="img" aria-label={`Ratings: ${data.map(([l, v]) => `${l} rated ${v}`).join(', ')}`}>
         <defs>
-          <linearGradient id={gradId} x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0%" stopColor={accent} stopOpacity="0.45" />
+          <linearGradient id="ya-rating-fill" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stopColor={accent} stopOpacity="0.35" />
             <stop offset="100%" stopColor={accent} stopOpacity="0" />
           </linearGradient>
         </defs>
-        <path d={areaPath} fill={`url(#${gradId})`} />
-        <path d={linePath} fill="none" stroke={accent} strokeWidth="2" />
-        {points.map((p, i) => (
-          <g key={i}>
-            <circle cx={p.x} cy={p.y} r="3.5" fill={C.bg} stroke={accent} strokeWidth="2" />
-            <text x={p.x} y={H - 4} textAnchor="middle" fontSize="10" fill={C.textDim} fontFamily='"Cinzel", serif'>{p.label}</text>
-            {p.v > 0 && (
-              <text x={p.x} y={p.y - 10} textAnchor="middle" fontSize="10" fill={accent} fontFamily='"Cinzel", serif' fontWeight="700">{p.v}</text>
-            )}
+        {[0.5, 1].map(f => (
+          <line key={f} className="ya-gridline" x1={padX} x2={W - padX} y1={top + (1 - f) * (H - top - bottom)} y2={top + (1 - f) * (H - top - bottom)} />
+        ))}
+        <line className="ya-gridline" x1={padX} x2={W - padX} y1={H - bottom} y2={H - bottom} />
+        <path d={area} fill="url(#ya-rating-fill)" />
+        <path d={line} fill="none" stroke={accent} strokeWidth="3" strokeLinejoin="round" />
+        {hit && <line x1={hit.x} x2={hit.x} y1={top - 6} y2={H - bottom} stroke="rgba(243,220,149,0.5)" strokeDasharray="3 4" />}
+        {pts.map((p, i) => (
+          <g key={p.label}>
+            <circle cx={p.x} cy={p.y} r={on === i ? 8 : 5.5} fill="#08141a" stroke={accent} strokeWidth="3" />
+            <text className="ya-axis" x={p.x} y={H - 10} textAnchor="middle" style={{ fontSize: 15 }}>{p.label}</text>
+            {/* wide invisible hit area per score */}
+            <rect x={p.x - stepX / 2} y={0} width={stepX} height={H} fill="transparent" onMouseEnter={() => setOn(i)} />
           </g>
         ))}
+        {!hit && peak.v > 0 && (
+          <text x={peak.x} y={peak.y - 14} textAnchor="middle" fontSize="16" fontWeight="700" fill="#E8F4F0" fontFamily='"Cinzel", serif'>{peak.v}</text>
+        )}
       </svg>
+    </div>
+  )
+}
+
+// ── Release years — thin columns with a hover tooltip ──────────────────────
+function YearColumns({ data, accent }) {
+  const [on, setOn] = useState(null)
+  if (!data.length) return <Empty>No release year data yet.</Empty>
+
+  const first = Number(data[0][0]), last = Number(data.at(-1)[0])
+  const counts = Object.fromEntries(data)
+  const years = Array.from({ length: last - first + 1 }, (_, i) => first + i)
+  const max = Math.max(...data.map(([, v]) => v), 1)
+  const W = 1000, H = 200, top = 14, bottom = 26
+  const slot = W / years.length
+  const bw = Math.max(Math.min(slot - 2, 26), 2)
+  const tickEvery = years.length > 40 ? 10 : years.length > 16 ? 5 : years.length > 8 ? 2 : 1
+  const hit = on != null ? { year: years[on], v: counts[years[on]] || 0, x: on * slot + slot / 2 } : null
+
+  return (
+    <div className="ya-plot" onMouseLeave={() => setOn(null)}>
+      {hit && (
+        <div className="ya-tip" style={{ left: `${(hit.x / W) * 100}%`, top: 0 }}>
+          <b>{hit.year}</b> · {hit.v} {hit.v === 1 ? 'title' : 'titles'}
+        </div>
+      )}
+      <svg viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="none" style={{ height: 200 }} className={`ya-cols${hit ? ' has-on' : ''}`} role="img" aria-label={`Titles by release year, ${first} to ${last}`}>
+        <line className="ya-gridline" x1="0" x2={W} y1={H - bottom} y2={H - bottom} vectorEffect="non-scaling-stroke" />
+        {years.map((y, i) => {
+          const v = counts[y] || 0
+          const h = (v / max) * (H - top - bottom)
+          const x = i * slot + (slot - bw) / 2
+          return (
+            <g key={y}>
+              {v > 0 && <rect className={`ya-col${on === i ? ' is-on' : ''}`} x={x} y={H - bottom - h} width={bw} height={h} rx="2" fill={accent} />}
+              <rect x={i * slot} y="0" width={slot} height={H} fill="transparent" onMouseEnter={() => setOn(i)} />
+            </g>
+          )
+        })}
+      </svg>
+      <div style={{ position: 'relative', height: 16, marginTop: -16 }} aria-hidden="true">
+        {years.map((y, i) => (i % tickEvery === 0 || i === years.length - 1) && (
+          <span key={y} className="ya-axis" style={{ position: 'absolute', left: `${((i + 0.5) / years.length) * 100}%`, transform: 'translateX(-50%)', fontSize: 10, color: 'rgba(214,228,222,.46)' }}>{y}</span>
+        ))}
+      </div>
     </div>
   )
 }
@@ -364,102 +360,50 @@ function levelFor(count) {
   return 4
 }
 
-const CELL = 14
-const CELL_GAP = 4
-
-function ActivityHeatmap({ countsByDate, accent }) {
+function ActivityHeatmap({ countsByDate }) {
   const weeks = useMemo(() => buildHeatmapWeeks(countsByDate), [countsByDate])
   const [tooltip, setTooltip] = useState(null)
+  const yearTotal = weeks.reduce((s, w) => s + w.reduce((t, d) => t + d.count, 0), 0)
 
-  const levelColor = (level) => {
-    if (level === 0) return 'transparent'
-    const opacity = [0, 0.28, 0.5, 0.75, 1][level]
-    return accent + Math.round(opacity * 255).toString(16).padStart(2, '0')
-  }
-
-  let lastMonth = null
   const monthLabels = []
+  let lastMonth = null
   for (const week of weeks) {
     const firstOfMonth = week.find(d => d.date.getDate() <= 7)
     const m = firstOfMonth ? firstOfMonth.date.getMonth() : null
-    if (m === null || m === lastMonth) { monthLabels.push(null); continue }
+    if (m === null || m === lastMonth) { monthLabels.push(''); continue }
     lastMonth = m
     monthLabels.push(MONTH_ABBR[m])
   }
 
   return (
     <div>
-      <div style={{ overflowX: 'auto', paddingBottom: '4px' }} className="hide-scroll">
-        <div style={{ display: 'inline-flex', flexDirection: 'column', gap: '5px', minWidth: 'max-content' }}>
-          <div style={{ display: 'flex', gap: `${CELL_GAP}px`, marginLeft: '2px' }}>
-            {weeks.map((_, i) => (
-              <div key={i} style={{
-                width: `${CELL}px`, fontSize: '9px', color: C.textDim,
-                fontFamily: '"Cinzel", serif',
-              }}>{monthLabels[i] || ''}</div>
-            ))}
-          </div>
-          <div style={{ display: 'flex', gap: `${CELL_GAP}px` }}>
-            {weeks.map((week, wi) => (
-              <div key={wi} style={{ display: 'flex', flexDirection: 'column', gap: `${CELL_GAP}px` }}>
-                {week.map((day, di) => {
-                  const level = levelFor(day.count)
-                  return (
-                    <div
-                      key={di}
-                      onMouseEnter={() => !day.future && setTooltip(day)}
-                      onMouseLeave={() => setTooltip(null)}
-                      style={{
-                        width: `${CELL}px`, height: `${CELL}px`,
-                        background: day.future ? 'transparent' : (level === 0 ? C.input : levelColor(level)),
-                        border: `1px solid ${level === 0 ? C.border : accent + '33'}`,
-                        cursor: day.future ? 'default' : 'pointer',
-                        transition: 'transform 0.1s',
-                      }}
-                    />
-                  )
-                })}
-              </div>
-            ))}
-          </div>
+      <div className="ya-heat-scroll">
+        <div className="ya-heat" role="img" aria-label={`${yearTotal} entries added in the last 12 months`}>
+          {weeks.map((week, wi) => [
+            <span key={`m${wi}`} className="ya-heat-month">{monthLabels[wi]}</span>,
+            ...week.map((day, di) => (
+              <span
+                key={`${wi}-${di}`}
+                className={`ya-cell${day.future ? ' is-future' : ''}`}
+                data-l={day.future ? undefined : levelFor(day.count)}
+                onMouseEnter={() => !day.future && setTooltip(day)}
+                onMouseLeave={() => setTooltip(null)}
+              />
+            )),
+          ])}
         </div>
       </div>
 
-      <div style={{ display: 'flex', alignItems: 'center', gap: '10px', marginTop: '14px', flexWrap: 'wrap' }}>
-        <span style={{ fontSize: '10px', color: C.textDim, fontFamily: '"Cinzel", serif' }}>Less</span>
-        {[0, 1, 2, 3, 4].map(l => (
-          <div key={l} style={{
-            width: `${CELL}px`, height: `${CELL}px`,
-            background: l === 0 ? C.input : levelColor(l),
-            border: `1px solid ${l === 0 ? C.border : accent + '33'}`,
-          }} />
-        ))}
-        <span style={{ fontSize: '10px', color: C.textDim, fontFamily: '"Cinzel", serif' }}>More</span>
-        <span style={{ marginLeft: 'auto', fontSize: '11px', color: C.textDim, fontFamily: '"Cinzel", serif' }}>
+      <div className="ya-heat-foot">
+        <span>Less</span>
+        {[0, 1, 2, 3, 4].map(l => <span key={l} className="ya-cell" data-l={l} aria-hidden="true" />)}
+        <span>More</span>
+        <output aria-live="polite">
           {tooltip
-            ? `${tooltip.count} added · ${tooltip.dateStr}`
-            : 'entries added, last 12 months'}
-        </span>
+            ? `${tooltip.count} added · ${prettyDate(tooltip.dateStr)}`
+            : `${yearTotal} added in the last 12 months`}
+        </output>
       </div>
-    </div>
-  )
-}
-
-// ── On this day ──────────────────────────────────────────────────────────────
-function OnThisDayList({ items, accent }) {
-  return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
-      {items.map((e, i) => (
-        <div key={e._id || i} style={{
-          display: 'flex', justifyContent: 'space-between', alignItems: 'center',
-          padding: '12px 16px', background: C.surface, border: `1px solid ${C.border}`,
-        }}>
-          <span style={{ fontSize: '13px', color: C.text }}>{e.title || 'Untitled'}</span>
-          <span style={{ fontSize: '11px', color: accent, fontFamily: '"Cinzel", serif', whiteSpace: 'nowrap', marginLeft: '12px' }}>
-            {e.yearsAgo} {e.yearsAgo === 1 ? 'year' : 'years'} ago
-          </span>
-        </div>
-      ))}
     </div>
   )
 }
@@ -494,7 +438,8 @@ export default function AnalyticsPage() {
     return () => { cancelled = true }
   }, [userKey])
 
-  const activeRealm = REALMS.find(r => r.key === filter)
+  const realmIndex = REALMS.findIndex(r => r.key === filter)
+  const activeRealm = REALMS[realmIndex]
 
   const entries = useMemo(() => {
     const types = filter === 'all' ? ['anime', 'manga', 'drama'] : [filter]
@@ -512,6 +457,7 @@ export default function AnalyticsPage() {
       total: entries.length,
       hours: Math.round(totalMinutes / 60),
       avgRating: rated.length ? +(rated.reduce((s, e) => s + e.rating, 0) / rated.length).toFixed(1) : 0,
+      rated: rated.length,
     }
   }, [entries])
 
@@ -555,7 +501,7 @@ export default function AnalyticsPage() {
 
   const realmSplitData = useMemo(() => {
     if (filter !== 'all') return []
-    return REALMS.filter(r => r.type).map(r => [r.label, data[r.type]?.length || 0])
+    return REALMS.filter(r => r.type).map(r => ({ ...r, count: data[r.type]?.length || 0 }))
   }, [filter, data])
 
   const yearData = useMemo(() => {
@@ -582,154 +528,144 @@ export default function AnalyticsPage() {
 
   if (!user) {
     return (
-      <div style={{ minHeight: '100vh', background: C.bg, color: C.text, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '24px' }}>
-        <div style={{ textAlign: 'center', maxWidth: '360px' }}>
-          <div style={{ fontFamily: '"Cinzel", serif', fontSize: '28px', color: C.gold + '55', letterSpacing: '0.3em', marginBottom: '18px' }}>ᛟ</div>
-          <div style={{ fontFamily: '"Cinzel", serif', fontSize: '14px', letterSpacing: '0.15em', color: C.text, marginBottom: '10px' }}>Sign in to see your analytics</div>
-          <div style={{ fontSize: '13px', color: C.textMuted, lineHeight: 1.6, marginBottom: '24px' }}>
-            Analytics are drawn from your lists across all three realms.
-          </div>
-          <button
-            onClick={() => navigate('/profile')}
-            style={{
-              fontFamily: '"Cinzel", serif', fontSize: '11px', letterSpacing: '0.2em', color: C.gold,
-              background: C.goldSoft, border: `1px solid ${C.gold}55`, padding: '12px 28px', cursor: 'pointer',
-            }}
-          >Sign In</button>
+      <div className="ya">
+        <WorldBackdrop />
+        <div className="ya-gate">
+          <section className="ya-panel">
+            <div className="ya-panel-in">
+              <Knot pos="tl" /><Knot pos="tr" /><Knot pos="bl" /><Knot pos="br" />
+              <span className="ya-none-rune" aria-hidden="true">ᛊ</span>
+              <h1>Analytics</h1>
+              <p>Sign in to see the saga of everything you track, drawn from all three realms.</p>
+              <button type="button" className="ya-rune-btn" onClick={() => navigate('/profile')}>
+                <span className="ya-orn" aria-hidden="true" /><span>Sign In</span><span className="ya-orn" aria-hidden="true" />
+              </button>
+            </div>
+          </section>
         </div>
       </div>
     )
   }
 
+  // The stylesheet picks a one-row (laptop) or 2×2 (phone) glide.
+  const glide = { '--pos': realmIndex, '--col': realmIndex % 2, '--row': Math.floor(realmIndex / 2) }
+
   return (
-    <div style={{ minHeight: '100vh', background: C.bg, color: C.text }}>
-      <style>{`
-        @keyframes shimmer { 0% { background-position: -200% 0; } 100% { background-position: 200% 0; } }
-        .hide-scroll::-webkit-scrollbar { display: none; }
-        .hide-scroll { -ms-overflow-style: none; scrollbar-width: none; }
-      `}</style>
+    <div className="ya" style={{ '--accent': activeRealm.color }}>
+      <WorldBackdrop />
 
-      {/* Header */}
-      <div style={{
-        position: 'fixed', top: 0, left: 0, right: 0, zIndex: 100, height: '64px',
-        background: 'rgba(5,12,20,0.92)', backdropFilter: 'blur(20px)',
-        borderBottom: `1px solid ${C.border}`,
-        display: 'flex', alignItems: 'center', padding: isCompact ? '0 16px' : '0 36px',
-      }}>
-        <div style={{ flex: 1, display: 'flex', alignItems: 'center', gap: '14px' }}>
-          <span style={{ fontFamily: '"Cinzel", serif', fontSize: '11px', letterSpacing: '0.3em', color: C.gold }}>ᛟ</span>
-          <span style={{ fontFamily: '"Cinzel", serif', fontSize: isCompact ? '14px' : '16px', fontWeight: 700, letterSpacing: '0.25em', color: C.text }}>
-            ANALYTICS
-          </span>
+      <header className="ya-bar">
+        <div className="ya-brand">
+          <span className="ya-brand-seal" aria-hidden="true">ᛊ</span>
+          <b>Analytics</b>
         </div>
-        <div style={{ flex: 1, display: 'flex', justifyContent: 'flex-end', alignItems: 'center', gap: isCompact ? '10px' : '14px' }}>
-          <button
-            onClick={() => navigate('/')}
-            style={{
-              fontFamily: '"Cinzel", serif', fontSize: isCompact ? '10px' : '11px', letterSpacing: '0.2em', color: C.textMuted,
-              background: 'transparent', border: `1px solid ${C.border}`, padding: isCompact ? '7px 10px' : '8px 16px', cursor: 'pointer',
-              whiteSpace: 'nowrap',
-            }}
-            onMouseEnter={e => { e.currentTarget.style.color = C.gold; e.currentTarget.style.borderColor = C.gold + '88' }}
-            onMouseLeave={e => { e.currentTarget.style.color = C.textMuted; e.currentTarget.style.borderColor = C.border }}
-          >ᛟ {isCompact ? '' : 'YGGDRASIL'}</button>
-          <ProfileIcon borderColor="rgba(201,168,76,0.35)" size={isCompact ? 30 : 34} />
-        </div>
-      </div>
+        <button type="button" className="ya-home" onClick={() => navigate('/')} aria-label="Back to Yggdrasil">
+          {Icon.tree}<span>Yggdrasil</span>
+        </button>
+        <ProfileIcon borderColor="rgba(201,168,76,0.45)" size={isCompact ? 32 : 36} />
+      </header>
 
-      <main style={{
-        maxWidth: '1100px', margin: '0 auto',
-        padding: isCompact ? '84px 14px 56px' : '96px 36px 80px',
-      }}>
-        {/* Title + realm filter */}
-        <div style={{ marginBottom: '10px' }}>
-          <div style={{ fontSize: isCompact ? '9px' : '10px', letterSpacing: '0.4em', color: C.textDim, textTransform: 'uppercase', fontFamily: '"Cinzel", serif', marginBottom: '4px' }}>
-            Across the Three Realms
+      <main className="ya-main">
+        <div className="ya-head">
+          <p className="ya-kicker">Across the Three Realms</p>
+          <h1 className="ya-title">Analytics</h1>
+          <p className="ya-sub">The saga of everything you have watched and read</p>
+          <div className="ya-braid" aria-hidden="true" />
+
+          <div className="ya-realms" role="group" aria-label="Show realm">
+            <span className="ya-realms-glide" style={glide} aria-hidden="true" />
+            {REALMS.map(r => (
+              <button
+                key={r.key}
+                type="button"
+                className="ya-realm"
+                style={{ '--c': r.color }}
+                aria-pressed={filter === r.key}
+                onClick={() => setFilter(r.key)}
+              >
+                <span aria-hidden="true">{r.rune}</span>{isCompact ? r.short : r.label}
+              </button>
+            ))}
           </div>
-          <h1 style={{
-            fontFamily: '"Cinzel", serif', fontSize: 'clamp(22px, 3vw, 34px)', fontWeight: 700,
-            letterSpacing: '0.2em', color: C.text, margin: 0, textShadow: `0 0 40px ${C.gold}22`,
-          }}>ANALYTICS</h1>
-          <div style={{ height: '1px', marginTop: '16px', background: `linear-gradient(to right, ${C.gold}88, transparent)` }} />
-        </div>
-
-        <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap', margin: isCompact ? '22px 0 34px' : '28px 0 44px' }}>
-          {REALMS.map(r => (
-            <RealmTab key={r.key} realm={r} active={filter === r.key} onClick={() => setFilter(r.key)} isCompact={isCompact} />
-          ))}
         </div>
 
         {loading ? (
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
-            <div style={{ display: 'flex', gap: '12px', flexWrap: 'wrap' }}>
-              {Array(8).fill(0).map((_, i) => <SkeletonBlock key={i} h="110px" style={{ flex: isCompact ? '1 1 42%' : '1 1 150px' }} />)}
+          <div className="ya-grid" aria-busy="true" aria-label="Loading your analytics">
+            <div className="ya-span-12 ya-hero">
+              {[0, 1, 2].map(i => <div key={i} className="ya-skel" style={{ height: 150 }} />)}
             </div>
-            <SkeletonBlock h="220px" />
-            <SkeletonBlock h="160px" />
+            <div className="ya-span-7 ya-skel" style={{ height: 300 }} />
+            <div className="ya-span-5 ya-skel" style={{ height: 300 }} />
+            <div className="ya-span-12 ya-skel" style={{ height: 220 }} />
           </div>
         ) : entries.length === 0 ? (
-          <div style={{ padding: '64px 20px', textAlign: 'center', border: `1px dashed ${C.border}` }}>
-            <div style={{ fontFamily: '"Cinzel", serif', fontSize: '13px', letterSpacing: '0.2em', color: C.textDim }}>
-              Nothing tracked in {activeRealm.label} yet
+          <section className="ya-panel ya-none">
+            <div className="ya-panel-in">
+              <Knot pos="tl" /><Knot pos="tr" /><Knot pos="bl" /><Knot pos="br" />
+              <span className="ya-none-rune" aria-hidden="true">{activeRealm.rune}</span>
+              <h2>Nothing tracked in {activeRealm.label} yet</h2>
+              <p>Add a title and its tale will be told here.</p>
             </div>
-          </div>
+          </section>
         ) : (
           <>
-            {/* Stats row — Total → status counts → Hours/Avg Rating occupy the final row */}
-            <div style={{ display: 'flex', gap: isCompact ? '10px' : '12px', flexWrap: 'wrap', marginBottom: isCompact ? '36px' : '52px' }}>
-              <StatCard label="Total Entries" value={stats.total} color={activeRealm.color} rune="ᛏ" isCompact={isCompact} />
-              {statusCounts.map(s => (
-                <StatCard key={s.label} label={s.label} value={s.count} color={activeRealm.color} rune={s.rune} isCompact={isCompact} />
-              ))}
-              <StatCard label="Hours Tracked" value={stats.hours} suffix="hrs" color={activeRealm.color} rune="ᛚ" isCompact={isCompact} />
-              <StatCard label="Avg Rating" value={stats.avgRating} suffix="/10" color={activeRealm.color} rune="★" isCompact={isCompact} />
-            </div>
-
-            {/* Realm split — only meaningful in All Realms view */}
-            {filter === 'all' && (
-              <div style={{ marginBottom: isCompact ? '36px' : '52px' }}>
-                <SectionHeader title="Realm Split" rune="ᛟ" />
-                <BarList data={realmSplitData} accent={activeRealm.color} emptyText="No entries yet." isCompact={isCompact} />
+            <div className="ya-grid">
+              <div className="ya-span-12">
+                <div className="ya-hero">
+                  <StatTile label="Total Entries" value={stats.total} rune={activeRealm.rune} isCompact={isCompact} i={0} />
+                  <StatTile label="Hours Tracked" value={stats.hours} suffix="hrs" note="estimated" rune="ᛚ" isCompact={isCompact} i={1} />
+                  <StatTile label="Avg Rating" value={stats.avgRating} suffix="/10" note={`from ${stats.rated} rated`} rune="ᛏ" isCompact={isCompact} i={2} />
+                </div>
+                <div className="ya-status">
+                  {statusCounts.map((s, i) => (
+                    <div key={s.label} className="ya-chip" style={{ '--sc': s.color, '--i': i }}>
+                      <span className="ya-chip-mark" aria-hidden="true">{s.rune}</span>
+                      <b className="ya-num">{s.count}</b>
+                      <span>{s.label}</span>
+                    </div>
+                  ))}
+                </div>
               </div>
-            )}
 
-            {/* Status breakdown — pie with fixed status colors + legend */}
-            <div style={{ marginBottom: isCompact ? '36px' : '52px' }}>
-              <SectionHeader title="Status Breakdown" rune="ᚲ" />
-              <PieChart data={statusPieData} isCompact={isCompact} />
+              <Panel title="Status Breakdown" rune="ᚲ" note="hover to trace" className={filter === 'all' ? 'ya-span-7' : 'ya-span-12'} i={3}>
+                <StatusDonut data={statusPieData} />
+              </Panel>
+
+              {filter === 'all' && (
+                <Panel title="Realm Split" rune="ᛃ" className="ya-span-5" i={4}>
+                  <RealmSplit data={realmSplitData} />
+                </Panel>
+              )}
+
+              <Panel title="Genre Breakdown" rune="ᚱ" note="top ten" className="ya-span-6" i={5}>
+                <BarList data={genreData} color={activeRealm.color} emptyText="No genre data yet." limit={10} />
+              </Panel>
+
+              <Panel title="Rating Distribution" rune="ᛏ" note="your scores, 1 to 10" className="ya-span-6" i={6}>
+                <RatingCurve data={ratingData} accent={activeRealm.color} />
+              </Panel>
+
+              <Panel title="Release Year" rune="ᛇ" note="when your titles first aired" className="ya-span-12" i={7}>
+                <YearColumns data={yearData} accent={activeRealm.color} />
+              </Panel>
+
+              <Panel title="Activity" rune="ᛊ" note="entries added, last 12 months" className="ya-span-12" i={8}>
+                <ActivityHeatmap countsByDate={countsByDate} />
+              </Panel>
+
+              {onThisDay.length > 0 && (
+                <Panel title="On This Day" rune="ᛞ" className="ya-span-12" i={9}>
+                  <ul className="ya-days">
+                    {onThisDay.map((e, i) => (
+                      <li key={e._id || i}>
+                        <span>{e.title || 'Untitled'}</span>
+                        <em>added {e.yearsAgo} {e.yearsAgo === 1 ? 'year' : 'years'} ago</em>
+                      </li>
+                    ))}
+                  </ul>
+                </Panel>
+              )}
             </div>
-
-            {/* Genre breakdown */}
-            <div style={{ marginBottom: isCompact ? '36px' : '52px' }}>
-              <SectionHeader title="Genre Breakdown" rune="ᚱ" />
-              <BarList data={genreData} accent={activeRealm.color} emptyText="No genre data yet." limit={10} isCompact={isCompact} />
-            </div>
-
-            {/* Rating distribution — curve */}
-            <div style={{ marginBottom: isCompact ? '36px' : '52px' }}>
-              <SectionHeader title="Rating Distribution" rune="★" />
-              <RatingCurve data={ratingData} accent={activeRealm.color} isCompact={isCompact} />
-            </div>
-
-            {/* Release year */}
-            <div style={{ marginBottom: isCompact ? '36px' : '52px' }}>
-              <SectionHeader title="Release Year" rune="ᛏ" />
-              <BarList data={yearData} accent={activeRealm.color} emptyText="No release year data yet." isCompact={isCompact} />
-            </div>
-
-            {/* Activity heatmap */}
-            <div style={{ marginBottom: isCompact ? '36px' : '52px' }}>
-              <SectionHeader title="Activity" rune="ᛊ" />
-              <ActivityHeatmap countsByDate={countsByDate} accent={activeRealm.color} />
-            </div>
-
-            {/* On this day */}
-            {onThisDay.length > 0 && (
-              <div style={{ marginBottom: isCompact ? '36px' : '52px' }}>
-                <SectionHeader title="On This Day" rune="ᛟ" />
-                <OnThisDayList items={onThisDay} accent={activeRealm.color} />
-              </div>
-            )}
           </>
         )}
       </main>

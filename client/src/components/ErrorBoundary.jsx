@@ -58,7 +58,7 @@ function ErrorFallback({ colors: C, realmName, error, onRetry, onReturnHome }) {
           color: accent + '55',
           letterSpacing: '0.4em',
           marginBottom: '20px',
-        }}>ᛟ</div>
+        }}>ᚾ</div>
 
         <div style={{
           fontFamily: '"Cinzel", serif',
