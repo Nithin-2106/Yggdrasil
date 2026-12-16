@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback } from 'react'
+import { useState, useEffect, useCallback, useId } from 'react'
 import axios from 'axios'
 import { useNavigate } from 'react-router-dom'
 import { useAuth } from '../../context/AuthContext'
@@ -13,45 +13,28 @@ import {
   formatStatus,
   formatSource,
 } from '../../utils/anilistAnimeSearch'
+import { C, FONT, FORMAT_COLOR, STATUS_COLOR } from './theme'
+import { Filigree, RuneStone, ElvenStar, KnotRule } from './ornaments'
+import { clickable } from './a11y'
 
 const API = '/api/media/anime'
 
-const C = {
-  bg:           '#050C10',
-  surface:      '#0A1A20',
-  surfaceHover: '#0E2228',
-  input:        '#071318',
-  primary:      '#5EEAD4',
-  primarySoft:  'rgba(94,234,212,0.12)',
-  aurora:       '#C084FC',
-  auroraSoft:   'rgba(192,132,252,0.15)',
-  green:        '#34D399',
-  greenSoft:    'rgba(52,211,153,0.12)',
-  gold:         '#A3E635',
-  red:          '#F87171',
-  redSoft:      'rgba(248,113,113,0.12)',
-  silver:       '#94A3B8',
-  text:         '#E0F7F4',
-  textMuted:    '#7ABFB8',
-  textDim:      '#2E5A56',
-  borderPrimary:'rgba(94,234,212,0.2)',
-}
-
-const FORMAT_COLOR = { Movie: '#A3E635', OVA: '#C084FC', Special: '#34D399', Series: '#5EEAD4' }
+// Runes per status. On Hold uses Isa (ice: frozen in place).
 const STATUS_CONFIG = {
-  'Watching':      { color: '#5EEAD4', icon: '▶', rune: 'ᚹ' },
-  'Completed':     { color: '#34D399', icon: '✓', rune: 'ᚲ' },
-  'Dropped':       { color: '#F87171', icon: '✕', rune: 'ᛞ' },
-  'Plan to Watch': { color: '#C084FC', icon: '◷', rune: 'ᛈ' },
-  'On Hold':       { color: '#A3E635', icon: '⏸', rune: 'ᛟ' },
+  'Watching':      { color: STATUS_COLOR.Watching,        rune: 'ᚹ' },
+  'Completed':     { color: STATUS_COLOR.Completed,       rune: 'ᚲ' },
+  'Dropped':       { color: STATUS_COLOR.Dropped,         rune: 'ᛞ' },
+  'Plan to Watch': { color: STATUS_COLOR['Plan to Watch'], rune: 'ᛈ' },
+  'On Hold':       { color: STATUS_COLOR['On Hold'],      rune: 'ᛁ' },
 }
+const STATUSES = Object.keys(STATUS_CONFIG)
 
 function formatColor(format) { return FORMAT_COLOR[format] || C.primary }
 
 function myRatingColor(r) {
   if (!r) return C.textDim
-  if (r >= 8) return C.green
-  if (r >= 6) return C.gold
+  if (r >= 8) return C.gold
+  if (r >= 6) return C.primary
   if (r >= 4) return C.aurora
   return C.red
 }
@@ -75,79 +58,88 @@ function formatRuntime(duration, format) {
   return format === 'Movie' ? `${duration}m` : `${duration}m/ep`
 }
 
-// ── Shared UI ─────────────────────────────────────────────────────────────────
-
-function Corners({ color = C.primary, size = 12, opacity = 0.5 }) {
-  const b = `1px solid ${color}`
-  const s = { position: 'absolute', width: size, height: size, opacity, pointerEvents: 'none' }
-  return (
-    <>
-      <div style={{ ...s, top: 8,    left: 8,    borderTop: b, borderLeft: b }} />
-      <div style={{ ...s, top: 8,    right: 8,   borderTop: b, borderRight: b }} />
-      <div style={{ ...s, bottom: 8, left: 8,    borderBottom: b, borderLeft: b }} />
-      <div style={{ ...s, bottom: 8, right: 8,   borderBottom: b, borderRight: b }} />
-    </>
-  )
+// AniList descriptions are HTML: keep line breaks, drop tags, decode entities
+function cleanDescription(html) {
+  if (!html) return ''
+  const withBreaks = html.replace(/<br\s*\/?>/gi, '\n')
+  const doc = new DOMParser().parseFromString(withBreaks, 'text/html')
+  return (doc.body.textContent || '').replace(/\n{3,}/g, '\n\n').trim()
 }
+
+// ── Shared UI ─────────────────────────────────────────────────────────────────
 
 function SectionDivider({ title, rune, right }) {
   return (
-    <div style={{ display: 'flex', alignItems: 'center', gap: '16px', marginBottom: '28px' }}>
-      {rune && <span style={{ fontFamily: '"Cinzel", serif', fontSize: '18px', color: C.gold }}>{rune}</span>}
-      <h3 style={{ fontFamily: '"Cinzel", serif', fontSize: '13px', fontWeight: 700, letterSpacing: '0.35em', color: C.gold, margin: 0, textTransform: 'uppercase' }}>
-        {title}
-      </h3>
-      <div style={{ flex: 1, height: '1px', background: 'linear-gradient(to right, rgba(163,230,53,0.4), transparent)' }} />
-      {right && <span style={{ fontSize: '11px', color: C.textDim, fontFamily: '"Cinzel", serif', letterSpacing: '0.1em' }}>{right}</span>}
+    <div style={{ marginBottom: 24 }}>
+      <div style={{ display: 'flex', alignItems: 'center', gap: 14 }}>
+        {rune && <RuneStone rune={rune} color={C.gold} size={30} />}
+        <h3 style={{ fontFamily: FONT.display, fontSize: 14, fontWeight: 700, letterSpacing: '0.3em', color: C.text, margin: 0, textTransform: 'uppercase' }}>
+          {title}
+        </h3>
+        <div style={{ flex: 1 }} />
+        {right && <span style={{ fontSize: 11, color: C.textMuted, fontFamily: FONT.display, letterSpacing: '0.12em' }}>{right}</span>}
+      </div>
+      <KnotRule color={C.gold} style={{ marginTop: 12 }} />
     </div>
   )
 }
 
-function SkeletonBlock({ w = '100%', h = '16px', style = {} }) {
+function Panel({ children, style, accent = C.gold }) {
   return (
     <div style={{
-      width: w, height: h,
-      background: `linear-gradient(110deg, ${C.surface} 30%, ${C.surfaceHover} 50%, ${C.surface} 70%)`,
-      backgroundSize: '200% 100%',
-      animation: 'shimmer 1.4s infinite',
-      borderRadius: '2px',
+      position: 'relative', borderRadius: 16,
+      background: 'linear-gradient(180deg, rgba(21,32,57,0.72), rgba(14,21,38,0.6))',
+      border: '1px solid rgba(255,255,255,0.07)',
+      boxShadow: 'inset 0 1px 0 rgba(255,255,255,0.05)',
       ...style,
-    }} />
+    }}>
+      <Filigree color={accent} size={12} opacity={0.45} />
+      {children}
+    </div>
   )
+}
+
+const tinyLabel = { fontSize: 9.5, letterSpacing: '0.28em', color: C.textMuted, fontFamily: FONT.display, fontWeight: 600, textTransform: 'uppercase', marginBottom: 6 }
+
+const placeholder = (size = 30) => (
+  <div style={{ width: '100%', height: '100%', display: 'grid', placeItems: 'center', background: `radial-gradient(circle at 50% 40%, ${C.surfaceHover}, ${C.bg})` }}>
+    <ElvenStar size={size} color={C.textDim} strokeWidth={1.2} />
+  </div>
+)
+
+const shimmerBg = {
+  background: `linear-gradient(110deg, ${C.surface} 30%, ${C.surfaceHover} 50%, ${C.surface} 70%)`,
+  backgroundSize: '200% 100%', animation: 'shimmer 1.6s infinite',
+}
+
+function SkeletonBlock({ w = '100%', h = '16px', style = {} }) {
+  return <div style={{ width: w, height: h, borderRadius: 8, ...shimmerBg, ...style }} />
 }
 
 function Spinner({ isCompact }) {
   return (
     <div style={{ padding: '0 0 60px' }}>
-      <SkeletonBlock w="120px" h="14px" style={{ marginBottom: '36px' }} />
-      <div style={{ display: 'flex', gap: isCompact ? '24px' : '52px', flexWrap: 'wrap', marginBottom: '60px' }}>
-        <SkeletonBlock w={isCompact ? '190px' : '230px'} h={isCompact ? '276px' : '335px'} style={{ flexShrink: 0, marginLeft: isCompact ? 0 : '4%' }} />
-        <div style={{ flex: 1, minWidth: '280px', display: 'flex', flexDirection: 'column', gap: '18px' }}>
-          <div style={{ display: 'flex', gap: '8px' }}>
+      <SkeletonBlock w="120px" h="14px" style={{ marginBottom: 36 }} />
+      <div style={{ display: 'flex', gap: isCompact ? 24 : 52, flexWrap: 'wrap', marginBottom: 60, justifyContent: isCompact ? 'center' : 'flex-start' }}>
+        <SkeletonBlock w={isCompact ? '200px' : '250px'} h={isCompact ? '290px' : '360px'} style={{ flexShrink: 0, borderRadius: 16 }} />
+        <div style={{ flex: 1, minWidth: 280, display: 'flex', flexDirection: 'column', gap: 18 }}>
+          <div style={{ display: 'flex', gap: 8 }}>
             <SkeletonBlock w="80px" h="26px" />
             <SkeletonBlock w="80px" h="26px" />
           </div>
           <SkeletonBlock w="70%" h="44px" />
           <SkeletonBlock w="40%" h="20px" />
-          <div style={{ display: 'flex', gap: '36px' }}>
+          <div style={{ display: 'flex', gap: 36 }}>
             <SkeletonBlock w="80px" h="60px" />
             <SkeletonBlock w="80px" h="60px" />
           </div>
-          <div style={{ display: 'flex', gap: '7px', flexWrap: 'wrap' }}>
+          <div style={{ display: 'flex', gap: 7, flexWrap: 'wrap' }}>
             {[90, 70, 110, 80].map((w, i) => <SkeletonBlock key={i} w={`${w}px`} h="26px" />)}
           </div>
         </div>
       </div>
-      <SkeletonBlock w="160px" h="14px" style={{ marginBottom: '16px' }} />
-      <SkeletonBlock w="100%" h="90px" style={{ marginBottom: '56px' }} />
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(100px, 1fr))', gap: '16px 12px' }}>
-        {Array(12).fill(0).map((_, i) => (
-          <div key={i} style={{ display: 'flex', flexDirection: 'column', gap: '7px' }}>
-            <SkeletonBlock w="100px" h="134px" />
-            <SkeletonBlock w="80%" h="12px" />
-          </div>
-        ))}
-      </div>
+      <SkeletonBlock w="160px" h="14px" style={{ marginBottom: 16 }} />
+      <SkeletonBlock w="100%" h="90px" />
     </div>
   )
 }
@@ -161,37 +153,43 @@ function RatingSlider({ value, onChange, isCompact }) {
 
   return (
     <div>
-      <div style={{ display: 'flex', alignItems: 'baseline', gap: '6px', marginBottom: '14px' }}>
-        <span style={{ fontFamily: '"Cinzel", serif', fontSize: '42px', fontWeight: 700, color: myRatingColor(display), lineHeight: 1, transition: 'all 0.15s' }}>
+      <div style={{ display: 'flex', alignItems: 'baseline', gap: 6, marginBottom: 14 }}>
+        <span style={{ fontFamily: FONT.display, fontSize: 44, fontWeight: 700, color: myRatingColor(display), lineHeight: 1, transition: 'color .15s', textShadow: display ? `0 0 24px ${myRatingColor(display)}55` : 'none' }}>
           {display || '—'}
         </span>
-        <span style={{ fontSize: '13px', color: C.textDim, fontFamily: '"Cinzel", serif' }}>/10</span>
+        <span style={{ fontSize: 13, color: C.textDim, fontFamily: FONT.display }}>/10</span>
       </div>
-      <div style={{ display: 'flex', gap: isCompact ? '2px' : '3px', width: '100%' }}>
-        {steps.map((step) => {
+      <div role="group" aria-label="My rating" style={{ display: 'flex', gap: isCompact ? 2 : 3, width: '100%' }}>
+        {steps.map((step, i) => {
           const isActive = value && step <= value
           const isHov    = hovered !== null && step <= hovered
           const col      = myRatingColor(step)
           const isWhole  = step % 1 === 0
+          const lit      = isHov || isActive
           return (
             <button
               key={step}
+              type="button"
               onClick={() => onChange(value === step ? null : step)}
               onMouseEnter={() => setHovered(step)}
               onMouseLeave={() => setHovered(null)}
+              aria-label={`Rate ${step}`}
+              aria-pressed={value === step}
               title={step.toString()}
               style={{
                 flex: isWhole ? '2 1 0' : '1 1 0',
                 minWidth: 0,
-                height: isCompact ? '28px' : '30px',
-                background: (isHov || isActive) ? col : C.surface,
-                border: `1px solid ${(isHov || isActive) ? col : C.borderPrimary}`,
-                cursor: 'pointer', transition: 'all 0.1s', position: 'relative',
+                height: isCompact ? 32 : 32,
+                background: lit ? col : 'rgba(255,255,255,0.04)',
+                border: `1px solid ${lit ? col : 'rgba(255,255,255,0.08)'}`,
+                borderRadius: i === 0 ? '8px 2px 2px 8px' : i === steps.length - 1 ? '2px 8px 8px 2px' : 2,
+                boxShadow: lit ? `0 0 10px ${col}55` : 'none',
+                cursor: 'pointer', transition: 'all .1s', position: 'relative',
                 padding: 0,
               }}
             >
               {isWhole && (
-                <span style={{ position: 'absolute', inset: 0, display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: isCompact ? '8px' : '10px', fontFamily: '"Cinzel", serif', color: (isHov || isActive) ? C.bg : C.textDim, fontWeight: 700 }}>
+                <span style={{ position: 'absolute', inset: 0, display: 'grid', placeItems: 'center', fontSize: isCompact ? 8 : 10, fontFamily: FONT.display, color: lit ? C.bg : C.textDim, fontWeight: 700 }}>
                   {step}
                 </span>
               )}
@@ -201,10 +199,11 @@ function RatingSlider({ value, onChange, isCompact }) {
       </div>
       {value && (
         <button
+          type="button"
           onClick={() => onChange(null)}
-          style={{ marginTop: '8px', fontSize: '10px', letterSpacing: '0.15em', color: C.textDim, background: 'transparent', border: 'none', cursor: 'pointer', fontFamily: '"Cinzel", serif', padding: 0 }}
+          style={{ marginTop: 10, fontSize: 10, letterSpacing: '0.15em', color: C.textMuted, background: 'transparent', border: 'none', cursor: 'pointer', fontFamily: FONT.display, padding: '4px 0' }}
           onMouseEnter={(e) => { e.currentTarget.style.color = C.red }}
-          onMouseLeave={(e) => { e.currentTarget.style.color = C.textDim }}
+          onMouseLeave={(e) => { e.currentTarget.style.color = C.textMuted }}
         >× Clear rating</button>
       )}
     </div>
@@ -212,35 +211,23 @@ function RatingSlider({ value, onChange, isCompact }) {
 }
 
 // ── Rewatch stepper ────────────────────────────────────────────────────────────
-function Stepper({ value, onChange, isCompact, min = 0 }) {
+function Stepper({ value, onChange, min = 0, labelId }) {
   const btnStyle = {
-    width: isCompact ? '38px' : '34px',
-    height: isCompact ? '38px' : '34px',
-    flexShrink: 0,
-    display: 'flex', alignItems: 'center', justifyContent: 'center',
+    width: 40, height: 40, borderRadius: '50%', flexShrink: 0,
+    display: 'grid', placeItems: 'center',
     background: C.input, border: `1px solid ${C.borderPrimary}`,
-    color: C.primary, fontSize: '17px', fontFamily: '"Cinzel", serif',
-    cursor: 'pointer', userSelect: 'none', transition: 'border-color 0.15s, background 0.15s',
+    color: C.primary, fontSize: 18, fontFamily: FONT.display,
+    cursor: 'pointer', userSelect: 'none', transition: 'border-color .15s, background .15s',
   }
+  const on  = (e) => { e.currentTarget.style.borderColor = C.primary; e.currentTarget.style.background = C.primarySoft }
+  const off = (e) => { e.currentTarget.style.borderColor = C.borderPrimary; e.currentTarget.style.background = C.input }
   return (
-    <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-      <button
-        type="button"
-        onClick={() => onChange(Math.max(min, (value || 0) - 1))}
-        style={btnStyle}
-        onMouseEnter={(e) => { e.currentTarget.style.borderColor = C.primary; e.currentTarget.style.background = C.primarySoft }}
-        onMouseLeave={(e) => { e.currentTarget.style.borderColor = C.borderPrimary; e.currentTarget.style.background = C.input }}
-      >−</button>
-      <span style={{ minWidth: '30px', textAlign: 'center', fontFamily: '"Cinzel", serif', fontSize: '18px', fontWeight: 700, color: C.text }}>
+    <div role="group" aria-labelledby={labelId} style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
+      <button type="button" aria-label="One fewer" onClick={() => onChange(Math.max(min, (value || 0) - 1))} style={btnStyle} onMouseEnter={on} onMouseLeave={off}>−</button>
+      <span aria-live="polite" style={{ minWidth: 30, textAlign: 'center', fontFamily: FONT.display, fontSize: 20, fontWeight: 700, color: C.text }}>
         {value || 0}
       </span>
-      <button
-        type="button"
-        onClick={() => onChange((value || 0) + 1)}
-        style={btnStyle}
-        onMouseEnter={(e) => { e.currentTarget.style.borderColor = C.primary; e.currentTarget.style.background = C.primarySoft }}
-        onMouseLeave={(e) => { e.currentTarget.style.borderColor = C.borderPrimary; e.currentTarget.style.background = C.input }}
-      >+</button>
+      <button type="button" aria-label="One more" onClick={() => onChange((value || 0) + 1)} style={btnStyle} onMouseEnter={on} onMouseLeave={off}>+</button>
     </div>
   )
 }
@@ -251,6 +238,8 @@ function AddToListModal({ animeData, existingEntry, onClose, onSaved, onDeleted,
   const year   = getYear(animeData)
   const cover  = getCover(animeData)
   const title  = getTitle(animeData)
+  const uid    = useId()
+  const fid    = name => `${uid}-${name}`
 
   const buildDefault = () => ({
     anilistId:    animeData.id,
@@ -276,12 +265,22 @@ function AddToListModal({ animeData, existingEntry, onClose, onSaved, onDeleted,
   const [platUrl, setPlatUrl]       = useState('')
   const [saving, setSaving]         = useState(false)
   const [deleting, setDeleting]     = useState(false)
+  const [confirmDelete, setConfirm] = useState(false)
   const [error, setError]           = useState('')
   const [focusedField, setFocused]  = useState('')
 
   const set   = (k, v) => setForm((f) => ({ ...f, [k]: v }))
   const setEp = (k, v) => setForm((f) => ({ ...f, episodes: { ...f.episodes, [k]: v === '' ? null : Number(v) } }))
   const coverSrc = coverOverride || form.coverImage
+
+  // Escape closes; the page behind doesn't scroll while the form is open
+  useEffect(() => {
+    const onKey = e => { if (e.key === 'Escape') onClose() }
+    window.addEventListener('keydown', onKey)
+    const prev = document.body.style.overflow
+    document.body.style.overflow = 'hidden'
+    return () => { window.removeEventListener('keydown', onKey); document.body.style.overflow = prev }
+  }, [onClose])
 
   // Setting status to Completed maxes out the episode count and defaults
   // the rewatch count to at least 1 — never downgrades an existing higher count.
@@ -305,6 +304,11 @@ function AddToListModal({ animeData, existingEntry, onClose, onSaved, onDeleted,
 
   const handleSave = async () => {
     if (!form.title.trim()) { setError('Title is required'); return }
+    const cur = form.episodes?.current, tot = form.episodes?.total
+    if (cur != null && tot != null && cur > tot) { setError('Episodes watched can’t be more than the total'); return }
+    if (form.dateStarted && form.dateCompleted && form.dateCompleted.slice(0, 10) < form.dateStarted.slice(0, 10)) {
+      setError('Completion date is before the start date'); return
+    }
     setError(''); setSaving(true)
     try {
       const payload = { ...form, coverImage: coverSrc, rating: form.rating ? Number(form.rating) : null }
@@ -322,6 +326,7 @@ function AddToListModal({ animeData, existingEntry, onClose, onSaved, onDeleted,
 
   const handleDelete = async () => {
     if (!existingEntry?._id) return
+    if (!confirmDelete) { setConfirm(true); return }
     setDeleting(true)
     try {
       await axios.delete(`${API}/${existingEntry._id}`)
@@ -329,176 +334,211 @@ function AddToListModal({ animeData, existingEntry, onClose, onSaved, onDeleted,
     } catch {
       setError('Delete failed')
       setDeleting(false)
+      setConfirm(false)
     }
   }
 
   const inputStyle = (field) => ({
-    width: '100%', padding: '9px 12px', background: C.input,
+    width: '100%', minHeight: 42, padding: '9px 14px', background: C.input, borderRadius: 10,
     border: `1px solid ${focusedField === field ? C.primary + '99' : C.borderPrimary}`,
-    color: C.text, fontSize: '13px', fontFamily: 'inherit', outline: 'none',
-    boxSizing: 'border-box', transition: 'border-color 0.2s, box-shadow 0.2s',
-    boxShadow: focusedField === field ? '0 0 12px rgba(94,234,212,0.1)' : 'none',
+    color: C.text, fontSize: 14, fontFamily: 'inherit', outline: 'none', colorScheme: 'dark',
+    boxSizing: 'border-box', transition: 'border-color .2s, box-shadow .2s',
+    boxShadow: focusedField === field ? `0 0 0 3px ${C.primary}1a` : 'none',
     MozAppearance: 'textfield',
   })
+  const focusProps = field => ({ onFocus: () => setFocused(field), onBlur: () => setFocused('') })
 
-  const lbl = { fontSize: '10px', letterSpacing: '0.25em', color: C.textMuted, textTransform: 'uppercase', fontFamily: '"Cinzel", serif', marginBottom: '6px', display: 'block' }
+  const lbl = { fontSize: 10, letterSpacing: '0.24em', color: C.textMuted, textTransform: 'uppercase', fontFamily: FONT.display, fontWeight: 600, marginBottom: 8, display: 'flex', alignItems: 'center', gap: 8 }
+  const runeMark = r => <span aria-hidden="true" style={{ color: C.gold, fontSize: 12 }}>{r}</span>
+
+  const pill = (color, solid) => ({
+    fontFamily: FONT.display, fontSize: 11, fontWeight: 600, letterSpacing: '0.18em',
+    color: solid ? C.bg : color,
+    background: solid ? `linear-gradient(135deg, ${color}, ${color}cc)` : `${color}14`,
+    border: `1px solid ${solid ? color : color + '55'}`, borderRadius: 999,
+    padding: '0 24px', minHeight: 44, width: isCompact ? '100%' : 'auto',
+    cursor: 'pointer', transition: 'all .2s',
+  })
 
   return (
     <>
       <style>{`
-        input[type=number]::-webkit-inner-spin-button,
-        input[type=number]::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
-        .modal-scroll::-webkit-scrollbar { display: none; }
-        .modal-scroll { -ms-overflow-style: none; scrollbar-width: none; }
+        .alf-modal input[type=number]::-webkit-inner-spin-button,
+        .alf-modal input[type=number]::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
+        .alf-modal::-webkit-scrollbar { width: 6px; }
+        .alf-modal::-webkit-scrollbar-thumb { background: rgba(242,207,126,.25); border-radius: 6px; }
       `}</style>
       <div
         onClick={(e) => { if (e.target === e.currentTarget) onClose() }}
         style={{
           position: 'fixed', inset: 0, zIndex: 500,
-          background: 'rgba(4,8,16,0.88)', backdropFilter: 'blur(8px)',
-          display: 'flex', alignItems: 'center', justifyContent: 'center',
-          padding: isCompact ? '12px' : '24px',
-          paddingTop: isCompact ? '56px' : '80px',
+          background: 'rgba(4,6,14,0.86)',
+          display: 'flex', alignItems: isCompact ? 'flex-end' : 'center', justifyContent: 'center',
+          padding: isCompact ? '64px 0 0' : '88px 24px 24px',
         }}
       >
         <div
-          className="modal-scroll"
+          role="dialog" aria-modal="true" aria-labelledby={fid('heading')}
+          className="alf-modal"
           style={{
-            background: C.surface, border: `1px solid ${C.borderPrimary}`,
-            width: '100%', maxWidth: '720px', maxHeight: 'calc(100vh - 100px)',
-            overflowY: 'auto', position: 'relative', boxShadow: '0 0 80px rgba(0,0,0,0.8)',
+            background: `linear-gradient(180deg, ${C.surfaceHover}, ${C.surface} 30%)`,
+            border: `1px solid ${C.borderGold}`,
+            borderRadius: isCompact ? '20px 20px 0 0' : 20,
+            width: '100%', maxWidth: 760, maxHeight: isCompact ? 'calc(100dvh - 64px)' : 'calc(100vh - 112px)',
+            overflowY: 'auto', position: 'relative',
+            boxShadow: `0 30px 90px rgba(0,0,0,0.8), 0 0 70px ${C.gold}12`,
+            animation: 'alf-rise .4s cubic-bezier(.16,1,.3,1)',
           }}
         >
-          <Corners color={C.primary} size={12} opacity={0.4} />
-
           {/* Header */}
-          <div style={{ padding: isCompact ? '16px 18px 12px' : '20px 28px 16px', borderBottom: `1px solid ${C.borderPrimary}`, display: 'flex', alignItems: 'center', justifyContent: 'space-between', position: 'sticky', top: 0, background: C.surface, zIndex: 10 }}>
-            <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
-              <span style={{ fontFamily: '"Cinzel", serif', fontSize: '14px', color: C.primary }}>ᚨ</span>
-              <span style={{ fontFamily: '"Cinzel", serif', fontSize: '13px', letterSpacing: '0.3em', color: C.primary, textTransform: 'uppercase', fontWeight: 700 }}>
+          <div style={{ padding: isCompact ? '16px 18px 14px' : '20px 28px 16px', borderBottom: `1px solid ${C.borderGold}`, display: 'flex', alignItems: 'center', justifyContent: 'space-between', position: 'sticky', top: 0, background: C.surfaceHover, zIndex: 10, borderRadius: isCompact ? '20px 20px 0 0' : '20px 20px 0 0' }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
+              <RuneStone rune="ᚨ" color={C.gold} size={28} />
+              <span id={fid('heading')} style={{ fontFamily: FONT.display, fontSize: 13, letterSpacing: '0.28em', color: C.gold, textTransform: 'uppercase', fontWeight: 700 }}>
                 {existingEntry ? 'Edit Entry' : 'Add to My List'}
               </span>
             </div>
             <button
-              onClick={onClose}
-              style={{ background: 'none', border: 'none', color: C.textDim, fontSize: '20px', cursor: 'pointer', lineHeight: 1, padding: '0 4px' }}
-              onMouseEnter={(e) => { e.currentTarget.style.color = C.text }}
-              onMouseLeave={(e) => { e.currentTarget.style.color = C.textDim }}
+              type="button" onClick={onClose} aria-label="Close"
+              style={{ width: 38, height: 38, borderRadius: '50%', background: 'rgba(255,255,255,0.04)', border: '1px solid rgba(255,255,255,0.08)', color: C.textMuted, fontSize: 20, cursor: 'pointer', lineHeight: 1 }}
             >×</button>
           </div>
 
           {/* Body */}
-          <div style={{ padding: isCompact ? '18px' : '28px', display: 'flex', gap: isCompact ? '18px' : '28px', flexWrap: 'wrap' }}>
+          <div style={{ padding: isCompact ? 18 : 28, display: 'flex', gap: isCompact ? 18 : 30, flexWrap: 'wrap' }}>
 
             {/* Left — poster */}
-            <div style={{ flexShrink: 0, display: 'flex', flexDirection: 'column', gap: '12px', width: isCompact ? '100%' : 'auto', alignItems: isCompact ? 'center' : 'flex-start' }}>
-              <div style={{ maxWidth: '160px', textAlign: isCompact ? 'center' : 'left' }}>
-                <div style={{ fontFamily: '"Cinzel", serif', fontSize: '13px', fontWeight: 700, color: C.text, letterSpacing: '0.05em', lineHeight: 1.4 }}>
+            <div style={{ flexShrink: 0, display: 'flex', flexDirection: 'column', gap: 12, width: isCompact ? '100%' : 'auto', alignItems: isCompact ? 'center' : 'flex-start' }}>
+              <div style={{ maxWidth: 170, textAlign: isCompact ? 'center' : 'left' }}>
+                <div style={{ fontFamily: FONT.display, fontSize: 14, fontWeight: 700, color: C.text, letterSpacing: '0.04em', lineHeight: 1.4 }}>
                   {title}
                 </div>
-                {year && <div style={{ fontSize: '11px', color: C.primary, fontFamily: '"Cinzel", serif', marginTop: '4px', letterSpacing: '0.1em' }}>{year}</div>}
+                {year && <div style={{ fontSize: 11, color: C.gold, fontFamily: FONT.display, marginTop: 4, letterSpacing: '0.12em' }}>{year}</div>}
               </div>
-              <div style={{ width: '160px', height: '230px', background: C.bg, border: `1px solid ${C.borderPrimary}`, overflow: 'hidden', position: 'relative', flexShrink: 0 }}>
-                <Corners color={C.primary} size={10} opacity={0.35} />
+              <div style={{ width: 170, height: 244, background: C.bg, borderRadius: 12, border: `1px solid ${C.borderGold}`, overflow: 'hidden', position: 'relative', flexShrink: 0, boxShadow: '0 14px 40px rgba(0,0,0,0.6)' }}>
+                <Filigree color={C.gold} size={11} opacity={0.6} />
                 {coverSrc
-                  ? <img src={coverSrc} alt="cover" style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
-                  : <div style={{ width: '100%', height: '100%', display: 'flex', alignItems: 'center', justifyContent: 'center', color: C.textDim, fontSize: '28px' }}>✦</div>
+                  ? <img src={coverSrc} alt="" style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
+                  : placeholder(32)
                 }
               </div>
-              <div style={{ width: '160px' }}>
-                <label style={lbl}>ᛈ Cover URL</label>
+              <div style={{ width: 170 }}>
+                <label htmlFor={fid('cover')} style={lbl}>{runeMark('ᛈ')} Cover URL</label>
                 <input
-                  placeholder="Paste image URL..."
+                  id={fid('cover')}
+                  placeholder="Paste image URL…"
                   value={coverOverride}
                   onChange={(e) => setCover(e.target.value)}
-                  onFocus={() => setFocused('cover')}
-                  onBlur={() => setFocused('')}
-                  style={{ ...inputStyle('cover'), width: '160px', fontSize: '11px', boxSizing: 'border-box' }}
+                  {...focusProps('cover')}
+                  style={{ ...inputStyle('cover'), fontSize: 12 }}
                 />
               </div>
             </div>
 
             {/* Right — fields */}
-            <div style={{ flex: 1, minWidth: isCompact ? '0' : '260px', display: 'flex', flexDirection: 'column', gap: '18px' }}>
+            <div style={{ flex: 1, minWidth: isCompact ? 0 : 280, display: 'flex', flexDirection: 'column', gap: 20 }}>
 
+              {/* Status as rune chips (same five options as before) */}
               <div>
-                <label style={lbl}>ᛊ Status</label>
-                <select value={form.status} onChange={(e) => setStatus(e.target.value)} onFocus={() => setFocused('status')} onBlur={() => setFocused('')} style={{ ...inputStyle('status'), cursor: 'pointer' }}>
-                  <option>Watching</option>
-                  <option>Completed</option>
-                  <option>Dropped</option>
-                  <option>Plan to Watch</option>
-                  <option>On Hold</option>
-                </select>
-              </div>
-
-              <div>
-                <label style={lbl}>ᚹ Episodes</label>
-                <div style={{ display: 'flex', gap: '8px', alignItems: 'center', flexWrap: isCompact ? 'wrap' : 'nowrap' }}>
-                  <input type="number" min="0" placeholder="Current" value={form.episodes?.current ?? ''} onChange={(e) => setEp('current', e.target.value)} onFocus={() => setFocused('epCurrent')} onBlur={() => setFocused('')} style={{ ...inputStyle('epCurrent'), width: '72px', flexShrink: 0 }} />
-                  <span style={{ color: C.textDim, fontSize: '14px', flexShrink: 0 }}>/</span>
-                  <input type="number" min="0" placeholder="Total" value={form.episodes?.total ?? ''} onChange={(e) => setEp('total', e.target.value)} onFocus={() => setFocused('epTotal')} onBlur={() => setFocused('')} style={{ ...inputStyle('epTotal'), width: '72px', flexShrink: 0 }} />
+                <div id={fid('status')} style={lbl}>{runeMark('ᛊ')} Status</div>
+                <div role="radiogroup" aria-labelledby={fid('status')} style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
+                  {STATUSES.map(s => {
+                    const cfg = STATUS_CONFIG[s], on = form.status === s
+                    return (
+                      <button
+                        key={s} type="button" role="radio" aria-checked={on}
+                        onClick={() => setStatus(s)}
+                        style={{
+                          display: 'inline-flex', alignItems: 'center', gap: 7,
+                          minHeight: 38, padding: '0 14px', borderRadius: 999, cursor: 'pointer',
+                          fontFamily: FONT.display, fontSize: 11, fontWeight: 600, letterSpacing: '0.08em',
+                          color: on ? C.bg : cfg.color,
+                          background: on ? cfg.color : `${cfg.color}10`,
+                          border: `1px solid ${on ? cfg.color : cfg.color + '44'}`,
+                          boxShadow: on ? `0 0 16px ${cfg.color}55` : 'none',
+                          transition: 'all .2s',
+                        }}
+                      >
+                        <span aria-hidden="true" style={{ fontSize: 13 }}>{cfg.rune}</span>{s}
+                      </button>
+                    )
+                  })}
                 </div>
               </div>
 
               <div>
-                <label style={lbl}>ᚲ No. of Times Rewatched</label>
-                <Stepper value={form.rewatchCount} onChange={(v) => set('rewatchCount', v)} isCompact={isCompact} />
+                <div id={fid('eps')} style={lbl}>{runeMark('ᚹ')} Episodes</div>
+                <div role="group" aria-labelledby={fid('eps')} style={{ display: 'flex', gap: 10, alignItems: 'center' }}>
+                  <input type="number" min="0" aria-label="Episodes watched" placeholder="Watched" value={form.episodes?.current ?? ''} onChange={(e) => setEp('current', e.target.value)} {...focusProps('epCurrent')} style={{ ...inputStyle('epCurrent'), width: 96, textAlign: 'center' }} />
+                  <span style={{ color: C.textDim, fontSize: 16 }}>/</span>
+                  <input type="number" min="0" aria-label="Total episodes" placeholder="Total" value={form.episodes?.total ?? ''} onChange={(e) => setEp('total', e.target.value)} {...focusProps('epTotal')} style={{ ...inputStyle('epTotal'), width: 96, textAlign: 'center' }} />
+                  {form.episodes?.total > 0 && (
+                    <button type="button" onClick={() => setEp('current', String(form.episodes.total))}
+                      style={{ fontFamily: FONT.display, fontSize: 10, letterSpacing: '0.14em', color: C.primary, background: 'none', border: 'none', cursor: 'pointer', padding: '8px 4px' }}>
+                      ALL
+                    </button>
+                  )}
+                </div>
               </div>
 
-              <div style={{ display: 'grid', gridTemplateColumns: isCompact ? '1fr' : '1fr 1fr', gap: '12px' }}>
+              <div>
+                <div id={fid('rewatch')} style={lbl}>{runeMark('ᚲ')} No. of Times Rewatched</div>
+                <Stepper labelId={fid('rewatch')} value={form.rewatchCount} onChange={(v) => set('rewatchCount', v)} />
+              </div>
+
+              <div style={{ display: 'grid', gridTemplateColumns: isCompact ? '1fr' : '1fr 1fr', gap: 12 }}>
                 <div>
-                  <label style={lbl}>ᛞ Date Started</label>
-                  <input type="date" value={form.dateStarted?.split('T')[0] ?? ''} onChange={(e) => set('dateStarted', e.target.value)} onFocus={() => setFocused('dateStart')} onBlur={() => setFocused('')} style={inputStyle('dateStart')} />
+                  <label htmlFor={fid('start')} style={lbl}>{runeMark('ᛞ')} Date Started</label>
+                  <input id={fid('start')} type="date" value={form.dateStarted?.split('T')[0] ?? ''} onChange={(e) => set('dateStarted', e.target.value || null)} {...focusProps('dateStart')} style={inputStyle('dateStart')} />
                 </div>
                 <div>
-                  <label style={lbl}>ᛞ Date Completed</label>
-                  <input type="date" value={form.dateCompleted?.split('T')[0] ?? ''} onChange={(e) => set('dateCompleted', e.target.value)} onFocus={() => setFocused('dateEnd')} onBlur={() => setFocused('')} style={inputStyle('dateEnd')} />
+                  <label htmlFor={fid('end')} style={lbl}>{runeMark('ᛞ')} Date Completed</label>
+                  <input id={fid('end')} type="date" value={form.dateCompleted?.split('T')[0] ?? ''} onChange={(e) => set('dateCompleted', e.target.value || null)} {...focusProps('dateEnd')} style={inputStyle('dateEnd')} />
                 </div>
               </div>
 
               <div>
-                <label style={lbl}>★ My Rating</label>
+                <div style={lbl}>{runeMark('★')} My Rating</div>
                 <RatingSlider value={form.rating} onChange={(v) => set('rating', v)} isCompact={isCompact} />
               </div>
 
               <div>
-                <label style={lbl}>ᛚ Where to Watch</label>
-                <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
+                <div style={lbl}>{runeMark('ᛚ')} Where to Watch</div>
+                <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
                   {(form.platforms || []).map((p, i) => (
-                    <div key={i} style={{ display: 'flex', alignItems: 'center', gap: '8px', padding: '7px 10px', background: C.input, border: `1px solid ${C.borderPrimary}` }}>
-                      <span style={{ flex: 1, fontSize: '12px', color: C.text }}>{p.name}</span>
-                      {p.url && <span style={{ fontSize: '10px', color: C.textDim, maxWidth: '120px', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{p.url}</span>}
-                      <button onClick={() => removePlat(i)} style={{ background: 'none', border: 'none', color: C.red, cursor: 'pointer', fontSize: '14px', padding: '0 2px' }}>×</button>
+                    <div key={i} style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '6px 8px 6px 14px', background: C.input, border: `1px solid ${C.borderPrimary}`, borderRadius: 10 }}>
+                      <span style={{ flex: 1, fontSize: 13, color: C.text }}>{p.name}</span>
+                      {p.url && <span style={{ fontSize: 11, color: C.textDim, maxWidth: 140, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{p.url}</span>}
+                      <button type="button" aria-label={`Remove ${p.name}`} onClick={() => removePlat(i)} style={{ width: 30, height: 30, background: 'none', border: 'none', color: C.red, cursor: 'pointer', fontSize: 16 }}>×</button>
                     </div>
                   ))}
-                  <div style={{ display: 'flex', gap: '6px', flexWrap: isCompact ? 'wrap' : 'nowrap' }}>
-                    <input placeholder="Platform" value={platName} onChange={(e) => setPlatName(e.target.value)} onFocus={() => setFocused('platName')} onBlur={() => setFocused('')} style={{ ...inputStyle('platName'), flex: 1 }} />
-                    <input placeholder="URL (optional)" value={platUrl} onChange={(e) => setPlatUrl(e.target.value)} onFocus={() => setFocused('platUrl')} onBlur={() => setFocused('')} style={{ ...inputStyle('platUrl'), flex: 2 }} />
-                    <button onClick={addPlat} style={{ fontFamily: '"Cinzel", serif', fontSize: '11px', color: C.primary, background: C.primarySoft, border: `1px solid ${C.primary}44`, padding: '0 12px', cursor: 'pointer', whiteSpace: 'nowrap', minHeight: isCompact ? '38px' : 'auto' }}>+ Add</button>
+                  <div style={{ display: 'flex', gap: 6, flexWrap: isCompact ? 'wrap' : 'nowrap' }}>
+                    <input aria-label="Platform name" placeholder="Platform" value={platName} onChange={(e) => setPlatName(e.target.value)} onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); addPlat() } }} {...focusProps('platName')} style={{ ...inputStyle('platName'), flex: 1, minWidth: 120 }} />
+                    <input aria-label="Platform URL" placeholder="URL (optional)" value={platUrl} onChange={(e) => setPlatUrl(e.target.value)} onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); addPlat() } }} {...focusProps('platUrl')} style={{ ...inputStyle('platUrl'), flex: 2, minWidth: 160 }} />
+                    <button type="button" onClick={addPlat} style={{ ...pill(C.primary, false), width: isCompact ? '100%' : 'auto', padding: '0 16px', minHeight: 42 }}>+ Add</button>
                   </div>
                 </div>
               </div>
 
               <div>
-                <label style={lbl}>ᚾ Review / Notes</label>
-                <textarea value={form.review} onChange={(e) => set('review', e.target.value)} onFocus={() => setFocused('review')} onBlur={() => setFocused('')} placeholder="Your thoughts on this anime..." style={{ ...inputStyle('review'), resize: 'vertical', minHeight: '80px' }} />
+                <label htmlFor={fid('review')} style={lbl}>{runeMark('ᚾ')} Review / Notes</label>
+                <textarea id={fid('review')} value={form.review} onChange={(e) => set('review', e.target.value)} {...focusProps('review')} placeholder="Your thoughts on this anime…" style={{ ...inputStyle('review'), resize: 'vertical', minHeight: 96, fontFamily: FONT.story, fontSize: 16, lineHeight: 1.55 }} />
               </div>
 
-              {error && <div style={{ fontSize: '12px', color: C.red, letterSpacing: '0.05em' }}>{error}</div>}
+              {error && <div role="alert" style={{ fontSize: 13, color: C.red }}>{error}</div>}
             </div>
           </div>
 
           {/* Footer */}
           <div
             style={{
-              padding: isCompact ? '14px 18px 18px' : '16px 28px 24px',
-              borderTop: `1px solid ${C.borderPrimary}`,
+              padding: isCompact ? '14px 18px calc(18px + env(safe-area-inset-bottom))' : '16px 28px 22px',
+              borderTop: `1px solid ${C.borderGold}`,
               display: 'flex',
               flexDirection: isCompact ? 'column-reverse' : 'row',
               justifyContent: 'space-between',
               alignItems: isCompact ? 'stretch' : 'center',
-              gap: isCompact ? '10px' : 0,
+              gap: 10,
               position: 'sticky',
               bottom: 0,
               background: C.surface,
@@ -507,26 +547,17 @@ function AddToListModal({ animeData, existingEntry, onClose, onSaved, onDeleted,
             <div>
               {existingEntry && (
                 <button
-                  onClick={handleDelete} disabled={deleting}
-                  style={{ fontFamily: '"Cinzel", serif', fontSize: '11px', letterSpacing: '0.2em', color: C.red, background: C.redSoft, border: `1px solid ${C.red}44`, padding: '10px 20px', minHeight: isCompact ? '44px' : 'auto', width: isCompact ? '100%' : 'auto', cursor: 'pointer', transition: 'all 0.2s' }}
-                  onMouseEnter={(e) => { e.currentTarget.style.background = 'rgba(248,113,113,0.2)' }}
-                  onMouseLeave={(e) => { e.currentTarget.style.background = C.redSoft }}
-                >{deleting ? 'Deleting...' : '✕ Delete'}</button>
+                  type="button" onClick={handleDelete} disabled={deleting}
+                  style={{ ...pill(C.red, confirmDelete), padding: '0 20px' }}
+                >{deleting ? 'Deleting…' : confirmDelete ? 'Tap again to delete' : '✕ Delete'}</button>
               )}
             </div>
-            <div style={{ display: 'flex', gap: '10px', flexDirection: isCompact ? 'column' : 'row', width: isCompact ? '100%' : 'auto' }}>
+            <div style={{ display: 'flex', gap: 10, flexDirection: isCompact ? 'column' : 'row', width: isCompact ? '100%' : 'auto' }}>
+              <button type="button" onClick={onClose} style={{ ...pill(C.textMuted, false), background: 'transparent', borderColor: 'rgba(255,255,255,0.12)' }}>Cancel</button>
               <button
-                onClick={onClose}
-                style={{ fontFamily: '"Cinzel", serif', fontSize: '11px', letterSpacing: '0.2em', color: C.textMuted, background: 'transparent', border: `1px solid ${C.borderPrimary}`, padding: '10px 20px', minHeight: isCompact ? '44px' : 'auto', width: isCompact ? '100%' : 'auto', cursor: 'pointer', transition: 'all 0.2s' }}
-                onMouseEnter={(e) => { e.currentTarget.style.color = C.text; e.currentTarget.style.borderColor = C.textMuted }}
-                onMouseLeave={(e) => { e.currentTarget.style.color = C.textMuted; e.currentTarget.style.borderColor = C.borderPrimary }}
-              >Cancel</button>
-              <button
-                onClick={handleSave} disabled={saving}
-                style={{ fontFamily: '"Cinzel", serif', fontSize: '11px', letterSpacing: '0.2em', color: C.primary, background: C.primarySoft, border: `1px solid ${C.primary}55`, padding: '10px 28px', minHeight: isCompact ? '44px' : 'auto', width: isCompact ? '100%' : 'auto', cursor: saving ? 'wait' : 'pointer', transition: 'all 0.2s', opacity: saving ? 0.7 : 1 }}
-                onMouseEnter={(e) => { if (!saving) e.currentTarget.style.background = 'rgba(94,234,212,0.2)' }}
-                onMouseLeave={(e) => { if (!saving) e.currentTarget.style.background = C.primarySoft }}
-              >{saving ? 'Saving...' : existingEntry ? '✓ Update' : '✓ Submit'}</button>
+                type="button" onClick={handleSave} disabled={saving}
+                style={{ ...pill(C.gold, true), padding: '0 30px', cursor: saving ? 'wait' : 'pointer', opacity: saving ? 0.7 : 1, boxShadow: `0 0 24px ${C.gold}33` }}
+              >{saving ? 'Saving…' : existingEntry ? '✓ Update' : '✓ Submit'}</button>
             </div>
           </div>
         </div>
@@ -535,61 +566,48 @@ function AddToListModal({ animeData, existingEntry, onClose, onSaved, onDeleted,
   )
 }
 
-// ── Character card (with JP voice actor from AniList) ─────────────────────────
-function CharacterCard({ edge }) {
+// ── Portrait card (characters and staff) ──────────────────────────────────────
+function PortraitCard({ image, name, sub, subColor, badge, accent = C.primary, italicSub }) {
   const [hov, setHov] = useState(false)
-  const char = edge.node
-  const va   = (edge.voiceActors || [])[0] || null
-
   return (
-    <div
-      onMouseEnter={() => setHov(true)}
-      onMouseLeave={() => setHov(false)}
-      style={{ width: '100px', flexShrink: 0, transform: hov ? 'translateY(-4px)' : 'none', transition: 'transform 0.2s' }}
+    <div onMouseEnter={() => setHov(true)} onMouseLeave={() => setHov(false)}
+      style={{ minWidth: 0, transform: hov ? 'translateY(-5px)' : 'none', transition: 'transform .4s cubic-bezier(.16,1,.3,1)' }}
     >
-      <div style={{ width: '100px', height: '134px', background: C.surface, border: `1px solid ${hov ? C.primary + '66' : C.borderPrimary}`, overflow: 'hidden', position: 'relative', transition: 'border-color 0.2s' }}>
-        {char?.image?.large
-          ? <img src={char.image.large} alt={char.name?.full} style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
-          : <div style={{ width: '100%', height: '100%', display: 'flex', alignItems: 'center', justifyContent: 'center', color: C.textDim, fontSize: '28px', background: `linear-gradient(135deg, ${C.surface}, ${C.bg})` }}>✦</div>
-        }
-        {edge.role === 'MAIN' && (
-          <div style={{ position: 'absolute', bottom: '6px', left: '6px', padding: '2px 6px', background: 'rgba(5,12,16,0.9)', border: `1px solid ${C.primary}66`, fontSize: '8px', color: C.primary, fontFamily: '"Cinzel", serif', letterSpacing: '0.1em' }}>MAIN</div>
+      <div style={{ aspectRatio: '3 / 4', background: C.surface, borderRadius: 12, border: `1px solid ${hov ? accent + '88' : 'rgba(255,255,255,0.06)'}`, overflow: 'hidden', position: 'relative', transition: 'border-color .25s, box-shadow .25s', boxShadow: hov ? `0 14px 34px rgba(0,0,0,0.6), 0 0 20px ${accent}22` : '0 6px 16px rgba(0,0,0,0.35)' }}>
+        {image ? <img src={image} alt="" loading="lazy" style={{ width: '100%', height: '100%', objectFit: 'cover' }} /> : placeholder(26)}
+        {badge && (
+          <div style={{ position: 'absolute', bottom: 7, left: 7, padding: '2px 8px', borderRadius: 999, background: C.veil, border: `1px solid ${accent}66`, fontSize: 8.5, color: accent, fontFamily: FONT.display, fontWeight: 600, letterSpacing: '0.12em' }}>{badge}</div>
         )}
-        {hov && <Corners color={C.primary} size={8} opacity={0.5} />}
+        <div style={{ opacity: hov ? 1 : 0, transition: 'opacity .25s' }}><Filigree color={accent} size={9} opacity={0.9} /></div>
       </div>
-      <div style={{ marginTop: '7px', fontSize: '11px', fontWeight: 600, color: hov ? C.text : C.textMuted, transition: 'color 0.2s', lineHeight: 1.3, overflow: 'hidden', display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical' }}>
-        {char?.name?.full}
+      <div style={{ marginTop: 8, fontSize: 12, fontWeight: 600, color: hov ? C.text : C.textMuted, transition: 'color .2s', lineHeight: 1.3, overflow: 'hidden', display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical' }}>
+        {name}
       </div>
-      {va && (
-        <div style={{ fontSize: '10px', color: C.textDim, marginTop: '3px', lineHeight: 1.3, overflow: 'hidden', display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', fontStyle: 'italic' }}>
-          {va.name?.full}
+      {sub && (
+        <div style={{ fontSize: italicSub ? 13 : 10, color: subColor || C.textDim, marginTop: 3, lineHeight: 1.3, overflow: 'hidden', display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', fontStyle: italicSub ? 'italic' : 'normal', fontFamily: italicSub ? FONT.story : FONT.display, letterSpacing: italicSub ? 0 : '0.05em' }}>
+          {sub}
         </div>
       )}
     </div>
   )
 }
 
-// ── Staff card ────────────────────────────────────────────────────────────────
-function StaffCard({ edge }) {
-  const [hov, setHov] = useState(false)
-  const person = edge.node
+function CharacterCard({ edge }) {
+  const char = edge.node
+  const va   = (edge.voiceActors || [])[0] || null
   return (
-    <div onMouseEnter={() => setHov(true)} onMouseLeave={() => setHov(false)}
-      style={{ width: '100px', flexShrink: 0, transform: hov ? 'translateY(-4px)' : 'none', transition: 'transform 0.2s' }}
-    >
-      <div style={{ width: '100px', height: '134px', background: C.surface, border: `1px solid ${hov ? C.gold + '66' : C.borderPrimary}`, overflow: 'hidden', position: 'relative', transition: 'border-color 0.2s' }}>
-        {person?.image?.large
-          ? <img src={person.image.large} alt={person.name?.full} style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
-          : <div style={{ width: '100%', height: '100%', display: 'flex', alignItems: 'center', justifyContent: 'center', color: C.textDim, fontSize: '28px', background: `linear-gradient(135deg, ${C.surface}, ${C.bg})` }}>✦</div>
-        }
-        {hov && <Corners color={C.gold} size={8} opacity={0.5} />}
-      </div>
-      <div style={{ marginTop: '7px', fontSize: '11px', fontWeight: 600, color: hov ? C.text : C.textMuted, transition: 'color 0.2s', lineHeight: 1.3, overflow: 'hidden', display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical' }}>
-        {person?.name?.full}
-      </div>
-      <div style={{ fontSize: '10px', color: C.primary, marginTop: '3px', letterSpacing: '0.05em', fontFamily: '"Cinzel", serif' }}>{edge.role}</div>
-    </div>
+    <PortraitCard
+      image={char?.image?.large} name={char?.name?.full}
+      sub={va?.name?.full} italicSub
+      badge={edge.role === 'MAIN' ? 'MAIN' : null}
+      accent={C.primary}
+    />
   )
+}
+
+function StaffCard({ edge }) {
+  const person = edge.node
+  return <PortraitCard image={person?.image?.large} name={person?.name?.full} sub={edge.role} subColor={C.gold} accent={C.gold} />
 }
 
 // ── Relation card ─────────────────────────────────────────────────────────────
@@ -600,32 +618,28 @@ function RelationCard({ edge, onOpen }) {
   const cover    = rel.coverImage?.large
   const relColor = {
     PREQUEL: C.primary, SEQUEL: C.aurora, ADAPTATION: C.gold,
-    SIDE_STORY: C.silver, SPIN_OFF: C.silver, ALTERNATIVE: C.silver, SOURCE: C.green,
-  }[relType] || C.textDim
-  const clickable = !!onOpen && !!rel?.id && (rel.type === 'ANIME' || rel.type === 'MANGA')
+    SIDE_STORY: C.silver, SPIN_OFF: C.silver, ALTERNATIVE: C.silver, SOURCE: C.crystal,
+  }[relType] || C.textMuted
+  const canOpen = !!onOpen && !!rel?.id && (rel.type === 'ANIME' || rel.type === 'MANGA')
+  const relTitle = rel.title?.english || rel.title?.romaji
 
   return (
     <div onMouseEnter={() => setHov(true)} onMouseLeave={() => setHov(false)}
-      onClick={clickable ? () => onOpen(rel) : undefined}
-      onKeyDown={clickable ? (e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onOpen(rel) } }) : undefined}
-      role={clickable ? 'link' : undefined}
-      tabIndex={clickable ? 0 : undefined}
-      style={{ width: '110px', flexShrink: 0, transform: hov ? 'translateY(-4px)' : 'none', transition: 'transform 0.2s', cursor: clickable ? 'pointer' : 'default' }}
+      {...clickable(() => onOpen(rel), canOpen)}
+      aria-label={canOpen ? `${relType?.replace(/_/g, ' ').toLowerCase()}: ${relTitle}` : undefined}
+      style={{ width: 122, flexShrink: 0, borderRadius: 12, transform: hov ? 'translateY(-5px)' : 'none', transition: 'transform .4s cubic-bezier(.16,1,.3,1)', cursor: canOpen ? 'pointer' : 'default' }}
     >
-      <div style={{ width: '110px', height: '150px', background: C.surface, border: `1px solid ${hov ? relColor + '88' : C.borderPrimary}`, overflow: 'hidden', position: 'relative', transition: 'border-color 0.2s' }}>
-        {cover
-          ? <img src={cover} alt={rel.title?.english || rel.title?.romaji} style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
-          : <div style={{ width: '100%', height: '100%', display: 'flex', alignItems: 'center', justifyContent: 'center', color: C.textDim, fontSize: '24px', background: `linear-gradient(135deg, ${C.surface}, ${C.bg})` }}>✦</div>
-        }
-        <div style={{ position: 'absolute', top: '6px', left: '6px', padding: '2px 6px', background: 'rgba(5,12,16,0.92)', border: `1px solid ${relColor}66`, fontSize: '8px', color: relColor, fontFamily: '"Cinzel", serif', letterSpacing: '0.08em' }}>
+      <div style={{ width: 122, height: 172, background: C.surface, borderRadius: 12, border: `1px solid ${hov ? relColor + '99' : 'rgba(255,255,255,0.06)'}`, overflow: 'hidden', position: 'relative', transition: 'border-color .25s' }}>
+        {cover ? <img src={cover} alt="" loading="lazy" style={{ width: '100%', height: '100%', objectFit: 'cover' }} /> : placeholder(24)}
+        <div style={{ position: 'absolute', top: 7, left: 7, padding: '2px 8px', borderRadius: 999, background: C.veil, border: `1px solid ${relColor}66`, fontSize: 8.5, color: relColor, fontFamily: FONT.display, fontWeight: 600, letterSpacing: '0.08em' }}>
           {relType?.replace(/_/g, ' ')}
         </div>
-        {hov && <Corners color={relColor} size={7} opacity={0.5} />}
+        <div style={{ opacity: hov ? 1 : 0, transition: 'opacity .25s' }}><Filigree color={relColor} size={9} opacity={0.9} /></div>
       </div>
-      <div style={{ marginTop: '7px', fontSize: '11px', fontWeight: 600, color: hov ? C.text : C.textMuted, transition: 'color 0.2s', lineHeight: 1.3, overflow: 'hidden', display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical' }}>
-        {rel.title?.english || rel.title?.romaji}
+      <div style={{ marginTop: 8, fontSize: 12, fontWeight: 600, color: hov ? C.text : C.textMuted, transition: 'color .2s', lineHeight: 1.3, overflow: 'hidden', display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical' }}>
+        {relTitle}
       </div>
-      <div style={{ fontSize: '9px', color: C.textDim, marginTop: '3px', letterSpacing: '0.05em' }}>
+      <div style={{ fontSize: 9.5, color: C.textDim, marginTop: 3, letterSpacing: '0.06em', fontFamily: FONT.display }}>
         {rel.format?.replace(/_/g, ' ')} · {rel.type}
       </div>
     </div>
@@ -636,28 +650,42 @@ function RelationCard({ edge, onOpen }) {
 function TrailerSection({ trailer, isCompact }) {
   const [active, setActive] = useState(false)
   if (!trailer?.id || trailer.site !== 'youtube') {
-    return <div style={{ color: C.textDim, fontSize: '13px' }}>No trailer available</div>
+    return <div style={{ color: C.textDim, fontSize: 13 }}>No trailer available</div>
   }
   const thumb = trailer.thumbnail || `https://img.youtube.com/vi/${trailer.id}/mqdefault.jpg`
+  const w = isCompact ? '100%' : 440
 
   return (
-    <div>
+    <div style={{ width: w, maxWidth: '100%', aspectRatio: '16 / 9', borderRadius: 16, overflow: 'hidden', position: 'relative', border: `1px solid ${C.borderGold}`, boxShadow: '0 18px 44px rgba(0,0,0,0.55)' }}>
       {!active ? (
-        <div onClick={() => setActive(true)} style={{ position: 'relative', width: isCompact ? '100%' : '340px', height: isCompact ? '180px' : '191px', cursor: 'pointer', border: `1px solid ${C.borderPrimary}`, overflow: 'hidden' }}>
-          <img src={thumb} alt="trailer" style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
-          <div style={{ position: 'absolute', inset: 0, display: 'flex', alignItems: 'center', justifyContent: 'center', background: 'rgba(5,12,16,0.45)' }}>
-            <div style={{ width: '46px', height: '46px', borderRadius: '50%', background: C.primary, display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '17px' }}>▶</div>
-          </div>
-        </div>
+        <button type="button" onClick={() => setActive(true)} aria-label="Play trailer" style={{ position: 'absolute', inset: 0, padding: 0, border: 'none', cursor: 'pointer', background: C.bg }}>
+          <img src={thumb} alt="" style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
+          <span style={{ position: 'absolute', inset: 0, display: 'grid', placeItems: 'center', background: 'radial-gradient(circle, rgba(7,11,22,0.2), rgba(7,11,22,0.65))' }}>
+            <span style={{ width: 62, height: 62, borderRadius: '50%', display: 'grid', placeItems: 'center', background: `linear-gradient(135deg, ${C.gold}, #E3B45F)`, boxShadow: `0 0 0 8px ${C.gold}22, 0 0 30px ${C.gold}66` }}>
+              <svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.5v13l11-6.5z" fill={C.bg} /></svg>
+            </span>
+          </span>
+        </button>
       ) : (
-        <div style={{ position: 'relative', paddingBottom: isCompact ? '56.25%' : '191px', height: 0, maxWidth: isCompact ? '100%' : '340px' }}>
-          <iframe
-            src={`https://www.youtube.com/embed/${trailer.id}?autoplay=1`}
-            style={{ position: 'absolute', top: 0, left: 0, width: '100%', height: '100%', border: `1px solid ${C.borderPrimary}` }}
-            allow="autoplay; encrypted-media" allowFullScreen title="trailer"
-          />
-        </div>
+        <iframe
+          src={`https://www.youtube.com/embed/${trailer.id}?autoplay=1`}
+          style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', border: 'none' }}
+          allow="autoplay; encrypted-media" allowFullScreen title="Trailer"
+        />
       )}
+    </div>
+  )
+}
+
+// ── A metric in the hero (score, members…) ───────────────────────────────────
+function HeroStat({ label, rune, children, sub }) {
+  return (
+    <div style={{ minWidth: 0 }}>
+      <div style={{ ...tinyLabel, display: 'flex', alignItems: 'center', gap: 6 }}>
+        <span aria-hidden="true" style={{ color: C.gold }}>{rune}</span>{label}
+      </div>
+      {children}
+      {sub && <div style={{ fontSize: 11, color: C.textDim, marginTop: 4 }}>{sub}</div>}
     </div>
   )
 }
@@ -668,20 +696,23 @@ export default function InfoPage({ anilistId, onBack }) {
   const { user } = useAuth()
   const isCompact = useIsCompact()
 
-  const [data,        setData]        = useState(null)
-  const [existing,    setExisting]    = useState(null)
-  const [loading,     setLoading]     = useState(true)
-  const [showModal,   setShowModal]   = useState(false)
-  const [showAllCast, setShowAllCast] = useState(false)
+  const [data,         setData]         = useState(null)
+  const [existing,     setExisting]     = useState(null)
+  const [loading,      setLoading]      = useState(true)
+  const [showModal,    setShowModal]    = useState(false)
+  const [showAllCast,  setShowAllCast]  = useState(false)
+  const [showSpoilers, setShowSpoilers] = useState(false)
+  const [synopsisOpen, setSynopsisOpen] = useState(false)
 
   const fetchExisting = useCallback(async (animeId) => {
+    if (!user) { setExisting(null); return }
     try {
       const r = await axios.get(API, { params: { anilistId: animeId } })
       setExisting(r.data?.[0] ?? null)
     } catch {
-      // silently fail — user may not be logged in
+      // list lookup failed — the page still works without it
     }
-  }, [])
+  }, [user])
 
   useEffect(() => {
     if (!anilistId) return
@@ -706,16 +737,15 @@ export default function InfoPage({ anilistId, onBack }) {
     return () => { cancelled = true }
   }, [anilistId, fetchExisting])
 
-  if (loading) return (
-    <>
-      <style>{`@keyframes shimmer { 0% { background-position: -200% 0; } 100% { background-position: 200% 0; } }`}</style>
-      <Spinner isCompact={isCompact} />
-    </>
-  )
+  const closeModal = useCallback(() => setShowModal(false), [])
+
+  if (loading) return <Spinner isCompact={isCompact} />
 
   if (!data) return (
-    <div style={{ color: C.textDim, fontFamily: '"Cinzel", serif', fontSize: '13px', padding: '48px 0' }}>
-      Failed to load anime data.
+    <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 16, padding: '64px 0', textAlign: 'center' }}>
+      <ElvenStar size={44} color={C.textDim} strokeWidth={1} />
+      <div style={{ color: C.textMuted, fontFamily: FONT.story, fontStyle: 'italic', fontSize: 19 }}>The mists hide this tale. Failed to load anime data.</div>
+      <button type="button" onClick={onBack} style={{ fontFamily: FONT.display, fontSize: 11, letterSpacing: '0.22em', color: C.gold, background: C.goldSoft, border: `1px solid ${C.borderGold}`, borderRadius: 999, padding: '0 22px', minHeight: 42, cursor: 'pointer' }}>← BACK</button>
     </div>
   )
 
@@ -730,9 +760,11 @@ export default function InfoPage({ anilistId, onBack }) {
   const aniScore     = formatScore(data.averageScore)
   const statusCfg    = existing ? (STATUS_CONFIG[existing.status] || {}) : null
   const runtime      = formatRuntime(data.duration, format)
+  const synopsis     = cleanDescription(data.description)
+  const longSynopsis = synopsis.length > 700
 
-  const posterW = isCompact ? 190 : 230
-  const posterH = isCompact ? 276 : 335
+  const posterW = isCompact ? 200 : 250
+  const posterH = isCompact ? 290 : 362
 
   const mainStudios = (data.studios?.edges || []).filter((e) => e.isMain).map((e) => e.node.name)
 
@@ -757,157 +789,166 @@ export default function InfoPage({ anilistId, onBack }) {
     else if (node.type === 'MANGA') navigate(`/valhalla?page=Info&id=${node.id}`)
   }
 
-  const tags = (data.tags || [])
-    .filter((t) => !t.isMediaSpoiler)
-    .sort((a, b) => (b.rank || 0) - (a.rank || 0))
-    .slice(0, 20)
+  const allTags = [...(data.tags || [])].sort((a, b) => (b.rank || 0) - (a.rank || 0))
+  const spoilerCount = allTags.filter(t => t.isMediaSpoiler).length
+  const tags = allTags.filter((t) => showSpoilers || !t.isMediaSpoiler).slice(0, showSpoilers ? 30 : 20)
 
   const watchLinks = (data.externalLinks || []).filter((l) => l.type === 'STREAMING')
+  const heroArt    = data.bannerImage || cover
+  const gridCols   = `repeat(auto-fill, minmax(${isCompact ? 96 : 112}px, 1fr))`
+
+  const sectionStyle = { marginBottom: isCompact ? 44 : 60 }
 
   return (
-    <div style={{ animation: 'fadeIn 0.4s ease' }}>
-      <style>{`
-        @keyframes fadeIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
-        @keyframes shimmer { 0% { background-position: -200% 0; } 100% { background-position: 200% 0; } }
-      `}</style>
-
+    <div style={{ animation: 'fadeIn .45s ease' }}>
       {/* Back button */}
-      <div style={{ marginBottom: '36px' }}>
+      <div style={{ marginBottom: 26 }}>
         <button
+          type="button"
           onClick={onBack}
-          style={{ fontFamily: '"Cinzel", serif', fontSize: '11px', letterSpacing: '0.25em', color: C.textDim, background: 'transparent', border: 'none', cursor: 'pointer', padding: 0, display: 'flex', alignItems: 'center', gap: '8px', transition: 'color 0.2s' }}
-          onMouseEnter={(e) => { e.currentTarget.style.color = C.primary }}
-          onMouseLeave={(e) => { e.currentTarget.style.color = C.textDim }}
-        >← Back</button>
+          style={{ fontFamily: FONT.display, fontSize: 11, fontWeight: 600, letterSpacing: '0.24em', color: C.textMuted, background: 'rgba(14,21,38,0.6)', border: '1px solid rgba(255,255,255,0.08)', borderRadius: 999, cursor: 'pointer', padding: '0 18px 0 14px', minHeight: 38, display: 'inline-flex', alignItems: 'center', gap: 8, transition: 'all .2s' }}
+          onMouseEnter={(e) => { e.currentTarget.style.color = C.gold; e.currentTarget.style.borderColor = C.borderGold }}
+          onMouseLeave={(e) => { e.currentTarget.style.color = C.textMuted; e.currentTarget.style.borderColor = 'rgba(255,255,255,0.08)' }}
+        >
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true"><path d="M15 5l-7 7 7 7" /></svg>
+          BACK
+        </button>
       </div>
 
-      {/* Hero */}
-      <div style={{ position: 'relative', marginBottom: isCompact ? '40px' : '60px' }}>
-        {data.bannerImage && (
-          <div style={{ position: 'absolute', inset: 0, backgroundImage: `url(${data.bannerImage})`, backgroundSize: 'cover', backgroundPosition: 'center top', opacity: 0.1, filter: 'blur(3px)' }} />
+      {/* Hero — layered: banner art, aurora wash, then poster + details */}
+      <div style={{ position: 'relative', marginBottom: isCompact ? 44 : 64, borderRadius: isCompact ? 18 : 24, overflow: 'hidden', border: `1px solid ${C.borderGold}`, boxShadow: '0 30px 80px rgba(0,0,0,0.5)' }}>
+        {heroArt && (
+          <div aria-hidden="true" style={{ position: 'absolute', inset: 0 }}>
+            <img src={heroArt} alt="" style={{ width: '100%', height: '100%', objectFit: 'cover', objectPosition: 'center 25%', opacity: data.bannerImage ? 0.42 : 0.22, transform: 'scale(1.04)' }} />
+          </div>
         )}
+        <div aria-hidden="true" style={{ position: 'absolute', inset: 0, background: `linear-gradient(${isCompact ? '180deg' : '90deg'}, rgba(7,11,22,0.55) 0%, rgba(7,11,22,0.82) ${isCompact ? '35%' : '30%'}, rgba(7,11,22,0.94) 100%)` }} />
+        <div aria-hidden="true" style={{ position: 'absolute', inset: 0, background: `radial-gradient(70% 60% at 15% 0%, ${fColor}26, transparent 60%), radial-gradient(60% 60% at 100% 100%, ${C.aurora}1c, transparent 60%)` }} />
+        <Filigree color={C.gold} size={18} opacity={0.65} inset={12} />
+
         <div style={{
           position: 'relative', zIndex: 1,
           display: 'flex',
-          gap: isCompact ? '24px' : '52px',
+          gap: isCompact ? 22 : 52,
           alignItems: isCompact ? 'center' : 'flex-start',
           flexDirection: isCompact ? 'column' : 'row',
-          flexWrap: 'wrap',
-          padding: data.bannerImage ? (isCompact ? '20px 0 32px' : '36px 0 52px') : '0',
+          padding: isCompact ? '28px 18px 26px' : '48px 52px 48px',
         }}>
 
-          {/* Poster + action buttons */}
-          <div style={{
-            display: 'flex', flexDirection: 'column', gap: '12px',
-            marginLeft: isCompact ? 0 : '4%',
-            alignItems: isCompact ? 'center' : 'flex-start',
-            width: isCompact ? '100%' : 'auto',
-            flexShrink: 0,
-          }}>
-            <div style={{ width: `${posterW}px`, height: `${posterH}px`, background: C.surface, border: `1px solid ${fColor}55`, overflow: 'hidden', position: 'relative', boxShadow: `0 20px 70px rgba(0,0,0,0.85), 0 0 0 1px ${fColor}22, 0 0 50px ${fColor}0a` }}>
-              <Corners color={fColor} size={13} opacity={0.55} />
-              {cover
-                ? <img src={cover} alt={title} style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
-                : <div style={{ width: '100%', height: '100%', display: 'flex', alignItems: 'center', justifyContent: 'center', color: C.textDim, fontSize: '44px' }}>✦</div>
-              }
+          {/* Poster + action button */}
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 14, alignItems: 'center', flexShrink: 0 }}>
+            <div style={{ position: 'relative', width: posterW, height: posterH }}>
+              {/* glow halo behind the poster */}
+              <div aria-hidden="true" style={{ position: 'absolute', inset: -24, borderRadius: 30, background: `radial-gradient(closest-side, ${fColor}40, transparent)` }} />
+              <div style={{ position: 'relative', width: posterW, height: posterH, background: C.surface, borderRadius: 16, border: `1px solid ${fColor}77`, overflow: 'hidden', boxShadow: `0 26px 70px rgba(0,0,0,0.8), 0 0 0 4px rgba(7,11,22,0.6), 0 0 0 5px ${fColor}33` }}>
+                {cover ? <img src={cover} alt={title} style={{ width: '100%', height: '100%', objectFit: 'cover' }} /> : placeholder(44)}
+                <Filigree color={C.gold} size={14} opacity={0.8} />
+              </div>
             </div>
 
-            <div style={{ width: `${posterW}px` }}>
-              <button
-                onClick={() => { if (!user) { navigate('/profile'); return } setShowModal(true) }}
-                style={{ width: '100%', fontFamily: '"Cinzel", serif', fontSize: '11px', letterSpacing: '0.18em', color: existing ? (statusCfg?.color || C.green) : C.gold, background: existing ? `${statusCfg?.color || C.green}15` : 'rgba(163,230,53,0.12)', border: `1px solid ${existing ? (statusCfg?.color || C.green) + '55' : C.gold + '66'}`, padding: '12px', minHeight: isCompact ? '44px' : 'auto', cursor: 'pointer', transition: 'all 0.25s', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '8px', textTransform: 'uppercase' }}
-                onMouseEnter={(e) => { e.currentTarget.style.opacity = '0.8' }}
-                onMouseLeave={(e) => { e.currentTarget.style.opacity = '1' }}
-              >
-                {existing ? <>{statusCfg?.icon} {existing.status}</> : <>+ Add to My List</>}
-              </button>
-            </div>
+            <button
+              type="button"
+              onClick={() => { if (!user) { navigate('/profile'); return } setShowModal(true) }}
+              style={{
+                width: posterW, minHeight: 46, borderRadius: 999,
+                fontFamily: FONT.display, fontSize: 11, fontWeight: 700, letterSpacing: '0.18em', textTransform: 'uppercase',
+                color: existing ? (statusCfg?.color || C.gold) : C.bg,
+                background: existing ? `${statusCfg?.color || C.gold}18` : `linear-gradient(135deg, ${C.gold}, #E3B45F)`,
+                border: `1px solid ${existing ? (statusCfg?.color || C.gold) + '77' : C.gold}`,
+                boxShadow: existing ? 'none' : `0 0 28px ${C.gold}44`,
+                cursor: 'pointer', transition: 'transform .2s, box-shadow .2s',
+                display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 9,
+              }}
+              onMouseEnter={(e) => { e.currentTarget.style.transform = 'translateY(-2px)' }}
+              onMouseLeave={(e) => { e.currentTarget.style.transform = 'none' }}
+            >
+              {existing
+                ? <><span aria-hidden="true" style={{ fontSize: 14 }}>{statusCfg?.rune}</span> {existing.status} · Edit</>
+                : <>+ Add to My List</>}
+            </button>
           </div>
 
           {/* Info column */}
-          <div style={{
-            flex: 1,
-            minWidth: isCompact ? '0' : '280px',
-            width: isCompact ? '100%' : 'auto',
-            display: 'flex', flexDirection: 'column', gap: '20px',
-          }}>
+          <div style={{ flex: 1, minWidth: 0, width: isCompact ? '100%' : 'auto', display: 'flex', flexDirection: 'column', gap: 20, alignItems: isCompact ? 'center' : 'stretch', textAlign: isCompact ? 'center' : 'left' }}>
 
             {/* Badges */}
-            <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
-              <span style={{ fontSize: '10px', letterSpacing: '0.18em', color: fColor, padding: '5px 13px', border: `1px solid ${fColor}55`, background: fColor + '10', fontFamily: '"Cinzel", serif', fontWeight: 700 }}>{format}</span>
+            <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', justifyContent: isCompact ? 'center' : 'flex-start' }}>
+              <span style={{ fontSize: 10, letterSpacing: '0.18em', color: fColor, padding: '5px 13px', borderRadius: 999, border: `1px solid ${fColor}66`, background: fColor + '14', fontFamily: FONT.display, fontWeight: 700 }}>{format}</span>
               {data.status && (
-                <span style={{ fontSize: '10px', letterSpacing: '0.15em', color: data.status === 'FINISHED' ? C.textMuted : C.green, padding: '5px 13px', border: `1px solid ${data.status === 'FINISHED' ? C.textDim + '44' : C.green + '44'}`, background: data.status === 'FINISHED' ? 'transparent' : C.greenSoft, fontFamily: '"Cinzel", serif' }}>
+                <span style={{ fontSize: 10, letterSpacing: '0.15em', color: data.status === 'FINISHED' ? C.textMuted : C.primary, padding: '5px 13px', borderRadius: 999, border: `1px solid ${data.status === 'FINISHED' ? 'rgba(255,255,255,0.14)' : C.primary + '55'}`, background: data.status === 'FINISHED' ? 'transparent' : C.primarySoft, fontFamily: FONT.display, fontWeight: 600, display: 'inline-flex', alignItems: 'center', gap: 6 }}>
+                  {data.status === 'RELEASING' && <span aria-hidden="true" style={{ width: 6, height: 6, borderRadius: '50%', background: C.primary, boxShadow: `0 0 8px ${C.primary}` }} />}
                   {formatStatus(data.status)}
                 </span>
               )}
               {data.countryOfOrigin && data.countryOfOrigin !== 'JP' && (
-                <span style={{ fontSize: '10px', letterSpacing: '0.15em', color: C.aurora, padding: '5px 13px', border: `1px solid ${C.aurora}44`, background: C.auroraSoft, fontFamily: '"Cinzel", serif' }}>{data.countryOfOrigin}</span>
+                <span style={{ fontSize: 10, letterSpacing: '0.15em', color: C.aurora, padding: '5px 13px', borderRadius: 999, border: `1px solid ${C.aurora}55`, background: C.auroraSoft, fontFamily: FONT.display, fontWeight: 600 }}>{data.countryOfOrigin}</span>
               )}
             </div>
 
             {/* Title */}
             <div>
-              <h2 style={{ fontFamily: '"Cinzel", serif', fontSize: 'clamp(24px, 3.5vw, 44px)', fontWeight: 700, letterSpacing: '0.05em', color: C.text, margin: 0, lineHeight: 1.15, textShadow: `0 0 50px ${fColor}18` }}>
+              <h2 style={{ fontFamily: FONT.display, fontSize: 'clamp(26px, 3.6vw, 48px)', fontWeight: 700, letterSpacing: '0.04em', color: C.text, margin: 0, lineHeight: 1.12, textShadow: `0 2px 30px rgba(0,0,0,0.6), 0 0 50px ${fColor}22`, overflowWrap: 'anywhere' }}>
                 {title}
-                {year && <span style={{ fontSize: 'clamp(14px, 1.8vw, 22px)', color: C.textDim, fontWeight: 400, marginLeft: '14px', letterSpacing: '0.1em' }}>({year})</span>}
+                {year && <span style={{ fontSize: 'clamp(15px, 1.8vw, 22px)', color: C.gold, fontWeight: 400, marginLeft: 14, letterSpacing: '0.1em', whiteSpace: 'nowrap' }}>({year})</span>}
               </h2>
               {altTitle && (
-                <div style={{ fontSize: '14px', color: C.textMuted, marginTop: '6px', fontStyle: 'italic', letterSpacing: '0.04em' }}>{altTitle}</div>
+                <div style={{ fontSize: 19, color: C.textMuted, marginTop: 8, fontStyle: 'italic', fontFamily: FONT.story }}>{altTitle}</div>
               )}
               {nativeTitle && (
-                <div style={{ fontSize: '13px', color: C.textDim, marginTop: '4px', letterSpacing: '0.06em' }}>{nativeTitle}</div>
+                <div style={{ fontSize: 13, color: C.textDim, marginTop: 4, letterSpacing: '0.06em' }}>{nativeTitle}</div>
               )}
             </div>
 
             {/* Scores */}
-            <div style={{ display: 'flex', gap: isCompact ? '20px' : '36px', flexWrap: 'wrap', alignItems: 'flex-start' }}>
+            <div style={{ display: 'flex', gap: isCompact ? 24 : 40, flexWrap: 'wrap', alignItems: 'flex-start', justifyContent: isCompact ? 'center' : 'flex-start' }}>
               {aniScore && parseFloat(aniScore) > 0 && (
-                <div>
-                  <div style={{ fontSize: '9px', letterSpacing: '0.3em', color: C.textDim, fontFamily: '"Cinzel", serif', textTransform: 'uppercase', marginBottom: '5px' }}>ᛏ AniList</div>
-                  <div style={{ display: 'flex', alignItems: 'baseline', gap: '4px' }}>
-                    <span style={{ fontFamily: '"Cinzel", serif', fontSize: isCompact ? '32px' : '38px', fontWeight: 700, color: C.gold, textShadow: '0 0 24px rgba(163,230,53,0.5)', lineHeight: 1 }}>★ {aniScore}</span>
-                    <span style={{ fontSize: '12px', color: C.textDim }}>/10</span>
+                <HeroStat label="AniList" rune="ᛏ" sub={data.favourites > 0 ? `${data.favourites.toLocaleString()} favourites` : null}>
+                  <div style={{ display: 'flex', alignItems: 'baseline', gap: 4, justifyContent: isCompact ? 'center' : 'flex-start' }}>
+                    <span style={{ fontFamily: FONT.display, fontSize: isCompact ? 34 : 42, fontWeight: 700, color: C.gold, textShadow: `0 0 26px ${C.gold}77`, lineHeight: 1 }}>★ {aniScore}</span>
+                    <span style={{ fontSize: 12, color: C.textDim }}>/10</span>
                   </div>
-                  {data.favourites > 0 && <div style={{ fontSize: '10px', color: C.textDim, marginTop: '3px' }}>{data.favourites.toLocaleString()} favourites</div>}
-                </div>
+                </HeroStat>
               )}
-              <div>
-                <div style={{ fontSize: '9px', letterSpacing: '0.3em', color: C.textDim, fontFamily: '"Cinzel", serif', textTransform: 'uppercase', marginBottom: '5px' }}>★ Mine</div>
-                <div style={{ display: 'flex', alignItems: 'baseline', gap: '4px' }}>
-                  <span style={{ fontFamily: '"Cinzel", serif', fontSize: isCompact ? '32px' : '38px', fontWeight: 700, color: myRatingColor(existing?.rating), lineHeight: 1, transition: 'color 0.3s' }}>
+              <HeroStat label="Mine" rune="★" sub={!existing ? 'Not in list' : null}>
+                <div style={{ display: 'flex', alignItems: 'baseline', gap: 4, justifyContent: isCompact ? 'center' : 'flex-start' }}>
+                  <span style={{ fontFamily: FONT.display, fontSize: isCompact ? 34 : 42, fontWeight: 700, color: myRatingColor(existing?.rating), lineHeight: 1, transition: 'color .3s' }}>
                     {existing?.rating || '—'}
                   </span>
-                  <span style={{ fontSize: '12px', color: C.textDim }}>/10</span>
+                  <span style={{ fontSize: 12, color: C.textDim }}>/10</span>
                 </div>
-                {!existing && <div style={{ fontSize: '10px', color: C.textDim, marginTop: '3px' }}>Not in list</div>}
-              </div>
+              </HeroStat>
               {data.popularity > 0 && (
-                <div>
-                  <div style={{ fontSize: '9px', letterSpacing: '0.3em', color: C.textDim, fontFamily: '"Cinzel", serif', textTransform: 'uppercase', marginBottom: '5px' }}>ᚱ Members</div>
-                  <div style={{ fontFamily: '"Cinzel", serif', fontSize: '28px', fontWeight: 700, color: '#67E8F9', lineHeight: 1 }}>{data.popularity.toLocaleString()}</div>
-                </div>
+                <HeroStat label="Members" rune="ᚱ">
+                  <div style={{ fontFamily: FONT.display, fontSize: isCompact ? 26 : 30, fontWeight: 700, color: C.crystal, lineHeight: 1.15 }}>{data.popularity.toLocaleString()}</div>
+                </HeroStat>
               )}
             </div>
 
             {/* Episodes / runtime / progress */}
-            <div style={{ display: 'flex', gap: isCompact ? '18px' : '28px', flexWrap: 'wrap' }}>
-              {[
-                data.episodes > 0   && { label: 'Episodes',    value: data.episodes,    rune: 'ᚹ' },
-                runtime             && { label: 'Runtime',     value: runtime,           rune: 'ᛏ' },
-                existing?.episodes?.total > 0 && { label: 'My Progress', value: `${existing.episodes.current}/${existing.episodes.total}`, rune: 'ᛗ', color: fColor },
-              ].filter(Boolean).map((item) => (
-                <div key={item.label}>
-                  <div style={{ fontSize: '9px', letterSpacing: '0.25em', color: C.textDim, fontFamily: '"Cinzel", serif', textTransform: 'uppercase', marginBottom: '4px' }}>{item.rune} {item.label}</div>
-                  <div style={{ fontSize: '22px', fontWeight: 700, color: item.color || C.text, fontFamily: '"Cinzel", serif' }}>{item.value}</div>
-                </div>
-              ))}
-            </div>
+            {(data.episodes > 0 || runtime || existing?.episodes?.total > 0) && (
+              <div style={{ display: 'flex', gap: isCompact ? 22 : 34, flexWrap: 'wrap', justifyContent: isCompact ? 'center' : 'flex-start', paddingTop: 16, borderTop: '1px solid rgba(255,255,255,0.07)', width: isCompact ? '100%' : 'auto' }}>
+                {[
+                  data.episodes > 0   && { label: 'Episodes',    value: data.episodes,    rune: 'ᚹ' },
+                  runtime             && { label: 'Runtime',     value: runtime,           rune: 'ᛏ' },
+                  existing?.episodes?.total > 0 && { label: 'My Progress', value: `${existing.episodes.current ?? 0}/${existing.episodes.total}`, rune: 'ᛗ', color: fColor, pct: Math.min(100, ((existing.episodes.current ?? 0) / existing.episodes.total) * 100) },
+                ].filter(Boolean).map((item) => (
+                  <HeroStat key={item.label} label={item.label} rune={item.rune}>
+                    <div style={{ fontSize: 22, fontWeight: 700, color: item.color || C.text, fontFamily: FONT.display }}>{item.value}</div>
+                    {item.pct != null && (
+                      <div style={{ height: 3, width: 90, margin: isCompact ? '6px auto 0' : '6px 0 0', background: 'rgba(255,255,255,0.08)', borderRadius: 3, overflow: 'hidden' }}>
+                        <div style={{ height: '100%', width: `${item.pct}%`, background: `linear-gradient(90deg, ${C.aurora}, ${C.primary})` }} />
+                      </div>
+                    )}
+                  </HeroStat>
+                ))}
+              </div>
+            )}
 
             {/* Genres */}
             {data.genres?.length > 0 && (
-              <div style={{ display: 'flex', gap: '7px', flexWrap: 'wrap' }}>
+              <div style={{ display: 'flex', gap: 7, flexWrap: 'wrap', justifyContent: isCompact ? 'center' : 'flex-start' }}>
                 {data.genres.map((g, i) => (
-                  <span key={i} style={{ fontSize: '10px', letterSpacing: '0.12em', color: C.textMuted, padding: '5px 13px', border: `1px solid ${C.borderPrimary}`, background: C.surface, fontFamily: '"Cinzel", serif' }}>
+                  <span key={i} style={{ fontSize: 10.5, letterSpacing: '0.1em', color: C.text, padding: '5px 13px', borderRadius: 999, border: '1px solid rgba(255,255,255,0.1)', background: 'rgba(255,255,255,0.04)', fontFamily: FONT.display }}>
                     {g}
                   </span>
                 ))}
@@ -916,8 +957,8 @@ export default function InfoPage({ anilistId, onBack }) {
 
             {/* Studios */}
             {mainStudios.length > 0 && (
-              <div style={{ fontSize: '12px', color: C.textDim, letterSpacing: '0.06em', display: 'flex', alignItems: 'center', gap: '8px' }}>
-                <span style={{ color: C.primary + '77', fontFamily: '"Cinzel", serif', fontSize: '14px' }}>ᚾ</span>
+              <div style={{ fontSize: 13, color: C.textDim, letterSpacing: '0.04em', display: 'flex', alignItems: 'center', gap: 8, justifyContent: isCompact ? 'center' : 'flex-start' }}>
+                <span aria-hidden="true" style={{ color: C.gold, fontFamily: FONT.display, fontSize: 14 }}>ᚾ</span>
                 <span style={{ color: C.textMuted }}>{mainStudios.join(' · ')}</span>
               </div>
             )}
@@ -927,45 +968,53 @@ export default function InfoPage({ anilistId, onBack }) {
 
       {/* Trailer */}
       {data.trailer?.id && data.trailer.site === 'youtube' && (
-        <div style={{ marginBottom: '56px' }}>
-          <SectionDivider title="Trailer" rune="▶" />
+        <section className="alf-section" style={sectionStyle}>
+          <SectionDivider title="Trailer" rune="ᛉ" />
           <TrailerSection trailer={data.trailer} isCompact={isCompact} />
-        </div>
+        </section>
       )}
 
       {/* My Review */}
       {existing?.review && (
-        <div style={{ marginBottom: '56px' }}>
+        <section className="alf-section" style={sectionStyle}>
           <SectionDivider title="My Review" rune="ᚾ" />
-          <div style={{ padding: isCompact ? '18px 20px' : '22px 26px', background: C.surface, border: `1px solid ${C.borderPrimary}`, position: 'relative' }}>
-            <Corners color={C.primary} size={10} opacity={0.2} />
-            <p style={{ fontSize: '14px', color: C.textMuted, lineHeight: 1.85, margin: 0, letterSpacing: '0.02em', fontStyle: 'italic' }}>
-              "{existing.review}"
+          <Panel style={{ padding: isCompact ? '22px 22px' : '28px 34px' }}>
+            <span aria-hidden="true" style={{ position: 'absolute', top: -6, left: 18, fontFamily: FONT.story, fontSize: 70, lineHeight: 1, color: C.gold, opacity: .35 }}>“</span>
+            <p style={{ fontSize: 18, color: C.text, lineHeight: 1.7, margin: 0, fontStyle: 'italic', fontFamily: FONT.story, whiteSpace: 'pre-line' }}>
+              {existing.review}
             </p>
-          </div>
-        </div>
+          </Panel>
+        </section>
       )}
 
       {/* Synopsis */}
-      {data.description && (
-        <div style={{ marginBottom: '56px' }}>
+      {synopsis && (
+        <section className="alf-section" style={sectionStyle}>
           <SectionDivider title="Synopsis" rune="ᛊ" />
-          <div style={{ padding: isCompact ? '18px 20px' : '24px 28px', background: C.surface, border: `1px solid ${C.borderPrimary}`, position: 'relative' }}>
-            <Corners color={C.primary} size={10} opacity={0.2} />
-            <p style={{ fontSize: '15px', color: C.textMuted, lineHeight: 1.9, margin: 0, letterSpacing: '0.02em' }}>
-              {data.description.replace(/<[^>]*>/g, '')}
+          <Panel style={{ padding: isCompact ? '22px 22px' : '28px 34px' }}>
+            <p style={{
+              fontSize: 15.5, color: C.textMuted, lineHeight: 1.9, margin: 0, whiteSpace: 'pre-line', maxWidth: '78ch',
+              ...(longSynopsis && !synopsisOpen ? { display: '-webkit-box', WebkitLineClamp: 7, WebkitBoxOrient: 'vertical', overflow: 'hidden' } : {}),
+            }}>
+              {synopsis}
             </p>
-          </div>
-        </div>
+            {longSynopsis && (
+              <button type="button" onClick={() => setSynopsisOpen(o => !o)}
+                style={{ marginTop: 14, fontFamily: FONT.display, fontSize: 10.5, fontWeight: 600, letterSpacing: '0.2em', color: C.gold, background: 'none', border: 'none', cursor: 'pointer', padding: '6px 0' }}>
+                {synopsisOpen ? 'SHOW LESS ▲' : 'READ THE FULL TALE ▼'}
+              </button>
+            )}
+          </Panel>
+        </section>
       )}
 
       {/* Overview */}
-      <div style={{ marginBottom: '56px' }}>
+      <section className="alf-section" style={sectionStyle}>
         <SectionDivider title="Overview" rune="ᚱ" />
-        <div style={{ display: 'flex', flexDirection: 'column', gap: '30px' }}>
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 30 }}>
 
           {/* AniList metadata grid */}
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(150px, 1fr))', gap: '10px' }}>
+          <div style={{ display: 'grid', gridTemplateColumns: `repeat(auto-fill, minmax(${isCompact ? 140 : 168}px, 1fr))`, gap: 10 }}>
             {[
               { label: 'Format',     value: format,                                        rune: 'ᛏ' },
               { label: 'Source',     value: formatSource(data.source),                     rune: 'ᚢ' },
@@ -974,11 +1023,11 @@ export default function InfoPage({ anilistId, onBack }) {
               { label: 'Season',     value: data.season && data.seasonYear ? `${data.season.charAt(0).toUpperCase() + data.season.slice(1).toLowerCase()} ${data.seasonYear}` : null, rune: 'ᚨ' },
               { label: 'Members',    value: data.popularity ? data.popularity.toLocaleString() : null, rune: 'ᚠ' },
             ].filter((r) => r.value).map((row) => (
-              <div key={row.label} style={{ padding: '14px 16px', background: C.surface, border: `1px solid ${C.borderPrimary}` }}>
-                <div style={{ fontSize: '9px', letterSpacing: '0.25em', color: C.textDim, fontFamily: '"Cinzel", serif', textTransform: 'uppercase', marginBottom: '6px' }}>
-                  <span style={{ color: C.primary + '77', marginRight: '6px' }}>{row.rune}</span>{row.label}
+              <div key={row.label} style={{ padding: '14px 16px', borderRadius: 12, background: 'rgba(14,21,38,0.6)', border: '1px solid rgba(255,255,255,0.07)' }}>
+                <div style={{ ...tinyLabel, display: 'flex', gap: 6 }}>
+                  <span aria-hidden="true" style={{ color: C.gold }}>{row.rune}</span>{row.label}
                 </div>
-                <div style={{ fontSize: '13px', color: C.text, fontWeight: 600 }}>{row.value}</div>
+                <div style={{ fontSize: 14, color: C.text, fontWeight: 600 }}>{row.value}</div>
               </div>
             ))}
           </div>
@@ -993,15 +1042,15 @@ export default function InfoPage({ anilistId, onBack }) {
             ].filter(Boolean)
             if (!myRows.length) return null
             return (
-              <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
-                <div style={{ fontSize: '10px', letterSpacing: '0.25em', color: C.textDim, fontFamily: '"Cinzel", serif', textTransform: 'uppercase' }}>ᛗ My Entry</div>
-                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(150px, 1fr))', gap: '10px' }}>
+              <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+                <div style={{ ...tinyLabel, color: C.primary }}>ᛗ My Entry</div>
+                <div style={{ display: 'grid', gridTemplateColumns: `repeat(auto-fill, minmax(${isCompact ? 140 : 168}px, 1fr))`, gap: 10 }}>
                   {myRows.map((row) => (
-                    <div key={row.label} style={{ padding: '14px 16px', background: `${C.primary}08`, border: `1px solid ${C.primary}33` }}>
-                      <div style={{ fontSize: '9px', letterSpacing: '0.25em', color: C.primary + 'aa', fontFamily: '"Cinzel", serif', textTransform: 'uppercase', marginBottom: '6px' }}>
-                        <span style={{ color: C.primary + '88', marginRight: '6px' }}>{row.rune}</span>{row.label}
+                    <div key={row.label} style={{ padding: '14px 16px', borderRadius: 12, background: `${C.primary}0c`, border: `1px solid ${C.primary}33` }}>
+                      <div style={{ ...tinyLabel, color: C.primary, display: 'flex', gap: 6 }}>
+                        <span aria-hidden="true">{row.rune}</span>{row.label}
                       </div>
-                      <div style={{ fontSize: '13px', color: C.text, fontWeight: 600 }}>{row.value}</div>
+                      <div style={{ fontSize: 14, color: C.text, fontWeight: 600 }}>{row.value}</div>
                     </div>
                   ))}
                 </div>
@@ -1010,12 +1059,20 @@ export default function InfoPage({ anilistId, onBack }) {
           })()}
 
           {/* Tags */}
-          {tags.length > 0 && (
+          {(tags.length > 0 || spoilerCount > 0) && (
             <div>
-              <div style={{ fontSize: '10px', letterSpacing: '0.25em', color: C.textDim, fontFamily: '"Cinzel", serif', textTransform: 'uppercase', marginBottom: '12px' }}>ᚷ Tags</div>
-              <div style={{ display: 'flex', gap: '7px', flexWrap: 'wrap' }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginBottom: 12, flexWrap: 'wrap' }}>
+                <div style={{ ...tinyLabel, marginBottom: 0 }}>ᚷ Tags</div>
+                {spoilerCount > 0 && (
+                  <button type="button" onClick={() => setShowSpoilers(s => !s)} aria-pressed={showSpoilers}
+                    style={{ fontFamily: FONT.display, fontSize: 9.5, letterSpacing: '0.14em', color: showSpoilers ? C.red : C.textMuted, background: 'transparent', border: `1px solid ${showSpoilers ? C.red + '55' : 'rgba(255,255,255,0.1)'}`, borderRadius: 999, padding: '4px 12px', cursor: 'pointer' }}>
+                    {showSpoilers ? 'HIDE' : 'SHOW'} {spoilerCount} SPOILER{spoilerCount > 1 ? 'S' : ''}
+                  </button>
+                )}
+              </div>
+              <div style={{ display: 'flex', gap: 7, flexWrap: 'wrap' }}>
                 {tags.map((t, i) => (
-                  <span key={i} style={{ fontSize: '11px', color: C.textDim, padding: '4px 10px', border: `1px solid ${C.textDim}33`, background: C.surface, letterSpacing: '0.05em' }}>{t.name}</span>
+                  <span key={i} style={{ fontSize: 11.5, color: t.isMediaSpoiler ? C.red : C.textMuted, padding: '4px 11px', borderRadius: 999, border: `1px solid ${t.isMediaSpoiler ? C.red + '44' : 'rgba(255,255,255,0.08)'}`, background: 'rgba(14,21,38,0.6)' }}>{t.name}</span>
                 ))}
               </div>
             </div>
@@ -1024,58 +1081,62 @@ export default function InfoPage({ anilistId, onBack }) {
           {/* External links */}
           {watchLinks.length > 0 && (
             <div>
-              <div style={{ fontSize: '10px', letterSpacing: '0.25em', color: C.textDim, fontFamily: '"Cinzel", serif', textTransform: 'uppercase', marginBottom: '12px' }}>ᛚ Watch Online</div>
-              <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
+              <div style={{ ...tinyLabel, marginBottom: 12 }}>ᛚ Watch Online</div>
+              <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
                 {watchLinks.map((link, i) => (
-                  <a key={i} href={link.url} target="_blank" rel="noopener noreferrer" style={{ fontSize: '11px', letterSpacing: '0.1em', color: C.primary, padding: '6px 14px', border: `1px solid ${C.primary}44`, background: C.primarySoft, fontFamily: '"Cinzel", serif', textDecoration: 'none', transition: 'all 0.2s' }}
-                    onMouseEnter={(e) => { e.currentTarget.style.background = 'rgba(94,234,212,0.2)' }}
-                    onMouseLeave={(e) => { e.currentTarget.style.background = C.primarySoft }}
-                  >{link.site}</a>
+                  <a key={i} href={link.url} target="_blank" rel="noopener noreferrer" style={{ fontSize: 11.5, fontWeight: 600, letterSpacing: '0.1em', color: C.primary, padding: '0 16px', minHeight: 36, display: 'inline-flex', alignItems: 'center', gap: 8, borderRadius: 999, border: `1px solid ${C.primary}44`, background: C.primarySoft, fontFamily: FONT.display, textDecoration: 'none', transition: 'all .2s' }}
+                    onMouseEnter={(e) => { e.currentTarget.style.borderColor = C.primary; e.currentTarget.style.boxShadow = `0 0 16px ${C.primary}33` }}
+                    onMouseLeave={(e) => { e.currentTarget.style.borderColor = C.primary + '44'; e.currentTarget.style.boxShadow = 'none' }}
+                  >
+                    {link.site}
+                    <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true"><path d="M7 17L17 7M9 7h8v8" /></svg>
+                  </a>
                 ))}
               </div>
             </div>
           )}
         </div>
-      </div>
+      </section>
 
       {/* Staff */}
       {staffEdges.length > 0 && (
-        <div style={{ marginBottom: '56px' }}>
+        <section className="alf-section" style={sectionStyle}>
           <SectionDivider title="Staff" rune="ᚾ" right={`${staffEdges.length} listed`} />
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(100px, 1fr))', gap: '16px 12px' }}>
+          <div style={{ display: 'grid', gridTemplateColumns: gridCols, gap: '18px 14px' }}>
             {staffEdges.map((edge, i) => <StaffCard key={i} edge={edge} />)}
           </div>
-        </div>
+        </section>
       )}
 
       {/* Characters */}
       {charEdges.length > 0 && (
-        <div style={{ marginBottom: '56px' }}>
+        <section className="alf-section" style={sectionStyle}>
           <SectionDivider title="Characters" rune="ᛈ" right={`${charEdges.length} listed`} />
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(100px, 1fr))', gap: '16px 12px' }}>
+          <div style={{ display: 'grid', gridTemplateColumns: gridCols, gap: '18px 14px' }}>
             {(showAllCast ? charEdges : charEdges.slice(0, 12)).map((edge, i) => (
               <CharacterCard key={i} edge={edge} />
             ))}
           </div>
           {charEdges.length > 12 && (
             <button
+              type="button"
               onClick={() => setShowAllCast((s) => !s)}
-              style={{ marginTop: '22px', fontFamily: '"Cinzel", serif', fontSize: '11px', letterSpacing: '0.2em', color: C.primary, background: C.primarySoft, border: `1px solid ${C.primary}44`, padding: '10px 24px', cursor: 'pointer', transition: 'all 0.2s' }}
-              onMouseEnter={(e) => { e.currentTarget.style.background = 'rgba(94,234,212,0.2)' }}
-              onMouseLeave={(e) => { e.currentTarget.style.background = C.primarySoft }}
+              style={{ marginTop: 24, fontFamily: FONT.display, fontSize: 11, fontWeight: 600, letterSpacing: '0.2em', color: C.primary, background: C.primarySoft, border: `1px solid ${C.primary}44`, borderRadius: 999, padding: '0 26px', minHeight: 42, cursor: 'pointer', transition: 'all .2s' }}
+              onMouseEnter={(e) => { e.currentTarget.style.borderColor = C.primary }}
+              onMouseLeave={(e) => { e.currentTarget.style.borderColor = C.primary + '44' }}
             >{showAllCast ? '▲ Show Less' : `▼ Show All ${charEdges.length} Characters`}</button>
           )}
-        </div>
+        </section>
       )}
 
       {/* Relations */}
       {relationEdges.length > 0 && (
-        <div style={{ marginBottom: '56px' }}>
+        <section className="alf-section" style={sectionStyle}>
           <SectionDivider title="Related Titles" rune="ᚦ" right={`${relationEdges.length} related`} />
-          <div style={{ display: 'flex', gap: '14px', flexWrap: 'wrap' }}>
+          <div style={{ display: 'flex', gap: 16, flexWrap: 'wrap', justifyContent: isCompact ? 'center' : 'flex-start' }}>
             {relationEdges.map((edge, i) => <RelationCard key={i} edge={edge} onOpen={openRelation} />)}
           </div>
-        </div>
+        </section>
       )}
 
       {/* Add/Edit modal */}
@@ -1083,7 +1144,7 @@ export default function InfoPage({ anilistId, onBack }) {
         <AddToListModal
           animeData={data}
           existingEntry={existing}
-          onClose={() => setShowModal(false)}
+          onClose={closeModal}
           onSaved={() => { setShowModal(false); fetchExisting(data.id) }}
           onDeleted={() => { setShowModal(false); setExisting(null) }}
           isCompact={isCompact}

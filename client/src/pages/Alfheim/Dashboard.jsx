@@ -14,6 +14,9 @@ import {
   getCover,
   formatScore,
 } from '../../utils/anilistAnimeSearch'
+import { C, FONT, FORMAT_COLOR, STATUS_COLOR, RANK_COLOR } from './theme'
+import { Filigree, RuneStone, ElvenStar, KnotRule } from './ornaments'
+import { clickable } from './a11y'
 
 const API        = '/api/media/anime'
 const TOP10_LIST = '/api/animetop10/list'
@@ -23,89 +26,75 @@ const TOP10_SLOT = '/api/animetop10'
 const TRENDING_COUNT = 45
 const SEASONAL_COUNT = 45
 
-const C = {
-  bg:           '#050C10',
-  surface:      '#0A1A20',
-  surfaceHover: '#0E2228',
-  input:        '#071318',
-  primary:      '#5EEAD4',
-  primarySoft:  'rgba(94,234,212,0.12)',
-  aurora:       '#C084FC',
-  crystal:      '#67E8F9',
-  green:        '#34D399',
-  gold:         '#A3E635',
-  red:          '#F87171',
-  text:         '#E0F7F4',
-  textMuted:    '#7ABFB8',
-  textDim:      '#2E5A56',
-  borderPrimary:'rgba(94,234,212,0.2)',
-  borderAurora: 'rgba(192,132,252,0.18)',
-}
-
-const FORMAT_COLOR = {
-  Movie:   C.gold,
-  OVA:     C.aurora,
-  Special: C.green,
-  Series:  C.primary,
-}
-
 // Canonical poster card size for the whole dashboard — Top10Card mirrors
 // these exact dimensions so every horizontal rail feels consistent.
-const CARD_W = { compact: 96,  full: 160 }
-const CARD_H = { compact: 134, full: 220 }
+const CARD_W = { compact: 108, full: 164 }
+const CARD_H = { compact: 154, full: 236 }
+const RADIUS = 12
 
-// ── Shared UI ─────────────────────────────────────────────────────────────────
-function Corners({ color = C.gold, size = 12, opacity = 0.4 }) {
-  const s = { position: 'absolute', width: size, height: size, opacity }
-  const b = `1px solid ${color}`
+const placeholder = (size = 30) => (
+  <div style={{
+    width: '100%', height: '100%', display: 'grid', placeItems: 'center',
+    background: `radial-gradient(circle at 50% 40%, ${C.surfaceHover}, ${C.bg})`,
+  }}>
+    <ElvenStar size={size} color={C.textDim} strokeWidth={1.2} />
+  </div>
+)
+
+// Small dark-glass badge that sits on posters.
+function PosterBadge({ color, children, style }) {
   return (
-    <>
-      <div style={{ ...s, top: 8,    left: 8,    borderTop: b, borderLeft: b }} />
-      <div style={{ ...s, top: 8,    right: 8,   borderTop: b, borderRight: b }} />
-      <div style={{ ...s, bottom: 8, left: 8,    borderBottom: b, borderLeft: b }} />
-      <div style={{ ...s, bottom: 8, right: 8,   borderBottom: b, borderRight: b }} />
-    </>
+    <div style={{
+      position: 'absolute', padding: '3px 8px', borderRadius: 999,
+      background: C.veil, border: `1px solid ${color}66`,
+      fontSize: 9, letterSpacing: '0.14em', color, fontFamily: FONT.display, fontWeight: 600,
+      lineHeight: 1.3, whiteSpace: 'nowrap',
+      ...style,
+    }}>{children}</div>
   )
 }
 
 function SectionHeader({ title, rune, count, right, isCompact }) {
   return (
-    <div style={{ marginBottom: '20px' }}>
+    <div style={{ marginBottom: isCompact ? 14 : 20 }}>
       <div style={{
         display: 'flex', alignItems: 'center',
         justifyContent: right ? 'space-between' : 'flex-start',
-        flexWrap: 'wrap', gap: isCompact ? '10px' : '14px',
+        flexWrap: 'wrap', gap: isCompact ? 10 : 14,
       }}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: isCompact ? '10px' : '14px', minWidth: 0 }}>
-          <span style={{ fontFamily: '"Cinzel", serif', fontSize: '16px', color: C.primary + '88' }}>
-            {rune}
-          </span>
+        <div style={{ display: 'flex', alignItems: 'center', gap: isCompact ? 10 : 14, minWidth: 0 }}>
+          <RuneStone rune={rune} color={C.gold} size={isCompact ? 26 : 30} />
           <h2 style={{
-            fontFamily: '"Cinzel", serif', fontSize: isCompact ? '12px' : '13px', fontWeight: 600,
-            letterSpacing: isCompact ? '0.18em' : '0.3em', color: C.text, margin: 0,
+            fontFamily: FONT.display, fontSize: isCompact ? 13 : 15, fontWeight: 700,
+            letterSpacing: isCompact ? '0.16em' : '0.26em', color: C.text, margin: 0,
             textTransform: 'uppercase', whiteSpace: 'nowrap',
           }}>{title}</h2>
           {count > 0 && (
             <span style={{
-              fontSize: '11px', color: C.primary, fontFamily: '"Cinzel", serif',
-              border: `1px solid ${C.primary}44`, padding: '2px 8px', background: C.primarySoft,
+              fontSize: 11, color: C.primary, fontFamily: FONT.display, fontWeight: 600,
+              border: `1px solid ${C.primary}44`, padding: '2px 9px', borderRadius: 999, background: C.primarySoft,
             }}>{count}</span>
           )}
         </div>
         {right && <div>{right}</div>}
       </div>
-      <div style={{
-        height: '1px', marginTop: '14px',
-        background: `linear-gradient(to right, ${C.primary}55, ${C.aurora}22, transparent)`,
-      }} />
+      <KnotRule color={C.gold} style={{ marginTop: 12 }} />
     </div>
+  )
+}
+
+function ChevronIcon({ dir }) {
+  return (
+    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <path d={dir < 0 ? 'M15 5l-7 7 7 7' : 'M9 5l7 7-7 7'} />
+    </svg>
   )
 }
 
 // ── Horizontal scroll container with arrow buttons ────────────────────────────
 function HorizontalScroll({
   children, isCompact,
-  scrollAmount = 520, gap = '14px', paddingTop = '12px', paddingBottom = '12px',
+  scrollAmount = 540, gap = '16px', paddingTop = '14px', paddingBottom = '14px',
 }) {
   const ref = useRef(null)
   const [canLeft,  setCanLeft]  = useState(false)
@@ -140,62 +129,41 @@ function HorizontalScroll({
   // Arrows are desktop-only; on mobile the strip is swipeable directly.
   const showArrows = !isCompact
 
-  const arrowStyle = {
-    position: 'absolute', top: '50%', transform: 'translateY(-50%)', zIndex: 10,
-    width: '32px', height: '32px', borderRadius: '8px',
-    background: 'rgba(5,12,16,0.85)', backdropFilter: 'blur(6px)',
-    border: `1px solid ${C.borderPrimary}`, color: C.gold, fontSize: '14px',
-    cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center',
-    boxShadow: '0 4px 14px rgba(0,0,0,0.6)',
-    transition: 'border-color 0.2s ease, transform 0.2s ease, color 0.2s ease',
-  }
+  const arrow = side => ({
+    position: 'absolute', top: '50%', [side]: 6, transform: 'translateY(-50%)', zIndex: 10,
+    width: 40, height: 40, borderRadius: '50%',
+    background: 'rgba(9,14,28,0.92)',
+    border: `1px solid ${C.borderGold}`, color: C.gold,
+    cursor: 'pointer', display: 'grid', placeItems: 'center',
+    boxShadow: '0 6px 20px rgba(0,0,0,0.6)',
+    transition: 'border-color .2s ease, color .2s ease, box-shadow .2s ease',
+  })
+  const hoverOn  = e => { e.currentTarget.style.borderColor = C.gold; e.currentTarget.style.boxShadow = `0 0 18px ${C.gold}44` }
+  const hoverOff = e => { e.currentTarget.style.borderColor = C.borderGold; e.currentTarget.style.boxShadow = '0 6px 20px rgba(0,0,0,0.6)' }
 
   return (
     <div style={{ position: 'relative', overflow: 'visible' }}>
       {showArrows && canLeft && (
-        <button
-          onClick={() => scroll(-1)} aria-label="Scroll left"
-          style={{ ...arrowStyle, left: '8px' }}
-          onMouseEnter={e => {
-            e.currentTarget.style.borderColor = C.primary
-            e.currentTarget.style.color = C.primary
-            e.currentTarget.style.transform = 'translateY(-50%) translateX(-2px)'
-          }}
-          onMouseLeave={e => {
-            e.currentTarget.style.borderColor = C.borderPrimary
-            e.currentTarget.style.color = C.gold
-            e.currentTarget.style.transform = 'translateY(-50%)'
-          }}
-        >❮</button>
+        <button onClick={() => scroll(-1)} aria-label="Scroll left" style={arrow('left')} onMouseEnter={hoverOn} onMouseLeave={hoverOff}>
+          <ChevronIcon dir={-1} />
+        </button>
       )}
       <div
         ref={ref} onScroll={check} className="hide-scroll"
         style={{
           display: 'flex', gap, overflowX: 'auto', overflowY: 'hidden',
-          paddingBottom, paddingTop,
-          paddingLeft:  showArrows && canLeft  ? '44px' : 0,
-          paddingRight: showArrows && canRight ? '44px' : 0,
+          paddingBottom, paddingTop, paddingLeft: 2, paddingRight: 2,
           width: '100%', boxSizing: 'border-box',
           scrollbarWidth: 'none', msOverflowStyle: 'none',
+          scrollSnapType: isCompact ? 'x proximity' : 'none',
         }}
       >
         {children}
       </div>
       {showArrows && canRight && (
-        <button
-          onClick={() => scroll(1)} aria-label="Scroll right"
-          style={{ ...arrowStyle, right: '8px' }}
-          onMouseEnter={e => {
-            e.currentTarget.style.borderColor = C.primary
-            e.currentTarget.style.color = C.primary
-            e.currentTarget.style.transform = 'translateY(-50%) translateX(2px)'
-          }}
-          onMouseLeave={e => {
-            e.currentTarget.style.borderColor = C.borderPrimary
-            e.currentTarget.style.color = C.gold
-            e.currentTarget.style.transform = 'translateY(-50%)'
-          }}
-        >❯</button>
+        <button onClick={() => scroll(1)} aria-label="Scroll right" style={arrow('right')} onMouseEnter={hoverOn} onMouseLeave={hoverOff}>
+          <ChevronIcon dir={1} />
+        </button>
       )}
     </div>
   )
@@ -217,74 +185,59 @@ function AnimeCard({ item, onNavigate, isCompact }) {
 
   return (
     <div
-      onClick={() => onNavigate('Info', item.id)}
+      {...clickable(() => onNavigate('Info', item.id))}
+      aria-label={title}
       onMouseEnter={() => setHovered(true)}
       onMouseLeave={() => setHovered(false)}
       style={{
-        flexShrink: 0, width: `${w}px`, cursor: 'pointer',
-        transform: hovered ? 'translateY(-8px) scale(1.02)' : 'translateY(0) scale(1)',
-        transition: 'transform 0.3s ease',
+        flexShrink: 0, width: w, cursor: 'pointer', scrollSnapAlign: 'start', borderRadius: RADIUS,
+        transform: hovered ? 'translateY(-8px)' : 'none',
+        transition: 'transform .45s cubic-bezier(.16,1,.3,1)',
       }}
     >
       <div style={{
-        width: `${w}px`, height: `${h}px`, background: C.surface,
-        border: `1px solid ${hovered ? fColor + '99' : C.borderPrimary}`,
+        width: w, height: h, background: C.surface, borderRadius: RADIUS,
+        border: `1px solid ${hovered ? fColor + 'aa' : 'rgba(255,255,255,0.06)'}`,
         overflow: 'hidden', position: 'relative',
         boxShadow: hovered
-          ? `0 16px 48px rgba(0,0,0,0.7), 0 0 0 1px ${fColor}44`
-          : '0 4px 16px rgba(0,0,0,0.5)',
-        transition: 'all 0.3s ease',
+          ? `0 22px 50px rgba(0,0,0,0.65), 0 0 30px ${fColor}33`
+          : '0 8px 22px rgba(0,0,0,0.45)',
+        transition: 'border-color .3s ease, box-shadow .3s ease',
       }}>
         {cover
-          ? <img src={cover} alt={title} style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
-          : (
-            <div style={{
-              width: '100%', height: '100%',
-              display: 'flex', alignItems: 'center', justifyContent: 'center',
-              color: C.textDim, fontSize: '32px',
-              background: `linear-gradient(135deg, ${C.surface}, ${C.bg})`,
-            }}>✦</div>
-          )
+          ? <img src={cover} alt="" loading="lazy" style={{ width: '100%', height: '100%', objectFit: 'cover', transform: hovered ? 'scale(1.06)' : 'none', transition: 'transform .6s cubic-bezier(.16,1,.3,1)' }} />
+          : placeholder(isCompact ? 26 : 34)
         }
-        <div style={{
-          position: 'absolute', top: '8px', left: '8px',
-          padding: isCompact ? '2px 6px' : '3px 8px',
-          background: 'rgba(5,12,16,0.85)', border: `1px solid ${fColor}66`,
-          fontSize: isCompact ? '8px' : '9px', letterSpacing: '0.15em', color: fColor, fontFamily: '"Cinzel", serif',
-        }}>{format}</div>
+        {/* soft shade so badges read on bright art */}
+        <div style={{ position: 'absolute', inset: 0, background: 'linear-gradient(180deg, rgba(7,11,22,0.45), transparent 28%, transparent 62%, rgba(7,11,22,0.7))' }} />
+        <PosterBadge color={fColor} style={{ top: 8, left: 8, fontSize: isCompact ? 8 : 9 }}>{format}</PosterBadge>
         {hasScore && (
-          <div style={{
-            position: 'absolute',
-            top:    isCompact ? 'auto' : '8px',
-            bottom: isCompact ? '8px'  : 'auto',
-            right: '8px',
-            padding: isCompact ? '2px 6px' : '3px 8px',
-            background: 'rgba(5,12,16,0.85)', border: `1px solid ${C.gold}55`,
-            fontSize: isCompact ? '9px' : '10px', color: C.gold, fontFamily: '"Cinzel", serif', fontWeight: 700,
-          }}>★ {score}</div>
+          <PosterBadge color={C.gold} style={{ bottom: 8, right: 8, fontSize: isCompact ? 9 : 10, fontWeight: 700 }}>
+            ★ {score}
+          </PosterBadge>
         )}
         <div style={{
           position: 'absolute', inset: 0,
-          background: `linear-gradient(to top, ${fColor}33, transparent 60%)`,
-          opacity: hovered ? 1 : 0, transition: 'opacity 0.3s',
+          background: `linear-gradient(to top, ${fColor}40, transparent 55%)`,
+          opacity: hovered ? 1 : 0, transition: 'opacity .3s',
         }} />
-        {hovered && <Corners color={fColor} size={10} opacity={0.7} />}
+        <div style={{ opacity: hovered ? 1 : 0, transition: 'opacity .3s' }}>
+          <Filigree color={fColor} size={isCompact ? 10 : 13} opacity={0.9} />
+        </div>
       </div>
-      <div style={{ marginTop: '10px', padding: '0 2px' }}>
+      <div style={{ marginTop: 10, padding: '0 2px' }}>
         <div style={{
-          fontSize: isCompact ? '11px' : '13px', fontWeight: 600,
+          fontSize: isCompact ? 12 : 13.5, fontWeight: 600,
           color: hovered ? C.text : C.textMuted,
-          transition: 'color 0.25s', lineHeight: 1.35,
+          transition: 'color .25s', lineHeight: 1.35,
           overflow: 'hidden', display: '-webkit-box',
           WebkitLineClamp: 2, WebkitBoxOrient: 'vertical',
         }}>{title}</div>
-        <div style={{ display: 'flex', gap: '8px', alignItems: 'center', marginTop: '5px' }}>
-          {year && <span style={{ fontSize: isCompact ? '10px' : '11px', color: C.textDim }}>{year}</span>}
-          {item.episodes && (
-            <span style={{
-              fontSize: '9px', color: fColor + 'aa',
-              fontFamily: '"Cinzel", serif', letterSpacing: '0.1em',
-            }}>{item.episodes} eps</span>
+        <div style={{ display: 'flex', gap: 8, alignItems: 'center', marginTop: 5 }}>
+          {year && <span style={{ fontSize: 11, color: C.textDim }}>{year}</span>}
+          {year && item.episodes > 0 && <span aria-hidden="true" style={{ width: 3, height: 3, borderRadius: '50%', background: C.textDim }} />}
+          {item.episodes > 0 && (
+            <span style={{ fontSize: 10, color: fColor, opacity: .85, fontFamily: FONT.display, letterSpacing: '0.08em' }}>{item.episodes} eps</span>
           )}
         </div>
       </div>
@@ -293,25 +246,25 @@ function AnimeCard({ item, onNavigate, isCompact }) {
 }
 
 // ── Skeleton card (shared) ────────────────────────────────────────────────────
+const shimmerBg = {
+  background: `linear-gradient(110deg, ${C.surface} 30%, ${C.surfaceHover} 50%, ${C.surface} 70%)`,
+  backgroundSize: '200% 100%', animation: 'shimmer 1.6s infinite',
+}
+
 function SkeletonCard({ isCompact }) {
   const w = isCompact ? CARD_W.compact : CARD_W.full
   const h = isCompact ? CARD_H.compact : CARD_H.full
   return (
-    <div style={{ flexShrink: 0, width: `${w}px`, display: 'flex', flexDirection: 'column', gap: '8px' }}>
-      <div style={{
-        width: `${w}px`, height: `${h}px`,
-        background: `linear-gradient(110deg, ${C.surface} 30%, ${C.surfaceHover} 50%, ${C.surface} 70%)`,
-        backgroundSize: '200% 100%', animation: 'shimmer 1.4s infinite',
-        border: `1px solid ${C.borderPrimary}`,
-      }} />
-      <div style={{ height: '12px', width: '80%', background: C.surface, borderRadius: '2px' }} />
-      <div style={{ height: '10px', width: '50%', background: C.surface, borderRadius: '2px' }} />
+    <div style={{ flexShrink: 0, width: w, display: 'flex', flexDirection: 'column', gap: 8 }}>
+      <div style={{ width: w, height: h, borderRadius: RADIUS, ...shimmerBg }} />
+      <div style={{ height: 12, width: '80%', background: C.surface, borderRadius: 4 }} />
+      <div style={{ height: 10, width: '50%', background: C.surface, borderRadius: 4 }} />
     </div>
   )
 }
 
 // ── 1. STATS ROW ──────────────────────────────────────────────────────────────
-function StatCard({ label, value, color, rune, isCompact }) {
+function StatCard({ label, value, color, rune, isCompact, wide = false }) {
   const [hovered, setHovered] = useState(false)
   const isNumeric = typeof value === 'number' ||
     (typeof value === 'string' && !isNaN(parseFloat(value)) && value !== '—')
@@ -331,53 +284,38 @@ function StatCard({ label, value, color, rune, isCompact }) {
       onMouseEnter={() => setHovered(true)}
       onMouseLeave={() => setHovered(false)}
       style={{
-        flex: isCompact ? '1 1 100px' : '1 1 140px',
-        padding: isCompact ? '18px 10px 14px' : '28px 20px 22px',
-        background: hovered
-          ? `linear-gradient(135deg, ${C.surfaceHover}, ${C.surface})`
-          : `linear-gradient(135deg, ${C.surface}, ${C.bg})`,
-        border: `1px solid ${hovered ? color + 'cc' : C.borderPrimary}`,
-        boxShadow: hovered
-          ? `0 0 40px ${color}55, 0 0 120px ${color}22, inset 0 0 30px rgba(0,0,0,0.3)`
-          : 'none',
-        transition: 'border-color 0.35s ease, box-shadow 0.35s ease, background 0.35s ease',
+        gridColumn: wide ? '1 / -1' : 'auto',
+        padding: isCompact ? '16px 8px 14px' : '26px 18px 22px',
+        borderRadius: 16,
+        background: `radial-gradient(120% 90% at 50% 0%, ${color}${hovered ? '26' : '12'}, transparent 60%), linear-gradient(180deg, rgba(21,32,57,0.8), rgba(14,21,38,0.7))`,
+        border: `1px solid ${hovered ? color + 'aa' : 'rgba(255,255,255,0.07)'}`,
+        boxShadow: hovered ? `0 0 34px ${color}33, inset 0 1px 0 rgba(255,255,255,0.06)` : 'inset 0 1px 0 rgba(255,255,255,0.05)',
+        transform: hovered ? 'translateY(-3px)' : 'none',
+        transition: 'border-color .35s ease, box-shadow .35s ease, background .35s ease, transform .35s cubic-bezier(.16,1,.3,1)',
         cursor: 'default', position: 'relative', overflow: 'hidden', textAlign: 'center',
         minWidth: 0, boxSizing: 'border-box',
       }}
     >
-      <Corners color={hovered ? color : C.primary} size={isCompact ? 8 : 10} opacity={hovered ? 0.8 : 0.3} />
-      <div style={{
-        position: 'absolute', top: 0, left: '15%', right: '15%', height: '1px',
-        background: `linear-gradient(to right, transparent, ${color}, transparent)`,
-        opacity: hovered ? 1 : 0.25, transition: 'opacity 0.35s',
-      }} />
-      <div style={{
-        fontFamily: '"Cinzel", serif', fontSize: isCompact ? '11px' : '14px', letterSpacing: '0.1em',
-        color: hovered ? color : C.textDim, marginBottom: isCompact ? '6px' : '10px', transition: 'color 0.35s',
-      }}>{rune}</div>
-      <div style={{
-        marginBottom: isCompact ? '6px' : '10px',
-        display: 'flex', justifyContent: 'center', alignItems: 'baseline',
-      }}>
+      <Filigree color={color} size={isCompact ? 9 : 12} opacity={hovered ? 0.9 : 0.35} />
+      <div style={{ display: 'flex', justifyContent: 'center', marginBottom: isCompact ? 6 : 10 }}>
+        <RuneStone rune={rune} color={color} size={isCompact ? 22 : 28} />
+      </div>
+      <div style={{ marginBottom: isCompact ? 4 : 8, display: 'flex', justifyContent: 'center', alignItems: 'baseline' }}>
         {isNumeric ? (
           <Counter
             value={numericValue} places={places} fontSize={isCompact ? 24 : 36} padding={4} gap={1}
             horizontalPadding={0} borderRadius={0} gradientHeight={0}
             textColor={hovered ? color : C.text} fontWeight={700}
-            counterStyle={{ fontFamily: '"Cinzel", serif', transition: 'color 0.35s' }}
+            counterStyle={{ fontFamily: FONT.display, transition: 'color .35s' }}
           />
         ) : (
-          <span style={{
-            fontSize: isCompact ? '24px' : '36px', fontWeight: 700, lineHeight: 1,
-            color: hovered ? color : C.text,
-            fontFamily: '"Cinzel", serif', transition: 'color 0.35s',
-          }}>{value}</span>
+          <span style={{ fontSize: isCompact ? 24 : 36, fontWeight: 700, lineHeight: 1, color: hovered ? color : C.text, fontFamily: FONT.display, transition: 'color .35s' }}>{value}</span>
         )}
       </div>
       <div style={{
-        fontSize: isCompact ? '8px' : '10px', letterSpacing: isCompact ? '0.15em' : '0.25em',
+        fontSize: isCompact ? 8.5 : 10, letterSpacing: isCompact ? '0.12em' : '0.24em', fontWeight: 600,
         color: hovered ? color : C.textMuted,
-        textTransform: 'uppercase', fontFamily: '"Cinzel", serif', transition: 'color 0.35s',
+        textTransform: 'uppercase', fontFamily: FONT.display, transition: 'color .35s',
         whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis',
       }}>{label}</div>
     </div>
@@ -391,20 +329,19 @@ function StatsRow({ anime, isCompact }) {
     : '—'
 
   return (
-    <div style={{
-      display: 'flex', gap: isCompact ? '8px' : '12px', flexWrap: 'wrap',
-      marginBottom: isCompact ? '36px' : '52px',
-    }}>
-      <StatCard label="Total"         value={anime.length}                                          color={C.primary} rune="ᚨ" isCompact={isCompact} />
-      <StatCard label="Watching"      value={anime.filter(a => a.status === 'Watching').length}      color={C.primary} rune="ᚹ" isCompact={isCompact} />
-      <StatCard label="Completed"     value={anime.filter(a => a.status === 'Completed').length}     color={C.green}   rune="ᚲ" isCompact={isCompact} />
-      <StatCard label="Plan to Watch" value={anime.filter(a => a.status === 'Plan to Watch').length} color={C.aurora}  rune="ᛈ" isCompact={isCompact} />
-      <StatCard label="On Hold"       value={anime.filter(a => a.status === 'On Hold').length}       color={C.crystal} rune="ᚺ" isCompact={isCompact} />
-      <StatCard label="Dropped"       value={anime.filter(a => a.status === 'Dropped').length}       color={C.red}     rune="ᛞ" isCompact={isCompact} />
-      <StatCard label="Avg Rating"    value={avgRating}                                              color={C.gold}    rune="★" isCompact={isCompact} />
+    <div className="alf-section" style={{ display: 'grid', gridTemplateColumns: isCompact ? 'repeat(3, minmax(0, 1fr))' : 'repeat(7, minmax(0, 1fr))', gap: isCompact ? 8 : 12, marginBottom: isCompact ? 40 : 60 }}>
+      <StatCard label="Total"         value={anime.length}                                          color={C.primary}                 rune="ᚨ" isCompact={isCompact} />
+      <StatCard label="Watching"      value={anime.filter(a => a.status === 'Watching').length}      color={STATUS_COLOR.Watching}      rune="ᚹ" isCompact={isCompact} />
+      <StatCard label="Completed"     value={anime.filter(a => a.status === 'Completed').length}     color={STATUS_COLOR.Completed}     rune="ᚲ" isCompact={isCompact} />
+      <StatCard label="Plan to Watch" value={anime.filter(a => a.status === 'Plan to Watch').length} color={STATUS_COLOR['Plan to Watch']} rune="ᛈ" isCompact={isCompact} />
+      <StatCard label="On Hold"       value={anime.filter(a => a.status === 'On Hold').length}       color={STATUS_COLOR['On Hold']}    rune="ᚺ" isCompact={isCompact} />
+      <StatCard label="Dropped"       value={anime.filter(a => a.status === 'Dropped').length}       color={STATUS_COLOR.Dropped}       rune="ᛞ" isCompact={isCompact} />
+      <StatCard label="Avg Rating"    value={avgRating}                                              color={C.gold}                    rune="★" isCompact={isCompact} wide={isCompact} />
     </div>
   )
 }
+
+const sectionGap = isCompact => ({ marginBottom: isCompact ? 44 : 64 })
 
 // ── 2. TRENDING ───────────────────────────────────────────────────────────────
 function TrendingSection({ onNavigate, isCompact }) {
@@ -421,23 +358,23 @@ function TrendingSection({ onNavigate, isCompact }) {
   }, [])
 
   if (loading) return (
-    <div style={{ marginBottom: '52px' }}>
+    <section style={sectionGap(isCompact)}>
       <SectionHeader title="Trending Now" rune="ᚦ" isCompact={isCompact} />
-      <div style={{ display: 'flex', gap: isCompact ? '8px' : '14px', overflow: 'hidden' }}>
-        {Array.from({ length: isCompact ? 4 : 6 }).map((_, i) => <SkeletonCard key={i} isCompact={isCompact} />)}
+      <div style={{ display: 'flex', gap: isCompact ? 10 : 16, overflow: 'hidden' }}>
+        {Array.from({ length: isCompact ? 4 : 7 }).map((_, i) => <SkeletonCard key={i} isCompact={isCompact} />)}
       </div>
-    </div>
+    </section>
   )
 
   if (!items.length) return null
 
   return (
-    <div style={{ marginBottom: '52px' }}>
+    <section className="alf-section" style={sectionGap(isCompact)}>
       <SectionHeader title="Trending Now" rune="ᚦ" count={items.length} isCompact={isCompact} />
-      <HorizontalScroll isCompact={isCompact} gap={isCompact ? '8px' : '14px'}>
+      <HorizontalScroll isCompact={isCompact} gap={isCompact ? '10px' : '16px'}>
         {items.map(item => <AnimeCard key={item.id} item={item} onNavigate={onNavigate} isCompact={isCompact} />)}
       </HorizontalScroll>
-    </div>
+    </section>
   )
 }
 
@@ -449,77 +386,64 @@ function WatchingCard({ anime, onNavigate, isCompact }) {
     : null
   const canNav = !!anime.anilistId
 
-  const w = isCompact ? CARD_W.compact - 10 : 150
-  const h = isCompact ? CARD_H.compact - 10 : 210
+  const w = isCompact ? CARD_W.compact : 156
+  const h = isCompact ? CARD_H.compact : 224
 
   return (
     <div
-      onClick={() => canNav && onNavigate('Info', anime.anilistId)}
+      {...clickable(() => onNavigate('Info', anime.anilistId), canNav)}
+      aria-label={anime.title}
       onMouseEnter={() => setHovered(true)}
       onMouseLeave={() => setHovered(false)}
       style={{
-        flexShrink: 0, width: `${w}px`,
+        flexShrink: 0, width: w, borderRadius: RADIUS, scrollSnapAlign: 'start',
         cursor: canNav ? 'pointer' : 'default',
-        transform: hovered ? 'translateY(-8px)' : 'translateY(0)',
-        transition: 'transform 0.3s ease',
+        transform: hovered ? 'translateY(-8px)' : 'none',
+        transition: 'transform .45s cubic-bezier(.16,1,.3,1)',
       }}
     >
       <div style={{
-        width: `${w}px`, height: `${h}px`, background: C.surface,
-        border: `1px solid ${hovered ? C.primary + '88' : C.borderPrimary}`,
+        width: w, height: h, background: C.surface, borderRadius: RADIUS,
+        border: `1px solid ${hovered ? C.primary + 'aa' : 'rgba(255,255,255,0.06)'}`,
         overflow: 'hidden', position: 'relative',
-        boxShadow: hovered
-          ? `0 12px 40px ${C.primarySoft}, 0 0 0 1px ${C.primary}33`
-          : '0 4px 16px rgba(0,0,0,0.5)',
-        transition: 'all 0.3s ease',
+        boxShadow: hovered ? `0 22px 50px rgba(0,0,0,0.6), 0 0 30px ${C.primary}33` : '0 8px 22px rgba(0,0,0,0.45)',
+        transition: 'border-color .3s ease, box-shadow .3s ease',
       }}>
         {anime.coverImage
-          ? <img src={anime.coverImage} alt={anime.title}
-              style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
-          : <div style={{
-              width: '100%', height: '100%',
-              display: 'flex', alignItems: 'center', justifyContent: 'center',
-              color: C.textDim, fontSize: '32px',
-              background: `linear-gradient(135deg, ${C.surface}, ${C.bg})`,
-            }}>✦</div>
+          ? <img src={anime.coverImage} alt="" loading="lazy" style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
+          : placeholder(isCompact ? 26 : 34)
         }
-        <div style={{
-          position: 'absolute', top: '8px', left: '8px',
-          padding: isCompact ? '2px 6px' : '3px 8px',
-          background: 'rgba(5,12,16,0.5)', backdropFilter: 'blur(3px)',
-          border: `1px solid ${C.gold}55`,
-          fontSize: isCompact ? '8px' : '9px', letterSpacing: '0.15em',
-          color: C.gold, fontFamily: '"Cinzel", serif',
-        }}>{anime.format}</div>
-        <div style={{
-          position: 'absolute', inset: 0,
-          background: `linear-gradient(to top, ${C.primary}22, transparent)`,
-          opacity: hovered ? 1 : 0, transition: 'opacity 0.3s',
-        }} />
-        {hovered && <Corners color={C.primary} size={10} opacity={0.7} />}
+        <div style={{ position: 'absolute', inset: 0, background: 'linear-gradient(180deg, rgba(7,11,22,0.45), transparent 30%, transparent 55%, rgba(7,11,22,0.85))' }} />
+        {anime.format && <PosterBadge color={C.gold} style={{ top: 8, left: 8, fontSize: isCompact ? 8 : 9 }}>{anime.format}</PosterBadge>}
+        {anime.episodes?.total > 0 && (
+          <div style={{ position: 'absolute', left: 10, right: 10, bottom: 10, display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', fontFamily: FONT.display }}>
+            <span style={{ fontSize: isCompact ? 9 : 10, letterSpacing: '0.18em', color: C.primary }}>EP</span>
+            <span style={{ fontSize: isCompact ? 12 : 14, fontWeight: 700, color: C.text }}>
+              {anime.episodes.current}<span style={{ color: C.textMuted, fontWeight: 400 }}> / {anime.episodes.total}</span>
+            </span>
+          </div>
+        )}
+        <div style={{ opacity: hovered ? 1 : 0, transition: 'opacity .3s' }}>
+          <Filigree color={C.primary} size={isCompact ? 10 : 13} opacity={0.9} />
+        </div>
       </div>
       {progress !== null && (
-        <div style={{ height: '2px', background: C.borderPrimary, marginTop: '6px', overflow: 'hidden' }}>
+        <div style={{ height: 3, background: 'rgba(255,255,255,0.07)', marginTop: 8, borderRadius: 3, overflow: 'hidden' }}>
           <div style={{
-            height: '100%', width: `${Math.min(progress, 100)}%`,
+            height: '100%', width: `${Math.min(progress, 100)}%`, borderRadius: 3,
             background: `linear-gradient(to right, ${C.aurora}, ${C.primary})`,
-            boxShadow: `0 0 6px ${C.primary}`,
-            transition: 'width 0.5s ease',
+            boxShadow: `0 0 8px ${C.primary}`,
+            transition: 'width .5s ease',
           }} />
         </div>
       )}
       <div style={{
-        marginTop: '8px', fontSize: isCompact ? '11px' : '12px', fontWeight: 600,
+        marginTop: 8, fontSize: isCompact ? 12 : 13, fontWeight: 600,
         color: hovered ? C.text : C.textMuted,
-        transition: 'color 0.3s', lineHeight: 1.3,
+        transition: 'color .3s', lineHeight: 1.3,
         overflow: 'hidden', display: '-webkit-box',
         WebkitLineClamp: 2, WebkitBoxOrient: 'vertical',
       }}>{anime.title}</div>
-      {anime.episodes?.total > 0 && (
-        <div style={{ fontSize: '11px', color: C.textDim, marginTop: '3px' }}>
-          Ep {anime.episodes.current} / {anime.episodes.total}
-        </div>
-      )}
     </div>
   )
 }
@@ -528,12 +452,12 @@ function CurrentlyWatchingSection({ anime, onNavigate, isCompact }) {
   const watching = anime.filter(a => a.status === 'Watching')
   if (!watching.length) return null
   return (
-    <div style={{ marginBottom: '52px' }}>
+    <section className="alf-section" style={sectionGap(isCompact)}>
       <SectionHeader title="Currently Watching" rune="ᚹ" count={watching.length} isCompact={isCompact} />
-      <HorizontalScroll isCompact={isCompact} gap={isCompact ? '8px' : '14px'}>
+      <HorizontalScroll isCompact={isCompact} gap={isCompact ? '10px' : '16px'}>
         {watching.map(a => <WatchingCard key={a._id} anime={a} onNavigate={onNavigate} isCompact={isCompact} />)}
       </HorizontalScroll>
-    </div>
+    </section>
   )
 }
 
@@ -543,6 +467,7 @@ function Top10SearchModal({ position, existingIds, onClose, onSaved, isCompact }
   const [results, setResults] = useState([])
   const [loading, setLoading] = useState(false)
   const [saving,  setSaving]  = useState(false)
+  const [error,   setError]   = useState('')
   const [focused, setFocused] = useState(false)
   const inputRef = useRef(null)
   const requestId = useRef(0)
@@ -571,9 +496,18 @@ function Top10SearchModal({ position, existingIds, onClose, onSaved, isCompact }
 
   useEffect(() => { inputRef.current?.focus() }, [])
 
+  // Escape closes; the page behind doesn't scroll while the modal is open
+  useEffect(() => {
+    const onKey = e => { if (e.key === 'Escape') onClose() }
+    window.addEventListener('keydown', onKey)
+    const prev = document.body.style.overflow
+    document.body.style.overflow = 'hidden'
+    return () => { window.removeEventListener('keydown', onKey); document.body.style.overflow = prev }
+  }, [onClose])
+
   const select = async (item) => {
     if (saving || existingIds.includes(item.id)) return
-    setSaving(true)
+    setSaving(true); setError('')
     try {
       await axios.put(`${TOP10_SLOT}/${position}`, {
         anilistId:  item.id,
@@ -586,6 +520,7 @@ function Top10SearchModal({ position, existingIds, onClose, onSaved, isCompact }
       onClose()
     } catch (err) {
       console.error('Top10 save error:', err)
+      setError(err.response?.data?.message || 'Could not save this pick. Try again.')
     } finally {
       setSaving(false)
     }
@@ -596,136 +531,123 @@ function Top10SearchModal({ position, existingIds, onClose, onSaved, isCompact }
       onClick={e => e.target === e.currentTarget && onClose()}
       style={{
         position: 'fixed', inset: 0, zIndex: 600,
-        background: 'rgba(4,8,16,0.92)', backdropFilter: 'blur(8px)',
+        background: 'rgba(4,6,14,0.88)',
         display: 'flex', alignItems: 'center', justifyContent: 'center',
-        padding: isCompact ? '12px' : '24px',
+        padding: isCompact ? 12 : 24,
       }}
     >
-      <div style={{
-        background: C.surface, border: `1px solid ${C.borderPrimary}`,
-        width: '100%', maxWidth: '600px', maxHeight: '85vh', overflowY: 'auto',
-        position: 'relative', boxShadow: '0 0 80px rgba(0,0,0,0.8)',
+      <div role="dialog" aria-modal="true" aria-label={`Choose anime for Top 10 slot ${position}`} style={{
+        background: `linear-gradient(180deg, ${C.surfaceHover}, ${C.surface} 30%)`,
+        border: `1px solid ${C.borderGold}`, borderRadius: 18,
+        width: '100%', maxWidth: 620, maxHeight: '85vh', overflowY: 'auto',
+        position: 'relative', boxShadow: `0 30px 90px rgba(0,0,0,0.8), 0 0 60px ${C.gold}14`,
+        animation: 'alf-rise .35s cubic-bezier(.16,1,.3,1)',
       }}>
-        <Corners color={C.primary} size={12} opacity={0.4} />
+        <Filigree color={C.gold} size={14} opacity={0.6} />
 
         <div style={{
           padding: isCompact ? '16px 18px 12px' : '18px 24px 14px',
-          borderBottom: `1px solid ${C.borderPrimary}`,
+          borderBottom: `1px solid ${C.borderGold}`,
           display: 'flex', alignItems: 'center', justifyContent: 'space-between',
-          position: 'sticky', top: 0, background: C.surface, zIndex: 10,
+          position: 'sticky', top: 0, background: C.surfaceHover, zIndex: 10,
         }}>
-          <span style={{
-            fontFamily: '"Cinzel", serif', fontSize: isCompact ? '11px' : '12px',
-            letterSpacing: '0.3em', color: C.primary,
-          }}>SELECT FOR SLOT #{position}</span>
+          <span style={{ display: 'flex', alignItems: 'center', gap: 10, fontFamily: FONT.display, fontSize: isCompact ? 11 : 12, fontWeight: 700, letterSpacing: '0.26em', color: C.gold }}>
+            <RuneStone rune={String(position)} color={C.gold} size={26} />
+            SELECT FOR SLOT {position}
+          </span>
           <button
-            onClick={onClose}
-            style={{ background: 'none', border: 'none', color: C.textDim, fontSize: '20px', cursor: 'pointer', padding: '4px' }}
-            onMouseEnter={e => e.currentTarget.style.color = C.text}
-            onMouseLeave={e => e.currentTarget.style.color = C.textDim}
+            onClick={onClose} aria-label="Close"
+            style={{ width: 36, height: 36, borderRadius: '50%', background: 'rgba(255,255,255,0.04)', border: `1px solid rgba(255,255,255,0.08)`, color: C.textMuted, fontSize: 18, cursor: 'pointer', lineHeight: 1 }}
           >×</button>
         </div>
 
-        <div style={{ padding: isCompact ? '16px 18px 14px' : '20px 24px 16px', display: 'flex', gap: '10px' }}>
+        <div style={{ padding: isCompact ? '16px 18px 14px' : '20px 24px 16px', display: 'flex', gap: 10 }}>
           <div style={{ flex: 1, position: 'relative' }}>
-            <span style={{
-              position: 'absolute', left: '12px', top: '50%',
-              transform: 'translateY(-50%)',
-              color: focused ? C.primary : C.textDim, fontSize: '14px', pointerEvents: 'none',
-            }}>⌕</span>
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke={focused ? C.primary : C.textMuted} strokeWidth="1.8" strokeLinecap="round" aria-hidden="true"
+              style={{ position: 'absolute', left: 14, top: '50%', transform: 'translateY(-50%)', pointerEvents: 'none' }}>
+              <circle cx="10.5" cy="10.5" r="6.5" /><path d="M15.5 15.5L21 21" />
+            </svg>
             <input
               ref={inputRef}
               value={query}
+              aria-label="Search anime title"
               onChange={e => setQuery(e.target.value)}
               onKeyDown={e => e.key === 'Enter' && runSearch(query)}
               onFocus={() => setFocused(true)}
               onBlur={() => setFocused(false)}
-              placeholder="Search anime title..."
+              placeholder="Search anime title…"
               style={{
-                width: '100%', padding: '10px 34px 10px 36px',
+                width: '100%', height: 44, padding: '0 36px 0 40px', borderRadius: 999,
                 background: C.input,
                 border: `1px solid ${focused ? C.primary + '88' : C.borderPrimary}`,
-                color: C.text, fontSize: '13px', fontFamily: 'inherit',
-                outline: 'none', boxSizing: 'border-box', transition: 'border-color 0.2s',
+                color: C.text, fontSize: 14, fontFamily: 'inherit',
+                outline: 'none', boxSizing: 'border-box', transition: 'border-color .2s',
               }}
             />
             {query && (
               <button
                 onClick={() => setQuery('')}
                 aria-label="Clear search"
-                style={{
-                  position: 'absolute', right: '10px', top: '50%',
-                  transform: 'translateY(-50%)', background: 'none', border: 'none',
-                  color: C.textDim, fontSize: '15px', cursor: 'pointer', padding: '2px 4px',
-                }}
+                style={{ position: 'absolute', right: 8, top: '50%', transform: 'translateY(-50%)', width: 28, height: 28, background: 'none', border: 'none', color: C.textMuted, fontSize: 16, cursor: 'pointer' }}
               >×</button>
             )}
           </div>
           <button
             onClick={() => runSearch(query)} disabled={loading || saving}
             style={{
-              fontFamily: '"Cinzel", serif', fontSize: '11px', letterSpacing: '0.15em',
-              color: C.primary, background: C.primarySoft,
-              border: `1px solid ${C.primary}55`, padding: '0 20px',
+              fontFamily: FONT.display, fontSize: 11, fontWeight: 600, letterSpacing: '0.16em',
+              color: C.bg, background: `linear-gradient(135deg, ${C.primary}, #5FD3AA)`,
+              border: 'none', borderRadius: 999, padding: '0 20px', minHeight: 44,
               cursor: loading || saving ? 'wait' : 'pointer', opacity: loading || saving ? 0.6 : 1,
-              whiteSpace: 'nowrap', transition: 'all 0.2s',
+              whiteSpace: 'nowrap',
             }}
-          >{loading ? 'Searching…' : saving ? 'Saving…' : 'Search'}</button>
+          >{loading ? 'Seeking…' : saving ? 'Saving…' : 'Search'}</button>
         </div>
 
+        {error && <div role="alert" style={{ padding: '0 24px 12px', color: C.red, fontSize: 12 }}>{error}</div>}
+
         {!loading && query.trim() && results.length === 0 && (
-          <div style={{ padding: '0 24px 28px', textAlign: 'center', color: C.textDim, fontSize: '12px', letterSpacing: '0.05em' }}>
-            No anime found for "{query}"
+          <div style={{ padding: '0 24px 28px', textAlign: 'center', color: C.textMuted, fontSize: 16, fontFamily: FONT.story, fontStyle: 'italic' }}>
+            No anime found for “{query}”
           </div>
         )}
 
         <div style={{
-          padding: `0 ${isCompact ? '18px' : '24px'} 24px`,
-          display: 'grid', gridTemplateColumns: `repeat(auto-fill, minmax(${isCompact ? 92 : 110}px, 1fr))`, gap: '12px',
+          padding: `0 ${isCompact ? 18 : 24}px 24px`,
+          display: 'grid', gridTemplateColumns: `repeat(auto-fill, minmax(${isCompact ? 92 : 110}px, 1fr))`, gap: 12,
         }}>
           {results.map(item => {
             const fColor = FORMAT_COLOR[detectAnimeFormat(item)] || C.primary
             const dup    = existingIds.includes(item.id)
             return (
               <div
-                key={item.id} onClick={() => select(item)}
-                style={{ cursor: dup || saving ? 'not-allowed' : 'pointer', opacity: saving && !dup ? 0.6 : 1 }}
+                key={item.id}
+                {...clickable(() => select(item), !dup)}
+                aria-disabled={dup || undefined}
+                style={{ cursor: dup || saving ? 'not-allowed' : 'pointer', opacity: saving && !dup ? 0.6 : 1, borderRadius: 10 }}
               >
                 <div
                   style={{
-                    height: '150px', background: C.bg,
+                    height: 150, background: C.bg, borderRadius: 10,
                     border: `1px solid ${C.borderPrimary}`, overflow: 'hidden', position: 'relative',
-                    transition: 'border-color 0.2s',
+                    transition: 'border-color .2s',
                     filter: dup ? 'grayscale(0.6) brightness(0.5)' : 'none',
                   }}
                   onMouseEnter={e => { if (!saving && !dup) e.currentTarget.style.borderColor = fColor }}
                   onMouseLeave={e => { e.currentTarget.style.borderColor = C.borderPrimary }}
                 >
                   {getCover(item)
-                    ? <img src={getCover(item)} alt={getTitle(item)}
-                        style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
-                    : <div style={{
-                        width: '100%', height: '100%',
-                        display: 'flex', alignItems: 'center', justifyContent: 'center',
-                        color: C.textDim,
-                      }}>✦</div>
+                    ? <img src={getCover(item)} alt="" style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
+                    : placeholder(24)
                   }
                   {dup && (
-                    <div style={{
-                      position: 'absolute', inset: 0, display: 'flex',
-                      alignItems: 'center', justifyContent: 'center',
-                      background: 'rgba(5,12,16,0.55)',
-                    }}>
-                      <span style={{
-                        fontFamily: '"Cinzel", serif', fontSize: '9px', letterSpacing: '0.12em',
-                        color: C.gold, border: `1px solid ${C.gold}66`, padding: '3px 7px',
-                        background: 'rgba(5,12,16,0.8)',
-                      }}>IN TOP 10</span>
+                    <div style={{ position: 'absolute', inset: 0, display: 'grid', placeItems: 'center' }}>
+                      <span style={{ fontFamily: FONT.display, fontSize: 9, letterSpacing: '0.12em', color: C.gold, border: `1px solid ${C.gold}66`, padding: '3px 8px', borderRadius: 999, background: C.veil }}>IN TOP 10</span>
                     </div>
                   )}
                 </div>
                 <div style={{
-                  marginTop: '6px', fontSize: '11px',
+                  marginTop: 6, fontSize: 11.5,
                   color: dup ? C.textDim : C.textMuted, lineHeight: 1.3,
                   overflow: 'hidden', display: '-webkit-box',
                   WebkitLineClamp: 2, WebkitBoxOrient: 'vertical',
@@ -744,21 +666,16 @@ function Top10Card({ entry, index, onEdit, onClear, onNavigate, isCompact }) {
   const [showActions, setShowActions] = useState(false)
   const isEmpty  = !entry.anilistId
   const fColor   = entry.format ? (FORMAT_COLOR[entry.format] || C.primary) : C.textDim
-  const rankColor = index === 0 ? '#FFD700'
-    : index === 1 ? '#E8C04A'
-    : index === 2 ? '#C9963A'
-    : index <= 5  ? C.primary
-    : C.aurora
+  const rankColor = index < 3 ? RANK_COLOR[index] : index <= 5 ? C.primary : C.aurora
 
   const wrapperRef     = useRef(null)
   const longPressTimer = useRef(null)
   const longPressFired = useRef(false)
 
-  const posterW       = isCompact ? CARD_W.compact : CARD_W.full
-  const posterH       = isCompact ? CARD_H.compact : CARD_H.full
-  const rankFontSize  = isCompact ? '110px' : '150px'
-  const rankStroke    = isCompact ? '3.5px' : '3px'
-  const actionsGap    = isCompact ? '34px' : '38px'
+  const posterW      = isCompact ? CARD_W.compact : CARD_W.full
+  const posterH      = isCompact ? CARD_H.compact : CARD_H.full
+  const rankFontSize = isCompact ? 112 : 160
+  const actionsGap   = isCompact ? 40 : 44
 
   // Long press (mobile) — reveals the action buttons without triggering navigation.
   const startLongPress = () => {
@@ -795,108 +712,92 @@ function Top10Card({ entry, index, onEdit, onClear, onNavigate, isCompact }) {
     return () => document.removeEventListener('touchstart', handleOutside)
   }, [showActions])
 
+  const actionBtn = color => ({
+    fontFamily: FONT.display, fontSize: 9.5, fontWeight: 600, letterSpacing: '0.12em',
+    color, background: 'rgba(9,14,28,0.96)',
+    border: `1px solid ${color}55`, borderRadius: 999, padding: '7px 14px', minHeight: 30, cursor: 'pointer',
+  })
+
   return (
     <div
       ref={wrapperRef}
-      style={{
-        position: 'relative', flexShrink: 0, display: 'flex', alignItems: 'flex-end',
-        paddingBottom: actionsGap,
-      }}
+      className="alf-top10"
+      style={{ position: 'relative', flexShrink: 0, display: 'flex', alignItems: 'flex-end', paddingBottom: actionsGap, scrollSnapAlign: 'start' }}
       onMouseEnter={() => { setHovered(true); setShowActions(true) }}
       onMouseLeave={() => { setHovered(false); setShowActions(false) }}
       onTouchStart={startLongPress}
       onTouchEnd={cancelLongPress}
       onTouchMove={cancelLongPress}
     >
-      <div style={{
-        height: `${posterH}px`, display: 'flex', alignItems: 'flex-end',
-        overflow: 'hidden', marginRight: isCompact ? '-16px' : '-22px', zIndex: 1,
+      {/* the rank numeral, carved in outline behind the poster */}
+      <div aria-hidden="true" style={{
+        height: posterH, display: 'flex', alignItems: 'flex-end',
+        overflow: 'hidden', marginRight: isCompact ? -18 : -26, zIndex: 1,
       }}>
         <div style={{
-          fontFamily: '"Cinzel Decorative", "Cinzel", serif',
-          fontSize: rankFontSize, fontWeight: 900, lineHeight: 1,
-          color: 'transparent',
-          WebkitTextStroke: `${rankStroke} ${isEmpty ? rankColor + '22' : rankColor + (hovered ? 'cc' : '66')}`,
-          filter: hovered && !isEmpty ? `drop-shadow(0 0 8px ${rankColor}44)` : 'none',
-          userSelect: 'none', transition: 'all 0.3s ease', letterSpacing: '-0.05em',
+          fontFamily: FONT.deco,
+          fontSize: rankFontSize, fontWeight: 900, lineHeight: 0.86,
+          color: isEmpty ? 'transparent' : `${rankColor}${hovered ? '22' : '10'}`,
+          WebkitTextStroke: `${isCompact ? 2.5 : 2.5}px ${isEmpty ? rankColor + '26' : rankColor + (hovered ? 'ee' : '88')}`,
+          textShadow: hovered && !isEmpty ? `0 0 26px ${rankColor}55` : 'none',
+          userSelect: 'none', transition: 'all .35s ease', letterSpacing: '-0.06em',
         }}>{index + 1}</div>
       </div>
 
       <div
-        onClick={handlePosterClick}
+        {...clickable(handlePosterClick)}
+        aria-label={isEmpty ? `Add anime to Top 10 slot ${index + 1}` : `${index + 1}. ${entry.title}`}
         style={{
-          width: `${posterW}px`, height: `${posterH}px`, flexShrink: 0,
-          position: 'relative', zIndex: 2,
-          background: isEmpty ? C.surface : C.bg,
-          border: `1px solid ${hovered ? (isEmpty ? C.gold + '66' : fColor + '99') : C.borderPrimary}`,
+          width: posterW, height: posterH, flexShrink: 0,
+          position: 'relative', zIndex: 2, borderRadius: RADIUS,
+          background: isEmpty ? 'rgba(14,21,38,0.6)' : C.bg,
+          border: isEmpty
+            ? `1px dashed ${hovered ? C.gold + 'aa' : C.borderGold}`
+            : `1px solid ${hovered ? fColor + 'aa' : 'rgba(255,255,255,0.06)'}`,
           overflow: 'hidden', cursor: 'pointer',
-          transform: hovered ? 'translateY(-10px) scale(1.03)' : 'translateY(0) scale(1)',
-          transformOrigin: 'bottom center', transition: 'all 0.3s ease',
+          transform: hovered ? 'translateY(-10px)' : 'none',
+          transformOrigin: 'bottom center', transition: 'transform .45s cubic-bezier(.16,1,.3,1), border-color .3s, box-shadow .3s',
           boxShadow: hovered && !isEmpty
-            ? `0 20px 50px rgba(0,0,0,0.8), 0 0 0 1px ${fColor}44`
-            : hovered ? '0 8px 24px rgba(0,0,0,0.5)'
-            : '0 4px 16px rgba(0,0,0,0.5)',
+            ? `0 24px 54px rgba(0,0,0,0.75), 0 0 30px ${rankColor}33`
+            : '0 8px 22px rgba(0,0,0,0.45)',
         }}
       >
         {isEmpty ? (
-          <div style={{
-            width: '100%', height: '100%', display: 'flex', flexDirection: 'column',
-            alignItems: 'center', justifyContent: 'center', gap: '10px', color: C.textDim,
-          }}>
-            <div style={{ fontSize: '28px', opacity: 0.4 }}>+</div>
-            <div style={{
-              fontSize: '9px', letterSpacing: '0.2em', fontFamily: '"Cinzel", serif',
-              color: C.textDim + '88', textAlign: 'center', padding: '0 12px',
-            }}>CLICK TO ADD</div>
+          <div style={{ width: '100%', height: '100%', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 12 }}>
+            <div style={{ width: 40, height: 40, borderRadius: '50%', border: `1px solid ${C.borderGold}`, display: 'grid', placeItems: 'center', color: C.gold, fontSize: 22, opacity: hovered ? 1 : .6, transition: 'opacity .3s' }}>+</div>
+            <div style={{ fontSize: 9, letterSpacing: '0.2em', fontFamily: FONT.display, color: C.textDim, textAlign: 'center', padding: '0 12px' }}>
+              {isCompact ? 'TAP' : 'CLICK'} TO ADD
+            </div>
           </div>
         ) : (
           <>
             {entry.coverImage
-              ? <img src={entry.coverImage} alt={entry.title}
-                  style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
-              : <div style={{
-                  width: '100%', height: '100%',
-                  display: 'flex', alignItems: 'center', justifyContent: 'center',
-                  color: C.textDim, fontSize: '28px',
-                }}>✦</div>
+              ? <img src={entry.coverImage} alt="" loading="lazy" style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
+              : placeholder(28)
             }
-            <div style={{
-              position: 'absolute', top: '6px', left: '6px', padding: '2px 7px',
-              background: 'rgba(5,12,16,0.5)', backdropFilter: 'blur(3px)',
-              border: `1px solid ${fColor}55`,
-              fontSize: '9px', color: fColor, fontFamily: '"Cinzel", serif', letterSpacing: '0.1em',
-            }}>{entry.format}</div>
+            <div style={{ position: 'absolute', inset: 0, background: 'linear-gradient(180deg, rgba(7,11,22,0.45), transparent 28%)' }} />
+            {entry.format && <PosterBadge color={fColor} style={{ top: 8, left: 8 }}>{entry.format}</PosterBadge>}
             <div style={{
               position: 'absolute', inset: 0,
-              background: `linear-gradient(to top, ${fColor}44, transparent 60%)`,
-              opacity: hovered ? 1 : 0, transition: 'opacity 0.3s',
+              background: `linear-gradient(to top, ${rankColor}40, transparent 60%)`,
+              opacity: hovered ? 1 : 0, transition: 'opacity .3s',
             }} />
+            {index < 3 && (
+              <div style={{ opacity: hovered ? 1 : .55, transition: 'opacity .3s' }}>
+                <Filigree color={rankColor} size={isCompact ? 10 : 13} opacity={1} />
+              </div>
+            )}
           </>
         )}
-        {hovered && <Corners color={isEmpty ? C.gold : fColor} size={9} opacity={0.6} />}
       </div>
 
-      {showActions && !isEmpty && (
-        <div style={{
-          position: 'absolute', bottom: '0px', left: '50%',
-          transform: 'translateX(-50%)', display: 'flex', gap: '6px', zIndex: 10, whiteSpace: 'nowrap',
+      {!isEmpty && (
+        <div className="alf-top10-actions" style={{
+          position: 'absolute', bottom: 0, left: '50%',
+          transform: 'translateX(-50%)', display: showActions ? 'flex' : 'none', gap: 6, zIndex: 10, whiteSpace: 'nowrap',
         }}>
-          <button
-            onClick={e => { e.stopPropagation(); onEdit(); setShowActions(false) }}
-            style={{
-              fontFamily: '"Cinzel", serif', fontSize: '9px', letterSpacing: '0.1em',
-              color: C.primary, background: 'rgba(5,12,16,0.95)',
-              border: `1px solid ${C.primary}44`, padding: '6px 12px', cursor: 'pointer',
-            }}
-          >Edit</button>
-          <button
-            onClick={e => { e.stopPropagation(); onClear(); setShowActions(false) }}
-            style={{
-              fontFamily: '"Cinzel", serif', fontSize: '9px', letterSpacing: '0.1em',
-              color: C.red, background: 'rgba(5,12,16,0.95)',
-              border: `1px solid ${C.red}44`, padding: '6px 12px', cursor: 'pointer',
-            }}
-          >Clear</button>
+          <button onClick={e => { e.stopPropagation(); onEdit(); setShowActions(false) }} style={actionBtn(C.primary)}>Edit</button>
+          <button onClick={e => { e.stopPropagation(); onClear(); setShowActions(false) }} style={actionBtn(C.red)}>Clear</button>
         </div>
       )}
     </div>
@@ -921,21 +822,11 @@ function Top10Skeleton({ isCompact }) {
   const rankW   = isCompact ? 48 : 64
 
   return (
-    <div style={{ display: 'flex', gap: '4px', paddingTop: '16px', overflow: 'hidden' }}>
+    <div style={{ display: 'flex', gap: 6, paddingTop: 16, overflow: 'hidden' }}>
       {Array.from({ length: 10 }).map((_, i) => (
         <div key={i} style={{ display: 'flex', alignItems: 'flex-end', flexShrink: 0 }}>
-          <div style={{
-            width: `${rankW}px`, height: `${posterH * 0.6}px`,
-            marginRight: isCompact ? '-16px' : '-22px', zIndex: 1,
-            background: `linear-gradient(110deg, ${C.surface} 30%, ${C.surfaceHover} 50%, ${C.surface} 70%)`,
-            backgroundSize: '200% 100%', animation: 'shimmer 1.4s infinite', opacity: 0.5,
-          }} />
-          <div style={{
-            width: `${posterW}px`, height: `${posterH}px`, position: 'relative', zIndex: 2,
-            background: `linear-gradient(110deg, ${C.surface} 30%, ${C.surfaceHover} 50%, ${C.surface} 70%)`,
-            backgroundSize: '200% 100%', animation: 'shimmer 1.4s infinite',
-            border: `1px solid ${C.borderPrimary}`,
-          }} />
+          <div style={{ width: rankW, height: posterH * 0.6, marginRight: isCompact ? -18 : -26, zIndex: 1, borderRadius: 8, opacity: 0.5, ...shimmerBg }} />
+          <div style={{ width: posterW, height: posterH, position: 'relative', zIndex: 2, borderRadius: RADIUS, ...shimmerBg }} />
         </div>
       ))}
     </div>
@@ -978,19 +869,21 @@ function Top10Section({ onNavigate, isCompact }) {
     setModalSlot(pos)
   }
 
+  const closeModal = useCallback(() => setModalSlot(null), [])
+
   const existingIdsForSlot = (pos) =>
     entries.filter(e => e.position !== pos && e.anilistId).map(e => e.anilistId)
 
   return (
-    <div style={{ marginBottom: '52px' }}>
+    <section className="alf-section" style={sectionGap(isCompact)}>
       <SectionHeader title="Top 10 Anime" rune="ᛏ" isCompact={isCompact} />
       {loading ? (
         <Top10Skeleton isCompact={isCompact} />
       ) : (
         <HorizontalScroll
           isCompact={isCompact}
-          scrollAmount={isCompact ? 380 : 460}
-          gap="4px" paddingTop="16px" paddingBottom="60px"
+          scrollAmount={isCompact ? 380 : 480}
+          gap="6px" paddingTop="18px" paddingBottom="6px"
         >
           {entries.map((entry, i) => (
             <Top10Card
@@ -1007,20 +900,17 @@ function Top10Section({ onNavigate, isCompact }) {
           position={modalSlot}
           existingIds={existingIdsForSlot(modalSlot)}
           isCompact={isCompact}
-          onClose={() => setModalSlot(null)}
+          onClose={closeModal}
           onSaved={() => load()}
         />
       )}
-    </div>
+    </section>
   )
 }
 
 // ── 5. RECENTLY RELEASED ─────────────────────────────────────────────────────
-// Current-season airing anime, sorted by popularity — replaces the old
-// seasons/now Jikan fallback chain. AniList's season/seasonYear filter is
-// accurate server-side, so unlike Valhalla's manga pooling (which existed
-// purely to compensate for KR/CN country-filter thinning) no multi-page
-// pooling is needed here.
+// Current-season airing anime, sorted by popularity. AniList's
+// season/seasonYear filter is accurate server-side, so no pooling is needed.
 function RecentlyReleasedSection({ onNavigate, isCompact }) {
   const [items,   setItems]   = useState([])
   const [loading, setLoading] = useState(true)
@@ -1035,41 +925,47 @@ function RecentlyReleasedSection({ onNavigate, isCompact }) {
   }, [])
 
   if (loading) return (
-    <div style={{ marginBottom: '52px' }}>
+    <section style={sectionGap(isCompact)}>
       <SectionHeader title="Recently Released" rune="ᚾ" isCompact={isCompact} />
-      <div style={{ display: 'flex', gap: isCompact ? '8px' : '14px', overflow: 'hidden' }}>
-        {Array.from({ length: isCompact ? 4 : 5 }).map((_, i) => <SkeletonCard key={i} isCompact={isCompact} />)}
+      <div style={{ display: 'flex', gap: isCompact ? 10 : 16, overflow: 'hidden' }}>
+        {Array.from({ length: isCompact ? 4 : 7 }).map((_, i) => <SkeletonCard key={i} isCompact={isCompact} />)}
       </div>
-    </div>
+    </section>
   )
 
   if (!items.length) return null
 
   return (
-    <div style={{ marginBottom: '52px' }}>
+    <section className="alf-section" style={sectionGap(isCompact)}>
       <SectionHeader title="Recently Released" rune="ᚾ" count={items.length} isCompact={isCompact} />
-      <HorizontalScroll isCompact={isCompact} gap={isCompact ? '8px' : '14px'}>
+      <HorizontalScroll isCompact={isCompact} gap={isCompact ? '10px' : '16px'}>
         {items.map(item => <AnimeCard key={item.id} item={item} onNavigate={onNavigate} isCompact={isCompact} />)}
       </HorizontalScroll>
-    </div>
+    </section>
   )
 }
 
 // ── 6. EXPLORE ────────────────────────────────────────────────────────────────
-// Shows 10 random picks per refresh, pooled across 4 sort orders on random
-// pages — same pattern as Valhalla's ExploreSection.
+// Shows 10 random picks per refresh, pooled across 4 sort orders on random pages.
+function pick10(arr, excludeIds) {
+  const available = arr.filter(i => !excludeIds.has(i.id))
+  const source    = available.length >= 10 ? available : arr
+  // Fisher–Yates; sort(() => random) is biased
+  const out = [...source]
+  for (let i = out.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [out[i], out[j]] = [out[j], out[i]]
+  }
+  return out.slice(0, 10)
+}
+
 function ExploreSection({ onNavigate, isCompact }) {
   const [pool,     setPool]     = useState([])
   const [shown,    setShown]    = useState([])
   const [loading,  setLoading]  = useState(true)
   const [spinning, setSpinning] = useState(false)
-  const shownIds = useRef(new Set())
-
-  function pick10(arr, excludeIds) {
-    const available = arr.filter(i => !excludeIds.has(i.id))
-    const source    = available.length >= 10 ? available : arr
-    return [...source].sort(() => Math.random() - 0.5).slice(0, 10)
-  }
+  const shownIds  = useRef(new Set())
+  const spinTimer = useRef(null)
 
   useEffect(() => {
     let cancelled = false
@@ -1094,7 +990,7 @@ function ExploreSection({ onNavigate, isCompact }) {
       setShown(initial)
       setLoading(false)
     }, 1200)
-    return () => { cancelled = true; clearTimeout(timer) }
+    return () => { cancelled = true; clearTimeout(timer); clearTimeout(spinTimer.current) }
   }, [])
 
   const refresh = () => {
@@ -1103,55 +999,48 @@ function ExploreSection({ onNavigate, isCompact }) {
     const next = pick10(pool, shownIds.current)
     shownIds.current = new Set(next.map(i => i.id))
     setShown(next)
-    setTimeout(() => setSpinning(false), 400)
+    clearTimeout(spinTimer.current)
+    spinTimer.current = setTimeout(() => setSpinning(false), 450)
   }
 
   const RefreshButton = (
     <button
       onClick={refresh}
+      disabled={loading}
       style={{
-        display: 'flex', alignItems: 'center', gap: '6px',
-        fontFamily: '"Cinzel", serif', fontSize: '10px', letterSpacing: '0.2em',
-        color: C.primary, background: 'transparent',
-        border: `1px solid ${C.primary}44`, padding: '6px 14px',
-        cursor: 'pointer', transition: 'all 0.2s', whiteSpace: 'nowrap',
+        display: 'flex', alignItems: 'center', gap: 8,
+        fontFamily: FONT.display, fontSize: 10.5, fontWeight: 600, letterSpacing: '0.2em',
+        color: C.primary, background: C.primarySoft,
+        border: `1px solid ${C.primary}44`, borderRadius: 999, padding: '0 16px', minHeight: 36,
+        cursor: loading ? 'wait' : 'pointer', transition: 'all .2s', whiteSpace: 'nowrap',
       }}
-      onMouseEnter={e => e.currentTarget.style.background = C.primarySoft}
-      onMouseLeave={e => e.currentTarget.style.background = 'transparent'}
+      onMouseEnter={e => { e.currentTarget.style.borderColor = C.primary; e.currentTarget.style.boxShadow = `0 0 16px ${C.primary}33` }}
+      onMouseLeave={e => { e.currentTarget.style.borderColor = C.primary + '44'; e.currentTarget.style.boxShadow = 'none' }}
     >
-      <span style={{
-        display: 'inline-block',
-        transform: spinning ? 'rotate(360deg)' : 'rotate(0deg)',
-        transition: 'transform 0.4s ease', fontSize: '13px',
-      }}>↻</span>
-      Refresh
+      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" aria-hidden="true"
+        style={{ transform: spinning ? 'rotate(360deg)' : 'none', transition: spinning ? 'transform .45s ease' : 'none' }}>
+        <path d="M20 12a8 8 0 1 1-2.3-5.6M20 4v5h-5" />
+      </svg>
+      Cast the Runes
     </button>
   )
 
   return (
-    <div style={{ marginBottom: '52px' }}>
+    <section className="alf-section" style={sectionGap(isCompact)}>
       <SectionHeader title="Explore" rune="ᚱ" right={RefreshButton} isCompact={isCompact} />
-      <div style={{ opacity: spinning ? 0.4 : 1, transition: 'opacity 0.2s' }}>
-        <HorizontalScroll isCompact={isCompact} gap={isCompact ? '8px' : '14px'}>
+      <div style={{ opacity: spinning ? 0.4 : 1, transition: 'opacity .2s' }}>
+        <HorizontalScroll isCompact={isCompact} gap={isCompact ? '10px' : '16px'}>
           {loading
             ? Array.from({ length: 10 }).map((_, i) => <SkeletonCard key={i} isCompact={isCompact} />)
             : shown.map(item => <AnimeCard key={item.id} item={item} onNavigate={onNavigate} isCompact={isCompact} />)
           }
         </HorizontalScroll>
       </div>
-    </div>
+    </section>
   )
 }
 
 // ── 7. RECENTLY ADDED ─────────────────────────────────────────────────────────
-const STATUS_COLOR = {
-  'Watching':      C.primary,
-  'Completed':     C.green,
-  'Dropped':       C.red,
-  'Plan to Watch': C.aurora,
-  'On Hold':       C.crystal,
-}
-
 function RecentlyAddedCard({ anime, onNavigate, isCompact }) {
   const [hovered, setHovered] = useState(false)
   const sc     = STATUS_COLOR[anime.status] || C.textMuted
@@ -1159,75 +1048,63 @@ function RecentlyAddedCard({ anime, onNavigate, isCompact }) {
 
   return (
     <div
-      onClick={() => canNav && onNavigate('Info', anime.anilistId)}
+      {...clickable(() => onNavigate('Info', anime.anilistId), canNav)}
       onMouseEnter={() => setHovered(true)}
       onMouseLeave={() => setHovered(false)}
       style={{
-        display: 'flex', alignItems: 'center', gap: isCompact ? '8px' : '16px',
-        padding: isCompact ? '10px' : '14px 20px',
-        background: hovered ? `linear-gradient(90deg, ${C.surfaceHover}, ${C.surface})` : 'transparent',
-        border: `1px solid ${hovered ? C.borderAurora : 'transparent'}`,
-        borderLeft: `2px solid ${hovered ? sc : C.textDim + '33'}`,
+        display: 'flex', alignItems: 'center', gap: isCompact ? 10 : 18,
+        padding: isCompact ? '10px 10px' : '12px 20px',
+        borderRadius: 14,
+        background: hovered ? `linear-gradient(90deg, ${sc}14, rgba(21,32,57,0.6) 40%, transparent)` : 'rgba(14,21,38,0.35)',
+        border: `1px solid ${hovered ? sc + '44' : 'rgba(255,255,255,0.04)'}`,
         cursor: canNav ? 'pointer' : 'default',
-        transition: 'all 0.25s ease', position: 'relative', overflow: 'hidden', minWidth: 0,
+        transition: 'all .25s ease', position: 'relative', overflow: 'hidden', minWidth: 0,
       }}
     >
-      {hovered && (
-        <div style={{
-          position: 'absolute', inset: 0, pointerEvents: 'none',
-          background: `linear-gradient(90deg, ${sc}08, transparent)`,
-        }} />
-      )}
+      {/* status gem on the left edge */}
+      <span aria-hidden="true" style={{ position: 'absolute', left: 0, top: '20%', bottom: '20%', width: 2, borderRadius: 2, background: sc, opacity: hovered ? 1 : .5, boxShadow: hovered ? `0 0 10px ${sc}` : 'none', transition: 'all .25s' }} />
       <div style={{
-        width: isCompact ? '32px' : '42px', height: isCompact ? '46px' : '60px',
-        flexShrink: 0, background: C.surface,
-        border: `1px solid ${hovered ? C.borderAurora : C.borderPrimary}`,
-        overflow: 'hidden', transition: 'border-color 0.25s',
+        width: isCompact ? 36 : 44, height: isCompact ? 52 : 62,
+        flexShrink: 0, background: C.surface, borderRadius: 6,
+        border: `1px solid ${hovered ? sc + '66' : 'rgba(255,255,255,0.06)'}`,
+        overflow: 'hidden', transition: 'border-color .25s',
       }}>
         {anime.coverImage
-          ? <img src={anime.coverImage} alt={anime.title}
-              style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
-          : <div style={{
-              width: '100%', height: '100%',
-              display: 'flex', alignItems: 'center', justifyContent: 'center',
-              color: C.textDim, fontSize: '16px',
-            }}>✦</div>
+          ? <img src={anime.coverImage} alt="" loading="lazy" style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
+          : placeholder(16)
         }
       </div>
       <div style={{ flex: 1, minWidth: 0 }}>
         <div style={{
-          fontSize: isCompact ? '12px' : '14px', fontWeight: 600,
-          color: hovered ? C.text : '#9BAEC8',
-          transition: 'color 0.25s', whiteSpace: 'nowrap',
+          fontSize: isCompact ? 13 : 14.5, fontWeight: 600,
+          color: hovered ? C.text : C.textMuted,
+          transition: 'color .25s', whiteSpace: 'nowrap',
           overflow: 'hidden', textOverflow: 'ellipsis',
         }}>{anime.title}</div>
-        <div style={{
-          fontSize: '11px', color: C.textDim, marginTop: '4px',
-          display: 'flex', gap: '10px', letterSpacing: '0.05em',
-        }}>
-          <span style={{ color: C.primary + 'aa', fontFamily: '"Cinzel", serif' }}>{anime.format}</span>
+        <div style={{ fontSize: 11, color: C.textDim, marginTop: 5, display: 'flex', gap: 10, letterSpacing: '0.04em', alignItems: 'center' }}>
+          {anime.format && <span style={{ color: C.primary, opacity: .8, fontFamily: FONT.display, letterSpacing: '0.1em' }}>{anime.format}</span>}
           {anime.year && <span>{anime.year}</span>}
           {!isCompact && anime.genres?.[0] && <span>{anime.genres[0]}</span>}
         </div>
       </div>
 
-      {anime.rating && (
+      {anime.rating > 0 && (
         <div style={{
-          fontSize: isCompact ? '12px' : '14px', fontWeight: 700, color: C.gold,
-          minWidth: isCompact ? '24px' : '36px', textAlign: 'right',
-          textShadow: `0 0 10px ${C.gold}`, fontFamily: '"Cinzel", serif', flexShrink: 0,
+          fontSize: isCompact ? 13 : 16, fontWeight: 700, color: C.gold,
+          minWidth: isCompact ? 28 : 44, textAlign: 'right',
+          textShadow: `0 0 12px ${C.gold}66`, fontFamily: FONT.display, flexShrink: 0,
         }}>
           {anime.rating}
-          <span style={{ fontSize: '9px', color: C.textDim, fontWeight: 400 }}>/10</span>
+          <span style={{ fontSize: 9, color: C.textDim, fontWeight: 400 }}>/10</span>
         </div>
       )}
       <div style={{
-        fontSize: isCompact ? '8px' : '10px', letterSpacing: '0.1em', color: sc,
-        padding: isCompact ? '3px 5px' : '4px 10px',
-        border: `1px solid ${sc}44`, background: `${sc}0f`,
-        minWidth: isCompact ? '58px' : '108px', textAlign: 'center', boxSizing: 'border-box',
+        fontSize: isCompact ? 8.5 : 10, fontWeight: 600, letterSpacing: '0.1em', color: sc,
+        padding: isCompact ? '4px 7px' : '5px 12px', borderRadius: 999,
+        border: `1px solid ${sc}44`, background: `${sc}12`,
+        minWidth: isCompact ? 62 : 112, textAlign: 'center', boxSizing: 'border-box',
         whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis',
-        flexShrink: 0, fontFamily: '"Cinzel", serif',
+        flexShrink: 0, fontFamily: FONT.display,
       }}>{anime.status}</div>
     </div>
   )
@@ -1239,38 +1116,35 @@ function RecentlyAddedSection({ anime, onNavigate, isCompact }) {
     .slice(0, 10)
   if (!recent.length) return null
   return (
-    <div style={{ marginBottom: '52px' }}>
+    <section className="alf-section" style={sectionGap(isCompact)}>
       <SectionHeader title="Recently Added to My List" rune="ᛊ" count={recent.length} isCompact={isCompact} />
-      <div style={{ display: 'flex', flexDirection: 'column', gap: '2px' }}>
+      <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
         {recent.map(a => <RecentlyAddedCard key={a._id} anime={a} onNavigate={onNavigate} isCompact={isCompact} />)}
       </div>
-    </div>
+    </section>
   )
 }
 
 // ── Root Dashboard ────────────────────────────────────────────────────────────
 export default function Dashboard({ onNavigate, isCompact = false }) {
+  const { user, loading: authLoading } = useAuth()
   const [anime,   setAnime]   = useState([])
   const [loading, setLoading] = useState(true)
 
   useEffect(() => {
+    if (authLoading) return
+    // Signed out: no personal list to fetch (avoids a guaranteed 401)
+    if (!user) { setAnime([]); setLoading(false); return }
+    let cancelled = false
     axios.get(API)
-      .then(r => setAnime(r.data))
+      .then(r => { if (!cancelled) setAnime(r.data) })
       .catch(console.error)
-      .finally(() => setLoading(false))
-  }, [])
+      .finally(() => { if (!cancelled) setLoading(false) })
+    return () => { cancelled = true }
+  }, [user, authLoading])
 
   return (
-    <div style={{ width: '100%', overflowX: 'hidden' }}>
-      <style>{`
-        @keyframes shimmer {
-          0%   { background-position: -200% 0; }
-          100% { background-position:  200% 0; }
-        }
-        .hide-scroll::-webkit-scrollbar { display: none; }
-        .hide-scroll { -ms-overflow-style: none; scrollbar-width: none; }
-      `}</style>
-
+    <div style={{ width: '100%' }}>
       <StatsRow anime={anime} isCompact={isCompact} />
       <TrendingSection onNavigate={onNavigate} isCompact={isCompact} />
       {!loading && <CurrentlyWatchingSection anime={anime} onNavigate={onNavigate} isCompact={isCompact} />}

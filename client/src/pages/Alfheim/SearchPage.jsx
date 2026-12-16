@@ -9,28 +9,14 @@ import {
   getCover,
   formatScore,
 } from '../../utils/anilistAnimeSearch'
+import { C } from './theme'
 
-const C = {
-  bg:           '#050C10',
-  surface:      '#0A1A20',
-  surfaceHover: '#0E2228',
-  input:        '#071318',
-  primary:      '#5EEAD4',
-  primarySoft:  'rgba(94,234,212,0.12)',
-  aurora:       '#C084FC',
-  green:        '#34D399',
-  gold:         '#A3E635',
-  text:         '#E0F7F4',
-  textMuted:    '#7ABFB8',
-  textDim:      '#2E5A56',
-  borderPrimary:'rgba(94,234,212,0.2)',
-}
 
 const FORMAT_COLOR = {
   Series:  C.primary,
   Movie:   C.gold,
   OVA:     C.aurora,
-  Special: C.green,
+  Special: C.crystal,
 }
 
 const FILTERS = [
@@ -38,7 +24,7 @@ const FILTERS = [
   { label: 'Series',  display: 'Series',  color: C.primary },
   { label: 'Movie',   display: 'Movie',   color: C.gold },
   { label: 'OVA',     display: 'OVA',     color: C.aurora },
-  { label: 'Special', display: 'Special', color: C.green },
+  { label: 'Special', display: 'Special', color: C.crystal },
 ]
 
 function formatColor(format) { return FORMAT_COLOR[format] || C.primary }
@@ -144,7 +130,7 @@ function ResultCard({ item, onSelect }) {
         <div style={{
           position: 'absolute', top: '8px', left: '8px',
           padding: '3px 8px',
-          background: 'rgba(6,11,20,0.92)',
+          background: 'rgba(7,11,22,0.92)',
           border: `1px solid ${fColor}66`,
           fontSize: '9px', letterSpacing: '0.15em',
           color: fColor,
@@ -157,7 +143,7 @@ function ResultCard({ item, onSelect }) {
           <div style={{
             position: 'absolute', top: '8px', right: '8px',
             padding: '3px 8px',
-            background: 'rgba(6,11,20,0.92)',
+            background: 'rgba(7,11,22,0.92)',
             border: `1px solid ${C.gold}55`,
             fontSize: '10px',
             color: C.gold,
@@ -349,7 +335,7 @@ export default function SearchPage({ query: initialQuery, onSearch, onSelectAnim
               fontFamily: 'inherit',
               outline: 'none',
               boxSizing: 'border-box',
-              boxShadow: focused ? '0 0 20px rgba(94,234,212,0.12)' : 'none',
+              boxShadow: focused ? '0 0 20px rgba(125,242,196,0.12)' : 'none',
               transition: 'all 0.25s ease',
             }}
           />
@@ -370,7 +356,7 @@ export default function SearchPage({ query: initialQuery, onSearch, onSelectAnim
             whiteSpace: 'nowrap',
             opacity: loading ? 0.6 : 1,
           }}
-          onMouseEnter={e => { if (!loading) e.currentTarget.style.background = 'rgba(94,234,212,0.2)' }}
+          onMouseEnter={e => { if (!loading) e.currentTarget.style.background = 'rgba(125,242,196,0.2)' }}
           onMouseLeave={e => { if (!loading) e.currentTarget.style.background = C.primarySoft }}
         >
           {loading ? 'Searching...' : 'Search'}

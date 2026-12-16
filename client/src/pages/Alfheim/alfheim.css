@@ -1,0 +1,112 @@
+/* Alfheim realm: shared keyframes, focus styles and the layered backdrop.
+   Palette values mirror theme.js. */
+
+.alf-root { --alf-bg: #070B16; --alf-jade: #7DF2C4; --alf-gold: #F2CF7E; --alf-lilac: #B9A6FF; }
+.alf-root ::selection { background: var(--alf-jade); color: var(--alf-bg); }
+.alf-root :focus-visible { outline: 2px solid var(--alf-gold); outline-offset: 3px; }
+.alf-root [role="link"]:focus-visible { outline-offset: 4px; }
+
+@keyframes shimmer { 0% { background-position: -200% 0; } 100% { background-position: 200% 0; } }
+@keyframes fadeIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+@keyframes alf-rise { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: none; } }
+.hide-scroll::-webkit-scrollbar { display: none; }
+.hide-scroll { -ms-overflow-style: none; scrollbar-width: none; }
+
+/* sections drift in as the page loads */
+.alf-section { animation: alf-rise .8s cubic-bezier(.16, 1, .3, 1) backwards; }
+.alf-section:nth-child(2) { animation-delay: .06s; }
+.alf-section:nth-child(3) { animation-delay: .12s; }
+.alf-section:nth-child(4) { animation-delay: .18s; }
+.alf-section:nth-child(5) { animation-delay: .24s; }
+
+/* ---------------- living backdrop (all drawn in code) ---------------- */
+.alf-backdrop { position: fixed; inset: 0; z-index: 0; pointer-events: none; overflow: hidden; background: var(--alf-bg); }
+.alf-sky {
+  position: absolute; inset: 0;
+  background:
+    radial-gradient(120% 70% at 50% 110%, #1a2a52 0%, transparent 60%),
+    linear-gradient(180deg, #05070f 0%, #0a1024 45%, #121c3c 78%, #0d1530 100%);
+}
+
+/* moon with a slowly breathing halo */
+.alf-moon { position: absolute; right: 12vw; top: 11vh; width: 92px; height: 92px; }
+.alf-moon-disc {
+  position: absolute; inset: 0; border-radius: 50%;
+  background: radial-gradient(circle at 38% 36%, #fffaf0 0%, #f3ead2 45%, #d8cfb8 70%, #b8b19e 100%);
+  box-shadow: 0 0 40px rgba(255,240,205,.45);
+}
+.alf-moon-halo {
+  position: absolute; inset: -150px; border-radius: 50%;
+  background: radial-gradient(closest-side, rgba(255,238,200,.22), rgba(185,166,255,.08) 55%, transparent);
+  will-change: transform, opacity; animation: alf-breathe 9s ease-in-out infinite alternate;
+}
+@keyframes alf-breathe { from { transform: scale(.92); opacity: .75; } to { transform: scale(1.06); opacity: 1; } }
+
+/* aurora curtains: each is drawn once, then rippled by transform alone */
+.alf-aurora-wrap { position: absolute; left: 0; right: 0; top: -4vh; height: 64vh; }
+.alf-curtain { position: absolute; left: -15%; width: 130%; height: 100%; will-change: transform, opacity; transform-origin: 50% 0; }
+.alf-curtain-a { opacity: .6;  animation: alf-ripple-a 26s ease-in-out infinite alternate, alf-glow 11s ease-in-out infinite alternate; }
+.alf-curtain-b { opacity: .45;  top: 4vh;  animation: alf-ripple-b 34s ease-in-out infinite alternate, alf-glow 14s ease-in-out -5s infinite alternate; }
+.alf-curtain-c { opacity: .3; top: -2vh; animation: alf-ripple-c 41s ease-in-out infinite alternate, alf-glow 17s ease-in-out -9s infinite alternate; }
+@keyframes alf-ripple-a { 0% { transform: translate3d(-4%,0,0) skewX(-8deg) scaleY(.92); } 50% { transform: translate3d(2%,1vh,0) skewX(5deg) scaleY(1.06); } 100% { transform: translate3d(6%,-1vh,0) skewX(-3deg) scaleY(.98); } }
+@keyframes alf-ripple-b { 0% { transform: translate3d(5%,0,0) skewX(7deg) scaleY(1.04); } 50% { transform: translate3d(-3%,2vh,0) skewX(-6deg) scaleY(.9); } 100% { transform: translate3d(-7%,0,0) skewX(4deg) scaleY(1.08); } }
+@keyframes alf-ripple-c { 0% { transform: translate3d(0,0,0) skewX(4deg) scaleY(.95); } 100% { transform: translate3d(-6%,1vh,0) skewX(-7deg) scaleY(1.1); } }
+@keyframes alf-glow { from { opacity: .22; } to { opacity: .62; } }
+
+.alf-vegvisir {
+  position: absolute; left: 50%; top: 42%; width: min(720px, 120vw); height: min(720px, 120vw);
+  margin: calc(min(720px, 120vw) / -2) 0 0 calc(min(720px, 120vw) / -2);
+  opacity: .04; overflow: visible; will-change: transform;
+  animation: alf-turn 240s linear infinite;
+}
+.alf-vegvisir circle, .alf-vegvisir line { fill: none; stroke: var(--alf-gold); stroke-width: .8; }
+.alf-vegvisir text { fill: var(--alf-gold); font-family: "Cinzel", serif; font-size: 7px; letter-spacing: 1px; }
+@keyframes alf-turn { to { transform: rotate(360deg); } }
+
+.alf-stars { position: absolute; inset: 0; width: 100%; height: 100%; }
+
+/* landscape silhouettes, each drifting at its own depth */
+.alf-land { position: absolute; left: -3%; width: 106%; bottom: 0; height: 42vh; will-change: transform; }
+.alf-land-far  { height: 46vh; opacity: .9; animation: alf-drift-far 90s ease-in-out infinite alternate; }
+.alf-land-mid  { height: 44vh; animation: alf-drift-mid 70s ease-in-out infinite alternate; }
+.alf-land-near { height: 30vh; animation: alf-drift-near 50s ease-in-out infinite alternate; }
+@keyframes alf-drift-far  { from { transform: translate3d(-.6%,0,0); } to { transform: translate3d(.6%,0,0); } }
+@keyframes alf-drift-mid  { from { transform: translate3d(1.2%,0,0); } to { transform: translate3d(-1.2%,0,0); } }
+@keyframes alf-drift-near { from { transform: translate3d(-2%,0,0); } to { transform: translate3d(2%,0,0); } }
+.alf-windows { will-change: transform, opacity; }
+.alf-windows-0 { animation: alf-drift-mid 70s ease-in-out infinite alternate, alf-flicker 3.2s ease-in-out infinite alternate; }
+.alf-windows-1 { animation: alf-drift-mid 70s ease-in-out infinite alternate, alf-flicker 4.6s ease-in-out -1s infinite alternate; }
+.alf-windows-2 { animation: alf-drift-mid 70s ease-in-out infinite alternate, alf-flicker 2.4s ease-in-out -2s infinite alternate; }
+@keyframes alf-flicker { 0% { opacity: .35; } 40% { opacity: .9; } 55% { opacity: .6; } 100% { opacity: 1; } }
+
+/* mist banks rolling sideways between the layers */
+.alf-mist { position: absolute; left: -30%; width: 160%; will-change: transform; }
+.alf-mist-back  { bottom: 12vh; height: 20vh; background: radial-gradient(50% 50% at 50% 50%, rgba(170,190,255,.13), transparent 70%); animation: alf-roll 60s linear infinite alternate; }
+.alf-mist-front { bottom: 2vh;  height: 18vh; background: radial-gradient(45% 50% at 40% 60%, rgba(185,200,255,.12), transparent 70%), radial-gradient(35% 50% at 80% 50%, rgba(125,242,196,.06), transparent 70%); animation: alf-roll 44s linear -20s infinite alternate-reverse; }
+@keyframes alf-roll { from { transform: translate3d(-8%,0,0); } to { transform: translate3d(8%,0,0); } }
+
+.alf-vignette { position: absolute; inset: 0; background: radial-gradient(ellipse at 50% 40%, transparent 50%, rgba(4,6,14,.7) 100%), linear-gradient(180deg, rgba(4,6,14,.35), transparent 22%); }
+
+/* ---------------- page title ---------------- */
+.alf-title-glow {
+  background: linear-gradient(100deg, #EEF3F8 0%, #EEF3F8 40%, #FFF3CF 50%, #EEF3F8 60%, #EEF3F8 100%);
+  background-size: 250% 100%; background-position: 100% 0;
+  -webkit-background-clip: text; background-clip: text; color: transparent;
+  animation: alf-title-sheen 2.4s ease-out .4s both;
+}
+@keyframes alf-title-sheen { from { background-position: 100% 0; } to { background-position: 0% 0; } }
+
+/* Top 10: keep the edit/clear actions reachable from the keyboard */
+.alf-top10:focus-within .alf-top10-actions { display: flex !important; }
+
+@media (max-width: 760px) {
+  .alf-vegvisir { opacity: .035; animation-duration: 400s; }
+  .alf-curtain-c, .alf-mist-back { display: none; }
+  .alf-moon { right: 7vw; top: 23vh; width: 46px; height: 46px; }
+  .alf-moon-halo { inset: -90px; }
+  .alf-land-far { height: 30vh; } .alf-land-mid { height: 30vh; } .alf-land-near { height: 20vh; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .alf-root *, .alf-backdrop * { animation-duration: .01ms !important; animation-iteration-count: 1 !important; animation-delay: 0s !important; transition-duration: .01ms !important; }
+}

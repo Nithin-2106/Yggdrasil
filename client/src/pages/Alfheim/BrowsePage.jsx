@@ -3,24 +3,11 @@ import { useState, useEffect, useRef, useCallback } from 'react'
 import { useIsCompact } from '../../hooks/useMediaQuery'
 import { anilistFetch } from '../../utils/anilistClient'
 import { detectAnimeFormat } from '../../utils/anilistAnimeSearch'
+import { C } from './theme'
 
 const PER_PAGE  = 25
 const PAGE_SIZE = 24
 
-const C = {
-  bg:            '#050C10',
-  surface:       '#0A1A20',
-  surfaceHover:  '#0E2228',
-  primary:       '#5EEAD4',
-  primarySoft:   'rgba(94,234,212,0.12)',
-  aurora:        '#C084FC',
-  green:         '#34D399',
-  gold:          '#A3E635',
-  text:          '#E0F7F4',
-  textMuted:     '#7ABFB8',
-  textDim:       '#2E5A56',
-  borderPrimary: 'rgba(94,234,212,0.2)',
-}
 
 const SORT_MODES = [
   { key: 'airing',     label: 'Currently Airing', rune: 'ᚹ', sort: 'POPULARITY_DESC', status: 'RELEASING' },
@@ -34,7 +21,7 @@ const FORMAT_FILTERS = [
   { key: 'tv',      label: 'Series',  color: C.primary, formats: ['TV', 'TV_SHORT', 'ONA'] },
   { key: 'movie',   label: 'Movie',   color: C.gold,     formats: ['MOVIE'] },
   { key: 'ova',     label: 'OVA',     color: C.aurora,   formats: ['OVA'] },
-  { key: 'special', label: 'Special', color: C.green,    formats: ['SPECIAL'] },
+  { key: 'special', label: 'Special', color: C.crystal,    formats: ['SPECIAL'] },
 ]
 
 const MEDIA_FIELDS = `
@@ -86,7 +73,7 @@ function formatColor(item) {
   const t = detectAnimeFormat(item)
   if (t === 'Movie')   return C.gold
   if (t === 'OVA')     return C.aurora
-  if (t === 'Special') return C.green
+  if (t === 'Special') return C.crystal
   return C.primary
 }
 
@@ -182,7 +169,7 @@ function AnimeCard({ item, onNavigate }) {
 
         <div style={{
           position: 'absolute', top: '8px', left: '8px',
-          padding: '3px 8px', background: 'rgba(5,12,16,0.92)',
+          padding: '3px 8px', background: 'rgba(7,11,22,0.92)',
           border: `1px solid ${fColor}66`,
           fontSize: '9px', letterSpacing: '0.15em',
           color: fColor, fontFamily: '"Cinzel", serif',
@@ -191,7 +178,7 @@ function AnimeCard({ item, onNavigate }) {
         {score && parseFloat(score) > 0 && (
           <div style={{
             position: 'absolute', top: '8px', right: '8px',
-            padding: '3px 8px', background: 'rgba(5,12,16,0.92)',
+            padding: '3px 8px', background: 'rgba(7,11,22,0.92)',
             border: `1px solid ${C.gold}55`,
             fontSize: '10px', color: C.gold,
             fontFamily: '"Cinzel", serif', fontWeight: 700,

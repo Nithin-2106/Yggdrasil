@@ -2,40 +2,25 @@
 import { useState, useEffect, useMemo } from 'react'
 import { useIsCompact } from '../../hooks/useMediaQuery'
 import axios from 'axios'
+import { C } from './theme'
 
 const API = '/api/media/anime'
 
-const C = {
-  bg:           '#050C10',
-  surface:      '#0A1A20',
-  surfaceHover: '#0E2228',
-  input:        '#071318',
-  primary:      '#5EEAD4',
-  primarySoft:  'rgba(94,234,212,0.12)',
-  aurora:       '#C084FC',
-  green:        '#34D399',
-  gold:         '#A3E635',
-  red:          '#F87171',
-  text:         '#E0F7F4',
-  textMuted:    '#7ABFB8',
-  textDim:      '#2E5A56',
-  borderPrimary:'rgba(94,234,212,0.2)',
-}
 
 const STATUS_TABS = ['All', 'Watching', 'Completed', 'Plan to Watch', 'On Hold', 'Dropped']
 
 const STATUS_COLOR = {
   Watching:        C.primary,
-  Completed:       C.green,
+  Completed:       C.gold,
   Dropped:         C.red,
   'Plan to Watch': C.aurora,
-  'On Hold':       C.gold,
+  'On Hold':       C.crystal,
 }
 
 const FORMAT_COLOR = {
   Movie:   C.gold,
   OVA:     C.aurora,
-  Special: C.green,
+  Special: C.crystal,
   Series:  C.primary,
 }
 
@@ -77,7 +62,7 @@ function ScoreDisplay({ rating }) {
   if (!rating) {
     return <span style={{ color: C.textDim, fontSize: '14px', fontFamily: '"Cinzel", serif' }}>—</span>
   }
-  const color  = rating >= 8 ? C.green : rating >= 6 ? C.gold : rating >= 4 ? C.aurora : C.red
+  const color  = rating >= 8 ? C.gold : rating >= 6 ? C.primary : rating >= 4 ? C.aurora : C.red
   const filled = Math.round(rating / 2)
   return (
     <div style={{ display: 'flex', alignItems: 'center', gap: '7px', justifyContent: 'center' }}>
@@ -393,7 +378,7 @@ function SortPopup({ sortKey, sortDir, onSort, onClose }) {
       onClick={e => e.target === e.currentTarget && onClose()}
       style={{
         position: 'fixed', inset: 0, zIndex: 9999,
-        background: 'rgba(5,12,16,0.88)', backdropFilter: 'blur(6px)',
+        background: 'rgba(7,11,22,0.88)', 
         display: 'flex', alignItems: 'flex-end', justifyContent: 'center',
       }}
     >
