@@ -12,7 +12,8 @@ function readMemory(key) {
   } catch { return null }
 }
 
-function Number({ mv, number, height }) {
+// Named DigitFace (not Number) so it can't shadow the built-in Number().
+function DigitFace({ mv, number, height }) {
   let y = useTransform(mv, latest => {
     let placeValue = latest % 10
     let offset = (10 + number - placeValue) % 10
@@ -58,7 +59,7 @@ function Digit({ place, value, startValue, height, digitStyle }) {
   return (
     <span className="counter-digit" style={{ height, ...digitStyle }}>
       {Array.from({ length: 10 }, (_, i) => (
-        <Number key={i} mv={animatedValue} number={i} height={height} />
+        <DigitFace key={i} mv={animatedValue} number={i} height={height} />
       ))}
     </span>
   )

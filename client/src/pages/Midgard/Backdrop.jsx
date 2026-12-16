@@ -113,22 +113,26 @@ export default function Backdrop() {
     }
     const starSprite = sprite('rgba(210,230,255,.8)')
     let stars = [], glints = []
-    let raf = 0, w = 0, h = 0
+    let raf = 0, w = 0, h = 0, phone = false, laidOutFor = -1
 
+    // Stars and glints are stored as fractions of the viewport and only
+    // re-scattered when the width changes. A height-only resize (a phone's
+    // address bar showing or hiding) just stretches them, so nothing jumps.
     const size = () => {
       w = window.innerWidth; h = window.innerHeight
       cv.width = w; cv.height = h
-      const phone = w < 760
-      stars = Array.from({ length: phone ? 70 : 140 }, () => {
-        const big = Math.random() < 0.07
-        return { x: Math.random() * w, y: Math.pow(Math.random(), 1.4) * h * 0.66, s: big ? 5 + Math.random() * 3 : 1.6 + Math.random() * 2, ph: Math.random() * 6.28, sp: .4 + Math.random() * 1.3, base: big ? .7 : .25 + Math.random() * .45 }
-      })
-      // the moon sits at 74vw (phones: 80vw); its light spreads wider nearer the shore
-      const mx = w * (phone ? 0.88 : 0.74), top = h - h * 0.19
-      glints = Array.from({ length: phone ? 40 : 90 }, () => {
-        const t = Math.random()
-        return { x: mx + (Math.random() - 0.5) * (30 + t * w * 0.22), y: top + t * h * 0.19, l: 4 + t * 16, ph: Math.random() * 6.28, sp: 1 + Math.random() * 2.5 }
-      })
+      phone = w < 760
+      if (w !== laidOutFor) {
+        laidOutFor = w
+        stars = Array.from({ length: phone ? 70 : 140 }, () => {
+          const big = Math.random() < 0.07
+          return { fx: Math.random(), fy: Math.pow(Math.random(), 1.4) * 0.66, s: big ? 5 + Math.random() * 3 : 1.6 + Math.random() * 2, ph: Math.random() * 6.28, sp: .4 + Math.random() * 1.3, base: big ? .7 : .25 + Math.random() * .45 }
+        })
+        glints = Array.from({ length: phone ? 40 : 90 }, () => {
+          const t = Math.random()
+          return { t, spread: Math.random() - 0.5, l: 4 + t * 16, ph: Math.random() * 6.28, sp: 1 + Math.random() * 2.5 }
+        })
+      }
       if (reduced) draw(performance.now())
     }
     const draw = now => {
@@ -136,14 +140,17 @@ export default function Backdrop() {
       ctx.globalCompositeOperation = 'lighter'
       for (const s of stars) {
         ctx.globalAlpha = s.base * (0.55 + 0.45 * Math.sin(now * 0.001 * s.sp + s.ph))
-        ctx.drawImage(starSprite, s.x - s.s / 2, s.y - s.s / 2, s.s, s.s)
+        ctx.drawImage(starSprite, s.fx * w - s.s / 2, s.fy * h - s.s / 2, s.s, s.s)
       }
+      // the moon sits at 74vw (phones: 80vw); its light spreads wider nearer the shore
+      const mx = w * (phone ? 0.88 : 0.74), top = h - h * 0.19
       ctx.fillStyle = 'rgb(255,244,214)'
       for (const g of glints) {
         const a = Math.sin(now * 0.001 * g.sp + g.ph)
         if (a <= 0.2) continue
         ctx.globalAlpha = (a - 0.2) * 0.55
-        ctx.fillRect(g.x - g.l / 2, g.y, g.l, 1.2)
+        const x = mx + g.spread * (30 + g.t * w * 0.22)
+        ctx.fillRect(x - g.l / 2, top + g.t * h * 0.19, g.l, 1.2)
       }
     }
     const frame = now => { draw(now); raf = requestAnimationFrame(frame) }

@@ -13,15 +13,12 @@ import { C, FONT, TYPE_COLOR } from './theme'
 import { ShieldEmblem, Filigree, RuneStone, KnotRule } from './ornaments'
 import { ErrorNotice, AniListBusyNote } from './StatusNotes'
 import { infoPath, cardCover } from './links'
+import { readAdultPref, writeAdultPref } from './adultPref'
+import { useUrlParams, pick } from './urlState'
 
-// The "Include 18+ titles" choice is remembered on this device.
-const ADULT_KEY = 'val:search:includeAdult'
-function readAdultPref() {
-  try { return window.localStorage.getItem(ADULT_KEY) === '1' } catch { return false }
-}
-function writeAdultPref(on) {
-  try { window.localStorage.setItem(ADULT_KEY, on ? '1' : '0') } catch { /* storage blocked */ }
-}
+// "Load more" pages kept in the URL (?pages=), capped so a hand-edited link
+// can't fire dozens of requests.
+const MAX_RESTORE_PAGES = 10
 
 // Small on/off switch in the realm's pill style.
 function AdultToggle({ on, onChange, isCompact }) {
@@ -283,7 +280,8 @@ function ResultCard({ item, isCompact, index }) {
 }
 
 // ── Empty state ───────────────────────────────────────────────────────────────
-function EmptyResults({ query, isCompact }) {
+function EmptyResults({ query, isCompact, filter = 'All', hasMore = false }) {
+  const typed = filter !== 'All'
   return (
     <div style={{
       gridColumn: '1 / -1',
@@ -305,10 +303,17 @@ function EmptyResults({ query, isCompact }) {
         letterSpacing: isCompact ? '0.18em' : '0.26em', color: C.text,
         textTransform: 'uppercase', marginBottom: 10,
       }}>
-        No results found
+        {typed ? `No ${filter} yet` : 'No results found'}
       </div>
       <div style={{ fontFamily: FONT.story, fontStyle: 'italic', fontSize: isCompact ? 16 : 18, color: C.textMuted, lineHeight: 1.5, overflowWrap: 'anywhere' }}>
-        No titles found for <span style={{ color: C.primary }}>“{query}”</span> — try a different title
+        {typed ? (
+          <>
+            None of the results loaded so far for <span style={{ color: C.primary }}>“{query}”</span> are {filter}
+            {hasMore ? ' — use Load more below to search further' : ''}
+          </>
+        ) : (
+          <>No titles found for <span style={{ color: C.primary }}>“{query}”</span> — try a different title</>
+        )}
       </div>
     </div>
   )
@@ -336,6 +341,11 @@ export default function SearchPage({ query: initialQuery, onSearch }) {
   const [btnHover, setBtnHover]         = useState(false)
   const searchId = useRef(0)
   const isCompact = useIsCompact()
+  // The type filter and how many pages were loaded live in the URL too
+  // (replacing the entry), so Info → Back comes back to the same grid.
+  const [params, updateParams] = useUrlParams()
+  const paramsRef = useRef(params)
+  useEffect(() => { paramsRef.current = params })
 
   usePageTitle(initialQuery ? `Search: ${initialQuery} · Valhalla` : 'Search · Valhalla')
 
@@ -345,13 +355,23 @@ export default function SearchPage({ query: initialQuery, onSearch }) {
     setQuery(initialQuery || '')
   }
 
-  const runSearch = async (q) => {
+  const chooseFilter = (label) => {
+    setActiveFilter(label)
+    updateParams({ type: label === 'All' ? null : label })
+  }
+
+  // `restore` re-opens the pages and filter saved in the URL (pages 1..N
+  // come from the search cache); a fresh search starts again at page 1, All.
+  const runSearch = async (q, { restore = false } = {}) => {
     if (!q.trim()) return
     const id = ++searchId.current
+    const saved = restore ? paramsRef.current : null
+    const wantPages = saved ? Math.min(MAX_RESTORE_PAGES, Math.max(1, parseInt(saved.get('pages'), 10) || 1)) : 1
     setLoading(true)
     setSearched(true)
     setSearchedTerm(q.trim())
-    setActiveFilter('All')
+    setActiveFilter(saved ? pick(saved, 'type', FILTERS.map(f => f.label), 'All') : 'All')
+    if (!restore) updateParams({ type: null, pages: null })
     setPage(1)
     setHasNext(false)
     setLoadingMore(false)
@@ -359,9 +379,22 @@ export default function SearchPage({ query: initialQuery, onSearch }) {
     try {
       // null means AniList couldn't be reached: show an error, not "no results"
       const res = await searchMangaPage(q, { includeAdult: adultRef.current, page: 1 })
+      let media = res?.media || []
+      let more = !!res?.hasNextPage
+      let last = 1
+      for (let p = 2; res && more && p <= wantPages; p++) {
+        let next = null
+        try { next = await searchMangaPage(q, { includeAdult: adultRef.current, page: p }) } catch { next = null }
+        if (!next || id !== searchId.current) break
+        const seen = new Set(media.map(i => i.id))
+        media = [...media, ...next.media.filter(i => !seen.has(i.id))]
+        more = next.hasNextPage
+        last = p
+      }
       if (id === searchId.current) {
-        setResults(res?.media || [])
-        setHasNext(!!res?.hasNextPage)
+        setResults(media)
+        setHasNext(more)
+        setPage(last)
         setFailed(res == null)
       }
     } catch {
@@ -392,6 +425,7 @@ export default function SearchPage({ query: initialQuery, onSearch }) {
       })
       setPage(nextPage)
       setHasNext(res.hasNextPage)
+      updateParams({ pages: nextPage })
     }
     setLoadingMore(false)
   }
@@ -405,9 +439,12 @@ export default function SearchPage({ query: initialQuery, onSearch }) {
     else onSearch(term)
   }
 
-  // Auto-search whenever the URL query changes
+  // Auto-search whenever the URL query changes, reopening any pages and
+  // filter that entry had (a navbar search arrives with neither)
+  const runSearchRef = useRef(runSearch)
+  useEffect(() => { runSearchRef.current = runSearch })
   useEffect(() => {
-    if (initialQuery) runSearch(initialQuery)
+    if (initialQuery) runSearchRef.current(initialQuery, { restore: true })
   }, [initialQuery])
 
   const filtered = useMemo(
@@ -565,7 +602,7 @@ export default function SearchPage({ query: initialQuery, onSearch }) {
               color={f.color}
               count={counts[f.label] || 0}
               active={activeFilter === f.label}
-              onClick={() => setActiveFilter(f.label)}
+              onClick={() => chooseFilter(f.label)}
               isCompact={isCompact}
             />
           ))}
@@ -588,7 +625,9 @@ export default function SearchPage({ query: initialQuery, onSearch }) {
           />
         )}
 
-        {!loading && searched && !failed && filtered.length === 0 && <EmptyResults query={searchedTerm} isCompact={isCompact} />}
+        {!loading && searched && !failed && filtered.length === 0 && (
+          <EmptyResults query={searchedTerm} isCompact={isCompact} filter={results.length > 0 ? activeFilter : 'All'} hasMore={hasNext} />
+        )}
 
         {!loading && filtered.map((item, i) => (
           <ResultCard key={item.id} item={item} index={i} isCompact={isCompact} />

@@ -1,18 +1,17 @@
 // client/src/pages/Valhalla/MyList.jsx
 import { useState, useEffect, useMemo, useRef, useCallback, useId } from 'react'
-import { Link } from 'react-router-dom'
-import { useIsCompact } from '../../hooks/useMediaQuery'
+import { Link, useLocation, useNavigationType } from 'react-router-dom'
+import { useIsCompact, useMediaQuery } from '../../hooks/useMediaQuery'
 import { usePageTitle } from '../../hooks/usePageTitle'
-import axios from 'axios'
+import { useAuth } from '../../context/AuthContext'
 import { C, FONT, STATUS_COLOR, TYPE_COLOR } from './theme'
 import { ShieldEmblem, Filigree, RuneStone, KnotRule } from './ornaments'
-import { clickable, useDialog } from './a11y'
+import { useDialog } from './a11y'
 import { useUrlParams, pick } from './urlState'
 import EntryModal from './EntryModal'
 import CoverImg from './CoverImg'
 import { infoPath, foldText } from './links'
-
-const API = '/api/media/manga'
+import { useMangaList, refreshMangaList } from './listCache'
 
 const STATUS_TABS = ['All', 'Reading', 'Completed', 'Plan to Read', 'On Hold', 'Dropped']
 
@@ -56,8 +55,33 @@ const COLUMNS = [
   { key: 'edit',          label: 'Edit',      sortable: false, width: '76px',  align: 'center' },
 ]
 
-const TOTAL_COLUMNS = COLUMNS.length
+// Low-value columns dropped on narrower laptops (below ~1200px), so the
+// table fits and Edit stays in view without sideways scrolling.
+const NARROW_HIDDEN = ['format', 'rereadCount']
+const NARROW_COLUMNS = COLUMNS.filter(c => !NARROW_HIDDEN.includes(c.key))
 const SORT_KEYS = [...new Set([...SORT_OPTIONS.map(o => o.key), ...COLUMNS.filter(c => c.sortable).map(c => c.key)])]
+
+// Text sorts start A→Z; numbers and dates start with the biggest / newest
+// (Date Added newest first, My Score highest first, and so on).
+const ASC_FIRST = ['title', 'type', 'format']
+const defaultDir = key => (ASC_FIRST.includes(key) ? 'asc' : 'desc')
+
+// The value an entry sorts by, or null when it has none (no score, no year,
+// never re-read, not completed…). Those always go last, in either direction.
+function sortValue(m, key) {
+  const time = iso => (iso ? new Date(iso).getTime() || null : null)
+  switch (key) {
+    case 'rating':        return m.rating ? m.rating : null
+    case 'rereadCount':   return m.rereadCount > 0 ? m.rereadCount : null
+    case 'year':          return m.year || null
+    case 'dateCompleted': return time(m.dateCompleted)
+    case 'createdAt':     return time(m.createdAt)
+    default: {
+      const text = (m[key] || '').toString().toLowerCase()
+      return text || null
+    }
+  }
+}
 
 // Chapters read, with a total when one is known: "CH 45 / 120", "45 / ?" or —.
 // Half chapters (45.5) print as they are.
@@ -385,7 +409,7 @@ function HeaderCell({ col, sortKey, sortDir, onSort }) {
 }
 
 // ── Manga row (desktop table) ───────────────────────────────────────────────
-function MangaRow({ manga, index, onNavigate, onEdit }) {
+function MangaRow({ manga, index, onNavigate, onEdit, narrow }) {
   const sc = STATUS_COLOR[manga.status] || C.textMuted
   const canNavigate = !!manga.anilistId
   // Entries without an AniList link have no Info page: clicking edits them
@@ -393,19 +417,20 @@ function MangaRow({ manga, index, onNavigate, onEdit }) {
 
   const td = { padding: '12px 16px', borderBottom: '1px solid rgba(255,255,255,0.05)', verticalAlign: 'middle' }
 
-  // With an Info page, the title is a real link stretched over the whole
-  // row (so middle-click and "open in new tab" work anywhere on it); the
-  // Edit button sits above that overlay as its sibling. The row's own click
-  // handler is only a fallback for a click that lands outside the overlay.
-  const rowProps = canNavigate
-    ? { onClick: e => { if (!e.target.closest('a, button')) activate() } }
-    : { ...clickable(activate), role: 'button', 'aria-label': `Edit ${manga.title}` }
+  // With an Info page, the title is a real link stretched over its own cell
+  // (cover + title), so middle-click and "open in new tab" work there; each
+  // cell is its own positioning box, which every browser honours (older
+  // Safari ignores position: relative on a <tr>). Elsewhere on the row, a
+  // plain click is a mouse fallback. Without an Info page the row is not a
+  // button (that would break the table): the Edit button is the control,
+  // and a click anywhere on the row does the same for mouse users.
+  const rowProps = { onClick: e => { if (!e.target.closest('a, button')) activate() } }
 
   return (
     <tr
       className={`val-ml-row${canNavigate ? ' is-link' : ''}`}
       {...rowProps}
-      style={{ '--sc': sc, cursor: 'pointer', position: 'relative' }}
+      style={{ '--sc': sc, cursor: 'pointer' }}
     >
       {/* # with the status ember on the left edge */}
       <td style={{ ...td, textAlign: 'center', position: 'relative' }}>
@@ -414,7 +439,7 @@ function MangaRow({ manga, index, onNavigate, onEdit }) {
       </td>
 
       {/* Cover + title + status */}
-      <td style={td}>
+      <td style={{ ...td, position: 'relative' }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: 16, minWidth: 0 }}>
           <div className="val-ml-thumb" style={{
             width: 46, height: 66, flexShrink: 0, borderRadius: 8, overflow: 'hidden',
@@ -470,13 +495,17 @@ function MangaRow({ manga, index, onNavigate, onEdit }) {
         </span>
       </td>
 
-      <td style={{ ...td, textAlign: 'center' }}>
-        <FormatBadge format={manga.format} />
-      </td>
+      {!narrow && (
+        <td style={{ ...td, textAlign: 'center' }}>
+          <FormatBadge format={manga.format} />
+        </td>
+      )}
 
-      <td style={{ ...td, textAlign: 'center' }}>
-        <ReadCountDisplay count={manga.rereadCount} />
-      </td>
+      {!narrow && (
+        <td style={{ ...td, textAlign: 'center' }}>
+          <ReadCountDisplay count={manga.rereadCount} />
+        </td>
+      )}
 
       <td style={{ ...td, textAlign: 'center' }}>
         <ScoreDisplay rating={manga.rating} />
@@ -596,11 +625,13 @@ function MobileMangaCard({ manga, onEdit }) {
 
   // With an Info page: a real link laid over the card, and the Edit button
   // above it as a sibling (never a button inside a link). Without one, the
-  // whole card opens the edit form.
+  // card is not itself a button (it holds one): a tap anywhere opens the
+  // edit form, and the Edit button is the control for keyboard and screen
+  // readers.
   return (
     <div
       className="val-ml-card"
-      {...(canNavigate ? {} : { ...clickable(() => onEdit(manga)), role: 'button', 'aria-label': `Edit ${manga.title}` })}
+      {...(canNavigate ? {} : { onClick: e => { if (!e.target.closest('a, button')) onEdit(manga) } })}
       style={{
         position: 'relative', overflow: 'hidden',
         display: 'flex', gap: 12, padding: '10px 12px 10px 10px',
@@ -871,10 +902,10 @@ function EmptyNotice({ status, searchQuery, typeFiltered, compact }) {
   )
 }
 
-function EmptyState({ status, searchQuery, typeFiltered }) {
+function EmptyState({ status, searchQuery, typeFiltered, colSpan }) {
   return (
     <tr>
-      <td colSpan={TOTAL_COLUMNS}>
+      <td colSpan={colSpan}>
         <EmptyNotice status={status} searchQuery={searchQuery} typeFiltered={typeFiltered} />
       </td>
     </tr>
@@ -882,12 +913,12 @@ function EmptyState({ status, searchQuery, typeFiltered }) {
 }
 
 // ── Main MyList ───────────────────────────────────────────────────────────────
-export default function MyList({ onNavigate }) {
+export default function MyList({ onNavigate, onDialogChange }) {
   usePageTitle('My List · Valhalla')
-  const [manga,         setManga]         = useState([])
-  const [loading,       setLoading]       = useState(true)
-  const [loadError,     setLoadError]     = useState(false)
-  const [reloadKey,     setReloadKey]     = useState(0)
+  const { user, loading: authLoading } = useAuth()
+  // Shared with the Dashboard: the last copy shows at once and refreshes
+  // in the background; the entry form keeps it up to date.
+  const { manga, loading, error: loadError, retry: retryLoad } = useMangaList(user, authLoading)
   // Tab, title filter, sort and type filter live in the URL
   // (?tab=&find=&sort=&dir=&types=), so Back comes back to the same view.
   const [params, updateParams] = useUrlParams()
@@ -895,8 +926,18 @@ export default function MyList({ onNavigate }) {
   // The text field keeps its own state (a URL update can land a frame
   // later, which would drop keystrokes) and mirrors it into the URL.
   const [searchQuery, setSearchText] = useState(() => params.get('find') || '')
+  // A new visit from outside (the My List nav link, Back/Forward) brings its
+  // own filter text; our own edits replace the entry, so they're skipped.
+  const location = useLocation()
+  const navType  = useNavigationType()
+  const [seenKey, setSeenKey] = useState(location.key)
+  if (seenKey !== location.key) {
+    setSeenKey(location.key)
+    const urlFind = params.get('find') || ''
+    if (navType !== 'REPLACE' && urlFind !== searchQuery) setSearchText(urlFind)
+  }
   const sortKey     = pick(params, 'sort', SORT_KEYS, 'createdAt')
-  const sortDir     = pick(params, 'dir', ['asc', 'desc'], sortKey === 'createdAt' ? 'desc' : 'asc')
+  const sortDir     = pick(params, 'dir', ['asc', 'desc'], defaultDir(sortKey))
   const typesParam  = params.get('types')
   const selectedTypes = useMemo(
     () => (typesParam == null ? ALL_TYPE_VALUES : typesParam.split(',').filter(t => ALL_TYPE_VALUES.includes(t))),
@@ -908,24 +949,15 @@ export default function MyList({ onNavigate }) {
   const [editing,       setEditing]       = useState(null)
   const filterBtnRef = useRef(null)
   const isCompact = useIsCompact()
+  const narrow    = useMediaQuery('(max-width: 1199px)')
+  const columns   = narrow ? NARROW_COLUMNS : COLUMNS
 
-  useEffect(() => {
-    let cancelled = false
-    axios.get(API)
-      .then(r => { if (!cancelled) setManga(r.data) })
-      .catch(err => {
-        console.error(err)
-        if (!cancelled) setLoadError(true)
-      })
-      .finally(() => { if (!cancelled) setLoading(false) })
-    return () => { cancelled = true }
-  }, [reloadKey])
-
-  const retryLoad = () => {
-    setLoadError(false)
-    setLoading(true)
-    setReloadKey(k => k + 1)
-  }
+  // The shell keeps this page mounted while the edit form is open, even if
+  // the session ends underneath it, so unsaved edits aren't lost.
+  const dialogChangeRef = useRef(onDialogChange)
+  useEffect(() => { dialogChangeRef.current = onDialogChange })
+  useEffect(() => { dialogChangeRef.current?.(!!editing) }, [editing])
+  useEffect(() => () => dialogChangeRef.current?.(false), [])
 
   // The type filter can only be changed from the mobile sheet, so it only
   // applies in the compact layout.
@@ -940,7 +972,6 @@ export default function MyList({ onNavigate }) {
 
   const handleSort = (key) => {
     // Date Added is the default view: newest first
-    const defaultDir = key => (key === 'createdAt' ? 'desc' : 'asc')
     const nextKey = key
     const nextDir = sortKey === key ? (sortDir === 'asc' ? 'desc' : 'asc') : defaultDir(key)
     updateParams({
@@ -956,18 +987,15 @@ export default function MyList({ onNavigate }) {
     updateParams({ types: next.length === ALL_TYPE_VALUES.length ? null : (next.join(',') || 'none') })
   }
 
-  // Edit form: changes land in the list in place, without reloading it
+  // Edit form: changes land in the list in place (the form updates the
+  // shared copy), without reloading it
   const openEdit  = useCallback((entry) => setEditing(entry), [])
   const closeEdit = useCallback(() => setEditing(null), [])
   const handleSaved = (saved) => {
     setEditing(null)
-    if (saved?._id) setManga(list => list.map(m => (m._id === saved._id ? saved : m)))
-    else setReloadKey(k => k + 1)
+    if (!saved?._id && user) refreshMangaList(user).catch(() => {})
   }
-  const handleDeleted = (id) => {
-    setEditing(null)
-    setManga(list => list.filter(m => m._id !== id))
-  }
+  const handleDeleted = () => setEditing(null)
 
   // Closing the sheet hands focus back to the button that opened it
   const closeFilter = useCallback(() => {
@@ -985,25 +1013,10 @@ export default function MyList({ onNavigate }) {
     if (q) list = list.filter(m => matchesQuery(m, q))
 
     return [...list].sort((a, b) => {
-      let aVal, bVal
-      if (sortKey === 'type') {
-        aVal = a.type || ''; bVal = b.type || ''
-      } else if (sortKey === 'rating') {
-        aVal = a.rating ?? -1; bVal = b.rating ?? -1
-      } else if (sortKey === 'rereadCount') {
-        aVal = a.rereadCount ?? 0; bVal = b.rereadCount ?? 0
-      } else if (sortKey === 'dateCompleted') {
-        aVal = a.dateCompleted ? new Date(a.dateCompleted).getTime() : 0
-        bVal = b.dateCompleted ? new Date(b.dateCompleted).getTime() : 0
-      } else if (sortKey === 'year') {
-        aVal = a.year ?? 0; bVal = b.year ?? 0
-      } else if (sortKey === 'createdAt') {
-        aVal = a.createdAt ? new Date(a.createdAt).getTime() : 0
-        bVal = b.createdAt ? new Date(b.createdAt).getTime() : 0
-      } else {
-        aVal = (a[sortKey] || '').toString().toLowerCase()
-        bVal = (b[sortKey] || '').toString().toLowerCase()
-      }
+      const aVal = sortValue(a, sortKey)
+      const bVal = sortValue(b, sortKey)
+      // Missing values last, whichever way the sort runs
+      if (aVal == null || bVal == null) return aVal == null ? (bVal == null ? 0 : 1) : -1
       if (aVal < bVal) return sortDir === 'asc' ? -1 : 1
       if (aVal > bVal) return sortDir === 'asc' ? 1 : -1
       return 0
@@ -1161,19 +1174,19 @@ export default function MyList({ onNavigate }) {
         <div className="val-section" style={{ ...glass, marginTop: 18 }}>
           <Filigree color={C.gold} size={12} opacity={0.45} />
           <div style={{ overflowX: 'auto', borderRadius: 16 }}>
-            <table style={{ width: '100%', minWidth: 1060, borderCollapse: 'separate', borderSpacing: 0 }}>
+            <table style={{ width: '100%', minWidth: narrow ? 820 : 1060, borderCollapse: 'separate', borderSpacing: 0 }}>
               <thead>
                 <tr>
-                  {COLUMNS.map(col => (
+                  {columns.map(col => (
                     <HeaderCell key={col.key} col={col} sortKey={sortKey} sortDir={sortDir} onSort={handleSort} />
                   ))}
                 </tr>
               </thead>
               <tbody>
                 {filtered.length === 0
-                  ? <EmptyState status={activeTab} searchQuery={searchQuery} typeFiltered={typeFilteredEmpty} />
+                  ? <EmptyState status={activeTab} searchQuery={searchQuery} typeFiltered={typeFilteredEmpty} colSpan={columns.length} />
                   : filtered.map((m, i) => (
-                      <MangaRow key={m._id} manga={m} index={i} onNavigate={onNavigate} onEdit={openEdit} />
+                      <MangaRow key={m._id} manga={m} index={i} onNavigate={onNavigate} onEdit={openEdit} narrow={narrow} />
                     ))
                 }
               </tbody>

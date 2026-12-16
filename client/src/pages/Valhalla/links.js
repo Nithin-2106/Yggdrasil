@@ -54,3 +54,8 @@ export function foldText(text) {
     .replace(/[^\p{L}\p{N}]+/gu, ' ')
     .trim()
 }
+
+/** A top-level Valhalla page (Dashboard, Browse, My List …) as a router path. */
+export function pagePath(page) {
+  return `/valhalla?page=${encodeURIComponent(page)}`
+}

@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react'
-import { useIsCompact } from '../../hooks/useMediaQuery'
+import { useIsCompact, useMediaQuery } from '../../hooks/useMediaQuery'
 import { useNavigate, useSearchParams, useLocation, useNavigationType } from 'react-router-dom'
 import SearchPage  from './SearchPage'
 import InfoPage    from './InfoPage'
@@ -26,7 +26,7 @@ function SearchIcon({ size = 15, color }) {
 }
 
 // ── Navbar search bar (desktop and mobile share one component) ───────────────
-function SearchBar({ onSearch, mobile = false }) {
+function SearchBar({ onSearch, mobile = false, narrow = false }) {
   const [query,   setQuery]   = useState('')
   const [focused, setFocused] = useState(false)
 
@@ -40,8 +40,9 @@ function SearchBar({ onSearch, mobile = false }) {
         onClick={submit}
         aria-label="Search"
         style={{
-          position: 'absolute', left: mobile ? 8 : 4, top: '50%', transform: 'translateY(-50%)',
-          width: 32, height: 32, display: 'grid', placeItems: 'center',
+          position: 'absolute', left: mobile ? 2 : 4, top: '50%', transform: 'translateY(-50%)',
+          // a full 44px target on phones
+          width: mobile ? 44 : 32, height: mobile ? 44 : 32, display: 'grid', placeItems: 'center',
           background: 'none', border: 'none', cursor: 'pointer', padding: 0, zIndex: 1,
         }}
       >
@@ -57,9 +58,10 @@ function SearchBar({ onSearch, mobile = false }) {
         onFocus={() => setFocused(true)}
         onBlur={() => setFocused(false)}
         style={{
-          paddingLeft: mobile ? 42 : 36, paddingRight: 14,
+          paddingLeft: mobile ? 46 : 36, paddingRight: 14,
           height: mobile ? 48 : 36,
-          width: mobile ? '100%' : focused ? 240 : 180,
+          // Narrow desktops (under ~1200px) get a shorter field so the bar fits
+          width: mobile ? '100%' : narrow ? (focused ? 190 : 140) : focused ? 240 : 180,
           boxSizing: 'border-box',
           background: focused ? 'rgba(14,24,32,0.95)' : 'rgba(10,20,27,0.7)',
           border: `1px solid ${focused ? C.primary + '88' : C.borderPrimary}`,
@@ -75,7 +77,7 @@ function SearchBar({ onSearch, mobile = false }) {
 }
 
 // ── Nav link ──────────────────────────────────────────────────────────────────
-function NavLink({ label, active, onClick }) {
+function NavLink({ label, active, onClick, narrow = false }) {
   const [hovered, setHovered] = useState(false)
   return (
     <button
@@ -89,7 +91,7 @@ function NavLink({ label, active, onClick }) {
         textTransform: 'uppercase',
         color: active ? C.gold : hovered ? C.text : C.textMuted,
         background: 'transparent', border: 'none',
-        padding: '10px 18px', cursor: 'pointer', whiteSpace: 'nowrap',
+        padding: narrow ? '10px 12px' : '10px 18px', cursor: 'pointer', whiteSpace: 'nowrap',
         transition: 'color .25s ease',
       }}
     >
@@ -119,12 +121,15 @@ function HamburgerIcon({ open, color }) {
   )
 }
 
-// Return-to-the-World-Tree button (desktop and mobile)
-function TreeButton({ onClick, block = false }) {
+// Return-to-the-World-Tree button (desktop and mobile). `iconOnly` drops the
+// YGGDRASIL label on narrow desktops so the navbar doesn't collide.
+function TreeButton({ onClick, block = false, iconOnly = false }) {
   const [hov, setHov] = useState(false)
   return (
     <button
       onClick={onClick}
+      aria-label={iconOnly ? 'Return to Yggdrasil' : undefined}
+      title={iconOnly ? 'Yggdrasil' : undefined}
       onMouseEnter={() => setHov(true)}
       onMouseLeave={() => setHov(false)}
       style={{
@@ -134,7 +139,7 @@ function TreeButton({ onClick, block = false }) {
         background: hov ? `linear-gradient(135deg, ${C.gold}, #D9AC55)` : 'rgba(238,199,114,0.06)',
         border: `1px solid ${hov ? C.gold : C.borderGold}`,
         borderRadius: 999,
-        padding: block ? '0 20px' : '9px 18px 9px 14px',
+        padding: block ? '0 20px' : iconOnly ? '9px 11px' : '9px 18px 9px 14px',
         minHeight: block ? 48 : 'auto',
         cursor: 'pointer',
         boxShadow: hov ? `0 0 24px ${C.gold}44` : 'none',
@@ -142,7 +147,7 @@ function TreeButton({ onClick, block = false }) {
       }}
     >
       <TreeGlyph size={15} />
-      YGGDRASIL
+      {!iconOnly && 'YGGDRASIL'}
     </button>
   )
 }
@@ -156,6 +161,8 @@ function Navbar({ activePage, onNavigate, onSearch, isCompact }) {
   const links    = ['Dashboard', 'Browse', 'My List']
   const [menuOpen, setMenuOpen] = useState(false)
   const [scrolled, setScrolled] = useState(false)
+  // 1024–1199px: the full desktop bar would crowd, so it tightens up
+  const narrow = useMediaQuery('(max-width: 1199px)') && !isCompact
 
   // Auto-close the mobile panel if the viewport grows past the breakpoint
   useEffect(() => { if (!isCompact) setMenuOpen(false) }, [isCompact])
@@ -231,17 +238,17 @@ function Navbar({ activePage, onNavigate, onSearch, isCompact }) {
             {links.map((link, i) => (
               <span key={link} style={{ display: 'flex', alignItems: 'center' }}>
                 {i > 0 && <span aria-hidden="true" style={{ width: 4, height: 4, transform: 'rotate(45deg)', background: C.gold, opacity: .35 }} />}
-                <NavLink label={link} active={activePage === link} onClick={() => onNavigate(link)} />
+                <NavLink label={link} active={activePage === link} onClick={() => onNavigate(link)} narrow={narrow} />
               </span>
             ))}
           </div>
         )}
 
         {/* Right side */}
-        <div style={{ flex: 1, display: 'flex', justifyContent: 'flex-end', alignItems: 'center', gap: isCompact ? 10 : 14 }}>
-          {!isCompact && <SearchBar onSearch={onSearch} />}
+        <div style={{ flex: 1, display: 'flex', justifyContent: 'flex-end', alignItems: 'center', gap: isCompact ? 10 : narrow ? 10 : 14 }}>
+          {!isCompact && <SearchBar onSearch={onSearch} narrow={narrow} />}
           <ProfileIcon borderColor={C.borderGold} size={34} />
-          {!isCompact && <TreeButton onClick={() => navigate('/')} />}
+          {!isCompact && <TreeButton onClick={() => navigate('/')} iconOnly={narrow} />}
 
           {isCompact && (
             <button
@@ -429,20 +436,35 @@ function useScrollMemory() {
 }
 
 // ── Root component ────────────────────────────────────────────────────────────
+// Anything else in ?page= (a stale or mistyped link) shows the Dashboard
+const PAGES = new Set(['Dashboard', 'Browse', 'My List', 'Search', 'Info'])
+
 export default function Midgard() {
   const { user, loading } = useAuth()
   const navigate    = useNavigate()
+  const location    = useLocation()
   const isCompact   = useIsCompact()
   const [searchParams, setSearchParams] = useSearchParams()
 
-  const activePage      = searchParams.get('page') || 'Dashboard'
+  const pageParam       = searchParams.get('page')
+  const activePage      = PAGES.has(pageParam) ? pageParam : 'Dashboard'
   const searchQuery     = searchParams.get('q') || ''
   const selectedDramaId = searchParams.get('id') || null
+
+  // Sign-in remembers where to come back to (`from`)
+  const signIn = (from = location.pathname + location.search) => navigate('/profile', { state: { from } })
+
+  // An edit open on My List when the session ends keeps My List (and the
+  // modal's form) on screen until the modal closes.
+  const [listModalOpen, setListModalOpen] = useState(false)
 
   // Central navigation handler — navigate is stable here at the top level
   const handleNavigate = (page, payload = '') => {
     // While auth is still resolving, let the render guard below decide
-    if (page === 'My List' && !user && !loading) { navigate('/profile'); return }
+    if (page === 'My List' && !user && !loading) {
+      signIn(`${location.pathname}?${new URLSearchParams({ page })}`)
+      return
+    }
     // Start from a clean slate so stale q/id params don't linger on other pages
     const next = new URLSearchParams({ page })
     if (page === 'Search') next.set('q', payload)
@@ -455,7 +477,6 @@ export default function Midgard() {
   // Midgard page (this entry was reached from inside the realm). Opened
   // directly, from a bookmark or from another realm, Back lands on the
   // Midgard Dashboard instead of leaving the realm.
-  const location = useLocation()
   const cameFromMidgard = !!location.state?.midgard
   const handleBack = () => {
     if (cameFromMidgard && window.history.state?.idx > 0) navigate(-1)
@@ -497,11 +518,11 @@ export default function Midgard() {
           {activePage === 'Browse' && (
             <BrowsePage />
           )}
-          {activePage === 'My List' && user && (
-            <MyList />
+          {activePage === 'My List' && (user || listModalOpen) && (
+            <MyList onModalChange={setListModalOpen} />
           )}
-          {activePage === 'My List' && !user && !loading && (
-            <SignInPrompt onSignIn={() => navigate('/profile')} />
+          {activePage === 'My List' && !user && !loading && !listModalOpen && (
+            <SignInPrompt onSignIn={() => signIn()} />
           )}
           {activePage === 'Search' && (
             <SearchPage

@@ -1,6 +1,7 @@
 import { useState, useEffect, useRef } from 'react'
 import { useIsCompact } from '../../hooks/useMediaQuery'
-import { useNavigate, useSearchParams } from 'react-router-dom'
+import { useNavigate, useSearchParams, useLocation } from 'react-router-dom'
+import { usePageTitle } from '../../hooks/usePageTitle'
 import SearchPage  from './SearchPage'
 import InfoPage    from './InfoPage'
 import MyList      from './MyList'
@@ -244,7 +245,7 @@ function Navbar({ activePage, onNavigate, onSearch, isCompact }) {
         {/* Right side */}
         <div style={{ flex: 1, display: 'flex', justifyContent: 'flex-end', alignItems: 'center', gap: isCompact ? 10 : 14 }}>
           {!isCompact && <SearchBar onSearch={onSearch} />}
-          <ProfileIcon borderColor={C.borderGold} size={34} />
+          <ProfileIcon borderColor={C.borderGold} size={isCompact ? 44 : 34} />
           {!isCompact && <TreeButton onClick={() => navigate('/')} />}
 
           {isCompact && (
@@ -354,6 +355,7 @@ function PageTitle({ activePage, searchQuery }) {
 
 // ── Sign-in prompt (My List while logged out) ─────────────────────────────────
 function SignInPrompt({ onSignIn }) {
+  usePageTitle('My List · Alfheim')
   return (
     <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', minHeight: '35vh', gap: 18, textAlign: 'center' }}>
       <ElvenStar size={54} color={C.gold} strokeWidth={1} style={{ opacity: .6 }} />
@@ -376,24 +378,38 @@ function SignInPrompt({ onSignIn }) {
 }
 
 // ── Root component ────────────────────────────────────────────────────────────
+// Unknown ?page= values fall back to the Dashboard instead of a blank page
+const PAGES = ['Dashboard', 'Browse', 'My List', 'Search', 'Info']
+
 export default function Alfheim() {
   const { user, loading } = useAuth()
   const navigate    = useNavigate()
+  const location    = useLocation()
   const isCompact   = useIsCompact()
   const [searchParams, setSearchParams] = useSearchParams()
 
-  const activePage      = searchParams.get('page') || 'Dashboard'
+  const pageParam       = searchParams.get('page')
+  const activePage      = PAGES.includes(pageParam) ? pageParam : 'Dashboard'
   const searchQuery     = searchParams.get('q') || ''
   const selectedAnimeId = searchParams.get('id') || null
 
-  // Central navigation handler — navigate is stable here at the top level
+  // My List keeps itself on screen while its edit form is open, even if the
+  // session ends meanwhile (a 401, or a sign-out in another tab), so what
+  // was typed isn't thrown away; the form says to sign in again.
+  const [listEditing, setListEditing] = useState(false)
+
+  // Sign-in returns here afterwards (ProfilePage reads state.from)
+  const signIn = (from = location.pathname + location.search) =>
+    navigate('/profile', { state: { from } })
+
+  // Central navigation handler — navigate is stable here at the top level.
+  // Each page starts from clean params: only what the target page needs.
   const handleNavigate = (page, payload = '') => {
-    // While auth is still resolving, let the render guard below decide
-    if (page === 'My List' && !user && !loading) { navigate('/profile'); return }
-    const next = new URLSearchParams(searchParams)
-    next.set('page', page)
+    const next = new URLSearchParams({ page })
     if (page === 'Search') next.set('q', payload)
     if (page === 'Info')   next.set('id', payload)
+    // While auth is still resolving, let the render guard below decide
+    if (page === 'My List' && !user && !loading) { signIn(`${location.pathname}?${next}`); return }
     setSearchParams(next)
   }
 
@@ -405,7 +421,12 @@ export default function Alfheim() {
   }
 
   // Each new page starts at the top; Back/Forward returns to where you were
-  useScrollMemory(activePage === 'Info' ? `Info-${selectedAnimeId}` : activePage)
+  // (a new search is a new page too, so it starts at the top)
+  useScrollMemory(
+    activePage === 'Info'   ? `Info-${selectedAnimeId}` :
+    activePage === 'Search' ? `Search-${searchQuery}`   :
+    activePage
+  )
 
   return (
     <div className="alf-root" style={{ minHeight: '100vh', background: C.bg, color: C.text, overflowX: 'clip' }}>
@@ -439,11 +460,11 @@ export default function Alfheim() {
           {activePage === 'Browse' && (
             <BrowsePage />
           )}
-          {activePage === 'My List' && user && (
-            <MyList onNavigate={handleNavigate} />
+          {activePage === 'My List' && (user || listEditing) && (
+            <MyList onNavigate={handleNavigate} onEditingChange={setListEditing} />
           )}
-          {activePage === 'My List' && !user && !loading && (
-            <SignInPrompt onSignIn={() => navigate('/profile')} />
+          {activePage === 'My List' && !user && !loading && !listEditing && (
+            <SignInPrompt onSignIn={() => signIn()} />
           )}
           {activePage === 'Search' && (
             <SearchPage

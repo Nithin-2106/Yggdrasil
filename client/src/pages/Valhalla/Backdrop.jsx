@@ -201,8 +201,16 @@ export default function Backdrop() {
       ph: Math.random() * 6.28, fl: 2 + Math.random() * 5, d: .35 + Math.random() * .65,
       s: emberSprites[(Math.random() * emberSprites.length) | 0],
     })
+    // Particles are only re-scattered when the width changes. A phone's
+    // address bar showing or hiding changes just the height: the canvas
+    // grows or shrinks and the stars stay where they are.
     const size = () => {
-      w = window.innerWidth; h = window.innerHeight
+      const nw = window.innerWidth, nh = window.innerHeight
+      if (w && nw === w) {
+        if (nh !== h) { h = nh; cv.height = h; if (reduced) draw(performance.now(), 0) }
+        return
+      }
+      w = nw; h = nh
       cv.width = w; cv.height = h
       const phone = w < 760
       stars = Array.from({ length: phone ? 30 : 64 }, () => ({

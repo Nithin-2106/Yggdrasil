@@ -3,7 +3,8 @@ import User from '../_lib/models/User.js'
 import jwt from 'jsonwebtoken'
 import { validateBody, ValidationError } from '../_lib/validate.js'
 import { registerSchema, loginSchema } from '../_lib/schemas/auth.js'
-import { rateLimitKey, countRecentAttempts, recordAttempt } from '../_lib/rateLimit.js'
+import { rateLimitKey, countRecentAttempts, recordAttempt, removeAttempts, clearAttempts } from '../_lib/rateLimit.js'
+import bcrypt from 'bcryptjs'
 import { withSentry } from '../_lib/sentry.js'
 import { requireAuth } from '../_lib/auth.js'
 import * as Sentry from '@sentry/node'
@@ -20,12 +21,22 @@ const signToken = (user) =>
 const RENEW_AFTER_S = 24 * 60 * 60
 
 // Login: capped on FAILED attempts only — this targets credential
-// brute-forcing, not normal traffic. Failures are counted per account (5)
-// and, more loosely, per network (20), so one person mistyping on shared
-// Wi-Fi can't lock everyone else on it out.
+// brute-forcing, not normal traffic. Failures are counted:
+// - per account from one network (5): a stranger can't lock you out just by
+//   knowing your email, because their failures don't count against your network;
+// - per account from anywhere (30): a looser cap on spread-out guessing;
+// - per network (20): one person mistyping on shared Wi-Fi can't lock
+//   everyone else on it out.
+// A successful sign-in clears that account's failures.
 const LOGIN_WINDOW_MS = 15 * 60 * 1000 // 15 minutes
 const LOGIN_MAX_PER_ACCOUNT = 5
+const LOGIN_MAX_PER_ACCOUNT_ANYWHERE = 30
 const LOGIN_MAX_PER_NETWORK = 20
+
+// Compared against when no account has the email, so a wrong email takes as
+// long as a wrong password and timing can't reveal which emails exist.
+let dummyHash
+const getDummyHash = () => (dummyHash ??= bcrypt.hash('not-a-real-password', 12))
 
 // Register: capped on accounts actually created per network per hour —
 // this targets scripted account-creation spam. Trying a username that's
@@ -43,23 +54,30 @@ async function handler(req, res) {
       const { email, password } = validateBody(loginSchema, req.body)
 
       const netKey = rateLimitKey(req, 'login')
-      const acctKey = `login-account:${email.toLowerCase()}`
-      const [netFailures, acctFailures] = await Promise.all([
-        countRecentAttempts(netKey, LOGIN_WINDOW_MS),
-        countRecentAttempts(acctKey, LOGIN_WINDOW_MS),
-      ])
-      if (netFailures >= LOGIN_MAX_PER_NETWORK || acctFailures >= LOGIN_MAX_PER_ACCOUNT) {
+      const acctKey = `login-account:${email.toLowerCase()}:${netKey}`
+      const anywhereKey = `login-account-any:${email.toLowerCase()}`
+
+      // Record this attempt BEFORE checking, then count: requests fired at
+      // the same moment each see the others, so they can't all slip under
+      // the limit. Attempts that end up succeeding (or blocked) are removed.
+      const ids = await Promise.all([netKey, acctKey, anywhereKey].map(k => recordAttempt(k, LOGIN_WINDOW_MS)))
+      const [netCount, acctCount, anywhereCount] = await Promise.all(
+        [netKey, acctKey, anywhereKey].map(k => countRecentAttempts(k, LOGIN_WINDOW_MS)))
+      if (netCount > LOGIN_MAX_PER_NETWORK || acctCount > LOGIN_MAX_PER_ACCOUNT || anywhereCount > LOGIN_MAX_PER_ACCOUNT_ANYWHERE) {
+        await removeAttempts(ids) // being blocked doesn't extend the block
         return res.status(429).json({ message: 'Too many failed login attempts. Please try again in 15 minutes.' })
       }
 
       const user = await User.findOne({ email: email.toLowerCase() })
-      if (!user || !(await user.comparePassword(password))) {
-        await Promise.all([
-          recordAttempt(netKey, LOGIN_WINDOW_MS),
-          recordAttempt(acctKey, LOGIN_WINDOW_MS),
-        ])
+      const ok = user
+        ? await user.comparePassword(password)
+        : (await bcrypt.compare(password, await getDummyHash()), false)
+      if (!ok) {
         return res.status(401).json({ message: 'Invalid email or password' })
       }
+      // Signed in: this attempt doesn't count, and the account's earlier
+      // failures are forgiven.
+      await Promise.all([removeAttempts([ids[0]]), clearAttempts(acctKey), clearAttempts(anywhereKey)])
       const token = signToken(user)
       return res.json({
         token,
@@ -130,6 +148,9 @@ async function handler(req, res) {
     }
     console.error('Auth handler error:', err)
     Sentry.captureException(err)
+    // The function can be frozen as soon as the response is sent, so send
+    // the error report first.
+    await Sentry.flush(2000).catch(() => {})
     return res.status(500).json({ message: 'Internal server error' })
   }
 }

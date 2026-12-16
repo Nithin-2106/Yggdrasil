@@ -1,10 +1,14 @@
 // client/src/utils/mangaUpdates.js
 // Looks a Valhalla title up on MangaUpdates through our /api/mangaupdates
-// route (which also caches on Vercel's CDN). Returns the match summary, or
-// null when there is no confident match or the lookup fails.
+// route (which also caches on Vercel's CDN). Returns the match summary,
+// null when there is no confident match, or MU_UNAVAILABLE when the lookup
+// itself failed (a server error or no connection), so the page can offer a
+// retry. Failures are never cached.
 import { withCache, Uncached } from './apiCache'
 
 const TTL = 30 * 60 * 1000
+
+export const MU_UNAVAILABLE = 'unavailable'
 
 export function fetchMangaUpdates(media) {
   if (!media?.id) return Promise.resolve(null)
@@ -20,12 +24,12 @@ export function fetchMangaUpdates(media) {
   return withCache(`mu:${media.id}`, TTL, async () => {
     try {
       const res = await fetch(`/api/mangaupdates?${params}`)
-      if (!res.ok) throw new Uncached(null)
+      if (!res.ok) throw new Uncached(res.status >= 500 || res.status === 429 ? MU_UNAVAILABLE : null)
       const body = await res.json()
       return body?.match || null
     } catch (err) {
       if (err instanceof Uncached) throw err
-      throw new Uncached(null)
+      throw new Uncached(MU_UNAVAILABLE)
     }
   })
 }

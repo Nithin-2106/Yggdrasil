@@ -59,6 +59,28 @@ const COLUMNS = [
 
 const TOTAL_COLUMNS = COLUMNS.length
 const SORT_KEYS = new Set([...SORT_OPTIONS.map(o => o.key), ...COLUMNS.filter(c => c.sortable).map(c => c.key)])
+// Text columns read A→Z first; dates, scores, counts and years start with
+// the newest / highest.
+const ASC_FIRST = new Set(['title', 'country', 'format'])
+const defaultDir = key => (ASC_FIRST.has(key) ? 'asc' : 'desc')
+
+// The value a column sorts by; null when the entry has none (those always
+// sink to the bottom, whichever way the column is sorted).
+function sortValue(d, key) {
+  const time = v => (v ? new Date(v).getTime() || null : null)
+  switch (key) {
+    case 'country':       return TYPE_COUNTRY[d.type] || null
+    case 'rating':        return d.rating || null
+    case 'rewatchCount':  return d.rewatchCount ?? null
+    case 'dateCompleted': return time(d.dateCompleted)
+    case 'year':          return d.year || null
+    case 'createdAt':     return time(d.createdAt)
+    default: {
+      const v = (d[key] || '').toString().toLowerCase()
+      return v || null
+    }
+  }
+}
 
 function getCountry(drama) {
   return TYPE_COUNTRY[drama.type] || '—'
@@ -832,7 +854,9 @@ function EmptyState({ status, searchQuery, countryFiltered }) {
 }
 
 // ── Main MyList ───────────────────────────────────────────────────────────────
-export default function MyList() {
+// `onModalChange(open)` tells the shell an edit is open, so it can keep this
+// page mounted if the session ends mid-edit.
+export default function MyList({ onModalChange }) {
   usePageTitle('My List · Midgard')
   const navigate = useNavigate()
   // Plain click on a linked desktop row (outside its title link)
@@ -850,7 +874,7 @@ export default function MyList() {
   const sortParam   = searchParams.get('sort')
   const sortKey     = SORT_KEYS.has(sortParam) ? sortParam : 'createdAt'
   const dirParam    = searchParams.get('dir')
-  const sortDir     = dirParam === 'asc' || dirParam === 'desc' ? dirParam : (sortKey === 'createdAt' ? 'desc' : 'asc')
+  const sortDir     = dirParam === 'asc' || dirParam === 'desc' ? dirParam : defaultDir(sortKey)
   const countriesParam = searchParams.get('countries')
   const selectedCountries = useMemo(() => (
     countriesParam == null
@@ -896,6 +920,9 @@ export default function MyList() {
   // clicking a row that has no TMDB link). Save/delete update the list in place.
   const [editing, setEditing] = useState(null)
   const closeEdit = useCallback(() => setEditing(null), [])
+  const editOpen = !!editing
+  useEffect(() => { onModalChange?.(editOpen) }, [editOpen, onModalChange])
+  useEffect(() => () => onModalChange?.(false), [onModalChange])
   const handleSaved = (saved) => {
     const id = editing?._id
     setEditing(null)
@@ -924,7 +951,7 @@ export default function MyList() {
     if (sortKey === key) {
       updateParams({ dir: sortDir === 'asc' ? 'desc' : 'asc' })
     } else {
-      // Date Added defaults to newest first (the list's initial order)
+      // Each column starts in its natural direction (see defaultDir)
       updateParams({ sort: key === 'createdAt' ? null : key, dir: null })
     }
   }
@@ -960,25 +987,9 @@ export default function MyList() {
     }
 
     return [...list].sort((a, b) => {
-      let aVal, bVal
-      if (sortKey === 'country') {
-        aVal = getCountry(a); bVal = getCountry(b)
-      } else if (sortKey === 'rating') {
-        aVal = a.rating ?? -1; bVal = b.rating ?? -1
-      } else if (sortKey === 'rewatchCount') {
-        aVal = a.rewatchCount ?? 0; bVal = b.rewatchCount ?? 0
-      } else if (sortKey === 'dateCompleted') {
-        aVal = a.dateCompleted ? new Date(a.dateCompleted).getTime() : 0
-        bVal = b.dateCompleted ? new Date(b.dateCompleted).getTime() : 0
-      } else if (sortKey === 'year') {
-        aVal = a.year ?? 0; bVal = b.year ?? 0
-      } else if (sortKey === 'createdAt') {
-        aVal = a.createdAt ? new Date(a.createdAt).getTime() : 0
-        bVal = b.createdAt ? new Date(b.createdAt).getTime() : 0
-      } else {
-        aVal = (a[sortKey] || '').toString().toLowerCase()
-        bVal = (b[sortKey] || '').toString().toLowerCase()
-      }
+      const aVal = sortValue(a, sortKey), bVal = sortValue(b, sortKey)
+      // Entries without a value go last in either direction
+      if (aVal == null || bVal == null) return aVal == null ? (bVal == null ? 0 : 1) : -1
       if (aVal < bVal) return sortDir === 'asc' ? -1 : 1
       if (aVal > bVal) return sortDir === 'asc' ? 1 : -1
       return 0

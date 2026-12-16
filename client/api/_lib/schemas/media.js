@@ -42,7 +42,7 @@ function buildFields(withDefaults) {
     title: z.string().trim().min(1, 'Title is required').max(500),
     coverImage: opt(z.string().trim().max(2048), ''),
     rating: z.number().min(1).max(10).nullable().optional(),
-    year: z.number().int().min(1900, 'Year must be 1900 or later').max(maxYear, `Year must be ${maxYear} or earlier`).nullable().optional(),
+    year: z.number().int().min(1000, 'Year must be 1000 or later').max(maxYear, `Year must be ${maxYear} or earlier`).nullable().optional(),
     genres: opt(z.array(z.string().max(100)).max(50), []),
     review: opt(z.string().max(10000, 'Review must be at most 10,000 characters'), ''),
     dateStarted: dateField,

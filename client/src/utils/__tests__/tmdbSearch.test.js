@@ -1,5 +1,5 @@
-import { describe, it, expect } from 'vitest'
-import { detectDramaType, BLOCKED_GENRES, normalizeSearchQuery } from '../tmdbSearch'
+import { describe, it, expect, vi, afterEach } from 'vitest'
+import { detectDramaType, BLOCKED_GENRES, normalizeSearchQuery, safeFetch } from '../tmdbSearch'
 
 describe('detectDramaType', () => {
   it('classifies by origin country', () => {
@@ -42,5 +42,36 @@ describe('normalizeSearchQuery', () => {
   it('handles empty input', () => {
     expect(normalizeSearchQuery('   ')).toBe('')
     expect(normalizeSearchQuery(null)).toBe('')
+  })
+})
+
+describe('safeFetch', () => {
+  afterEach(() => {
+    vi.useRealTimers()
+    vi.unstubAllGlobals()
+  })
+
+  it('resolves the JSON body', async () => {
+    vi.stubGlobal('fetch', vi.fn(async () => ({ ok: true, json: async () => ({ id: 7 }) })))
+    await expect(safeFetch('/x')).resolves.toEqual({ id: 7 })
+  })
+
+  it('rejects on an HTTP error', async () => {
+    vi.stubGlobal('fetch', vi.fn(async () => ({ ok: false, status: 502, json: async () => ({}) })))
+    await expect(safeFetch('/x')).rejects.toThrow('HTTP 502')
+  })
+
+  it('times out a stalled request', async () => {
+    vi.useFakeTimers()
+    vi.stubGlobal('fetch', vi.fn((url, { signal }) => new Promise((_, reject) => {
+      signal.addEventListener('abort', () => {
+        const err = new Error('aborted')
+        err.name = 'AbortError'
+        reject(err)
+      })
+    })))
+    const pending = expect(safeFetch('/x', 8000)).rejects.toThrow('Request timed out')
+    await vi.advanceTimersByTimeAsync(8000)
+    await pending
   })
 })

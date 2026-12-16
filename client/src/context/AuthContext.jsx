@@ -80,6 +80,27 @@ export function AuthProvider({ children }) {
     return () => axios.interceptors.response.eject(id)
   }, [expireSession])
 
+  // A tab or installed app left open for days never restarts, so check the
+  // login again when it comes back into view after a day — that also hands
+  // back a renewed token, so it isn't signed out at the 30-day mark.
+  useEffect(() => {
+    let lastCheck = Date.now()
+    const onVisible = async () => {
+      if (document.visibilityState !== 'visible' || !localStorage.getItem(TOKEN_KEY)) return
+      if (Date.now() - lastCheck < 24 * 60 * 60 * 1000) return
+      lastCheck = Date.now()
+      try {
+        const { data } = await axios.get('/api/auth/me')
+        const { token, ...profile } = data
+        if (token) localStorage.setItem(TOKEN_KEY, token)
+        rememberUser(profile)
+        setUser(profile)
+      } catch { /* a 401 is handled by the interceptor; anything else waits for next time */ }
+    }
+    document.addEventListener('visibilitychange', onVisible)
+    return () => document.removeEventListener('visibilitychange', onVisible)
+  }, [])
+
   // Signing out in one tab signs out the others too.
   useEffect(() => {
     const onStorage = e => {

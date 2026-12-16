@@ -2,8 +2,10 @@
 // The add/edit form for one list entry. Used by the Info page (with fresh
 // AniList data) and by My List (where `animeData` may be null: the form then
 // falls back to the entry's own title, cover and episode total).
-import { useState, useEffect, useCallback, useId, useRef } from 'react'
+import { useState, useCallback, useId, useRef } from 'react'
+import { useNavigate, useLocation } from 'react-router-dom'
 import { useMediaQuery } from '../../hooks/useMediaQuery'
+import { useAuth } from '../../context/AuthContext'
 import axios from 'axios'
 import {
   detectAnimeFormat,
@@ -14,6 +16,7 @@ import {
 import { C, FONT } from './theme'
 import { Filigree, RuneStone, ElvenStar } from './ornaments'
 import { STATUS_CONFIG, STATUSES, myRatingColor } from './entryShared'
+import { useDialog } from './useDialog'
 
 const API = '/api/media/anime'
 
@@ -117,6 +120,7 @@ function RatingTouch({ value, onChange }) {
   const clamp = v => Math.min(RATING_MAX, Math.max(RATING_MIN, v))
   // From no rating, either step starts in the middle of the scale
   const step = dir => onChange(value == null ? 5 : clamp(value + dir * RATING_STEP))
+  const unrated = value == null
   const col = value ? myRatingColor(value) : C.textDim
   const pct = value ? ((value - RATING_MIN) / (RATING_MAX - RATING_MIN)) * 100 : 0
   const btn = {
@@ -130,7 +134,14 @@ function RatingTouch({ value, onChange }) {
   return (
     <div>
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, marginBottom: 12 }}>
-        <RatingValue display={value} />
+        <div>
+          <RatingValue display={value} />
+          {unrated && (
+            <div style={{ marginTop: 6, fontFamily: FONT.story, fontStyle: 'italic', fontSize: 14, color: C.textDim }}>
+              Tap the bar to rate
+            </div>
+          )}
+        </div>
         <div style={{ display: 'flex', gap: 10 }}>
           <button type="button" aria-label="Lower rating by half a point" onClick={() => step(-1)} disabled={value === RATING_MIN} style={{ ...btn, opacity: value === RATING_MIN ? 0.4 : 1 }}>−</button>
           <button type="button" aria-label="Raise rating by half a point" onClick={() => step(1)} disabled={value === RATING_MAX} style={{ ...btn, opacity: value === RATING_MAX ? 0.4 : 1 }}>+</button>
@@ -138,12 +149,16 @@ function RatingTouch({ value, onChange }) {
       </div>
       <input
         type="range"
-        className="alf-rating-range"
+        // Unrated has no thumb: the bar sits at 5 underneath, so a tap that
+        // lands on 5 changes nothing and fires no change event. The click
+        // after any tap takes the value under the finger, 5 included.
+        className={unrated ? 'alf-rating-range alf-rating-unrated' : 'alf-rating-range'}
         aria-label="My rating"
         aria-valuetext={value ? `${value} out of 10` : 'Not rated'}
         min={RATING_MIN} max={RATING_MAX} step={RATING_STEP}
         value={value ?? 5}
         onChange={e => onChange(Number(e.target.value))}
+        onClick={e => { if (unrated) onChange(Number(e.currentTarget.value)) }}
         style={{
           '--alf-rate': col,
           '--alf-fill': `${pct}%`,
@@ -158,9 +173,9 @@ function RatingTouch({ value, onChange }) {
 }
 
 // ── Rewatch stepper ────────────────────────────────────────────────────────────
-function Stepper({ value, onChange, min = 0, labelId }) {
+function Stepper({ value, onChange, min = 0, labelId, isCompact }) {
   const btnStyle = {
-    width: 40, height: 40, borderRadius: '50%', flexShrink: 0,
+    width: isCompact ? 44 : 40, height: isCompact ? 44 : 40, borderRadius: '50%', flexShrink: 0,
     display: 'grid', placeItems: 'center',
     background: C.input, border: `1px solid ${C.borderPrimary}`,
     color: C.primary, fontSize: 18, fontFamily: FONT.display,
@@ -268,24 +283,22 @@ export default function EntryModal({ animeData, existingEntry: existingProp, onC
     onClose()
   }, [dirty, saving, deleting, onClose])
 
-  useEffect(() => {
-    const onKey = e => { if (e.key === 'Escape') { e.preventDefault(); requestClose() } }
-    window.addEventListener('keydown', onKey)
-    return () => window.removeEventListener('keydown', onKey)
-  }, [requestClose])
+  // Escape asks before discarding; the page behind doesn't scroll while the
+  // form is open; Tab stays inside it; focus moves into the dialog and
+  // returns to whatever opened it when it closes.
+  useDialog(dialogRef, requestClose)
 
-  // The page behind doesn't scroll while the form is open; focus moves into
-  // the dialog and returns to whatever opened it when it closes.
-  useEffect(() => {
-    const prevOverflow = document.body.style.overflow
-    const prevFocus = document.activeElement
-    document.body.style.overflow = 'hidden'
-    dialogRef.current?.focus({ preventScroll: true })
-    return () => {
-      document.body.style.overflow = prevOverflow
-      if (prevFocus && typeof prevFocus.focus === 'function' && document.contains(prevFocus)) prevFocus.focus({ preventScroll: true })
-    }
-  }, [])
+  // The session can end while the form is open (a 401 elsewhere, or a
+  // sign-out in another tab). The form stays, with what was typed, and
+  // says why it can't save.
+  const { user, loading: authLoading } = useAuth()
+  const signedOut = !authLoading && !user
+  const navigate  = useNavigate()
+  const location  = useLocation()
+  const goSignIn  = () => {
+    if (dirty && !window.confirm(DISCARD_PROMPT)) return
+    navigate('/profile', { state: { from: location.pathname + location.search } })
+  }
 
   // Dates this form filled in by itself (not typed by the user). Switching
   // to another status takes them back out, so trying a status on doesn't
@@ -324,6 +337,7 @@ export default function EntryModal({ animeData, existingEntry: existingProp, onC
   const removePlat = (i) => set('platforms', form.platforms.filter((_, idx) => idx !== i))
 
   const handleSave = async () => {
+    if (signedOut) { setError('You were signed out — sign in again to save'); return }
     if (!form.title?.trim()) { setError('Title is required'); return }
     const cur = form.episodes?.current, tot = form.episodes?.total
     if (cur != null && tot != null && cur > tot) { setError('Episodes watched can’t be more than the total'); return }
@@ -431,6 +445,8 @@ export default function EntryModal({ animeData, existingEntry: existingProp, onC
         .alf-rating-range::-moz-range-track { height: 8px; border-radius: 8px; background: rgba(255,255,255,0.08); }
         .alf-rating-range::-moz-range-progress { height: 8px; border-radius: 8px; background: var(--alf-rate); }
         .alf-rating-range::-webkit-slider-thumb { -webkit-appearance: none; width: 30px; height: 30px; margin-top: -11px; border-radius: 50%; background: ${C.surfaceHover}; border: 2px solid var(--alf-rate); box-shadow: 0 0 14px var(--alf-rate); }
+        .alf-rating-unrated::-webkit-slider-thumb { opacity: 0; }
+        .alf-rating-unrated::-moz-range-thumb { opacity: 0; }
         .alf-rating-range::-moz-range-thumb { width: 26px; height: 26px; border-radius: 50%; background: ${C.surfaceHover}; border: 2px solid var(--alf-rate); box-shadow: 0 0 14px var(--alf-rate); }
       `}</style>
       <div
@@ -512,6 +528,16 @@ export default function EntryModal({ animeData, existingEntry: existingProp, onC
             {/* Right — fields */}
             <div style={{ flex: 1, minWidth: isCompact ? 0 : 280, display: 'flex', flexDirection: 'column', gap: 20 }}>
 
+              {signedOut && (
+                <div role="alert" style={{ display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap', padding: '10px 14px', borderRadius: 12, background: `${C.red}14`, border: `1px solid ${C.red}55`, fontFamily: FONT.story, fontStyle: 'italic', fontSize: 16, color: C.text, lineHeight: 1.35 }}>
+                  <span style={{ flex: '1 1 180px', minWidth: 0 }}>You were signed out — sign in again to save.</span>
+                  <button
+                    type="button" onClick={goSignIn}
+                    style={{ fontFamily: FONT.display, fontStyle: 'normal', fontSize: 10.5, fontWeight: 700, letterSpacing: '0.2em', color: C.bg, background: `linear-gradient(135deg, ${C.gold}, #E3B45F)`, border: 'none', borderRadius: 999, padding: '0 18px', minHeight: 44, cursor: 'pointer', flexShrink: 0 }}
+                  >SIGN IN</button>
+                </div>
+              )}
+
               {notice && (
                 <div role="status" style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '10px 14px', borderRadius: 12, background: C.goldSoft, border: `1px solid ${C.borderGold}`, fontFamily: FONT.story, fontStyle: 'italic', fontSize: 16, color: C.text, lineHeight: 1.35 }}>
                   <span aria-hidden="true" style={{ fontFamily: FONT.display, fontStyle: 'normal', color: C.gold, fontSize: 14 }}>ᛗ</span>
@@ -531,7 +557,7 @@ export default function EntryModal({ animeData, existingEntry: existingProp, onC
                         onClick={() => setStatus(s)}
                         style={{
                           display: 'inline-flex', alignItems: 'center', gap: 7,
-                          minHeight: 38, padding: '0 14px', borderRadius: 999, cursor: 'pointer',
+                          minHeight: isCompact ? 44 : 38, padding: '0 14px', borderRadius: 999, cursor: 'pointer',
                           fontFamily: FONT.display, fontSize: 11, fontWeight: 600, letterSpacing: '0.08em',
                           color: on ? C.bg : cfg.color,
                           background: on ? cfg.color : `${cfg.color}10`,
@@ -555,7 +581,7 @@ export default function EntryModal({ animeData, existingEntry: existingProp, onC
                   <input type="number" min="0" aria-label="Total episodes" placeholder="Total" value={form.episodes?.total ?? ''} onChange={(e) => setEp('total', e.target.value)} {...focusProps('epTotal')} style={{ ...inputStyle('epTotal'), width: 96, textAlign: 'center' }} />
                   {form.episodes?.total > 0 && (
                     <button type="button" onClick={() => setEp('current', String(form.episodes.total))}
-                      style={{ fontFamily: FONT.display, fontSize: 10, letterSpacing: '0.14em', color: C.primary, background: 'none', border: 'none', cursor: 'pointer', padding: '8px 4px' }}>
+                      style={{ fontFamily: FONT.display, fontSize: 10, letterSpacing: '0.14em', color: C.primary, background: 'none', border: 'none', cursor: 'pointer', padding: '8px 4px', minHeight: isCompact ? 44 : 'auto', minWidth: isCompact ? 44 : 'auto' }}>
                       ALL
                     </button>
                   )}
@@ -564,7 +590,7 @@ export default function EntryModal({ animeData, existingEntry: existingProp, onC
 
               <div>
                 <div id={fid('rewatch')} style={lbl}>{runeMark('ᚲ')} No. of Times Rewatched</div>
-                <Stepper labelId={fid('rewatch')} value={form.rewatchCount} onChange={(v) => set('rewatchCount', v)} />
+                <Stepper labelId={fid('rewatch')} value={form.rewatchCount} onChange={(v) => set('rewatchCount', v)} isCompact={isCompact} />
               </div>
 
               <div style={{ display: 'grid', gridTemplateColumns: isCompact ? '1fr' : '1fr 1fr', gap: 12 }}>
@@ -590,7 +616,7 @@ export default function EntryModal({ animeData, existingEntry: existingProp, onC
                     <div key={i} style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '6px 8px 6px 14px', background: C.input, border: `1px solid ${C.borderPrimary}`, borderRadius: 10 }}>
                       <span style={{ flex: 1, fontSize: 13, color: C.text }}>{p.name}</span>
                       {p.url && <span style={{ fontSize: 11, color: C.textDim, maxWidth: 140, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{p.url}</span>}
-                      <button type="button" aria-label={`Remove ${p.name}`} onClick={() => removePlat(i)} style={{ width: 30, height: 30, background: 'none', border: 'none', color: C.red, cursor: 'pointer', fontSize: 16 }}>×</button>
+                      <button type="button" aria-label={`Remove ${p.name}`} onClick={() => removePlat(i)} style={{ width: isCompact ? 44 : 30, height: isCompact ? 44 : 30, flexShrink: 0, background: 'none', border: 'none', color: C.red, cursor: 'pointer', fontSize: 16 }}>×</button>
                     </div>
                   ))}
                   <div style={{ display: 'flex', gap: 6, flexWrap: isCompact ? 'wrap' : 'nowrap' }}>

@@ -15,11 +15,12 @@ import {
 } from '../../utils/anilistSearch'
 import { C, FONT, TYPE_COLOR } from './theme'
 import { Filigree, RuneStone, ShieldEmblem, KnotRule } from './ornaments'
-import { fetchMangaUpdates } from '../../utils/mangaUpdates'
+import { fetchMangaUpdates, MU_UNAVAILABLE } from '../../utils/mangaUpdates'
 import EntryModal from './EntryModal'
 import { STATUS_CONFIG, myRatingColor } from './entryStatus'
 import { AniListBusyNote, RetryIcon } from './StatusNotes'
 import { infoPath, safeHttpUrl } from './links'
+import { useCachedList } from './listCache'
 
 const API = '/api/media/manga'
 
@@ -215,7 +216,7 @@ function RelationCard({ edge }) {
 
 // ── Saved reading platforms ───────────────────────────────────────────────────
 // Platforms with a usable http(s) URL open in a new tab; the rest are text.
-function PlatformList({ platforms }) {
+function PlatformList({ platforms, isCompact }) {
   return (
     <span style={{ display: 'inline-flex', flexWrap: 'wrap', alignItems: 'baseline', columnGap: 4, rowGap: 2 }}>
       {platforms.map((p, i) => {
@@ -225,7 +226,7 @@ function PlatformList({ platforms }) {
           <span key={i}>
             {href ? (
               <a href={href} target="_blank" rel="noopener noreferrer"
-                style={{ color: C.primary, textDecoration: 'underline', textDecorationColor: `${C.primary}66`, textUnderlineOffset: 3, display: 'inline-flex', alignItems: 'center', gap: 4, minHeight: 32 }}>
+                style={{ color: C.primary, textDecoration: 'underline', textDecorationColor: `${C.primary}66`, textUnderlineOffset: 3, display: 'inline-flex', alignItems: 'center', gap: 4, minHeight: isCompact ? 44 : 32 }}>
                 {p.name || new URL(href).hostname}
                 <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true"><path d="M7 17L17 7M9 7h8v8" /></svg>
                 <span style={{ position: 'absolute', width: 1, height: 1, overflow: 'hidden', clip: 'rect(0 0 0 0)' }}> (opens in a new tab)</span>
@@ -255,7 +256,22 @@ function HeroStat({ label, rune, children, sub }) {
 // ── Release Ledger (MangaUpdates) ─────────────────────────────────────────────
 // Publishers, English licence, scanlation status and the latest releases,
 // which AniList doesn't track. Loads after the page; hidden when MangaUpdates
-// has no confident match or can't be reached.
+// has no confident match, or when the reader says the match is the wrong
+// series (remembered per AniList id on this device). When MangaUpdates
+// can't be reached, a one-line notice offers a retry.
+const MU_HIDDEN_KEY = 'val:mu:hidden'
+function readHiddenLedgers() {
+  try {
+    const ids = JSON.parse(window.localStorage.getItem(MU_HIDDEN_KEY) || '[]')
+    return Array.isArray(ids) ? ids : []
+  } catch { return [] }
+}
+function setLedgerHidden(id, hidden) {
+  try {
+    const rest = readHiddenLedgers().filter(x => x !== id)
+    window.localStorage.setItem(MU_HIDDEN_KEY, JSON.stringify(hidden ? [...rest, id] : rest))
+  } catch { /* storage blocked */ }
+}
 function ledgerDate(ymd) {
   if (!ymd) return null
   const d = new Date(`${ymd.slice(0, 10)}T00:00:00Z`)
@@ -277,17 +293,53 @@ function LedgerTile({ label, rune, value, sub, color = C.text }) {
 
 function ReleaseLedger({ media, isCompact, sectionStyle }) {
   const [state, setState] = useState({ id: null, match: null, loading: true })
+  const [attempt, setAttempt] = useState(0)
+  const [hidden, setHidden] = useState(() => readHiddenLedgers().includes(media.id))
 
   useEffect(() => {
+    if (hidden) return
     let cancelled = false
     fetchMangaUpdates(media).then(match => {
       if (!cancelled) setState({ id: media.id, match, loading: false })
     })
     return () => { cancelled = true }
-  }, [media])
+  }, [media, attempt, hidden])
+
+  const hide = () => { setLedgerHidden(media.id, true); setHidden(true) }
+  const unhide = () => { setLedgerHidden(media.id, false); setState(s => ({ ...s, loading: true })); setHidden(false) }
+  const retry = () => { setState(s => ({ ...s, loading: true })); setAttempt(a => a + 1) }
+
+  const smallBtn = {
+    fontFamily: FONT.display, fontSize: 10, fontWeight: 600, letterSpacing: '0.16em',
+    color: C.textMuted, background: 'transparent', border: '1px solid rgba(255,255,255,0.12)',
+    borderRadius: 999, padding: '0 14px', minHeight: isCompact ? 44 : 32, cursor: 'pointer',
+    display: 'inline-flex', alignItems: 'center', gap: 6, whiteSpace: 'nowrap',
+  }
+  const noteLine = { display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap', fontFamily: FONT.story, fontStyle: 'italic', fontSize: 15, color: C.textDim }
+
+  if (hidden) {
+    return (
+      <div className="val-section" style={{ ...noteLine, ...sectionStyle }}>
+        <span>The MangaUpdates ledger is hidden for this title.</span>
+        <button type="button" onClick={unhide} style={smallBtn}>SHOW IT AGAIN</button>
+      </div>
+    )
+  }
 
   const loading = state.loading || state.id !== media.id
   const m = loading ? null : state.match
+
+  if (m === MU_UNAVAILABLE) {
+    return (
+      <div className="val-section" role="status" style={{ ...noteLine, ...sectionStyle }}>
+        <span>MangaUpdates unavailable</span>
+        <button type="button" onClick={retry} style={{ ...smallBtn, color: C.primary, borderColor: `${C.primary}55` }}>
+          <RetryIcon size={12} />
+          RETRY
+        </button>
+      </div>
+    )
+  }
 
   if (loading) {
     return (
@@ -332,6 +384,10 @@ function ReleaseLedger({ media, isCompact, sectionStyle }) {
           ) : (
             <span style={{ color: C.textMuted, fontFamily: FONT.story, fontStyle: 'italic', fontSize: 16 }}>{matchedLabel}</span>
           )}
+          <button type="button" onClick={hide} style={{ ...smallBtn, marginLeft: 12, verticalAlign: 'middle' }}
+            aria-label={`Not this series: hide the MangaUpdates ledger for ${getTitle(media)}`}>
+            NOT THIS SERIES
+          </button>
         </div>
         <div style={{ display: 'grid', gridTemplateColumns: `repeat(auto-fill, minmax(${isCompact ? 140 : 168}px, 1fr))`, gap: 10 }}>
           {tiles.map(t => <LedgerTile key={t.label} {...t} />)}
@@ -400,7 +456,7 @@ function ReleaseLedger({ media, isCompact, sectionStyle }) {
         {m.url && (
           <div style={{ display: 'flex', alignItems: 'center', gap: 14, flexWrap: 'wrap' }}>
             <a href={m.url} target="_blank" rel="noopener noreferrer"
-              style={{ fontSize: 11.5, fontWeight: 600, letterSpacing: '0.1em', color: C.gold, padding: '0 16px', minHeight: 36, display: 'inline-flex', alignItems: 'center', gap: 8, borderRadius: 999, border: `1px solid ${C.borderGold}`, background: C.goldSoft, fontFamily: FONT.display, textDecoration: 'none' }}>
+              style={{ fontSize: 11.5, fontWeight: 600, letterSpacing: '0.1em', color: C.gold, padding: '0 16px', minHeight: isCompact ? 44 : 36, display: 'inline-flex', alignItems: 'center', gap: 8, borderRadius: 999, border: `1px solid ${C.borderGold}`, background: C.goldSoft, fontFamily: FONT.display, textDecoration: 'none' }}>
               OPEN ON MANGAUPDATES
               <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true"><path d="M7 17L17 7M9 7h8v8" /></svg>
             </a>
@@ -417,10 +473,17 @@ export default function InfoPage({ anilistId, onBack }) {
   const navigate = useNavigate()
   const { user, loading: authLoading } = useAuth()
   const isCompact = useIsCompact()
+  // Only a positive whole number is an AniList id; anything else (missing,
+  // "abc") goes straight to the failed-to-load view instead of a skeleton
+  // that never ends or a random title.
+  const numericId = /^[1-9]\d{0,9}$/.test(String(anilistId ?? '')) ? Number(anilistId) : null
 
   const [data,         setData]         = useState(null)
   const [loading,      setLoading]      = useState(true)
   const [showModal,    setShowModal]    = useState(false)
+  // The entry the form was opened with: kept as it was, so the form (and
+  // what was typed) survives the session ending while it is open
+  const [modalEntry,   setModalEntry]   = useState(null)
   const [showAllChars, setShowAllChars] = useState(false)
   const [showSpoilers, setShowSpoilers] = useState(false)
   const [synopsisOpen, setSynopsisOpen] = useState(false)
@@ -430,18 +493,22 @@ export default function InfoPage({ anilistId, onBack }) {
   // settled and the list lookup has answered (for this user and this id);
   // until then the Add/Edit button shows a neutral placeholder rather than
   // flashing "Add to My List". Signed out, there is nothing to look up.
+  // The list shared with the Dashboard and My List answers at once when
+  // it has been loaded this visit; the lookup below confirms it.
   const [lookup, setLookup] = useState({ user: null, id: null, entry: null })
+  const cachedList    = useCachedList(user)
+  const cachedEntry   = cachedList && numericId ? (cachedList.find(m => Number(m.anilistId) === numericId) ?? null) : null
   const lookupFresh   = !!user && lookup.user === user && lookup.id === anilistId
-  const existing      = lookupFresh ? lookup.entry : null
-  const entryChecked  = !authLoading && (!user || lookupFresh)
+  const existing      = lookupFresh ? lookup.entry : cachedEntry
+  const entryChecked  = !authLoading && (!user || lookupFresh || !!cachedList)
   const setExisting   = useCallback(entry => setLookup({ user, id: anilistId, entry }), [user, anilistId])
 
   // Resolves to the reader's entry, or null (none, or the lookup failed —
   // the page still works without it and the entry form finds a duplicate
   // on save).
   const lookUpEntry = useCallback(
-    () => axios.get(API, { params: { anilistId: Number(anilistId) } }).then(r => r.data?.[0] ?? null, () => null),
-    [anilistId],
+    () => axios.get(API, { params: { anilistId: numericId } }).then(r => r.data?.[0] ?? null, () => null),
+    [numericId],
   )
   const fetchExisting = () => {
     if (!user) return
@@ -452,23 +519,23 @@ export default function InfoPage({ anilistId, onBack }) {
   // Looked up even when AniList fails, so the entry can still be edited
   // from the failure screen.
   useEffect(() => {
-    if (authLoading || !user || !anilistId) return
+    if (authLoading || !user || !numericId) return
     let cancelled = false
     lookUpEntry().then(entry => { if (!cancelled) setLookup({ user, id: anilistId, entry }) })
     return () => { cancelled = true }
-  }, [authLoading, user, anilistId, lookUpEntry, attempt])
+  }, [authLoading, user, anilistId, numericId, lookUpEntry, attempt])
 
   // The shell keys this page by id (ErrorBoundary key `Info:<id>`), so a new
   // title always remounts with fresh state — no manual reset needed here.
   useEffect(() => {
-    if (!anilistId) return
+    if (!numericId) return
     window.scrollTo({ top: 0, behavior: 'instant' })
 
     let cancelled = false
     const run = async () => {
       let d = null
       try {
-        d = await fetchMangaDetail(Number(anilistId))
+        d = await fetchMangaDetail(numericId)
       } catch (err) {
         if (!cancelled) console.error('InfoPage fetch error:', err)
       }
@@ -478,14 +545,15 @@ export default function InfoPage({ anilistId, onBack }) {
     }
     run()
     return () => { cancelled = true }
-  }, [anilistId, attempt])
+  }, [numericId, attempt])
 
   usePageTitle(data ? `${getTitle(data)} · Valhalla` : 'Valhalla')
 
   const closeModal = useCallback(() => setShowModal(false), [])
+  const openModal  = () => { setModalEntry(existing); setShowModal(true) }
   const retry = () => { setLoading(true); setAttempt(a => a + 1) }
 
-  if (loading) return (
+  if (numericId && loading) return (
     <>
       <AniListBusyNote style={{ marginBottom: 18 }} />
       <Spinner isCompact={isCompact} />
@@ -504,24 +572,26 @@ export default function InfoPage({ anilistId, onBack }) {
           </div>
         )}
         <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', justifyContent: 'center' }}>
-            <button type="button" onClick={retry} style={{ ...failBtn, color: C.primary, background: C.primarySoft, border: `1px solid ${C.primary}55` }}>
-              <RetryIcon size={14} />
-              RETRY
-            </button>
+            {numericId && (
+              <button type="button" onClick={retry} style={{ ...failBtn, color: C.primary, background: C.primarySoft, border: `1px solid ${C.primary}55` }}>
+                <RetryIcon size={14} />
+                RETRY
+              </button>
+            )}
             {onBack && (
               <button type="button" onClick={onBack} style={{ ...failBtn, color: C.gold, background: C.goldSoft, border: `1px solid ${C.borderGold}` }}>← BACK</button>
             )}
             {existing && (
-              <button type="button" onClick={() => setShowModal(true)} style={{ ...failBtn, color: C.primary, background: C.primarySoft, border: `1px solid ${C.primary}55` }}>
+              <button type="button" onClick={openModal} style={{ ...failBtn, color: C.primary, background: C.primarySoft, border: `1px solid ${C.primary}55` }}>
                 <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16v4z" /><path d="M13.5 6.5l4 4" /></svg>
                 EDIT MY ENTRY
               </button>
             )}
           </div>
-        {showModal && existing && (
+        {showModal && modalEntry && (
           <EntryModal
             mangaData={null}
-            existingEntry={existing}
+            existingEntry={modalEntry}
             onClose={closeModal}
             onSaved={(saved) => { setShowModal(false); if (saved?._id) setExisting(saved); else fetchExisting() }}
             onDeleted={() => { setShowModal(false); setExisting(null) }}
@@ -585,7 +655,7 @@ export default function InfoPage({ anilistId, onBack }) {
           <button
             type="button"
             onClick={onBack}
-            style={{ fontFamily: FONT.display, fontSize: 11, fontWeight: 600, letterSpacing: '0.24em', color: C.textMuted, background: 'rgba(26,18,14,0.6)', border: '1px solid rgba(255,255,255,0.08)', borderRadius: 999, cursor: 'pointer', padding: '0 18px 0 14px', minHeight: 38, display: 'inline-flex', alignItems: 'center', gap: 8, transition: 'all .2s' }}
+            style={{ fontFamily: FONT.display, fontSize: 11, fontWeight: 600, letterSpacing: '0.24em', color: C.textMuted, background: 'rgba(26,18,14,0.6)', border: '1px solid rgba(255,255,255,0.08)', borderRadius: 999, cursor: 'pointer', padding: '0 18px 0 14px', minHeight: isCompact ? 44 : 38, display: 'inline-flex', alignItems: 'center', gap: 8, transition: 'all .2s' }}
             onMouseEnter={(e) => { e.currentTarget.style.color = C.gold; e.currentTarget.style.borderColor = C.borderGold }}
             onMouseLeave={(e) => { e.currentTarget.style.color = C.textMuted; e.currentTarget.style.borderColor = 'rgba(255,255,255,0.08)' }}
           >
@@ -632,7 +702,7 @@ export default function InfoPage({ anilistId, onBack }) {
             ) : (
             <button
               type="button"
-              onClick={() => { if (!user) { navigate('/profile'); return } setShowModal(true) }}
+              onClick={() => { if (!user) { navigate('/profile'); return } openModal() }}
               style={{
                 width: posterW, minHeight: 46, borderRadius: 999,
                 fontFamily: FONT.display, fontSize: 11, fontWeight: 700, letterSpacing: '0.18em', textTransform: 'uppercase',
@@ -777,7 +847,7 @@ export default function InfoPage({ anilistId, onBack }) {
             </p>
             {longSynopsis && (
               <button type="button" onClick={() => setSynopsisOpen(o => !o)} aria-expanded={synopsisOpen}
-                style={{ marginTop: 14, fontFamily: FONT.display, fontSize: 10.5, fontWeight: 600, letterSpacing: '0.2em', color: C.gold, background: 'none', border: 'none', cursor: 'pointer', padding: '6px 0' }}>
+                style={{ marginTop: 14, fontFamily: FONT.display, fontSize: 10.5, fontWeight: 600, letterSpacing: '0.2em', color: C.gold, background: 'none', border: 'none', cursor: 'pointer', padding: '6px 0', minHeight: isCompact ? 44 : 'auto' }}>
                 {synopsisOpen ? 'SHOW LESS ▲' : 'READ THE FULL TALE ▼'}
               </button>
             )}
@@ -815,7 +885,7 @@ export default function InfoPage({ anilistId, onBack }) {
               existing.dateStarted   && { label: 'My Start Date', value: formatDate(existing.dateStarted),   rune: 'ᛞ' },
               existing.dateCompleted && { label: 'My End Date',   value: formatDate(existing.dateCompleted), rune: 'ᛞ' },
               existing.rereadCount > 0 && { label: 'Times Read', value: `${existing.rereadCount}×`,         rune: 'ᚲ' },
-              existing.platforms?.length > 0 && { label: 'Reading On', value: <PlatformList platforms={existing.platforms} />, rune: 'ᛚ' },
+              existing.platforms?.length > 0 && { label: 'Reading On', value: <PlatformList platforms={existing.platforms} isCompact={isCompact} />, rune: 'ᛚ' },
             ].filter(Boolean)
             if (!myRows.length) return null
             return (
@@ -842,7 +912,7 @@ export default function InfoPage({ anilistId, onBack }) {
                 <div style={{ ...tinyLabel, marginBottom: 0 }}>ᚷ Tags</div>
                 {spoilerCount > 0 && (
                   <button type="button" onClick={() => setShowSpoilers(s => !s)} aria-pressed={showSpoilers}
-                    style={{ fontFamily: FONT.display, fontSize: 9.5, letterSpacing: '0.14em', color: showSpoilers ? C.red : C.textMuted, background: 'transparent', border: `1px solid ${showSpoilers ? C.red + '55' : 'rgba(255,255,255,0.1)'}`, borderRadius: 999, padding: '4px 12px', cursor: 'pointer' }}>
+                    style={{ fontFamily: FONT.display, fontSize: 9.5, letterSpacing: '0.14em', color: showSpoilers ? C.red : C.textMuted, background: 'transparent', border: `1px solid ${showSpoilers ? C.red + '55' : 'rgba(255,255,255,0.1)'}`, borderRadius: 999, padding: '4px 12px', minHeight: isCompact ? 44 : 'auto', cursor: 'pointer' }}>
                     {showSpoilers ? 'HIDE' : 'SHOW'} {spoilerCount} SPOILER{spoilerCount > 1 ? 'S' : ''}
                   </button>
                 )}
@@ -861,7 +931,7 @@ export default function InfoPage({ anilistId, onBack }) {
               <div style={{ ...tinyLabel, marginBottom: 12 }}>ᛚ Read Online</div>
               <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
                 {readLinks.map((link, i) => (
-                  <a key={i} href={link.url} target="_blank" rel="noopener noreferrer" style={{ fontSize: 11.5, fontWeight: 600, letterSpacing: '0.1em', color: C.primary, padding: '0 16px', minHeight: 36, display: 'inline-flex', alignItems: 'center', gap: 8, borderRadius: 999, border: `1px solid ${C.primary}44`, background: C.primarySoft, fontFamily: FONT.display, textDecoration: 'none', transition: 'all .2s' }}
+                  <a key={i} href={link.url} target="_blank" rel="noopener noreferrer" style={{ fontSize: 11.5, fontWeight: 600, letterSpacing: '0.1em', color: C.primary, padding: '0 16px', minHeight: 36, display: 'inline-flex', alignItems: 'center', gap: 8, borderRadius: 999, border: `1px solid ${C.primary}44`, background: C.primarySoft, fontFamily: FONT.display, textDecoration: 'none', transition: 'all .2s', ...(isCompact ? { minHeight: 44 } : {}) }}
                     onMouseEnter={(e) => { e.currentTarget.style.borderColor = C.primary; e.currentTarget.style.boxShadow = `0 0 16px ${C.primary}33` }}
                     onMouseLeave={(e) => { e.currentTarget.style.borderColor = C.primary + '44'; e.currentTarget.style.boxShadow = 'none' }}
                   >
@@ -922,7 +992,7 @@ export default function InfoPage({ anilistId, onBack }) {
       {showModal && (
         <EntryModal
           mangaData={data}
-          existingEntry={existing}
+          existingEntry={modalEntry}
           onClose={closeModal}
           onSaved={(saved) => { setShowModal(false); if (saved?._id) setExisting(saved); else fetchExisting() }}
           onDeleted={() => { setShowModal(false); setExisting(null) }}

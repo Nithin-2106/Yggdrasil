@@ -165,6 +165,9 @@ export default function Backdrop() {
     const starSprite = sprite('rgba(220,230,255,.8)')
     let stars = [], motes = [], shooter = null, nextShot = performance.now() + 4000
     let raf = 0, last = performance.now(), w = 0, h = 0
+    // Phones and touch tablets draw at ~30fps to save battery
+    let lowPower = false
+    const FRAME_MS_LOW = 30
 
     const spawnMote = anywhere => ({
       x: Math.random() * w, y: anywhere ? h * 0.35 + Math.random() * h * 0.65 : h + 16,
@@ -172,9 +175,22 @@ export default function Backdrop() {
       d: .3 + Math.random() * .7, s: moteSprites[(Math.random() * moteSprites.length) | 0],
     })
     const size = () => {
-      w = window.innerWidth; h = window.innerHeight
+      const nw = window.innerWidth, nh = window.innerHeight
+      // Only a width change re-scatters the sky. A height change (a phone's
+      // address bar sliding in and out) keeps every star, stretched to fit.
+      if (stars.length && nw === w) {
+        if (nh === h) return
+        const k = nh / h
+        for (const s of stars) s.y *= k
+        for (const p of motes) p.y *= k
+        h = nh; cv.height = h
+        if (reduced) draw(performance.now(), 0)
+        return
+      }
+      w = nw; h = nh
       cv.width = w; cv.height = h
       const phone = w < 760
+      lowPower = phone || window.matchMedia('(pointer: coarse)').matches
       const nStars = phone ? 70 : 150
       stars = Array.from({ length: nStars }, () => {
         const big = Math.random() < 0.08
@@ -219,9 +235,10 @@ export default function Backdrop() {
       }
     }
     const frame = now => {
+      raf = requestAnimationFrame(frame)
+      if (lowPower && now - last < FRAME_MS_LOW) return
       const dt = Math.min(48, now - last) / 16.7; last = now
       draw(now, dt)
-      raf = requestAnimationFrame(frame)
     }
     const run = () => { cancelAnimationFrame(raf); last = performance.now(); raf = requestAnimationFrame(frame) }
     const onVis = () => (document.hidden ? cancelAnimationFrame(raf) : run())

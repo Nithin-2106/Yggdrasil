@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeAll, afterAll, beforeEach } from 'vitest'
+import { describe, it, expect, beforeAll, afterAll, beforeEach, vi } from 'vitest'
 import { MongoMemoryServer } from 'mongodb-memory-server'
 import mongoose from 'mongoose'
 import jwt from 'jsonwebtoken'
@@ -248,6 +248,21 @@ describe('GET /api/auth/me', () => {
     expect(res._json.password).toBeUndefined() // never leak the hash
   })
 
+  it('answers 503, not 401, when the database fails (so the user stays signed in)', async () => {
+    const token = jwt.sign({ id: user._id }, process.env.JWT_SECRET, { expiresIn: '30d' })
+    const spy = vi.spyOn(User, 'findById').mockImplementationOnce(() => { throw new Error('db down') })
+    const { req, res } = mockReqRes({
+      method: 'GET',
+      query: { action: 'me' },
+      headers: { authorization: `Bearer ${token}` },
+    })
+
+    await handler(req, res)
+    spy.mockRestore()
+
+    expect(res.statusCode).toBe(503)
+  })
+
   it('rejects a missing token', async () => {
     const { req, res } = mockReqRes({
       method: 'GET',
@@ -310,6 +325,35 @@ describe('Rate limiting', () => {
     await handler(req, res)
 
     expect(res.statusCode).toBe(429)
+  })
+
+  const login = (email, password, ip) => {
+    const { req, res } = mockReqRes({
+      method: 'POST',
+      query: { action: 'login' },
+      body: { email, password },
+      headers: ip ? { 'x-forwarded-for': ip } : {},
+    })
+    return handler(req, res).then(() => res)
+  }
+
+  it('a stranger on another network cannot lock you out with 5 wrong passwords', async () => {
+    await User.create({ username: 'target', email: 'target@example.com', password: 'hunter22' })
+    for (let i = 0; i < 6; i++) await login('target@example.com', 'wrongpass', '203.0.113.9')
+    expect((await login('target@example.com', 'hunter22', '198.51.100.7')).statusCode).toBe(200)
+  })
+
+  it('a successful sign-in forgives your earlier typos', async () => {
+    await User.create({ username: 'typo', email: 'typo@example.com', password: 'hunter22' })
+    for (let i = 0; i < 4; i++) await login('typo@example.com', 'wrongpass')
+    expect((await login('typo@example.com', 'hunter22')).statusCode).toBe(200)
+    for (let i = 0; i < 4; i++) expect((await login('typo@example.com', 'wrongpass')).statusCode).toBe(401)
+  })
+
+  it('parallel guesses cannot slip past the limit', async () => {
+    await User.create({ username: 'burst', email: 'burst@example.com', password: 'hunter22' })
+    const results = await Promise.all(Array.from({ length: 12 }, () => login('burst@example.com', 'wrongpass')))
+    expect(results.filter(r => r.statusCode === 401).length).toBeLessThanOrEqual(5)
   })
 
   it('does not count successful logins toward the failed-attempt limit', async () => {

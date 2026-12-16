@@ -27,6 +27,10 @@ const STATUS_CONFIG = {
   'Dropped':       { color: STATUS_COLOR.Dropped,           rune: 'ᛞ' },
 }
 
+// Title and format read A→Z; everything else (dates, year, score,
+// rewatches) starts with the newest / highest
+const defaultDir = key => (key === 'title' || key === 'format' ? 'asc' : 'desc')
+
 const SORT_OPTIONS = [
   { key: 'createdAt',     label: 'Date Added' },
   { key: 'title',         label: 'Title' },
@@ -760,7 +764,7 @@ function EmptyState({ status, searchQuery }) {
 }
 
 // ── Main MyList ───────────────────────────────────────────────────────────────
-export default function MyList({ onNavigate }) {
+export default function MyList({ onNavigate, onEditingChange }) {
   usePageTitle('My List · Alfheim')
   const [anime,       setAnime]       = useState([])
   const [loading,     setLoading]     = useState(true)
@@ -775,7 +779,7 @@ export default function MyList({ onNavigate }) {
   const sortKey     = SORT_OPTIONS.some(o => o.key === sortParam) ? sortParam : 'createdAt'
   const sortDir     = searchParams.get('dir') === 'asc' || searchParams.get('dir') === 'desc'
     ? searchParams.get('dir')
-    : (sortKey === 'createdAt' ? 'desc' : 'asc')
+    : defaultDir(sortKey)
   const [searchQuery, setSearch]      = useState(() => searchParams.get('filter') || '')
   const [sortOpen,    setSortOpen]    = useState(false)
 
@@ -809,6 +813,13 @@ export default function MyList({ onNavigate }) {
   // ── Edit modal (works without the Info page / AniList) ──
   const [editing, setEditing] = useState(null)
   const closeEdit = useCallback(() => setEditing(null), [])
+
+  // Alfheim keeps this page mounted while the form is open, even if the
+  // session ends under it
+  useEffect(() => {
+    onEditingChange?.(!!editing)
+    return () => onEditingChange?.(false)
+  }, [editing, onEditingChange])
 
   // Quiet refetch: no spinner, the list stays on screen
   const refreshList = useCallback(() => {
@@ -846,8 +857,7 @@ export default function MyList({ onNavigate }) {
     if (sortKey === key) {
       setParams({ sort: key, dir: sortDir === 'asc' ? 'desc' : 'asc' })
     } else {
-      // Date Added is the default view: newest first
-      setParams({ sort: key, dir: key === 'createdAt' ? 'desc' : 'asc' })
+      setParams({ sort: key, dir: defaultDir(key) })
     }
   }
 
@@ -872,24 +882,23 @@ export default function MyList({ onNavigate }) {
       })
     }
 
-    return [...list].sort((a, b) => {
-      let aVal, bVal
-      if (sortKey === 'rating') {
-        aVal = a.rating ?? -1; bVal = b.rating ?? -1
-      } else if (sortKey === 'rewatchCount') {
-        aVal = a.rewatchCount ?? 0; bVal = b.rewatchCount ?? 0
-      } else if (sortKey === 'dateCompleted') {
-        aVal = a.dateCompleted ? new Date(a.dateCompleted).getTime() : 0
-        bVal = b.dateCompleted ? new Date(b.dateCompleted).getTime() : 0
-      } else if (sortKey === 'year') {
-        aVal = a.year ?? 0; bVal = b.year ?? 0
-      } else if (sortKey === 'createdAt') {
-        aVal = a.createdAt ? new Date(a.createdAt).getTime() : 0
-        bVal = b.createdAt ? new Date(b.createdAt).getTime() : 0
-      } else {
-        aVal = (a[sortKey] || '').toString().toLowerCase()
-        bVal = (b[sortKey] || '').toString().toLowerCase()
+    // The value sorted on, or null when there is none (unrated, no date,
+    // never rewatched…): those always go last, whichever way the sort runs
+    const sortValue = (a) => {
+      if (sortKey === 'rating')        return a.rating || null
+      if (sortKey === 'rewatchCount')  return a.rewatchCount || null
+      if (sortKey === 'year')          return a.year || null
+      if (sortKey === 'dateCompleted' || sortKey === 'createdAt') {
+        const t = a[sortKey] ? new Date(a[sortKey]).getTime() : NaN
+        return Number.isNaN(t) ? null : t
       }
+      const str = (a[sortKey] || '').toString().toLowerCase()
+      return str || null
+    }
+
+    return [...list].sort((a, b) => {
+      const aVal = sortValue(a), bVal = sortValue(b)
+      if (aVal == null || bVal == null) return aVal == null ? (bVal == null ? 0 : 1) : -1
       if (aVal < bVal) return sortDir === 'asc' ? -1 : 1
       if (aVal > bVal) return sortDir === 'asc' ? 1 : -1
       return 0

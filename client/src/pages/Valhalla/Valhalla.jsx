@@ -1,6 +1,6 @@
 import { useState, useEffect, useLayoutEffect, useRef } from 'react'
 import { useIsCompact } from '../../hooks/useMediaQuery'
-import { useNavigate, useSearchParams, useLocation, useNavigationType } from 'react-router-dom'
+import { Link, useNavigate, useSearchParams, useLocation, useNavigationType } from 'react-router-dom'
 import SearchPage  from './SearchPage'
 import InfoPage    from './InfoPage'
 import MyList      from './MyList'
@@ -12,7 +12,11 @@ import ErrorBoundary from '../../components/ErrorBoundary'
 import { useAuth } from '../../context/AuthContext'
 import { C, FONT } from './theme'
 import { ShieldEmblem, TreeGlyph, KnotRule } from './ornaments'
+import { pagePath } from './links'
 import './valhalla.css'
+
+// Every page the realm knows; anything else in ?page= falls back to Dashboard
+const PAGES = ['Dashboard', 'Browse', 'My List', 'Search', 'Info']
 
 // iPhones with a notch or Dynamic Island draw the page under the status bar
 // (viewport-fit=cover): the fixed bar grows by the inset and keeps its
@@ -45,8 +49,8 @@ function SearchBar({ onSearch, mobile = false }) {
         onClick={submit}
         aria-label="Search"
         style={{
-          position: 'absolute', left: mobile ? 8 : 4, top: '50%', transform: 'translateY(-50%)',
-          width: 32, height: 32, display: 'grid', placeItems: 'center',
+          position: 'absolute', left: mobile ? 2 : 4, top: '50%', transform: 'translateY(-50%)',
+          width: mobile ? 44 : 32, height: mobile ? 44 : 32, display: 'grid', placeItems: 'center',
           background: 'none', border: 'none', cursor: 'pointer', padding: 0, zIndex: 1,
         }}
       >
@@ -80,16 +84,18 @@ function SearchBar({ onSearch, mobile = false }) {
 }
 
 // ── Nav link ──────────────────────────────────────────────────────────────────
-function NavLink({ label, active, onClick }) {
+// Real links (open in a new tab works); same look as the old buttons.
+function NavLink({ label, active, to, onClick }) {
   const [hovered, setHovered] = useState(false)
   return (
-    <button
+    <Link
+      to={to}
       onClick={onClick}
       onMouseEnter={() => setHovered(true)}
       onMouseLeave={() => setHovered(false)}
       aria-current={active ? 'page' : undefined}
       style={{
-        position: 'relative',
+        position: 'relative', display: 'inline-block', textDecoration: 'none', lineHeight: 'normal',
         fontFamily: FONT.display, fontSize: 11, fontWeight: 600, letterSpacing: '0.22em',
         textTransform: 'uppercase',
         color: active ? C.gold : hovered ? C.text : C.textMuted,
@@ -109,7 +115,7 @@ function NavLink({ label, active, onClick }) {
         opacity: active ? 1 : 0.6,
         transition: 'transform .35s cubic-bezier(.16,1,.3,1)',
       }} />
-    </button>
+    </Link>
   )
 }
 
@@ -153,7 +159,7 @@ function TreeButton({ onClick, block = false }) {
 }
 
 // ── Navbar ────────────────────────────────────────────────────────────────────
-function Navbar({ activePage, onNavigate, onSearch, isCompact }) {
+function Navbar({ activePage, pathFor, onSearch, isCompact }) {
   const navigate = useNavigate()
   const links    = ['Dashboard', 'Browse', 'My List']
   const [menuOpen, setMenuOpen] = useState(false)
@@ -170,15 +176,16 @@ function Navbar({ activePage, onNavigate, onSearch, isCompact }) {
     return () => window.removeEventListener('scroll', onScroll)
   }, [])
 
-  // The mobile panel: focus moves into it on open, Escape closes it, and
-  // focus goes back to the menu button when it closes
+  // The mobile panel: focus moves into it on open (the panel itself, so the
+  // phone keyboard doesn't pop up for the search field), Escape closes it,
+  // and focus goes back to the menu button when it closes
   const menuBtnRef = useRef(null)
   const panelRef   = useRef(null)
   useEffect(() => {
     if (!menuOpen) return
     const btn   = menuBtnRef.current
     const panel = panelRef.current
-    panel?.querySelector('input, button')?.focus({ preventScroll: true })
+    panel?.focus({ preventScroll: true })
     const onKey = e => { if (e.key === 'Escape') setMenuOpen(false) }
     window.addEventListener('keydown', onKey)
     return () => {
@@ -190,7 +197,7 @@ function Navbar({ activePage, onNavigate, onSearch, isCompact }) {
     }
   }, [menuOpen])
 
-  const handleNav = page => { onNavigate(page); setMenuOpen(false) }
+  const closeMenu = () => setMenuOpen(false)
   const handleSearchSubmit = q => { onSearch(q); setMenuOpen(false) }
   const solid = scrolled || menuOpen
 
@@ -219,10 +226,11 @@ function Navbar({ activePage, onNavigate, onSearch, isCompact }) {
         }} />
 
         {/* Logo */}
-        <button
-          onClick={() => handleNav('Dashboard')}
+        <Link
+          to={pathFor('Dashboard')}
+          onClick={closeMenu}
           aria-label="Valhalla dashboard"
-          style={{ flex: 1, display: 'flex', alignItems: 'center', gap: 12, minWidth: 0, background: 'none', border: 'none', padding: 0, cursor: 'pointer', color: 'inherit', textAlign: 'left' }}
+          style={{ flex: 1, display: 'flex', alignItems: 'center', gap: 12, minWidth: 0, minHeight: 44, background: 'none', border: 'none', padding: 0, cursor: 'pointer', color: 'inherit', textAlign: 'left', textDecoration: 'none' }}
         >
           <ShieldEmblem size={isCompact ? 22 : 26} color={C.gold} style={{ filter: `drop-shadow(0 0 6px ${C.gold}66)` }} />
           <span style={{ display: 'flex', flexDirection: 'column', lineHeight: 1 }}>
@@ -237,7 +245,7 @@ function Navbar({ activePage, onNavigate, onSearch, isCompact }) {
               </span>
             )}
           </span>
-        </button>
+        </Link>
 
         {/* Nav links — desktop only */}
         {!isCompact && (
@@ -245,7 +253,7 @@ function Navbar({ activePage, onNavigate, onSearch, isCompact }) {
             {links.map((link, i) => (
               <span key={link} style={{ display: 'flex', alignItems: 'center' }}>
                 {i > 0 && <span aria-hidden="true" style={{ width: 4, height: 4, transform: 'rotate(45deg)', background: C.gold, opacity: .35 }} />}
-                <NavLink label={link} active={activePage === link} onClick={() => onNavigate(link)} />
+                <NavLink label={link} active={activePage === link} to={pathFor(link)} />
               </span>
             ))}
           </div>
@@ -281,7 +289,8 @@ function Navbar({ activePage, onNavigate, onSearch, isCompact }) {
       {isCompact && menuOpen && (
         <>
           <div onClick={() => setMenuOpen(false)} aria-hidden="true" style={{ position: 'fixed', inset: 0, top: BELOW_NAV, zIndex: 98, background: 'rgba(7,4,3,0.55)' }} />
-          <div ref={panelRef} role="dialog" aria-label="Valhalla menu" style={{
+          <div ref={panelRef} role="dialog" aria-label="Valhalla menu" tabIndex={-1} style={{
+            outline: 'none',
             position: 'fixed', top: BELOW_NAV, left: 0, right: 0, zIndex: 99,
             maxHeight: `calc(100dvh - ${NAV_H}px - ${SAFE_TOP})`, overflowY: 'auto', boxSizing: 'border-box',
             background: 'rgba(16,11,8,0.98)',
@@ -297,12 +306,13 @@ function Navbar({ activePage, onNavigate, onSearch, isCompact }) {
               {links.map((link, i) => {
                 const active = activePage === link
                 return (
-                  <button
+                  <Link
                     key={link}
-                    onClick={() => handleNav(link)}
+                    to={pathFor(link)}
+                    onClick={closeMenu}
                     aria-current={active ? 'page' : undefined}
                     style={{
-                      display: 'flex', alignItems: 'center', gap: 14,
+                      display: 'flex', alignItems: 'center', gap: 14, textDecoration: 'none',
                       textAlign: 'left', minHeight: 50, padding: '0 14px', borderRadius: 12,
                       fontFamily: FONT.display, fontSize: 13, fontWeight: 600, letterSpacing: '0.2em', textTransform: 'uppercase',
                       color: active ? C.gold : C.textMuted,
@@ -313,7 +323,7 @@ function Navbar({ activePage, onNavigate, onSearch, isCompact }) {
                   >
                     <span aria-hidden="true" style={{ fontSize: 15, color: active ? C.gold : C.primary, opacity: active ? 1 : .6, width: 16 }}>{['ᛞ', 'ᚱ', 'ᛗ'][i]}</span>
                     {link}
-                  </button>
+                  </Link>
                 )
               })}
             </div>
@@ -455,9 +465,19 @@ export default function Valhalla() {
   const isCompact   = useIsCompact()
   const [searchParams, setSearchParams] = useSearchParams()
 
-  const activePage      = searchParams.get('page') || 'Dashboard'
+  const rawPage         = searchParams.get('page')
+  const activePage      = PAGES.includes(rawPage) ? rawPage : 'Dashboard'
   const searchQuery     = searchParams.get('q') || ''
   const selectedMangaId = searchParams.get('id') || null
+
+  // My List stays mounted while one of its edit dialogs is open, even if the
+  // session ends underneath it (a 401, or a sign-out in another tab), so the
+  // reader's edits aren't thrown away; the dialog says how to get back in.
+  const [listDialogOpen, setListDialogOpen] = useState(false)
+
+  // Nav targets as real links: My List goes straight to sign-in when
+  // nobody is signed in (once auth has resolved)
+  const pathFor = page => (page === 'My List' && !user && !loading ? '/profile' : pagePath(page))
 
   // Central navigation handler — navigate is stable here at the top level
   const handleNavigate = (page, payload = '') => {
@@ -479,7 +499,12 @@ export default function Valhalla() {
 
   // Each page change starts at the top; Back/Forward return to the spot
   // the reader left.
-  useScrollMemory(activePage)
+  // A new search (or another Info page) counts as a new page too.
+  useScrollMemory(
+    activePage === 'Search' ? `Search:${searchQuery}` :
+    activePage === 'Info'   ? `Info:${selectedMangaId}` :
+    activePage,
+  )
 
   return (
     <div className="val-root" style={{ minHeight: '100vh', background: C.bg, color: C.text, overflowX: 'clip' }}>
@@ -487,7 +512,7 @@ export default function Valhalla() {
 
       <Navbar
         activePage={activePage}
-        onNavigate={handleNavigate}
+        pathFor={pathFor}
         onSearch={q => handleNavigate('Search', q)}
         isCompact={isCompact}
       />
@@ -513,10 +538,10 @@ export default function Valhalla() {
           {activePage === 'Browse' && (
             <BrowsePage />
           )}
-          {activePage === 'My List' && user && (
-            <MyList onNavigate={handleNavigate} />
+          {activePage === 'My List' && (user || listDialogOpen) && (
+            <MyList onNavigate={handleNavigate} onDialogChange={setListDialogOpen} />
           )}
-          {activePage === 'My List' && !user && !loading && (
+          {activePage === 'My List' && !user && !loading && !listDialogOpen && (
             <SignInPrompt onSignIn={() => navigate('/profile')} />
           )}
           {activePage === 'Search' && (

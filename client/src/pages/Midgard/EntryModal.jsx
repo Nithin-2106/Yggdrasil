@@ -2,13 +2,19 @@
 // Add/edit modal for a list entry. Works with TMDB data (from the Info page)
 // or without it (My List, Dashboard, or when TMDB fails) — then it falls back
 // to the entry's own title, cover, type and episode total.
-import { useState, useEffect, useId, useMemo, useRef, useCallback } from 'react'
+import { useState, useId, useMemo, useRef, useCallback } from 'react'
 import axios from 'axios'
+import { useNavigate, useLocation } from 'react-router-dom'
+import { useAuth } from '../../context/AuthContext'
 import { C, FONT, TYPE_COLOR } from './theme'
 import { Filigree, RuneStone, SerpentEmblem } from './ornaments'
 import { API, STATUS_CONFIG, STATUSES, DRAMA_TYPES, FORMATS, detectType, myRatingColor, todayInputDate } from './entryShared'
+import { useDialog } from './useDialog'
 
 const IMG_BASE = 'https://image.tmdb.org/t/p'
+
+// Fields that choosing Completed may fill in (and leaving it may restore)
+const AUTO_KEYS = ['episodes', 'dateCompleted', 'dateStarted']
 
 const placeholder = (size = 30) => (
   <div style={{ width: '100%', height: '100%', display: 'grid', placeItems: 'center', background: `radial-gradient(circle at 50% 40%, ${C.surfaceHover}, ${C.bg})` }}>
@@ -136,9 +142,9 @@ function RatingSlider({ value, onChange, isCompact }) {
 }
 
 // ── Times-watched stepper ─────────────────────────────────────────────────────
-function Stepper({ value, onChange, min = 0, labelId }) {
+function Stepper({ value, onChange, min = 0, labelId, isCompact }) {
   const btnStyle = {
-    width: 40, height: 40, borderRadius: '50%', flexShrink: 0,
+    width: isCompact ? 44 : 40, height: isCompact ? 44 : 40, borderRadius: '50%', flexShrink: 0,
     display: 'grid', placeItems: 'center',
     background: C.input, border: `1px solid ${C.borderPrimary}`,
     color: C.primary, fontSize: 18, fontFamily: FONT.display,
@@ -237,49 +243,54 @@ export default function EntryModal({ tmdbData = null, existingEntry = null, noti
     onClose()
   }, [isDirty, onClose])
 
-  // The Escape listener reads the latest requestClose through a ref so it
-  // isn't re-bound on every keystroke.
-  const requestCloseRef = useRef(requestClose)
-  useEffect(() => { requestCloseRef.current = requestClose }, [requestClose])
-
   // A backdrop click only closes if the pointer also went down on the
   // backdrop — a text selection dragged out of the dialog must not close it.
   const downOnBackdrop = useRef(false)
 
-  const dialogRef = useRef(null)
-
   // Escape closes; the page behind doesn't scroll while the form is open.
-  // Focus moves into the dialog and returns to whatever opened it on close.
-  useEffect(() => {
-    const opener = document.activeElement
-    dialogRef.current?.focus({ preventScroll: true })
-    const onKey = e => { if (e.key === 'Escape') { e.preventDefault(); requestCloseRef.current() } }
-    window.addEventListener('keydown', onKey)
-    const prev = document.body.style.overflow
-    document.body.style.overflow = 'hidden'
-    return () => {
-      window.removeEventListener('keydown', onKey)
-      document.body.style.overflow = prev
-      if (opener && opener.isConnected && typeof opener.focus === 'function') opener.focus({ preventScroll: true })
-    }
-  }, [])
+  // Focus moves into the dialog, Tab stays inside it, and focus returns to
+  // whatever opened it on close. (useDialog always calls the latest
+  // requestClose without re-binding its key listener.)
+  const dialogRef = useDialog(requestClose)
+
+  // The session can end while the form is open (a 401 elsewhere signs the
+  // user out). The form stays as typed; this offers a way back in.
+  const { user, loading: authLoading } = useAuth()
+  const signedOut = !authLoading && !user
+  const navigate = useNavigate()
+  const location = useLocation()
+  const signIn = () => navigate('/profile', { state: { from: location.pathname + location.search } })
+
+  // What Completed filled in, and what was there before, so tapping it by
+  // mistake and then another status puts the old values back.
+  const completedFill = useRef(null)
 
   // Completed maxes out the episode count and fills an empty completion date
   // (and an empty start date) with today; Watching fills an empty start date.
   // Dates the user already set are never overwritten. Times-watched is left
-  // alone (it counts rewatches).
+  // alone (it counts rewatches). Leaving Completed again (before saving)
+  // restores whatever Completed changed, unless it was edited since.
   const setStatus = (newStatus) => {
-    setForm((f) => {
-      const next = { ...f, status: newStatus }
-      const today = todayInputDate()
-      if (newStatus === 'Completed') {
-        if (f.episodes?.total) next.episodes = { ...f.episodes, current: f.episodes.total }
-        if (!f.dateCompleted) next.dateCompleted = today
-        if (!f.dateStarted) next.dateStarted = today
+    const f = form
+    if (newStatus === f.status) return
+    const next = { ...f, status: newStatus }
+    const today = todayInputDate()
+    const fill = completedFill.current
+    if (f.status === 'Completed' && fill) {
+      for (const k of AUTO_KEYS) if (f[k] === fill.filled[k]) next[k] = fill.prev[k]
+      completedFill.current = null
+    }
+    if (newStatus === 'Completed') {
+      if (f.episodes?.total) next.episodes = { ...f.episodes, current: f.episodes.total }
+      if (!f.dateCompleted) next.dateCompleted = today
+      if (!f.dateStarted) next.dateStarted = today
+      completedFill.current = {
+        prev:   Object.fromEntries(AUTO_KEYS.map(k => [k, f[k]])),
+        filled: Object.fromEntries(AUTO_KEYS.map(k => [k, next[k]])),
       }
-      if (newStatus === 'Watching' && !f.dateStarted) next.dateStarted = today
-      return next
-    })
+    }
+    if (newStatus === 'Watching' && !next.dateStarted) next.dateStarted = today
+    setForm(next)
   }
 
   const addPlat = () => {
@@ -479,6 +490,23 @@ export default function EntryModal({ tmdbData = null, existingEntry = null, noti
             {/* Right — fields */}
             <div style={{ flex: 1, minWidth: isCompact ? 0 : 280, display: 'flex', flexDirection: 'column', gap: 20 }}>
 
+              {signedOut && (
+                <div role="alert" style={{
+                  display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 10,
+                  padding: '10px 14px', borderRadius: 12,
+                  background: C.redSoft, border: `1px solid ${C.red}44`,
+                }}>
+                  <span style={{ fontFamily: FONT.story, fontStyle: 'italic', fontSize: 16, color: C.text, minWidth: 0 }}>
+                    You were signed out — sign in again to save.
+                  </span>
+                  <button type="button" onClick={signIn} style={{
+                    fontFamily: FONT.display, fontSize: 10.5, fontWeight: 600, letterSpacing: '0.2em',
+                    color: C.bg, background: `linear-gradient(135deg, ${C.gold}, #D9AC55)`, border: 'none',
+                    borderRadius: 999, padding: '0 20px', minHeight: 44, cursor: 'pointer', flexShrink: 0,
+                  }}>SIGN IN</button>
+                </div>
+              )}
+
               {notice && (
                 <div role="status" style={{
                   padding: '10px 14px', borderRadius: 12, fontFamily: FONT.story, fontStyle: 'italic', fontSize: 16,
@@ -539,7 +567,7 @@ export default function EntryModal({ tmdbData = null, existingEntry = null, noti
                   {form.episodes?.total > 0 && (
                     <button type="button" onClick={() => setEp('current', String(form.episodes.total))}
                       aria-label={`Mark all ${form.episodes.total} episodes watched`}
-                      style={{ fontFamily: FONT.display, fontSize: 10, letterSpacing: '0.14em', color: C.primary, background: 'none', border: 'none', cursor: 'pointer', padding: '8px 4px' }}>
+                      style={{ fontFamily: FONT.display, fontSize: 10, letterSpacing: '0.14em', color: C.primary, background: 'none', border: 'none', cursor: 'pointer', padding: '8px 4px', ...(isCompact ? { minHeight: 44, minWidth: 44 } : {}) }}>
                       ALL
                     </button>
                   )}
@@ -548,7 +576,7 @@ export default function EntryModal({ tmdbData = null, existingEntry = null, noti
 
               <div>
                 <div id={fid('rewatch')} style={lbl}>{runeMark('ᚲ')} No. of Times Watched</div>
-                <Stepper labelId={fid('rewatch')} value={form.rewatchCount} onChange={(v) => set('rewatchCount', v)} />
+                <Stepper labelId={fid('rewatch')} value={form.rewatchCount} onChange={(v) => set('rewatchCount', v)} isCompact={isCompact} />
               </div>
 
               <div style={{ display: 'grid', gridTemplateColumns: isCompact ? '1fr' : '1fr 1fr', gap: 12 }}>

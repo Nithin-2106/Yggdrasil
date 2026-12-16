@@ -16,7 +16,10 @@ const ALLOWED_LANGUAGES = new Set(['ko', 'zh', 'ja'])
 export const BLOCKED_GENRES = new Set([16, 10764, 10767, 10763])
 
 // ── Safe fetch with timeout ───────────────────────────────────────────────────
-async function safeFetch(url, timeoutMs = 6000) {
+// Resolves the JSON body; rejects on a non-2xx status or when the request
+// takes longer than `timeoutMs` (aborted, "Request timed out"). Exported so
+// the Info page and Dashboard rails can't hang on a stalled proxy either.
+export async function safeFetch(url, timeoutMs = 6000) {
   const controller = new AbortController()
   const timer = setTimeout(() => controller.abort(), timeoutMs)
   try {

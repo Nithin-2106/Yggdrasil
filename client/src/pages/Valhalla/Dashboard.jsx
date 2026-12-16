@@ -20,8 +20,9 @@ import { clickable, useDialog } from './a11y'
 import { ErrorNotice, AniListBusyNote } from './StatusNotes'
 import { infoPath, cardCover } from './links'
 import CoverImg from './CoverImg'
+import { readAdultPref } from './adultPref'
+import { useMangaList } from './listCache'
 
-const API   = '/api/media/manga'
 const TOP10 = '/api/mangatop10'
 
 // Number of items pulled for the horizontal-scroll rails.
@@ -69,7 +70,7 @@ function SectionHeader({ title, rune, count, right, isCompact }) {
           <h2 style={{
             fontFamily: FONT.display, fontSize: isCompact ? 13 : 15, fontWeight: 700,
             letterSpacing: isCompact ? '0.16em' : '0.26em', color: C.text, margin: 0,
-            textTransform: 'uppercase', whiteSpace: 'nowrap',
+            textTransform: 'uppercase', whiteSpace: isCompact ? 'normal' : 'nowrap', minWidth: 0,
           }}>{title}</h2>
           {count > 0 && (
             <span style={{
@@ -93,21 +94,51 @@ function ChevronIcon({ dir }) {
   )
 }
 
+// How far each rail was scrolled, for this tab, so Back from an Info page
+// lands on the same posters.
+const railKey = name => `val:rail:${name}`
+function readRailScroll(name) {
+  if (!name) return 0
+  try { return Number(window.sessionStorage.getItem(railKey(name))) || 0 } catch { return 0 }
+}
+function writeRailScroll(name, left) {
+  if (!name) return
+  try { window.sessionStorage.setItem(railKey(name), String(Math.round(left))) } catch { /* storage blocked */ }
+}
+
 // ── Horizontal scroll container with arrow buttons ────────────────────────────
+// `memoryKey` names the rail for the scroll memory above; the saved spot is
+// restored as soon as the rail's items are wide enough to reach it.
 function HorizontalScroll({
-  children, isCompact,
+  children, isCompact, memoryKey,
   scrollAmount = 540, gap = '16px', paddingTop = '14px', paddingBottom = '14px',
 }) {
   const ref = useRef(null)
+  const pending = useRef(null)
   const [canLeft,  setCanLeft]  = useState(false)
   const [canRight, setCanRight] = useState(false)
 
   const check = useCallback(() => {
     const el = ref.current
     if (!el) return
+    if (pending.current === null) pending.current = readRailScroll(memoryKey)
+    const want = pending.current
+    if (want > 0 && el.scrollWidth - el.clientWidth >= want) {
+      el.scrollLeft = want
+      pending.current = 0
+    }
     setCanLeft(el.scrollLeft > 8)
     setCanRight(el.scrollLeft < el.scrollWidth - el.clientWidth - 8)
-  }, [])
+  }, [memoryKey])
+
+  // A scroll by the reader replaces any spot still waiting to be restored
+  const onScroll = () => {
+    const el = ref.current
+    if (!el) return
+    if (pending.current && Math.abs(el.scrollLeft - pending.current) > 2) pending.current = 0
+    if (!pending.current) writeRailScroll(memoryKey, el.scrollLeft)
+    check()
+  }
 
   useEffect(() => {
     check()
@@ -151,7 +182,7 @@ function HorizontalScroll({
         </button>
       )}
       <div
-        ref={ref} onScroll={check} className="hide-scroll"
+        ref={ref} onScroll={onScroll} className="hide-scroll"
         style={{
           display: 'flex', gap, overflowX: 'auto', overflowY: 'hidden',
           paddingBottom, paddingTop, paddingLeft: 2, paddingRight: 2,
@@ -390,14 +421,15 @@ function RailError({ onRetry }) {
 }
 
 // ── 2. TRENDING ───────────────────────────────────────────────────────────────
-// Manhwa + manhua only. Comes from the Dashboard's single AniList request
-// (fetchMangaDashboard), which filters by country on AniList's side.
+// Manhwa + manhua only (the header says so). Comes from the Dashboard's
+// single AniList request (fetchMangaDashboard), which filters by country on
+// AniList's side.
 function TrendingSection({ dash, isCompact }) {
   const items = (dash.data?.trending || []).slice(0, TRENDING_COUNT)
 
   if (dash.loading || dash.error) return (
     <section style={sectionGap(isCompact)}>
-      <SectionHeader title="Trending Now" rune="ᚦ" isCompact={isCompact} />
+      <SectionHeader title="Trending Manhwa & Manhua" rune="ᚦ" isCompact={isCompact} />
       {dash.error ? <RailError onRetry={dash.retry} /> : <RailSkeleton isCompact={isCompact} />}
     </section>
   )
@@ -406,8 +438,8 @@ function TrendingSection({ dash, isCompact }) {
 
   return (
     <section className="val-section" style={sectionGap(isCompact)}>
-      <SectionHeader title="Trending Now" rune="ᚦ" count={items.length} isCompact={isCompact} />
-      <HorizontalScroll isCompact={isCompact} gap={isCompact ? '10px' : '16px'}>
+      <SectionHeader title="Trending Manhwa & Manhua" rune="ᚦ" count={items.length} isCompact={isCompact} />
+      <HorizontalScroll memoryKey="trending" isCompact={isCompact} gap={isCompact ? '10px' : '16px'}>
         {items.map(item => <MangaCard key={item.id} item={item} isCompact={isCompact} />)}
       </HorizontalScroll>
     </section>
@@ -500,7 +532,7 @@ function CurrentlyReadingSection({ manga, isCompact }) {
   return (
     <section className="val-section" style={sectionGap(isCompact)}>
       <SectionHeader title="Currently Reading" rune="ᚹ" count={reading.length} isCompact={isCompact} />
-      <HorizontalScroll isCompact={isCompact} gap={isCompact ? '10px' : '16px'}>
+      <HorizontalScroll memoryKey="reading" isCompact={isCompact} gap={isCompact ? '10px' : '16px'}>
         {reading.map(m => <ReadingCard key={m._id} manga={m} isCompact={isCompact} />)}
       </HorizontalScroll>
     </section>
@@ -525,7 +557,7 @@ function Top10SearchModal({ position, existingIds, onClose, onSaved, isCompact }
     if (!q.trim()) { setResults([]); setFailed(false); setLoading(false); return }
     setLoading(true)
     try {
-      const res = await searchManga(q)
+      const res = await searchManga(q, { includeAdult: readAdultPref() })
       if (id !== requestId.current) return
       // null: AniList unreachable, which is not the same as "no results"
       setResults((res || []).slice(0, 12))
@@ -625,7 +657,7 @@ function Top10SearchModal({ position, existingIds, onClose, onSaved, isCompact }
               onBlur={() => setFocused(false)}
               placeholder="Search manga / manhwa / manhua…"
               style={{
-                width: '100%', height: 44, padding: '0 36px 0 40px', borderRadius: 999,
+                width: '100%', height: 44, padding: `0 ${isCompact ? 46 : 36}px 0 40px`, borderRadius: 999,
                 background: C.input,
                 border: `1px solid ${focused ? C.primary + '88' : C.borderPrimary}`,
                 color: C.text, fontSize: isCompact ? 16 : 14, fontFamily: 'inherit',
@@ -637,7 +669,7 @@ function Top10SearchModal({ position, existingIds, onClose, onSaved, isCompact }
               <button
                 onClick={() => setQuery('')}
                 aria-label="Clear search"
-                style={{ position: 'absolute', right: 8, top: '50%', transform: 'translateY(-50%)', width: 28, height: 28, background: 'none', border: 'none', color: C.textMuted, fontSize: 16, cursor: 'pointer' }}
+                style={{ position: 'absolute', right: isCompact ? 0 : 8, top: '50%', transform: 'translateY(-50%)', width: isCompact ? 44 : 28, height: isCompact ? 44 : 28, background: 'none', border: 'none', color: C.textMuted, fontSize: 16, cursor: 'pointer' }}
               >×</button>
             )}
           </div>
@@ -679,7 +711,7 @@ function Top10SearchModal({ position, existingIds, onClose, onSaved, isCompact }
             return (
               <div
                 key={item.id}
-                {...clickable(() => select(item), !dup)}
+                {...clickable(() => select(item), !dup, 'button')}
                 aria-disabled={dup || undefined}
                 style={{ cursor: dup || saving ? 'not-allowed' : 'pointer', opacity: saving && !dup ? 0.6 : 1, borderRadius: 10 }}
               >
@@ -807,7 +839,7 @@ function Top10Card({ entry, index, onEdit, onClear, isCompact }) {
           its sibling, never inside it. An empty slot opens the picker. */}
       <PosterShell
         {...(isEmpty
-          ? { ...clickable(onEdit), 'aria-label': `Add manga to Top 10 slot ${index + 1}` }
+          ? { ...clickable(onEdit, true, 'button'), 'aria-label': `Add manga to Top 10 slot ${index + 1}` }
           : { to: infoPath(entry.anilistId), className: 'val-card', 'aria-label': `${index + 1}. ${entry.title}` })}
         style={{
           display: 'block', color: 'inherit', textDecoration: 'none',
@@ -1012,7 +1044,7 @@ function Top10Section({ isCompact }) {
       ) : state.status === 'error' ? (
         <ErrorNotice compact message="Couldn't load your Top 10." onRetry={retry} />
       ) : (
-        <HorizontalScroll
+        <HorizontalScroll memoryKey="top10"
           isCompact={isCompact}
           scrollAmount={isCompact ? 380 : 480}
           gap="6px" paddingTop="18px" paddingBottom="6px"
@@ -1040,14 +1072,15 @@ function Top10Section({ isCompact }) {
 }
 
 // ── 5. RECENTLY RELEASED ──────────────────────────────────────────────────────
-// Manhwa only, newest start dates first; titles that haven't started yet
-// are excluded on AniList's side. Shares the Dashboard's single request.
+// Manhwa only (headed "New Manhwa"), newest start dates first; titles that
+// haven't started yet are excluded on AniList's side. Shares the Dashboard's
+// single request.
 function RecentlyReleasedSection({ dash, isCompact }) {
   const items = (dash.data?.recent || []).slice(0, RELEASED_COUNT)
 
   if (dash.loading || dash.error) return (
     <section style={sectionGap(isCompact)}>
-      <SectionHeader title="Recently Released" rune="ᚾ" isCompact={isCompact} />
+      <SectionHeader title="New Manhwa" rune="ᚾ" isCompact={isCompact} />
       {dash.error ? <RailError onRetry={dash.retry} /> : <RailSkeleton isCompact={isCompact} />}
     </section>
   )
@@ -1056,8 +1089,8 @@ function RecentlyReleasedSection({ dash, isCompact }) {
 
   return (
     <section className="val-section" style={sectionGap(isCompact)}>
-      <SectionHeader title="Recently Released" rune="ᚾ" count={items.length} isCompact={isCompact} />
-      <HorizontalScroll isCompact={isCompact} gap={isCompact ? '10px' : '16px'}>
+      <SectionHeader title="New Manhwa" rune="ᚾ" count={items.length} isCompact={isCompact} />
+      <HorizontalScroll memoryKey="new-manhwa" isCompact={isCompact} gap={isCompact ? '10px' : '16px'}>
         {items.map(item => <MangaCard key={item.id} item={item} isCompact={isCompact} />)}
       </HorizontalScroll>
     </section>
@@ -1079,6 +1112,26 @@ function pick10(arr, excludeIds) {
   return out.slice(0, 10)
 }
 
+// The ten shown, kept for the tab so coming Back doesn't re-roll them; only
+// "Cast the Runes" does. Tied to the pool they came from (its size and first
+// ids), so a fresh pool starts a fresh roll.
+const EXPLORE_KEY = 'val:explore:shown'
+const poolSig = pool => `${pool.length}:${pool.slice(0, 5).map(i => i.id).join(',')}`
+function restoreExplore(pool) {
+  try {
+    const saved = JSON.parse(window.sessionStorage.getItem(EXPLORE_KEY) || 'null')
+    if (saved?.sig !== poolSig(pool)) return null
+    const byId = new Map(pool.map(i => [i.id, i]))
+    const items = saved.ids.map(id => byId.get(id)).filter(Boolean)
+    return items.length ? items : null
+  } catch { return null }
+}
+function saveExplore(pool, shown) {
+  try {
+    window.sessionStorage.setItem(EXPLORE_KEY, JSON.stringify({ sig: poolSig(pool), ids: shown.map(i => i.id) }))
+  } catch { /* storage blocked */ }
+}
+
 function ExploreSection({ dash, isCompact }) {
   const pool    = dash.data?.explore
   const loading = dash.loading
@@ -1086,13 +1139,15 @@ function ExploreSection({ dash, isCompact }) {
   const [spinning, setSpinning] = useState(false)
   const spinTimer = useRef(null)
 
-  // First ten picks once the shared pool arrives (adjusted during render,
-  // not in an effect, so there's no extra blank pass)
+  // First ten picks once the shared pool arrives — the ones shown last time
+  // if there are any (adjusted during render, not in an effect, so there's
+  // no extra blank pass)
   if (pool && picked.pool !== pool) {
-    setPicked({ pool, shown: pick10(pool, new Set()) })
+    setPicked({ pool, shown: restoreExplore(pool) || pick10(pool, new Set()) })
   }
   const shown = picked.pool === pool ? picked.shown : []
 
+  useEffect(() => { if (picked.pool && picked.shown.length) saveExplore(picked.pool, picked.shown) }, [picked])
   useEffect(() => () => clearTimeout(spinTimer.current), [])
 
   const refresh = () => {
@@ -1112,7 +1167,7 @@ function ExploreSection({ dash, isCompact }) {
         display: 'flex', alignItems: 'center', gap: 8,
         fontFamily: FONT.display, fontSize: 10.5, fontWeight: 600, letterSpacing: '0.2em',
         color: C.primary, background: C.primarySoft,
-        border: `1px solid ${C.primary}44`, borderRadius: 999, padding: '0 16px', minHeight: 36,
+        border: `1px solid ${C.primary}44`, borderRadius: 999, padding: '0 16px', minHeight: isCompact ? 44 : 36,
         cursor: loading ? 'wait' : dash.error ? 'not-allowed' : 'pointer', opacity: dash.error ? 0.5 : 1,
         transition: 'all .2s', whiteSpace: 'nowrap',
       }}
@@ -1132,7 +1187,7 @@ function ExploreSection({ dash, isCompact }) {
       <SectionHeader title="Explore" rune="ᚱ" right={RefreshButton} isCompact={isCompact} />
       {dash.error ? <RailError onRetry={dash.retry} /> : (
       <div style={{ opacity: spinning ? 0.4 : 1, transition: 'opacity .2s' }}>
-        <HorizontalScroll isCompact={isCompact} gap={isCompact ? '10px' : '16px'}>
+        <HorizontalScroll memoryKey="explore" isCompact={isCompact} gap={isCompact ? '10px' : '16px'}>
           {loading
             ? Array.from({ length: 10 }).map((_, i) => <SkeletonCard key={i} isCompact={isCompact} />)
             : shown.map(item => <MangaCard key={item.id} item={item} isCompact={isCompact} />)
@@ -1238,30 +1293,11 @@ function RecentlyAddedSection({ manga, isCompact }) {
 export default function Dashboard({ isCompact = false }) {
   usePageTitle('Valhalla')
   const { user, loading: authLoading } = useAuth()
-  const [list,    setList]    = useState({ manga: [], loading: true, error: false })
-  const [attempt, setAttempt] = useState(0)
   const dash = useDashboardData()
 
-  useEffect(() => {
-    if (authLoading) return
-    let cancelled = false
-    // Signed out: no personal list to fetch (avoids a guaranteed 401)
-    const req = user ? axios.get(API).then(r => r.data) : Promise.resolve([])
-    req
-      .then(data => { if (!cancelled) setList({ manga: Array.isArray(data) ? data : [], loading: false, error: false }) })
-      .catch(err => {
-        console.error(err)
-        if (!cancelled) setList(l => ({ ...l, loading: false, error: true }))
-      })
-    return () => { cancelled = true }
-  }, [user, authLoading, attempt])
-
-  const retryList = () => {
-    setList(l => ({ ...l, loading: true, error: false }))
-    setAttempt(a => a + 1)
-  }
-
-  const { manga, loading, error } = list
+  // The reader's list, shared with My List: the last copy shows at once and
+  // is refreshed in the background. Signed out, there is nothing to fetch.
+  const { manga, loading, error, retry: retryList } = useMangaList(user, authLoading)
 
   return (
     <div style={{ width: '100%' }}>

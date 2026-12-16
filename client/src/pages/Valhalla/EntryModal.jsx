@@ -3,7 +3,9 @@
 // to the stored entry's own title, cover, type and total.
 import { useState, useEffect, useId, useRef } from 'react'
 import axios from 'axios'
+import { useNavigate, useLocation } from 'react-router-dom'
 import { useMediaQuery } from '../../hooks/useMediaQuery'
+import { useAuth } from '../../context/AuthContext'
 import {
   detectMangaType,
   detectMangaFormat,
@@ -14,8 +16,15 @@ import {
 import { C, FONT } from './theme'
 import { STATUS_CONFIG, myRatingColor } from './entryStatus'
 import { Filigree, RuneStone, ShieldEmblem } from './ornaments'
+import { useFocusTrap } from './a11y'
+import { upsertCachedEntry, removeCachedEntry } from './listCache'
 
 const API = '/api/media/manga'
+
+// Fields the reader edits in the form. If "Add" turns out to be a duplicate,
+// any of these they changed are kept on top of the stored entry.
+const EDITABLE = ['status', 'rating', 'chapters', 'rereadCount', 'dateStarted', 'dateCompleted', 'review', 'platforms', 'customTags']
+const same = (a, b) => JSON.stringify(a ?? null) === JSON.stringify(b ?? null)
 
 const STATUSES = Object.keys(STATUS_CONFIG)
 
@@ -205,6 +214,14 @@ export default function EntryModal({ mangaData = null, existingEntry, onClose, o
   const title  = mangaData ? getTitle(mangaData)          : (entry?.title || '')
   const uid    = useId()
   const fid    = name => `${uid}-${name}`
+  // The session can end while the form is open (an expired login, or a
+  // sign-out in another tab). The form stays, with the reader's edits, and
+  // says how to get back in.
+  const { user, loading: authLoading } = useAuth()
+  const signedOut = !user && !authLoading
+  const navigate  = useNavigate()
+  const location  = useLocation()
+  const signInAgain = () => navigate('/profile', { state: { from: location.pathname + location.search } })
 
   const buildDefault = () => ({
     anilistId:    mangaData?.id ?? null,
@@ -272,7 +289,9 @@ export default function EntryModal({ mangaData = null, existingEntry, onClose, o
   useEffect(() => { requestCloseRef.current = requestClose })
 
   // Escape asks to close; the page behind doesn't scroll while the form is
-  // open; focus moves into the dialog and returns to the opener afterwards.
+  // open; focus moves into the dialog, Tab stays inside it, and focus
+  // returns to the opener afterwards.
+  useFocusTrap(dialogRef)
   useEffect(() => {
     const opener = document.activeElement
     dialogRef.current?.focus({ preventScroll: true })
@@ -334,22 +353,30 @@ export default function EntryModal({ mangaData = null, existingEntry, onClose, o
       const res = entry?._id
         ? await axios.put(`${API}/${entry._id}`, payload)
         : await axios.post(API, payload)
+      upsertCachedEntry(res?.data)
       onSaved(res?.data)
     } catch (err) {
       // Already in the list (the "is it in my list?" check failed earlier):
-      // load the stored entry and switch to editing it.
+      // load the stored entry and switch to editing it, keeping whatever the
+      // reader changed in this form on top of it (and the typed cover URL
+      // and platform), so one more press of Update saves their edits.
       if (err.response?.status === 409 && !entry?._id && form.anilistId != null) {
         try {
           const r = await axios.get(API, { params: { anilistId: form.anilistId } })
           const found = r.data?.[0]
           if (found?._id) {
-            const next = buildInitial(found)
+            const stored = buildInitial(found)
+            const merged = { ...stored }
+            const kept = EDITABLE.filter(k => !same(form[k], initial[k]))
+            kept.forEach(k => { merged[k] = form[k] })
             setEntry(found)
-            setInitial(next)
-            setForm(next)
-            setCover(''); setPlatName(''); setPlatUrl('')
-            setNote('This was already in your list — showing your entry.')
+            setInitial(stored)
+            setForm(merged)
+            setNote(kept.length || coverOverride.trim()
+              ? 'This was already in your list — your changes are kept on top of your saved entry. Press Update to save them.'
+              : 'This was already in your list — showing your entry.')
             setSaving(false)
+            upsertCachedEntry(found)
             onFoundExisting?.(found)
             return
           }
@@ -366,6 +393,7 @@ export default function EntryModal({ mangaData = null, existingEntry, onClose, o
     setDeleting(true)
     try {
       await axios.delete(`${API}/${entry._id}`)
+      removeCachedEntry(entry._id)
       onDeleted(entry._id)
     } catch {
       setError('Delete failed')
@@ -453,6 +481,18 @@ export default function EntryModal({ mangaData = null, existingEntry, onClose, o
               style={{ width: 44, height: 44, borderRadius: '50%', background: 'rgba(255,255,255,0.04)', border: '1px solid rgba(255,255,255,0.08)', color: C.textMuted, fontSize: 20, cursor: 'pointer', lineHeight: 1 }}
             >×</button>
           </div>
+
+          {signedOut && (
+            <div role="alert" style={{ margin: isCompact ? '14px 18px 0' : '18px 28px 0', padding: '10px 12px 10px 16px', borderRadius: 12, background: `${C.red}14`, border: `1px solid ${C.red}55`, display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}>
+              <span style={{ flex: '1 1 200px', minWidth: 0, color: C.text, fontFamily: FONT.story, fontStyle: 'italic', fontSize: 16 }}>
+                You were signed out — sign in again to save.
+              </span>
+              <button
+                type="button" onClick={signInAgain}
+                style={{ fontFamily: FONT.display, fontSize: 11, fontWeight: 600, letterSpacing: '0.18em', color: C.bg, background: `linear-gradient(135deg, ${C.gold}, #E2A954)`, border: 'none', borderRadius: 999, padding: '0 18px', minHeight: 44, cursor: 'pointer', flexShrink: 0 }}
+              >SIGN IN</button>
+            </div>
+          )}
 
           {note && (
             <div role="status" style={{ margin: isCompact ? '14px 18px 0' : '18px 28px 0', padding: '10px 16px', borderRadius: 12, background: C.goldSoft, border: `1px solid ${C.borderGold}`, color: C.text, fontFamily: FONT.story, fontStyle: 'italic', fontSize: 16 }}>
@@ -613,8 +653,9 @@ export default function EntryModal({ mangaData = null, existingEntry, onClose, o
             <div style={{ display: 'flex', gap: 10, flexDirection: isCompact ? 'column' : 'row', width: isCompact ? '100%' : 'auto' }}>
               <button type="button" onClick={requestClose} style={{ ...pill(C.textMuted, false), background: 'transparent', borderColor: 'rgba(255,255,255,0.12)' }}>Cancel</button>
               <button
-                type="button" onClick={handleSave} disabled={saving}
-                style={{ ...pill(C.gold, true), padding: '0 30px', cursor: saving ? 'wait' : 'pointer', opacity: saving ? 0.7 : 1, boxShadow: `0 0 24px ${C.gold}33` }}
+                type="button" onClick={handleSave} disabled={saving || signedOut}
+                title={signedOut ? 'Sign in again to save' : undefined}
+                style={{ ...pill(C.gold, true), padding: '0 30px', cursor: saving ? 'wait' : signedOut ? 'not-allowed' : 'pointer', opacity: saving || signedOut ? 0.6 : 1, boxShadow: `0 0 24px ${C.gold}33` }}
               >{saving ? 'Saving…' : entry ? '✓ Update' : '✓ Submit'}</button>
             </div>
           </div>

@@ -1,7 +1,7 @@
 import { useState, useEffect, useRef, useCallback } from 'react'
 import axios from 'axios'
 import { useAuth } from '../../context/AuthContext'
-import { Link, useNavigate } from 'react-router-dom'
+import { Link, useNavigate, useLocation } from 'react-router-dom'
 import Counter from '../../components/Counter'
 import { usePageTitle } from '../../hooks/usePageTitle'
 import {
@@ -499,23 +499,28 @@ function Top10SearchModal({ position, existingIds, onClose, onSaved, isCompact }
   const [error,   setError]   = useState('')
   const [focused, setFocused] = useState(false)
   const [failed,  setFailed]  = useState(false)
+  // The query the shown results (or failure) belong to. While the next one
+  // is still in its debounce, "No anime found" waits instead of flashing.
+  const [answered, setAnswered] = useState('')
   const dialogRef = useRef(null)
   const requestId = useRef(0)
 
   const runSearch = useCallback(async (q) => {
     const id = ++requestId.current
-    if (!q.trim()) { setResults([]); setLoading(false); setFailed(false); return }
+    if (!q.trim()) { setResults([]); setLoading(false); setFailed(false); setAnswered(''); return }
     setLoading(true)
     setFailed(false)
     try {
       const res = await searchAnime(q)
       if (id !== requestId.current) return
       setResults(res.slice(0, 12))
+      setAnswered(q.trim())
     } catch {
       // AniList unreachable: say so (with Retry) instead of "No anime found"
       if (id !== requestId.current) return
       setResults([])
       setFailed(true)
+      setAnswered(q.trim())
     } finally {
       if (id === requestId.current) setLoading(false)
     }
@@ -603,7 +608,7 @@ function Top10SearchModal({ position, existingIds, onClose, onSaved, isCompact }
               onBlur={() => setFocused(false)}
               placeholder="Search anime title…"
               style={{
-                width: '100%', height: 44, padding: '0 36px 0 40px', borderRadius: 999,
+                width: '100%', height: 44, padding: isCompact ? '0 46px 0 40px' : '0 36px 0 40px', borderRadius: 999,
                 background: C.input,
                 border: `1px solid ${focused ? C.primary + '88' : C.borderPrimary}`,
                 color: C.text, fontSize: 14, fontFamily: 'inherit',
@@ -614,7 +619,7 @@ function Top10SearchModal({ position, existingIds, onClose, onSaved, isCompact }
               <button
                 onClick={() => setQuery('')}
                 aria-label="Clear search"
-                style={{ position: 'absolute', right: 8, top: '50%', transform: 'translateY(-50%)', width: 28, height: 28, background: 'none', border: 'none', color: C.textMuted, fontSize: 16, cursor: 'pointer' }}
+                style={{ position: 'absolute', right: isCompact ? 0 : 8, top: '50%', transform: 'translateY(-50%)', width: isCompact ? 44 : 28, height: isCompact ? 44 : 28, padding: 0, background: 'none', border: 'none', color: C.textMuted, fontSize: 16, cursor: 'pointer' }}
               >×</button>
             )}
           </div>
@@ -634,7 +639,7 @@ function Top10SearchModal({ position, existingIds, onClose, onSaved, isCompact }
 
         <BusyNote active={loading} style={{ margin: `0 ${isCompact ? 18 : 24}px 14px` }} />
 
-        {!loading && failed && query.trim() && (
+        {!loading && failed && query.trim() && answered === query.trim() && (
           <InlineError
             message="AniList could not be reached."
             onRetry={() => runSearch(query)}
@@ -642,7 +647,7 @@ function Top10SearchModal({ position, existingIds, onClose, onSaved, isCompact }
           />
         )}
 
-        {!loading && !failed && query.trim() && results.length === 0 && (
+        {!loading && !failed && query.trim() && answered === query.trim() && results.length === 0 && (
           <div style={{ padding: '0 24px 28px', textAlign: 'center', color: C.textMuted, fontSize: 16, fontFamily: FONT.story, fontStyle: 'italic' }}>
             No anime found for “{query}”
           </div>
@@ -658,7 +663,7 @@ function Top10SearchModal({ position, existingIds, onClose, onSaved, isCompact }
             return (
               <div
                 key={item.id}
-                {...clickable(() => select(item), !dup)}
+                {...clickable(() => select(item), !dup, { role: 'button' })}
                 aria-disabled={dup || undefined}
                 style={{ cursor: dup || saving ? 'not-allowed' : 'pointer', opacity: saving && !dup ? 0.6 : 1, borderRadius: 10 }}
               >
@@ -720,6 +725,9 @@ function Top10Card({ entry, index, onEdit, onClear, isCompact }) {
   const longPressTimer = useRef(null)
   const longPressFired = useRef(false)
   const touching       = useRef(false)
+  // The kind of pointer that last pressed here. Touch browsers fire a
+  // made-up mouseenter after a tap, so hover only counts for a real mouse.
+  const pointerType    = useRef('mouse')
 
   const posterW      = isCompact ? CARD_W.compact : CARD_W.full
   const posterH      = isCompact ? CARD_H.compact : CARD_H.full
@@ -812,8 +820,9 @@ function Top10Card({ entry, index, onEdit, onClear, isCompact }) {
       ref={wrapperRef}
       className="alf-top10"
       style={{ position: 'relative', flexShrink: 0, display: 'flex', alignItems: 'flex-end', paddingBottom: actionsGap, scrollSnapAlign: 'start' }}
-      onMouseEnter={() => { setHovered(true); setActions(true) }}
-      onMouseLeave={() => { setHovered(false); setShowActions(false) }}
+      onPointerDown={e => { pointerType.current = e.pointerType }}
+      onPointerEnter={e => { if (e.pointerType === 'mouse') { setHovered(true); setActions(true) } }}
+      onPointerLeave={e => { if (e.pointerType === 'mouse') { setHovered(false); setShowActions(false) } }}
       // A long press opens the actions, not the browser's menu; a mouse
       // right-click still gets the menu (with "Open in new tab")
       onContextMenu={isEmpty ? undefined : e => { if (touching.current) e.preventDefault() }}
@@ -839,7 +848,7 @@ function Top10Card({ entry, index, onEdit, onClear, isCompact }) {
 
       {isEmpty ? (
         <div
-          {...clickable(onEdit)}
+          {...clickable(onEdit, true, { role: 'button' })}
           aria-label={`Add anime to Top 10 slot ${index + 1}`}
           style={posterStyle}
         >
@@ -886,8 +895,8 @@ function Top10Card({ entry, index, onEdit, onClear, isCompact }) {
           aria-label={`Options for ${entry.title}`}
           aria-expanded={showActions}
           // With a mouse, hovering already opened the actions — a click must
-          // keep them open, not toggle them shut again.
-          onClick={e => { e.stopPropagation(); setShowActions(hovered ? true : !showActions) }}
+          // keep them open, not toggle them shut again. A tap toggles.
+          onClick={e => { e.stopPropagation(); setShowActions(hovered && pointerType.current === 'mouse' ? true : !showActions) }}
           style={{
             position: 'absolute', top: 0, right: 0, zIndex: 11,
             width: 44, height: 44, padding: 0, border: 'none', background: 'none',
@@ -964,6 +973,9 @@ function Top10Section({ isCompact }) {
   const [actionError, setActionError] = useState('')
   const { user, loading: authLoading } = useAuth()
   const navigate = useNavigate()
+  const location = useLocation()
+  // Sign-in comes back here afterwards (ProfilePage reads state.from)
+  const signIn = () => navigate('/profile', { state: { from: location.pathname + location.search } })
 
   useEffect(() => {
     if (authLoading) return
@@ -988,7 +1000,7 @@ function Top10Section({ isCompact }) {
   }
 
   const clearSlot = async (pos) => {
-    if (!user) { navigate('/profile'); return }
+    if (!user) { signIn(); return }
     if (status !== 'ready') return
     setActionError('')
     try {
@@ -1001,7 +1013,7 @@ function Top10Section({ isCompact }) {
   }
 
   const openEdit = (pos) => {
-    if (!user) { navigate('/profile'); return }
+    if (!user) { signIn(); return }
     if (status !== 'ready') return
     setActionError('')
     setModalSlot(pos)
@@ -1087,6 +1099,25 @@ function pick10(arr, excludeIds) {
   return out.slice(0, 10)
 }
 
+// The picks on show, kept for the tab's lifetime so coming back to the
+// Dashboard shows the same ten. Only "Cast the Runes" or a different pool
+// (the cached AniList answer expired) picks again.
+const exploreMemory = { pool: '', ids: [] }
+const poolSignature = pool => pool.map(i => i.id).join(',')
+
+function explorePicks(pool) {
+  const sig = poolSignature(pool)
+  if (sig === exploreMemory.pool) {
+    const byId = new Map(pool.map(i => [i.id, i]))
+    const kept = exploreMemory.ids.map(id => byId.get(id)).filter(Boolean)
+    if (kept.length) return kept
+  }
+  const picks = pick10(pool, new Set())
+  exploreMemory.pool = sig
+  exploreMemory.ids  = picks.map(i => i.id)
+  return picks
+}
+
 function ExploreSection({ rails, isCompact }) {
   // Shares the Dashboard's single AniList request with Trending and
   // Recently Released.
@@ -1098,10 +1129,10 @@ function ExploreSection({ rails, isCompact }) {
   const shownIds  = useRef(new Set())
   const spinTimer = useRef(null)
 
-  // A newly arrived pool gets its first 10 picks
+  // A newly arrived pool shows the remembered picks, or its first 10
   if (rails.data && pool !== prevPool) {
     setPrevPool(pool)
-    setShown(pick10(pool, new Set()))
+    setShown(explorePicks(pool))
   }
   useEffect(() => { shownIds.current = new Set(shown.map(i => i.id)) }, [shown])
   useEffect(() => () => clearTimeout(spinTimer.current), [])
@@ -1111,6 +1142,8 @@ function ExploreSection({ rails, isCompact }) {
     setSpinning(true)
     const next = pick10(pool, shownIds.current)
     shownIds.current = new Set(next.map(i => i.id))
+    exploreMemory.pool = poolSignature(pool)
+    exploreMemory.ids  = next.map(i => i.id)
     setShown(next)
     clearTimeout(spinTimer.current)
     spinTimer.current = setTimeout(() => setSpinning(false), 450)
@@ -1124,7 +1157,7 @@ function ExploreSection({ rails, isCompact }) {
         display: 'flex', alignItems: 'center', gap: 8,
         fontFamily: FONT.display, fontSize: 10.5, fontWeight: 600, letterSpacing: '0.2em',
         color: C.primary, background: C.primarySoft,
-        border: `1px solid ${C.primary}44`, borderRadius: 999, padding: '0 16px', minHeight: 36,
+        border: `1px solid ${C.primary}44`, borderRadius: 999, padding: '0 16px', minHeight: isCompact ? 44 : 36,
         cursor: loading ? 'wait' : 'pointer', transition: 'all .2s', whiteSpace: 'nowrap',
       }}
       onMouseEnter={e => { e.currentTarget.style.borderColor = C.primary; e.currentTarget.style.boxShadow = `0 0 16px ${C.primary}33` }}

@@ -117,9 +117,6 @@
 }
 @keyframes val-title-sheen { from { background-position: 100% 0; } to { background-position: 0% 0; } }
 
-/* Top 10: keep the edit/clear actions reachable from the keyboard */
-.val-top10:focus-within .val-top10-actions { display: flex !important; }
-
 /* Top 10 posters: no "save image" sheet or drag ghost on a long press */
 .val-top10 img { -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }
 

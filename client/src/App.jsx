@@ -1,5 +1,5 @@
 import { Suspense, lazy } from 'react'
-import { BrowserRouter, Routes, Route } from 'react-router-dom'
+import { BrowserRouter, Routes, Route, useLocation } from 'react-router-dom'
 import { AuthProvider } from './context/AuthContext'
 import ErrorBoundary from './components/ErrorBoundary'
 import Yggdrasil   from './pages/Yggdrasil/Yggdrasil'
@@ -60,11 +60,22 @@ function NotFound() {
   )
 }
 
+// The app-wide error screen clears itself when you move to another page
+// (e.g. pressing Back), instead of staying up until a reload.
+function RouteErrorBoundary({ children }) {
+  const { pathname } = useLocation()
+  return (
+    <ErrorBoundary key={pathname} colors={APP_COLORS} returnLabel="Return to Yggdrasil" onReturnHome={() => { window.location.href = '/' }}>
+      {children}
+    </ErrorBoundary>
+  )
+}
+
 function App() {
   return (
     <AuthProvider>
       <BrowserRouter>
-        <ErrorBoundary colors={APP_COLORS} returnLabel="Return to Yggdrasil" onReturnHome={() => { window.location.href = '/' }}>
+        <RouteErrorBoundary>
         <Suspense fallback={<RouteLoading />}>
           <Routes>
             <Route path="/"           element={<Yggdrasil />} />
@@ -76,7 +87,7 @@ function App() {
             <Route path="*"           element={<NotFound />} />
           </Routes>
         </Suspense>
-        </ErrorBoundary>
+        </RouteErrorBoundary>
       </BrowserRouter>
     </AuthProvider>
   )

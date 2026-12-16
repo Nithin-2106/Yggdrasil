@@ -130,6 +130,18 @@ export async function anilistFetch(query, variables = {}, attempt = 0) {
     }
     return json.data || null
   } catch (err) {
+    // When AniList rate-limits, its reply can arrive without the headers the
+    // browser needs to read it, so it shows up here as a network error rather
+    // than a 429. If the device is online, treat it like a 429: pause the
+    // whole queue for a bit and retry, instead of failing every request.
+    const online = typeof navigator === 'undefined' || navigator.onLine !== false
+    if (err instanceof TypeError && online && attempt < 2) {
+      const waitSeconds = 10 * 2 ** attempt
+      pausedUntil = Math.max(pausedUntil, Date.now() + waitSeconds * 1000)
+      setBusy(true)
+      await sleep(waitSeconds * 1000)
+      return anilistFetch(query, variables, attempt + 1)
+    }
     console.error('AniList fetch error:', err)
     return null
   }

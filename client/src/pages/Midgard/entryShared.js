@@ -23,6 +23,14 @@ export const DRAMA_TYPES = [
 ]
 export const FORMATS = ['Series', 'Movie', 'Special']
 
+// How a drama type reads on badges: "Korean" (or "KR" in `compact` corners,
+// where the full word would collide with an adjacent badge).
+const TYPE_SHORT = { Kdrama: 'KR', Cdrama: 'CN', Jdrama: 'JP' }
+export function typeLabel(type, compact = false) {
+  if (compact) return TYPE_SHORT[type] || type
+  return DRAMA_TYPES.find(t => t.key === type)?.label || type
+}
+
 // Today as the date inputs store it ('YYYY-MM-DD', local calendar day)
 export function todayInputDate() {
   const d = new Date()

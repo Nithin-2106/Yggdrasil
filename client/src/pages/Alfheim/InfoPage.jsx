@@ -1,6 +1,6 @@
 import { useState, useEffect, useCallback } from 'react'
 import axios from 'axios'
-import { Link, useNavigate } from 'react-router-dom'
+import { Link, useNavigate, useLocation } from 'react-router-dom'
 import { useAuth } from '../../context/AuthContext'
 import { useIsCompact } from '../../hooks/useMediaQuery'
 import { usePageTitle } from '../../hooks/usePageTitle'
@@ -268,13 +268,21 @@ function HeroStat({ label, rune, children, sub }) {
 // ── Main InfoPage ─────────────────────────────────────────────────────────────
 export default function InfoPage({ anilistId, onBack }) {
   const navigate = useNavigate()
+  const location = useLocation()
   const { user, loading: authLoading } = useAuth()
   const isCompact = useIsCompact()
 
+  // ?id= must be a positive whole number; anything else (missing, "abc",
+  // "0") goes straight to the error state instead of loading forever
+  const validId = /^[1-9]\d*$/.test(anilistId || '')
+
   const [data,         setData]         = useState(null)
-  const [loading,      setLoading]      = useState(true)
+  const [loading,      setLoading]      = useState(validId)
   const [reloadKey,    setReloadKey]    = useState(0)
-  const [showModal,    setShowModal]    = useState(false)
+  // The open form, with the entry captured when it was opened: the live
+  // entry goes null if the session ends, and the form must not lose what
+  // was typed (or vanish) when it does
+  const [modal,        setModal]        = useState(null)
   const [showAllCast,  setShowAllCast]  = useState(false)
   const [showSpoilers, setShowSpoilers] = useState(false)
   const [synopsisOpen, setSynopsisOpen] = useState(false)
@@ -284,10 +292,13 @@ export default function InfoPage({ anilistId, onBack }) {
   // has finished the page shows neither "Add" nor the entry.
   const userKey   = user ? String(user._id || user.id || user.email || 'me') : null
   const lookupKey = `${userKey}:${anilistId}`
-  const [lookup, setLookup] = useState({ key: null, entry: null })
-  const existing      = user && lookup.key === lookupKey ? lookup.entry : null
-  const existingReady = !authLoading && (!user || lookup.key === lookupKey)
-  const setExisting   = useCallback(entry => setLookup({ key: lookupKey, entry }), [lookupKey])
+  const [lookup, setLookup] = useState({ key: null, entry: null, failed: false })
+  const lookupCurrent = !!user && lookup.key === lookupKey
+  const existing      = lookupCurrent ? lookup.entry : null
+  const existingReady = !authLoading && (!user || lookupCurrent)
+  // The check itself failed: not the same as "not in your list"
+  const lookupFailed  = lookupCurrent && lookup.failed && !lookup.entry
+  const setExisting   = useCallback(entry => setLookup({ key: lookupKey, entry, failed: false }), [lookupKey])
 
   // Resolves to the entry (or null), or undefined when the lookup failed
   const lookUpEntry = useCallback(
@@ -296,29 +307,33 @@ export default function InfoPage({ anilistId, onBack }) {
       .catch(() => undefined),
     [anilistId],
   )
-  // A failed lookup keeps what's known (the page still works without it)
-  // but stops the waiting
+  // A failed lookup keeps what's known (the page still works without it),
+  // stops the waiting and is flagged, so it can say so and offer Retry
   const applyLookup = useCallback(entry => setLookup(l => (
-    entry === undefined && l.key === lookupKey ? l : { key: lookupKey, entry: entry ?? null }
+    entry === undefined
+      ? { key: lookupKey, entry: l.key === lookupKey ? l.entry : null, failed: true }
+      : { key: lookupKey, entry, failed: false }
   )), [lookupKey])
   const fetchExisting = useCallback(() => {
-    if (user && anilistId) lookUpEntry().then(applyLookup)
-  }, [user, anilistId, lookUpEntry, applyLookup])
+    if (user && validId) lookUpEntry().then(applyLookup)
+  }, [user, validId, lookUpEntry, applyLookup])
+  // Back to "checking" while it asks again
+  const retryLookup = () => { setLookup(l => ({ ...l, key: null })); fetchExisting() }
 
   // Even when AniList fails, the user's own entry is looked up so it can
   // still be edited or deleted from the failure screen. Signed out (once
   // auth has settled) there is nothing to look up.
   useEffect(() => {
-    if (authLoading || !user || !anilistId) return
+    if (authLoading || !user || !validId) return
     let cancelled = false
     lookUpEntry().then(entry => { if (!cancelled) applyLookup(entry) })
     return () => { cancelled = true }
-  }, [authLoading, user, anilistId, lookUpEntry, applyLookup])
+  }, [authLoading, user, validId, lookUpEntry, applyLookup])
 
   // Alfheim scrolls a newly opened title to the top (and restores the
   // position on Back), so this page doesn't scroll itself.
   useEffect(() => {
-    if (!anilistId) return
+    if (!validId) return
     // Per-title state starts fresh: Alfheim keys InfoPage by anilistId,
     // so a different title remounts this component instead of resetting here.
     let cancelled = false
@@ -333,12 +348,38 @@ export default function InfoPage({ anilistId, onBack }) {
         setLoading(false)
       })
     return () => { cancelled = true }
-  }, [anilistId, reloadKey])
+  }, [anilistId, validId, reloadKey])
 
   usePageTitle(data ? `${getTitle(data)} · Alfheim` : 'Alfheim')
 
-  const closeModal = useCallback(() => setShowModal(false), [])
+  const closeModal = useCallback(() => setModal(null), [])
+  const openModal  = () => setModal({ entry: existing })
   const retry = () => { setLoading(true); setReloadKey(k => k + 1) }
+  const signIn = () => navigate('/profile', { state: { from: location.pathname + location.search } })
+
+  // Use the saved entry the API sends back; refetch only when it doesn't
+  const handleSaved = saved => {
+    setModal(null)
+    if (saved && saved._id) setExisting(saved)
+    else fetchExisting()
+  }
+  const handleDeleted = () => { setModal(null); setExisting(null) }
+
+  // Keyed by the entry captured on open, so live changes never remount it
+  const entryModal = modal && (
+    <EntryModal
+      key={modal.entry?._id ?? 'new'}
+      animeData={data}
+      existingEntry={modal.entry}
+      onClose={closeModal}
+      onSaved={handleSaved}
+      onDeleted={handleDeleted}
+      // Saving as new hit "already in your list": the modal switches to
+      // the stored entry and the page follows it
+      onFoundExisting={setExisting}
+      isCompact={isCompact}
+    />
+  )
 
   if (loading) return (
     <>
@@ -350,7 +391,9 @@ export default function InfoPage({ anilistId, onBack }) {
   if (!data) return (
     <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 16, padding: '64px 0', textAlign: 'center' }}>
       <ElvenStar size={44} color={C.textDim} strokeWidth={1} />
-      <div style={{ color: C.textMuted, fontFamily: FONT.story, fontStyle: 'italic', fontSize: 19 }}>The mists hide this tale. Failed to load anime data.</div>
+      <div style={{ color: C.textMuted, fontFamily: FONT.story, fontStyle: 'italic', fontSize: 19 }}>
+        {validId ? 'The mists hide this tale. Failed to load anime data.' : 'No such tale — this link doesn’t point to an anime.'}
+      </div>
       {existing && (
         <div style={{ color: C.textDim, fontSize: 13, fontFamily: FONT.display, letterSpacing: '0.06em' }}>
           It is still on your list as <span style={{ color: C.text }}>{existing.title}</span>
@@ -358,25 +401,15 @@ export default function InfoPage({ anilistId, onBack }) {
       )}
       <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', justifyContent: 'center' }}>
         <button type="button" onClick={onBack} style={{ fontFamily: FONT.display, fontSize: 11, letterSpacing: '0.22em', color: C.gold, background: C.goldSoft, border: `1px solid ${C.borderGold}`, borderRadius: 999, padding: '0 22px', minHeight: 44, cursor: 'pointer' }}>← BACK</button>
-        <RetryButton onClick={retry} />
+        {validId && <RetryButton onClick={retry} />}
         {existing && (
-          <button type="button" onClick={() => setShowModal(true)} style={{ fontFamily: FONT.display, fontSize: 11, letterSpacing: '0.22em', color: C.primary, background: C.primarySoft, border: `1px solid ${C.primary}55`, borderRadius: 999, padding: '0 22px', minHeight: 44, cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: 8 }}>
+          <button type="button" onClick={openModal} style={{ fontFamily: FONT.display, fontSize: 11, letterSpacing: '0.22em', color: C.primary, background: C.primarySoft, border: `1px solid ${C.primary}55`, borderRadius: 999, padding: '0 22px', minHeight: 44, cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: 8 }}>
             <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16v4z" /><path d="M13.5 6.5l4 4" /></svg>
             EDIT MY ENTRY
           </button>
         )}
       </div>
-      {showModal && existing && (
-        <EntryModal
-          animeData={null}
-          existingEntry={existing}
-          onClose={closeModal}
-          onSaved={() => { setShowModal(false); fetchExisting() }}
-          onDeleted={() => { setShowModal(false); setExisting(null) }}
-          onFoundExisting={setExisting}
-          isCompact={isCompact}
-        />
-      )}
+      {entryModal}
     </div>
   )
 
@@ -431,7 +464,7 @@ export default function InfoPage({ anilistId, onBack }) {
         <button
           type="button"
           onClick={onBack}
-          style={{ fontFamily: FONT.display, fontSize: 11, fontWeight: 600, letterSpacing: '0.24em', color: C.textMuted, background: 'rgba(14,21,38,0.6)', border: '1px solid rgba(255,255,255,0.08)', borderRadius: 999, cursor: 'pointer', padding: '0 18px 0 14px', minHeight: 38, display: 'inline-flex', alignItems: 'center', gap: 8, transition: 'all .2s' }}
+          style={{ fontFamily: FONT.display, fontSize: 11, fontWeight: 600, letterSpacing: '0.24em', color: C.textMuted, background: 'rgba(14,21,38,0.6)', border: '1px solid rgba(255,255,255,0.08)', borderRadius: 999, cursor: 'pointer', padding: '0 18px 0 14px', minHeight: isCompact ? 44 : 38, display: 'inline-flex', alignItems: 'center', gap: 8, transition: 'all .2s' }}
           onMouseEnter={(e) => { e.currentTarget.style.color = C.gold; e.currentTarget.style.borderColor = C.borderGold }}
           onMouseLeave={(e) => { e.currentTarget.style.color = C.textMuted; e.currentTarget.style.borderColor = 'rgba(255,255,255,0.08)' }}
         >
@@ -478,7 +511,7 @@ export default function InfoPage({ anilistId, onBack }) {
             ) : (
             <button
               type="button"
-              onClick={() => { if (!user) { navigate('/profile'); return } setShowModal(true) }}
+              onClick={() => { if (!user) { signIn(); return } openModal() }}
               style={{
                 width: posterW, minHeight: 46, borderRadius: 999,
                 fontFamily: FONT.display, fontSize: 11, fontWeight: 700, letterSpacing: '0.18em', textTransform: 'uppercase',
@@ -540,7 +573,14 @@ export default function InfoPage({ anilistId, onBack }) {
                   </div>
                 </HeroStat>
               )}
-              <HeroStat label="Mine" rune="★" sub={existingReady && !existing ? 'Not in list' : null}>
+              <HeroStat label="Mine" rune="★" sub={
+                lookupFailed ? (
+                  <span role="alert" style={{ display: 'flex', flexDirection: 'column', alignItems: isCompact ? 'center' : 'flex-start', gap: 8 }}>
+                    <span style={{ color: C.red }}>Couldn’t check your list</span>
+                    <RetryButton small onClick={retryLookup} />
+                  </span>
+                ) : existingReady && !existing ? 'Not in list' : null
+              }>
                 <div style={{ display: 'flex', alignItems: 'baseline', gap: 4, justifyContent: isCompact ? 'center' : 'flex-start' }}>
                   <span style={{ fontFamily: FONT.display, fontSize: isCompact ? 34 : 42, fontWeight: 700, color: myRatingColor(existing?.rating), lineHeight: 1, transition: 'color .3s' }}>
                     {existing?.rating || '—'}
@@ -632,7 +672,7 @@ export default function InfoPage({ anilistId, onBack }) {
             </p>
             {longSynopsis && (
               <button type="button" onClick={() => setSynopsisOpen(o => !o)}
-                style={{ marginTop: 14, fontFamily: FONT.display, fontSize: 10.5, fontWeight: 600, letterSpacing: '0.2em', color: C.gold, background: 'none', border: 'none', cursor: 'pointer', padding: '6px 0' }}>
+                style={{ marginTop: 14, fontFamily: FONT.display, fontSize: 10.5, fontWeight: 600, letterSpacing: '0.2em', color: C.gold, background: 'none', border: 'none', cursor: 'pointer', padding: '6px 0', minHeight: isCompact ? 44 : 'auto' }}>
                 {synopsisOpen ? 'SHOW LESS ▲' : 'READ THE FULL TALE ▼'}
               </button>
             )}
@@ -697,7 +737,7 @@ export default function InfoPage({ anilistId, onBack }) {
                 <div style={{ ...tinyLabel, marginBottom: 0 }}>ᚷ Tags</div>
                 {spoilerCount > 0 && (
                   <button type="button" onClick={() => setShowSpoilers(s => !s)} aria-pressed={showSpoilers}
-                    style={{ fontFamily: FONT.display, fontSize: 9.5, letterSpacing: '0.14em', color: showSpoilers ? C.red : C.textMuted, background: 'transparent', border: `1px solid ${showSpoilers ? C.red + '55' : 'rgba(255,255,255,0.1)'}`, borderRadius: 999, padding: '4px 12px', cursor: 'pointer' }}>
+                    style={{ fontFamily: FONT.display, fontSize: 9.5, letterSpacing: '0.14em', color: showSpoilers ? C.red : C.textMuted, background: 'transparent', border: `1px solid ${showSpoilers ? C.red + '55' : 'rgba(255,255,255,0.1)'}`, borderRadius: 999, padding: '4px 12px', minHeight: isCompact ? 44 : 'auto', cursor: 'pointer' }}>
                     {showSpoilers ? 'HIDE' : 'SHOW'} {spoilerCount} SPOILER{spoilerCount > 1 ? 'S' : ''}
                   </button>
                 )}
@@ -716,7 +756,7 @@ export default function InfoPage({ anilistId, onBack }) {
               <div style={{ ...tinyLabel, marginBottom: 12 }}>ᛚ Watch Online</div>
               <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
                 {watchLinks.map((link, i) => (
-                  <a key={i} href={link.url} target="_blank" rel="noopener noreferrer" style={{ fontSize: 11.5, fontWeight: 600, letterSpacing: '0.1em', color: C.primary, padding: '0 16px', minHeight: 36, display: 'inline-flex', alignItems: 'center', gap: 8, borderRadius: 999, border: `1px solid ${C.primary}44`, background: C.primarySoft, fontFamily: FONT.display, textDecoration: 'none', transition: 'all .2s' }}
+                  <a key={i} href={link.url} target="_blank" rel="noopener noreferrer" style={{ fontSize: 11.5, fontWeight: 600, letterSpacing: '0.1em', color: C.primary, padding: '0 16px', minHeight: isCompact ? 44 : 36, display: 'inline-flex', alignItems: 'center', gap: 8, borderRadius: 999, border: `1px solid ${C.primary}44`, background: C.primarySoft, fontFamily: FONT.display, textDecoration: 'none', transition: 'all .2s' }}
                     onMouseEnter={(e) => { e.currentTarget.style.borderColor = C.primary; e.currentTarget.style.boxShadow = `0 0 16px ${C.primary}33` }}
                     onMouseLeave={(e) => { e.currentTarget.style.borderColor = C.primary + '44'; e.currentTarget.style.boxShadow = 'none' }}
                   >
@@ -772,19 +812,7 @@ export default function InfoPage({ anilistId, onBack }) {
       )}
 
       {/* Add/Edit modal */}
-      {showModal && (
-        <EntryModal
-          animeData={data}
-          existingEntry={existing}
-          onClose={closeModal}
-          onSaved={() => { setShowModal(false); fetchExisting() }}
-          onDeleted={() => { setShowModal(false); setExisting(null) }}
-          // Saving as new hit "already in your list": the modal switches to
-          // the stored entry and the page follows it
-          onFoundExisting={setExisting}
-          isCompact={isCompact}
-        />
-      )}
+      {entryModal}
     </div>
   )
 }

@@ -1,7 +1,7 @@
 import { useState, useEffect, useRef, useCallback } from 'react'
 import axios from 'axios'
-import { useNavigate } from 'react-router-dom'
-import { searchDramas, detectDramaType, BLOCKED_GENRES } from '../../utils/tmdbSearch'
+import { useNavigate, useLocation } from 'react-router-dom'
+import { searchDramas, detectDramaType, BLOCKED_GENRES, safeFetch } from '../../utils/tmdbSearch'
 import { withCache, Uncached } from '../../utils/apiCache'
 import { useAuth }      from '../../context/AuthContext'
 import Counter          from '../../components/Counter'
@@ -9,7 +9,7 @@ import { C, FONT, TYPE_COLOR, STATUS_COLOR, RANK_COLOR } from './theme'
 import { Filigree, RuneStone, SerpentEmblem, KnotRule } from './ornaments'
 import { clickable } from './a11y'
 import EntryModal from './EntryModal'
-import { episodeProgress, sizedCover, tmdbImg } from './entryShared'
+import { episodeProgress, sizedCover, tmdbImg, typeLabel } from './entryShared'
 import InfoLink from './InfoLink'
 import { usePageTitle } from '../../hooks/usePageTitle'
 import { useDialog } from './useDialog'
@@ -42,21 +42,6 @@ function isValidDrama(item) {
 // Original language first, origin country as the fallback (co-productions)
 const getDramaType = detectDramaType
 
-// `compact` gives a short code (KR/CN/JP) for tight mobile card corners
-// where the full word would collide with an adjacent badge.
-function typeLabel(type, compact = false) {
-  if (compact) {
-    if (type === 'Kdrama') return 'KR'
-    if (type === 'Cdrama') return 'CN'
-    if (type === 'Jdrama') return 'JP'
-    return type
-  }
-  if (type === 'Kdrama') return 'Korean'
-  if (type === 'Cdrama') return 'Chinese'
-  if (type === 'Jdrama') return 'Japanese'
-  return type
-}
-
 const typeColor = type => TYPE_COLOR[type] || C.primary
 
 // Maps a Top 10 region tab to the drama "type" it's allowed to contain.
@@ -64,10 +49,12 @@ const REGION_TYPE = { Korean: 'Kdrama', Chinese: 'Cdrama', Japanese: 'Jdrama' }
 
 // TMDB list helpers. A single page rejects on failure; settledResults() then
 // keeps whatever pages did load and only rejects when every one failed, so a
-// rail can tell "TMDB is unreachable" apart from "nothing matched".
+// rail can tell "TMDB is unreachable" apart from "nothing matched". A page
+// that stalls is given up after 8s, so a rail shows Retry instead of
+// shimmering forever.
+const TMDB_TIMEOUT = 8000
 const tmdbList = (path, query) =>
-  fetch(`${TMDB_BASE}?path=${path}&${query}`)
-    .then(r => { if (!r.ok) throw new Error(`HTTP ${r.status}`); return r.json() })
+  safeFetch(`${TMDB_BASE}?path=${path}&${query}`, TMDB_TIMEOUT)
     .then(d => d.results || [])
 const discover = query => tmdbList('discover/tv', query)
 
@@ -757,7 +744,7 @@ function Top10SearchModal({ position, region, existingIds, onClose, onSaved, isC
               onBlur={() => setFocused(false)}
               placeholder={`Search ${targetWord.toLowerCase()} dramas…`}
               style={{
-                width: '100%', height: 44, padding: '0 36px 0 40px', borderRadius: 999,
+                width: '100%', height: 44, padding: `0 ${isCompact ? 46 : 36}px 0 40px`, borderRadius: 999,
                 background: C.input,
                 border: `1px solid ${focused ? C.primary + '88' : C.borderPrimary}`,
                 color: C.text, fontSize: 14, fontFamily: 'inherit',
@@ -769,7 +756,7 @@ function Top10SearchModal({ position, region, existingIds, onClose, onSaved, isC
               <button
                 onClick={() => setQuery('')}
                 aria-label="Clear search"
-                style={{ position: 'absolute', right: 8, top: '50%', transform: 'translateY(-50%)', width: 28, height: 28, background: 'none', border: 'none', color: C.textMuted, fontSize: 16, cursor: 'pointer' }}
+                style={{ position: 'absolute', right: isCompact ? 0 : 8, top: '50%', transform: 'translateY(-50%)', width: isCompact ? 44 : 28, height: isCompact ? 44 : 28, background: 'none', border: 'none', color: C.textMuted, fontSize: 16, cursor: 'pointer' }}
               >×</button>
             )}
           </div>
@@ -809,7 +796,7 @@ function Top10SearchModal({ position, region, existingIds, onClose, onSaved, isC
             return (
               <div
                 key={item.id}
-                {...clickable(() => select(item), !dup)}
+                {...clickable(() => select(item), !dup, { role: 'button' })}
                 aria-disabled={dup || undefined}
                 style={{ cursor: dup || saving ? 'not-allowed' : 'pointer', opacity: saving && !dup ? 0.6 : 1, borderRadius: 10 }}
               >
@@ -878,7 +865,7 @@ function Top10Card({ entry, index, onEdit, onClear, isCompact }) {
   const posterW      = isCompact ? CARD_W.compact : CARD_W.full
   const posterH      = isCompact ? CARD_H.compact : CARD_H.full
   const rankFontSize = isCompact ? 112 : 160
-  const actionsGap   = isCompact ? 40 : 44
+  const actionsGap   = isCompact ? 48 : 44
 
   // Long press (mobile) — reveals the action buttons without triggering navigation.
   const startLongPress = () => {
@@ -929,16 +916,20 @@ function Top10Card({ entry, index, onEdit, onClear, isCompact }) {
   const actionBtn = (color, solid = false) => ({
     fontFamily: FONT.display, fontSize: 9.5, fontWeight: 600, letterSpacing: '0.12em',
     color: solid ? C.bg : color, background: solid ? color : 'rgba(9,16,21,0.96)',
-    border: `1px solid ${solid ? color : color + '55'}`, borderRadius: 999, padding: '0 12px', minHeight: isCompact ? 36 : 32, cursor: 'pointer',
+    border: `1px solid ${solid ? color : color + '55'}`, borderRadius: 999, padding: '0 12px', minHeight: isCompact ? 44 : 32, cursor: 'pointer',
   })
+
+  // Hover opens the actions for a real mouse only: a tap's emulated
+  // mouseenter must not open them, or the ⋯ tap that follows would shut them.
+  const lastPointer = useRef('')
 
   return (
     <div
       ref={wrapperRef}
       className="mid-top10"
       style={{ position: 'relative', flexShrink: 0, display: 'flex', alignItems: 'flex-end', paddingBottom: actionsGap, scrollSnapAlign: 'start' }}
-      onMouseEnter={() => { setHovered(true); if (!isEmpty) setShowActions(true) }}
-      onMouseLeave={() => { setHovered(false); setShowActions(false) }}
+      onPointerEnter={e => { if (e.pointerType !== 'mouse') return; setHovered(true); if (!isEmpty) setShowActions(true) }}
+      onPointerLeave={e => { if (e.pointerType !== 'mouse') return; setHovered(false); setShowActions(false) }}
       onTouchStart={startLongPress}
       onTouchEnd={cancelLongPress}
       onTouchMove={cancelLongPress}
@@ -1019,8 +1010,14 @@ function Top10Card({ entry, index, onEdit, onClear, isCompact }) {
           aria-label={`Options for ${entry.title}`}
           aria-expanded={showActions}
           // With a mouse, hovering already opened the actions — a click must
-          // keep them open, not toggle them shut again.
-          onClick={e => { e.stopPropagation(); setShowActions(hovered ? true : !showActions) }}
+          // keep them open, not toggle them shut again. Touch and keyboard toggle.
+          onPointerDown={e => { lastPointer.current = e.pointerType }}
+          onClick={e => {
+            e.stopPropagation()
+            const mouse = lastPointer.current === 'mouse'
+            lastPointer.current = ''
+            setShowActions(mouse && hovered ? true : !showActions)
+          }}
           style={{
             position: 'absolute', top: 0, right: 0, zIndex: 11,
             width: 44, height: 44, padding: 0, display: 'grid', placeItems: 'center',
@@ -1107,7 +1104,7 @@ function RegionTabs({ region, onChange, isCompact }) {
               color: active ? col : C.textMuted,
               background: active ? `${col}1a` : 'transparent',
               border: `1px solid ${active ? col + '66' : 'rgba(255,255,255,0.08)'}`,
-              borderRadius: 999, padding: isCompact ? '0 10px' : '0 16px', minHeight: isCompact ? 30 : 34,
+              borderRadius: 999, padding: isCompact ? '0 10px' : '0 16px', minHeight: isCompact ? 44 : 34,
               boxShadow: active ? `0 0 14px ${col}26` : 'none',
               cursor: 'pointer', transition: 'color .2s, background .2s, border-color .2s, box-shadow .2s',
               whiteSpace: 'nowrap',
@@ -1119,15 +1116,58 @@ function RegionTabs({ region, onChange, isCompact }) {
   )
 }
 
+// Sends the visitor to sign in, remembering where to bring them back to.
+function useSignIn() {
+  const navigate = useNavigate()
+  const location = useLocation()
+  return useCallback(
+    () => navigate('/profile', { state: { from: location.pathname + location.search } }),
+    [navigate, location.pathname, location.search],
+  )
+}
+
+// Small inline invitation to sign in, in place of personal sections.
+function SignInNote({ text, isCompact }) {
+  const signIn = useSignIn()
+  return (
+    <div style={{
+      display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap',
+      gap: 12, padding: isCompact ? '12px 14px' : '14px 20px', borderRadius: 14,
+      background: `linear-gradient(90deg, ${C.gold}10, rgba(14,24,32,0.55) 60%)`,
+      border: `1px solid ${C.borderGold}`, minWidth: 0,
+    }}>
+      <span style={{ fontFamily: FONT.story, fontStyle: 'italic', fontSize: 16, color: C.textMuted, minWidth: 0 }}>{text}</span>
+      <button type="button" onClick={signIn} style={{
+        fontFamily: FONT.display, fontSize: 10.5, fontWeight: 600, letterSpacing: '0.2em',
+        color: C.bg, background: `linear-gradient(135deg, ${C.gold}, #D9AC55)`, border: 'none',
+        borderRadius: 999, padding: '0 20px', minHeight: 44, cursor: 'pointer', flexShrink: 0,
+      }}>SIGN IN</button>
+    </div>
+  )
+}
+
+// The chosen region tab survives leaving the Dashboard (this tab session)
+const REGION_KEY = 'mid-top10-region'
+function storedRegion() {
+  try {
+    const r = sessionStorage.getItem(REGION_KEY)
+    return REGIONS.includes(r) ? r : 'Korean'
+  } catch { return 'Korean' }
+}
+
 function Top10Section({ isCompact }) {
-  const [region,    setRegion]    = useState('Korean')
+  const [region,    setRegionRaw] = useState(storedRegion)
   const [entries,   setEntries]   = useState(EMPTY_ENTRIES)
   const [loading,   setLoading]   = useState(true)
   const [loadError, setLoadError] = useState(false)
   const [actionError, setActionError] = useState('')
   const [modalSlot, setModalSlot] = useState(null)
-  const { user }  = useAuth()
-  const navigate  = useNavigate()
+  const { user, loading: authLoading } = useAuth()
+  const signIn = useSignIn()
+  const setRegion = useCallback(r => {
+    setRegionRaw(r)
+    try { sessionStorage.setItem(REGION_KEY, r) } catch { /* storage unavailable */ }
+  }, [])
 
   // load() accepts an explicit region string so it's always correct even
   // when called right after a region switch.
@@ -1151,11 +1191,26 @@ function Top10Section({ isCompact }) {
     }
   }, [])
 
-  useEffect(() => { load(region) }, [region, load])
+  // The Top 10 is personal: signed out there is nothing to fetch (it would
+  // only 401). A change of user drops the previous user's picks and reloads.
+  useEffect(() => {
+    if (authLoading) return
+    if (!user) {
+      ++loadReq.current // ignore any response still on its way
+      setEntries(EMPTY_ENTRIES())
+      setLoadError(false)
+      setActionError('')
+      setModalSlot(null)
+      setLoading(false)
+      return
+    }
+    setEntries(EMPTY_ENTRIES())
+    load(region)
+  }, [region, load, user, authLoading])
 
   // Resolves true when the slot was cleared (the card then closes its menu).
   const clearSlot = async (pos) => {
-    if (!user) { navigate('/profile'); return false }
+    if (!user) { signIn(); return false }
     if (loading || loadError) return false
     setActionError('')
     try {
@@ -1171,7 +1226,7 @@ function Top10Section({ isCompact }) {
   }
 
   const openEdit = (pos) => {
-    if (!user) { navigate('/profile'); return }
+    if (!user) { signIn(); return }
     if (loading || loadError) return
     setModalSlot(pos)
   }
@@ -1191,8 +1246,10 @@ function Top10Section({ isCompact }) {
         isCompact={isCompact}
         right={<RegionTabs region={region} onChange={setRegion} isCompact={isCompact} />}
       />
-      {loading ? (
+      {loading || authLoading ? (
         <Top10Skeleton isCompact={isCompact} />
+      ) : !user ? (
+        <SignInNote text={`Sign in to keep your own ${region} Top 10.`} isCompact={isCompact} />
       ) : loadError ? (
         <InlineError text={`Couldn’t load your ${region} Top 10.`} onRetry={() => load(region)} isCompact={isCompact} />
       ) : (
@@ -1283,6 +1340,23 @@ function pickN(arr, excludeIds, n) {
   return out.slice(0, n)
 }
 
+// The picks on show are remembered for this tab session, so coming back to
+// the Dashboard shows the same rail; only "Cast the Nets" draws new ones.
+const EXPLORE_KEY = 'mid-explore-shown'
+function rememberExplore(items) {
+  try { sessionStorage.setItem(EXPLORE_KEY, JSON.stringify(items.map(i => i.id))) } catch { /* storage unavailable */ }
+}
+function recallExplore(pool) {
+  try {
+    const ids = JSON.parse(sessionStorage.getItem(EXPLORE_KEY) || 'null')
+    if (!Array.isArray(ids) || !ids.length) return null
+    const byId = new Map(pool.map(i => [i.id, i]))
+    const items = ids.map(id => byId.get(id)).filter(Boolean)
+    // The pool was rebuilt without them (cache expired): draw afresh
+    return items.length === ids.length ? items : null
+  } catch { return null }
+}
+
 function ExploreSection({ isCompact }) {
   const [pool,     setPool]     = useState([])
   const [shown,    setShown]    = useState([])
@@ -1319,7 +1393,11 @@ function ExploreSection({ isCompact }) {
     }).then(all => {
       if (cancelled) return
       setPool(all)
-      const initial = pickN(all, new Set(), EXPLORE_COUNT)
+      let initial = recallExplore(all)
+      if (!initial) {
+        initial = pickN(all, new Set(), EXPLORE_COUNT)
+        rememberExplore(initial)
+      }
       shownIds.current = new Set(initial.map(i => i.id))
       setShown(initial)
     }).catch(err => {
@@ -1337,6 +1415,7 @@ function ExploreSection({ isCompact }) {
     setSpinning(true)
     const next = pickN(pool, shownIds.current, EXPLORE_COUNT)
     shownIds.current = new Set(next.map(i => i.id))
+    rememberExplore(next)
     setShown(next)
     clearTimeout(spinTimer.current)
     spinTimer.current = setTimeout(() => setSpinning(false), 450)
@@ -1526,6 +1605,11 @@ export default function Dashboard({ isCompact = false }) {
       {listError ? (
         <div className="mid-section" style={{ marginBottom: isCompact ? 40 : 60 }}>
           <InlineError text="Couldn’t load your list, so your stats and Currently Watching are hidden." onRetry={retryList} isCompact={isCompact} />
+        </div>
+      ) : !authLoading && !user ? (
+        // Signed out: no list, so no row of zeros
+        <div className="mid-section" style={{ marginBottom: isCompact ? 40 : 60 }}>
+          <SignInNote text="Sign in to see your drama stats here." isCompact={isCompact} />
         </div>
       ) : (
         <StatsRow dramas={dramas} loading={loading || authLoading} isCompact={isCompact} />

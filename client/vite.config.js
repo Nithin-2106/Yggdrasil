@@ -50,10 +50,12 @@ export default defineConfig({
           // doesn't open on an empty dark page when offline.
           {
             urlPattern: ({ url, sameOrigin }) => sameOrigin && url.pathname.startsWith('/landing/'),
-            handler: 'CacheFirst',
+            // Served from cache at once, refreshed in the background, so
+            // replaced artwork shows up on the next visit.
+            handler: 'StaleWhileRevalidate',
             options: {
               cacheName: 'yggdrasil-landing-art',
-              expiration: { maxEntries: 20, maxAgeSeconds: 60 * 60 * 24 * 90 },
+              expiration: { maxEntries: 20, maxAgeSeconds: 60 * 60 * 24 * 30 },
               cacheableResponse: { statuses: [0, 200] },
             },
           },
@@ -64,7 +66,10 @@ export default defineConfig({
             handler: 'CacheFirst',
             options: {
               cacheName: 'yggdrasil-cover-images',
-              expiration: { maxEntries: 300, maxAgeSeconds: 60 * 60 * 24 * 30 },
+              // Cross-site images count as several MB each against the
+              // browser's storage quota, so keep fewer and clear the cache
+              // rather than fail when the quota is hit.
+              expiration: { maxEntries: 120, maxAgeSeconds: 60 * 60 * 24 * 30, purgeOnQuotaError: true },
               cacheableResponse: { statuses: [0, 200] },
             },
           },

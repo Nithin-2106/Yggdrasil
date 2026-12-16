@@ -390,6 +390,21 @@ function ActivityHeatmap({ countsByDate }) {
   }, [weeks])
   const yearTotal = weeks.reduce((s, w) => s + w.reduce((t, d) => t + d.count, 0), 0)
 
+  // Keyboard: focus the grid, then Left/Right move a day, Up/Down a week,
+  // Home/End jump to the first day / today. The reading shows below.
+  const days = useMemo(() => weeks.flat().filter(d => !d.future), [weeks])
+  const onKey = e => {
+    const moves = { ArrowRight: 1, ArrowLeft: -1, ArrowDown: 7, ArrowUp: -7 }
+    let i = tooltip ? days.findIndex(d => d.dateStr === tooltip.dateStr) : days.length - 1
+    if (e.key in moves) i = tooltip ? i + moves[e.key] : days.length - 1
+    else if (e.key === 'Home') i = 0
+    else if (e.key === 'End') i = days.length - 1
+    else if (e.key === 'Escape') { setTooltip(null); return }
+    else return
+    e.preventDefault()
+    setTooltip(days[Math.max(0, Math.min(days.length - 1, i))])
+  }
+
   const monthLabels = []
   let lastMonth = null
   for (const week of weeks) {
@@ -403,13 +418,20 @@ function ActivityHeatmap({ countsByDate }) {
   return (
     <div>
       <div className="ya-heat-scroll" ref={scrollRef}>
-        <div className="ya-heat" role="img" aria-label={`${yearTotal} titles added in the last 52 weeks`}>
+        <div
+          className="ya-heat ya-plot"
+          role="img"
+          tabIndex={0}
+          onKeyDown={onKey}
+          onBlur={() => setTooltip(null)}
+          aria-label={`${yearTotal} titles added in the last 52 weeks. Use the arrow keys to read each day.`}
+        >
           {weeks.map((week, wi) => [
             <span key={`m${wi}`} className="ya-heat-month">{monthLabels[wi]}</span>,
             ...week.map((day, di) => (
               <span
                 key={`${wi}-${di}`}
-                className={`ya-cell${day.future ? ' is-future' : ''}`}
+                className={`ya-cell${day.future ? ' is-future' : ''}${tooltip?.dateStr === day.dateStr ? ' is-on' : ''}`}
                 data-l={day.future ? undefined : levelFor(day.count)}
                 onMouseEnter={() => !day.future && setTooltip(day)}
                 onMouseLeave={() => setTooltip(null)}
@@ -577,7 +599,23 @@ export default function AnalyticsPage() {
       .map(e => ({ ...e, yearsAgo: now.getFullYear() - new Date(e.createdAt).getFullYear() }))
   }, [entries])
 
-  if (authLoading) return null
+  // Checking the sign-in can take a few seconds on a slow connection — show
+  // the page's loading state rather than a blank screen.
+  if (authLoading) {
+    return (
+      <div className="ya">
+        <WorldBackdrop />
+        <main className="ya-main">
+          <div className="ya-grid" aria-busy="true" aria-label="Loading your analytics" style={{ paddingTop: 96 }}>
+            <div className="ya-span-12 ya-hero">
+              {[0, 1, 2].map(i => <div key={i} className="ya-skel" style={{ height: 150 }} />)}
+            </div>
+            <div className="ya-span-12 ya-skel" style={{ height: 300 }} />
+          </div>
+        </main>
+      </div>
+    )
+  }
 
   if (!user) {
     return (

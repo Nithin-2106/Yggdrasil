@@ -1,14 +1,15 @@
 import { useState, useEffect, useCallback, useRef } from 'react'
 import axios from 'axios'
-import { useNavigate } from 'react-router-dom'
+import { useNavigate, useLocation } from 'react-router-dom'
 import { useAuth } from '../../context/AuthContext'
 import { useIsCompact } from '../../hooks/useMediaQuery'
 import { withCache } from '../../utils/apiCache'
+import { safeFetch } from '../../utils/tmdbSearch'
 import { C, FONT, TYPE_COLOR } from './theme'
 import { Filigree, RuneStone, SerpentEmblem, KnotRule } from './ornaments'
 import { clickable } from './a11y'
 import EntryModal from './EntryModal'
-import { API, STATUS_CONFIG, detectType, myRatingColor, episodeProgress } from './entryShared'
+import { API, STATUS_CONFIG, detectType, myRatingColor, episodeProgress, typeLabel } from './entryShared'
 import { useDialog } from './useDialog'
 import { usePageTitle } from '../../hooks/usePageTitle'
 
@@ -33,15 +34,19 @@ function formatAirDate(str) {
 
 // The show plus its cast, images, videos and keywords in ONE TMDB request
 // (append_to_response) instead of five. Kept in memory for 10 minutes so
-// going back and forth between titles doesn't refetch.
+// going back and forth between titles doesn't refetch. A request that
+// stalls is given up after 8s so the page shows its error + Retry.
 const DETAIL_TTL = 10 * 60 * 1000
+const TMDB_TIMEOUT = 8000
 const fetchDrama = id =>
   withCache(`tmdb:tv:${id}`, DETAIL_TTL, async () => {
-    const r = await fetch(`${TMDB_BASE}?path=tv/${id}&append_to_response=credits,images,videos,keywords`)
-    const body = await r.json().catch(() => null)
-    if (!r.ok || !body?.id) throw new Error(`Failed to load tv/${id}`)
+    const body = await safeFetch(`${TMDB_BASE}?path=tv/${id}&append_to_response=credits,images,videos,keywords`, TMDB_TIMEOUT)
+    if (!body?.id) throw new Error(`Failed to load tv/${id}`)
     return body
   })
+
+// TMDB ids are positive integers; anything else can't load
+const isValidTmdbId = id => /^\d+$/.test(String(id ?? '')) && Number(id) > 0
 
 // When TMDB has no English overview, the show's own language often has one.
 // TMDB's `language` takes ISO 639-1; its original_language uses 'cn' for
@@ -49,9 +54,8 @@ const fetchDrama = id =>
 const ORIGINAL_SYNOPSIS_LANGS = { ko: 'ko', zh: 'zh', cn: 'zh', ja: 'ja' }
 const fetchOriginalOverview = (id, lang) =>
   withCache(`tmdb:tv:${id}:overview:${lang}`, DETAIL_TTL, async () => {
-    const r = await fetch(`${TMDB_BASE}?path=tv/${id}&language=${lang}`)
-    const body = await r.json().catch(() => null)
-    if (!r.ok || !body?.id) throw new Error(`Failed to load tv/${id} (${lang})`)
+    const body = await safeFetch(`${TMDB_BASE}?path=tv/${id}&language=${lang}`, TMDB_TIMEOUT)
+    if (!body?.id) throw new Error(`Failed to load tv/${id} (${lang})`)
     return (body.overview || '').trim()
   })
 
@@ -193,7 +197,14 @@ function LightboxChevron({ dir }) {
 // Full-size viewer over a list of images: previous/next buttons, Left/Right
 // arrow keys and a horizontal swipe on touch screens, plus an "n / total"
 // counter. Clicking the dark backdrop closes it.
-function Lightbox({ images, index, onIndex, onClose }) {
+// Big enough for the viewer without pulling the multi-megabyte originals:
+// w1280 backdrops and w780 posters, originals only on very wide screens.
+function viewerSize(isBack) {
+  if (typeof window !== 'undefined' && window.innerWidth > 1600) return 'original'
+  return isBack ? 'w1280' : 'w780'
+}
+
+function Lightbox({ images, index, onIndex, onClose, isBack }) {
   // Focus moves in on open and back to the tile on close; Escape closes;
   // the page behind doesn't scroll.
   const dialogRef = useDialog(onClose)
@@ -261,7 +272,7 @@ function Lightbox({ images, index, onIndex, onClose }) {
       {img && (
         <img
           key={img.file_path}
-          src={`${IMG_BASE}/original${img.file_path}`} alt=""
+          src={`${IMG_BASE}/${viewerSize(isBack)}${img.file_path}`} alt=""
           style={{ maxWidth: '100%', maxHeight: '86vh', objectFit: 'contain', borderRadius: 12, border: `1px solid ${C.borderGold}`, boxShadow: '0 30px 90px rgba(0,0,0,0.8)' }}
         />
       )}
@@ -279,7 +290,7 @@ function ImageTile({ img, isBack, index, onOpen }) {
   const [hov, setHov] = useState(false)
   return (
     <div
-      {...clickable(() => onOpen(index))}
+      {...clickable(() => onOpen(index), true, { role: 'button' })}
       aria-label={`Open ${isBack ? 'backdrop' : 'poster'} ${index + 1}`}
       onMouseEnter={() => setHov(true)} onMouseLeave={() => setHov(false)}
       style={{ aspectRatio: isBack ? '16 / 9' : '2 / 3', overflow: 'hidden', position: 'relative', cursor: 'zoom-in', borderRadius: 10, background: C.surface, border: `1px solid ${hov ? C.primary + '77' : 'rgba(255,255,255,0.06)'}`, transition: 'border-color .25s', boxShadow: '0 6px 16px rgba(0,0,0,0.35)' }}
@@ -321,7 +332,7 @@ function ImageGrid({ images, type = 'backdrop', isCompact }) {
         >{showAll ? '▲ Show Less' : `▼ Show All ${images.length}`}</button>
       )}
       {lightbox != null && images[lightbox] && (
-        <Lightbox images={images} index={lightbox} onIndex={stepLightbox} onClose={closeLightbox} />
+        <Lightbox images={images} index={lightbox} onIndex={stepLightbox} onClose={closeLightbox} isBack={isBack} />
       )}
     </div>
   )
@@ -412,11 +423,12 @@ function HeroStat({ label, rune, children, sub }) {
 }
 
 // ── Main InfoPage ─────────────────────────────────────────────────────────────
-// The shell passes the TMDB id; older callers name it `tmdbId`, newer ones
-// pass it as `anilistId` like the other realms' shells — accept either.
-export default function InfoPage({ tmdbId: tmdbIdProp, anilistId, onBack }) {
-  const tmdbId = tmdbIdProp ?? anilistId
+// The shell passes the TMDB id from the URL (?id=).
+export default function InfoPage({ tmdbId, onBack }) {
+  const validId = isValidTmdbId(tmdbId)
   const navigate = useNavigate()
+  const location = useLocation()
+  const signIn = () => navigate('/profile', { state: { from: location.pathname + location.search } })
   const { user, loading: authLoading } = useAuth()
   const isCompact = useIsCompact()
   const trailerSectionRef = useRef(null)
@@ -429,6 +441,10 @@ export default function InfoPage({ tmdbId: tmdbIdProp, anilistId, onBack }) {
   const [existing, setExisting] = useState(null)
   const [loading, setLoading]   = useState(true)
   const [showModal,    setShowModal]    = useState(false)
+  // The entry the modal was opened for. Captured on open so the modal keeps
+  // its form (and its key) if the session ends mid-edit and myEntry drops
+  // to null; it only changes when a duplicate add switches it to edit mode.
+  const [modalEntry,   setModalEntry]   = useState(null)
   const [showAllCast,  setShowAllCast]  = useState(false)
   const [showTrailers, setShowTrailers] = useState(false)
   const [synopsisOpen, setSynopsisOpen] = useState(false)
@@ -464,19 +480,19 @@ export default function InfoPage({ tmdbId: tmdbIdProp, anilistId, onBack }) {
   // it still finds the entry, so it can be edited or deleted from the
   // failure screen.
   useEffect(() => {
-    if (!tmdbId || authLoading || !user) return
+    if (!validId || authLoading || !user) return
     let cancelled = false
     axios.get(API, { params: { tmdbId: Number(tmdbId) || tmdbId } })
       .then(r => { if (!cancelled) setExisting(Array.isArray(r.data) ? (r.data[0] ?? null) : null) })
       .catch(() => { /* list lookup failed — the page still works without it */ })
       .finally(() => { if (!cancelled) setCheckedFor(user) })
     return () => { cancelled = true }
-  }, [tmdbId, authLoading, user, attempt])
+  }, [tmdbId, validId, authLoading, user, attempt])
 
   // The shell keys this page by id, so a new drama always remounts with
   // fresh state — no manual reset needed here.
   useEffect(() => {
-    if (!tmdbId) return
+    if (!validId) return
     let cancelled = false
     // (Scroll position is handled by the shell: top on a new page, restored on Back.)
 
@@ -502,7 +518,7 @@ export default function InfoPage({ tmdbId: tmdbIdProp, anilistId, onBack }) {
       .finally(() => { if (!cancelled) setLoading(false) })
 
     return () => { cancelled = true }
-  }, [tmdbId, attempt])
+  }, [tmdbId, validId, attempt])
 
   // Signed out: nothing to check. Signed in: wait for this user's lookup.
   const entryKnown = !authLoading && (!user || checkedFor === user)
@@ -511,6 +527,7 @@ export default function InfoPage({ tmdbId: tmdbIdProp, anilistId, onBack }) {
 
   const retry = () => { setLoading(true); setAttempt(a => a + 1) }
 
+  const openModal  = () => { setModalEntry(myEntry); setShowModal(true) }
   const closeModal = useCallback(() => { setShowModal(false); setModalNote('') }, [])
 
   // Adding a title that's already in the list (409): show the stored entry
@@ -520,6 +537,7 @@ export default function InfoPage({ tmdbId: tmdbIdProp, anilistId, onBack }) {
     const entry = Array.isArray(r.data) ? (r.data[0] ?? null) : null
     if (!entry) return false
     setExisting(entry)
+    setModalEntry(entry)
     setModalNote('This was already in your list — showing your entry.')
     return true
   }
@@ -543,19 +561,20 @@ export default function InfoPage({ tmdbId: tmdbIdProp, anilistId, onBack }) {
   }
   const handleDeleted = () => { setShowModal(false); setModalNote(''); setExisting(null) }
 
-  if (!tmdbId || (!loading && !data)) return (
+  if (!validId || (!loading && !data)) return (
     <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 16, padding: '64px 16px', textAlign: 'center' }}>
       <SerpentEmblem size={44} color={C.textDim} strokeWidth={1} />
       <div style={{ color: C.textMuted, fontFamily: FONT.story, fontStyle: 'italic', fontSize: 19 }}>The tide carried this tale away. Failed to load drama information.</div>
-      {tmdbId && (
+      {(validId || onBack) && (
         <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', justifyContent: 'center' }}>
-          <button type="button" onClick={retry} style={{ fontFamily: FONT.display, fontSize: 11, fontWeight: 700, letterSpacing: '0.22em', color: C.bg, background: `linear-gradient(135deg, ${C.gold}, #D9A856)`, border: 'none', borderRadius: 999, padding: '0 24px', minHeight: 44, cursor: 'pointer' }}>RETRY</button>
+          {/* A malformed id can't load however often it's retried */}
+          {validId && <button type="button" onClick={retry} style={{ fontFamily: FONT.display, fontSize: 11, fontWeight: 700, letterSpacing: '0.22em', color: C.bg, background: `linear-gradient(135deg, ${C.gold}, #D9A856)`, border: 'none', borderRadius: 999, padding: '0 24px', minHeight: 44, cursor: 'pointer' }}>RETRY</button>}
           {onBack && (
             <button type="button" onClick={onBack} style={{ fontFamily: FONT.display, fontSize: 11, letterSpacing: '0.22em', color: C.gold, background: C.goldSoft, border: `1px solid ${C.borderGold}`, borderRadius: 999, padding: '0 22px', minHeight: 44, cursor: 'pointer' }}>← BACK</button>
           )}
           {myEntry && (
             <button
-              type="button" onClick={() => setShowModal(true)}
+              type="button" onClick={openModal}
               style={{ fontFamily: FONT.display, fontSize: 11, letterSpacing: '0.22em', color: C.primary, background: C.primarySoft, border: `1px solid ${C.primary}55`, borderRadius: 999, padding: '0 22px', minHeight: 44, cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: 8 }}
             >
               <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16v4z" /><path d="M13.5 6.5l4 4" /></svg>
@@ -564,10 +583,11 @@ export default function InfoPage({ tmdbId: tmdbIdProp, anilistId, onBack }) {
           )}
         </div>
       )}
-      {showModal && myEntry && (
+      {showModal && modalEntry && (
         <EntryModal
+          key={modalEntry._id}
           tmdbData={null}
-          existingEntry={myEntry}
+          existingEntry={modalEntry}
           onClose={closeModal}
           onSaved={(saved) => handleSaved(saved, tmdbId)}
           onDeleted={handleDeleted}
@@ -632,7 +652,7 @@ export default function InfoPage({ tmdbId: tmdbIdProp, anilistId, onBack }) {
           <button
             type="button"
             onClick={onBack}
-            style={{ fontFamily: FONT.display, fontSize: 11, fontWeight: 600, letterSpacing: '0.24em', color: C.textMuted, background: 'rgba(14,24,32,0.6)', border: '1px solid rgba(255,255,255,0.08)', borderRadius: 999, cursor: 'pointer', padding: '0 18px 0 14px', minHeight: 38, display: 'inline-flex', alignItems: 'center', gap: 8, transition: 'all .2s' }}
+            style={{ fontFamily: FONT.display, fontSize: 11, fontWeight: 600, letterSpacing: '0.24em', color: C.textMuted, background: 'rgba(14,24,32,0.6)', border: '1px solid rgba(255,255,255,0.08)', borderRadius: 999, cursor: 'pointer', padding: '0 18px 0 14px', minHeight: isCompact ? 44 : 38, display: 'inline-flex', alignItems: 'center', gap: 8, transition: 'all .2s' }}
             onMouseEnter={(e) => { e.currentTarget.style.color = C.gold; e.currentTarget.style.borderColor = C.borderGold }}
             onMouseLeave={(e) => { e.currentTarget.style.color = C.textMuted; e.currentTarget.style.borderColor = 'rgba(255,255,255,0.08)' }}
           >
@@ -682,7 +702,7 @@ export default function InfoPage({ tmdbId: tmdbIdProp, anilistId, onBack }) {
             ) : (
             <button
               type="button"
-              onClick={() => { if (!user) { navigate('/profile'); return } setShowModal(true) }}
+              onClick={() => { if (!user) { signIn(); return } openModal() }}
               style={{
                 ...heroBtn,
                 marginTop: 2,
@@ -723,7 +743,7 @@ export default function InfoPage({ tmdbId: tmdbIdProp, anilistId, onBack }) {
 
             {/* Badges */}
             <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', justifyContent: isCompact ? 'center' : 'flex-start' }}>
-              <span style={{ fontSize: 10, letterSpacing: '0.18em', color: tColor, padding: '5px 13px', borderRadius: 999, border: `1px solid ${tColor}66`, background: tColor + '14', fontFamily: FONT.display, fontWeight: 700 }}>{type}</span>
+              <span style={{ fontSize: 10, letterSpacing: '0.18em', color: tColor, padding: '5px 13px', borderRadius: 999, border: `1px solid ${tColor}66`, background: tColor + '14', fontFamily: FONT.display, fontWeight: 700 }}>{typeLabel(type)}</span>
               {data.status && (
                 <span style={{ fontSize: 10, letterSpacing: '0.15em', color: data.status === 'Ended' ? C.textMuted : C.primary, padding: '5px 13px', borderRadius: 999, border: `1px solid ${data.status === 'Ended' ? 'rgba(255,255,255,0.14)' : C.primary + '55'}`, background: data.status === 'Ended' ? 'transparent' : C.primarySoft, fontFamily: FONT.display, fontWeight: 600, display: 'inline-flex', alignItems: 'center', gap: 6 }}>
                   {isLive && <span aria-hidden="true" style={{ width: 6, height: 6, borderRadius: '50%', background: C.primary, boxShadow: `0 0 8px ${C.primary}` }} />}
@@ -845,7 +865,7 @@ export default function InfoPage({ tmdbId: tmdbIdProp, anilistId, onBack }) {
             </p>
             {longSynopsis && (
               <button type="button" onClick={() => setSynopsisOpen(o => !o)} aria-expanded={synopsisOpen}
-                style={{ marginTop: 14, fontFamily: FONT.display, fontSize: 10.5, fontWeight: 600, letterSpacing: '0.2em', color: C.gold, background: 'none', border: 'none', cursor: 'pointer', padding: '6px 0' }}>
+                style={{ marginTop: 14, fontFamily: FONT.display, fontSize: 10.5, fontWeight: 600, letterSpacing: '0.2em', color: C.gold, background: 'none', border: 'none', cursor: 'pointer', padding: '6px 0', ...(isCompact ? { minHeight: 44 } : {}) }}>
                 {synopsisOpen ? 'SHOW LESS ▲' : 'READ THE FULL SAGA ▼'}
               </button>
             )}
@@ -990,9 +1010,9 @@ export default function InfoPage({ tmdbId: tmdbIdProp, anilistId, onBack }) {
       {/* Add/Edit modal */}
       {showModal && (
         <EntryModal
-          key={myEntry?._id || 'new'}
+          key={modalEntry?._id || 'new'}
           tmdbData={data}
-          existingEntry={myEntry}
+          existingEntry={modalEntry}
           notice={modalNote}
           onConflict={handleConflict}
           onClose={closeModal}

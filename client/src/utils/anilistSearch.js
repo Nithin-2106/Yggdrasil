@@ -35,7 +35,8 @@ const MEDIA_FIELDS = `
 export function detectMangaType(item) {
   const country = item.countryOfOrigin || ''
   if (country === 'KR') return 'Manhwa'
-  if (country === 'CN') return 'Manhua'
+  // Taiwan and Hong Kong publish manhua too
+  if (country === 'CN' || country === 'TW' || country === 'HK') return 'Manhua'
   return 'Manga' // JP or anything else
 }
 

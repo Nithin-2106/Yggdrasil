@@ -1,6 +1,6 @@
 // client/src/pages/Alfheim/SearchPage.jsx
 import { useState, useEffect, useRef, useMemo } from 'react'
-import { Link } from 'react-router-dom'
+import { Link, useNavigationType } from 'react-router-dom'
 import { useIsCompact } from '../../hooks/useMediaQuery'
 import { usePageTitle } from '../../hooks/usePageTitle'
 import {
@@ -29,6 +29,25 @@ const POSTER_RATIO = '164 / 236' // same proportions as the Dashboard posters
 const EASE = 'cubic-bezier(.16,1,.3,1)'
 
 function formatColor(format) { return FORMAT_COLOR[format] || C.primary }
+
+// The last few searches stay in memory for the tab's lifetime (like
+// Browse's lists), so Back from a title finds the same results, the pages
+// already loaded and the format filter, and the page is tall enough for
+// the scroll position to come back.
+const memory = new Map() // normalized query -> { query, results, page, hasNext, activeFilter }
+const MEMORY_LIMIT = 6
+const memoryKey = q => (q || '').trim().toLowerCase().replace(/\s+/g, ' ')
+
+function recall(q) {
+  return q ? memory.get(memoryKey(q)) || null : null
+}
+
+function remember(entry) {
+  const key = memoryKey(entry.query)
+  memory.delete(key)
+  memory.set(key, entry)
+  if (memory.size > MEMORY_LIMIT) memory.delete(memory.keys().next().value)
+}
 
 // ── Icons ─────────────────────────────────────────────────────────────────────
 function SearchIcon({ size = 16, color }) {
@@ -239,7 +258,9 @@ function ResultCard({ item, isCompact, index }) {
 }
 
 // ── Empty state ───────────────────────────────────────────────────────────────
-function EmptyResults({ query, isCompact }) {
+// query:  the search that ran (not whatever is in the box now)
+// format: the active format filter, when the results exist but none match it
+function EmptyResults({ query, format, hasNext, isCompact }) {
   return (
     <div style={{
       gridColumn: '1 / -1',
@@ -264,7 +285,11 @@ function EmptyResults({ query, isCompact }) {
         No results found
       </div>
       <div style={{ fontFamily: FONT.story, fontStyle: 'italic', fontSize: isCompact ? 16 : 18, color: C.textMuted, lineHeight: 1.5, overflowWrap: 'anywhere' }}>
-        No anime found for <span style={{ color: C.primary }}>“{query}”</span> — try a different title
+        {format ? (
+          <>No {format} results in what’s loaded{hasNext ? ' — Load more to look further' : ''}</>
+        ) : (
+          <>No anime found for <span style={{ color: C.primary }}>“{query}”</span> — try a different title</>
+        )}
       </div>
     </div>
   )
@@ -273,18 +298,25 @@ function EmptyResults({ query, isCompact }) {
 // ── Main SearchPage ───────────────────────────────────────────────────────────
 export default function SearchPage({ query: initialQuery, onSearch }) {
   usePageTitle(initialQuery ? `Search: ${initialQuery} · Alfheim` : 'Search · Alfheim')
+  // Back/Forward to a search seen earlier picks up where it was left
+  const navType = useNavigationType()
+  const [restored] = useState(() => (navType === 'POP' ? recall(initialQuery) : null))
   const [query, setQuery]               = useState(initialQuery || '')
   const [prevInitial, setPrevInitial]   = useState(initialQuery)
-  const [results, setResults]           = useState([])
+  const [results, setResults]           = useState(() => restored?.results ?? [])
   const [loading, setLoading]           = useState(false)
-  const [searched, setSearched]         = useState(false)
+  const [searched, setSearched]         = useState(!!restored)
   const [failed, setFailed]             = useState(false)
-  const [activeFilter, setActiveFilter] = useState('All')
+  const [activeFilter, setActiveFilter] = useState(() => restored?.activeFilter ?? 'All')
   const [focused, setFocused]           = useState(false)
   const [btnHover, setBtnHover]         = useState(false)
   // Further pages of the same search ("Load more")
-  const [more, setMore] = useState({ query: '', page: 1, hasNext: false, loading: false, failed: false })
+  const [more, setMore] = useState(() => (restored
+    ? { query: restored.query, page: restored.page, hasNext: restored.hasNext, loading: false, failed: false }
+    : { query: '', page: 1, hasNext: false, loading: false, failed: false }))
   const requestId = useRef(0)
+  // The ?q= last searched (or restored), so it isn't searched again
+  const lastSearched = useRef(restored ? initialQuery : null)
   const isCompact = useIsCompact()
 
   const runSearch = async (q) => {
@@ -338,8 +370,16 @@ export default function SearchPage({ query: initialQuery, onSearch }) {
 
   // The URL (?q=) is the source of truth — search whenever it changes
   useEffect(() => {
-    if (initialQuery) runSearch(initialQuery)
+    if (!initialQuery || initialQuery === lastSearched.current) return
+    lastSearched.current = initialQuery
+    runSearch(initialQuery)
   }, [initialQuery])
+
+  // Keep the finished search (all pages loaded, and the filter) for Back
+  useEffect(() => {
+    if (loading || failed || more.loading || !more.query || !results.length) return
+    remember({ query: more.query, results, page: more.page, hasNext: more.hasNext, activeFilter })
+  }, [loading, failed, results, more, activeFilter])
 
   const filtered = useMemo(
     () => activeFilter === 'All'
@@ -509,7 +549,14 @@ export default function SearchPage({ query: initialQuery, onSearch }) {
           />
         )}
 
-        {!loading && searched && !failed && filtered.length === 0 && <EmptyResults query={query} isCompact={isCompact} />}
+        {!loading && searched && !failed && filtered.length === 0 && (
+          <EmptyResults
+            query={more.query || initialQuery}
+            format={activeFilter !== 'All' && results.length > 0 ? (FILTERS.find(f => f.label === activeFilter)?.display || activeFilter) : null}
+            hasNext={more.hasNext}
+            isCompact={isCompact}
+          />
+        )}
 
         {!loading && filtered.map((item, i) => (
           <ResultCard key={item.id} item={item} index={i} isCompact={isCompact} />

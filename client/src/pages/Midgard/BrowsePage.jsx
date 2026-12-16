@@ -26,6 +26,9 @@ const SNAPSHOT_TTL    = 15 * 60 * 1000 // what Back restores
 // A tab switch waits this long before fetching, so flicking through tabs
 // doesn't fire requests for tabs the user has already left
 const SWITCH_DELAY    = 180
+// Expansions in a row that add no new cards before the list counts as ended
+// (TMDB's tail can be pages of titles that are all filtered out)
+const MAX_EMPTY_EXPANSIONS = 3
 
 // Runes: Thurisaz (force of the crowd), Tiwaz (glory), Sowilo (the sun that
 // everyone turns toward), Jera (the turning year, the new harvest).
@@ -96,9 +99,10 @@ function getExtraParams(sortMode) {
     // No vote minimum here: new dramas have few votes. Upcoming ones are left out.
     return `&first_air_date.gte=${cutoff}&first_air_date.lte=${today}`
   }
-  // Skip barely-voted titles that isValidItem would drop anyway
+  // Skip barely-voted titles that isValidItem would drop anyway, so TMDB's
+  // page count ends where the usable titles do
   if (sortMode === 'toprated') return '&vote_count.gte=50'
-  return ''
+  return '&vote_count.gte=10'
 }
 
 // One discover page, cached in memory for a while (never persisted).
@@ -449,6 +453,8 @@ export default function BrowsePage() {
   // Aborts the in-flight requests of a tab the user has left
   const abortRef      = useRef(null)
   const firstLoad     = useRef(true)
+  // Expansions in a row that brought no new cards (see MAX_EMPTY_EXPANSIONS)
+  const emptyStreak   = useRef(0)
 
   const [visibleCount, setVisibleCount] = useState(PAGE_SIZE)
   const [loading,      setLoading]      = useState(true)
@@ -465,7 +471,7 @@ export default function BrowsePage() {
   useEffect(() => { visibleCountRef.current = visibleCount }, [visibleCount])
 
   // Fetches the next `pagesPerCountry` pages for every country that still has
-  // some, merges the new titles into the pool. Resolves true if any failed.
+  // some, merges the new titles into the pool. Resolves { failed, added }.
   const loadMore = useCallback(async (pagesPerCountry) => {
     const key = currentKey.current
     const signal = abortRef.current?.signal
@@ -473,14 +479,14 @@ export default function BrowsePage() {
     const exhausted = exhaustedMap.current
     const nextPages = nextPageMap.current
     const filterDef = TYPE_FILTERS.find(f => f.key === typeFilter)
-    if (!filterDef) return false
+    if (!filterDef) return { failed: false, added: 0 }
     const countries = filterDef.countries.filter(c => !exhausted[c])
-    if (!countries.length) return false
+    if (!countries.length) return { failed: false, added: 0 }
 
     const outcomes = await Promise.all(countries.map(country =>
       fetchCountryPages(country, sortMode, nextPages[country] || 1, pagesPerCountry, signal)
     ))
-    if (currentKey.current !== key || signal?.aborted) return false
+    if (currentKey.current !== key || signal?.aborted) return { failed: false, added: 0 }
 
     let anyFailed = false
     const newRaw = []
@@ -496,10 +502,17 @@ export default function BrowsePage() {
     const fresh = dedupeById(newRaw.filter(item => isValidItem(item, typeFilter, sortMode)))
       .filter(item => !existingIds.has(item.id))
     if (fresh.length > 0) {
-      pool.current = sortPool([...pool.current, ...fresh], sortMode)
+      // Cards already on screen keep their places; the new batch is ranked
+      // with the not-yet-shown rest and goes below them. (Re-sorting the
+      // whole pool made multi-country realms like Chinese jump around.)
+      const shown = Math.min(visibleCountRef.current, pool.current.length)
+      pool.current = [
+        ...pool.current.slice(0, shown),
+        ...sortPool([...pool.current.slice(shown), ...fresh], sortMode),
+      ]
       setPoolSize(pool.current.length)
     }
-    return anyFailed
+    return { failed: anyFailed, added: fresh.length }
   }, [typeFilter, sortMode])
 
   // ── Build initial pool (or restore the one Back returns to) ───────────────
@@ -510,6 +523,7 @@ export default function BrowsePage() {
     abortRef.current = controller
     const isFirst = firstLoad.current
     firstLoad.current = false
+    emptyStreak.current = 0
 
     const snap = browseSnapshot
     if (snap && snap.key === key && Date.now() - snap.at < SNAPSHOT_TTL && attempt === 0) {
@@ -538,7 +552,7 @@ export default function BrowsePage() {
     setLoading(true)
 
     const start = () => loadMore(INITIAL_PAGES)
-      .then(failed => {
+      .then(({ failed }) => {
         if (currentKey.current !== key || controller.signal.aborted) return
         if (failed && pool.current.length === 0) setLoadError(true)
         else if (failed) setMoreError(true)
@@ -584,15 +598,22 @@ export default function BrowsePage() {
     const key = currentKey.current
     setExpanding(true)
     try {
-      const failed = await loadMore(EXPAND_PAGES)
-      if (failed && currentKey.current === key) setMoreError(true)
+      const { failed, added } = await loadMore(EXPAND_PAGES)
+      if (currentKey.current === key) {
+        if (failed) setMoreError(true)
+        // Paging through nothing but filtered-out titles: call it the end
+        emptyStreak.current = added > 0 || failed ? 0 : emptyStreak.current + 1
+        if (emptyStreak.current >= MAX_EMPTY_EXPANSIONS) {
+          for (const c of TYPE_FILTERS.find(f => f.key === typeFilter)?.countries || []) exhaustedMap.current[c] = true
+        }
+      }
     } catch (err) {
       console.error('Pool expansion error:', err)
       if (currentKey.current === key) setMoreError(true)
     } finally {
       if (currentKey.current === key) setExpanding(false)
     }
-  }, [expanding, moreError, loadMore])
+  }, [expanding, moreError, loadMore, typeFilter])
 
   const retryMore = () => { setMoreError(false) }
   const retryLoad = () => { browseSnapshot = null; setAttempt(a => a + 1) }

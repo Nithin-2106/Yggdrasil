@@ -9,9 +9,9 @@ import './Profile.css'
 const AUTH_API = '/api/auth'
 // Each realm's own colour, as used inside it.
 const REALMS = [
-  { id: 'anime', name: 'Alfheim',  sub: 'Anime', rune: 'ᚨ', path: '/alfheim',  image: '/landing/alfheim.webp',  accent: '#7DF2C4' },
-  { id: 'manga', name: 'Valhalla', sub: 'Manga', rune: 'ᚹ', path: '/valhalla', image: '/landing/valhalla.webp', accent: '#FF9F5A' },
-  { id: 'drama', name: 'Midgard',  sub: 'Drama', rune: 'ᛗ', path: '/midgard',  image: '/landing/midgard.webp',  accent: '#5CC8FF' },
+  { id: 'anime', name: 'Alfheim',  sub: 'Anime', rune: 'ᚨ', path: '/alfheim',  image: '/landing/alfheim_thumb.webp',  accent: '#7DF2C4' },
+  { id: 'manga', name: 'Valhalla', sub: 'Manga', rune: 'ᚹ', path: '/valhalla', image: '/landing/valhalla_thumb.webp', accent: '#FF9F5A' },
+  { id: 'drama', name: 'Midgard',  sub: 'Drama', rune: 'ᛗ', path: '/midgard',  image: '/landing/midgard_thumb.webp',  accent: '#5CC8FF' },
 ]
 
 // ── Icons ─────────────────────────────────────────────────────────────────────
@@ -181,7 +181,7 @@ function RegisterForm({ onSwitch }) {
       setError('Username, email and password are required'); return
     }
     if (password !== confirm) { setError('Passwords do not match'); return }
-    if (password.length < 6)  { setError('Password must be at least 6 characters'); return }
+    if (password.length < 8)  { setError('Password must be at least 8 characters'); return }
     setError('')
     setLoading(true)
     try {
@@ -221,7 +221,7 @@ function RegisterForm({ onSwitch }) {
         <Field
           id="yp-reg-password" rune="ᚲ" label="Password" password
           value={password} onChange={e => setPassword(e.target.value)}
-          placeholder="Min. 6 characters" autoComplete="new-password"
+          placeholder="Min. 8 characters" autoComplete="new-password"
         />
         <Field
           id="yp-reg-confirm" rune="ᚲ" label="Confirm" password
@@ -273,6 +273,8 @@ function ProfileView() {
   const [avatarBroken, setAvatarBroken] = useState(false)
   const [armed, setArmed] = useState(false)
   const disarm = useRef(null)
+  const disarmEverywhere = useRef(null)
+  useEffect(() => () => { clearTimeout(disarm.current); clearTimeout(disarmEverywhere.current) }, [])
 
   // How many titles the user keeps in each realm (shown on the gates).
   useEffect(() => {
@@ -307,7 +309,15 @@ function ProfileView() {
 
   // Signs out every device — also takes a second tap.
   const handleEverywhere = async () => {
-    if (everywhere !== 'armed') { setEverywhere('armed'); return }
+    if (everywhere !== 'armed') {
+      setEverywhere('armed')
+      // Disarm after a few seconds (iPhones don't fire blur on tap), so a
+      // much later stray tap can't sign out every device.
+      clearTimeout(disarmEverywhere.current)
+      disarmEverywhere.current = setTimeout(() => setEverywhere(s => (s === 'armed' ? 'idle' : s)), 3500)
+      return
+    }
+    clearTimeout(disarmEverywhere.current)
     setEverywhere('busy')
     try {
       await logoutEverywhere()

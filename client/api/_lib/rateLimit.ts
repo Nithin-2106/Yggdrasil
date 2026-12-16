@@ -26,6 +26,18 @@ export async function countRecentAttempts(key: string, windowMs: number): Promis
   return RateLimitAttempt.countDocuments({ key, createdAt: { $gte: windowStart } })
 }
 
-export async function recordAttempt(key: string, windowMs: number): Promise<void> {
-  await RateLimitAttempt.create({ key, expiresAt: new Date(Date.now() + windowMs) })
+export async function recordAttempt(key: string, windowMs: number): Promise<string> {
+  const doc = await RateLimitAttempt.create({ key, expiresAt: new Date(Date.now() + windowMs) })
+  return String(doc._id)
+}
+
+// Undo specific recorded attempts (e.g. ones that turned out to succeed).
+export async function removeAttempts(ids: string[]): Promise<void> {
+  if (ids.length) await RateLimitAttempt.deleteMany({ _id: { $in: ids } })
+}
+
+// Forget every attempt under a key (e.g. an account's failures after a
+// successful sign-in).
+export async function clearAttempts(key: string): Promise<void> {
+  await RateLimitAttempt.deleteMany({ key })
 }

@@ -21,6 +21,13 @@ const loadedTabs = new Set()
 
 const PER_PAGE  = 25
 const PAGE_SIZE = 24
+
+// How far down each sort + realm the reader had revealed, for the tab's
+// lifetime, so Back from an Info page renders that many cards again and the
+// scroll restore can reach the spot. More pages are fetched on return when
+// the first two don't cover it (up to MAX_RESTORE_PAGES).
+const visibleMemory = new Map()
+const MAX_RESTORE_PAGES = 12
 const RADIUS    = 12
 
 // Runes: Thurisaz (the force of the crowd), Tiwaz (glory), Fehu (wealth of
@@ -390,7 +397,8 @@ export default function BrowsePage() {
     exhausted.current = false
     fetching.current  = false
     setEnded(false)
-    setVisibleCount(PAGE_SIZE)
+    const want = visibleMemory.get(key) || PAGE_SIZE
+    setVisibleCount(want)
     setPoolReady(false)
     setItems([])
     setLoading(true)
@@ -410,7 +418,8 @@ export default function BrowsePage() {
       }
       const results = []
       let failed = false
-      for (let p = 1; p <= 2; p++) {
+      // Two pages, or as many as it takes to refill the cards shown last time
+      for (let p = 1; p <= 2 || (results.length < want && p <= MAX_RESTORE_PAGES); p++) {
         if (stale()) return
         const { query, variables } = buildQuery(sortMode, typeFilter, p)
         const data = await anilistFetchCached(query, variables, { ttl: BROWSE_TTL })
@@ -493,6 +502,11 @@ export default function BrowsePage() {
     if (!moreError && !exhausted.current && pool.current.length - visibleCount < 48) expandPool()
     setVisibleCount(prev => Math.min(prev + PAGE_SIZE, pool.current.length))
   }, [poolReady, loading, expandPool, visibleCount, moreError])
+
+  // Remember how many cards are revealed for this sort + realm
+  useEffect(() => {
+    if (poolReady) visibleMemory.set(currentKey.current, visibleCount)
+  }, [poolReady, visibleCount])
 
   const retryInitial = () => setReloadKey(k => k + 1)
   const retryMore = () => { setMoreError(false); expandPool() }
