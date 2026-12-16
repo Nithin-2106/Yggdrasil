@@ -1,6 +1,6 @@
 // client/src/utils/tmdbSearch.js
 // Robust TMDB drama search with fallback, scoring, and typo tolerance
-import { withCache, Uncached } from './apiCache'
+import { withCache } from './apiCache'
 
 const TTL_SEARCH = 5 * 60 * 1000
 
@@ -11,8 +11,9 @@ const ALLOWED_COUNTRIES = new Set(['KR', 'CN', 'TW', 'HK', 'JP'])
 const ALLOWED_LANGUAGES = new Set(['ko', 'zh', 'ja'])
 
 // ── Genre blocklist (non-drama content) ──────────────────────────────────────
-// 16 = Animation, 10764 = Reality, 10767 = Talk Show, 10763 = News, 10766 = Soap
-const BLOCKED_GENRES = new Set([16, 10764, 10767, 10763, 10766])
+// 16 = Animation, 10764 = Reality, 10767 = Talk Show, 10763 = News.
+// 10766 (Soap) is NOT blocked: TMDB tags many long-running dramas with it.
+export const BLOCKED_GENRES = new Set([16, 10764, 10767, 10763])
 
 // ── Safe fetch with timeout ───────────────────────────────────────────────────
 async function safeFetch(url, timeoutMs = 6000) {
@@ -142,9 +143,11 @@ export async function searchDramas(query) {
     ]
 
     const pages      = await Promise.allSettled(fetches)
-    // Every request failed (offline, proxy down): return nothing, but don't
-    // cache it as a genuine "no results" for this query.
-    if (pages.every(p => p.status === 'rejected')) throw new Uncached([])
+    // Every request failed (offline, proxy down): reject so the caller can
+    // show an error instead of "no results" (rejections are never cached).
+    if (pages.every(p => p.status === 'rejected')) {
+      throw new Error('Search failed', { cause: pages[0].reason })
+    }
     const allResults = pages.flatMap(p => p.status === 'fulfilled' ? p.value : [])
 
     const unique = dedupe(allResults)
@@ -157,12 +160,17 @@ export async function searchDramas(query) {
 }
 
 // ── Helper to detect drama type from a result item ────────────────────────────
+// The original language wins (a Korean-language co-production with a Chinese
+// studio is a Kdrama); origin country is only the fallback.
 export function detectDramaType(item) {
   const countries = (item.origin_country || []).map(c => c.toUpperCase())
   const lang      = (item.original_language || '').toLowerCase()
 
-  if (countries.includes('KR') || lang === 'ko') return 'Kdrama'
-  if (['CN', 'TW', 'HK'].some(c => countries.includes(c)) || lang === 'zh') return 'Cdrama'
-  if (countries.includes('JP') || lang === 'ja') return 'Jdrama'
+  if (lang === 'ko') return 'Kdrama'
+  if (lang === 'zh' || lang === 'cn') return 'Cdrama'
+  if (lang === 'ja') return 'Jdrama'
+  if (countries.includes('KR')) return 'Kdrama'
+  if (['CN', 'TW', 'HK'].some(c => countries.includes(c))) return 'Cdrama'
+  if (countries.includes('JP')) return 'Jdrama'
   return 'Drama'
 }

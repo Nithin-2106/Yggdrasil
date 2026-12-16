@@ -1,11 +1,13 @@
 // client/src/pages/Alfheim/BrowsePage.jsx
 import { useState, useEffect, useRef, useCallback } from 'react'
+import { useSearchParams } from 'react-router-dom'
 import { useIsCompact } from '../../hooks/useMediaQuery'
 import { anilistFetchCached } from '../../utils/anilistClient'
 import { detectAnimeFormat } from '../../utils/anilistAnimeSearch'
 import { C, FONT, FORMAT_COLOR } from './theme'
 import { ElvenStar, Filigree, RuneStone, KnotRule } from './ornaments'
 import { clickable } from './a11y'
+import { ErrorNotice, InlineError, BusyNote } from './feedback'
 
 // Browse pages are kept in memory for 15 minutes, so flipping between sort
 // tabs and formats doesn't spend AniList's ~30-a-minute budget again.
@@ -317,113 +319,142 @@ const tinyLabel = {
   fontWeight: 600, textTransform: 'uppercase', flexShrink: 0,
 }
 
+// ── Loading ───────────────────────────────────────────────────────────────────
+
+// Fetches up to `count` pages from `startPage`. Stops at the last page or at
+// a failure; anything that arrived before a failure is kept.
+async function fetchPages(sortKey, formatKey, startPage, count) {
+  const items = []
+  let page = startPage
+  let exhausted = false
+  let failed = false
+  for (let i = 0; i < count; i++) {
+    const { query, variables } = buildQuery(sortKey, formatKey, page)
+    const data = await anilistFetchCached(query, variables, { ttl: BROWSE_TTL })
+    if (!data) { failed = true; break }
+    items.push(...(data.Page?.media || []))
+    // Advance even if every item turns out to be a duplicate, or the same
+    // page is refetched forever
+    page += 1
+    if (!(data.Page?.pageInfo?.hasNextPage ?? false)) { exhausted = true; break }
+  }
+  return { items, nextPage: page, exhausted, failed }
+}
+
+// Appends new items with a cover, skipping ids already in the pool.
+function mergeItems(pool, items) {
+  const seen = new Set(pool.map(i => i.id))
+  const fresh = items.filter(i => {
+    if (seen.has(i.id) || getCover(i) === '') return false
+    seen.add(i.id)
+    return true
+  })
+  return fresh.length ? [...pool, ...fresh] : pool
+}
+
+// The last few lists browsed stay in memory for the tab's lifetime, so Back
+// from a title finds the same items (and page height) straight away.
+const memory = new Map()
+const MEMORY_LIMIT = 6
+
+function initialState(key) {
+  const saved = memory.get(key)
+  if (saved) return { ...saved, loading: false, expanding: false, error: false }
+  return { key, pool: [], nextPage: 1, exhausted: false, visibleCount: PAGE_SIZE, loading: true, expanding: false, error: false }
+}
+
+function remember(st) {
+  memory.delete(st.key)
+  memory.set(st.key, { key: st.key, pool: st.pool, nextPage: st.nextPage, exhausted: st.exhausted, visibleCount: st.visibleCount })
+  if (memory.size > MEMORY_LIMIT) memory.delete(memory.keys().next().value)
+}
+
+const validSort   = v => (SORT_MODES.some(m => m.key === v) ? v : 'airing')
+const validFormat = v => (FORMAT_FILTERS.some(f => f.key === v) ? v : 'all')
+
 // ── Main ──────────────────────────────────────────────────────────────────────
 
 export default function BrowsePage({ onNavigate }) {
-  const [sortMode,     setSortMode]     = useState('airing')
-  const [formatFilter, setFormatFilter] = useState('all')
+  // Sort and format live in the URL (?browse=…&format=…), so Back restores them
+  const [searchParams, setSearchParams] = useSearchParams()
+  const sortMode     = validSort(searchParams.get('browse'))
+  const formatFilter = validFormat(searchParams.get('format'))
   const isCompact = useIsCompact()
 
-  const pool       = useRef([])
-  const nextPage   = useRef(1)
-  const exhausted  = useRef(false)
-  const currentKey = useRef('')
-  const fetching   = useRef(false)
+  const setParam = (name, value) => setSearchParams(prev => {
+    const next = new URLSearchParams(prev)
+    next.set(name, value)
+    return next
+  }, { replace: true })
+  const setSortMode     = mode => setParam('browse', mode)
+  const setFormatFilter = f    => setParam('format', f)
 
-  const [visibleCount, setVisibleCount] = useState(PAGE_SIZE)
-  const [loading,      setLoading]      = useState(true)
-  const [poolReady,    setPoolReady]    = useState(false)
-  const [expanding,    setExpanding]    = useState(false)
-  const [poolSize,     setPoolSize]     = useState(0)
+  const key = `${sortMode}__${formatFilter}`
+  const [st, setSt] = useState(() => initialState(key))
+  // A new sort/format starts from its own (possibly remembered) state
+  if (st.key !== key) setSt(initialState(key))
+
+  const fetching = useRef(false)
 
   useEffect(() => {
-    const key = `${sortMode}__${formatFilter}`
-    currentKey.current = key
+    if (!st.loading && st.pool.length) remember(st)
+  }, [st])
 
-    pool.current      = []
-    nextPage.current  = 1
-    exhausted.current = false
-    fetching.current  = false
-    setVisibleCount(PAGE_SIZE)
-    setPoolReady(false)
-    setPoolSize(0)
-    setLoading(true)
+  // First two pages for this sort/format (also re-run by Retry)
+  useEffect(() => {
+    if (!st.loading || st.key !== key) return
+    let cancelled = false
+    fetchPages(sortMode, formatFilter, 1, 2).then(res => {
+      if (cancelled) return
+      setSt(s => (s.key !== key ? s : {
+        ...s,
+        pool:      mergeItems([], res.items),
+        nextPage:  res.nextPage,
+        exhausted: res.exhausted,
+        loading:   false,
+        // Page 1 arrived but page 2 failed: no error yet, the scroll retries it
+        error:     res.failed && res.items.length === 0,
+      }))
+    })
+    return () => { cancelled = true }
+  }, [st.loading, st.key, key, sortMode, formatFilter])
 
-    const run = async () => {
-      const results = []
-      for (let p = 1; p <= 2; p++) {
-        if (currentKey.current !== key) return
-        const { query, variables } = buildQuery(sortMode, formatFilter, p)
-        const data = await anilistFetchCached(query, variables, { ttl: BROWSE_TTL })
-        if (!data) break
-        const items   = data.Page?.media || []
-        const hasNext = data.Page?.pageInfo?.hasNextPage ?? false
-        results.push(...items)
-        nextPage.current = p + 1
-        if (!hasNext) { exhausted.current = true; break }
-      }
-
-      if (currentKey.current !== key) return
-
-      const seen = new Set()
-      pool.current = results.filter(i => {
-        if (seen.has(i.id)) return false
-        if (getCover(i) === '') return false
-        seen.add(i.id)
-        return true
-      })
-
-      setPoolSize(pool.current.length)
-      setPoolReady(true)
-      setLoading(false)
-    }
-
-    run()
-  }, [sortMode, formatFilter])
-
-  const expandPool = useCallback(async () => {
-    if (fetching.current || exhausted.current) return
-    const key = currentKey.current
+  const expandPool = useCallback(async (fromPage) => {
+    if (fetching.current) return
     fetching.current = true
-    setExpanding(true)
-
-    const { query, variables } = buildQuery(sortMode, formatFilter, nextPage.current)
-    const data = await anilistFetchCached(query, variables, { ttl: BROWSE_TTL })
-
-    if (currentKey.current !== key) { fetching.current = false; setExpanding(false); return }
-
-    if (!data) {
-      exhausted.current = true
-    } else {
-      const items   = data.Page?.media || []
-      const hasNext = data.Page?.pageInfo?.hasNextPage ?? false
-      const existingIds = new Set(pool.current.map(i => i.id))
-      const fresh = items.filter(i => !existingIds.has(i.id) && getCover(i) !== '')
-      // Advance even if every item was a duplicate, or the same page is refetched forever
-      nextPage.current += 1
-      if (fresh.length > 0) {
-        pool.current = [...pool.current, ...fresh]
-        setPoolSize(pool.current.length)
-      }
-      if (!hasNext) exhausted.current = true
-    }
-
+    setSt(s => ({ ...s, expanding: true, error: false }))
+    const res = await fetchPages(sortMode, formatFilter, fromPage, 1)
     fetching.current = false
-    setExpanding(false)
-  }, [sortMode, formatFilter])
+    setSt(s => (s.key !== key ? s : {
+      ...s,
+      expanding: false,
+      pool:      mergeItems(s.pool, res.items),
+      nextPage:  res.failed ? s.nextPage : res.nextPage,
+      exhausted: res.exhausted,
+      // A failure keeps what's loaded and offers Retry; it never ends the list
+      error:     res.failed,
+    }))
+  }, [sortMode, formatFilter, key])
 
   const onSentinelVisible = useCallback(() => {
-    if (!poolReady || loading) return
-    // Side effect kept out of the state updater (updaters must be pure)
-    if (!exhausted.current && pool.current.length - visibleCount < 48) expandPool()
-    setVisibleCount(prev => Math.min(prev + PAGE_SIZE, pool.current.length))
-  }, [poolReady, loading, expandPool, visibleCount])
+    if (st.loading) return
+    if (!st.exhausted && !st.error && st.pool.length - st.visibleCount < 48) expandPool(st.nextPage)
+    setSt(s => {
+      const v = Math.min(s.visibleCount + PAGE_SIZE, s.pool.length)
+      return v === s.visibleCount ? s : { ...s, visibleCount: v }
+    })
+  }, [st, expandPool])
 
-  const displayed    = pool.current.slice(0, visibleCount)
+  const retryFirst = () => setSt(s => ({ ...s, loading: true, error: false }))
+  const retryMore  = () => expandPool(st.nextPage)
+
+  const { loading, expanding, error, pool } = st
+  const poolSize     = pool.length
+  const displayed    = pool.slice(0, st.visibleCount)
   const activeFilter = FORMAT_FILTERS.find(f => f.key === formatFilter)
   const activeColor  = activeFilter?.color || C.primary
   const activeMode   = SORT_MODES.find(m => m.key === sortMode) || SORT_MODES[0]
-  const hasMore      = poolReady && (visibleCount < poolSize || !exhausted.current)
+  const hasMore      = !loading && (st.visibleCount < poolSize || (!st.exhausted && !error))
 
   return (
     <div className="alf-section" style={{ width: '100%', minWidth: 0 }}>
@@ -516,6 +547,7 @@ export default function BrowsePage({ onNavigate }) {
           </div>
         </div>
         <KnotRule color={C.gold} style={{ marginTop: 12 }} />
+        <BusyNote active={loading || expanding} style={{ marginTop: 14 }} />
       </div>
 
       {/* ── Grid ── */}
@@ -531,8 +563,17 @@ export default function BrowsePage({ onNavigate }) {
         }
       </div>
 
+      {/* ── Failed before anything loaded ── */}
+      {!loading && error && poolSize === 0 && (
+        <ErrorNotice
+          message="AniList could not be reached. These titles did not load."
+          onRetry={retryFirst}
+          compact={isCompact}
+        />
+      )}
+
       {/* ── Empty state ── */}
-      {!loading && poolSize === 0 && (
+      {!loading && !error && poolSize === 0 && (
         <div style={{
           position: 'relative', borderRadius: 16,
           padding: isCompact ? '48px 20px' : '64px 24px', textAlign: 'center',
@@ -554,8 +595,13 @@ export default function BrowsePage({ onNavigate }) {
       {/* ── Infinite scroll sentinel ── */}
       {!loading && hasMore && <ScrollSentinel key={`${poolSize}-${expanding}`} onVisible={onSentinelVisible} />}
 
+      {/* ── Loading more failed: keep what's shown, offer Retry ── */}
+      {!loading && error && !hasMore && poolSize > 0 && (
+        <InlineError message="Couldn’t load more titles from AniList." onRetry={retryMore} style={{ margin: '0 0 64px' }} />
+      )}
+
       {/* ── End of results ── */}
-      {!loading && poolReady && !hasMore && poolSize > 0 && (
+      {!loading && !error && !hasMore && poolSize > 0 && (
         <div style={{
           display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 10,
           padding: '28px 0 64px', textAlign: 'center',

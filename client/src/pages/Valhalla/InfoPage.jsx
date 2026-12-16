@@ -18,6 +18,7 @@ import { clickable } from './a11y'
 import { fetchMangaUpdates } from '../../utils/mangaUpdates'
 import EntryModal from './EntryModal'
 import { STATUS_CONFIG, myRatingColor } from './entryStatus'
+import { AniListBusyNote, RetryIcon } from './StatusNotes'
 
 const API = '/api/media/manga'
 
@@ -280,10 +281,23 @@ function ReleaseLedger({ media, isCompact, sectionStyle }) {
     <span key={text} style={{ fontSize: 11.5, color, padding: '4px 11px', borderRadius: 999, border: `1px solid ${color}44`, background: 'rgba(26,18,14,0.6)' }}>{text}</span>
   )
 
+  // Which MangaUpdates series this is, so a wrong match is easy to spot
+  const matchedLabel = `${m.title || 'Unknown title'}${m.year ? ` (${m.year})` : ''}`
+
   return (
     <section className="val-section" style={sectionStyle}>
       <SectionDivider title="Release Ledger" rune="ᚲ" right="MangaUpdates" />
       <div style={{ display: 'flex', flexDirection: 'column', gap: 26 }}>
+        <div style={{ marginTop: -10, fontSize: 13, color: C.textDim, overflowWrap: 'anywhere' }}>
+          <span style={{ fontFamily: FONT.display, fontSize: 10, letterSpacing: '0.2em', color: C.textMuted, marginRight: 8 }}>MATCHED:</span>
+          {m.url ? (
+            <a href={m.url} target="_blank" rel="noopener noreferrer" style={{ color: C.gold, textDecoration: 'underline', textDecorationColor: `${C.gold}66`, textUnderlineOffset: 3, fontFamily: FONT.story, fontStyle: 'italic', fontSize: 16 }}>
+              {matchedLabel}
+            </a>
+          ) : (
+            <span style={{ color: C.textMuted, fontFamily: FONT.story, fontStyle: 'italic', fontSize: 16 }}>{matchedLabel}</span>
+          )}
+        </div>
         <div style={{ display: 'grid', gridTemplateColumns: `repeat(auto-fill, minmax(${isCompact ? 140 : 168}px, 1fr))`, gap: 10 }}>
           {tiles.map(t => <LedgerTile key={t.label} {...t} />)}
         </div>
@@ -376,6 +390,7 @@ export default function InfoPage({ anilistId, onBack, onNavigate }) {
   const [showAllChars, setShowAllChars] = useState(false)
   const [showSpoilers, setShowSpoilers] = useState(false)
   const [synopsisOpen, setSynopsisOpen] = useState(false)
+  const [attempt,      setAttempt]      = useState(0)
 
   // Used both inside the load effect and after modal saves. Skips the list
   // lookup entirely when nobody is signed in.
@@ -412,11 +427,17 @@ export default function InfoPage({ anilistId, onBack, onNavigate }) {
     }
     run()
     return () => { cancelled = true }
-  }, [anilistId, fetchExisting])
+  }, [anilistId, fetchExisting, attempt])
 
   const closeModal = useCallback(() => setShowModal(false), [])
+  const retry = () => { setLoading(true); setAttempt(a => a + 1) }
 
-  if (loading) return <Spinner isCompact={isCompact} />
+  if (loading) return (
+    <>
+      <AniListBusyNote style={{ marginBottom: 18 }} />
+      <Spinner isCompact={isCompact} />
+    </>
+  )
 
   if (!data) {
     const failBtn = { fontFamily: FONT.display, fontSize: 11, letterSpacing: '0.22em', borderRadius: 999, padding: '0 22px', minHeight: 44, cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: 8 }
@@ -429,8 +450,11 @@ export default function InfoPage({ anilistId, onBack, onNavigate }) {
             It is still in your list as <span style={{ color: C.text }}>{existing.title}</span>.
           </div>
         )}
-        {(onBack || existing) && (
-          <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', justifyContent: 'center' }}>
+        <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', justifyContent: 'center' }}>
+            <button type="button" onClick={retry} style={{ ...failBtn, color: C.primary, background: C.primarySoft, border: `1px solid ${C.primary}55` }}>
+              <RetryIcon size={14} />
+              RETRY
+            </button>
             {onBack && (
               <button type="button" onClick={onBack} style={{ ...failBtn, color: C.gold, background: C.goldSoft, border: `1px solid ${C.borderGold}` }}>← BACK</button>
             )}
@@ -441,7 +465,6 @@ export default function InfoPage({ anilistId, onBack, onNavigate }) {
               </button>
             )}
           </div>
-        )}
         {showModal && existing && (
           <EntryModal
             mangaData={null}
@@ -854,6 +877,7 @@ export default function InfoPage({ anilistId, onBack, onNavigate }) {
           onClose={closeModal}
           onSaved={() => { setShowModal(false); fetchExisting(data.id) }}
           onDeleted={() => { setShowModal(false); setExisting(null) }}
+          onFoundExisting={setExisting}
           isCompact={isCompact}
         />
       )}

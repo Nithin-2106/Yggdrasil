@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react'
 import { useIsCompact } from '../../hooks/useMediaQuery'
-import { useNavigate, useSearchParams } from 'react-router-dom'
+import { useNavigate, useSearchParams, useLocation, useNavigationType } from 'react-router-dom'
 import SearchPage  from './SearchPage'
 import InfoPage    from './InfoPage'
 import MyList      from './MyList'
@@ -362,6 +362,63 @@ function SignInPrompt({ onSignIn }) {
   )
 }
 
+// ── Scroll memory ─────────────────────────────────────────────────────────────
+// Each history entry remembers its scroll position. A new page (PUSH) starts
+// at the top; Back/Forward (POP) returns to where it was, waiting briefly for
+// the content to be tall enough; a filter/sort change (REPLACE) stays put.
+const scrollMemory = new Map()
+
+function useScrollMemory() {
+  const location = useLocation()
+  const navType  = useNavigationType()
+  const key      = location.key
+
+  useEffect(() => {
+    let restoring = false
+    let timer = 0, frame = 0, tries = 0
+
+    const save = () => {
+      if (restoring || frame) return
+      frame = requestAnimationFrame(() => { frame = 0; scrollMemory.set(key, window.scrollY) })
+    }
+    const stopRestore = () => { restoring = false; clearTimeout(timer) }
+
+    if (navType === 'PUSH') {
+      window.scrollTo({ top: 0, behavior: 'instant' })
+    } else if (navType === 'POP' && scrollMemory.has(key)) {
+      const target = scrollMemory.get(key)
+      restoring = true
+      const attempt = () => {
+        if (!restoring) return
+        const max = document.documentElement.scrollHeight - window.innerHeight
+        if (max >= target - 2 || tries++ > 40) {
+          window.scrollTo({ top: Math.min(target, Math.max(max, 0)), behavior: 'instant' })
+          restoring = false
+          return
+        }
+        timer = setTimeout(attempt, 50)
+      }
+      attempt()
+    }
+    if (!restoring) scrollMemory.set(key, window.scrollY)
+
+    window.addEventListener('scroll', save, { passive: true })
+    // The user taking over cancels a pending restore
+    const opts = { passive: true }
+    window.addEventListener('wheel', stopRestore, opts)
+    window.addEventListener('touchstart', stopRestore, opts)
+    window.addEventListener('keydown', stopRestore)
+    return () => {
+      stopRestore()
+      cancelAnimationFrame(frame)
+      window.removeEventListener('scroll', save)
+      window.removeEventListener('wheel', stopRestore, opts)
+      window.removeEventListener('touchstart', stopRestore, opts)
+      window.removeEventListener('keydown', stopRestore)
+    }
+  }, [key, navType])
+}
+
 // ── Root component ────────────────────────────────────────────────────────────
 export default function Midgard() {
   const { user, loading } = useAuth()
@@ -391,8 +448,8 @@ export default function Midgard() {
     else handleNavigate('Dashboard')
   }
 
-  // Each page change starts at the top
-  useEffect(() => { window.scrollTo({ top: 0, behavior: 'instant' }) }, [activePage])
+  // New pages start at the top; Back restores the previous scroll position
+  useScrollMemory()
 
   return (
     <div className="mid-root" style={{ minHeight: '100vh', background: C.bg, color: C.text, overflowX: 'clip' }}>

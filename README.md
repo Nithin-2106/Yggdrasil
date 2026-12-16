@@ -15,7 +15,7 @@
 - **Full-stack TypeScript/JavaScript** app — React 19 frontend, Vercel serverless backend, MongoDB Atlas, three realms
 - **JWT authentication** with rate-limited login/register and ownership-scoped data access on every route
 - **Zod-validated, rate-limited, Sentry-monitored API** with a Vitest + GitHub Actions CI pipeline (lint → test → build)
-- **Installable offline PWA** with a Workbox service worker and a partial TypeScript migration across the backend
+- **Installable PWA** with a Workbox service worker and a partial TypeScript migration across the backend
 - Built solo, from architecture to design system to deployment
 
 ---
@@ -58,13 +58,13 @@ Yggdrasil tracks status, progress, ratings, reviews, rewatch counts, custom tags
 
 Every realm ships the same page set: a Dashboard (trending, currently watching, Top 10, explore-and-shuffle), infinite-scroll Browse, live Search, a detail-rich Info page, and a sortable/filterable My List table.
 
-**Authentication** is JWT-based (30-day tokens), gates all write actions (adding to a list, editing Top 10, reviews), and every API route checks the requester actually owns the record before returning or mutating it — never just that a valid token was presented.
+**Authentication** is JWT-based (30-day tokens, renewed automatically while you keep using the app, with a "sign out on all devices" option), gates all write actions (adding to a list, editing Top 10, reviews), and every API route checks the requester actually owns the record before returning or mutating it — never just that a valid token was presented.
 
 ---
 
 ## Features
 
-- 📱 **Installable offline PWA** — a manifest + Workbox service worker cache the app shell, cover art (AniList/TMDB), and GET API responses, so previously visited pages keep working without a connection and the app installs to your home screen like a native app.
+- 📱 **Installable PWA** — a manifest + Workbox service worker cache the app shell, fonts, landing art, cover art (AniList/TMDB) and public TMDB responses, so the app installs to your home screen and opens without a connection. Your own lists are deliberately never cached (so they can't be read by the next person on a shared device), which means viewing or editing them needs a connection.
 - 📊 **Analytics dashboard** — per-realm and cross-realm stats: total entries, estimated hours tracked, completion counts, genre breakdown, and a GitHub-style activity heatmap of when entries were added.
 - 📴 **Mobile-first responsiveness** — a shared `useMediaQuery` breakpoint system drives collapsing nav, touch-sized tap targets, and layout changes across every page in every realm.
 - 🔐 **Hardened API** — rate limiting on login and registration, Zod validation on every mutating route, and ownership checks on every read and write.
@@ -132,6 +132,7 @@ TMDB_KEY=your_tmdb_api_key
 SENTRY_DSN=optional                  # backend error reporting
 VITE_SENTRY_DSN=optional             # frontend error reporting
 ALLOWED_ORIGINS=optional             # extra origins allowed to call /api/tmdb (comma-separated)
+MU_USER_AGENT=optional               # User-Agent sent to MangaUpdates (default: Yggdrasil-Tracker/1.0)
 ```
 
 ```bash

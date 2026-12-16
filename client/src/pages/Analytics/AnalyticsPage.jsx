@@ -1,4 +1,4 @@
-import { useState, useEffect, useMemo } from 'react'
+import { useState, useEffect, useMemo, useRef } from 'react'
 import axios from 'axios'
 import { useNavigate } from 'react-router-dom'
 import { useAuth } from '../../context/AuthContext'
@@ -363,6 +363,13 @@ function levelFor(count) {
 function ActivityHeatmap({ countsByDate }) {
   const weeks = useMemo(() => buildHeatmapWeeks(countsByDate), [countsByDate])
   const [tooltip, setTooltip] = useState(null)
+  // On a narrow screen the grid scrolls sideways; open it on the latest
+  // weeks (today) rather than the oldest.
+  const scrollRef = useRef(null)
+  useEffect(() => {
+    const el = scrollRef.current
+    if (el) el.scrollLeft = el.scrollWidth
+  }, [weeks])
   const yearTotal = weeks.reduce((s, w) => s + w.reduce((t, d) => t + d.count, 0), 0)
 
   const monthLabels = []
@@ -377,7 +384,7 @@ function ActivityHeatmap({ countsByDate }) {
 
   return (
     <div>
-      <div className="ya-heat-scroll">
+      <div className="ya-heat-scroll" ref={scrollRef}>
         <div className="ya-heat" role="img" aria-label={`${yearTotal} entries added in the last 12 months`}>
           {weeks.map((week, wi) => [
             <span key={`m${wi}`} className="ya-heat-month">{monthLabels[wi]}</span>,
@@ -519,7 +526,13 @@ export default function AnalyticsPage() {
 
   const yearData = useMemo(() => {
     const counts = {}
-    entries.forEach(e => { const y = e.year; if (y) counts[y] = (counts[y] || 0) + 1 })
+    // Ignore impossible years (a typo like 20245 once made this chart build
+    // tens of thousands of columns and froze the page).
+    const maxYear = new Date().getFullYear() + 5
+    entries.forEach(e => {
+      const y = Number(e.year)
+      if (Number.isInteger(y) && y >= 1900 && y <= maxYear) counts[y] = (counts[y] || 0) + 1
+    })
     return Object.entries(counts).sort((a, b) => Number(a[0]) - Number(b[0]))
   }, [entries])
 
@@ -550,7 +563,7 @@ export default function AnalyticsPage() {
               <span className="ya-none-rune" aria-hidden="true">ᛊ</span>
               <h1>Analytics</h1>
               <p>Sign in to see the saga of everything you track, drawn from all three realms.</p>
-              <button type="button" className="ya-rune-btn" onClick={() => navigate('/profile')}>
+              <button type="button" className="ya-rune-btn" onClick={() => navigate('/profile', { state: { from: '/analytics' } })}>
                 <span className="ya-orn" aria-hidden="true" /><span>Sign In</span><span className="ya-orn" aria-hidden="true" />
               </button>
             </div>

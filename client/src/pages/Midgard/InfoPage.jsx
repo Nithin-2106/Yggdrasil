@@ -9,6 +9,7 @@ import { Filigree, RuneStone, SerpentEmblem, KnotRule } from './ornaments'
 import { clickable } from './a11y'
 import EntryModal from './EntryModal'
 import { API, STATUS_CONFIG, detectType, myRatingColor, episodeProgress } from './entryShared'
+import { useDialog } from './useDialog'
 
 const TMDB_BASE = '/api/tmdb'
 const IMG_BASE  = 'https://image.tmdb.org/t/p'
@@ -39,6 +40,18 @@ const fetchDrama = id =>
     const body = await r.json().catch(() => null)
     if (!r.ok || !body?.id) throw new Error(`Failed to load tv/${id}`)
     return body
+  })
+
+// When TMDB has no English overview, the show's own language often has one.
+// TMDB's `language` takes ISO 639-1; its original_language uses 'cn' for
+// Cantonese, which shares the Chinese translations.
+const ORIGINAL_SYNOPSIS_LANGS = { ko: 'ko', zh: 'zh', cn: 'zh', ja: 'ja' }
+const fetchOriginalOverview = (id, lang) =>
+  withCache(`tmdb:tv:${id}:overview:${lang}`, DETAIL_TTL, async () => {
+    const r = await fetch(`${TMDB_BASE}?path=tv/${id}&language=${lang}`)
+    const body = await r.json().catch(() => null)
+    if (!r.ok || !body?.id) throw new Error(`Failed to load tv/${id} (${lang})`)
+    return (body.overview || '').trim()
   })
 
 // ── Shared UI ─────────────────────────────────────────────────────────────────
@@ -169,23 +182,20 @@ function CastCard({ person }) {
 
 // ── Lightbox ──────────────────────────────────────────────────────────────────
 function Lightbox({ src, onClose }) {
-  useEffect(() => {
-    const onKey = e => { if (e.key === 'Escape') onClose() }
-    window.addEventListener('keydown', onKey)
-    const prev = document.body.style.overflow
-    document.body.style.overflow = 'hidden'
-    return () => { window.removeEventListener('keydown', onKey); document.body.style.overflow = prev }
-  }, [onClose])
+  // Focus moves in on open and back to the tile on close; Escape closes;
+  // the page behind doesn't scroll.
+  const dialogRef = useDialog(onClose)
 
   return (
     <div
+      ref={dialogRef} tabIndex={-1}
       role="dialog" aria-modal="true" aria-label="Image preview"
       onClick={onClose}
-      style={{ position: 'fixed', inset: 0, zIndex: 999, background: 'rgba(3,7,10,0.96)', display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'zoom-out', padding: 16, animation: 'fadeIn .25s ease' }}
+      style={{ outline: 'none', position: 'fixed', inset: 0, zIndex: 999, background: 'rgba(3,7,10,0.96)', display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'zoom-out', padding: 16, animation: 'fadeIn .25s ease' }}
     >
       <button
         type="button" onClick={onClose} aria-label="Close image"
-        style={{ position: 'absolute', top: 16, right: 16, width: 42, height: 42, borderRadius: '50%', background: 'rgba(255,255,255,0.06)', border: `1px solid ${C.borderGold}`, color: C.text, fontSize: 22, cursor: 'pointer', lineHeight: 1 }}
+        style={{ position: 'absolute', top: 16, right: 16, width: 44, height: 44, borderRadius: '50%', background: 'rgba(255,255,255,0.06)', border: `1px solid ${C.borderGold}`, color: C.text, fontSize: 22, cursor: 'pointer', lineHeight: 1 }}
       >×</button>
       <img src={src} alt="" style={{ maxWidth: '100%', maxHeight: '90vh', objectFit: 'contain', borderRadius: 12, border: `1px solid ${C.borderGold}`, boxShadow: '0 30px 90px rgba(0,0,0,0.8)' }} />
     </div>
@@ -339,6 +349,11 @@ export default function InfoPage({ tmdbId: tmdbIdProp, anilistId, onBack }) {
   const [showAllCast,  setShowAllCast]  = useState(false)
   const [showTrailers, setShowTrailers] = useState(false)
   const [synopsisOpen, setSynopsisOpen] = useState(false)
+  const [attempt, setAttempt]   = useState(0)
+  // Shown in the modal after a duplicate add switched it to edit mode
+  const [modalNote, setModalNote] = useState('')
+  // { text, lang } when the English overview is empty
+  const [origSynopsis, setOrigSynopsis] = useState(null)
 
   // Used both inside the load effect and after modal saves. Skips the list
   // lookup entirely when nobody is signed in.
@@ -358,7 +373,7 @@ export default function InfoPage({ tmdbId: tmdbIdProp, anilistId, onBack }) {
   useEffect(() => {
     if (!tmdbId) return
     let cancelled = false
-    window.scrollTo({ top: 0, behavior: 'instant' })
+    // (Scroll position is handled by the shell: top on a new page, restored on Back.)
 
     fetchDrama(tmdbId)
       .then(async d => {
@@ -368,6 +383,12 @@ export default function InfoPage({ tmdbId: tmdbIdProp, anilistId, onBack }) {
         setImages(d.images || null)
         setVideos(d.videos || null)
         setKeywords((d.keywords?.results || []).slice(0, 20))
+        const lang = ORIGINAL_SYNOPSIS_LANGS[(d.original_language || '').toLowerCase()]
+        if (!(d.overview || '').trim() && lang) {
+          fetchOriginalOverview(d.id, lang)
+            .then(text => { if (!cancelled && text) setOrigSynopsis({ text, lang }) })
+            .catch(() => { /* no synopsis either way */ })
+        }
         await fetchExisting(d.id, () => cancelled)
       })
       .catch(async err => {
@@ -380,9 +401,22 @@ export default function InfoPage({ tmdbId: tmdbIdProp, anilistId, onBack }) {
       .finally(() => { if (!cancelled) setLoading(false) })
 
     return () => { cancelled = true }
-  }, [tmdbId, fetchExisting])
+  }, [tmdbId, fetchExisting, attempt])
 
-  const closeModal = useCallback(() => setShowModal(false), [])
+  const retry = () => { setLoading(true); setAttempt(a => a + 1) }
+
+  const closeModal = useCallback(() => { setShowModal(false); setModalNote('') }, [])
+
+  // Adding a title that's already in the list (409): show the stored entry
+  // in edit mode instead of failing.
+  const handleConflict = async () => {
+    const r = await axios.get(API, { params: { tmdbId: data?.id ?? tmdbId } })
+    const entry = Array.isArray(r.data) ? (r.data[0] ?? null) : null
+    if (!entry) return false
+    setExisting(entry)
+    setModalNote('This was already in your list — showing your entry.')
+    return true
+  }
 
   const toggleTrailers = () => {
     const next = !showTrailers
@@ -397,17 +431,19 @@ export default function InfoPage({ tmdbId: tmdbIdProp, anilistId, onBack }) {
   // After a save, use the entry the API sent back (or look it up again)
   const handleSaved = (saved, matchId) => {
     setShowModal(false)
+    setModalNote('')
     if (saved) setExisting(saved)
     else fetchExisting(matchId)
   }
-  const handleDeleted = () => { setShowModal(false); setExisting(null) }
+  const handleDeleted = () => { setShowModal(false); setModalNote(''); setExisting(null) }
 
   if (!tmdbId || (!loading && !data)) return (
     <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 16, padding: '64px 16px', textAlign: 'center' }}>
       <SerpentEmblem size={44} color={C.textDim} strokeWidth={1} />
       <div style={{ color: C.textMuted, fontFamily: FONT.story, fontStyle: 'italic', fontSize: 19 }}>The tide carried this tale away. Failed to load drama information.</div>
-      {(onBack || existing) && (
+      {tmdbId && (
         <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', justifyContent: 'center' }}>
+          <button type="button" onClick={retry} style={{ fontFamily: FONT.display, fontSize: 11, fontWeight: 700, letterSpacing: '0.22em', color: C.bg, background: `linear-gradient(135deg, ${C.gold}, #D9A856)`, border: 'none', borderRadius: 999, padding: '0 24px', minHeight: 44, cursor: 'pointer' }}>RETRY</button>
           {onBack && (
             <button type="button" onClick={onBack} style={{ fontFamily: FONT.display, fontSize: 11, letterSpacing: '0.22em', color: C.gold, background: C.goldSoft, border: `1px solid ${C.borderGold}`, borderRadius: 999, padding: '0 22px', minHeight: 44, cursor: 'pointer' }}>← BACK</button>
           )}
@@ -452,7 +488,9 @@ export default function InfoPage({ tmdbId: tmdbIdProp, anilistId, onBack }) {
   const posters      = images?.posters   || []
   const trailerCount = (videos?.results || []).filter(v => v.site === 'YouTube').length
   const statusCfg    = existing ? (STATUS_CONFIG[existing.status] || {}) : null
-  const synopsis     = (data.overview || '').trim()
+  const enSynopsis   = (data.overview || '').trim()
+  const synopsis     = enSynopsis || origSynopsis?.text || ''
+  const synopsisLang = !enSynopsis && origSynopsis ? origSynopsis.lang : undefined
   const longSynopsis = synopsis.length > 700
   const seasons      = (data.seasons || []).filter(s => s.season_number > 0)
   const isLive       = data.status === 'Returning Series' || data.status === 'In Production'
@@ -675,7 +713,12 @@ export default function InfoPage({ tmdbId: tmdbIdProp, anilistId, onBack }) {
         <section className="mid-section" style={sectionStyle}>
           <SectionDivider title="Synopsis" rune="ᛊ" />
           <Panel style={{ padding: isCompact ? '22px 22px' : '28px 34px' }}>
-            <p style={{
+            {synopsisLang && (
+              <div style={{ ...tinyLabel, color: C.textDim, letterSpacing: '0.2em', marginBottom: 12 }}>
+                Original-language synopsis
+              </div>
+            )}
+            <p lang={synopsisLang} style={{
               fontSize: 15.5, color: C.textMuted, lineHeight: 1.9, margin: 0, whiteSpace: 'pre-line', maxWidth: '78ch', overflowWrap: 'anywhere',
               ...(longSynopsis && !synopsisOpen ? { display: '-webkit-box', WebkitLineClamp: 7, WebkitBoxOrient: 'vertical', overflow: 'hidden' } : {}),
             }}>
@@ -828,8 +871,11 @@ export default function InfoPage({ tmdbId: tmdbIdProp, anilistId, onBack }) {
       {/* Add/Edit modal */}
       {showModal && (
         <EntryModal
+          key={existing?._id || 'new'}
           tmdbData={data}
           existingEntry={existing}
+          notice={modalNote}
+          onConflict={handleConflict}
           onClose={closeModal}
           onSaved={(saved) => handleSaved(saved, data.id)}
           onDeleted={handleDeleted}

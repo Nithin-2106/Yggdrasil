@@ -16,6 +16,8 @@ import { C, FONT, FORMAT_COLOR, STATUS_COLOR, RANK_COLOR } from './theme'
 import { Filigree, RuneStone, ElvenStar, KnotRule } from './ornaments'
 import { clickable } from './a11y'
 import { episodeProgress } from './entryShared'
+import { ErrorNotice, InlineError, BusyNote } from './feedback'
+import { useDialog } from './useDialog'
 
 const API        = '/api/media/anime'
 const TOP10_LIST = '/api/animetop10/list'
@@ -343,28 +345,39 @@ function StatsRow({ anime, isCompact }) {
 const sectionGap = isCompact => ({ marginBottom: isCompact ? 44 : 64 })
 
 // ── 2. TRENDING ───────────────────────────────────────────────────────────────
-function TrendingSection({ onNavigate, isCompact }) {
-  const [items,   setItems]   = useState([])
-  const [loading, setLoading] = useState(true)
+// Loading and failure states shared by the AniList rails. A failed rail
+// keeps its place with a small Retry instead of vanishing.
+function RailSkeleton({ isCompact, count }) {
+  return (
+    <div style={{ display: 'flex', gap: isCompact ? 10 : 16, overflow: 'hidden' }}>
+      {Array.from({ length: count ?? (isCompact ? 4 : 7) }).map((_, i) => <SkeletonCard key={i} isCompact={isCompact} />)}
+    </div>
+  )
+}
 
-  useEffect(() => {
-    let cancelled = false
-    fetchAnimeDashboard()
-      .then(data => { if (!cancelled) setItems((data?.trending || []).slice(0, TRENDING_COUNT)) })
-      .catch(() => {})
-      .finally(() => { if (!cancelled) setLoading(false) })
-    return () => { cancelled = true }
-  }, [])
-
-  if (loading) return (
+function RailFallback({ title, rune, rails, isCompact, showBusy = false }) {
+  return (
     <section style={sectionGap(isCompact)}>
-      <SectionHeader title="Trending Now" rune="ᚦ" isCompact={isCompact} />
-      <div style={{ display: 'flex', gap: isCompact ? 10 : 16, overflow: 'hidden' }}>
-        {Array.from({ length: isCompact ? 4 : 7 }).map((_, i) => <SkeletonCard key={i} isCompact={isCompact} />)}
-      </div>
+      <SectionHeader title={title} rune={rune} isCompact={isCompact} />
+      {rails.error ? (
+        <InlineError message="Couldn’t load this from AniList." onRetry={rails.retry} />
+      ) : (
+        <>
+          {showBusy && <BusyNote style={{ marginBottom: 12 }} />}
+          <RailSkeleton isCompact={isCompact} />
+        </>
+      )}
     </section>
   )
+}
 
+function TrendingSection({ rails, onNavigate, isCompact }) {
+  if (rails.loading || rails.error) {
+    // The busy note sits on the first rail; all three share one request
+    return <RailFallback title="Trending Now" rune="ᚦ" rails={rails} isCompact={isCompact} showBusy />
+  }
+
+  const items = (rails.data?.trending || []).slice(0, TRENDING_COUNT)
   if (!items.length) return null
 
   return (
@@ -447,8 +460,13 @@ function WatchingCard({ anime, onNavigate, isCompact }) {
   )
 }
 
+// Most recently touched first: updatedAt, falling back to createdAt
+const lastTouched = a => new Date(a.updatedAt || a.createdAt || 0).getTime() || 0
+
 function CurrentlyWatchingSection({ anime, onNavigate, isCompact }) {
-  const watching = anime.filter(a => a.status === 'Watching')
+  const watching = anime
+    .filter(a => a.status === 'Watching')
+    .sort((a, b) => lastTouched(b) - lastTouched(a))
   if (!watching.length) return null
   return (
     <section className="alf-section" style={sectionGap(isCompact)}>
@@ -468,20 +486,24 @@ function Top10SearchModal({ position, existingIds, onClose, onSaved, isCompact }
   const [saving,  setSaving]  = useState(false)
   const [error,   setError]   = useState('')
   const [focused, setFocused] = useState(false)
-  const inputRef = useRef(null)
+  const [failed,  setFailed]  = useState(false)
+  const dialogRef = useRef(null)
   const requestId = useRef(0)
 
   const runSearch = useCallback(async (q) => {
     const id = ++requestId.current
-    if (!q.trim()) { setResults([]); setLoading(false); return }
+    if (!q.trim()) { setResults([]); setLoading(false); setFailed(false); return }
     setLoading(true)
+    setFailed(false)
     try {
       const res = await searchAnime(q)
       if (id !== requestId.current) return
       setResults(res.slice(0, 12))
     } catch {
+      // AniList unreachable: say so (with Retry) instead of "No anime found"
       if (id !== requestId.current) return
       setResults([])
+      setFailed(true)
     } finally {
       if (id === requestId.current) setLoading(false)
     }
@@ -493,29 +515,22 @@ function Top10SearchModal({ position, existingIds, onClose, onSaved, isCompact }
     return () => clearTimeout(t)
   }, [query, runSearch])
 
-  useEffect(() => { inputRef.current?.focus() }, [])
-
-  // Escape closes; the page behind doesn't scroll while the modal is open
-  useEffect(() => {
-    const onKey = e => { if (e.key === 'Escape') onClose() }
-    window.addEventListener('keydown', onKey)
-    const prev = document.body.style.overflow
-    document.body.style.overflow = 'hidden'
-    return () => { window.removeEventListener('keydown', onKey); document.body.style.overflow = prev }
-  }, [onClose])
+  // Focus starts in the search field and returns to what opened the picker;
+  // Escape closes; the page behind doesn't scroll while it's open
+  useDialog(dialogRef, onClose, 'input')
 
   const select = async (item) => {
     if (saving || existingIds.includes(item.id)) return
     setSaving(true); setError('')
     try {
-      await axios.put(`${TOP10_SLOT}/${position}`, {
+      const res = await axios.put(`${TOP10_SLOT}/${position}`, {
         anilistId:  item.id,
         title:      getTitle(item),
         coverImage: getCover(item),
         year:       getYear(item),
         format:     detectAnimeFormat(item),
       })
-      onSaved()
+      onSaved(res?.data)
       onClose()
     } catch (err) {
       console.error('Top10 save error:', err)
@@ -535,7 +550,8 @@ function Top10SearchModal({ position, existingIds, onClose, onSaved, isCompact }
         padding: isCompact ? 12 : 24,
       }}
     >
-      <div role="dialog" aria-modal="true" aria-label={`Choose anime for Top 10 slot ${position}`} style={{
+      <div ref={dialogRef} tabIndex={-1} role="dialog" aria-modal="true" aria-label={`Choose anime for Top 10 slot ${position}`} style={{
+        outline: 'none',
         background: `linear-gradient(180deg, ${C.surfaceHover}, ${C.surface} 30%)`,
         border: `1px solid ${C.borderGold}`, borderRadius: 18,
         width: '100%', maxWidth: 620, maxHeight: '85vh', overflowY: 'auto',
@@ -556,7 +572,7 @@ function Top10SearchModal({ position, existingIds, onClose, onSaved, isCompact }
           </span>
           <button
             onClick={onClose} aria-label="Close"
-            style={{ width: 36, height: 36, borderRadius: '50%', background: 'rgba(255,255,255,0.04)', border: `1px solid rgba(255,255,255,0.08)`, color: C.textMuted, fontSize: 18, cursor: 'pointer', lineHeight: 1 }}
+            style={{ width: isCompact ? 44 : 36, height: isCompact ? 44 : 36, flexShrink: 0, borderRadius: '50%', background: 'rgba(255,255,255,0.04)', border: `1px solid rgba(255,255,255,0.08)`, color: C.textMuted, fontSize: 18, cursor: 'pointer', lineHeight: 1 }}
           >×</button>
         </div>
 
@@ -567,7 +583,6 @@ function Top10SearchModal({ position, existingIds, onClose, onSaved, isCompact }
               <circle cx="10.5" cy="10.5" r="6.5" /><path d="M15.5 15.5L21 21" />
             </svg>
             <input
-              ref={inputRef}
               value={query}
               aria-label="Search anime title"
               onChange={e => setQuery(e.target.value)}
@@ -603,9 +618,19 @@ function Top10SearchModal({ position, existingIds, onClose, onSaved, isCompact }
           >{loading ? 'Seeking…' : saving ? 'Saving…' : 'Search'}</button>
         </div>
 
-        {error && <div role="alert" style={{ padding: '0 24px 12px', color: C.red, fontSize: 12 }}>{error}</div>}
+        {error && <div role="alert" style={{ padding: '0 24px 12px', color: C.red, fontSize: 13 }}>{error}</div>}
 
-        {!loading && query.trim() && results.length === 0 && (
+        <BusyNote active={loading} style={{ margin: `0 ${isCompact ? 18 : 24}px 14px` }} />
+
+        {!loading && failed && query.trim() && (
+          <InlineError
+            message="AniList could not be reached."
+            onRetry={() => runSearch(query)}
+            style={{ margin: `0 ${isCompact ? 18 : 24}px 24px` }}
+          />
+        )}
+
+        {!loading && !failed && query.trim() && results.length === 0 && (
           <div style={{ padding: '0 24px 28px', textAlign: 'center', color: C.textMuted, fontSize: 16, fontFamily: FONT.story, fontStyle: 'italic' }}>
             No anime found for “{query}”
           </div>
@@ -660,9 +685,21 @@ function Top10SearchModal({ position, existingIds, onClose, onSaved, isCompact }
   )
 }
 
+function DotsIcon({ size = 16 }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+      <circle cx="5" cy="12" r="2" /><circle cx="12" cy="12" r="2" /><circle cx="19" cy="12" r="2" />
+    </svg>
+  )
+}
+
 function Top10Card({ entry, index, onEdit, onClear, onNavigate, isCompact }) {
   const [hovered,     setHovered]     = useState(false)
-  const [showActions, setShowActions] = useState(false)
+  const [showActions, setActions]     = useState(false)
+  const [confirming,  setConfirming]  = useState(false)
+  const menuBtnRef = useRef(null)
+  // Closing the actions also backs out of a half-done Clear
+  const setShowActions = open => { setActions(open); if (!open) setConfirming(false) }
   const isEmpty  = !entry.anilistId
   const fColor   = entry.format ? (FORMAT_COLOR[entry.format] || C.primary) : C.textDim
   const rankColor = index < 3 ? RANK_COLOR[index] : index <= 5 ? C.primary : C.aurora
@@ -674,7 +711,7 @@ function Top10Card({ entry, index, onEdit, onClear, onNavigate, isCompact }) {
   const posterW      = isCompact ? CARD_W.compact : CARD_W.full
   const posterH      = isCompact ? CARD_H.compact : CARD_H.full
   const rankFontSize = isCompact ? 112 : 160
-  const actionsGap   = isCompact ? 40 : 44
+  const actionsGap   = isCompact ? 50 : 44
 
   // Long press (mobile) — reveals the action buttons without triggering navigation.
   const startLongPress = () => {
@@ -700,30 +737,55 @@ function Top10Card({ entry, index, onEdit, onClear, onNavigate, isCompact }) {
   // Clear a pending long-press timer on unmount
   useEffect(() => () => clearTimeout(longPressTimer.current), [])
 
+  // A tap or click elsewhere closes the actions; Escape closes them and
+  // returns focus to the ⋯ button
   useEffect(() => {
     if (!showActions) return
     const handleOutside = (e) => {
       if (wrapperRef.current && !wrapperRef.current.contains(e.target)) {
-        setShowActions(false)
+        setActions(false); setConfirming(false)
       }
     }
-    document.addEventListener('touchstart', handleOutside)
-    return () => document.removeEventListener('touchstart', handleOutside)
+    const onKey = (e) => {
+      if (e.key !== 'Escape') return
+      setActions(false); setConfirming(false)
+      menuBtnRef.current?.focus()
+    }
+    document.addEventListener('pointerdown', handleOutside)
+    document.addEventListener('keydown', onKey)
+    return () => {
+      document.removeEventListener('pointerdown', handleOutside)
+      document.removeEventListener('keydown', onKey)
+    }
   }, [showActions])
 
-  const actionBtn = color => ({
+  const actionBtn = (color, solid) => ({
     fontFamily: FONT.display, fontSize: 9.5, fontWeight: 600, letterSpacing: '0.12em',
-    color, background: 'rgba(9,14,28,0.96)',
-    border: `1px solid ${color}55`, borderRadius: 999, padding: '7px 14px', minHeight: 30, cursor: 'pointer',
+    color: solid ? C.bg : color, background: solid ? color : 'rgba(9,14,28,0.96)',
+    border: `1px solid ${solid ? color : color + '55'}`, borderRadius: 999,
+    padding: '0 14px', minHeight: isCompact ? 44 : 30, cursor: 'pointer',
+    WebkitTapHighlightColor: 'transparent', touchAction: 'manipulation',
   })
+
+  // Edit from the menu: focus parks on ⋯ first, so it comes back there when
+  // the picker closes (the menu itself disappears)
+  const editFromMenu = () => { menuBtnRef.current?.focus(); setShowActions(false); onEdit() }
+  // Clear takes two presses: the first asks, the second clears
+  const clearFromMenu = () => {
+    if (!confirming) { setConfirming(true); return }
+    menuBtnRef.current?.focus()
+    setShowActions(false)
+    onClear()
+  }
 
   return (
     <div
       ref={wrapperRef}
       className="alf-top10"
       style={{ position: 'relative', flexShrink: 0, display: 'flex', alignItems: 'flex-end', paddingBottom: actionsGap, scrollSnapAlign: 'start' }}
-      onMouseEnter={() => { setHovered(true); setShowActions(true) }}
+      onMouseEnter={() => { setHovered(true); setActions(true) }}
       onMouseLeave={() => { setHovered(false); setShowActions(false) }}
+      onContextMenu={isEmpty ? undefined : e => e.preventDefault()}
       onTouchStart={startLongPress}
       onTouchEnd={cancelLongPress}
       onTouchMove={cancelLongPress}
@@ -771,7 +833,7 @@ function Top10Card({ entry, index, onEdit, onClear, onNavigate, isCompact }) {
         ) : (
           <>
             {entry.coverImage
-              ? <img src={entry.coverImage} alt="" loading="lazy" style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
+              ? <img src={entry.coverImage} alt="" loading="lazy" draggable={false} style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
               : placeholder(28)
             }
             <div style={{ position: 'absolute', inset: 0, background: 'linear-gradient(180deg, rgba(7,11,22,0.45), transparent 28%)' }} />
@@ -790,13 +852,47 @@ function Top10Card({ entry, index, onEdit, onClear, onNavigate, isCompact }) {
         )}
       </div>
 
+      {/* Visible ⋯ on every filled slot: Edit / Clear without a long press */}
+      {!isEmpty && (
+        <button
+          ref={menuBtnRef}
+          type="button"
+          aria-label={`Options for ${entry.title}`}
+          aria-expanded={showActions}
+          // With a mouse, hovering already opened the actions — a click must
+          // keep them open, not toggle them shut again.
+          onClick={e => { e.stopPropagation(); setShowActions(hovered ? true : !showActions) }}
+          style={{
+            position: 'absolute', top: 0, right: 0, zIndex: 11,
+            width: 44, height: 44, padding: 0, border: 'none', background: 'none',
+            display: 'grid', placeItems: 'center', cursor: 'pointer', color: C.text,
+            transform: hovered ? 'translateY(-10px)' : 'none',
+            transition: 'transform .45s cubic-bezier(.16,1,.3,1)',
+            WebkitTapHighlightColor: 'transparent', touchAction: 'manipulation',
+          }}
+        >
+          <span style={{
+            width: 28, height: 28, borderRadius: '50%', display: 'grid', placeItems: 'center',
+            background: C.veil, border: `1px solid ${showActions ? C.gold : C.borderGold}`,
+            color: showActions ? C.gold : C.text, boxShadow: '0 4px 12px rgba(0,0,0,0.5)',
+          }}>
+            <DotsIcon size={15} />
+          </span>
+        </button>
+      )}
+
       {!isEmpty && (
         <div className="alf-top10-actions" style={{
           position: 'absolute', bottom: 0, left: '50%',
           transform: 'translateX(-50%)', display: showActions ? 'flex' : 'none', gap: 6, zIndex: 10, whiteSpace: 'nowrap',
         }}>
-          <button onClick={e => { e.stopPropagation(); onEdit(); setShowActions(false) }} style={actionBtn(C.primary)}>Edit</button>
-          <button onClick={e => { e.stopPropagation(); onClear(); setShowActions(false) }} style={actionBtn(C.red)}>Clear</button>
+          <button type="button" onClick={e => { e.stopPropagation(); editFromMenu() }} style={actionBtn(C.primary)}>Edit</button>
+          <button
+            type="button"
+            onClick={e => { e.stopPropagation(); clearFromMenu() }}
+            aria-label={confirming ? `Confirm: clear slot ${index + 1}` : `Clear slot ${index + 1}`}
+            style={actionBtn(C.red, confirming)}
+          >{confirming ? 'Confirm' : 'Clear'}</button>
         </div>
       )}
     </div>
@@ -834,37 +930,54 @@ function Top10Skeleton({ isCompact }) {
 
 function Top10Section({ onNavigate, isCompact }) {
   const [entries,   setEntries]   = useState(EMPTY_ENTRIES)
-  const [loading,   setLoading]   = useState(true)
+  // 'loading' | 'ready' | 'error'. Slots can only be edited once the real
+  // list is in: picking into placeholder slots would overwrite the Top 10.
+  const [status,    setStatus]    = useState('loading')
+  const [reloadKey, setReloadKey] = useState(0)
   const [modalSlot, setModalSlot] = useState(null)
-  const { user } = useAuth()
+  const [actionError, setActionError] = useState('')
+  const { user, loading: authLoading } = useAuth()
   const navigate = useNavigate()
 
-  const load = useCallback(async () => {
-    setLoading(true)
-    try {
-      const res = await axios.get(TOP10_LIST)
-      setEntries(normaliseEntries(res.data.entries))
-    } catch {
-      setEntries(EMPTY_ENTRIES())
-    } finally {
-      setLoading(false)
-    }
-  }, [])
+  useEffect(() => {
+    if (authLoading) return
+    let cancelled = false
+    // Signed out: placeholder slots that lead to sign-in (no guaranteed 401)
+    const request = user ? axios.get(TOP10_LIST).then(res => res.data?.entries) : Promise.resolve([])
+    request
+      .then(raw => { if (!cancelled) { setEntries(normaliseEntries(raw)); setStatus('ready') } })
+      .catch(err => {
+        console.error('Top10 load error:', err)
+        if (!cancelled) setStatus('error')
+      })
+    return () => { cancelled = true }
+  }, [user, authLoading, reloadKey])
 
-  useEffect(() => { load() }, [load])
+  const retry = () => { setStatus('loading'); setActionError(''); setReloadKey(k => k + 1) }
+
+  // Saves and clears answer with the updated list; use it, or reload
+  const applyResponse = (data) => {
+    if (Array.isArray(data?.entries)) setEntries(normaliseEntries(data.entries))
+    else setReloadKey(k => k + 1)
+  }
 
   const clearSlot = async (pos) => {
     if (!user) { navigate('/profile'); return }
+    if (status !== 'ready') return
+    setActionError('')
     try {
-      await axios.delete(`${TOP10_SLOT}/${pos}`)
-      load()
+      const res = await axios.delete(`${TOP10_SLOT}/${pos}`)
+      applyResponse(res.data)
     } catch (err) {
       console.error('Top10 clear error:', err)
+      setActionError(err.response?.data?.message || `Couldn’t clear slot ${pos}. Try again.`)
     }
   }
 
   const openEdit = (pos) => {
     if (!user) { navigate('/profile'); return }
+    if (status !== 'ready') return
+    setActionError('')
     setModalSlot(pos)
   }
 
@@ -876,8 +989,15 @@ function Top10Section({ onNavigate, isCompact }) {
   return (
     <section className="alf-section" style={sectionGap(isCompact)}>
       <SectionHeader title="Top 10 Anime" rune="ᛏ" isCompact={isCompact} />
-      {loading ? (
+      {actionError && status === 'ready' && (
+        <div role="alert" style={{ marginBottom: 6, color: C.red, fontSize: 13, display: 'flex', alignItems: 'center', gap: 8 }}>
+          <span aria-hidden="true" style={{ fontFamily: FONT.display }}>ᚾ</span>{actionError}
+        </div>
+      )}
+      {status === 'loading' ? (
         <Top10Skeleton isCompact={isCompact} />
+      ) : status === 'error' ? (
+        <ErrorNotice message="Could not load your Top 10." onRetry={retry} compact={isCompact} />
       ) : (
         <HorizontalScroll
           isCompact={isCompact}
@@ -900,7 +1020,7 @@ function Top10Section({ onNavigate, isCompact }) {
           existingIds={existingIdsForSlot(modalSlot)}
           isCompact={isCompact}
           onClose={closeModal}
-          onSaved={() => load()}
+          onSaved={applyResponse}
         />
       )}
     </section>
@@ -910,28 +1030,12 @@ function Top10Section({ onNavigate, isCompact }) {
 // ── 5. RECENTLY RELEASED ─────────────────────────────────────────────────────
 // Current-season airing anime, sorted by popularity. AniList's
 // season/seasonYear filter is accurate server-side, so no pooling is needed.
-function RecentlyReleasedSection({ onNavigate, isCompact }) {
-  const [items,   setItems]   = useState([])
-  const [loading, setLoading] = useState(true)
+function RecentlyReleasedSection({ rails, onNavigate, isCompact }) {
+  if (rails.loading || rails.error) {
+    return <RailFallback title="Recently Released" rune="ᚾ" rails={rails} isCompact={isCompact} />
+  }
 
-  useEffect(() => {
-    let cancelled = false
-    fetchAnimeDashboard()
-      .then(data => { if (!cancelled) setItems((data?.seasonal || []).slice(0, SEASONAL_COUNT)) })
-      .catch(() => {})
-      .finally(() => { if (!cancelled) setLoading(false) })
-    return () => { cancelled = true }
-  }, [])
-
-  if (loading) return (
-    <section style={sectionGap(isCompact)}>
-      <SectionHeader title="Recently Released" rune="ᚾ" isCompact={isCompact} />
-      <div style={{ display: 'flex', gap: isCompact ? 10 : 16, overflow: 'hidden' }}>
-        {Array.from({ length: isCompact ? 4 : 7 }).map((_, i) => <SkeletonCard key={i} isCompact={isCompact} />)}
-      </div>
-    </section>
-  )
-
+  const items = (rails.data?.seasonal || []).slice(0, SEASONAL_COUNT)
   if (!items.length) return null
 
   return (
@@ -958,31 +1062,24 @@ function pick10(arr, excludeIds) {
   return out.slice(0, 10)
 }
 
-function ExploreSection({ onNavigate, isCompact }) {
-  const [pool,     setPool]     = useState([])
+function ExploreSection({ rails, onNavigate, isCompact }) {
+  // Shares the Dashboard's single AniList request with Trending and
+  // Recently Released.
+  const pool    = rails.data?.explore || []
+  const loading = rails.loading
   const [shown,    setShown]    = useState([])
-  const [loading,  setLoading]  = useState(true)
   const [spinning, setSpinning] = useState(false)
+  const [prevPool, setPrevPool] = useState(null)
   const shownIds  = useRef(new Set())
   const spinTimer = useRef(null)
 
-  useEffect(() => {
-    let cancelled = false
-    // Shares the Dashboard's single AniList request with Trending and
-    // Recently Released, so no stagger delay is needed any more.
-    fetchAnimeDashboard()
-      .catch(() => null)
-      .then(data => {
-        if (cancelled) return
-        const valid = data?.explore || []
-        setPool(valid)
-        const initial = pick10(valid, new Set())
-        shownIds.current = new Set(initial.map(i => i.id))
-        setShown(initial)
-        setLoading(false)
-      })
-    return () => { cancelled = true; clearTimeout(spinTimer.current) }
-  }, [])
+  // A newly arrived pool gets its first 10 picks
+  if (rails.data && pool !== prevPool) {
+    setPrevPool(pool)
+    setShown(pick10(pool, new Set()))
+  }
+  useEffect(() => { shownIds.current = new Set(shown.map(i => i.id)) }, [shown])
+  useEffect(() => () => clearTimeout(spinTimer.current), [])
 
   const refresh = () => {
     if (!pool.length) return
@@ -1015,6 +1112,8 @@ function ExploreSection({ onNavigate, isCompact }) {
       Cast the Runes
     </button>
   )
+
+  if (rails.error) return <RailFallback title="Explore" rune="ᚱ" rails={rails} isCompact={isCompact} />
 
   return (
     <section className="alf-section" style={sectionGap(isCompact)}>
@@ -1117,32 +1216,74 @@ function RecentlyAddedSection({ anime, onNavigate, isCompact }) {
 }
 
 // ── Root Dashboard ────────────────────────────────────────────────────────────
+// Trending, Recently Released and Explore come from one AniList request
+// (fetchAnimeDashboard resolves to null when it fails).
+function useDashboardRails() {
+  const [state,     setState]     = useState({ data: null, loading: true, error: false })
+  const [reloadKey, setReloadKey] = useState(0)
+
+  useEffect(() => {
+    let cancelled = false
+    fetchAnimeDashboard()
+      .catch(() => null)
+      .then(data => { if (!cancelled) setState({ data, loading: false, error: !data }) })
+    return () => { cancelled = true }
+  }, [reloadKey])
+
+  const retry = useCallback(() => {
+    setState({ data: null, loading: true, error: false })
+    setReloadKey(k => k + 1)
+  }, [])
+
+  return { ...state, retry }
+}
+
 export default function Dashboard({ onNavigate, isCompact = false }) {
   const { user, loading: authLoading } = useAuth()
-  const [anime,   setAnime]   = useState([])
-  const [loading, setLoading] = useState(true)
+  const [list,      setList]      = useState({ anime: [], loading: true, error: false })
+  const [reloadKey, setReloadKey] = useState(0)
+  const rails = useDashboardRails()
 
   useEffect(() => {
     if (authLoading) return
-    // Signed out: no personal list to fetch (avoids a guaranteed 401)
-    if (!user) { setAnime([]); setLoading(false); return }
     let cancelled = false
-    axios.get(API)
-      .then(r => { if (!cancelled) setAnime(r.data) })
-      .catch(console.error)
-      .finally(() => { if (!cancelled) setLoading(false) })
+    // Signed out: no personal list to fetch (avoids a guaranteed 401)
+    const request = user ? axios.get(API).then(r => r.data) : Promise.resolve([])
+    request
+      .then(anime => { if (!cancelled) setList({ anime: Array.isArray(anime) ? anime : [], loading: false, error: false }) })
+      .catch(err => {
+        console.error(err)
+        if (!cancelled) setList({ anime: [], loading: false, error: true })
+      })
     return () => { cancelled = true }
-  }, [user, authLoading])
+  }, [user, authLoading, reloadKey])
+
+  const retryList = () => {
+    setList({ anime: [], loading: true, error: false })
+    setReloadKey(k => k + 1)
+  }
+
+  const { anime, loading, error } = list
 
   return (
     <div style={{ width: '100%' }}>
-      <StatsRow anime={anime} isCompact={isCompact} />
-      <TrendingSection onNavigate={onNavigate} isCompact={isCompact} />
-      {!loading && <CurrentlyWatchingSection anime={anime} onNavigate={onNavigate} isCompact={isCompact} />}
+      {/* A failed list load must not read as an empty list (all zeros) */}
+      {error ? (
+        <ErrorNotice
+          message="Could not load your list, so your stats can’t be counted."
+          onRetry={retryList}
+          compact={isCompact}
+          style={{ marginBottom: isCompact ? 40 : 60 }}
+        />
+      ) : (
+        <StatsRow anime={anime} isCompact={isCompact} />
+      )}
+      <TrendingSection rails={rails} onNavigate={onNavigate} isCompact={isCompact} />
+      {!loading && !error && <CurrentlyWatchingSection anime={anime} onNavigate={onNavigate} isCompact={isCompact} />}
       <Top10Section onNavigate={onNavigate} isCompact={isCompact} />
-      <RecentlyReleasedSection onNavigate={onNavigate} isCompact={isCompact} />
-      <ExploreSection onNavigate={onNavigate} isCompact={isCompact} />
-      {!loading && <RecentlyAddedSection anime={anime} onNavigate={onNavigate} isCompact={isCompact} />}
+      <RecentlyReleasedSection rails={rails} onNavigate={onNavigate} isCompact={isCompact} />
+      <ExploreSection rails={rails} onNavigate={onNavigate} isCompact={isCompact} />
+      {!loading && !error && <RecentlyAddedSection anime={anime} onNavigate={onNavigate} isCompact={isCompact} />}
     </div>
   )
 }

@@ -12,6 +12,7 @@ import {
 import { C, FONT, FORMAT_COLOR } from './theme'
 import { ElvenStar, Filigree, RuneStone, KnotRule } from './ornaments'
 import { clickable } from './a11y'
+import { ErrorNotice, BusyNote } from './feedback'
 
 const FILTERS = [
   { label: 'All',     display: 'All',     color: C.primary },
@@ -273,6 +274,7 @@ export default function SearchPage({ query: initialQuery, onSearch, onSelectAnim
   const [results, setResults]           = useState([])
   const [loading, setLoading]           = useState(false)
   const [searched, setSearched]         = useState(false)
+  const [failed, setFailed]             = useState(false)
   const [activeFilter, setActiveFilter] = useState('All')
   const [focused, setFocused]           = useState(false)
   const [btnHover, setBtnHover]         = useState(false)
@@ -284,14 +286,17 @@ export default function SearchPage({ query: initialQuery, onSearch, onSelectAnim
     const id = ++requestId.current
     setLoading(true)
     setSearched(true)
+    setFailed(false)
     setActiveFilter('All')
     try {
       const res = await searchAnime(q)
       if (id !== requestId.current) return
       setResults(res)
     } catch {
+      // AniList couldn't be reached: an error with Retry, not "No results"
       if (id !== requestId.current) return
       setResults([])
+      setFailed(true)
     } finally {
       if (id === requestId.current) setLoading(false)
     }
@@ -416,7 +421,7 @@ export default function SearchPage({ query: initialQuery, onSearch, onSelectAnim
               letterSpacing: isCompact ? '0.16em' : '0.26em', color: C.text, margin: 0,
               textTransform: 'uppercase', whiteSpace: 'nowrap',
             }}>Results</h2>
-            {!loading && (
+            {!loading && !failed && (
               <span aria-live="polite" style={{
                 fontSize: 11, color: C.primary, fontFamily: FONT.display, fontWeight: 600,
                 border: `1px solid ${C.primary}44`, padding: '2px 9px', borderRadius: 999, background: C.primarySoft,
@@ -427,6 +432,7 @@ export default function SearchPage({ query: initialQuery, onSearch, onSelectAnim
             )}
           </div>
           <KnotRule color={C.gold} style={{ marginTop: 12 }} />
+          <BusyNote active={loading} style={{ marginTop: 14 }} />
         </div>
       )}
 
@@ -467,7 +473,15 @@ export default function SearchPage({ query: initialQuery, onSearch, onSelectAnim
       }}>
         {loading && Array.from({ length: 12 }).map((_, i) => <SkeletonCard key={i} />)}
 
-        {!loading && searched && filtered.length === 0 && <EmptyResults query={query} isCompact={isCompact} />}
+        {!loading && failed && (
+          <ErrorNotice
+            message="AniList could not be reached. The search did not go through."
+            onRetry={() => runSearch(initialQuery || query)}
+            compact={isCompact}
+          />
+        )}
+
+        {!loading && searched && !failed && filtered.length === 0 && <EmptyResults query={query} isCompact={isCompact} />}
 
         {!loading && filtered.map((item, i) => (
           <ResultCard key={item.id} item={item} index={i} onSelect={onSelectAnime} isCompact={isCompact} />

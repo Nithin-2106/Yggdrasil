@@ -15,6 +15,21 @@ export const STATUS_CONFIG = {
 }
 export const STATUSES = Object.keys(STATUS_CONFIG)
 
+// Editable in the modal so a mis-detected origin or format can be corrected
+export const DRAMA_TYPES = [
+  { key: 'Kdrama', label: 'Korean' },
+  { key: 'Cdrama', label: 'Chinese' },
+  { key: 'Jdrama', label: 'Japanese' },
+]
+export const FORMATS = ['Series', 'Movie', 'Special']
+
+// Today as the date inputs store it ('YYYY-MM-DD', local calendar day)
+export function todayInputDate() {
+  const d = new Date()
+  const pad = n => String(n).padStart(2, '0')
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`
+}
+
 // Shared detection; the backend enum has no generic 'Drama', so fall back to Kdrama.
 export function detectType(item) {
   const type = detectDramaType(item)

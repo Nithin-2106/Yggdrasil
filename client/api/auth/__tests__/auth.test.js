@@ -132,11 +132,11 @@ describe('POST /api/auth/register', () => {
     expect(res.statusCode).toBe(400)
   })
 
-  it('rejects a password under 6 characters', async () => {
+  it('rejects a password under 8 characters', async () => {
     const { req, res } = mockReqRes({
       method: 'POST',
       query: { action: 'register' },
-      body: { username: 'shadow', email: 'shadow@example.com', password: '123' },
+      body: { username: 'shadow', email: 'shadow@example.com', password: 'hunter2' },
     })
 
     await handler(req, res)
@@ -367,6 +367,62 @@ describe('Rate limiting', () => {
     })
     await handler(req, res)
 
+    expect(res.statusCode).toBe(201)
+  })
+})
+
+describe('Sessions', () => {
+  const me = token => {
+    const { req, res } = mockReqRes({ method: 'GET', query: { action: 'me' }, headers: { authorization: `Bearer ${token}` } })
+    return handler(req, res).then(() => res)
+  }
+
+  it('renews a token that is more than a day old', async () => {
+    const user = await User.create({ username: 'old', email: 'old@example.com', password: 'hunter22' })
+    const twoDaysAgo = Math.floor(Date.now() / 1000) - 2 * 86400
+    const token = jwt.sign({ id: user._id, tv: 0, iat: twoDaysAgo }, process.env.JWT_SECRET, { expiresIn: '30d' })
+    const res = await me(token)
+    expect(res.statusCode).toBe(200)
+    expect(typeof res._json.token).toBe('string')
+    expect((await me(res._json.token)).statusCode).toBe(200)
+  })
+
+  it('does not renew a fresh token', async () => {
+    const user = await User.create({ username: 'fresh', email: 'fresh@example.com', password: 'hunter22' })
+    const token = jwt.sign({ id: user._id, tv: 0 }, process.env.JWT_SECRET, { expiresIn: '30d' })
+    expect((await me(token))._json.token).toBeUndefined()
+  })
+
+  it('sign out everywhere invalidates existing tokens', async () => {
+    const user = await User.create({ username: 'many', email: 'many@example.com', password: 'hunter22' })
+    const token = jwt.sign({ id: user._id, tv: 0 }, process.env.JWT_SECRET, { expiresIn: '30d' })
+    const { req, res } = mockReqRes({ method: 'POST', query: { action: 'logout-all' }, headers: { authorization: `Bearer ${token}` } })
+    await handler(req, res)
+    expect(res.statusCode).toBe(200)
+    expect((await me(token)).statusCode).toBe(401)
+  })
+
+  it('one account failing to log in does not lock out another on the same network', async () => {
+    await User.create({ username: 'victim', email: 'victim@example.com', password: 'hunter22' })
+    await User.create({ username: 'other', email: 'other@example.com', password: 'hunter22' })
+    for (let i = 0; i < 6; i++) {
+      const { req, res } = mockReqRes({ method: 'POST', query: { action: 'login' }, body: { email: 'victim@example.com', password: 'wrongpass' } })
+      await handler(req, res)
+    }
+    const { req, res } = mockReqRes({ method: 'POST', query: { action: 'login' }, body: { email: 'other@example.com', password: 'hunter22' } })
+    await handler(req, res)
+    expect(res.statusCode).toBe(200)
+  })
+
+  it('trying a taken username does not count toward the sign-up limit', async () => {
+    await User.create({ username: 'taken', email: 'taken@example.com', password: 'hunter22' })
+    for (let i = 0; i < 8; i++) {
+      const { req, res } = mockReqRes({ method: 'POST', query: { action: 'register' }, body: { username: 'taken', email: `t${i}@example.com`, password: 'hunter22' } })
+      await handler(req, res)
+      expect(res.statusCode).toBe(400)
+    }
+    const { req, res } = mockReqRes({ method: 'POST', query: { action: 'register' }, body: { username: 'freeName', email: 'free@example.com', password: 'hunter22' } })
+    await handler(req, res)
     expect(res.statusCode).toBe(201)
   })
 })

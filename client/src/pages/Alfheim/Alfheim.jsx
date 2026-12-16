@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useRef } from 'react'
 import { useIsCompact } from '../../hooks/useMediaQuery'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import SearchPage  from './SearchPage'
@@ -12,6 +12,7 @@ import ErrorBoundary from '../../components/ErrorBoundary'
 import { useAuth } from '../../context/AuthContext'
 import { C, FONT } from './theme'
 import { ElvenStar, TreeGlyph, KnotRule } from './ornaments'
+import { useScrollMemory } from './useScrollMemory'
 import './alfheim.css'
 
 function SearchIcon({ size = 15, color }) {
@@ -151,6 +152,7 @@ function Navbar({ activePage, onNavigate, onSearch, isCompact }) {
   const links    = ['Dashboard', 'Browse', 'My List']
   const [menuOpen, setMenuOpen] = useState(false)
   const [scrolled, setScrolled] = useState(false)
+  const menuBtnRef = useRef(null)
 
   // Auto-close the mobile panel if the viewport grows past the breakpoint
   useEffect(() => { if (!isCompact) setMenuOpen(false) }, [isCompact])
@@ -166,7 +168,8 @@ function Navbar({ activePage, onNavigate, onSearch, isCompact }) {
   // Escape closes the mobile panel
   useEffect(() => {
     if (!menuOpen) return
-    const onKey = e => { if (e.key === 'Escape') setMenuOpen(false) }
+    // and hands focus back to the menu button
+    const onKey = e => { if (e.key === 'Escape') { setMenuOpen(false); menuBtnRef.current?.focus() } }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
   }, [menuOpen])
@@ -238,6 +241,7 @@ function Navbar({ activePage, onNavigate, onSearch, isCompact }) {
 
           {isCompact && (
             <button
+              ref={menuBtnRef}
               onClick={() => setMenuOpen(o => !o)}
               aria-label={menuOpen ? 'Close menu' : 'Open menu'}
               aria-expanded={menuOpen}
@@ -391,8 +395,8 @@ export default function Alfheim() {
     else handleNavigate('Dashboard')
   }
 
-  // Each page change starts at the top
-  useEffect(() => { window.scrollTo({ top: 0, behavior: 'instant' }) }, [activePage])
+  // Each new page starts at the top; Back/Forward returns to where you were
+  useScrollMemory(activePage === 'Info' ? `Info-${selectedAnimeId}` : activePage)
 
   return (
     <div className="alf-root" style={{ minHeight: '100vh', background: C.bg, color: C.text, overflowX: 'clip' }}>

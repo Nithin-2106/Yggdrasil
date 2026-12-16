@@ -17,6 +17,7 @@ import { C, FONT, FORMAT_COLOR } from './theme'
 import { Filigree, RuneStone, ElvenStar, KnotRule } from './ornaments'
 import { clickable } from './a11y'
 import EntryModal from './EntryModal'
+import { RetryButton, BusyNote } from './feedback'
 import { STATUS_CONFIG, myRatingColor, episodeProgress } from './entryShared'
 
 const API = '/api/media/anime'
@@ -261,6 +262,7 @@ export default function InfoPage({ anilistId, onBack }) {
   const [data,         setData]         = useState(null)
   const [existing,     setExisting]     = useState(null)
   const [loading,      setLoading]      = useState(true)
+  const [reloadKey,    setReloadKey]    = useState(0)
   const [showModal,    setShowModal]    = useState(false)
   const [showAllCast,  setShowAllCast]  = useState(false)
   const [showSpoilers, setShowSpoilers] = useState(false)
@@ -276,9 +278,10 @@ export default function InfoPage({ anilistId, onBack }) {
     }
   }, [user])
 
+  // Alfheim scrolls a newly opened title to the top (and restores the
+  // position on Back), so this page doesn't scroll itself.
   useEffect(() => {
     if (!anilistId) return
-    window.scrollTo({ top: 0, behavior: 'instant' })
     // Per-title state starts fresh: Alfheim keys InfoPage by anilistId,
     // so a different title remounts this component instead of resetting here.
 
@@ -299,11 +302,17 @@ export default function InfoPage({ anilistId, onBack }) {
     }
     run()
     return () => { cancelled = true }
-  }, [anilistId, fetchExisting])
+  }, [anilistId, fetchExisting, reloadKey])
 
   const closeModal = useCallback(() => setShowModal(false), [])
+  const retry = () => { setLoading(true); setReloadKey(k => k + 1) }
 
-  if (loading) return <Spinner isCompact={isCompact} />
+  if (loading) return (
+    <>
+      <BusyNote style={{ marginBottom: 18 }} />
+      <Spinner isCompact={isCompact} />
+    </>
+  )
 
   if (!data) return (
     <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 16, padding: '64px 0', textAlign: 'center' }}>
@@ -316,6 +325,7 @@ export default function InfoPage({ anilistId, onBack }) {
       )}
       <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', justifyContent: 'center' }}>
         <button type="button" onClick={onBack} style={{ fontFamily: FONT.display, fontSize: 11, letterSpacing: '0.22em', color: C.gold, background: C.goldSoft, border: `1px solid ${C.borderGold}`, borderRadius: 999, padding: '0 22px', minHeight: 44, cursor: 'pointer' }}>← BACK</button>
+        <RetryButton onClick={retry} />
         {existing && (
           <button type="button" onClick={() => setShowModal(true)} style={{ fontFamily: FONT.display, fontSize: 11, letterSpacing: '0.22em', color: C.primary, background: C.primarySoft, border: `1px solid ${C.primary}55`, borderRadius: 999, padding: '0 22px', minHeight: 44, cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: 8 }}>
             <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16v4z" /><path d="M13.5 6.5l4 4" /></svg>
@@ -330,6 +340,7 @@ export default function InfoPage({ anilistId, onBack }) {
           onClose={closeModal}
           onSaved={() => { setShowModal(false); fetchExisting(Number(anilistId)) }}
           onDeleted={() => { setShowModal(false); setExisting(null) }}
+          onFoundExisting={setExisting}
           isCompact={isCompact}
         />
       )}
@@ -736,6 +747,9 @@ export default function InfoPage({ anilistId, onBack }) {
           onClose={closeModal}
           onSaved={() => { setShowModal(false); fetchExisting(data.id) }}
           onDeleted={() => { setShowModal(false); setExisting(null) }}
+          // Saving as new hit "already in your list": the modal switches to
+          // the stored entry and the page follows it
+          onFoundExisting={setExisting}
           isCompact={isCompact}
         />
       )}

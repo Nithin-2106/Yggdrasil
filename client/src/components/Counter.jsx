@@ -94,12 +94,15 @@ export default function Counter({
 
   return (
     <span className="counter-container" style={containerStyle}>
-      <span className="counter-counter" style={{ ...defaultCounterStyle, ...counterStyle }}>
+      {/* Screen readers get the plain number; the rolling digits (each a
+          column of 0–9) are hidden from them, or they'd read "0 1 2 3…". */}
+      <span className="counter-sr">{value}</span>
+      <span className="counter-counter" aria-hidden="true" style={{ ...defaultCounterStyle, ...counterStyle }}>
         {resolvedPlaces.map((place, i) => (
           <Digit key={i} place={place} value={value} height={height} digitStyle={digitStyle} />
         ))}
       </span>
-      <span className="gradient-container">
+      <span className="gradient-container" aria-hidden="true">
         <span className="top-gradient" style={topGradientStyle ?? { height: gradientHeight, background: `linear-gradient(to bottom, ${gradientFrom}, ${gradientTo})` }} />
         <span className="bottom-gradient" style={bottomGradientStyle ?? { height: gradientHeight, background: `linear-gradient(to top, ${gradientFrom}, ${gradientTo})` }} />
       </span>

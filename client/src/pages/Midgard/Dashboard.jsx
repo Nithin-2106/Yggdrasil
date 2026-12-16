@@ -1,7 +1,7 @@
 import { useState, useEffect, useRef, useCallback } from 'react'
 import axios from 'axios'
 import { useNavigate } from 'react-router-dom'
-import { searchDramas } from '../../utils/tmdbSearch'
+import { searchDramas, detectDramaType, BLOCKED_GENRES } from '../../utils/tmdbSearch'
 import { withCache, Uncached } from '../../utils/apiCache'
 import { useAuth }      from '../../context/AuthContext'
 import Counter          from '../../components/Counter'
@@ -10,6 +10,7 @@ import { Filigree, RuneStone, SerpentEmblem, KnotRule } from './ornaments'
 import { clickable } from './a11y'
 import EntryModal from './EntryModal'
 import { episodeProgress } from './entryShared'
+import { useDialog } from './useDialog'
 
 const TMDB_BASE  = '/api/tmdb'
 const IMG_BASE   = 'https://image.tmdb.org/t/p'
@@ -19,11 +20,9 @@ const TOP10_API  = '/api/top10'
 // ── Drama type helpers ────────────────────────────────────────────────────────
 const ALLOWED_COUNTRIES = new Set(['KR', 'CN', 'TW', 'HK', 'JP'])
 const ALLOWED_LANGUAGES = new Set(['ko', 'zh', 'ja'])
-// 16 = Animation (TMDB TV genre) — this is what keeps anime out of Midgard.
-// Every fetch in this file (and the Top 10 search modal) runs through
-// isValidDrama() instead of duplicating this check inline, so there's
-// exactly one place to adjust if TMDB ever mis-tags something.
-const BLOCKED_GENRES = new Set([16, 10764, 10767, 10763, 10766])
+// BLOCKED_GENRES (shared with search) includes 16 = Animation — this is what
+// keeps anime out of Midgard. Every fetch in this file (and the Top 10 search
+// modal) runs through isValidDrama() instead of duplicating this check inline.
 
 function isValidDrama(item) {
   const countries = (item.origin_country || []).map(c => c.toUpperCase())
@@ -38,14 +37,8 @@ function isValidDrama(item) {
   )
 }
 
-function getDramaType(item) {
-  const countries = (item.origin_country || []).map(c => c.toUpperCase())
-  const lang      = (item.original_language || '').toLowerCase()
-  if (countries.includes('KR') || lang === 'ko') return 'Kdrama'
-  if (['CN', 'TW', 'HK'].some(c => countries.includes(c)) || lang === 'zh') return 'Cdrama'
-  if (countries.includes('JP') || lang === 'ja') return 'Jdrama'
-  return 'Drama'
-}
+// Original language first, origin country as the fallback (co-productions)
+const getDramaType = detectDramaType
 
 // `compact` gives a short code (KR/CN/JP) for tight mobile card corners
 // where the full word would collide with an adjacent badge.
@@ -67,17 +60,41 @@ const typeColor = type => TYPE_COLOR[type] || C.primary
 // Maps a Top 10 region tab to the drama "type" it's allowed to contain.
 const REGION_TYPE = { Korean: 'Kdrama', Chinese: 'Cdrama', Japanese: 'Jdrama' }
 
-// TMDB discover helper — a failed or non-OK page just contributes nothing.
-const discover = query =>
-  fetch(`${TMDB_BASE}?path=discover/tv&${query}`)
-    .then(r => (r.ok ? r.json() : {}))
+// TMDB list helpers. A single page rejects on failure; settledResults() then
+// keeps whatever pages did load and only rejects when every one failed, so a
+// rail can tell "TMDB is unreachable" apart from "nothing matched".
+const tmdbList = (path, query) =>
+  fetch(`${TMDB_BASE}?path=${path}&${query}`)
+    .then(r => { if (!r.ok) throw new Error(`HTTP ${r.status}`); return r.json() })
     .then(d => d.results || [])
-    .catch(() => [])
+const discover = query => tmdbList('discover/tv', query)
+
+async function settledResults(promises) {
+  const settled = await Promise.allSettled(promises)
+  if (settled.length && settled.every(p => p.status === 'rejected')) {
+    throw new Error('Could not reach TMDB', { cause: settled[0].reason })
+  }
+  return settled.flatMap(p => (p.status === 'fulfilled' ? p.value : []))
+}
+
+function dedupeById(items) {
+  const seen = new Set()
+  return items.filter(item => {
+    if (seen.has(item.id)) return false
+    seen.add(item.id)
+    return true
+  })
+}
+
+const isoDay = (msAgo = 0) => new Date(Date.now() - msAgo).toISOString().split('T')[0]
+const DAY_MS = 24 * 60 * 60 * 1000
 
 // Each rail's finished list is kept in the browser for a few hours, so a
 // reload doesn't refire its dozen TMDB requests. An empty result (every
 // request failed) is never cached.
 const RAIL_TTL = 3 * 60 * 60 * 1000
+// An empty list (genuinely nothing matched) isn't cached either; a total
+// failure rejects so the rail can offer Retry.
 const cachedRail = (key, build) =>
   withCache(key, RAIL_TTL, async () => {
     const list = await build()
@@ -418,36 +435,85 @@ function RailSkeleton({ title, rune, isCompact }) {
   )
 }
 
-// ── 2. TRENDING ───────────────────────────────────────────────────────────────
-function TrendingSection({ onNavigate, isCompact }) {
-  const [items,   setItems]   = useState([])
-  const [loading, setLoading] = useState(true)
+// Small in-rail failure notice: the rail keeps its place and offers Retry.
+function InlineError({ text, onRetry, isCompact }) {
+  return (
+    <div role="alert" style={{
+      display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap',
+      gap: 12, padding: isCompact ? '12px 14px' : '14px 20px', borderRadius: 14,
+      background: `linear-gradient(90deg, ${C.red}12, rgba(14,24,32,0.55) 60%)`,
+      border: `1px solid ${C.red}33`, minWidth: 0,
+    }}>
+      <span style={{ fontFamily: FONT.story, fontStyle: 'italic', fontSize: 16, color: C.textMuted, minWidth: 0 }}>{text}</span>
+      {onRetry && (
+        <button type="button" onClick={onRetry} style={{
+          fontFamily: FONT.display, fontSize: 10.5, fontWeight: 600, letterSpacing: '0.2em',
+          color: C.gold, background: C.goldSoft, border: `1px solid ${C.borderGold}`,
+          borderRadius: 999, padding: '0 18px', minHeight: 44, cursor: 'pointer', flexShrink: 0,
+        }}>RETRY</button>
+      )}
+    </div>
+  )
+}
 
+function RailError({ title, rune, onRetry, isCompact }) {
+  return (
+    <section className="mid-section" style={sectionGap(isCompact)}>
+      <SectionHeader title={title} rune={rune} isCompact={isCompact} />
+      <InlineError text="Couldn’t load this rail." onRetry={onRetry} isCompact={isCompact} />
+    </section>
+  )
+}
+
+// Loads a cached rail; `retry` re-runs it after a failure.
+function useRail(load) {
+  const [state, setState] = useState({ items: [], loading: true, error: false })
+  const [attempt, setAttempt] = useState(0)
+  const loadRef = useRef(load)
   useEffect(() => {
     let cancelled = false
-    const currentYear = new Date().getFullYear()
-    const countries = ['KR', 'CN', 'JP', 'TW']
-
-    cachedRail(`tmdb:dash:trending:${currentYear}`, async () => {
-      const pages = await Promise.all(countries.flatMap(country =>
-        [1, 2, 3].map(page =>
-          discover(`with_origin_country=${country}&first_air_date_year=${currentYear}&sort_by=popularity.desc&page=${page}`)
-        )
-      ))
-      const seen = new Set()
-      return pages.flat().filter(item => {
-        if (seen.has(item.id)) return false
-        seen.add(item.id)
-        const year = item.first_air_date ? item.first_air_date.split('-')[0] : null
-        return isValidDrama(item) && year === String(currentYear)
-      }).sort((a, b) => (b.popularity || 0) - (a.popularity || 0)).slice(0, 45)
-    })
-      .then(filtered => { if (!cancelled) setItems(filtered) })
-      .finally(() => { if (!cancelled) setLoading(false) })
+    loadRef.current()
+      .then(items => { if (!cancelled) setState({ items, loading: false, error: false }) })
+      .catch(err => {
+        console.error(err)
+        if (!cancelled) setState({ items: [], loading: false, error: true })
+      })
     return () => { cancelled = true }
+  }, [attempt])
+  const retry = useCallback(() => {
+    setState({ items: [], loading: true, error: false })
+    setAttempt(a => a + 1)
   }, [])
+  return { ...state, retry }
+}
+
+// ── 2. TRENDING ───────────────────────────────────────────────────────────────
+// TMDB's weekly trending TV chart, kept to Korean/Chinese/Japanese dramas.
+// The chart is global, so several pages are read; if it still yields only a
+// handful, popular dramas that first aired in the last ~60 days top it up.
+const TRENDING_PAGES = [1, 2, 3, 4, 5, 6]
+const loadTrending = () => {
+  const today = isoDay()
+  return cachedRail(`tmdb:dash:trending-week:${today}`, async () => {
+    const results = await settledResults(TRENDING_PAGES.map(page => tmdbList('trending/tv/week', `page=${page}`)))
+    let list = dedupeById(results).filter(isValidDrama)
+    if (list.length < 12) {
+      const since = isoDay(60 * DAY_MS)
+      const extra = await settledResults(['ko', 'zh', 'ja'].map(lang =>
+        discover(`with_original_language=${lang}&first_air_date.gte=${since}&first_air_date.lte=${today}&sort_by=popularity.desc`)
+      )).catch(() => [])
+      const more = extra.filter(isValidDrama).sort((a, b) => (b.popularity || 0) - (a.popularity || 0))
+      list = dedupeById([...list, ...more])
+    }
+    return list.slice(0, 45)
+  })
+}
+
+function TrendingSection({ onNavigate, isCompact }) {
+  const { items, loading, error, retry } = useRail(loadTrending)
 
   if (loading) return <RailSkeleton title="Trending This Week" rune="ᛚ" isCompact={isCompact} />
+  if (error) return <RailError title="Trending This Week" rune="ᛚ" onRetry={retry} isCompact={isCompact} />
 
   if (!items.length) return null
 
@@ -536,8 +602,13 @@ function WatchingCard({ drama, onNavigate, onEdit, isCompact }) {
   )
 }
 
+// Most recently touched first (updatedAt, falling back to createdAt)
+const touchedAt = d => new Date(d.updatedAt || d.createdAt || 0).getTime() || 0
+
 function CurrentlyWatchingSection({ dramas, onNavigate, onEdit, isCompact }) {
-  const watching = dramas.filter(d => d.status === 'Watching')
+  const watching = dramas
+    .filter(d => d.status === 'Watching')
+    .sort((a, b) => touchedAt(b) - touchedAt(a))
   if (!watching.length) return null
   return (
     <section className="mid-section" style={sectionGap(isCompact)}>
@@ -556,6 +627,7 @@ function Top10SearchModal({ position, region, existingIds, onClose, onSaved, isC
   const [loading, setLoading] = useState(false)
   const [saving,  setSaving]  = useState(false)
   const [error,   setError]   = useState('')
+  const [failed,  setFailed]  = useState(false)
   const [focused, setFocused] = useState(false)
   const inputRef  = useRef(null)
   const searchReq = useRef(0)
@@ -571,6 +643,7 @@ function Top10SearchModal({ position, region, existingIds, onClose, onSaved, isC
     try {
       const res = await searchDramas(q)
       if (reqId !== searchReq.current) return
+      setFailed(false)
       // Region-locked: Korean Top 10 can only ever surface Kdrama results,
       // same for Chinese/Japanese. isValidDrama is still the shared guard
       // that keeps anime and non-drama TV out entirely.
@@ -580,7 +653,7 @@ function Top10SearchModal({ position, region, existingIds, onClose, onSaved, isC
            .slice(0, 12)
       )
     } catch {
-      if (reqId === searchReq.current) setResults([])
+      if (reqId === searchReq.current) { setResults([]); setFailed(true) }
     } finally {
       if (reqId === searchReq.current) setLoading(false)
     }
@@ -592,16 +665,9 @@ function Top10SearchModal({ position, region, existingIds, onClose, onSaved, isC
     return () => clearTimeout(t)
   }, [query, runSearch])
 
-  useEffect(() => { inputRef.current?.focus() }, [])
-
-  // Escape closes; the page behind doesn't scroll while the modal is open
-  useEffect(() => {
-    const onKey = e => { if (e.key === 'Escape') onClose() }
-    window.addEventListener('keydown', onKey)
-    const prev = document.body.style.overflow
-    document.body.style.overflow = 'hidden'
-    return () => { window.removeEventListener('keydown', onKey); document.body.style.overflow = prev }
-  }, [onClose])
+  // Focus goes to the search field on open and back to the opener on close;
+  // Escape closes; the page behind doesn't scroll.
+  const dialogRef = useDialog(onClose, { initialFocus: inputRef })
 
   const select = async (item) => {
     if (saving || existingIds.includes(item.id)) return
@@ -634,7 +700,8 @@ function Top10SearchModal({ position, region, existingIds, onClose, onSaved, isC
         padding: isCompact ? 12 : 24,
       }}
     >
-      <div role="dialog" aria-modal="true" aria-label={`Choose ${targetWord} drama for Top 10 slot ${position}`} style={{
+      <div ref={dialogRef} tabIndex={-1} role="dialog" aria-modal="true" aria-label={`Choose ${targetWord} drama for Top 10 slot ${position}`} style={{
+        outline: 'none',
         background: `linear-gradient(180deg, ${C.surfaceHover}, ${C.surface} 30%)`,
         border: `1px solid ${C.borderGold}`, borderRadius: 18,
         width: '100%', maxWidth: 620, maxHeight: '85vh', overflowY: 'auto',
@@ -662,7 +729,7 @@ function Top10SearchModal({ position, region, existingIds, onClose, onSaved, isC
           </div>
           <button
             onClick={onClose} aria-label="Close"
-            style={{ width: 36, height: 36, flexShrink: 0, borderRadius: '50%', background: 'rgba(255,255,255,0.04)', border: `1px solid rgba(255,255,255,0.08)`, color: C.textMuted, fontSize: 18, cursor: 'pointer', lineHeight: 1 }}
+            style={{ width: 44, height: 44, flexShrink: 0, borderRadius: '50%', background: 'rgba(255,255,255,0.04)', border: `1px solid rgba(255,255,255,0.08)`, color: C.textMuted, fontSize: 18, cursor: 'pointer', lineHeight: 1 }}
           >×</button>
         </div>
 
@@ -712,7 +779,13 @@ function Top10SearchModal({ position, region, existingIds, onClose, onSaved, isC
 
         {error && <div role="alert" style={{ padding: '0 24px 12px', color: C.red, fontSize: 12 }}>{error}</div>}
 
-        {!loading && query.trim() && results.length === 0 && (
+        {!loading && query.trim() && failed && (
+          <div style={{ padding: `0 ${isCompact ? 18 : 24}px 20px` }}>
+            <InlineError text="Search failed — couldn’t reach TMDB." onRetry={() => runSearch(query)} isCompact={isCompact} />
+          </div>
+        )}
+
+        {!loading && query.trim() && !failed && results.length === 0 && (
           <div style={{ padding: '0 24px 28px', textAlign: 'center', color: C.textMuted, fontSize: 16, fontFamily: FONT.story, fontStyle: 'italic' }}>
             No {targetWord.toLowerCase()} dramas found for “{query}”
           </div>
@@ -743,7 +816,7 @@ function Top10SearchModal({ position, region, existingIds, onClose, onSaved, isC
                   onMouseLeave={e => { e.currentTarget.style.borderColor = C.borderPrimary }}
                 >
                   {item.poster_path
-                    ? <img src={`${IMG_BASE}/w185${item.poster_path}`} alt="" style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
+                    ? <img src={`${IMG_BASE}/w185${item.poster_path}`} alt="" draggable={false} style={{ width: '100%', height: '100%', objectFit: 'cover', WebkitTouchCallout: 'none' }} />
                     : placeholder(24)
                   }
                   {dup && (
@@ -767,9 +840,24 @@ function Top10SearchModal({ position, region, existingIds, onClose, onSaved, isC
   )
 }
 
+function MoreIcon({ color }) {
+  return (
+    <svg width="16" height="16" viewBox="0 0 24 24" fill={color} aria-hidden="true">
+      <circle cx="5" cy="12" r="2" /><circle cx="12" cy="12" r="2" /><circle cx="19" cy="12" r="2" />
+    </svg>
+  )
+}
+
 function Top10Card({ entry, index, onEdit, onClear, onNavigate, isCompact }) {
-  const [hovered,     setHovered]     = useState(false)
-  const [showActions, setShowActions] = useState(false)
+  const [hovered,      setHovered]      = useState(false)
+  const [showActions,  setShowActionsRaw] = useState(false)
+  // Clear asks twice: the first tap arms it, the second clears.
+  const [confirmClear, setConfirmClear] = useState(false)
+  const [clearing,     setClearing]     = useState(false)
+  const setShowActions = useCallback(v => {
+    setShowActionsRaw(v)
+    if (!v) setConfirmClear(false)
+  }, [])
   const isEmpty   = !entry.tmdbId
   const tColor    = entry.type ? typeColor(entry.type) : C.textDim
   const rankColor = index < 3 ? RANK_COLOR[index] : index <= 5 ? C.primary : C.aurora
@@ -807,7 +895,7 @@ function Top10Card({ entry, index, onEdit, onClear, onNavigate, isCompact }) {
   // Clear a pending long-press timer on unmount
   useEffect(() => () => clearTimeout(longPressTimer.current), [])
 
-  // Tap outside closes the buttons once they're shown via long-press.
+  // Tap/click outside closes the buttons once they're shown via ⋯ or long-press.
   useEffect(() => {
     if (!showActions) return
     const handleOutside = (e) => {
@@ -815,14 +903,24 @@ function Top10Card({ entry, index, onEdit, onClear, onNavigate, isCompact }) {
         setShowActions(false)
       }
     }
-    document.addEventListener('touchstart', handleOutside)
-    return () => document.removeEventListener('touchstart', handleOutside)
-  }, [showActions])
+    document.addEventListener('pointerdown', handleOutside)
+    return () => document.removeEventListener('pointerdown', handleOutside)
+  }, [showActions, setShowActions])
 
-  const actionBtn = color => ({
+  const handleClear = async (e) => {
+    e.stopPropagation()
+    if (!confirmClear) { setConfirmClear(true); return }
+    setClearing(true)
+    const ok = await onClear()
+    setClearing(false)
+    setConfirmClear(false)
+    if (ok) setShowActions(false)
+  }
+
+  const actionBtn = (color, solid = false) => ({
     fontFamily: FONT.display, fontSize: 9.5, fontWeight: 600, letterSpacing: '0.12em',
-    color, background: 'rgba(9,16,21,0.96)',
-    border: `1px solid ${color}55`, borderRadius: 999, padding: '7px 14px', minHeight: 30, cursor: 'pointer',
+    color: solid ? C.bg : color, background: solid ? color : 'rgba(9,16,21,0.96)',
+    border: `1px solid ${solid ? color : color + '55'}`, borderRadius: 999, padding: '0 12px', minHeight: isCompact ? 36 : 32, cursor: 'pointer',
   })
 
   return (
@@ -830,11 +928,12 @@ function Top10Card({ entry, index, onEdit, onClear, onNavigate, isCompact }) {
       ref={wrapperRef}
       className="mid-top10"
       style={{ position: 'relative', flexShrink: 0, display: 'flex', alignItems: 'flex-end', paddingBottom: actionsGap, scrollSnapAlign: 'start' }}
-      onMouseEnter={() => { setHovered(true); setShowActions(true) }}
+      onMouseEnter={() => { setHovered(true); if (!isEmpty) setShowActions(true) }}
       onMouseLeave={() => { setHovered(false); setShowActions(false) }}
       onTouchStart={startLongPress}
       onTouchEnd={cancelLongPress}
       onTouchMove={cancelLongPress}
+      onContextMenu={e => { if (!isEmpty) e.preventDefault() }}
     >
       {/* the rank numeral, carved in outline behind the poster */}
       <div aria-hidden="true" style={{
@@ -879,7 +978,7 @@ function Top10Card({ entry, index, onEdit, onClear, onNavigate, isCompact }) {
         ) : (
           <>
             {entry.coverImage
-              ? <img src={entry.coverImage} alt="" loading="lazy" style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
+              ? <img src={entry.coverImage} alt="" loading="lazy" draggable={false} style={{ width: '100%', height: '100%', objectFit: 'cover', WebkitTouchCallout: 'none', userSelect: 'none' }} />
               : placeholder(28)
             }
             <div style={{ position: 'absolute', inset: 0, background: 'linear-gradient(180deg, rgba(6,12,16,0.45), transparent 28%)' }} />
@@ -898,16 +997,45 @@ function Top10Card({ entry, index, onEdit, onClear, onNavigate, isCompact }) {
         )}
       </div>
 
+      {/* Visible "more" button on every filled slot (touch users no longer
+          need to discover the long-press). 44px hit area, small glass disc. */}
+      {!isEmpty && (
+        <button
+          type="button"
+          aria-label={`Options for ${entry.title}`}
+          aria-expanded={showActions}
+          // With a mouse, hovering already opened the actions — a click must
+          // keep them open, not toggle them shut again.
+          onClick={e => { e.stopPropagation(); setShowActions(hovered ? true : !showActions) }}
+          style={{
+            position: 'absolute', top: 0, right: 0, zIndex: 11,
+            width: 44, height: 44, padding: 0, display: 'grid', placeItems: 'center',
+            background: 'none', border: 'none', cursor: 'pointer',
+            transform: hovered ? 'translateY(-10px)' : 'none',
+            transition: 'transform .45s cubic-bezier(.16,1,.3,1)',
+          }}
+        >
+          <span style={{
+            width: 28, height: 28, borderRadius: '50%', display: 'grid', placeItems: 'center',
+            background: C.veil, border: `1px solid ${showActions ? C.gold : C.borderGold}`,
+          }}>
+            <MoreIcon color={showActions ? C.gold : C.text} />
+          </span>
+        </button>
+      )}
+
       {/* Action buttons sit inside the padded hoverable area, so the mouse
-          never exits the wrapper on the way down to them. On mobile they're
-          revealed by long-press. */}
+          never exits the wrapper on the way down to them. */}
       {!isEmpty && (
         <div className="mid-top10-actions" style={{
-          position: 'absolute', bottom: 0, left: '50%',
-          transform: 'translateX(-50%)', display: showActions ? 'flex' : 'none', gap: 6, zIndex: 10, whiteSpace: 'nowrap',
+          position: 'absolute', bottom: 0, right: 0, left: 0,
+          justifyContent: 'flex-end',
+          display: showActions ? 'flex' : 'none', gap: 4, zIndex: 10, whiteSpace: 'nowrap',
         }}>
-          <button onClick={e => { e.stopPropagation(); onEdit(); setShowActions(false) }} style={actionBtn(C.primary)}>Edit</button>
-          <button onClick={e => { e.stopPropagation(); onClear(); setShowActions(false) }} style={actionBtn(C.red)}>Clear</button>
+          <button type="button" onClick={e => { e.stopPropagation(); onEdit(); setShowActions(false) }} style={actionBtn(C.primary)}>Edit</button>
+          <button type="button" onClick={handleClear} disabled={clearing} aria-label={confirmClear ? `Confirm clearing ${entry.title} from slot ${index + 1}` : `Clear ${entry.title} from slot ${index + 1}`} style={{ ...actionBtn(C.red, confirmClear), cursor: clearing ? 'wait' : 'pointer' }}>
+            {clearing ? 'Clearing…' : confirmClear ? 'Confirm' : 'Clear'}
+          </button>
         </div>
       )}
     </div>
@@ -981,6 +1109,8 @@ function Top10Section({ onNavigate, isCompact }) {
   const [region,    setRegion]    = useState('Korean')
   const [entries,   setEntries]   = useState(EMPTY_ENTRIES)
   const [loading,   setLoading]   = useState(true)
+  const [loadError, setLoadError] = useState(false)
+  const [actionError, setActionError] = useState('')
   const [modalSlot, setModalSlot] = useState(null)
   const { user }  = useAuth()
   const navigate  = useNavigate()
@@ -992,11 +1122,16 @@ function Top10Section({ onNavigate, isCompact }) {
   const load = useCallback(async (r) => {
     const reqId = ++loadReq.current
     setLoading(true)
+    setLoadError(false)
+    setActionError('')
     try {
       const res = await axios.get(`${TOP10_API}/${r}`)
       if (reqId === loadReq.current) setEntries(normaliseEntries(res.data.entries))
-    } catch {
-      if (reqId === loadReq.current) setEntries(EMPTY_ENTRIES())
+    } catch (err) {
+      // Never show empty slots for a failed load: picking one would
+      // overwrite the real Top 10. Editing stays off until it loads.
+      console.error('Top10 load error:', err)
+      if (reqId === loadReq.current) setLoadError(true)
     } finally {
       if (reqId === loadReq.current) setLoading(false)
     }
@@ -1004,18 +1139,26 @@ function Top10Section({ onNavigate, isCompact }) {
 
   useEffect(() => { load(region) }, [region, load])
 
+  // Resolves true when the slot was cleared (the card then closes its menu).
   const clearSlot = async (pos) => {
-    if (!user) { navigate('/profile'); return }
+    if (!user) { navigate('/profile'); return false }
+    if (loading || loadError) return false
+    setActionError('')
     try {
-      await axios.delete(`${TOP10_API}/${region}/${pos}`)
-      load(region)
+      const { data } = await axios.delete(`${TOP10_API}/${region}/${pos}`)
+      if (Array.isArray(data?.entries)) setEntries(normaliseEntries(data.entries))
+      else setEntries(es => es.map(e => (e.position === pos ? EMPTY_SLOT(pos - 1) : e)))
+      return true
     } catch (err) {
       console.error('Top10 clear error:', err)
+      setActionError(err.response?.data?.message || `Couldn’t clear slot ${pos}. Try again.`)
+      return false
     }
   }
 
   const openEdit = (pos) => {
     if (!user) { navigate('/profile'); return }
+    if (loading || loadError) return
     setModalSlot(pos)
   }
 
@@ -1036,6 +1179,8 @@ function Top10Section({ onNavigate, isCompact }) {
       />
       {loading ? (
         <Top10Skeleton isCompact={isCompact} />
+      ) : loadError ? (
+        <InlineError text={`Couldn’t load your ${region} Top 10.`} onRetry={() => load(region)} isCompact={isCompact} />
       ) : (
         <HorizontalScroll
           isCompact={isCompact}
@@ -1051,6 +1196,9 @@ function Top10Section({ onNavigate, isCompact }) {
             />
           ))}
         </HorizontalScroll>
+      )}
+      {actionError && !loading && !loadError && (
+        <div role="alert" style={{ marginTop: 8, fontSize: 13, color: C.red }}>{actionError}</div>
       )}
       {modalSlot !== null && (
         <Top10SearchModal
@@ -1070,38 +1218,27 @@ function Top10Section({ onNavigate, isCompact }) {
 }
 
 // ── 5. RECENTLY RELEASED ──────────────────────────────────────────────────────
+const loadRecentlyReleased = () => {
+  const threeMonthsAgo = isoDay(90 * DAY_MS)
+  const today = isoDay()
+  const countries = ['KR', 'CN', 'JP', 'TW']
+  return cachedRail(`tmdb:dash:recent:${today}`, async () => {
+    const results = await settledResults(countries.flatMap(country =>
+      [1, 2, 3].map(page =>
+        discover(`with_origin_country=${country}&first_air_date.gte=${threeMonthsAgo}&first_air_date.lte=${today}&sort_by=first_air_date.desc&page=${page}`)
+      )
+    ))
+    return dedupeById(results).filter(isValidDrama).sort((a, b) =>
+      (b.first_air_date || '').localeCompare(a.first_air_date || '')
+    ).slice(0, 45)
+  })
+}
+
 function RecentlyReleasedSection({ onNavigate, isCompact }) {
-  const [items,   setItems]   = useState([])
-  const [loading, setLoading] = useState(true)
-
-  useEffect(() => {
-    let cancelled = false
-    const threeMonthsAgo = new Date(Date.now() - 90 * 24 * 60 * 60 * 1000)
-      .toISOString().split('T')[0]
-    const today = new Date().toISOString().split('T')[0]
-    const countries = ['KR', 'CN', 'JP', 'TW']
-
-    cachedRail(`tmdb:dash:recent:${today}`, async () => {
-      const pages = await Promise.all(countries.flatMap(country =>
-        [1, 2, 3].map(page =>
-          discover(`with_origin_country=${country}&first_air_date.gte=${threeMonthsAgo}&first_air_date.lte=${today}&sort_by=first_air_date.desc&page=${page}`)
-        )
-      ))
-      const seen = new Set()
-      return pages.flat().filter(item => {
-        if (seen.has(item.id)) return false
-        seen.add(item.id)
-        return isValidDrama(item)
-      }).sort((a, b) =>
-        (b.first_air_date || '').localeCompare(a.first_air_date || '')
-      ).slice(0, 45)
-    })
-      .then(filtered => { if (!cancelled) setItems(filtered) })
-      .finally(() => { if (!cancelled) setLoading(false) })
-    return () => { cancelled = true }
-  }, [])
+  const { items, loading, error, retry } = useRail(loadRecentlyReleased)
 
   if (loading) return <RailSkeleton title="Recently Released" rune="ᛞ" isCompact={isCompact} />
+  if (error) return <RailError title="Recently Released" rune="ᛞ" onRetry={retry} isCompact={isCompact} />
 
   if (!items.length) return null
 
@@ -1134,6 +1271,8 @@ function ExploreSection({ onNavigate, isCompact }) {
   const [pool,     setPool]     = useState([])
   const [shown,    setShown]    = useState([])
   const [loading,  setLoading]  = useState(true)
+  const [failed,   setFailed]   = useState(false)
+  const [attempt,  setAttempt]  = useState(0)
   const [spinning, setSpinning] = useState(false)
   const shownIds  = useRef(new Set())
   const spinTimer = useRef(null)
@@ -1154,29 +1293,28 @@ function ExploreSection({ onNavigate, isCompact }) {
     // instead of always the same top-of-catalog pages, so the pool varies.
     // The pool is cached like the rails; Shuffle still draws fresh picks.
     cachedRail('tmdb:dash:explore', async () => {
-      const pages = await Promise.all(countries.flatMap(country =>
+      const results = await settledResults(countries.flatMap(country =>
         sorts.map(sort => {
           const randomPage = Math.floor(Math.random() * 8) + 1
           return discover(`with_origin_country=${country}&sort_by=${sort}&page=${randomPage}`)
         })
       ))
-      const seen = new Set()
-      return pages.flat().filter(item => {
-        if (seen.has(item.id)) return false
-        seen.add(item.id)
-        return isValidDrama(item)
-      })
+      return dedupeById(results).filter(isValidDrama)
     }).then(all => {
       if (cancelled) return
       setPool(all)
       const initial = pickN(all, new Set(), EXPLORE_COUNT)
       shownIds.current = new Set(initial.map(i => i.id))
       setShown(initial)
-    }).catch(console.error)
-      .finally(() => { if (!cancelled) setLoading(false) })
+    }).catch(err => {
+      console.error(err)
+      if (!cancelled) setFailed(true)
+    }).finally(() => { if (!cancelled) setLoading(false) })
 
     return () => { cancelled = true }
-  }, [])
+  }, [attempt])
+
+  const retry = () => { setFailed(false); setLoading(true); setAttempt(a => a + 1) }
 
   const refresh = () => {
     if (!pool.length) return
@@ -1191,12 +1329,12 @@ function ExploreSection({ onNavigate, isCompact }) {
   const RefreshButton = (
     <button
       onClick={refresh}
-      disabled={loading}
+      disabled={loading || failed}
       style={{
         display: 'flex', alignItems: 'center', gap: 8,
         fontFamily: FONT.display, fontSize: 10.5, fontWeight: 600, letterSpacing: '0.2em',
         color: C.primary, background: C.primarySoft,
-        border: `1px solid ${C.primary}44`, borderRadius: 999, padding: '0 16px', minHeight: 36,
+        border: `1px solid ${C.primary}44`, borderRadius: 999, padding: '0 16px', minHeight: isCompact ? 44 : 36,
         cursor: loading ? 'wait' : 'pointer', transition: 'all .2s', whiteSpace: 'nowrap',
       }}
       onMouseEnter={e => { e.currentTarget.style.borderColor = C.primary; e.currentTarget.style.boxShadow = `0 0 16px ${C.primary}33` }}
@@ -1215,6 +1353,9 @@ function ExploreSection({ onNavigate, isCompact }) {
   return (
     <section className="mid-section" style={sectionGap(isCompact)}>
       <SectionHeader title="Explore New" rune="ᚱ" right={RefreshButton} isCompact={isCompact} />
+      {failed ? (
+        <InlineError text="Couldn’t load this rail." onRetry={retry} isCompact={isCompact} />
+      ) : (
       <div style={{ opacity: spinning ? 0.4 : 1, transition: 'opacity .2s' }}>
         <HorizontalScroll isCompact={isCompact} gap={isCompact ? '10px' : '16px'}>
           {loading
@@ -1223,6 +1364,7 @@ function ExploreSection({ onNavigate, isCompact }) {
           }
         </HorizontalScroll>
       </div>
+      )}
     </section>
   )
 }
@@ -1326,18 +1468,22 @@ export default function Dashboard({ onNavigate, isCompact = false }) {
   const { user, loading: authLoading } = useAuth()
   const [dramas,  setDramas]  = useState([])
   const [loading, setLoading] = useState(true)
+  const [listError, setListError] = useState(false)
+  const [listAttempt, setListAttempt] = useState(0)
 
   useEffect(() => {
     if (authLoading) return
     // Signed out: no personal list to fetch (avoids a guaranteed 401)
-    if (!user) { setDramas([]); setLoading(false); return }
+    if (!user) { setDramas([]); setListError(false); setLoading(false); return }
     let cancelled = false
     axios.get(API)
-      .then(r => { if (!cancelled) setDramas(r.data) })
-      .catch(console.error)
+      .then(r => { if (!cancelled) { setDramas(r.data); setListError(false) } })
+      .catch(err => { console.error(err); if (!cancelled) setListError(true) })
       .finally(() => { if (!cancelled) setLoading(false) })
     return () => { cancelled = true }
-  }, [user, authLoading])
+  }, [user, authLoading, listAttempt])
+
+  const retryList = () => { setLoading(true); setListError(false); setListAttempt(a => a + 1) }
 
   // Entries without a TMDB link can't open the Info page, so they open the
   // editor here; the list updates in place afterwards.
@@ -1357,15 +1503,22 @@ export default function Dashboard({ onNavigate, isCompact = false }) {
 
   return (
     <div style={{ width: '100%' }}>
-      {/* Stats always render (shows zeros while loading) */}
-      <StatsRow dramas={dramas} isCompact={isCompact} />
+      {/* Stats render while loading (zeros fill in); a failed load shows an
+          error with Retry instead of misleading zero counts. */}
+      {listError ? (
+        <div className="mid-section" style={{ marginBottom: isCompact ? 40 : 60 }}>
+          <InlineError text="Couldn’t load your list, so your stats and Currently Watching are hidden." onRetry={retryList} isCompact={isCompact} />
+        </div>
+      ) : (
+        <StatsRow dramas={dramas} isCompact={isCompact} />
+      )}
       <TrendingSection onNavigate={onNavigate} isCompact={isCompact} />
-      {!loading && <CurrentlyWatchingSection dramas={dramas} onNavigate={onNavigate} onEdit={setEditing} isCompact={isCompact} />}
+      {!loading && !listError && <CurrentlyWatchingSection dramas={dramas} onNavigate={onNavigate} onEdit={setEditing} isCompact={isCompact} />}
       <Top10Section onNavigate={onNavigate} isCompact={isCompact} />
       <RecentlyReleasedSection onNavigate={onNavigate} isCompact={isCompact} />
       <ExploreSection onNavigate={onNavigate} isCompact={isCompact} />
       {/* Recently Added — uses dramas already fetched above, no extra API call */}
-      {!loading && <RecentlyAddedSection dramas={dramas} onNavigate={onNavigate} onEdit={setEditing} isCompact={isCompact} />}
+      {!loading && !listError && <RecentlyAddedSection dramas={dramas} onNavigate={onNavigate} onEdit={setEditing} isCompact={isCompact} />}
       {editing && (
         <EntryModal
           key={editing._id}

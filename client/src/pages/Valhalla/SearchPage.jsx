@@ -11,6 +11,53 @@ import {
 import { C, FONT, TYPE_COLOR } from './theme'
 import { ShieldEmblem, Filigree, RuneStone, KnotRule } from './ornaments'
 import { clickable } from './a11y'
+import { ErrorNotice, AniListBusyNote } from './StatusNotes'
+
+// The "Include 18+ titles" choice is remembered on this device.
+const ADULT_KEY = 'val:search:includeAdult'
+function readAdultPref() {
+  try { return window.localStorage.getItem(ADULT_KEY) === '1' } catch { return false }
+}
+function writeAdultPref(on) {
+  try { window.localStorage.setItem(ADULT_KEY, on ? '1' : '0') } catch { /* storage blocked */ }
+}
+
+// Small on/off switch in the realm's pill style.
+function AdultToggle({ on, onChange, isCompact }) {
+  return (
+    <button
+      type="button"
+      role="switch"
+      aria-checked={on}
+      onClick={() => onChange(!on)}
+      style={{
+        display: 'inline-flex', alignItems: 'center', gap: 10, flexShrink: 0,
+        minHeight: 44, padding: '0 14px 0 8px', borderRadius: 999, cursor: 'pointer',
+        fontFamily: FONT.display, fontSize: isCompact ? 10 : 10.5, fontWeight: 600,
+        letterSpacing: '0.16em', textTransform: 'uppercase', whiteSpace: 'nowrap',
+        color: on ? C.primary : C.textMuted,
+        background: on ? C.primarySoft : 'rgba(16,11,8,0.7)',
+        border: `1px solid ${on ? C.primary + '77' : 'rgba(255,255,255,0.08)'}`,
+        WebkitTapHighlightColor: 'transparent', touchAction: 'manipulation',
+      }}
+    >
+      <span aria-hidden="true" style={{
+        position: 'relative', width: 34, height: 20, borderRadius: 999, flexShrink: 0,
+        background: on ? `${C.primary}55` : 'rgba(255,255,255,0.08)',
+        border: `1px solid ${on ? C.primary : 'rgba(255,255,255,0.14)'}`,
+        transition: 'background .2s, border-color .2s',
+      }}>
+        <span style={{
+          position: 'absolute', top: 2, left: 2, width: 14, height: 14, borderRadius: '50%',
+          background: on ? C.primary : C.textDim,
+          boxShadow: on ? `0 0 8px ${C.primary}` : 'none',
+          transform: on ? 'translateX(14px)' : 'none', transition: `transform .25s ${EASE}, background .2s`,
+        }} />
+      </span>
+      Include 18+ titles
+    </button>
+  )
+}
 
 const FILTERS = [
   { label: 'All',    display: 'All',    color: C.primary },
@@ -269,7 +316,10 @@ export default function SearchPage({ query: initialQuery, onSelectManga, onSearc
   const [query, setQuery]               = useState(initialQuery || '')
   const [prevInitial, setPrevInitial]   = useState(initialQuery)
   const [results, setResults]           = useState([])
+  const [failed, setFailed]             = useState(false)
   const [loading, setLoading]           = useState(false)
+  const [includeAdult, setIncludeAdult] = useState(readAdultPref)
+  const adultRef = useRef(includeAdult)
   const [searched, setSearched]         = useState(false)
   const [searchedTerm, setSearchedTerm] = useState('')
   const [activeFilter, setActiveFilter] = useState('All')
@@ -292,10 +342,11 @@ export default function SearchPage({ query: initialQuery, onSelectManga, onSearc
     setSearchedTerm(q.trim())
     setActiveFilter('All')
     try {
-      const res = await searchManga(q)
-      if (id === searchId.current) setResults(res)
+      // null means AniList couldn't be reached: show an error, not "no results"
+      const res = await searchManga(q, { includeAdult: adultRef.current })
+      if (id === searchId.current) { setResults(res || []); setFailed(res == null) }
     } catch {
-      if (id === searchId.current) setResults([])
+      if (id === searchId.current) { setResults([]); setFailed(true) }
     } finally {
       if (id === searchId.current) setLoading(false)
     }
@@ -331,6 +382,13 @@ export default function SearchPage({ query: initialQuery, onSelectManga, onSearc
     }
     return out
   }, [results])
+
+  const toggleAdult = (on) => {
+    adultRef.current = on
+    setIncludeAdult(on)
+    writeAdultPref(on)
+    if (searchedTerm) runSearch(searchedTerm)
+  }
 
   const handleKeyDown = (e) => {
     if (e.key === 'Enter') submitSearch(query)
@@ -405,6 +463,18 @@ export default function SearchPage({ query: initialQuery, onSelectManga, onSearc
         </button>
       </div>
 
+      {/* 18+ toggle — off by default, remembered on this device */}
+      <div className="val-section" style={{ display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap', margin: isCompact ? '-14px 0 24px' : '-18px 0 30px' }}>
+        <AdultToggle on={includeAdult} onChange={toggleAdult} isCompact={isCompact} />
+        {!includeAdult && (
+          <span style={{ fontFamily: FONT.story, fontStyle: 'italic', fontSize: 15, color: C.textDim, minWidth: 0 }}>
+            18+ titles are hidden while this is off.
+          </span>
+        )}
+      </div>
+
+      {loading && <AniListBusyNote style={{ marginBottom: 18 }} />}
+
       {/* Results header */}
       {searched && (
         <div className="val-section" style={{ marginBottom: isCompact ? 16 : 20 }}>
@@ -415,7 +485,7 @@ export default function SearchPage({ query: initialQuery, onSelectManga, onSearc
               letterSpacing: isCompact ? '0.16em' : '0.26em', color: C.text, margin: 0,
               textTransform: 'uppercase', whiteSpace: 'nowrap',
             }}>Sagas Found</h2>
-            {!loading && (
+            {!loading && !failed && (
               <span aria-live="polite" style={{
                 fontSize: 11, color: C.primary, fontFamily: FONT.display, fontWeight: 600,
                 border: `1px solid ${C.primary}44`, padding: '2px 9px', borderRadius: 999, background: C.primarySoft,
@@ -430,7 +500,7 @@ export default function SearchPage({ query: initialQuery, onSelectManga, onSearc
       )}
 
       {/* Filter pills — single scrollable line on mobile, wraps on desktop */}
-      {searched && !loading && results.length > 0 && (
+      {searched && !loading && !failed && results.length > 0 && (
         <div
           role="group"
           aria-label="Filter by type"
@@ -466,7 +536,15 @@ export default function SearchPage({ query: initialQuery, onSelectManga, onSearc
       }}>
         {loading && Array.from({ length: 12 }).map((_, i) => <SkeletonCard key={i} />)}
 
-        {!loading && searched && filtered.length === 0 && <EmptyResults query={searchedTerm} isCompact={isCompact} />}
+        {!loading && searched && failed && (
+          <ErrorNotice
+            message="The search couldn't reach AniList. Check your connection and try again."
+            onRetry={() => runSearch(searchedTerm)}
+            style={{ gridColumn: '1 / -1' }}
+          />
+        )}
+
+        {!loading && searched && !failed && filtered.length === 0 && <EmptyResults query={searchedTerm} isCompact={isCompact} />}
 
         {!loading && filtered.map((item, i) => (
           <ResultCard key={item.id} item={item} index={i} onSelect={onSelectManga} isCompact={isCompact} />

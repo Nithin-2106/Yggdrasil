@@ -1,11 +1,14 @@
 // client/src/pages/Midgard/MyList.jsx
 import { useState, useEffect, useMemo, useRef, useCallback, useId } from 'react'
 import axios from 'axios'
+import { useSearchParams } from 'react-router-dom'
 import { useIsCompact } from '../../hooks/useMediaQuery'
 import { C, FONT, STATUS_COLOR, TYPE_COLOR } from './theme'
 import { SerpentEmblem, Filigree, RuneStone, KnotRule } from './ornaments'
 import { clickable } from './a11y'
 import EntryModal from './EntryModal'
+import { episodeProgress } from './entryShared'
+import { useDialog } from './useDialog'
 
 const API = '/api/media/drama'
 
@@ -47,11 +50,13 @@ const COLUMNS = [
   { key: 'year',          label: 'Year',          sortable: true,  width: '84px',  align: 'center' },
   { key: 'dateCompleted', label: 'Completed',     sortable: true,  width: '136px', align: 'left'   },
   { key: 'format',        label: 'Format',        sortable: true,  width: '108px', align: 'center' },
+  { key: 'progress',      label: 'Progress',      sortable: false, width: '124px', align: 'center' },
   { key: 'rewatchCount',  label: 'Times Watched', sortable: true,  width: '150px', align: 'center' },
   { key: 'rating',        label: 'My Score',      sortable: true,  width: '150px', align: 'center' },
 ]
 
 const TOTAL_COLUMNS = COLUMNS.length
+const SORT_KEYS = new Set([...SORT_OPTIONS.map(o => o.key), ...COLUMNS.filter(c => c.sortable).map(c => c.key)])
 
 function getCountry(drama) {
   return TYPE_COUNTRY[drama.type] || '—'
@@ -301,6 +306,30 @@ function RewatchDisplay({ count }) {
   )
 }
 
+// Episode progress: "EP 8 / 16", "8 / ?" (total unknown) or "—".
+function progressText(drama) {
+  const ep = episodeProgress(drama.episodes)
+  if (ep.hasTotal) return `EP ${ep.current} / ${ep.total}`
+  if (ep.current > 0) return `${ep.current} / ?`
+  return null
+}
+
+function ProgressDisplay({ drama }) {
+  const text = progressText(drama)
+  if (!text) return <span style={{ color: C.textDim, fontSize: 14, fontFamily: FONT.display }}>—</span>
+  const ep = episodeProgress(drama.episodes)
+  return (
+    <span style={{ display: 'inline-flex', flexDirection: 'column', alignItems: 'center', gap: 6 }}>
+      <span style={{ fontFamily: FONT.display, fontSize: 13, fontWeight: 600, color: C.textMuted, letterSpacing: '0.06em', whiteSpace: 'nowrap' }}>{text}</span>
+      {ep.pct != null && (
+        <span aria-hidden="true" style={{ width: 72, height: 3, borderRadius: 3, background: 'rgba(255,255,255,0.07)', overflow: 'hidden' }}>
+          <span style={{ display: 'block', height: '100%', width: `${ep.pct}%`, borderRadius: 3, background: `linear-gradient(to right, ${C.aurora}, ${C.primary})` }} />
+        </span>
+      )}
+    </span>
+  )
+}
+
 // ── Table header cell ─────────────────────────────────────────────────────────
 function HeaderCell({ col, sortKey, sortDir, onSort }) {
   const isActive = col.sortable && sortKey === col.key
@@ -415,6 +444,10 @@ function DramaRow({ drama, index, onNavigate, onEdit }) {
 
       <td style={{ ...td, textAlign: 'center' }}>
         <FormatBadge format={drama.format} type={drama.type} />
+      </td>
+
+      <td style={{ ...td, textAlign: 'center' }}>
+        <ProgressDisplay drama={drama} />
       </td>
 
       <td style={{ ...td, textAlign: 'center' }}>
@@ -592,6 +625,12 @@ function MobileDramaCard({ drama, onNavigate, onEdit }) {
           )}
         </div>
 
+        {progressText(drama) && (
+          <span style={{ fontSize: 11, color: C.textMuted, fontFamily: FONT.display, letterSpacing: '0.06em' }}>
+            {progressText(drama)}
+          </span>
+        )}
+
         {drama.dateCompleted && (
           <span style={{ display: 'inline-flex', alignItems: 'center', gap: 5, fontSize: 10.5, color: C.textDim, fontFamily: FONT.display, letterSpacing: '0.03em' }}>
             <CalendarIcon size={11} />{formatDate(drama.dateCompleted)}
@@ -624,15 +663,12 @@ const sheetLabel = {
 
 function FilterPopup({ sortKey, sortDir, onSort, selectedCountries, onToggleCountry, onClose }) {
   const headingId = useId()
-  const sheetRef  = useRef(null)
-
-  // Escape closes; focus moves into the sheet on open
+  // Focus moves into the sheet on open and back to the opener on close;
+  // Escape closes; the page behind doesn't scroll.
+  const sheetRef  = useDialog(onClose)
   useEffect(() => {
-    const onKey = e => { if (e.key === 'Escape') onClose() }
-    window.addEventListener('keydown', onKey)
-    sheetRef.current?.querySelector('[aria-pressed="true"]')?.focus()
-    return () => window.removeEventListener('keydown', onKey)
-  }, [onClose])
+    sheetRef.current?.querySelector('[aria-pressed="true"]')?.focus({ preventScroll: true })
+  }, [sheetRef])
 
   return (
     <div
@@ -644,10 +680,10 @@ function FilterPopup({ sortKey, sortDir, onSort, selectedCountries, onToggleCoun
       }}
     >
       <div
-        ref={sheetRef}
+        ref={sheetRef} tabIndex={-1}
         role="dialog" aria-modal="true" aria-labelledby={headingId}
         style={{
-          position: 'relative', boxSizing: 'border-box',
+          position: 'relative', boxSizing: 'border-box', outline: 'none',
           width: '100%', maxWidth: 480,
           background: `linear-gradient(180deg, ${C.surfaceHover}, ${C.surface} 45%)`,
           border: `1px solid ${C.borderGold}`, borderBottom: 'none',
@@ -775,12 +811,37 @@ function EmptyState({ status, searchQuery, countryFiltered }) {
 export default function MyList({ onNavigate }) {
   const [dramas, setDramas]                       = useState([])
   const [loading, setLoading]                     = useState(true)
-  const [activeTab, setActiveTab]                 = useState('All')
-  const [searchQuery, setSearch]                  = useState('')
-  const [sortKey, setSortKey]                     = useState('createdAt')
-  const [sortDir, setSortDir]                     = useState('desc')
-  const [selectedCountries, setSelectedCountries] = useState(ALL_COUNTRY_TYPES)
   const [filterOpen, setFilterOpen]               = useState(false)
+
+  // Tab, title filter, sort and countries live in the URL (?status=&find=
+  // &sort=&dir=&countries=) so Back restores them. Defaults are left out.
+  const [searchParams, setSearchParams] = useSearchParams()
+  const statusParam = searchParams.get('status')
+  const activeTab   = STATUS_TABS.includes(statusParam) ? statusParam : 'All'
+  const searchQuery = searchParams.get('find') || ''
+  const sortParam   = searchParams.get('sort')
+  const sortKey     = SORT_KEYS.has(sortParam) ? sortParam : 'createdAt'
+  const dirParam    = searchParams.get('dir')
+  const sortDir     = dirParam === 'asc' || dirParam === 'desc' ? dirParam : (sortKey === 'createdAt' ? 'desc' : 'asc')
+  const countriesParam = searchParams.get('countries')
+  const selectedCountries = useMemo(() => (
+    countriesParam == null
+      ? ALL_COUNTRY_TYPES
+      : countriesParam.split(',').filter(t => ALL_COUNTRY_TYPES.includes(t))
+  ), [countriesParam])
+
+  const updateParams = useCallback((changes) => {
+    setSearchParams(prev => {
+      const next = new URLSearchParams(prev)
+      for (const [k, v] of Object.entries(changes)) {
+        if (v == null || v === '') next.delete(k)
+        else next.set(k, v)
+      }
+      return next
+    }, { replace: true })
+  }, [setSearchParams])
+  const setActiveTab = tab => updateParams({ status: tab === 'All' ? null : tab })
+  const setSearch    = q => updateParams({ find: q })
   const [loadError, setLoadError]                 = useState(false)
   const [reloadKey, setReloadKey]                 = useState(0)
   const filterBtnRef = useRef(null)
@@ -833,18 +894,18 @@ export default function MyList({ onNavigate }) {
 
   const handleSort = (key) => {
     if (sortKey === key) {
-      setSortDir(d => d === 'asc' ? 'desc' : 'asc')
+      updateParams({ dir: sortDir === 'asc' ? 'desc' : 'asc' })
     } else {
-      setSortKey(key)
       // Date Added defaults to newest first (the list's initial order)
-      setSortDir(key === 'createdAt' ? 'desc' : 'asc')
+      updateParams({ sort: key === 'createdAt' ? null : key, dir: null })
     }
   }
 
   const toggleCountry = (type) => {
-    setSelectedCountries(prev =>
-      prev.includes(type) ? prev.filter(t => t !== type) : [...prev, type]
-    )
+    const next = selectedCountries.includes(type)
+      ? selectedCountries.filter(t => t !== type)
+      : [...selectedCountries, type]
+    updateParams({ countries: next.length === ALL_COUNTRY_TYPES.length ? null : next.join(',') || 'none' })
   }
 
   // Closing the sheet hands focus back to the button that opened it
@@ -1034,7 +1095,7 @@ export default function MyList({ onNavigate }) {
         <div className="mid-section" style={{ ...glass, marginTop: 18 }}>
           <Filigree color={C.gold} size={12} opacity={0.45} />
           <div style={{ overflowX: 'auto', borderRadius: 16 }}>
-            <table style={{ width: '100%', minWidth: 900, borderCollapse: 'separate', borderSpacing: 0 }}>
+            <table style={{ width: '100%', minWidth: 1020, borderCollapse: 'separate', borderSpacing: 0 }}>
               <thead>
                 <tr>
                   {COLUMNS.map(col => (

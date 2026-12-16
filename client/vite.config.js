@@ -27,6 +27,8 @@ export default defineConfig({
         ],
       },
       workbox: {
+        // Bundled fonts too, so the installed app keeps its type offline.
+        globPatterns: ['**/*.{js,css,html,woff2}'],
         navigateFallback: '/index.html',
         navigateFallbackDenylist: [/^\/api\//],
         runtimeCaching: [
@@ -41,6 +43,17 @@ export default defineConfig({
               cacheName: 'yggdrasil-tmdb-cache',
               networkTimeoutSeconds: 4,
               expiration: { maxEntries: 100, maxAgeSeconds: 60 * 60 * 24 },
+              cacheableResponse: { statuses: [0, 200] },
+            },
+          },
+          // Landing art (tree, realms): kept once seen, so the installed app
+          // doesn't open on an empty dark page when offline.
+          {
+            urlPattern: ({ url, sameOrigin }) => sameOrigin && url.pathname.startsWith('/landing/'),
+            handler: 'CacheFirst',
+            options: {
+              cacheName: 'yggdrasil-landing-art',
+              expiration: { maxEntries: 20, maxAgeSeconds: 60 * 60 * 24 * 90 },
               cacheableResponse: { statuses: [0, 200] },
             },
           },

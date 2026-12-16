@@ -19,6 +19,7 @@ const ALLOWED_ORIGINS = (process.env.ALLOWED_ORIGINS || "")
 const ALLOWED_PATHS = [
   /^search\/tv$/,
   /^discover\/tv$/,
+  /^trending\/tv\/(day|week)$/,
   /^tv\/\d+(\/(credits|images|videos|keywords))?$/,
 ];
 
@@ -72,10 +73,15 @@ async function handler(req, res) {
       }
     );
 
+    // Let Vercel's CDN answer repeat requests: a title's details barely
+    // change, lists drift over hours, searches over minutes.
+    const maxAge = /^tv\/\d+/.test(path) ? 21600 : path.startsWith("search/") ? 600 : 3600;
+    res.setHeader("Cache-Control", `public, s-maxage=${maxAge}, stale-while-revalidate=86400`);
     return res.status(200).json(response.data);
   } catch (err) {
-    return res.status(err.response?.status || 500).json({
-      message: err.response?.data?.status_message || err.message,
+    const status = err.response?.status;
+    return res.status(status === 404 ? 404 : 502).json({
+      message: status === 404 ? "Not found on TMDB" : "TMDB is unavailable",
     });
   }
 }

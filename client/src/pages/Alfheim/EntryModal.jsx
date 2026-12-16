@@ -3,6 +3,7 @@
 // AniList data) and by My List (where `animeData` may be null: the form then
 // falls back to the entry's own title, cover and episode total).
 import { useState, useEffect, useCallback, useId, useRef } from 'react'
+import { useMediaQuery } from '../../hooks/useMediaQuery'
 import axios from 'axios'
 import {
   detectAnimeFormat,
@@ -24,22 +25,54 @@ const placeholder = (size = 30) => (
   </div>
 )
 
-// ── Rating slider ─────────────────────────────────────────────────────────────
-function RatingSlider({ value, onChange, isCompact }) {
+// ── Rating ────────────────────────────────────────────────────────────────────
+// Phones and tablets get a full-width slider with −/+ steppers (the 19-segment
+// bar is ~10px a segment there). The segment bar stays on mouse devices; its
+// hover preview only reacts to a real mouse, so a tap never leaves it stuck.
+const RATING_MIN = 1, RATING_MAX = 10, RATING_STEP = 0.5
+
+function RatingSlider({ value, onChange }) {
+  const hoverCapable = useMediaQuery('(hover: hover) and (pointer: fine)')
+  return (
+    <div>
+      {hoverCapable
+        ? <RatingBar value={value} onChange={onChange} />
+        : <RatingTouch value={value} onChange={onChange} />}
+      {value && (
+        <button
+          type="button"
+          className="alf-rating-clear"
+          onClick={() => onChange(null)}
+          style={{ marginTop: 6, fontSize: 10, letterSpacing: '0.15em', color: C.textMuted, background: 'transparent', border: 'none', cursor: 'pointer', fontFamily: FONT.display, padding: '0 4px', minHeight: 44 }}
+        >× Clear rating</button>
+      )}
+    </div>
+  )
+}
+
+function RatingValue({ display }) {
+  return (
+    <div style={{ display: 'flex', alignItems: 'baseline', gap: 6 }}>
+      <span style={{ fontFamily: FONT.display, fontSize: 44, fontWeight: 700, color: myRatingColor(display), lineHeight: 1, transition: 'color .15s', textShadow: display ? `0 0 24px ${myRatingColor(display)}55` : 'none' }}>
+        {display || '—'}
+      </span>
+      <span style={{ fontSize: 13, color: C.textDim, fontFamily: FONT.display }}>/10</span>
+    </div>
+  )
+}
+
+function RatingBar({ value, onChange }) {
   const [hovered, setHovered] = useState(null)
   const steps = []
-  for (let i = 1; i <= 10; i += 0.5) steps.push(i)
+  for (let i = RATING_MIN; i <= RATING_MAX; i += RATING_STEP) steps.push(i)
   const display = hovered !== null ? hovered : value
+  // Only a mouse previews; touch and pen pointers skip straight to the tap
+  const enter = step => e => { if (e.pointerType === 'mouse') setHovered(step) }
 
   return (
     <div>
-      <div style={{ display: 'flex', alignItems: 'baseline', gap: 6, marginBottom: 14 }}>
-        <span style={{ fontFamily: FONT.display, fontSize: 44, fontWeight: 700, color: myRatingColor(display), lineHeight: 1, transition: 'color .15s', textShadow: display ? `0 0 24px ${myRatingColor(display)}55` : 'none' }}>
-          {display || '—'}
-        </span>
-        <span style={{ fontSize: 13, color: C.textDim, fontFamily: FONT.display }}>/10</span>
-      </div>
-      <div role="group" aria-label="My rating" style={{ display: 'flex', gap: isCompact ? 2 : 3, width: '100%' }}>
+      <div style={{ marginBottom: 14 }}><RatingValue display={display} /></div>
+      <div role="group" aria-label="My rating" onPointerLeave={() => setHovered(null)} style={{ display: 'flex', gap: 3, width: '100%' }}>
         {steps.map((step, i) => {
           const isActive = value && step <= value
           const isHov    = hovered !== null && step <= hovered
@@ -51,15 +84,14 @@ function RatingSlider({ value, onChange, isCompact }) {
               key={step}
               type="button"
               onClick={() => onChange(value === step ? null : step)}
-              onMouseEnter={() => setHovered(step)}
-              onMouseLeave={() => setHovered(null)}
+              onPointerEnter={enter(step)}
               aria-label={`Rate ${step}`}
               aria-pressed={value === step}
               title={step.toString()}
               style={{
                 flex: isWhole ? '2 1 0' : '1 1 0',
                 minWidth: 0,
-                height: isCompact ? 32 : 32,
+                height: 32,
                 background: lit ? col : 'rgba(255,255,255,0.04)',
                 border: `1px solid ${lit ? col : 'rgba(255,255,255,0.08)'}`,
                 borderRadius: i === 0 ? '8px 2px 2px 8px' : i === steps.length - 1 ? '2px 8px 8px 2px' : 2,
@@ -69,7 +101,7 @@ function RatingSlider({ value, onChange, isCompact }) {
               }}
             >
               {isWhole && (
-                <span style={{ position: 'absolute', inset: 0, display: 'grid', placeItems: 'center', fontSize: isCompact ? 8 : 10, fontFamily: FONT.display, color: lit ? C.bg : C.textDim, fontWeight: 700 }}>
+                <span style={{ position: 'absolute', inset: 0, display: 'grid', placeItems: 'center', fontSize: 10, fontFamily: FONT.display, color: lit ? C.bg : C.textDim, fontWeight: 700 }}>
                   {step}
                 </span>
               )}
@@ -77,15 +109,50 @@ function RatingSlider({ value, onChange, isCompact }) {
           )
         })}
       </div>
-      {value && (
-        <button
-          type="button"
-          onClick={() => onChange(null)}
-          style={{ marginTop: 10, fontSize: 10, letterSpacing: '0.15em', color: C.textMuted, background: 'transparent', border: 'none', cursor: 'pointer', fontFamily: FONT.display, padding: '4px 0' }}
-          onMouseEnter={(e) => { e.currentTarget.style.color = C.red }}
-          onMouseLeave={(e) => { e.currentTarget.style.color = C.textMuted }}
-        >× Clear rating</button>
-      )}
+    </div>
+  )
+}
+
+function RatingTouch({ value, onChange }) {
+  const clamp = v => Math.min(RATING_MAX, Math.max(RATING_MIN, v))
+  // From no rating, either step starts in the middle of the scale
+  const step = dir => onChange(value == null ? 5 : clamp(value + dir * RATING_STEP))
+  const col = value ? myRatingColor(value) : C.textDim
+  const pct = value ? ((value - RATING_MIN) / (RATING_MAX - RATING_MIN)) * 100 : 0
+  const btn = {
+    width: 44, height: 44, borderRadius: '50%', flexShrink: 0, padding: 0,
+    display: 'grid', placeItems: 'center',
+    background: C.input, border: `1px solid ${C.borderPrimary}`,
+    color: C.primary, fontSize: 20, fontFamily: FONT.display, lineHeight: 1,
+    cursor: 'pointer', userSelect: 'none',
+    WebkitTapHighlightColor: 'transparent', touchAction: 'manipulation',
+  }
+  return (
+    <div>
+      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, marginBottom: 12 }}>
+        <RatingValue display={value} />
+        <div style={{ display: 'flex', gap: 10 }}>
+          <button type="button" aria-label="Lower rating by half a point" onClick={() => step(-1)} disabled={value === RATING_MIN} style={{ ...btn, opacity: value === RATING_MIN ? 0.4 : 1 }}>−</button>
+          <button type="button" aria-label="Raise rating by half a point" onClick={() => step(1)} disabled={value === RATING_MAX} style={{ ...btn, opacity: value === RATING_MAX ? 0.4 : 1 }}>+</button>
+        </div>
+      </div>
+      <input
+        type="range"
+        className="alf-rating-range"
+        aria-label="My rating"
+        aria-valuetext={value ? `${value} out of 10` : 'Not rated'}
+        min={RATING_MIN} max={RATING_MAX} step={RATING_STEP}
+        value={value ?? 5}
+        onChange={e => onChange(Number(e.target.value))}
+        style={{
+          '--alf-rate': col,
+          '--alf-fill': `${pct}%`,
+          opacity: value ? 1 : 0.55,
+        }}
+      />
+      <div aria-hidden="true" style={{ display: 'flex', justifyContent: 'space-between', marginTop: 2, padding: '0 4px', fontFamily: FONT.display, fontSize: 10, color: C.textDim }}>
+        <span>1</span><span>5</span><span>10</span>
+      </div>
     </div>
   )
 }
@@ -119,7 +186,18 @@ function Stepper({ value, onChange, min = 0, labelId }) {
 // existingEntry: the saved list entry, or null to add a new one.
 // onSaved(entry) gets the server's response (the saved entry when the API
 // returns it); onDeleted(id) gets the deleted entry's _id.
-export default function EntryModal({ animeData, existingEntry, onClose, onSaved, onDeleted, isCompact }) {
+// onFoundExisting(entry), optional: adding hit "already in your list" (the
+// page's lookup had failed), so the form switched to the stored entry.
+const todayString = () => {
+  // Local calendar date, in the YYYY-MM-DD form the date inputs store
+  const d = new Date()
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
+}
+
+export default function EntryModal({ animeData, existingEntry: existingProp, onClose, onSaved, onDeleted, onFoundExisting, isCompact }) {
+  // Normally the prop; replaced by the stored entry if adding finds a duplicate
+  const [existingEntry, setExistingEntry] = useState(existingProp)
+  const [notice, setNotice] = useState('')
   const format = animeData ? detectAnimeFormat(animeData) : (existingEntry?.format ?? null)
   const year   = (animeData && getYear(animeData)) || existingEntry?.year || null
   const cover  = (animeData && getCover(animeData)) || existingEntry?.coverImage || ''
@@ -131,14 +209,14 @@ export default function EntryModal({ animeData, existingEntry, onClose, onSaved,
   // AniList episode count replaces the stored (possibly null or stale) total;
   // it is applied BEFORE the snapshot so it alone doesn't count as an edit,
   // and it is written back on the next Update.
-  const [initialForm] = useState(() => {
-    if (existingEntry) {
+  const buildForm = (entry) => {
+    if (entry) {
       const freshTotal = Number(animeData?.episodes)
       // Skip it if you're already past it, or the form would open failing its own check.
-      if (freshTotal > 0 && (existingEntry.episodes?.current ?? 0) <= freshTotal) {
-        return { ...existingEntry, episodes: { ...(existingEntry.episodes || {}), current: existingEntry.episodes?.current ?? 0, total: freshTotal } }
+      if (freshTotal > 0 && (entry.episodes?.current ?? 0) <= freshTotal) {
+        return { ...entry, episodes: { ...(entry.episodes || {}), current: entry.episodes?.current ?? 0, total: freshTotal } }
       }
-      return existingEntry
+      return entry
     }
     return {
       anilistId:    animeData?.id ?? null,
@@ -157,7 +235,8 @@ export default function EntryModal({ animeData, existingEntry, onClose, onSaved,
       platforms:    [],
       customTags:   [],
     }
-  })
+  }
+  const [initialForm, setInitialForm] = useState(() => buildForm(existingEntry))
 
   const [form, setForm]             = useState(initialForm)
   const [coverOverride, setCover]   = useState('')
@@ -208,18 +287,34 @@ export default function EntryModal({ animeData, existingEntry, onClose, onSaved,
     }
   }, [])
 
-  // Setting status to Completed maxes out the episode count and defaults
-  // the rewatch count to at least 1 — never downgrades an existing higher count.
+  // Dates this form filled in by itself (not typed by the user). Switching
+  // to another status takes them back out, so trying a status on doesn't
+  // leave stray dates behind.
+  const autoDates = useRef({})
+
+  // Completed maxes out the episode count and fills in today as the
+  // completion (and, if empty, start) date; Watching fills in the start date.
+  // Dates the user set are never overwritten, and the rewatch count is left
+  // alone: only the user changes it.
   const setStatus = (newStatus) => {
-    setForm((f) => {
-      const next = { ...f, status: newStatus }
-      if (newStatus === 'Completed') {
-        if (f.episodes?.total) next.episodes = { ...f.episodes, current: f.episodes.total }
-        if (!f.rewatchCount || f.rewatchCount < 1) next.rewatchCount = 1
-      }
-      return next
-    })
+    const today = todayString()
+    const auto  = autoDates.current
+    const next  = { ...form, status: newStatus }
+    for (const k of ['dateStarted', 'dateCompleted']) {
+      if (auto[k] && next[k] === auto[k]) next[k] = null
+      delete auto[k]
+    }
+    const fill = k => { if (!next[k]) { next[k] = today; auto[k] = today } }
+    if (newStatus === 'Completed') {
+      if (form.episodes?.total) next.episodes = { ...form.episodes, current: form.episodes.total }
+      fill('dateStarted')
+      fill('dateCompleted')
+    } else if (newStatus === 'Watching') {
+      fill('dateStarted')
+    }
+    setForm(next)
   }
+  const setDate = (k, v) => { delete autoDates.current[k]; set(k, v || null) }
 
   const addPlat = () => {
     if (!platName.trim()) return
@@ -252,8 +347,36 @@ export default function EntryModal({ animeData, existingEntry, onClose, onSaved,
         : await axios.post(API, payload)
       onSaved(res?.data)
     } catch (err) {
+      if (!existingEntry?._id && err.response?.status === 409 && await switchToStored()) return
       setError(err.response?.data?.message || 'Save failed')
       setSaving(false)
+    }
+  }
+
+  // Adding found the title already in the list (the page's own check must
+  // have failed): load the stored entry and turn this into its edit form.
+  // Returns false if it can't be loaded, so the caller shows the error.
+  const switchToStored = async () => {
+    const id = form.anilistId ?? animeData?.id
+    if (id == null) return false
+    try {
+      const r = await axios.get(API, { params: { anilistId: id } })
+      const stored = r.data?.[0]
+      if (!stored?._id) return false
+      const next = buildForm(stored)
+      autoDates.current = {}
+      setExistingEntry(stored)
+      setInitialForm(next)
+      setForm(next)
+      setCover(''); setPlatName(''); setPlatUrl('')
+      setConfirm(false)
+      setError('')
+      setNotice('This was already in your list — showing your entry.')
+      setSaving(false)
+      onFoundExisting?.(stored)
+      return true
+    } catch {
+      return false
     }
   }
 
@@ -274,7 +397,7 @@ export default function EntryModal({ animeData, existingEntry, onClose, onSaved,
   const inputStyle = (field) => ({
     width: '100%', minHeight: 42, padding: '9px 14px', background: C.input, borderRadius: 10,
     border: `1px solid ${focusedField === field ? C.primary + '99' : C.borderPrimary}`,
-    color: C.text, fontSize: 14, fontFamily: 'inherit', outline: 'none', colorScheme: 'dark',
+    color: C.text, fontSize: isCompact ? 16 : 14, fontFamily: 'inherit', outline: 'none', colorScheme: 'dark',
     boxSizing: 'border-box', transition: 'border-color .2s, box-shadow .2s',
     boxShadow: focusedField === field ? `0 0 0 3px ${C.primary}1a` : 'none',
     MozAppearance: 'textfield',
@@ -300,6 +423,15 @@ export default function EntryModal({ animeData, existingEntry, onClose, onSaved,
         .alf-modal input[type=number]::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
         .alf-modal::-webkit-scrollbar { width: 6px; }
         .alf-modal::-webkit-scrollbar-thumb { background: rgba(242,207,126,.25); border-radius: 6px; }
+        @media (hover: hover) { .alf-rating-clear:hover { color: ${C.red} !important; } }
+        .alf-rating-range { -webkit-appearance: none; appearance: none; display: block; width: 100%; height: 44px; margin: 0; background: transparent; cursor: pointer; touch-action: pan-y; }
+        .alf-rating-range:focus { outline: none; }
+        .alf-rating-range:focus-visible { outline: 2px solid ${C.gold}; outline-offset: 2px; border-radius: 8px; }
+        .alf-rating-range::-webkit-slider-runnable-track { height: 8px; border-radius: 8px; background: linear-gradient(90deg, var(--alf-rate) var(--alf-fill), rgba(255,255,255,0.08) var(--alf-fill)); }
+        .alf-rating-range::-moz-range-track { height: 8px; border-radius: 8px; background: rgba(255,255,255,0.08); }
+        .alf-rating-range::-moz-range-progress { height: 8px; border-radius: 8px; background: var(--alf-rate); }
+        .alf-rating-range::-webkit-slider-thumb { -webkit-appearance: none; width: 30px; height: 30px; margin-top: -11px; border-radius: 50%; background: ${C.surfaceHover}; border: 2px solid var(--alf-rate); box-shadow: 0 0 14px var(--alf-rate); }
+        .alf-rating-range::-moz-range-thumb { width: 26px; height: 26px; border-radius: 50%; background: ${C.surfaceHover}; border: 2px solid var(--alf-rate); box-shadow: 0 0 14px var(--alf-rate); }
       `}</style>
       <div
         // Only a press that both starts and ends on the backdrop closes, so a
@@ -372,13 +504,20 @@ export default function EntryModal({ animeData, existingEntry, onClose, onSaved,
                   value={coverOverride}
                   onChange={(e) => setCover(e.target.value)}
                   {...focusProps('cover')}
-                  style={{ ...inputStyle('cover'), fontSize: 12 }}
+                  style={{ ...inputStyle('cover'), fontSize: isCompact ? 16 : 12 }}
                 />
               </div>
             </div>
 
             {/* Right — fields */}
             <div style={{ flex: 1, minWidth: isCompact ? 0 : 280, display: 'flex', flexDirection: 'column', gap: 20 }}>
+
+              {notice && (
+                <div role="status" style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '10px 14px', borderRadius: 12, background: C.goldSoft, border: `1px solid ${C.borderGold}`, fontFamily: FONT.story, fontStyle: 'italic', fontSize: 16, color: C.text, lineHeight: 1.35 }}>
+                  <span aria-hidden="true" style={{ fontFamily: FONT.display, fontStyle: 'normal', color: C.gold, fontSize: 14 }}>ᛗ</span>
+                  {notice}
+                </div>
+              )}
 
               {/* Status as rune chips (same five options as before) */}
               <div>
@@ -431,17 +570,17 @@ export default function EntryModal({ animeData, existingEntry, onClose, onSaved,
               <div style={{ display: 'grid', gridTemplateColumns: isCompact ? '1fr' : '1fr 1fr', gap: 12 }}>
                 <div>
                   <label htmlFor={fid('start')} style={lbl}>{runeMark('ᛞ')} Date Started</label>
-                  <input id={fid('start')} type="date" value={form.dateStarted?.split('T')[0] ?? ''} onChange={(e) => set('dateStarted', e.target.value || null)} {...focusProps('dateStart')} style={inputStyle('dateStart')} />
+                  <input id={fid('start')} type="date" value={form.dateStarted?.split('T')[0] ?? ''} onChange={(e) => setDate('dateStarted', e.target.value)} {...focusProps('dateStart')} style={inputStyle('dateStart')} />
                 </div>
                 <div>
                   <label htmlFor={fid('end')} style={lbl}>{runeMark('ᛞ')} Date Completed</label>
-                  <input id={fid('end')} type="date" value={form.dateCompleted?.split('T')[0] ?? ''} onChange={(e) => set('dateCompleted', e.target.value || null)} {...focusProps('dateEnd')} style={inputStyle('dateEnd')} />
+                  <input id={fid('end')} type="date" value={form.dateCompleted?.split('T')[0] ?? ''} onChange={(e) => setDate('dateCompleted', e.target.value)} {...focusProps('dateEnd')} style={inputStyle('dateEnd')} />
                 </div>
               </div>
 
               <div>
                 <div style={lbl}>{runeMark('★')} My Rating</div>
-                <RatingSlider value={form.rating} onChange={(v) => set('rating', v)} isCompact={isCompact} />
+                <RatingSlider value={form.rating} onChange={(v) => set('rating', v)} />
               </div>
 
               <div>

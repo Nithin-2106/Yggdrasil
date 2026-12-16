@@ -1,6 +1,9 @@
 // client/src/pages/Midgard/BrowsePage.jsx
 import { useState, useEffect, useRef, useCallback } from 'react'
+import { useSearchParams } from 'react-router-dom'
 import { useIsCompact } from '../../hooks/useMediaQuery'
+import { withCache } from '../../utils/apiCache'
+import { detectDramaType, BLOCKED_GENRES } from '../../utils/tmdbSearch'
 import { C, FONT, TYPE_COLOR } from './theme'
 import { SerpentEmblem, Filigree, RuneStone, KnotRule } from './ornaments'
 import { clickable } from './a11y'
@@ -9,12 +12,16 @@ const TMDB_BASE = '/api/tmdb'
 const IMG_BASE  = 'https://image.tmdb.org/t/p'
 
 
-const BLOCKED_GENRES  = new Set([16, 10764, 10767, 10763, 10766])
-const INITIAL_PAGES   = 25
-const EXPAND_PAGES    = 15
+// Shared with search: Animation, Reality, Talk Show, News. Soap (10766) is
+// allowed — TMDB tags many long-running dramas with it.
+// Pages are loaded per origin country: a couple up front, more on scroll.
+const INITIAL_PAGES   = 2
+const EXPAND_PAGES    = 2
 const PAGE_SIZE       = 24
 const MAX_TMDB_PAGES  = 500
 const RADIUS          = 12
+const PAGE_TTL        = 15 * 60 * 1000 // discover pages, in memory only
+const SNAPSHOT_TTL    = 15 * 60 * 1000 // what Back restores
 
 // Runes: Thurisaz (force of the crowd), Tiwaz (glory), Sowilo (the sun that
 // everyone turns toward), Jera (the turning year, the new harvest).
@@ -32,13 +39,10 @@ const TYPE_FILTERS = [
 ]
 
 // ── Helpers ───────────────────────────────────────────────────────────────────
+// Original language first, origin country as the fallback (co-productions)
 function getDramaType(item) {
-  const countries = (item.origin_country || []).map(c => c.toUpperCase())
-  const lang      = (item.original_language || '').toLowerCase()
-  if (countries.includes('KR') || lang === 'ko') return 'Kdrama'
-  if (['CN','TW','HK'].some(c => countries.includes(c)) || lang === 'zh') return 'Cdrama'
-  if (countries.includes('JP') || lang === 'ja') return 'Jdrama'
-  return null
+  const type = detectDramaType(item)
+  return type === 'Drama' ? null : type
 }
 
 function typeColor(type) {
@@ -52,13 +56,15 @@ function typeLabel(type) {
   return type
 }
 
-function isValidItem(item, typeKey) {
+// "Recently Released" keeps brand-new dramas that have few votes yet; the
+// other sorts still skip barely-voted titles.
+function isValidItem(item, typeKey, sortMode) {
   if (!item.poster_path) return false
   const type = getDramaType(item)
   if (!type) return false
   if (typeKey && type !== typeKey) return false
   if ((item.genre_ids || []).some(g => BLOCKED_GENRES.has(g))) return false
-  if ((item.vote_count || 0) < 10) return false
+  if (sortMode !== 'recent' && (item.vote_count || 0) < 10) return false
   return true
 }
 
@@ -82,33 +88,51 @@ function getExtraParams(sortMode) {
   if (sortMode === 'recent') {
     const cutoff = new Date(Date.now() - 3 * 365 * 24 * 60 * 60 * 1000)
       .toISOString().split('T')[0]
-    return `&first_air_date.gte=${cutoff}`
+    const today = new Date().toISOString().split('T')[0]
+    // No vote minimum here: new dramas have few votes. Upcoming ones are left out.
+    return `&first_air_date.gte=${cutoff}&first_air_date.lte=${today}`
   }
   // Skip barely-voted titles that isValidItem would drop anyway
   if (sortMode === 'toprated') return '&vote_count.gte=50'
   return ''
 }
 
-async function fetchPagesForCountry(country, sortMode, startPage, count) {
-  const sortParam  = getSortParam(sortMode)
-  const extraParam = getExtraParams(sortMode)
-  const end = Math.min(startPage + count - 1, MAX_TMDB_PAGES)
-  if (startPage > end) return []
+// One discover page, cached in memory for a while (never persisted).
+// Rejects on failure so callers can tell an error from an empty page.
+function fetchDiscoverPage(country, sortMode, page) {
+  const url =
+    `${TMDB_BASE}?path=discover/tv` +
+    `&with_origin_country=${country}` +
+    `&sort_by=${getSortParam(sortMode)}` +
+    `${getExtraParams(sortMode)}` +
+    `&page=${page}`
+  return withCache(`tmdb:browse:${url}`, PAGE_TTL, async () => {
+    const r = await fetch(url)
+    if (!r.ok) throw new Error(`HTTP ${r.status}`)
+    const d = await r.json()
+    return { results: d.results || [], totalPages: d.total_pages || 0 }
+  })
+}
 
-  const fetches = Array.from({ length: end - startPage + 1 }, (_, i) =>
-    fetch(
-      `${TMDB_BASE}?path=discover/tv` +
-      `&with_origin_country=${country}` +
-      `&sort_by=${sortParam}` +
-      `${extraParam}` +
-      `&page=${startPage + i}`
-    )
-      .then(r => r.json())
-      .then(d => d.results || [])
-      .catch(() => [])
-  )
-  const pages = await Promise.all(fetches)
-  return pages.flat()
+// Loads `count` pages for one country starting at `startPage`. Stops at the
+// first failed page (so a retry resumes there) or at the last page TMDB has.
+async function fetchCountryPages(country, sortMode, startPage, count) {
+  const last = Math.min(startPage + count - 1, MAX_TMDB_PAGES)
+  if (startPage > last) return { items: [], nextPage: startPage, exhausted: true, failed: false }
+  const pages = Array.from({ length: last - startPage + 1 }, (_, i) => startPage + i)
+  const settled = await Promise.allSettled(pages.map(p => fetchDiscoverPage(country, sortMode, p)))
+
+  const items = []
+  let nextPage = startPage, exhausted = false, failed = false
+  for (let i = 0; i < settled.length; i++) {
+    const res = settled[i]
+    if (res.status === 'rejected') { failed = true; break }
+    items.push(...res.value.results)
+    nextPage = pages[i] + 1
+    const lastPage = Math.min(res.value.totalPages || MAX_TMDB_PAGES, MAX_TMDB_PAGES)
+    if (!res.value.results.length || pages[i] >= lastPage) { exhausted = true; break }
+  }
+  return { items, nextPage, exhausted, failed }
 }
 
 function sortPool(items, sortMode) {
@@ -134,21 +158,9 @@ function sortPool(items, sortMode) {
   })
 }
 
-async function buildPool(typeKey, sortMode) {
-  const filterDef = TYPE_FILTERS.find(f => f.key === typeKey)
-  if (!filterDef) return []
-
-  const perCountryResults = await Promise.all(
-    filterDef.countries.map(country =>
-      fetchPagesForCountry(country, sortMode, 1, INITIAL_PAGES)
-    )
-  )
-
-  const deduped = dedupeById(
-    perCountryResults.flat().filter(item => isValidItem(item, typeKey))
-  )
-  return sortPool(deduped, sortMode)
-}
+// The last Browse state, so Back from a drama restores the same list (and
+// the scroll position, which needs the same rows) without refetching.
+let browseSnapshot = null
 
 // ── UI atoms ──────────────────────────────────────────────────────────────────
 
@@ -351,6 +363,30 @@ function TypePill({ filter, active, onClick, isCompact }) {
   )
 }
 
+// ── Load failure with Retry ───────────────────────────────────────────────────
+function BrowseError({ text, onRetry, isCompact, compact = false }) {
+  return (
+    <div role="alert" style={{
+      position: 'relative', borderRadius: 16,
+      padding: compact ? '22px 20px 40px' : isCompact ? '40px 20px' : '56px 24px', textAlign: 'center',
+      background: compact ? 'transparent' : 'linear-gradient(180deg, rgba(21,35,46,0.5), rgba(14,24,32,0.4))',
+      border: compact ? 'none' : `1px solid ${C.red}33`,
+      display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 14,
+    }}>
+      {!compact && <Filigree color={C.red} size={12} opacity={0.4} />}
+      {!compact && <RuneStone rune="ᚺ" color={C.red} size={isCompact ? 34 : 40} />}
+      <div style={{ fontFamily: FONT.story, fontStyle: 'italic', fontSize: isCompact ? 17 : 19, color: C.textMuted, lineHeight: 1.4 }}>
+        {text}
+      </div>
+      <button type="button" onClick={onRetry} style={{
+        fontFamily: FONT.display, fontSize: 11, fontWeight: 700, letterSpacing: '0.2em', textTransform: 'uppercase',
+        color: C.bg, background: `linear-gradient(135deg, ${C.gold}, #D39A55)`, border: 'none', borderRadius: 999,
+        padding: '0 28px', minHeight: 44, cursor: 'pointer', boxShadow: `0 0 18px ${C.gold}2e`,
+      }}>Retry</button>
+    </div>
+  )
+}
+
 // ── Infinite scroll sentinel ──────────────────────────────────────────────────
 function ScrollSentinel({ onVisible }) {
   const ref = useRef(null)
@@ -377,9 +413,25 @@ const tinyLabel = {
 const dot = { width: 3, height: 3, borderRadius: '50%', background: C.textDim }
 
 // ── Main BrowsePage ───────────────────────────────────────────────────────────
+const SORT_KEYS = new Set(SORT_MODES.map(m => m.key))
+const TYPE_KEYS = new Set(TYPE_FILTERS.map(f => f.key))
+
 export default function BrowsePage({ onNavigate }) {
-  const [sortMode,   setSortMode]   = useState('popularity')
-  const [typeFilter, setTypeFilter] = useState('Kdrama')
+  // Sort and realm live in the URL (?sort=&realm=) so Back restores them
+  const [searchParams, setSearchParams] = useSearchParams()
+  const sortParam  = searchParams.get('sort')
+  const realmParam = searchParams.get('realm')
+  const sortMode   = SORT_KEYS.has(sortParam) ? sortParam : 'popularity'
+  const typeFilter = TYPE_KEYS.has(realmParam) ? realmParam : 'Kdrama'
+  const setParam = useCallback((name, value) => {
+    setSearchParams(prev => {
+      const next = new URLSearchParams(prev)
+      next.set(name, value)
+      return next
+    }, { replace: true })
+  }, [setSearchParams])
+  const setSortMode   = mode => setParam('sort', mode)
+  const setTypeFilter = type => setParam('realm', type)
   const isCompact = useIsCompact()
 
   const pool         = useRef([])
@@ -393,13 +445,71 @@ export default function BrowsePage({ onNavigate }) {
   const [poolReady,    setPoolReady]    = useState(false)
   const [expanding,    setExpanding]    = useState(false)
   const [poolSize,     setPoolSize]     = useState(0)
+  // Errors are tracked apart from "no titles": a failed first load shows an
+  // error + Retry; a failed later page keeps what's loaded and offers Retry
+  // without marking the list as ended.
+  const [loadError,    setLoadError]    = useState(false)
+  const [moreError,    setMoreError]    = useState(false)
+  const [attempt,      setAttempt]      = useState(0)
 
   useEffect(() => { visibleCountRef.current = visibleCount }, [visibleCount])
 
-  // ── Build initial pool ────────────────────────────────────────────────────
+  // Fetches the next `pagesPerCountry` pages for every country that still has
+  // some, merges the new titles into the pool. Resolves true if any failed.
+  const loadMore = useCallback(async (pagesPerCountry) => {
+    const key = currentKey.current
+    // Capture this filter's maps so late writes can't land in a newer filter's maps
+    const exhausted = exhaustedMap.current
+    const nextPages = nextPageMap.current
+    const filterDef = TYPE_FILTERS.find(f => f.key === typeFilter)
+    if (!filterDef) return false
+    const countries = filterDef.countries.filter(c => !exhausted[c])
+    if (!countries.length) return false
+
+    const outcomes = await Promise.all(countries.map(country =>
+      fetchCountryPages(country, sortMode, nextPages[country] || 1, pagesPerCountry)
+    ))
+    if (currentKey.current !== key) return false
+
+    let anyFailed = false
+    const newRaw = []
+    outcomes.forEach((o, i) => {
+      const country = countries[i]
+      nextPages[country] = o.nextPage
+      if (o.exhausted) exhausted[country] = true
+      if (o.failed) anyFailed = true
+      newRaw.push(...o.items)
+    })
+
+    const existingIds = new Set(pool.current.map(i => i.id))
+    const fresh = dedupeById(newRaw.filter(item => isValidItem(item, typeFilter, sortMode)))
+      .filter(item => !existingIds.has(item.id))
+    if (fresh.length > 0) {
+      pool.current = sortPool([...pool.current, ...fresh], sortMode)
+      setPoolSize(pool.current.length)
+    }
+    return anyFailed
+  }, [typeFilter, sortMode])
+
+  // ── Build initial pool (or restore the one Back returns to) ───────────────
   useEffect(() => {
     const key = `${typeFilter}__${sortMode}`
     currentKey.current = key
+
+    const snap = browseSnapshot
+    if (snap && snap.key === key && Date.now() - snap.at < SNAPSHOT_TTL && attempt === 0) {
+      pool.current         = snap.pool
+      nextPageMap.current  = { ...snap.nextPages }
+      exhaustedMap.current = { ...snap.exhausted }
+      setVisibleCount(snap.visibleCount)
+      setPoolSize(snap.pool.length)
+      setPoolReady(true)
+      setExpanding(false)
+      setLoadError(false)
+      setMoreError(false)
+      setLoading(false)
+      return
+    }
 
     pool.current         = []
     nextPageMap.current  = {}
@@ -408,92 +518,70 @@ export default function BrowsePage({ onNavigate }) {
     setPoolReady(false)
     setPoolSize(0)
     setExpanding(false)
+    setLoadError(false)
+    setMoreError(false)
     setLoading(true)
 
-    const filterDef = TYPE_FILTERS.find(f => f.key === typeFilter)
-    if (!filterDef) { setLoading(false); return }
-
-    filterDef.countries.forEach(c => {
-      nextPageMap.current[c] = INITIAL_PAGES + 1
-    })
-
-    buildPool(typeFilter, sortMode)
-      .then(sorted => {
+    loadMore(INITIAL_PAGES)
+      .then(failed => {
         if (currentKey.current !== key) return
-        pool.current = sorted
-        setPoolSize(sorted.length)
+        if (failed && pool.current.length === 0) setLoadError(true)
+        else if (failed) setMoreError(true)
         setPoolReady(true)
       })
-      .catch(() => {
-        if (currentKey.current !== key) return
-        pool.current = []
-        setPoolReady(true)
+      .catch(err => {
+        console.error('Browse load error:', err)
+        if (currentKey.current === key) setLoadError(true)
       })
       .finally(() => {
         if (currentKey.current === key) setLoading(false)
       })
-  }, [sortMode, typeFilter])
+  }, [sortMode, typeFilter, attempt, loadMore])
+
+  // Remember the list for Back (only once something has loaded)
+  useEffect(() => {
+    const refs = { pool, nextPageMap, exhaustedMap, currentKey, visibleCountRef }
+    return () => {
+      if (!refs.pool.current.length) return
+      browseSnapshot = {
+        key: refs.currentKey.current,
+        at: Date.now(),
+        pool: refs.pool.current,
+        nextPages: { ...refs.nextPageMap.current },
+        exhausted: { ...refs.exhaustedMap.current },
+        visibleCount: refs.visibleCountRef.current,
+      }
+    }
+  }, [])
 
   // ── Expand pool in background ─────────────────────────────────────────────
   const expandPool = useCallback(async () => {
-    if (expanding) return
-
+    if (expanding || moreError) return
     const key = currentKey.current
-    // Capture this filter's maps so late writes can't land in a newer filter's maps
-    const exhausted = exhaustedMap.current
-    const nextPages = nextPageMap.current
-    const filterDef = TYPE_FILTERS.find(f => f.key === typeFilter)
-    if (!filterDef) return
-
-    const allExhausted = filterDef.countries.every(c => exhausted[c])
-    if (allExhausted) return
-
     setExpanding(true)
     try {
-      const fetches = filterDef.countries
-        .filter(c => !exhausted[c])
-        .map(async country => {
-          const startPage = nextPages[country] || INITIAL_PAGES + 1
-          if (startPage > MAX_TMDB_PAGES) {
-            exhausted[country] = true
-            return []
-          }
-          const results = await fetchPagesForCountry(country, sortMode, startPage, EXPAND_PAGES)
-          if (results.length === 0) {
-            exhausted[country] = true
-          } else {
-            nextPages[country] = startPage + EXPAND_PAGES
-          }
-          return results
-        })
-
-      const batches = await Promise.all(fetches)
-      if (currentKey.current !== key) return
-
-      const newRaw      = batches.flat()
-      const filtered    = newRaw.filter(item => isValidItem(item, typeFilter))
-      const existingIds = new Set(pool.current.map(i => i.id))
-      const fresh       = filtered.filter(item => !existingIds.has(item.id))
-
-      if (fresh.length > 0) {
-        const merged = sortPool([...pool.current, ...fresh], sortMode)
-        pool.current = merged
-        setPoolSize(merged.length)
-      }
+      const failed = await loadMore(EXPAND_PAGES)
+      if (failed && currentKey.current === key) setMoreError(true)
     } catch (err) {
       console.error('Pool expansion error:', err)
+      if (currentKey.current === key) setMoreError(true)
     } finally {
       if (currentKey.current === key) setExpanding(false)
     }
-  }, [typeFilter, sortMode, expanding])
+  }, [expanding, moreError, loadMore])
+
+  const retryMore = () => { setMoreError(false) }
+  const retryLoad = () => { browseSnapshot = null; setAttempt(a => a + 1) }
 
   // ── Infinite scroll ───────────────────────────────────────────────────────
+  // Re-created when an expansion finishes, which re-arms the observer: if the
+  // sentinel is still on screen it fires again straight away.
   const onSentinelVisible = useCallback(() => {
     if (!poolReady || loading) return
     const total = pool.current.length
     setVisibleCount(prev => Math.min(prev + PAGE_SIZE, total))
     const next = Math.min(visibleCountRef.current + PAGE_SIZE, total)
-    if (next >= total - 72) {
+    if (next >= total - PAGE_SIZE * 2) {
       expandPool()
     }
   }, [poolReady, loading, expandPool])
@@ -505,7 +593,7 @@ export default function BrowsePage({ onNavigate }) {
   const allExhausted = filterDef
     ? filterDef.countries.every(c => exhaustedMap.current[c])
     : true
-  const hasMore = poolReady && (visibleCount < poolSize || !allExhausted)
+  const hasMore = poolReady && !loadError && (visibleCount < poolSize || !allExhausted)
 
   return (
     <div className="mid-section" style={{ width: '100%', minWidth: 0 }}>
@@ -615,8 +703,17 @@ export default function BrowsePage({ onNavigate }) {
         }
       </div>
 
+      {/* ── First load failed ── */}
+      {!loading && loadError && (
+        <BrowseError
+          text="Couldn’t reach TMDB to load these dramas."
+          onRetry={retryLoad}
+          isCompact={isCompact}
+        />
+      )}
+
       {/* ── Empty state ── */}
-      {!loading && poolSize === 0 && (
+      {!loading && !loadError && !moreError && !hasMore && poolSize === 0 && (
         <div style={{
           position: 'relative', borderRadius: 16,
           padding: isCompact ? '48px 20px' : '64px 24px', textAlign: 'center',
@@ -635,11 +732,21 @@ export default function BrowsePage({ onNavigate }) {
         </div>
       )}
 
-      {/* ── Infinite scroll sentinel ── */}
-      {!loading && hasMore && <ScrollSentinel onVisible={onSentinelVisible} />}
+      {/* ── Infinite scroll sentinel (paused while a page has failed) ── */}
+      {!loading && hasMore && !moreError && <ScrollSentinel onVisible={onSentinelVisible} />}
+
+      {/* ── A later page failed: keep what's shown, offer Retry ── */}
+      {!loading && moreError && (
+        <BrowseError
+          text={poolSize > 0 ? 'Couldn’t load more dramas.' : 'Couldn’t reach TMDB to load these dramas.'}
+          onRetry={retryMore}
+          isCompact={isCompact}
+          compact={poolSize > 0}
+        />
+      )}
 
       {/* ── End of results ── */}
-      {!loading && poolReady && !hasMore && poolSize > 0 && (
+      {!loading && poolReady && !hasMore && !moreError && poolSize > 0 && (
         <div style={{
           display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 10,
           padding: '28px 0 64px', textAlign: 'center',

@@ -3,6 +3,7 @@
 // to the stored entry's own title, cover, type and total.
 import { useState, useEffect, useId, useRef } from 'react'
 import axios from 'axios'
+import { useMediaQuery } from '../../hooks/useMediaQuery'
 import {
   detectMangaType,
   detectMangaFormat,
@@ -18,6 +19,17 @@ const API = '/api/media/manga'
 
 const STATUSES = Object.keys(STATUS_CONFIG)
 
+// Today in the form's own date format (YYYY-MM-DD, local day)
+function todayYMD() {
+  const d = new Date()
+  const pad = n => String(n).padStart(2, '0')
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`
+}
+
+// Chapters read may be a half chapter (45.5); anything else is refused,
+// matching the server's rule.
+const isWholeOrHalf = n => Number.isFinite(n) && n >= 0 && Number.isInteger(n * 2)
+
 const placeholder = (size = 30) => (
   <div style={{ width: '100%', height: '100%', display: 'grid', placeItems: 'center', background: `radial-gradient(circle at 50% 40%, ${C.surfaceHover}, ${C.bg})` }}>
     <ShieldEmblem size={size} color={C.textDim} strokeWidth={1.2} />
@@ -25,24 +37,101 @@ const placeholder = (size = 30) => (
 )
 
 // ── Rating slider ─────────────────────────────────────────────────────────────
+// Desktop: one bar of 19 half-point segments with a hover preview.
+// Phones: those segments would be ~10px wide, so it becomes ten whole-number
+// buttons (two rows of five) plus a "+½" toggle. Hover previews only run
+// on devices that really hover, so they never stick after a tap.
 function RatingSlider({ value, onChange, isCompact }) {
+  const canHover = useMediaQuery('(hover: hover)')
   const [hovered, setHovered] = useState(null)
+  const preview  = canHover ? hovered : null
+  const display  = preview !== null ? preview : value
+  const hoverProps = step => canHover ? {
+    onPointerEnter: e => { if (e.pointerType === 'mouse') setHovered(step) },
+    onPointerLeave: () => setHovered(null),
+  } : {}
+
+  const header = (
+    <div style={{ display: 'flex', alignItems: 'baseline', gap: 6, marginBottom: 14 }}>
+      <span style={{ fontFamily: FONT.display, fontSize: 44, fontWeight: 700, color: myRatingColor(display), lineHeight: 1, transition: 'color .15s', textShadow: display ? `0 0 24px ${myRatingColor(display)}55` : 'none' }}>
+        {display || '—'}
+      </span>
+      <span style={{ fontSize: 13, color: C.textDim, fontFamily: FONT.display }}>/10</span>
+    </div>
+  )
+
+  const clearBtn = value ? (
+    <button
+      type="button"
+      className="val-rating-clear"
+      onClick={() => onChange(null)}
+      style={{ marginTop: 6, minHeight: 44, fontSize: 10, letterSpacing: '0.15em', color: C.textMuted, background: 'transparent', border: 'none', cursor: 'pointer', fontFamily: FONT.display, padding: '0 4px' }}
+    >× Clear rating</button>
+  ) : null
+
+  if (isCompact) {
+    const whole = value ? Math.floor(value) : null
+    const half  = !!value && value % 1 !== 0
+    return (
+      <div>
+        {header}
+        <div role="group" aria-label="My rating" style={{ display: 'grid', gridTemplateColumns: 'repeat(5, minmax(0, 1fr))', gap: 6 }}>
+          {Array.from({ length: 10 }, (_, i) => i + 1).map(n => {
+            const lit = whole !== null && n <= whole
+            const col = myRatingColor(n)
+            return (
+              <button
+                key={n}
+                type="button"
+                // Same whole number again clears; otherwise keep the half if set
+                onClick={() => onChange(whole === n ? (half ? n : null) : (half && n < 10 ? n + 0.5 : n))}
+                aria-label={`Rate ${n}`}
+                aria-pressed={whole === n}
+                style={{
+                  minHeight: 44, minWidth: 0, padding: 0, borderRadius: 10, cursor: 'pointer',
+                  fontFamily: FONT.display, fontSize: 15, fontWeight: 700,
+                  color: lit ? C.bg : C.textMuted,
+                  background: lit ? col : 'rgba(255,255,255,0.04)',
+                  border: `1px solid ${lit ? col : 'rgba(255,255,255,0.1)'}`,
+                  boxShadow: whole === n ? `0 0 12px ${col}66` : 'none',
+                  WebkitTapHighlightColor: 'transparent', touchAction: 'manipulation',
+                }}
+              >{n}</button>
+            )
+          })}
+        </div>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginTop: 8, flexWrap: 'wrap' }}>
+          <button
+            type="button"
+            onClick={() => onChange(half ? whole : whole + 0.5)}
+            disabled={!value || whole >= 10}
+            aria-pressed={half}
+            style={{
+              minHeight: 44, padding: '0 18px', borderRadius: 999, cursor: !value || whole >= 10 ? 'not-allowed' : 'pointer',
+              fontFamily: FONT.display, fontSize: 12, fontWeight: 600, letterSpacing: '0.12em',
+              color: half ? C.bg : C.primary,
+              background: half ? C.primary : C.primarySoft,
+              border: `1px solid ${half ? C.primary : C.primary + '55'}`,
+              opacity: !value || whole >= 10 ? 0.45 : 1,
+              WebkitTapHighlightColor: 'transparent', touchAction: 'manipulation',
+            }}
+          >+ ½</button>
+          {clearBtn}
+        </div>
+      </div>
+    )
+  }
+
   const steps = []
   for (let i = 1; i <= 10; i += 0.5) steps.push(i)
-  const display = hovered !== null ? hovered : value
 
   return (
     <div>
-      <div style={{ display: 'flex', alignItems: 'baseline', gap: 6, marginBottom: 14 }}>
-        <span style={{ fontFamily: FONT.display, fontSize: 44, fontWeight: 700, color: myRatingColor(display), lineHeight: 1, transition: 'color .15s', textShadow: display ? `0 0 24px ${myRatingColor(display)}55` : 'none' }}>
-          {display || '—'}
-        </span>
-        <span style={{ fontSize: 13, color: C.textDim, fontFamily: FONT.display }}>/10</span>
-      </div>
-      <div role="group" aria-label="My rating" style={{ display: 'flex', gap: isCompact ? 2 : 3, width: '100%' }}>
+      {header}
+      <div role="group" aria-label="My rating" onPointerLeave={() => setHovered(null)} style={{ display: 'flex', gap: 3, width: '100%' }}>
         {steps.map((step, i) => {
           const isActive = value && step <= value
-          const isHov    = hovered !== null && step <= hovered
+          const isHov    = preview !== null && step <= preview
           const col      = myRatingColor(step)
           const isWhole  = step % 1 === 0
           const lit      = isHov || isActive
@@ -51,8 +140,7 @@ function RatingSlider({ value, onChange, isCompact }) {
               key={step}
               type="button"
               onClick={() => onChange(value === step ? null : step)}
-              onMouseEnter={() => setHovered(step)}
-              onMouseLeave={() => setHovered(null)}
+              {...hoverProps(step)}
               aria-label={`Rate ${step}`}
               aria-pressed={value === step}
               title={step.toString()}
@@ -69,7 +157,7 @@ function RatingSlider({ value, onChange, isCompact }) {
               }}
             >
               {isWhole && (
-                <span style={{ position: 'absolute', inset: 0, display: 'grid', placeItems: 'center', fontSize: isCompact ? 8 : 10, fontFamily: FONT.display, color: lit ? C.bg : C.textDim, fontWeight: 700 }}>
+                <span style={{ position: 'absolute', inset: 0, display: 'grid', placeItems: 'center', fontSize: 10, fontFamily: FONT.display, color: lit ? C.bg : C.textDim, fontWeight: 700 }}>
                   {step}
                 </span>
               )}
@@ -77,15 +165,7 @@ function RatingSlider({ value, onChange, isCompact }) {
           )
         })}
       </div>
-      {value && (
-        <button
-          type="button"
-          onClick={() => onChange(null)}
-          style={{ marginTop: 10, fontSize: 10, letterSpacing: '0.15em', color: C.textMuted, background: 'transparent', border: 'none', cursor: 'pointer', fontFamily: FONT.display, padding: '4px 0' }}
-          onMouseEnter={(e) => { e.currentTarget.style.color = C.red }}
-          onMouseLeave={(e) => { e.currentTarget.style.color = C.textMuted }}
-        >× Clear rating</button>
-      )}
+      {clearBtn}
     </div>
   )
 }
@@ -93,34 +173,36 @@ function RatingSlider({ value, onChange, isCompact }) {
 // ── Re-read stepper ───────────────────────────────────────────────────────────
 function Stepper({ value, onChange, min = 0, labelId }) {
   const btnStyle = {
-    width: 40, height: 40, borderRadius: '50%', flexShrink: 0,
+    width: 44, height: 44, borderRadius: '50%', flexShrink: 0,
     display: 'grid', placeItems: 'center',
     background: C.input, border: `1px solid ${C.borderPrimary}`,
     color: C.primary, fontSize: 18, fontFamily: FONT.display,
     cursor: 'pointer', userSelect: 'none', transition: 'border-color .15s, background .15s',
   }
-  const on  = (e) => { e.currentTarget.style.borderColor = C.primary; e.currentTarget.style.background = C.primarySoft }
-  const off = (e) => { e.currentTarget.style.borderColor = C.borderPrimary; e.currentTarget.style.background = C.input }
   return (
     <div role="group" aria-labelledby={labelId} style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
-      <button type="button" aria-label="One fewer" onClick={() => onChange(Math.max(min, (value || 0) - 1))} style={btnStyle} onMouseEnter={on} onMouseLeave={off}>−</button>
+      <button type="button" aria-label="One fewer" onClick={() => onChange(Math.max(min, (value || 0) - 1))} className="val-step-btn" style={btnStyle}>−</button>
       <span aria-live="polite" style={{ minWidth: 30, textAlign: 'center', fontFamily: FONT.display, fontSize: 20, fontWeight: 700, color: C.text }}>
         {value || 0}
       </span>
-      <button type="button" aria-label="One more" onClick={() => onChange((value || 0) + 1)} style={btnStyle} onMouseEnter={on} onMouseLeave={off}>+</button>
+      <button type="button" aria-label="One more" onClick={() => onChange((value || 0) + 1)} className="val-step-btn" style={btnStyle}>+</button>
     </div>
   )
 }
 
 // ── Add/Edit modal ────────────────────────────────────────────────────────────
-export default function EntryModal({ mangaData = null, existingEntry, onClose, onSaved, onDeleted, isCompact }) {
+export default function EntryModal({ mangaData = null, existingEntry, onClose, onSaved, onDeleted, onFoundExisting, isCompact }) {
+  // The entry being edited. Starts as the one passed in, and is swapped for
+  // the stored one if "Add" turns out to be a duplicate (409).
+  const [entry, setEntry] = useState(existingEntry || null)
+  const [note,  setNote]  = useState('')
   // Without AniList data (no link, or AniList unreachable) the entry itself
   // supplies everything the form shows.
-  const type   = mangaData ? detectMangaType(mangaData)   : (existingEntry?.type || 'Manga')
-  const format = mangaData ? detectMangaFormat(mangaData) : (existingEntry?.format ?? null)
-  const year   = mangaData ? getYear(mangaData)           : (existingEntry?.year ?? null)
-  const cover  = mangaData ? getCover(mangaData)          : (existingEntry?.coverImage || '')
-  const title  = mangaData ? getTitle(mangaData)          : (existingEntry?.title || '')
+  const type   = mangaData ? detectMangaType(mangaData)   : (entry?.type || 'Manga')
+  const format = mangaData ? detectMangaFormat(mangaData) : (entry?.format ?? null)
+  const year   = mangaData ? getYear(mangaData)           : (entry?.year ?? null)
+  const cover  = mangaData ? getCover(mangaData)          : (entry?.coverImage || '')
+  const title  = mangaData ? getTitle(mangaData)          : (entry?.title || '')
   const uid    = useId()
   const fid    = name => `${uid}-${name}`
 
@@ -146,18 +228,18 @@ export default function EntryModal({ mangaData = null, existingEntry, onClose, o
   // (which may be missing or out of date) and is saved on the next Update.
   // Skipped when the reader is already past it, so the form never opens
   // in an invalid state.
-  const buildInitial = () => {
-    if (!existingEntry) return buildDefault()
-    const stored = existingEntry.chapters || {}
+  const buildInitial = (from = existingEntry) => {
+    if (!from) return buildDefault()
+    const stored = from.chapters || {}
     const chapters = { current: stored.current ?? 0, total: stored.total ?? null }
     const fresh = Number(mangaData?.chapters)
     if (fresh > 0 && (chapters.current || 0) <= fresh) chapters.total = fresh
-    return { ...existingEntry, chapters }
+    return { ...from, chapters }
   }
 
   // The dirty-check snapshot is taken after the fresh total is applied,
   // so that change alone never triggers the unsaved-changes prompt.
-  const [initial]                   = useState(buildInitial)
+  const [initial, setInitial]       = useState(() => buildInitial())
   const [form, setForm]             = useState(initial)
   const [coverOverride, setCover]   = useState('')
   const [platName, setPlatName]     = useState('')
@@ -205,15 +287,20 @@ export default function EntryModal({ mangaData = null, existingEntry, onClose, o
     }
   }, [])
 
-  // Setting status to Completed maxes out the chapter count and defaults
-  // the re-read count to at least 1 — never downgrades an existing higher count.
+  // Completed maxes out the chapter count and dates the finish (and the
+  // start, if missing) as today; Reading dates the start as today. Dates
+  // the reader already set are never overwritten. The re-read count is left
+  // alone: finishing a title once isn't a re-read.
   const setStatus = (newStatus) => {
     setForm((f) => {
       const next = { ...f, status: newStatus }
+      const today = todayYMD()
       if (newStatus === 'Completed') {
         if (f.chapters?.total) next.chapters = { ...f.chapters, current: f.chapters.total }
-        if (!f.rereadCount || f.rereadCount < 1) next.rereadCount = 1
+        if (!f.dateCompleted) next.dateCompleted = today
+        if (!f.dateStarted)   next.dateStarted   = today
       }
+      if (newStatus === 'Reading' && !f.dateStarted) next.dateStarted = today
       return next
     })
   }
@@ -228,6 +315,8 @@ export default function EntryModal({ mangaData = null, existingEntry, onClose, o
   const handleSave = async () => {
     if (!form.title?.trim()) { setError('Title is required'); return }
     const cur = form.chapters?.current, tot = form.chapters?.total
+    if (cur != null && !isWholeOrHalf(cur)) { setError('Progress must be a whole or half number, like 45 or 45.5'); return }
+    if (tot != null && !(Number.isInteger(tot) && tot >= 0)) { setError('Total chapters must be a whole number'); return }
     if (cur != null && tot != null && cur > tot) { setError('Chapters read can’t be more than the total'); return }
     if (form.dateStarted && form.dateCompleted && form.dateCompleted.slice(0, 10) < form.dateStarted.slice(0, 10)) {
       setError('Completion date is before the start date'); return
@@ -242,23 +331,42 @@ export default function EntryModal({ mangaData = null, existingEntry, onClose, o
     setError(''); setSaving(true)
     try {
       const payload = { ...form, platforms, coverImage: coverSrc, rating: form.rating ? Number(form.rating) : null }
-      const res = existingEntry?._id
-        ? await axios.put(`${API}/${existingEntry._id}`, payload)
+      const res = entry?._id
+        ? await axios.put(`${API}/${entry._id}`, payload)
         : await axios.post(API, payload)
       onSaved(res?.data)
     } catch (err) {
+      // Already in the list (the "is it in my list?" check failed earlier):
+      // load the stored entry and switch to editing it.
+      if (err.response?.status === 409 && !entry?._id && form.anilistId != null) {
+        try {
+          const r = await axios.get(API, { params: { anilistId: form.anilistId } })
+          const found = r.data?.[0]
+          if (found?._id) {
+            const next = buildInitial(found)
+            setEntry(found)
+            setInitial(next)
+            setForm(next)
+            setCover(''); setPlatName(''); setPlatUrl('')
+            setNote('This was already in your list — showing your entry.')
+            setSaving(false)
+            onFoundExisting?.(found)
+            return
+          }
+        } catch { /* fall through to the server's message */ }
+      }
       setError(err.response?.data?.message || 'Save failed')
       setSaving(false)
     }
   }
 
   const handleDelete = async () => {
-    if (!existingEntry?._id) return
+    if (!entry?._id) return
     if (!confirmDelete) { setConfirm(true); return }
     setDeleting(true)
     try {
-      await axios.delete(`${API}/${existingEntry._id}`)
-      onDeleted(existingEntry._id)
+      await axios.delete(`${API}/${entry._id}`)
+      onDeleted(entry._id)
     } catch {
       setError('Delete failed')
       setDeleting(false)
@@ -297,6 +405,11 @@ export default function EntryModal({ mangaData = null, existingEntry, onClose, o
         .val-modal input[type=number]::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
         .val-modal::-webkit-scrollbar { width: 6px; }
         .val-modal::-webkit-scrollbar-thumb { background: rgba(245,207,120,.25); border-radius: 6px; }
+        .val-step-btn { transition: border-color .15s, background .15s; }
+        @media (hover: hover) {
+          .val-step-btn:hover { border-color: ${C.primary} !important; background: ${C.primarySoft} !important; }
+          .val-rating-clear:hover { color: ${C.red} !important; }
+        }
       `}</style>
       <div
         onPointerDown={(e) => { downOnBackdrop.current = e.target === e.currentTarget }}
@@ -332,14 +445,20 @@ export default function EntryModal({ mangaData = null, existingEntry, onClose, o
             <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
               <RuneStone rune="ᚨ" color={C.gold} size={28} />
               <span id={fid('heading')} style={{ fontFamily: FONT.display, fontSize: 13, letterSpacing: '0.28em', color: C.gold, textTransform: 'uppercase', fontWeight: 700 }}>
-                {existingEntry ? 'Edit Entry' : 'Add to My List'}
+                {entry ? 'Edit Entry' : 'Add to My List'}
               </span>
             </div>
             <button
               type="button" onClick={requestClose} aria-label="Close"
-              style={{ width: 38, height: 38, borderRadius: '50%', background: 'rgba(255,255,255,0.04)', border: '1px solid rgba(255,255,255,0.08)', color: C.textMuted, fontSize: 20, cursor: 'pointer', lineHeight: 1 }}
+              style={{ width: 44, height: 44, borderRadius: '50%', background: 'rgba(255,255,255,0.04)', border: '1px solid rgba(255,255,255,0.08)', color: C.textMuted, fontSize: 20, cursor: 'pointer', lineHeight: 1 }}
             >×</button>
           </div>
+
+          {note && (
+            <div role="status" style={{ margin: isCompact ? '14px 18px 0' : '18px 28px 0', padding: '10px 16px', borderRadius: 12, background: C.goldSoft, border: `1px solid ${C.borderGold}`, color: C.text, fontFamily: FONT.story, fontStyle: 'italic', fontSize: 16 }}>
+              {note}
+            </div>
+          )}
 
           {/* Body */}
           <div style={{ padding: isCompact ? 18 : 28, display: 'flex', gap: isCompact ? 18 : 30, flexWrap: 'wrap' }}>
@@ -387,7 +506,7 @@ export default function EntryModal({ mangaData = null, existingEntry, onClose, o
                         onClick={() => setStatus(s)}
                         style={{
                           display: 'inline-flex', alignItems: 'center', gap: 7,
-                          minHeight: 38, padding: '0 14px', borderRadius: 999, cursor: 'pointer',
+                          minHeight: isCompact ? 44 : 38, padding: '0 14px', borderRadius: 999, cursor: 'pointer',
                           fontFamily: FONT.display, fontSize: 11, fontWeight: 600, letterSpacing: '0.08em',
                           color: on ? C.bg : cfg.color,
                           background: on ? cfg.color : `${cfg.color}10`,
@@ -405,14 +524,15 @@ export default function EntryModal({ mangaData = null, existingEntry, onClose, o
 
               <div>
                 <div id={fid('chapters')} style={lbl}>{runeMark('ᚹ')} Chapters</div>
+                <div style={{ fontSize: 13, color: C.textDim, fontFamily: FONT.story, fontStyle: 'italic', margin: '-2px 0 8px' }}>Half chapters are fine, like 45.5</div>
                 <div role="group" aria-labelledby={fid('chapters')} style={{ display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap' }}>
-                  <input type="number" min="0" aria-label="Chapters read" placeholder="Read" value={form.chapters?.current ?? ''} onChange={(e) => setCh('current', e.target.value)} {...focusProps('chCurrent')} style={{ ...inputStyle('chCurrent'), width: 96, textAlign: 'center' }} />
+                  <input type="number" min="0" step="0.5" inputMode="decimal" aria-label="Chapters read" placeholder="Read" value={form.chapters?.current ?? ''} onChange={(e) => setCh('current', e.target.value)} {...focusProps('chCurrent')} style={{ ...inputStyle('chCurrent'), width: 96, textAlign: 'center' }} />
                   <span style={{ color: C.textDim, fontSize: 16 }}>/</span>
-                  <input type="number" min="0" aria-label="Total chapters" placeholder="Total" value={form.chapters?.total ?? ''} onChange={(e) => setCh('total', e.target.value)} {...focusProps('chTotal')} style={{ ...inputStyle('chTotal'), width: 96, textAlign: 'center' }} />
+                  <input type="number" min="0" step="1" inputMode="numeric" aria-label="Total chapters" placeholder="Total" value={form.chapters?.total ?? ''} onChange={(e) => setCh('total', e.target.value)} {...focusProps('chTotal')} style={{ ...inputStyle('chTotal'), width: 96, textAlign: 'center' }} />
                   {form.chapters?.total > 0 && (
                     <button type="button" onClick={() => setCh('current', String(form.chapters.total))}
                       aria-label={`Mark all ${form.chapters.total} chapters read`}
-                      style={{ fontFamily: FONT.display, fontSize: 10, letterSpacing: '0.14em', color: C.primary, background: 'none', border: 'none', cursor: 'pointer', padding: '8px 4px' }}>
+                      style={{ fontFamily: FONT.display, fontSize: 10, letterSpacing: '0.14em', color: C.primary, background: 'none', border: 'none', cursor: 'pointer', padding: '0 8px', minHeight: 44 }}>
                       ALL
                     </button>
                   )}
@@ -447,7 +567,7 @@ export default function EntryModal({ mangaData = null, existingEntry, onClose, o
                     <div key={i} style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '6px 8px 6px 14px', background: C.input, border: `1px solid ${C.borderPrimary}`, borderRadius: 10, minWidth: 0 }}>
                       <span style={{ flex: 1, minWidth: 0, fontSize: 13, color: C.text, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{p.name}</span>
                       {p.url && <span style={{ fontSize: 11, color: C.textDim, maxWidth: 140, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{p.url}</span>}
-                      <button type="button" aria-label={`Remove ${p.name}`} onClick={() => removePlat(i)} style={{ width: 30, height: 30, flexShrink: 0, background: 'none', border: 'none', color: C.red, cursor: 'pointer', fontSize: 16 }}>×</button>
+                      <button type="button" aria-label={`Remove ${p.name}`} onClick={() => removePlat(i)} style={{ width: 44, height: 44, flexShrink: 0, background: 'none', border: 'none', color: C.red, cursor: 'pointer', fontSize: 16 }}>×</button>
                     </div>
                   ))}
                   <div style={{ display: 'flex', gap: 6, flexWrap: isCompact ? 'wrap' : 'nowrap' }}>
@@ -483,7 +603,7 @@ export default function EntryModal({ mangaData = null, existingEntry, onClose, o
             }}
           >
             <div>
-              {existingEntry && (
+              {entry && (
                 <button
                   type="button" onClick={handleDelete} disabled={deleting}
                   style={{ ...pill(C.red, confirmDelete), padding: '0 20px' }}
@@ -495,7 +615,7 @@ export default function EntryModal({ mangaData = null, existingEntry, onClose, o
               <button
                 type="button" onClick={handleSave} disabled={saving}
                 style={{ ...pill(C.gold, true), padding: '0 30px', cursor: saving ? 'wait' : 'pointer', opacity: saving ? 0.7 : 1, boxShadow: `0 0 24px ${C.gold}33` }}
-              >{saving ? 'Saving…' : existingEntry ? '✓ Update' : '✓ Submit'}</button>
+              >{saving ? 'Saving…' : entry ? '✓ Update' : '✓ Submit'}</button>
             </div>
           </div>
         </div>

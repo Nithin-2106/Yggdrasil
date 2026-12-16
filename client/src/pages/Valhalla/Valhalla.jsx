@@ -1,6 +1,6 @@
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useLayoutEffect, useRef } from 'react'
 import { useIsCompact } from '../../hooks/useMediaQuery'
-import { useNavigate, useSearchParams } from 'react-router-dom'
+import { useNavigate, useSearchParams, useLocation, useNavigationType } from 'react-router-dom'
 import SearchPage  from './SearchPage'
 import InfoPage    from './InfoPage'
 import MyList      from './MyList'
@@ -62,7 +62,7 @@ function SearchBar({ onSearch, mobile = false }) {
           background: focused ? 'rgba(26,18,14,0.95)' : 'rgba(18,12,9,0.7)',
           border: `1px solid ${focused ? C.primary + '88' : C.borderPrimary}`,
           borderRadius: 999,
-          color: C.text, fontSize: mobile ? 15 : 13, fontFamily: FONT.story, fontStyle: 'italic',
+          color: C.text, fontSize: mobile ? 16 : 13, fontFamily: FONT.story, fontStyle: 'italic',
           outline: 'none',
           transition: 'width .35s cubic-bezier(.16,1,.3,1), border-color .25s, box-shadow .25s, background .25s',
           boxShadow: focused ? `0 0 0 3px ${C.primary}1a, 0 0 22px ${C.primary}22` : 'none',
@@ -163,12 +163,24 @@ function Navbar({ activePage, onNavigate, onSearch, isCompact }) {
     return () => window.removeEventListener('scroll', onScroll)
   }, [])
 
-  // Escape closes the mobile panel
+  // The mobile panel: focus moves into it on open, Escape closes it, and
+  // focus goes back to the menu button when it closes
+  const menuBtnRef = useRef(null)
+  const panelRef   = useRef(null)
   useEffect(() => {
     if (!menuOpen) return
+    const btn   = menuBtnRef.current
+    const panel = panelRef.current
+    panel?.querySelector('input, button')?.focus({ preventScroll: true })
     const onKey = e => { if (e.key === 'Escape') setMenuOpen(false) }
     window.addEventListener('keydown', onKey)
-    return () => window.removeEventListener('keydown', onKey)
+    return () => {
+      window.removeEventListener('keydown', onKey)
+      // Only if focus was still inside the panel (not after a navigation)
+      if (btn?.isConnected && (!document.activeElement || document.activeElement === document.body || panel?.contains(document.activeElement))) {
+        btn.focus({ preventScroll: true })
+      }
+    }
   }, [menuOpen])
 
   const handleNav = page => { onNavigate(page); setMenuOpen(false) }
@@ -238,6 +250,7 @@ function Navbar({ activePage, onNavigate, onSearch, isCompact }) {
 
           {isCompact && (
             <button
+              ref={menuBtnRef}
               onClick={() => setMenuOpen(o => !o)}
               aria-label={menuOpen ? 'Close menu' : 'Open menu'}
               aria-expanded={menuOpen}
@@ -259,7 +272,7 @@ function Navbar({ activePage, onNavigate, onSearch, isCompact }) {
       {isCompact && menuOpen && (
         <>
           <div onClick={() => setMenuOpen(false)} aria-hidden="true" style={{ position: 'fixed', inset: 0, top: 68, zIndex: 98, background: 'rgba(7,4,3,0.55)' }} />
-          <div style={{
+          <div ref={panelRef} role="dialog" aria-label="Valhalla menu" style={{
             position: 'fixed', top: 68, left: 0, right: 0, zIndex: 99,
             background: 'rgba(16,11,8,0.98)',
             borderBottom: `1px solid ${C.borderGold}`,
@@ -362,6 +375,69 @@ function SignInPrompt({ onSignIn }) {
   )
 }
 
+// ── Scroll memory ─────────────────────────────────────────────────────────────
+// Where the reader was on each history entry (keyed by location.key), so
+// Back returns to the same spot. Kept for the tab's lifetime.
+const scrollPositions = new Map()
+
+// Pages load their content after mounting, so the saved spot may not exist
+// yet: keep scrolling towards it each frame until the page is tall enough,
+// for up to 4 s, and stop as soon as the reader scrolls on their own.
+function restoreScroll(target) {
+  let raf = 0
+  let done = false
+  const started = performance.now()
+  const events = ['wheel', 'touchstart', 'keydown', 'mousedown']
+  const stop = () => {
+    if (done) return
+    done = true
+    cancelAnimationFrame(raf)
+    events.forEach(ev => window.removeEventListener(ev, stop))
+  }
+  const step = () => {
+    if (done) return
+    const max = document.documentElement.scrollHeight - window.innerHeight
+    window.scrollTo({ top: Math.min(target, Math.max(0, max)), behavior: 'instant' })
+    if (max >= target || performance.now() - started > 4000) { stop(); return }
+    raf = requestAnimationFrame(step)
+  }
+  events.forEach(ev => window.addEventListener(ev, stop, { passive: true }))
+  raf = requestAnimationFrame(step)
+  return stop
+}
+
+function useScrollMemory(activePage) {
+  const location = useLocation()
+  const navType  = useNavigationType()
+  const keyRef   = useRef(location.key)
+  const prevPage = useRef(null)
+
+  // Updated before the next scroll event can fire, so a scroll caused by
+  // the new page's height is never filed under the old entry.
+  useLayoutEffect(() => { keyRef.current = location.key }, [location.key])
+
+  useEffect(() => {
+    const onScroll = () => { scrollPositions.set(keyRef.current, window.scrollY) }
+    window.addEventListener('scroll', onScroll, { passive: true })
+    const prevMode = window.history.scrollRestoration
+    window.history.scrollRestoration = 'manual'
+    return () => {
+      window.removeEventListener('scroll', onScroll)
+      window.history.scrollRestoration = prevMode
+    }
+  }, [])
+
+  useEffect(() => {
+    const pageChanged = prevPage.current !== activePage
+    prevPage.current = activePage
+    if (navType === 'POP' && scrollPositions.has(location.key)) {
+      return restoreScroll(scrollPositions.get(location.key))
+    }
+    // A new page starts at the top (filter changes on the same page don't)
+    if (pageChanged) window.scrollTo({ top: 0, behavior: 'instant' })
+  }, [location.key, navType, activePage])
+}
+
 // ── Root component ────────────────────────────────────────────────────────────
 export default function Valhalla() {
   const { user, loading } = useAuth()
@@ -391,8 +467,9 @@ export default function Valhalla() {
     else handleNavigate('Dashboard')
   }
 
-  // Each page change starts at the top
-  useEffect(() => { window.scrollTo({ top: 0, behavior: 'instant' }) }, [activePage])
+  // Each page change starts at the top; Back/Forward return to the spot
+  // the reader left.
+  useScrollMemory(activePage)
 
   return (
     <div className="val-root" style={{ minHeight: '100vh', background: C.bg, color: C.text, overflowX: 'clip' }}>

@@ -282,3 +282,7 @@
 @media (prefers-reduced-motion: reduce) {
   .yp *, .yp *::before, .yp *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; }
 }
+
+.yp .yp-everywhere { display: block; margin: 14px auto 0; background: none; border: 0; cursor: pointer; color: var(--dim); }
+.yp .yp-everywhere:hover, .yp .yp-everywhere:focus-visible { color: var(--jade); }
+.yp .yp-everywhere:disabled { opacity: .6; cursor: progress; }

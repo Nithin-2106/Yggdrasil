@@ -6,6 +6,8 @@ export interface IUser extends Document {
   email: string
   password: string
   profileImage: string
+  // Bumped by "sign out everywhere": tokens carrying an older value stop working.
+  tokenVersion: number
   comparePassword(candidate: string): Promise<boolean>
 }
 
@@ -14,6 +16,7 @@ const userSchema = new mongoose.Schema<IUser>({
   email:        { type: String, required: true, unique: true, lowercase: true, trim: true },
   password:     { type: String, required: true, minlength: 6 },
   profileImage: { type: String, default: '' },
+  tokenVersion: { type: Number, default: 0 },
 }, { timestamps: true })
 
 userSchema.pre('save', async function (this: IUser) {

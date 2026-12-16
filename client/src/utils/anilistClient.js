@@ -27,6 +27,22 @@ let processing = false
 let pausedUntil = 0 // set on a 429: AniList locks the whole IP out, not one query
 const requestTimestamps = [] // rolling window of request start times
 
+// ── "AniList is busy" signal ─────────────────────────────────────────────
+// True while requests are held back by AniList's rate limit, so pages can
+// say "AniList is busy, retrying…" instead of loading silently for a minute.
+let busy = false
+const busyListeners = new Set()
+function setBusy(value) {
+  if (busy === value) return
+  busy = value
+  busyListeners.forEach(fn => fn(value))
+}
+export function isAniListBusy() { return busy }
+export function subscribeAniListBusy(fn) {
+  busyListeners.add(fn)
+  return () => busyListeners.delete(fn)
+}
+
 function msUntilSlotFree() {
   const now = Date.now()
   if (pausedUntil > now) return pausedUntil - now
@@ -49,12 +65,16 @@ async function processQueue() {
   processing = true
   while (queue.length) {
     const wait = msUntilSlotFree()
+    // A wait of a few seconds is ordinary pacing; anything longer is the
+    // rate limit holding us back, which is worth telling the reader about.
+    if (wait > 3000) setBusy(true)
     if (wait > 0) await sleep(wait)
     requestTimestamps.push(Date.now())
     const job = queue.shift()
     job()
   }
   processing = false
+  if (pausedUntil <= Date.now()) setBusy(false)
 }
 
 function enqueue(run) {
@@ -95,6 +115,7 @@ export async function anilistFetch(query, variables = {}, attempt = 0) {
       const retryAfterSeconds = retryAfterHeader > 0 ? retryAfterHeader : (2 ** attempt) * 2
       // Hold every queued request, not just this one, until the lockout ends.
       pausedUntil = Math.max(pausedUntil, Date.now() + retryAfterSeconds * 1000)
+      setBusy(true)
       await sleep(retryAfterSeconds * 1000)
       return anilistFetch(query, variables, attempt + 1)
     }

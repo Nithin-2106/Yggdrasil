@@ -4,9 +4,9 @@
 // to the entry's own title, cover, type and episode total.
 import { useState, useEffect, useId, useMemo, useRef, useCallback } from 'react'
 import axios from 'axios'
-import { C, FONT } from './theme'
+import { C, FONT, TYPE_COLOR } from './theme'
 import { Filigree, RuneStone, SerpentEmblem } from './ornaments'
-import { API, STATUS_CONFIG, STATUSES, detectType, myRatingColor } from './entryShared'
+import { API, STATUS_CONFIG, STATUSES, DRAMA_TYPES, FORMATS, detectType, myRatingColor, todayInputDate } from './entryShared'
 
 const IMG_BASE = 'https://image.tmdb.org/t/p'
 
@@ -17,11 +17,56 @@ const placeholder = (size = 30) => (
 )
 
 // ── Rating slider ─────────────────────────────────────────────────────────────
+// Hover previews only exist on devices that really hover; on touch screens
+// the bar is 44px tall and can be tapped or dragged along (pan-y keeps the
+// page scrollable). Each step stays a real button for keyboard users.
+const canHover = typeof window !== 'undefined' && window.matchMedia?.('(hover: hover)').matches
+
 function RatingSlider({ value, onChange, isCompact }) {
   const [hovered, setHovered] = useState(null)
+  const [dragging, setDragging] = useState(null) // value previewed while dragging
+  const drag = useRef(null)
   const steps = []
   for (let i = 1; i <= 10; i += 0.5) steps.push(i)
-  const display = hovered !== null ? hovered : value
+  const preview = dragging ?? hovered
+  const display = preview !== null ? preview : value
+
+  // The step under a pointer x-position (null when outside the bar)
+  const stepAt = (e) => {
+    const bar = e.currentTarget
+    const rect = bar.getBoundingClientRect()
+    const x = Math.min(Math.max(e.clientX, rect.left + 1), rect.right - 1)
+    const el = document.elementFromPoint(x, rect.top + rect.height / 2)?.closest?.('[data-step]')
+    return el && bar.contains(el) ? Number(el.dataset.step) : null
+  }
+
+  const onPointerDown = (e) => {
+    if (e.pointerType === 'mouse' && e.button !== 0) return
+    const step = stepAt(e)
+    if (step == null) return
+    drag.current = { start: step, moved: false, startX: e.clientX }
+    setDragging(step)
+  }
+  const onPointerMove = (e) => {
+    if (!drag.current) return
+    if (Math.abs(e.clientX - drag.current.startX) > 6 && !drag.current.moved) {
+      drag.current.moved = true
+      e.currentTarget.setPointerCapture?.(e.pointerId)
+    }
+    const step = stepAt(e)
+    if (step != null) setDragging(step)
+  }
+  const onPointerUp = (e) => {
+    if (!drag.current) return
+    const step = stepAt(e) ?? dragging
+    const tap = !drag.current.moved
+    drag.current = null
+    setDragging(null)
+    if (step == null) return
+    // Tapping the current score clears it, as before
+    onChange(tap && value === step ? null : step)
+  }
+  const onPointerCancel = () => { drag.current = null; setDragging(null) }
 
   return (
     <div>
@@ -31,37 +76,46 @@ function RatingSlider({ value, onChange, isCompact }) {
         </span>
         <span style={{ fontSize: 13, color: C.textDim, fontFamily: FONT.display }}>/10</span>
       </div>
-      <div role="group" aria-label="My rating" style={{ display: 'flex', gap: isCompact ? 2 : 3, width: '100%' }}>
+      <div
+        role="group" aria-label="My rating"
+        onPointerDown={onPointerDown}
+        onPointerMove={onPointerMove}
+        onPointerUp={onPointerUp}
+        onPointerCancel={onPointerCancel}
+        style={{ display: 'flex', gap: isCompact ? 2 : 3, width: '100%', touchAction: 'pan-y', userSelect: 'none', WebkitUserSelect: 'none' }}
+      >
         {steps.map((step, i) => {
           const isActive = value && step <= value
-          const isHov    = hovered !== null && step <= hovered
+          const isHov    = preview !== null && step <= preview
           const col      = myRatingColor(step)
           const isWhole  = step % 1 === 0
-          const lit      = isHov || isActive
+          const lit      = preview !== null ? isHov : isActive
           return (
             <button
               key={step}
               type="button"
-              onClick={() => onChange(value === step ? null : step)}
-              onMouseEnter={() => setHovered(step)}
-              onMouseLeave={() => setHovered(null)}
+              data-step={step}
+              // Pointer taps are handled by the bar; this handles keyboard (detail 0)
+              onClick={e => { if (e.detail === 0) onChange(value === step ? null : step) }}
+              onMouseEnter={canHover ? () => setHovered(step) : undefined}
+              onMouseLeave={canHover ? () => setHovered(null) : undefined}
               aria-label={`Rate ${step}`}
               aria-pressed={value === step}
-              title={step.toString()}
+              title={canHover ? step.toString() : undefined}
               style={{
                 flex: isWhole ? '2 1 0' : '1 1 0',
                 minWidth: 0,
-                height: 32,
+                height: isCompact ? 44 : 34,
                 background: lit ? col : 'rgba(255,255,255,0.04)',
                 border: `1px solid ${lit ? col : 'rgba(255,255,255,0.08)'}`,
                 borderRadius: i === 0 ? '8px 2px 2px 8px' : i === steps.length - 1 ? '2px 8px 8px 2px' : 2,
                 boxShadow: lit ? `0 0 10px ${col}55` : 'none',
-                cursor: 'pointer', transition: 'all .1s', position: 'relative',
-                padding: 0,
+                cursor: 'pointer', transition: 'background .1s, border-color .1s', position: 'relative',
+                padding: 0, WebkitTapHighlightColor: 'transparent',
               }}
             >
               {isWhole && (
-                <span style={{ position: 'absolute', inset: 0, display: 'grid', placeItems: 'center', fontSize: isCompact ? 8 : 10, fontFamily: FONT.display, color: lit ? C.bg : C.textDim, fontWeight: 700 }}>
+                <span style={{ position: 'absolute', inset: 0, display: 'grid', placeItems: 'center', fontSize: 10, fontFamily: FONT.display, color: lit ? C.bg : C.textDim, fontWeight: 700, pointerEvents: 'none' }}>
                   {step}
                 </span>
               )}
@@ -72,10 +126,9 @@ function RatingSlider({ value, onChange, isCompact }) {
       {value && (
         <button
           type="button"
+          className="mid-rating-clear"
           onClick={() => onChange(null)}
-          style={{ marginTop: 10, fontSize: 10, letterSpacing: '0.15em', color: C.textMuted, background: 'transparent', border: 'none', cursor: 'pointer', fontFamily: FONT.display, padding: '4px 0' }}
-          onMouseEnter={(e) => { e.currentTarget.style.color = C.red }}
-          onMouseLeave={(e) => { e.currentTarget.style.color = C.textMuted }}
+          style={{ marginTop: 6, fontSize: 10, letterSpacing: '0.15em', color: C.textMuted, background: 'transparent', border: 'none', cursor: 'pointer', fontFamily: FONT.display, padding: '0 4px', minHeight: 44 }}
         >× Clear rating</button>
       )}
     </div>
@@ -107,7 +160,10 @@ function Stepper({ value, onChange, min = 0, labelId }) {
 // ── Add/Edit modal ────────────────────────────────────────────────────────────
 // `tmdbData` may be null: the modal then edits the entry with what it already
 // stores. onSaved receives the saved entry (from the API) when available.
-export default function EntryModal({ tmdbData = null, existingEntry = null, onClose, onSaved, onDeleted, isCompact }) {
+// `notice` is a note shown above the form; `onConflict` (optional) is called
+// when adding fails because the title is already in the list (409) and
+// resolves true if it switched to the stored entry.
+export default function EntryModal({ tmdbData = null, existingEntry = null, notice = '', onConflict, onClose, onSaved, onDeleted, isCompact }) {
   const tmdb   = tmdbData || null
   const type   = tmdb ? detectType(tmdb) : (existingEntry?.type || 'Kdrama')
   const year   = tmdb?.first_air_date ? tmdb.first_air_date.split('-')[0] : (existingEntry?.year ? String(existingEntry.year) : null)
@@ -203,15 +259,20 @@ export default function EntryModal({ tmdbData = null, existingEntry = null, onCl
     }
   }, [])
 
-  // Setting status to Completed maxes out the episode count and defaults
-  // times-watched to at least 1 — never downgrades an existing higher count.
+  // Completed maxes out the episode count and fills an empty completion date
+  // (and an empty start date) with today; Watching fills an empty start date.
+  // Dates the user already set are never overwritten. Times-watched is left
+  // alone (it counts rewatches).
   const setStatus = (newStatus) => {
     setForm((f) => {
       const next = { ...f, status: newStatus }
+      const today = todayInputDate()
       if (newStatus === 'Completed') {
         if (f.episodes?.total) next.episodes = { ...f.episodes, current: f.episodes.total }
-        if (!f.rewatchCount || f.rewatchCount < 1) next.rewatchCount = 1
+        if (!f.dateCompleted) next.dateCompleted = today
+        if (!f.dateStarted) next.dateStarted = today
       }
+      if (newStatus === 'Watching' && !f.dateStarted) next.dateStarted = today
       return next
     })
   }
@@ -248,6 +309,12 @@ export default function EntryModal({ tmdbData = null, existingEntry = null, onCl
         : await axios.post(API, payload)
       onSaved(res?.data && res.data._id ? res.data : null)
     } catch (err) {
+      // Already in the list: let the page switch to the stored entry
+      if (err.response?.status === 409 && !existingEntry?._id && onConflict) {
+        try {
+          if (await onConflict()) return
+        } catch { /* fall through to the error below */ }
+      }
       setError(err.response?.data?.message || 'Save failed')
       setSaving(false)
     }
@@ -288,6 +355,22 @@ export default function EntryModal({ tmdbData = null, existingEntry = null, onCl
     padding: '0 24px', minHeight: 44, width: isCompact ? '100%' : 'auto',
     cursor: 'pointer', transition: 'all .2s',
   })
+
+  // Small single-choice chip in the status chips' style (no rune)
+  const chip = (label, color, on, onClick, key) => (
+    <button
+      key={key} type="button" role="radio" aria-checked={on} onClick={onClick}
+      style={{
+        minHeight: isCompact ? 44 : 38, padding: '0 14px', borderRadius: 999, cursor: 'pointer',
+        fontFamily: FONT.display, fontSize: 11, fontWeight: 600, letterSpacing: '0.08em',
+        color: on ? C.bg : color,
+        background: on ? color : `${color}10`,
+        border: `1px solid ${on ? color : color + '44'}`,
+        boxShadow: on ? `0 0 16px ${color}55` : 'none',
+        transition: 'all .2s',
+      }}
+    >{label}</button>
+  )
 
   return (
     <>
@@ -336,7 +419,7 @@ export default function EntryModal({ tmdbData = null, existingEntry = null, onCl
             </div>
             <button
               type="button" onClick={requestClose} aria-label="Close"
-              style={{ width: 38, height: 38, borderRadius: '50%', background: 'rgba(255,255,255,0.04)', border: '1px solid rgba(255,255,255,0.08)', color: C.textMuted, fontSize: 20, cursor: 'pointer', lineHeight: 1 }}
+              style={{ width: 44, height: 44, borderRadius: '50%', background: 'rgba(255,255,255,0.04)', border: '1px solid rgba(255,255,255,0.08)', color: C.textMuted, fontSize: 20, cursor: 'pointer', lineHeight: 1 }}
             >×</button>
           </div>
 
@@ -374,6 +457,13 @@ export default function EntryModal({ tmdbData = null, existingEntry = null, onCl
             {/* Right — fields */}
             <div style={{ flex: 1, minWidth: isCompact ? 0 : 280, display: 'flex', flexDirection: 'column', gap: 20 }}>
 
+              {notice && (
+                <div role="status" style={{
+                  padding: '10px 14px', borderRadius: 12, fontFamily: FONT.story, fontStyle: 'italic', fontSize: 16,
+                  color: C.text, background: C.primarySoft, border: `1px solid ${C.borderPrimary}`,
+                }}>{notice}</div>
+              )}
+
               {/* Status as rune chips (same five options as before) */}
               <div>
                 <div id={fid('status')} style={lbl}>{runeMark('ᛊ')} Status</div>
@@ -386,7 +476,7 @@ export default function EntryModal({ tmdbData = null, existingEntry = null, onCl
                         onClick={() => setStatus(s)}
                         style={{
                           display: 'inline-flex', alignItems: 'center', gap: 7,
-                          minHeight: 38, padding: '0 14px', borderRadius: 999, cursor: 'pointer',
+                          minHeight: isCompact ? 44 : 38, padding: '0 14px', borderRadius: 999, cursor: 'pointer',
                           fontFamily: FONT.display, fontSize: 11, fontWeight: 600, letterSpacing: '0.08em',
                           color: on ? C.bg : cfg.color,
                           background: on ? cfg.color : `${cfg.color}10`,
@@ -399,6 +489,22 @@ export default function EntryModal({ tmdbData = null, existingEntry = null, onCl
                       </button>
                     )
                   })}
+                </div>
+              </div>
+
+              {/* Origin and format: detected from TMDB, but correctable */}
+              <div style={{ display: 'grid', gridTemplateColumns: isCompact ? '1fr' : 'auto 1fr', gap: isCompact ? 16 : 22 }}>
+                <div>
+                  <div id={fid('type')} style={lbl}>{runeMark('ᛗ')} Origin</div>
+                  <div role="radiogroup" aria-labelledby={fid('type')} style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
+                    {DRAMA_TYPES.map(t => chip(t.label, TYPE_COLOR[t.key] || C.primary, form.type === t.key, () => set('type', t.key), t.key))}
+                  </div>
+                </div>
+                <div>
+                  <div id={fid('format')} style={lbl}>{runeMark('ᚠ')} Format</div>
+                  <div role="radiogroup" aria-labelledby={fid('format')} style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
+                    {FORMATS.map(f => chip(f, C.silver, form.format === f, () => set('format', f), f))}
+                  </div>
                 </div>
               </div>
 
@@ -446,7 +552,7 @@ export default function EntryModal({ tmdbData = null, existingEntry = null, onCl
                     <div key={i} style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '6px 8px 6px 14px', background: C.input, border: `1px solid ${C.borderPrimary}`, borderRadius: 10, minWidth: 0 }}>
                       <span style={{ flex: 1, minWidth: 0, fontSize: 13, color: C.text, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{p.name}</span>
                       {p.url && <span style={{ fontSize: 11, color: C.textDim, maxWidth: 140, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{p.url}</span>}
-                      <button type="button" aria-label={`Remove ${p.name}`} onClick={() => removePlat(i)} style={{ width: 30, height: 30, flexShrink: 0, background: 'none', border: 'none', color: C.red, cursor: 'pointer', fontSize: 16 }}>×</button>
+                      <button type="button" aria-label={`Remove ${p.name}`} onClick={() => removePlat(i)} style={{ width: isCompact ? 44 : 30, height: isCompact ? 44 : 30, flexShrink: 0, background: 'none', border: 'none', color: C.red, cursor: 'pointer', fontSize: 16 }}>×</button>
                     </div>
                   ))}
                   <div style={{ display: 'flex', gap: 6, flexWrap: isCompact ? 'wrap' : 'nowrap' }}>

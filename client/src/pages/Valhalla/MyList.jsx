@@ -4,7 +4,8 @@ import { useIsCompact } from '../../hooks/useMediaQuery'
 import axios from 'axios'
 import { C, FONT, STATUS_COLOR, TYPE_COLOR } from './theme'
 import { ShieldEmblem, Filigree, RuneStone, KnotRule } from './ornaments'
-import { clickable } from './a11y'
+import { clickable, useDialog } from './a11y'
+import { useUrlParams, pick } from './urlState'
 import EntryModal from './EntryModal'
 
 const API = '/api/media/manga'
@@ -41,6 +42,7 @@ const SORT_OPTIONS = [
 const COLUMNS = [
   { key: 'index',         label: '#',         sortable: false, width: '56px',  align: 'center' },
   { key: 'title',         label: 'Title',     sortable: true,  width: 'auto',  align: 'left'   },
+  { key: 'progress',      label: 'Progress',  sortable: false, width: '132px', align: 'center' },
   { key: 'type',          label: 'Type',      sortable: true,  width: '118px', align: 'center' },
   { key: 'year',          label: 'Year',      sortable: true,  width: '84px',  align: 'center' },
   { key: 'dateCompleted', label: 'Completed', sortable: true,  width: '136px', align: 'left'   },
@@ -51,6 +53,35 @@ const COLUMNS = [
 ]
 
 const TOTAL_COLUMNS = COLUMNS.length
+const SORT_KEYS = [...new Set([...SORT_OPTIONS.map(o => o.key), ...COLUMNS.filter(c => c.sortable).map(c => c.key)])]
+
+// Chapters read, with a total when one is known: "CH 45 / 120", "45 / ?" or —.
+// Half chapters (45.5) print as they are.
+function progressParts(manga) {
+  const cur   = Number(manga.chapters?.current) || 0
+  const total = Number(manga.chapters?.total) > 0 ? Number(manga.chapters.total) : null
+  if (!total && cur <= 0) return null
+  return { cur, total, pct: total ? Math.min(100, (cur / total) * 100) : null }
+}
+
+function ProgressDisplay({ manga, align = 'center' }) {
+  const p = progressParts(manga)
+  if (!p) return <span style={{ color: C.textDim, fontFamily: FONT.display, fontSize: 14 }}>—</span>
+  return (
+    <span style={{ display: 'inline-flex', flexDirection: 'column', alignItems: align === 'center' ? 'center' : 'flex-start', gap: 5 }}>
+      <span style={{ fontFamily: FONT.display, fontSize: 13, color: C.textMuted, whiteSpace: 'nowrap' }}>
+        {p.total && <span style={{ fontSize: 9.5, letterSpacing: '0.18em', color: C.primary, marginRight: 6 }}>CH</span>}
+        <span style={{ color: C.text, fontWeight: 700 }}>{p.cur}</span>
+        <span style={{ color: C.textDim }}> / {p.total ?? '?'}</span>
+      </span>
+      {p.pct != null && (
+        <span aria-hidden="true" style={{ width: 72, height: 3, borderRadius: 3, background: 'rgba(255,255,255,0.08)', overflow: 'hidden' }}>
+          <span style={{ display: 'block', height: '100%', width: `${p.pct}%`, background: `linear-gradient(90deg, ${C.aurora}, ${C.primary})` }} />
+        </span>
+      )}
+    </span>
+  )
+}
 
 function formatDate(iso) {
   if (!iso) return '—'
@@ -274,6 +305,8 @@ function ScoreDisplay({ rating }) {
 
 function ReadCountDisplay({ count }) {
   const n = count || 0
+  // Only real re-reads show a number
+  if (n <= 0) return <span style={{ color: C.textDim, fontFamily: FONT.display, fontSize: 14 }}>—</span>
   return (
     <span style={{
       display: 'inline-flex', alignItems: 'center', gap: 6,
@@ -382,6 +415,10 @@ function MangaRow({ manga, index, onNavigate, onEdit }) {
             <StatusChip status={manga.status} />
           </div>
         </div>
+      </td>
+
+      <td style={{ ...td, textAlign: 'center' }}>
+        <ProgressDisplay manga={manga} />
       </td>
 
       <td style={{ ...td, textAlign: 'center' }}>
@@ -518,6 +555,7 @@ function MobileMangaCard({ manga, onNavigate, onEdit }) {
   const canNavigate = !!manga.anilistId
   const reads = manga.rereadCount || 0
   const rc = manga.rating ? scoreColor(manga.rating) : C.textDim
+  const prog = progressParts(manga)
 
   return (
     <div
@@ -579,6 +617,18 @@ function MobileMangaCard({ manga, onNavigate, onEdit }) {
           )}
         </div>
 
+        <div style={{ display: 'flex', alignItems: 'center', gap: 8, fontFamily: FONT.display, minWidth: 0 }}>
+          <span style={{ fontSize: 9.5, letterSpacing: '0.18em', color: C.primary }}>CH</span>
+          <span style={{ fontSize: 12, color: prog ? C.text : C.textDim, fontWeight: 700, whiteSpace: 'nowrap' }}>
+            {prog ? <>{prog.cur}<span style={{ color: C.textDim, fontWeight: 400 }}> / {prog.total ?? '?'}</span></> : '—'}
+          </span>
+          {prog?.pct != null && (
+            <span aria-hidden="true" style={{ flex: '0 1 64px', minWidth: 24, height: 3, borderRadius: 3, background: 'rgba(255,255,255,0.08)', overflow: 'hidden' }}>
+              <span style={{ display: 'block', height: '100%', width: `${prog.pct}%`, background: `linear-gradient(90deg, ${C.aurora}, ${C.primary})` }} />
+            </span>
+          )}
+        </div>
+
         {manga.dateCompleted && (
           <span style={{ display: 'inline-flex', alignItems: 'center', gap: 5, fontSize: 10.5, color: C.textDim, fontFamily: FONT.display, letterSpacing: '0.03em' }}>
             <CalendarIcon size={11} />{formatDate(manga.dateCompleted)}
@@ -615,13 +665,9 @@ function FilterPopup({ sortKey, sortDir, onSort, selectedTypes, onToggleType, on
   const typeLabelId = useId()
   const sheetRef  = useRef(null)
 
-  // Escape closes; focus moves into the sheet on open
-  useEffect(() => {
-    const onKey = e => { if (e.key === 'Escape') onClose() }
-    window.addEventListener('keydown', onKey)
-    sheetRef.current?.querySelector('[data-sort][aria-pressed="true"]')?.focus()
-    return () => window.removeEventListener('keydown', onKey)
-  }, [onClose])
+  // Focus moves to the active sort option, Escape closes, the page behind
+  // stays put, and focus returns to the opener on close
+  useDialog(sheetRef, onClose, () => sheetRef.current?.querySelector('[data-sort][aria-pressed="true"]'))
 
   const pill = {
     fontFamily: FONT.display, fontSize: 11, fontWeight: 600, letterSpacing: '0.1em',
@@ -640,9 +686,10 @@ function FilterPopup({ sortKey, sortDir, onSort, selectedTypes, onToggleType, on
       }}
     >
       <div
-        ref={sheetRef}
+        ref={sheetRef} tabIndex={-1}
         role="dialog" aria-modal="true" aria-labelledby={headingId}
         style={{
+          outline: 'none',
           position: 'relative', boxSizing: 'border-box',
           width: '100%', maxWidth: 480,
           background: `linear-gradient(180deg, ${C.surfaceHover}, ${C.surface} 45%)`,
@@ -767,11 +814,22 @@ export default function MyList({ onNavigate }) {
   const [loading,       setLoading]       = useState(true)
   const [loadError,     setLoadError]     = useState(false)
   const [reloadKey,     setReloadKey]     = useState(0)
-  const [activeTab,     setActiveTab]     = useState('All')
-  const [searchQuery,   setSearch]        = useState('')
-  const [sortKey,       setSortKey]       = useState('createdAt')
-  const [sortDir,       setSortDir]       = useState('desc')
-  const [selectedTypes, setSelectedTypes] = useState(ALL_TYPE_VALUES)
+  // Tab, title filter, sort and type filter live in the URL
+  // (?tab=&find=&sort=&dir=&types=), so Back comes back to the same view.
+  const [params, updateParams] = useUrlParams()
+  const activeTab   = pick(params, 'tab', STATUS_TABS, 'All')
+  // The text field keeps its own state (a URL update can land a frame
+  // later, which would drop keystrokes) and mirrors it into the URL.
+  const [searchQuery, setSearchText] = useState(() => params.get('find') || '')
+  const sortKey     = pick(params, 'sort', SORT_KEYS, 'createdAt')
+  const sortDir     = pick(params, 'dir', ['asc', 'desc'], sortKey === 'createdAt' ? 'desc' : 'asc')
+  const typesParam  = params.get('types')
+  const selectedTypes = useMemo(
+    () => (typesParam == null ? ALL_TYPE_VALUES : typesParam.split(',').filter(t => ALL_TYPE_VALUES.includes(t))),
+    [typesParam],
+  )
+  const setActiveTab = tab => updateParams({ tab: tab === 'All' ? null : tab })
+  const setSearch    = q => { setSearchText(q); updateParams({ find: q || null }) }
   const [filterOpen,    setFilterOpen]    = useState(false)
   const [editing,       setEditing]       = useState(null)
   const filterBtnRef = useRef(null)
@@ -807,19 +865,21 @@ export default function MyList({ onNavigate }) {
   }, [manga])
 
   const handleSort = (key) => {
-    if (sortKey === key) {
-      setSortDir(d => d === 'asc' ? 'desc' : 'asc')
-    } else {
-      setSortKey(key)
-      // Date Added is the default view: newest first
-      setSortDir(key === 'createdAt' ? 'desc' : 'asc')
-    }
+    // Date Added is the default view: newest first
+    const defaultDir = key => (key === 'createdAt' ? 'desc' : 'asc')
+    const nextKey = key
+    const nextDir = sortKey === key ? (sortDir === 'asc' ? 'desc' : 'asc') : defaultDir(key)
+    updateParams({
+      sort: nextKey === 'createdAt' ? null : nextKey,
+      dir:  nextDir === defaultDir(nextKey) ? null : nextDir,
+    })
   }
 
   const toggleType = (type) => {
-    setSelectedTypes(prev =>
-      prev.includes(type) ? prev.filter(t => t !== type) : [...prev, type]
-    )
+    const next = selectedTypes.includes(type)
+      ? selectedTypes.filter(t => t !== type)
+      : ALL_TYPE_VALUES.filter(t => t === type || selectedTypes.includes(t))
+    updateParams({ types: next.length === ALL_TYPE_VALUES.length ? null : (next.join(',') || 'none') })
   }
 
   // Edit form: changes land in the list in place, without reloading it
@@ -838,7 +898,6 @@ export default function MyList({ onNavigate }) {
   // Closing the sheet hands focus back to the button that opened it
   const closeFilter = useCallback(() => {
     setFilterOpen(false)
-    filterBtnRef.current?.focus()
   }, [])
 
   const filtered = useMemo(() => {
@@ -1015,7 +1074,7 @@ export default function MyList({ onNavigate }) {
         <div className="val-section" style={{ ...glass, marginTop: 18 }}>
           <Filigree color={C.gold} size={12} opacity={0.45} />
           <div style={{ overflowX: 'auto', borderRadius: 16 }}>
-            <table style={{ width: '100%', minWidth: 930, borderCollapse: 'separate', borderSpacing: 0 }}>
+            <table style={{ width: '100%', minWidth: 1060, borderCollapse: 'separate', borderSpacing: 0 }}>
               <thead>
                 <tr>
                   {COLUMNS.map(col => (

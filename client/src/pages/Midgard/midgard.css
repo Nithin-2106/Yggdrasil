@@ -115,6 +115,18 @@
 
 /* Top 10: keep the edit/clear actions reachable from the keyboard */
 .mid-top10:focus-within .mid-top10-actions { display: flex !important; }
+/* no long-press image callout / drag ghost on the Top 10 posters */
+.mid-top10, .mid-top10 img { -webkit-touch-callout: none; }
+
+/* hover-only feedback stays off touch screens (no sticky hover states) */
+@media (hover: hover) {
+  .mid-rating-clear:hover { color: #FF5D73 !important; }
+}
+
+/* Form fields are at least 16px on small screens, so iOS doesn't zoom in */
+@media (max-width: 760px) {
+  .mid-root input, .mid-root select, .mid-root textarea { font-size: 16px !important; }
+}
 
 @media (max-width: 760px) {
   .mid-ring { opacity: .035; animation-duration: 420s; }

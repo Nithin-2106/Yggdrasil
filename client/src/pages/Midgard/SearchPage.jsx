@@ -273,6 +273,35 @@ function EmptyResults({ query, filterLabel, isCompact }) {
   )
 }
 
+// ── Error state (request failed — not the same as "no results") ─────────────
+function SearchError({ query, onRetry, isCompact }) {
+  return (
+    <div role="alert" style={{
+      gridColumn: '1 / -1', position: 'relative', overflow: 'hidden',
+      padding: isCompact ? '40px 20px' : '56px 32px', textAlign: 'center', borderRadius: 18,
+      background: `radial-gradient(90% 80% at 50% 0%, ${C.red}12, transparent 65%), linear-gradient(180deg, rgba(21,35,46,0.6), rgba(14,24,32,0.5))`,
+      border: `1px solid ${C.red}33`,
+      animation: `mid-rise .6s ${EASE} backwards`,
+    }}>
+      <Filigree color={C.red} size={isCompact ? 11 : 14} opacity={0.4} />
+      <div style={{ display: 'flex', justifyContent: 'center', marginBottom: 16 }}>
+        <RuneStone rune="ᚺ" color={C.red} size={isCompact ? 34 : 40} />
+      </div>
+      <div style={{ fontFamily: FONT.display, fontSize: isCompact ? 13 : 14, fontWeight: 700, letterSpacing: isCompact ? '0.18em' : '0.26em', color: C.text, textTransform: 'uppercase', marginBottom: 10 }}>
+        Search failed
+      </div>
+      <div style={{ fontFamily: FONT.story, fontStyle: 'italic', fontSize: isCompact ? 16 : 18, color: C.textMuted, lineHeight: 1.5, overflowWrap: 'anywhere', marginBottom: 18 }}>
+        Couldn’t reach TMDB for <span style={{ color: C.primary }}>“{query}”</span>. Check your connection and try again.
+      </div>
+      <button type="button" onClick={onRetry} style={{
+        fontFamily: FONT.display, fontSize: 11, fontWeight: 700, letterSpacing: '0.2em', textTransform: 'uppercase',
+        color: C.bg, background: `linear-gradient(135deg, ${C.gold}, #D39A55)`, border: 'none', borderRadius: 999,
+        padding: '0 28px', minHeight: 44, cursor: 'pointer', boxShadow: `0 0 18px ${C.gold}2e`,
+      }}>Retry</button>
+    </div>
+  )
+}
+
 // ── Main SearchPage ───────────────────────────────────────────────────────────
 // Midgard keys this component on the URL query (?q=), so a new query remounts
 // it with fresh state; the URL is the source of truth for the active search.
@@ -283,6 +312,7 @@ export default function SearchPage({ query: initialQuery, onSearch, onSelectDram
   // Seeded from the URL query so the mount search needs no synchronous setState
   const [loading, setLoading]           = useState(!!initialTerm)
   const [searched, setSearched]         = useState(initialTerm) // last searched term ('' = none yet)
+  const [failed, setFailed]             = useState(false) // last search errored (vs. genuinely empty)
   const [activeFilter, setActiveFilter] = useState('All')
   const [focused, setFocused]           = useState(false)
   const [btnHover, setBtnHover]         = useState(false)
@@ -294,9 +324,9 @@ export default function SearchPage({ query: initialQuery, onSearch, onSelectDram
     const reqId = ++searchReq.current
     try {
       const res = await searchDramas(q)
-      if (reqId === searchReq.current) setResults(res)
+      if (reqId === searchReq.current) { setResults(res); setFailed(false) }
     } catch {
-      if (reqId === searchReq.current) setResults([])
+      if (reqId === searchReq.current) { setResults([]); setFailed(true) }
     } finally {
       if (reqId === searchReq.current) setLoading(false)
     }
@@ -306,6 +336,7 @@ export default function SearchPage({ query: initialQuery, onSearch, onSelectDram
     if (!q.trim()) return
     setLoading(true)
     setSearched(q.trim())
+    setFailed(false)
     setActiveFilter('All')
     fetchResults(q)
   }
@@ -360,14 +391,14 @@ export default function SearchPage({ query: initialQuery, onSearch, onSelectDram
           </span>
           <input
             type="search"
-            aria-label="Search for a drama, movie or series"
+            aria-label="Search dramas"
             enterKeyHint="search"
             value={query}
             onChange={e => setQuery(e.target.value)}
             onKeyDown={handleKeyDown}
             onFocus={() => setFocused(true)}
             onBlur={() => setFocused(false)}
-            placeholder="Search for a drama, movie or series…"
+            placeholder="Search dramas…"
             style={{
               width: '100%', height: fieldH,
               padding: isCompact ? '0 16px 0 44px' : '0 20px 0 48px',
@@ -422,7 +453,7 @@ export default function SearchPage({ query: initialQuery, onSearch, onSelectDram
               letterSpacing: isCompact ? '0.16em' : '0.26em', color: C.text, margin: 0,
               textTransform: 'uppercase', whiteSpace: 'nowrap',
             }}>Results</h2>
-            {!loading && (
+            {!loading && !failed && (
               <span aria-live="polite" style={{
                 fontSize: 11, color: C.primary, fontFamily: FONT.display, fontWeight: 600,
                 border: `1px solid ${C.primary}44`, padding: '2px 9px', borderRadius: 999, background: C.primarySoft,
@@ -473,7 +504,11 @@ export default function SearchPage({ query: initialQuery, onSearch, onSelectDram
       }}>
         {loading && Array.from({ length: 12 }).map((_, i) => <SkeletonCard key={i} />)}
 
-        {!loading && searched && filtered.length === 0 && (
+        {!loading && searched && failed && (
+          <SearchError query={searched} onRetry={() => runSearch(searched)} isCompact={isCompact} />
+        )}
+
+        {!loading && searched && !failed && filtered.length === 0 && (
           <EmptyResults
             query={searched}
             filterLabel={results.length > 0 ? FILTERS.find(f => f.label === activeFilter)?.display : null}

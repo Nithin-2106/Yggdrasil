@@ -1,14 +1,17 @@
-import { useNavigate } from 'react-router-dom'
+import { useNavigate, useLocation } from 'react-router-dom'
 import { useAuth } from '../context/AuthContext'
 
 export default function ProfileIcon({ borderColor = 'rgba(201,168,76,0.3)', size = 34 }) {
   const { user } = useAuth()
   const navigate = useNavigate()
+  const location = useLocation()
+  // Remember where you were, so signing in brings you back here.
+  const from = location.pathname === '/profile' ? undefined : location.pathname + location.search
 
   return (
     <button
       type="button"
-      onClick={() => navigate('/profile')}
+      onClick={() => navigate('/profile', { state: { from } })}
       title={user ? user.username : 'Sign in'}
       aria-label={user ? `Your profile, ${user.username}` : 'Sign in'}
       style={{

@@ -381,3 +381,33 @@ describe('createListHandler — lookup and duplicates', () => {
     expect(res.statusCode).toBe(201)
   })
 })
+
+describe('media validation', () => {
+  const post = (type, body) => {
+    const { req, res } = mockReqRes({ method: 'POST', query: { type }, headers: authHeader(tokenA), body })
+    return listHandler(req, res).then(() => res)
+  }
+
+  it('accepts half chapters for manga', async () => {
+    const res = await post('manga', { title: 'Half', anilistId: 1, status: 'Reading', type: 'Manhwa', format: 'Series', chapters: { current: 45.5, total: null } })
+    expect(res.statusCode).toBe(201)
+    expect(res._json.chapters.current).toBe(45.5)
+  })
+
+  it('rejects other fractions with a clear message', async () => {
+    const res = await post('manga', { title: 'Odd', anilistId: 2, status: 'Reading', type: 'Manhwa', format: 'Series', chapters: { current: 45.3 } })
+    expect(res.statusCode).toBe(400)
+    expect(res._json.message).toMatch(/whole or half/)
+  })
+
+  it('rejects a typo year', async () => {
+    const res = await post('anime', { ...sampleAnime, year: 20245 })
+    expect(res.statusCode).toBe(400)
+  })
+
+  it('rejects an impossible date with 400, not 500', async () => {
+    const res = await post('anime', { ...sampleAnime, dateStarted: 'not-a-date' })
+    expect(res.statusCode).toBe(400)
+    expect(res._json.message).toMatch(/date/i)
+  })
+})

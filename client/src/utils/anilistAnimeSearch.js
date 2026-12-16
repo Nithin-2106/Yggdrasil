@@ -109,6 +109,8 @@ function getCurrentSeason() {
 }
 
 // ── Search ────────────────────────────────────────────────────────────────────
+// Resolves to the matches ([] when nothing matched); rejects when AniList
+// couldn't be reached.
 export async function searchAnime(query) {
   if (!query?.trim()) return []
   const q = query.trim()
@@ -130,7 +132,9 @@ export async function searchAnime(query) {
       }
     `
     const data = await anilistFetch(qGql, { search: q })
-    if (!data) throw new Uncached([])
+    // A failed request rejects (never cached), so callers can tell "AniList
+    // couldn't be reached" apart from "nothing matched".
+    if (!data) throw new Error('AniList search failed')
     return data?.Page?.media || []
   })
 }

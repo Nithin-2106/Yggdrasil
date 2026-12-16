@@ -50,7 +50,10 @@ export function scoreHit(hit, { titles, year, type }) {
   const hitYear = Number(record.year);
   if (year && hitYear) {
     const gap = Math.abs(hitYear - year);
-    score += gap === 0 ? 20 : gap === 1 ? 10 : gap > 2 ? -30 : 0;
+    // A same-named series from another era is a different work; an exact
+    // title alone used to be enough to accept it.
+    if (gap > 2) return -Infinity;
+    score += gap === 0 ? 20 : gap === 1 ? 10 : 0;
   }
   if (type && record.type) score += record.type === type ? 30 : -20;
   return score;
@@ -188,7 +191,8 @@ async function handler(req, res) {
       }).catch(() => null), // releases are optional
     ]);
 
-    res.setHeader("Cache-Control", "public, s-maxage=21600, stale-while-revalidate=86400");
+    // Latest-chapter data goes stale fast; refresh hourly.
+    res.setHeader("Cache-Control", "public, s-maxage=3600, stale-while-revalidate=21600");
     return res.status(200).json({ match: summarize(series, releases) });
   } catch (err) {
     // Upstream down or slow: say so without caching, and without leaking

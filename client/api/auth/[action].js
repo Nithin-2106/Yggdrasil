@@ -12,17 +12,24 @@ import * as Sentry from '@sentry/node'
 // metacharacters in user input must be escaped first.
 const escapeRegex = (str) => str.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
 
-const signToken = (id) =>
-  jwt.sign({ id }, process.env.JWT_SECRET, { expiresIn: '30d' })
+const signToken = (user) =>
+  jwt.sign({ id: user._id, tv: user.tokenVersion ?? 0 }, process.env.JWT_SECRET, { expiresIn: '30d' })
 
-// Login: capped on FAILED attempts only, so a household/office sharing one
-// IP can still log in normally — this targets credential brute-forcing,
-// not normal traffic.
+// /me hands back a fresh 30-day token once the current one is a day old, so
+// someone who uses the app regularly is never logged out by expiry.
+const RENEW_AFTER_S = 24 * 60 * 60
+
+// Login: capped on FAILED attempts only — this targets credential
+// brute-forcing, not normal traffic. Failures are counted per account (5)
+// and, more loosely, per network (20), so one person mistyping on shared
+// Wi-Fi can't lock everyone else on it out.
 const LOGIN_WINDOW_MS = 15 * 60 * 1000 // 15 minutes
-const LOGIN_MAX_ATTEMPTS = 5
+const LOGIN_MAX_PER_ACCOUNT = 5
+const LOGIN_MAX_PER_NETWORK = 20
 
-// Register: capped on every well-formed attempt regardless of outcome —
-// this targets scripted account-creation spam, not just successful signups.
+// Register: capped on accounts actually created per network per hour —
+// this targets scripted account-creation spam. Trying a username that's
+// taken doesn't count, so a person hunting for a free name isn't locked out.
 const REGISTER_WINDOW_MS = 60 * 60 * 1000 // 1 hour
 const REGISTER_MAX_ATTEMPTS = 5
 
@@ -35,18 +42,25 @@ async function handler(req, res) {
     if (action === 'login' && req.method === 'POST') {
       const { email, password } = validateBody(loginSchema, req.body)
 
-      const key = rateLimitKey(req, 'login')
-      const recentFailures = await countRecentAttempts(key, LOGIN_WINDOW_MS)
-      if (recentFailures >= LOGIN_MAX_ATTEMPTS) {
-        return res.status(429).json({ message: 'Too many failed login attempts. Please try again later.' })
+      const netKey = rateLimitKey(req, 'login')
+      const acctKey = `login-account:${email.toLowerCase()}`
+      const [netFailures, acctFailures] = await Promise.all([
+        countRecentAttempts(netKey, LOGIN_WINDOW_MS),
+        countRecentAttempts(acctKey, LOGIN_WINDOW_MS),
+      ])
+      if (netFailures >= LOGIN_MAX_PER_NETWORK || acctFailures >= LOGIN_MAX_PER_ACCOUNT) {
+        return res.status(429).json({ message: 'Too many failed login attempts. Please try again in 15 minutes.' })
       }
 
       const user = await User.findOne({ email: email.toLowerCase() })
       if (!user || !(await user.comparePassword(password))) {
-        await recordAttempt(key, LOGIN_WINDOW_MS)
+        await Promise.all([
+          recordAttempt(netKey, LOGIN_WINDOW_MS),
+          recordAttempt(acctKey, LOGIN_WINDOW_MS),
+        ])
         return res.status(401).json({ message: 'Invalid email or password' })
       }
-      const token = signToken(user._id)
+      const token = signToken(user)
       return res.json({
         token,
         user: { id: user._id, username: user.username, email: user.email, profileImage: user.profileImage }
@@ -60,9 +74,8 @@ async function handler(req, res) {
       const key = rateLimitKey(req, 'register')
       const recentAttempts = await countRecentAttempts(key, REGISTER_WINDOW_MS)
       if (recentAttempts >= REGISTER_MAX_ATTEMPTS) {
-        return res.status(429).json({ message: 'Too many registration attempts from this network. Please try again later.' })
+        return res.status(429).json({ message: 'Too many accounts created from this network. Please try again later.' })
       }
-      await recordAttempt(key, REGISTER_WINDOW_MS)
 
       const exists = await User.findOne({
         $or: [
@@ -79,7 +92,8 @@ async function handler(req, res) {
         password,
         profileImage
       })
-      const token = signToken(user._id)
+      await recordAttempt(key, REGISTER_WINDOW_MS)
+      const token = signToken(user)
       return res.status(201).json({
         token,
         user: { id: user._id, username: user.username, email: user.email, profileImage: user.profileImage }
@@ -88,12 +102,22 @@ async function handler(req, res) {
 
     // GET /api/auth/me
     if (action === 'me' && req.method === 'GET') {
-      const { user, error, status } = await requireAuth(req)
+      const { user, issuedAt, error, status } = await requireAuth(req)
       if (error) return res.status(status).json({ message: error })
+      const renewed = Date.now() / 1000 - issuedAt > RENEW_AFTER_S ? signToken(user) : undefined
       return res.json({
         id: user._id, username: user.username,
-        email: user.email, profileImage: user.profileImage
+        email: user.email, profileImage: user.profileImage,
+        ...(renewed && { token: renewed }),
       })
+    }
+
+    // POST /api/auth/logout-all — ends every session on every device.
+    if (action === 'logout-all' && req.method === 'POST') {
+      const { user, error, status } = await requireAuth(req)
+      if (error) return res.status(status).json({ message: error })
+      await User.updateOne({ _id: user._id }, { $inc: { tokenVersion: 1 } })
+      return res.json({ message: 'Signed out everywhere' })
     }
 
     return res.status(405).json({ message: 'Method not allowed' })

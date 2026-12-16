@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { useNavigate, useLocation } from 'react-router-dom'
 import axios from 'axios'
 import { useAuth } from '../../context/AuthContext'
 import WorldBackdrop, { Knot, NAME_RUNES, FUTHARK } from '../../components/WorldBackdrop'
@@ -91,10 +91,17 @@ function RuneButton({ busy, busyLabel, children }) {
   )
 }
 
+// Where to go after signing in: the page you came from, if it's one of ours.
+function useReturnPath() {
+  const from = useLocation().state?.from
+  return typeof from === 'string' && from.startsWith('/') && !from.startsWith('//') && !from.startsWith('/profile') ? from : '/'
+}
+
 // ── Login Form ────────────────────────────────────────────────────────────────
 function LoginForm({ onSwitch }) {
   const { login, sessionExpired } = useAuth()
   const navigate  = useNavigate()
+  const returnTo  = useReturnPath()
 
   const [email,    setEmail]    = useState('')
   const [password, setPassword] = useState('')
@@ -112,7 +119,7 @@ function LoginForm({ onSwitch }) {
         password,
       })
       login(res.data.token, res.data.user)
-      navigate('/')
+      navigate(returnTo, { replace: true })
     } catch (err) {
       setError(err.response?.data?.message || 'Login failed. Check your credentials.')
     } finally {
@@ -154,6 +161,7 @@ function LoginForm({ onSwitch }) {
 function RegisterForm({ onSwitch }) {
   const { login } = useAuth()
   const navigate  = useNavigate()
+  const returnTo  = useReturnPath()
 
   const [username,     setUsername]     = useState('')
   const [email,        setEmail]        = useState('')
@@ -181,7 +189,7 @@ function RegisterForm({ onSwitch }) {
         profileImage: profileImage.trim(),
       })
       login(res.data.token, res.data.user)
-      navigate('/')
+      navigate(returnTo, { replace: true })
     } catch (err) {
       setError(err.response?.data?.message || 'Registration failed.')
     } finally {
@@ -252,9 +260,10 @@ function RegisterForm({ onSwitch }) {
 
 // ── Profile View (logged in) ──────────────────────────────────────────────────
 function ProfileView() {
-  const { user, logout } = useAuth()
+  const { user, logout, logoutEverywhere } = useAuth()
   const navigate = useNavigate()
   const [counts, setCounts] = useState({})
+  const [everywhere, setEverywhere] = useState('idle') // idle | armed | busy | failed
   const [armed, setArmed] = useState(false)
   const disarm = useRef(null)
 
@@ -282,6 +291,18 @@ function ProfileView() {
     clearTimeout(disarm.current)
     logout()
     navigate('/')
+  }
+
+  // Signs out every device — also takes a second tap.
+  const handleEverywhere = async () => {
+    if (everywhere !== 'armed') { setEverywhere('armed'); return }
+    setEverywhere('busy')
+    try {
+      await logoutEverywhere()
+      navigate('/')
+    } catch {
+      setEverywhere('failed')
+    }
   }
 
   const initial = (user?.username?.[0] ?? 'ᚢ').toUpperCase()
@@ -359,6 +380,20 @@ function ProfileView() {
             {Icon.leave}<span aria-live="polite">{armed ? 'Tap again' : 'Leave the Realm'}</span>
           </button>
         </div>
+        <button
+          type="button"
+          className="yp-link yp-everywhere"
+          onClick={handleEverywhere}
+          onBlur={() => everywhere === 'armed' && setEverywhere('idle')}
+          disabled={everywhere === 'busy'}
+        >
+          <span aria-live="polite">
+            {everywhere === 'armed' ? 'Tap again to sign out on every device'
+              : everywhere === 'busy' ? 'Signing out…'
+              : everywhere === 'failed' ? 'Couldn’t reach the server — try again'
+              : 'Sign out on all devices'}
+          </span>
+        </button>
       </div>
     </div>
   )

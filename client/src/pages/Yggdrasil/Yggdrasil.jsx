@@ -86,7 +86,9 @@ function Chars({ text, base, step }) {
   ))
 }
 
-function Gate({ realm, index, onChoose }) {
+const PHASE_KEY = 'ygg:landing-phase'
+
+function Gate({ realm, index, onChoose, art }) {
   return (
     <button
       type="button" className="ygg-gate" data-pos={index}
@@ -94,7 +96,7 @@ function Gate({ realm, index, onChoose }) {
       aria-label={`${realm.name}, ${realm.subtitle}`}
       onClick={e => onChoose(realm, e.currentTarget)}
     >
-      <span className="ygg-gate-art"><img src={realm.image} alt="" decoding="async" fetchPriority="low" /></span>
+      <span className="ygg-gate-art">{art && <img src={realm.image} alt="" decoding="async" fetchPriority="low" />}</span>
       <svg className="ygg-gate-frame" viewBox="0 0 100 150" preserveAspectRatio="none" aria-hidden="true">
         <path className="f1" d={ARCH} />
         <path className="f2" d="M5 150V48C5 21 32 10 50 6c18 4 45 15 45 42v102" />
@@ -117,7 +119,7 @@ function Gate({ realm, index, onChoose }) {
   )
 }
 
-function Branch({ realm, index, onChoose }) {
+function Branch({ realm, index, onChoose, art }) {
   return (
     <button
       type="button" className="ygg-node"
@@ -131,7 +133,7 @@ function Branch({ realm, index, onChoose }) {
           <circle cx="50" cy="50" r="49.5" />
           <text><textPath href={`#ygg-mr-${realm.id}`} textLength="280">{`${realm.runes} · `.repeat(3)}</textPath></text>
         </svg>
-        <span className="ygg-medal-img"><img src={realm.image} alt="" decoding="async" fetchPriority="low" /></span>
+        <span className="ygg-medal-img">{art && <img src={realm.image} alt="" decoding="async" fetchPriority="low" />}</span>
         <span className="ygg-emblem"><Emblem id={realm.id} /></span>
       </span>
       <span className="ygg-name">{realm.name}</span>
@@ -148,7 +150,13 @@ export default function Yggdrasil() {
   const navigate = useNavigate()
   const isPhone = useMediaQuery(PHONE_QUERY)
   const layout = isPhone ? 'branches' : 'gates'
-  const [phase, setPhase] = useState('tree')
+  // Within one visit, coming Back from a realm returns to the realm choice
+  // rather than replaying the tree.
+  const [phase, setPhaseState] = useState(() => (sessionStorage.getItem(PHASE_KEY) === 'realms' ? 'realms' : 'tree'))
+  const setPhase = useCallback(p => { sessionStorage.setItem(PHASE_KEY, p); setPhaseState(p) }, [])
+  // The realm paintings (~2 MB) load only once you head for the realms.
+  const [artReady, setArtReady] = useState(phase === 'realms')
+  const warmArt = useCallback(() => setArtReady(true), [])
   const [diving, setDiving] = useState(false)
   const [intro, setIntro] = useState(false)
   const [fit, setFit] = useState(null)
@@ -293,6 +301,7 @@ export default function Yggdrasil() {
   const enterTree = () => {
     if (busy.current || phase !== 'tree') return
     busy.current = true
+    warmArt()
     const reduce = prefersReducedMotion()
     setDiving(true)
     if (!reduce) flashRef.current?.animate([{ opacity: 0 }, { opacity: .9, offset: .4 }, { opacity: 0 }], { duration: 1400, easing: 'ease-in-out' })
@@ -309,7 +318,7 @@ export default function Yggdrasil() {
     setPhase('tree')
     scramble(700, 300)
     later(() => { busy.current = false; enterRef.current?.focus({ preventScroll: true }) }, 700)
-  }, [later, scramble])
+  }, [later, scramble, setPhase])
 
   useEffect(() => {
     if (phase !== 'realms') return
@@ -400,7 +409,7 @@ export default function Yggdrasil() {
           <p className="ygg-subtitle"><span className="ygg-sr">Keeper of Worlds</span><span aria-hidden="true"><Chars text="Keeper of Worlds" base={1150} step={40} /></span></p>
         </div>
         <div className="ygg-enter-wrap">
-          <button ref={enterRef} type="button" className="ygg-rune-btn" aria-label="Enter the tree" onClick={enterTree} onMouseEnter={() => scramble(450, 0)}>
+          <button ref={enterRef} type="button" className="ygg-rune-btn" aria-label="Enter the tree" onClick={enterTree} onMouseEnter={() => { scramble(450, 0); warmArt() }} onFocus={warmArt} onPointerDown={warmArt}>
             <span className="ygg-orn" aria-hidden="true" />
             <span className="ygg-scramble">
               <span className="ygg-ghost" aria-hidden="true">{ENTER_TEXT}</span>
@@ -423,8 +432,8 @@ export default function Yggdrasil() {
         </header>
         <div className={`ygg-realms ${layout === 'gates' ? 'ygg-gates' : 'ygg-branches'}`}>
           {REALMS.map((realm, i) => (layout === 'gates'
-            ? <Gate key={realm.id} realm={realm} index={i} onChoose={chooseRealm} />
-            : <Branch key={realm.id} realm={realm} index={i} onChoose={chooseRealm} />))}
+            ? <Gate key={realm.id} realm={realm} index={i} onChoose={chooseRealm} art={artReady} />
+            : <Branch key={realm.id} realm={realm} index={i} onChoose={chooseRealm} art={artReady} />))}
         </div>
         <button type="button" className="ygg-back" onClick={backToTree}>
           <svg className="ygg-i" viewBox="0 0 24 24" aria-hidden="true"><path d="M19 12H5M11 6l-6 6 6 6" /></svg>

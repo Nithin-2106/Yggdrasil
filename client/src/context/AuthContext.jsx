@@ -3,6 +3,20 @@ import axios from 'axios'
 
 const AuthContext = createContext(null)
 const TOKEN_KEY = 'mimir_token'
+// Last known profile, so a network blip at startup doesn't make you look
+// signed out. Cleared whenever the login ends.
+const USER_KEY = 'ygg:user'
+
+function readCachedUser() {
+  try { return JSON.parse(localStorage.getItem(USER_KEY)) } catch { return null }
+}
+function rememberUser(u) {
+  try { localStorage.setItem(USER_KEY, JSON.stringify(u)) } catch { /* storage full or blocked */ }
+}
+function forgetLogin() {
+  localStorage.removeItem(TOKEN_KEY)
+  localStorage.removeItem(USER_KEY)
+}
 
 // Attach the saved token to every same-origin /api request at send time.
 // This used to be an axios default set during render once `user` loaded,
@@ -39,7 +53,7 @@ export function AuthProvider({ children }) {
 
   const expireSession = useCallback(() => {
     if (!localStorage.getItem(TOKEN_KEY)) return
-    localStorage.removeItem(TOKEN_KEY)
+    forgetLogin()
     setUser(null)
     setSessionExpired(true)
   }, [setSessionExpired])
@@ -78,34 +92,59 @@ export function AuthProvider({ children }) {
   // On mount — check if a valid token exists in localStorage
   useEffect(() => {
     if (!localStorage.getItem(TOKEN_KEY)) return
+    let cancelled = false
 
-    axios.get('/api/auth/me')
-      .then(r => setUser(r.data))
-      .catch(err => {
-        // Only drop the token when the server rejected it — a network blip
-        // or a cold-start 500 shouldn't log the user out.
-        const status = err.response?.status
-        if (status === 401 || status === 404) {
-          localStorage.removeItem(TOKEN_KEY)
-          setSessionExpired(true)
+    const check = async () => {
+      // A network blip or a cold-start 5xx is retried, then falls back to
+      // the last known profile; only a rejected token signs you out.
+      for (const delay of [0, 1500, 4000]) {
+        if (delay) await new Promise(r => setTimeout(r, delay))
+        if (cancelled) return
+        try {
+          const { data } = await axios.get('/api/auth/me')
+          if (cancelled) return
+          // The server renews a login that's a day old, so regular use
+          // never runs into the 30-day expiry.
+          const { token, ...profile } = data
+          if (token) localStorage.setItem(TOKEN_KEY, token)
+          rememberUser(profile)
+          setUser(profile)
+          return
+        } catch (err) {
+          const status = err.response?.status
+          if (status === 401 || status === 404) {
+            forgetLogin()
+            setSessionExpired(true)
+            return
+          }
         }
-      })
-      .finally(() => setLoading(false))
+      }
+      if (!cancelled) setUser(readCachedUser())
+    }
+    check().finally(() => { if (!cancelled) setLoading(false) })
+    return () => { cancelled = true }
   }, [setSessionExpired])
 
   const login = (token, userData) => {
     localStorage.setItem(TOKEN_KEY, token)
+    rememberUser(userData)
     setUser(userData)
     setSessionExpired(false)
   }
 
   const logout = () => {
-    localStorage.removeItem(TOKEN_KEY)
+    forgetLogin()
     setUser(null)
   }
 
+  // Ends the login on every device (the server rejects all older tokens).
+  const logoutEverywhere = async () => {
+    await axios.post('/api/auth/logout-all')
+    logout()
+  }
+
   return (
-    <AuthContext.Provider value={{ user, loading, login, logout, sessionExpired }}>
+    <AuthContext.Provider value={{ user, loading, login, logout, logoutEverywhere, sessionExpired }}>
       {children}
     </AuthContext.Provider>
   )

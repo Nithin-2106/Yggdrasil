@@ -1,11 +1,14 @@
 // client/src/pages/Alfheim/MyList.jsx
 import { useState, useEffect, useMemo, useRef, useCallback, useId } from 'react'
+import { useSearchParams } from 'react-router-dom'
 import { useIsCompact } from '../../hooks/useMediaQuery'
 import axios from 'axios'
 import { C, FONT, FORMAT_COLOR, STATUS_COLOR } from './theme'
 import { ElvenStar, Filigree, RuneStone, KnotRule } from './ornaments'
 import { clickable } from './a11y'
 import EntryModal from './EntryModal'
+import { episodeProgress } from './entryShared'
+import { useDialog } from './useDialog'
 
 const API = '/api/media/anime'
 
@@ -34,6 +37,7 @@ const SORT_OPTIONS = [
 const COLUMNS = [
   { key: 'index',         label: '#',         sortable: false, width: '56px',  align: 'center' },
   { key: 'title',         label: 'Title',     sortable: true,  width: 'auto',  align: 'left'   },
+  { key: 'progress',      label: 'Progress',  sortable: false, width: '118px', align: 'center' },
   { key: 'year',          label: 'Year',      sortable: true,  width: '84px',  align: 'center' },
   { key: 'dateCompleted', label: 'Completed', sortable: true,  width: '136px', align: 'left'   },
   { key: 'format',        label: 'Format',    sortable: true,  width: '108px', align: 'center' },
@@ -242,17 +246,44 @@ function ScoreDisplay({ rating }) {
   )
 }
 
+// Rewatches only show once there are any; 0 reads as a dash
 function WatchCountDisplay({ count }) {
   const n = count || 0
+  if (!n) return <span style={{ color: C.textDim, fontSize: 14, fontFamily: FONT.display }}>—</span>
   return (
-    <span style={{
+    <span aria-label={`Rewatched ${n} time${n === 1 ? '' : 's'}`} style={{
       display: 'inline-flex', alignItems: 'center', gap: 6,
-      fontFamily: FONT.display, fontSize: 14, fontWeight: 700,
-      color: n > 0 ? C.primary : C.textDim,
+      fontFamily: FONT.display, fontSize: 14, fontWeight: 700, color: C.primary,
     }}>
-      {n > 0 && <span style={{ opacity: 0.75, display: 'inline-flex' }}><RewatchIcon size={13} /></span>}
+      <span style={{ opacity: 0.75, display: 'inline-flex' }}><RewatchIcon size={13} /></span>
       {n}
     </span>
+  )
+}
+
+// Episodes watched: "12 / 25", "12 / ?" when the total is unknown, else "—"
+function progressText(episodes) {
+  const ep = episodeProgress(episodes)
+  if (!ep) return null
+  return { text: `${ep.current} / ${ep.total ?? '?'}`, pct: ep.pct }
+}
+
+function ProgressBar({ pct, width = '100%' }) {
+  return (
+    <span aria-hidden="true" style={{ display: 'block', height: 3, width, background: 'rgba(255,255,255,0.08)', borderRadius: 3, overflow: 'hidden' }}>
+      <span style={{ display: 'block', height: '100%', width: `${pct}%`, background: `linear-gradient(90deg, ${C.aurora}, ${C.primary})` }} />
+    </span>
+  )
+}
+
+function ProgressCell({ episodes }) {
+  const p = progressText(episodes)
+  if (!p) return <span style={{ color: C.textDim, fontSize: 14, fontFamily: FONT.display }}>—</span>
+  return (
+    <div style={{ display: 'inline-flex', flexDirection: 'column', alignItems: 'center', gap: 6, minWidth: 64 }}>
+      <span style={{ fontFamily: FONT.display, fontSize: 14, fontWeight: 700, color: C.text, whiteSpace: 'nowrap' }}>{p.text}</span>
+      {p.pct != null && <ProgressBar pct={p.pct} width={64} />}
+    </div>
   )
 }
 
@@ -352,6 +383,10 @@ function AnimeRow({ anime, index, onNavigate, onEdit }) {
             <StatusChip status={anime.status} />
           </div>
         </div>
+      </td>
+
+      <td style={{ ...td, textAlign: 'center' }}>
+        <ProgressCell episodes={anime.episodes} />
       </td>
 
       <td style={{ ...td, textAlign: 'center' }}>
@@ -486,6 +521,7 @@ function MobileAnimeCard({ anime, onNavigate, onEdit }) {
   const canNavigate = !!anime.anilistId
   const rewatches = anime.rewatchCount || 0
   const rc = anime.rating ? scoreColor(anime.rating) : C.textDim
+  const progress = progressText(anime.episodes)
   // No AniList link: the card opens the editor instead of being dead
   const activate = canNavigate ? () => onNavigate('Info', anime.anilistId) : onEdit
 
@@ -548,6 +584,12 @@ function MobileAnimeCard({ anime, onNavigate, onEdit }) {
           )}
         </div>
 
+        <div style={{ display: 'flex', alignItems: 'center', gap: 8, minWidth: 0, fontFamily: FONT.display }}>
+          <span style={{ fontSize: 9.5, letterSpacing: '0.18em', color: C.primary, flexShrink: 0 }}>EP</span>
+          <span style={{ fontSize: 12, fontWeight: 700, color: progress ? C.text : C.textDim, whiteSpace: 'nowrap' }}>{progress ? progress.text : '—'}</span>
+          {progress?.pct != null && <span style={{ flex: 1, minWidth: 0, maxWidth: 110 }}><ProgressBar pct={progress.pct} /></span>}
+        </div>
+
         {anime.dateCompleted && (
           <span style={{ display: 'inline-flex', alignItems: 'center', gap: 5, fontSize: 10.5, color: C.textDim, fontFamily: FONT.display, letterSpacing: '0.03em' }}>
             <CalendarIcon size={11} />{formatDate(anime.dateCompleted)}
@@ -577,13 +619,9 @@ function SortPopup({ sortKey, sortDir, onSort, onClose }) {
   const headingId = useId()
   const sheetRef  = useRef(null)
 
-  // Escape closes; focus moves into the sheet on open
-  useEffect(() => {
-    const onKey = e => { if (e.key === 'Escape') onClose() }
-    window.addEventListener('keydown', onKey)
-    sheetRef.current?.querySelector('[aria-pressed="true"]')?.focus()
-    return () => window.removeEventListener('keydown', onKey)
-  }, [onClose])
+  // Focus moves to the current sort on open and back to the Sort button on
+  // close; Escape closes
+  useDialog(sheetRef, onClose, '[aria-pressed="true"]')
 
   return (
     <div
@@ -595,9 +633,10 @@ function SortPopup({ sortKey, sortDir, onSort, onClose }) {
       }}
     >
       <div
-        ref={sheetRef}
+        ref={sheetRef} tabIndex={-1}
         role="dialog" aria-modal="true" aria-labelledby={headingId}
         style={{
+          outline: 'none',
           position: 'relative', boxSizing: 'border-box',
           width: '100%', maxWidth: 480,
           background: `linear-gradient(180deg, ${C.surfaceHover}, ${C.surface} 45%)`,
@@ -692,11 +731,36 @@ export default function MyList({ onNavigate }) {
   const [loading,     setLoading]     = useState(true)
   const [loadError,   setLoadError]   = useState(false)
   const [reloadKey,   setReloadKey]   = useState(0)
-  const [activeTab,   setActiveTab]   = useState('All')
-  const [searchQuery, setSearch]      = useState('')
-  const [sortKey,     setSortKey]     = useState('createdAt')
-  const [sortDir,     setSortDir]     = useState('desc')
+  // Tab, sort and title filter live in the URL (?status=…&sort=…&dir=…&filter=…)
+  // so Back from a title returns to the same view
+  const [searchParams, setSearchParams] = useSearchParams()
+  const statusParam = searchParams.get('status')
+  const sortParam   = searchParams.get('sort')
+  const activeTab   = STATUS_TABS.includes(statusParam) ? statusParam : 'All'
+  const sortKey     = SORT_OPTIONS.some(o => o.key === sortParam) ? sortParam : 'createdAt'
+  const sortDir     = searchParams.get('dir') === 'asc' || searchParams.get('dir') === 'desc'
+    ? searchParams.get('dir')
+    : (sortKey === 'createdAt' ? 'desc' : 'asc')
+  const [searchQuery, setSearch]      = useState(() => searchParams.get('filter') || '')
   const [sortOpen,    setSortOpen]    = useState(false)
+
+  // Replaces the history entry, and skips no-op writes (a fresh entry would
+  // cut short the scroll restore that runs while the list loads)
+  const setParams = useCallback((patch) => {
+    const next = new URLSearchParams(searchParams)
+    for (const [k, v] of Object.entries(patch)) {
+      if (v == null || v === '') next.delete(k)
+      else next.set(k, v)
+    }
+    if (next.toString() !== searchParams.toString()) setSearchParams(next, { replace: true })
+  }, [searchParams, setSearchParams])
+  const setActiveTab = tab => setParams({ status: tab === 'All' ? null : tab })
+
+  // The typed filter reaches the URL after a short pause, not every keystroke
+  useEffect(() => {
+    const t = setTimeout(() => setParams({ filter: searchQuery.trim() ? searchQuery : null }), 300)
+    return () => clearTimeout(t)
+  }, [searchQuery, setParams])
   const sortBtnRef = useRef(null)
   const isCompact = useIsCompact()
 
@@ -745,19 +809,16 @@ export default function MyList({ onNavigate }) {
 
   const handleSort = (key) => {
     if (sortKey === key) {
-      setSortDir((d) => (d === 'asc' ? 'desc' : 'asc'))
+      setParams({ sort: key, dir: sortDir === 'asc' ? 'desc' : 'asc' })
     } else {
-      setSortKey(key)
       // Date Added is the default view: newest first
-      setSortDir(key === 'createdAt' ? 'desc' : 'asc')
+      setParams({ sort: key, dir: key === 'createdAt' ? 'desc' : 'asc' })
     }
   }
 
   // Closing the sort sheet hands focus back to the button that opened it
-  const closeSort = useCallback(() => {
-    setSortOpen(false)
-    sortBtnRef.current?.focus()
-  }, [])
+  // (useDialog in the sheet does that)
+  const closeSort = useCallback(() => setSortOpen(false), [])
 
   const filtered = useMemo(() => {
     let list = anime
@@ -928,7 +989,7 @@ export default function MyList({ onNavigate }) {
         <div className="alf-section" style={{ ...glass, marginTop: 18 }}>
           <Filigree color={C.gold} size={12} opacity={0.45} />
           <div style={{ overflowX: 'auto', borderRadius: 16 }}>
-            <table style={{ width: '100%', minWidth: 836, borderCollapse: 'separate', borderSpacing: 0 }}>
+            <table style={{ width: '100%', minWidth: 954, borderCollapse: 'separate', borderSpacing: 0 }}>
               <thead>
                 <tr>
                   {COLUMNS.map((col) => (

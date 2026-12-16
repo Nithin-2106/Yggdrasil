@@ -82,11 +82,15 @@ export function formatStatus(status) {
 }
 
 // ── Search ────────────────────────────────────────────────────────────────────
-export async function searchManga(query) {
+// Resolves to the matching titles, or to `null` when AniList couldn't be
+// reached (so callers can tell "no results" from "search failed"). Adult
+// titles are left out unless `includeAdult` is set; the default stays off.
+export async function searchManga(query, { includeAdult = false } = {}) {
   if (!query?.trim()) return []
   const q = query.trim()
+  const adultFilter = includeAdult ? '' : 'isAdult: false'
 
-  return withCache(`anilist:search:${q}`, TTL_SEARCH, async () => {
+  return withCache(`anilist:search:${includeAdult ? 'adult:' : ''}${q}`, TTL_SEARCH, async () => {
     const qGql = `
       query ($search: String) {
         Page(page: 1, perPage: 24) {
@@ -95,7 +99,7 @@ export async function searchManga(query) {
             type: MANGA
             format_not_in: [NOVEL, MUSIC]
             sort: [SEARCH_MATCH, POPULARITY_DESC]
-            isAdult: false
+            ${adultFilter}
           ) {
             ${MEDIA_FIELDS}
           }
@@ -103,7 +107,7 @@ export async function searchManga(query) {
       }
     `
     const data = await anilistFetch(qGql, { search: q })
-    if (!data) throw new Uncached([])
+    if (!data) throw new Uncached(null)
     return data?.Page?.media || []
   })
 }

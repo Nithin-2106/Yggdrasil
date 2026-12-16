@@ -17,20 +17,36 @@ function buildFields(withDefaults) {
 
   // A cleared "current" input arrives as null — store it as 0 rather than
   // rejecting the whole save.
-  const progressSchema = z.object({
-    current: opt(z.preprocess(v => (v === null ? 0 : v), z.number().int().nonnegative()), 0),
+  // Chapters may be halves (chapter 45.5 is common in manga); episodes may not.
+  const progressSchema = (allowHalf = false) => z.object({
+    current: opt(z.preprocess(
+      v => (v === null ? 0 : v),
+      allowHalf
+        ? z.number({ error: 'Progress must be a number' }).nonnegative('Progress can’t be negative')
+            .multipleOf(0.5, 'Progress must be a whole or half number, like 45 or 45.5')
+        : z.number({ error: 'Progress must be a number' }).int('Progress must be a whole number').nonnegative('Progress can’t be negative'),
+    ), 0),
     total: z.number().int().nonnegative().nullable().optional(),
   })
+
+  // A date must be a real calendar date, or the save fails with a clear
+  // message (an impossible date used to surface as "Internal server error").
+  const dateField = z.string().max(40)
+    .refine(v => v === '' || !Number.isNaN(Date.parse(v)), 'That date isn’t valid')
+    .nullable().optional()
+
+  // A typo such as 20245 used to be stored and froze Analytics' year chart.
+  const maxYear = new Date().getFullYear() + 5
 
   const base = {
     title: z.string().trim().min(1, 'Title is required').max(500),
     coverImage: opt(z.string().trim().max(2048), ''),
     rating: z.number().min(1).max(10).nullable().optional(),
-    year: z.number().int().nullable().optional(),
+    year: z.number().int().min(1900, 'Year must be 1900 or later').max(maxYear, `Year must be ${maxYear} or earlier`).nullable().optional(),
     genres: opt(z.array(z.string().max(100)).max(50), []),
     review: opt(z.string().max(10000, 'Review must be at most 10,000 characters'), ''),
-    dateStarted: z.string().max(40).nullable().optional(),
-    dateCompleted: z.string().max(40).nullable().optional(),
+    dateStarted: dateField,
+    dateCompleted: dateField,
     platforms: opt(z.array(platformSchema).max(20), []),
     customTags: opt(z.array(z.string().trim().max(50)).max(30), []),
   }
@@ -46,7 +62,7 @@ function buildSchemas(withDefaults) {
     anilistId: z.number().int().nullable().optional(),
     status: z.enum(['Watching', 'Completed', 'Dropped', 'Plan to Watch', 'On Hold']),
     format: z.enum(['Series', 'Movie', 'Special', 'OVA']),
-    episodes: opt(progressSchema, {}),
+    episodes: opt(progressSchema(), {}),
     rewatchCount: opt(z.number().int().nonnegative(), 0),
   })
 
@@ -56,7 +72,7 @@ function buildSchemas(withDefaults) {
     status: z.enum(['Reading', 'Completed', 'Dropped', 'Plan to Read', 'On Hold']),
     type: z.enum(['Manhwa', 'Manga', 'Manhua']),
     format: z.enum(['Series', 'Special']),
-    chapters: opt(progressSchema, {}),
+    chapters: opt(progressSchema(true), {}),
     rereadCount: opt(z.number().int().nonnegative(), 0),
   })
 
@@ -66,7 +82,7 @@ function buildSchemas(withDefaults) {
     status: z.enum(['Watching', 'Completed', 'Dropped', 'Plan to Watch', 'On Hold']),
     type: z.enum(['Kdrama', 'Cdrama', 'Jdrama']),
     format: z.enum(['Series', 'Movie', 'Special']),
-    episodes: opt(progressSchema, {}),
+    episodes: opt(progressSchema(), {}),
     rewatchCount: opt(z.number().int().nonnegative(), 0),
   })
 

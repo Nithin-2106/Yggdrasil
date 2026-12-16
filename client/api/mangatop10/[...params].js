@@ -45,13 +45,14 @@ const position = isList ? null : (first ? parseInt(first) : null);
       const validPosition = validateBody(positionSchema, position)
       const data = validateBody(mangaSlotSchema, req.body)
 
-      let doc = await MangaTop10.findOne({ userId: user._id })
-      if (!doc) return res.status(404).json({ message: 'List not found' })
-      const idx = doc.entries.findIndex(e => e.position === validPosition)
-      if (idx === -1) return res.status(404).json({ message: 'Slot not found' })
-      doc.entries[idx] = { position: validPosition, ...data }
-      doc.markModified('entries')
-      await doc.save()
+      // One atomic write to just this slot, so two quick edits can't
+      // overwrite each other (or fail on a version clash).
+      const doc = await MangaTop10.findOneAndUpdate(
+        { userId: user._id, 'entries.position': validPosition },
+        { $set: { 'entries.$': { position: validPosition, ...data } } },
+        { returnDocument: 'after', runValidators: true }
+      )
+      if (!doc) return res.status(404).json({ message: 'Slot not found' })
       return res.json(doc)
     } catch (err) {
       if (err instanceof ValidationError) return res.status(400).json({ message: err.message })
@@ -68,14 +69,12 @@ const position = isList ? null : (first ? parseInt(first) : null);
       if (err instanceof ValidationError) return res.status(400).json({ message: err.message })
       throw err
     }
-    const doc = await MangaTop10.findOne({ userId: user._id })
+    const doc = await MangaTop10.findOneAndUpdate(
+      { userId: user._id, 'entries.position': validPosition },
+      { $set: { 'entries.$': { position: validPosition, anilistId: null, title: '', coverImage: '', year: null, type: '', format: '' } } },
+      { returnDocument: 'after' }
+    )
     if (!doc) return res.status(404).json({ message: 'List not found' })
-    const idx = doc.entries.findIndex(e => e.position === validPosition)
-    if (idx !== -1) {
-      doc.entries[idx] = { position: validPosition, anilistId: null, title: '', coverImage: '', year: null, type: '', format: '' }
-      doc.markModified('entries')
-      await doc.save()
-    }
     return res.json(doc)
   }
 
