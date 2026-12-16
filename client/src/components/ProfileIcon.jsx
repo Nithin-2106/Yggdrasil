@@ -6,16 +6,24 @@ export default function ProfileIcon({ borderColor = 'rgba(201,168,76,0.3)', size
   const navigate = useNavigate()
 
   return (
-    <div
+    <button
+      type="button"
       onClick={() => navigate('/profile')}
       title={user ? user.username : 'Sign in'}
+      aria-label={user ? `Your profile, ${user.username}` : 'Sign in'}
       style={{
-        width: size, height: size,
+        width: size, height: size, padding: 0, background: 'none', font: 'inherit',
         border: `1px solid ${borderColor}`,
         overflow: 'hidden', cursor: 'pointer',
         display: 'flex', alignItems: 'center', justifyContent: 'center',
         flexShrink: 0, transition: 'border-color 0.25s, box-shadow 0.25s',
         position: 'relative',
+      }}
+      onFocus={e => {
+        e.currentTarget.style.borderColor = borderColor.replace(/[\d.]+\)$/, '0.9)')
+      }}
+      onBlur={e => {
+        e.currentTarget.style.borderColor = borderColor
       }}
       onMouseEnter={e => {
         e.currentTarget.style.borderColor = borderColor.replace(/[\d.]+\)$/, '0.9)')
@@ -29,7 +37,7 @@ export default function ProfileIcon({ borderColor = 'rgba(201,168,76,0.3)', size
       {user?.profileImage ? (
         <img
           src={user.profileImage}
-          alt={user.username}
+          alt=""
           style={{ width: '100%', height: '100%', objectFit: 'cover' }}
         />
       ) : (
@@ -39,10 +47,10 @@ export default function ProfileIcon({ borderColor = 'rgba(201,168,76,0.3)', size
           color: borderColor.replace(/[\d.]+\)$/, '0.8)'),
           lineHeight: 1,
           userSelect: 'none',
-        }}>
+        }} aria-hidden="true">
           {user ? user.username[0].toUpperCase() : 'ᚢ'}
         </span>
       )}
-    </div>
+    </button>
   )
 }

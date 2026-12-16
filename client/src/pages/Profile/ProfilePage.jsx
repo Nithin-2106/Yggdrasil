@@ -1,111 +1,136 @@
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { useAuth } from '../../context/AuthContext'
 import axios from 'axios'
-import { useIsMobile } from '../../hooks/useMediaQuery'
+import { useAuth } from '../../context/AuthContext'
+import './Profile.css'
 
 const AUTH_API = '/api/auth'
+const NAME_RUNES = 'ᛃ ᚷ ᚷ ᛞ ᚱ ᚨ ᛊ ᛁ ᛚ' // "Yggdrasil"
+const FUTHARK = 'ᚠ ᚢ ᚦ ᚨ ᚱ ᚲ ᚷ ᚹ · ᚺ ᚾ ᛁ ᛃ ᛇ ᛈ ᛉ ᛊ · ᛏ ᛒ ᛖ ᛗ ᛚ ᛜ ᛞ'
 
-const C = {
-  bg:           '#07080F',
-  surface:      '#0D0F1C',
-  input:        '#090B18',
-  gold:         '#C9A84C',
-  goldBright:   '#F0C040',
-  goldSoft:     'rgba(201,168,76,0.12)',
-  electric:     '#38BDF8',
-  electricSoft: 'rgba(56,189,248,0.10)',
-  red:          '#EF4444',
-  redSoft:      'rgba(239,68,68,0.12)',
-  text:         '#EEF2FA',
-  textMuted:    '#8899B4',
-  textDim:      '#3D4F6B',
-  borderGold:   'rgba(201,168,76,0.22)',
+// Each realm's own colour, as used inside it.
+const REALMS = [
+  { id: 'anime', name: 'Alfheim',  sub: 'Anime', rune: 'ᚨ', path: '/alfheim',  image: '/landing/alfheim.webp',  accent: '#7DF2C4' },
+  { id: 'manga', name: 'Valhalla', sub: 'Manga', rune: 'ᚹ', path: '/valhalla', image: '/landing/valhalla.webp', accent: '#FF9F5A' },
+  { id: 'drama', name: 'Midgard',  sub: 'Drama', rune: 'ᛗ', path: '/midgard',  image: '/landing/midgard.webp',  accent: '#5CC8FF' },
+]
+
+// Fixed, evenly scattered motes (no randomness during render).
+const MOTES = Array.from({ length: 16 }, (_, i) => ({
+  left: `${(i * 37 + 11) % 100}%`,
+  '--d': `${16 + (i * 7) % 14}s`,
+  '--w': `${-((i * 5.3) % 24)}s`,
+  '--x': `${((i * 23) % 60) - 30}px`,
+  '--s': (0.6 + ((i * 13) % 9) / 10).toFixed(2),
+}))
+
+// ── Icons ─────────────────────────────────────────────────────────────────────
+const Icon = {
+  back: <svg className="yp-i" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7" /><path d="M8 12h12" /></svg>,
+  eye: <svg className="yp-i" viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z" /><circle cx="12" cy="12" r="3" /></svg>,
+  eyeOff: <svg className="yp-i" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 3l18 18" /><path d="M10.6 5.1A10.7 10.7 0 0 1 12 5c6.4 0 10 7 10 7a17 17 0 0 1-3.1 4M6.6 6.6A17 17 0 0 0 2 12s3.6 7 10 7a10 10 0 0 0 5.4-1.6" /><path d="M9.9 9.9a3 3 0 0 0 4.2 4.2" /></svg>,
+  warn: <svg className="yp-i" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l10 18H2z" /><path d="M12 10v5" /><path d="M12 18h.01" /></svg>,
+  chart: <svg className="yp-i" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2" /></svg>,
+  tree: <svg className="yp-i" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 22V9" /><path d="M12 13l-4-3M12 11l4-3M12 16l-5 2M12 16l5 2" /><circle cx="12" cy="6" r="3" /></svg>,
+  leave: <svg className="yp-i" viewBox="0 0 24 24" aria-hidden="true"><path d="M14 4h5v16h-5" /><path d="M10 8l-4 4 4 4" /><path d="M6 12h10" /></svg>,
 }
 
-// ── Corner ornaments ──────────────────────────────────────────────────────────
-function Corners({ color = C.gold, size = 12, opacity = 0.5 }) {
-  const base = { position: 'absolute', width: size, height: size, opacity }
-  const b = `1px solid ${color}`
+function Knot({ pos }) {
   return (
-    <>
-      <div style={{ ...base, top: 8,    left: 8,   borderTop: b,    borderLeft: b   }} />
-      <div style={{ ...base, top: 8,    right: 8,  borderTop: b,    borderRight: b  }} />
-      <div style={{ ...base, bottom: 8, left: 8,   borderBottom: b, borderLeft: b   }} />
-      <div style={{ ...base, bottom: 8, right: 8,  borderBottom: b, borderRight: b  }} />
-    </>
+    <span className={`yp-knot ${pos}`} aria-hidden="true">
+      <svg viewBox="0 0 30 30"><path d="M2 28V10C2 5 5 2 10 2h18" /><path d="M7 28V12c0-3 2-5 5-5h16" opacity=".55" /><circle cx="10" cy="10" r="2.2" /></svg>
+    </span>
   )
 }
 
-// ── Vegvisir watermark ────────────────────────────────────────────────────────
-function VegvisirWatermark() {
-  const spokes = [0, 45, 90, 135, 180, 225, 270, 315]
+function Seal({ rune }) {
   return (
-    <svg
-      viewBox="0 0 200 200"
-      style={{
-        position: 'fixed', top: '50%', left: '50%',
-        transform: 'translate(-50%, -50%)',
-        width: 700, height: 700,
-        opacity: 0.04, pointerEvents: 'none', zIndex: 0,
-      }}
-    >
-      <circle cx="100" cy="100" r="95" fill="none" stroke="#C9A84C" strokeWidth="1" />
-      <circle cx="100" cy="100" r="80" fill="none" stroke="#C9A84C" strokeWidth="0.5" />
-      {spokes.map((angle, i) => {
-        const rad = (angle * Math.PI) / 180
-        const cos = Math.cos(rad), sin = Math.sin(rad)
-        const x1 = 100 + 20 * cos, y1 = 100 + 20 * sin
-        const x2 = 100 + 80 * cos, y2 = 100 + 80 * sin
-        const bx = 100 + 55 * cos, by = 100 + 55 * sin
-        const pr = rad + Math.PI / 2
-        const cosp = Math.cos(pr), sinp = Math.sin(pr)
-        const b1x = bx + 10 * cosp, b1y = by + 10 * sinp
-        const b2x = bx - 10 * cosp, b2y = by - 10 * sinp
-        const t1x = b1x + 14 * cos,  t1y = b1y + 14 * sin
-        const t2x = b2x + 14 * cos,  t2y = b2y + 14 * sin
-        return (
-          <g key={i} stroke="#C9A84C" strokeWidth="1.5" fill="none">
-            <line x1={x1} y1={y1} x2={x2} y2={y2} />
-            <line x1={b1x} y1={b1y} x2={t1x} y2={t1y} />
-            <line x1={b2x} y1={b2y} x2={t2x} y2={t2y} />
-          </g>
-        )
-      })}
-      <circle cx="100" cy="100" r="20" fill="none" stroke="#C9A84C" strokeWidth="1" />
-      <circle cx="100" cy="100" r="6"  fill="#C9A84C" opacity="0.5" />
-    </svg>
+    <div className="yp-seal" aria-hidden="true">
+      <svg viewBox="0 0 74 74">
+        <defs><path id="yp-seal-path" d="M37 37m-31 0a31 31 0 1 1 62 0a31 31 0 1 1-62 0" /></defs>
+        <circle cx="37" cy="37" r="36" />
+        <g className="yp-seal-ring" style={{ transformOrigin: '37px 37px' }}>
+          <text><textPath href="#yp-seal-path" textLength="190">{NAME_RUNES} · {NAME_RUNES} ·</textPath></text>
+        </g>
+      </svg>
+      <b>{rune}</b>
+    </div>
   )
 }
 
-// ── Shared label style ────────────────────────────────────────────────────────
-const labelStyle = {
-  fontSize: '9px',
-  letterSpacing: '0.3em',
-  color: C.textMuted,
-  textTransform: 'uppercase',
-  fontFamily: '"Cinzel", serif',
-  marginBottom: '7px',
-  display: 'block',
+function Backdrop() {
+  return (
+    <div className="yp-bg" aria-hidden="true">
+      <img className="yp-bg-art" src="/landing/yggdrasil_blur.webp" alt="" />
+      <div className="yp-bg-shade" />
+      <div className="yp-bg-ring">
+        <svg viewBox="0 0 200 200" className="yp-ring-a" style={{ transformOrigin: '50% 50%' }}>
+          <defs><path id="yp-ring-a" d="M100 100m-92 0a92 92 0 1 1 184 0a92 92 0 1 1-184 0" /></defs>
+          <circle cx="100" cy="100" r="97" />
+          <circle cx="100" cy="100" r="87" />
+          <text><textPath href="#yp-ring-a" textLength="570">{FUTHARK} · {FUTHARK} ·</textPath></text>
+        </svg>
+        <svg viewBox="0 0 200 200" className="yp-ring-b" style={{ transformOrigin: '50% 50%' }}>
+          <defs><path id="yp-ring-b" d="M100 100m-70 0a70 70 0 1 1 140 0a70 70 0 1 1-140 0" /></defs>
+          <circle cx="100" cy="100" r="74" />
+          <text><textPath href="#yp-ring-b" textLength="435">{NAME_RUNES} · {NAME_RUNES} · {NAME_RUNES} ·</textPath></text>
+        </svg>
+      </div>
+      <div className="yp-motes">{MOTES.map((s, i) => <i key={i} style={s} />)}</div>
+    </div>
+  )
 }
 
-// ── Shared input style factory ────────────────────────────────────────────────
-function inputStyle(focusedField, thisField, extra = {}) {
-  return {
-    width: '100%',
-    padding: '11px 14px',
-    background: C.input,
-    border: `1px solid ${focusedField === thisField ? C.electric + 'aa' : C.borderGold}`,
-    color: C.text,
-    fontSize: '14px',
-    fontFamily: '"Cinzel", serif',
-    letterSpacing: '0.04em',
-    outline: 'none',
-    boxSizing: 'border-box',
-    transition: 'border-color 0.25s, box-shadow 0.25s',
-    boxShadow: focusedField === thisField ? '0 0 18px rgba(56,189,248,0.12)' : 'none',
-    ...extra,
-  }
+// ── Shared field ──────────────────────────────────────────────────────────────
+function Field({ id, rune, label, optional, invalid, hint, password, ...input }) {
+  const [shown, setShown] = useState(false)
+  return (
+    <div className="yp-field">
+      <label className="yp-label" htmlFor={id}>
+        <b aria-hidden="true">{rune}</b>{label}{optional && <em>(optional)</em>}
+      </label>
+      <div className="yp-control">
+        <input
+          id={id}
+          className={`yp-input${password ? ' has-eye' : ''}`}
+          type={password ? (shown ? 'text' : 'password') : (input.type || 'text')}
+          aria-invalid={invalid || undefined}
+          aria-describedby={hint ? `${id}-hint` : undefined}
+          {...input}
+        />
+        {password && (
+          <button
+            type="button"
+            className="yp-eye"
+            onClick={() => setShown(s => !s)}
+            aria-label={shown ? 'Hide password' : 'Show password'}
+            aria-pressed={shown}
+          >
+            {shown ? Icon.eyeOff : Icon.eye}
+          </button>
+        )}
+      </div>
+      {hint && <p className="yp-hint" id={`${id}-hint`}>{hint}</p>}
+    </div>
+  )
+}
+
+function ErrorNote({ children }) {
+  return (
+    <div className="yp-error" role="alert">
+      {Icon.warn}<span>{children}</span>
+    </div>
+  )
+}
+
+function RuneButton({ busy, busyLabel, children }) {
+  return (
+    <button type="submit" className="yp-rune-btn" disabled={busy} aria-busy={busy || undefined}>
+      <span className="yp-orn" aria-hidden="true" />
+      <span>{busy ? busyLabel : children}</span>
+      <span className="yp-orn" aria-hidden="true" />
+    </button>
+  )
 }
 
 // ── Login Form ────────────────────────────────────────────────────────────────
@@ -115,11 +140,11 @@ function LoginForm({ onSwitch }) {
 
   const [email,    setEmail]    = useState('')
   const [password, setPassword] = useState('')
-  const [focused,  setFocused]  = useState('')
   const [loading,  setLoading]  = useState(false)
   const [error,    setError]    = useState('')
 
-  const handleSubmit = async () => {
+  const handleSubmit = async e => {
+    e.preventDefault()
     if (!email.trim() || !password) { setError('Please fill in all fields'); return }
     setError('')
     setLoading(true)
@@ -138,92 +163,33 @@ function LoginForm({ onSwitch }) {
   }
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
-      <div>
-        <label style={labelStyle}>ᛖ Email</label>
-        <input
-          type="email"
-          value={email}
-          onChange={e => setEmail(e.target.value)}
-          onFocus={() => setFocused('email')}
-          onBlur={() => setFocused('')}
-          onKeyDown={e => e.key === 'Enter' && handleSubmit()}
-          placeholder="your@email.com"
-          style={inputStyle(focused, 'email')}
-          autoComplete="email"
-        />
-      </div>
+    <form className="yp-form" onSubmit={handleSubmit} noValidate>
+      <Field
+        id="yp-login-email" rune="ᛖ" label="Email" type="email"
+        value={email} onChange={e => setEmail(e.target.value)}
+        placeholder="your@email.com" autoComplete="email" inputMode="email"
+      />
+      <Field
+        id="yp-login-password" rune="ᚲ" label="Password" password
+        value={password} onChange={e => setPassword(e.target.value)}
+        placeholder="Your secret rune" autoComplete="current-password"
+      />
 
-      <div>
-        <label style={labelStyle}>ᚲ Password</label>
-        <input
-          type="password"
-          value={password}
-          onChange={e => setPassword(e.target.value)}
-          onFocus={() => setFocused('password')}
-          onBlur={() => setFocused('')}
-          onKeyDown={e => e.key === 'Enter' && handleSubmit()}
-          placeholder="••••••••"
-          style={inputStyle(focused, 'password')}
-          autoComplete="current-password"
-        />
-      </div>
+      {error && <ErrorNote>{error}</ErrorNote>}
 
-      {error && (
-        <div style={{
-          fontSize: '12px', color: C.red, letterSpacing: '0.05em',
-          padding: '10px 14px', background: C.redSoft,
-          border: `1px solid ${C.red}33`,
-        }}>
-          {error}
-        </div>
-      )}
+      <RuneButton busy={loading} busyLabel="Entering…">Enter the Realm</RuneButton>
 
-      <button
-        onClick={handleSubmit}
-        disabled={loading}
-        style={{
-          fontFamily: '"Cinzel", serif', fontSize: '12px', letterSpacing: '0.3em',
-          color: loading ? C.textDim : C.gold,
-          background: loading ? C.surface : C.goldSoft,
-          border: `1px solid ${loading ? C.borderGold : C.gold + '77'}`,
-          padding: '14px',
-          cursor: loading ? 'wait' : 'pointer',
-          textTransform: 'uppercase',
-          transition: 'all 0.25s',
-          boxShadow: loading ? 'none' : '0 0 20px rgba(201,168,76,0.12)',
-          marginTop: '4px',
-        }}
-        onMouseEnter={e => { if (!loading) { e.currentTarget.style.background = 'rgba(201,168,76,0.2)'; e.currentTarget.style.boxShadow = '0 0 30px rgba(201,168,76,0.22)' }}}
-        onMouseLeave={e => { if (!loading) { e.currentTarget.style.background = C.goldSoft; e.currentTarget.style.boxShadow = '0 0 20px rgba(201,168,76,0.12)' }}}
-      >
-        {loading ? 'Entering the realm…' : 'ᛟ Enter the Realm'}
-      </button>
-
-      <div style={{ textAlign: 'center', paddingTop: '8px' }}>
-        <span style={{ fontSize: '12px', color: C.textDim, letterSpacing: '0.05em' }}>
-          No account yet?{' '}
-        </span>
-        <button
-          onClick={onSwitch}
-          style={{
-            fontSize: '12px', color: C.electric, background: 'none', border: 'none',
-            cursor: 'pointer', letterSpacing: '0.08em', padding: 0,
-            fontFamily: 'inherit', textDecoration: 'underline',
-            textDecorationColor: C.electric + '55', textUnderlineOffset: '3px',
-          }}
-        >
-          Create an account
-        </button>
-      </div>
-    </div>
+      <p className="yp-switch">
+        No account yet?{' '}
+        <button type="button" className="yp-link" onClick={onSwitch}>Create an account</button>
+      </p>
+    </form>
   )
 }
 
 // ── Register Form ─────────────────────────────────────────────────────────────
 function RegisterForm({ onSwitch }) {
   const { login } = useAuth()
-  const isMobile = useIsMobile()
   const navigate  = useNavigate()
 
   const [username,     setUsername]     = useState('')
@@ -231,11 +197,12 @@ function RegisterForm({ onSwitch }) {
   const [password,     setPassword]     = useState('')
   const [confirm,      setConfirm]      = useState('')
   const [profileImage, setProfileImage] = useState('')
-  const [focused,      setFocused]      = useState('')
+  const [imageBroken,  setImageBroken]  = useState(false)
   const [loading,      setLoading]      = useState(false)
   const [error,        setError]        = useState('')
 
-  const handleSubmit = async () => {
+  const handleSubmit = async e => {
+    e.preventDefault()
     if (!username.trim() || !email.trim() || !password) {
       setError('Username, email and password are required'); return
     }
@@ -259,153 +226,64 @@ function RegisterForm({ onSwitch }) {
     }
   }
 
-  const passwordMismatch = confirm && confirm !== password
+  const passwordMismatch = !!confirm && confirm !== password
+  const showPreview = profileImage.trim() && !imageBroken
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: '18px' }}>
-      <div>
-        <label style={labelStyle}>ᚢ Username</label>
-        <input
-          value={username}
-          onChange={e => setUsername(e.target.value)}
-          onFocus={() => setFocused('username')}
-          onBlur={() => setFocused('')}
-          placeholder="Your chosen name"
-          style={inputStyle(focused, 'username')}
-          autoComplete="username"
+    <form className="yp-form" onSubmit={handleSubmit} noValidate>
+      <Field
+        id="yp-reg-username" rune="ᚢ" label="Username"
+        value={username} onChange={e => setUsername(e.target.value)}
+        placeholder="Your chosen name" autoComplete="username"
+      />
+      <Field
+        id="yp-reg-email" rune="ᛖ" label="Email" type="email"
+        value={email} onChange={e => setEmail(e.target.value)}
+        placeholder="your@email.com" autoComplete="email" inputMode="email"
+      />
+      <div className="yp-row2">
+        <Field
+          id="yp-reg-password" rune="ᚲ" label="Password" password
+          value={password} onChange={e => setPassword(e.target.value)}
+          placeholder="Min. 6 characters" autoComplete="new-password"
+        />
+        <Field
+          id="yp-reg-confirm" rune="ᚲ" label="Confirm" password
+          value={confirm} onChange={e => setConfirm(e.target.value)}
+          placeholder="Repeat password" autoComplete="new-password"
+          invalid={passwordMismatch}
+          hint={passwordMismatch ? 'The runes do not match.' : ''}
         />
       </div>
 
-      <div>
-        <label style={labelStyle}>ᛖ Email</label>
-        <input
-          type="email"
-          value={email}
-          onChange={e => setEmail(e.target.value)}
-          onFocus={() => setFocused('email')}
-          onBlur={() => setFocused('')}
-          placeholder="your@email.com"
-          style={inputStyle(focused, 'email')}
-          autoComplete="email"
-        />
-      </div>
-
-      <div style={{ display: 'grid', gridTemplateColumns: isMobile ? '1fr' : '1fr 1fr', gap: '12px' }}>
-        <div>
-          <label style={labelStyle}>ᚲ Password</label>
-          <input
-            type="password"
-            value={password}
-            onChange={e => setPassword(e.target.value)}
-            onFocus={() => setFocused('password')}
-            onBlur={() => setFocused('')}
-            placeholder="Min. 6 characters"
-            style={inputStyle(focused, 'password')}
-            autoComplete="new-password"
-          />
-        </div>
-        <div>
-          <label style={labelStyle}>ᚲ Confirm</label>
-          <input
-            type="password"
-            value={confirm}
-            onChange={e => setConfirm(e.target.value)}
-            onFocus={() => setFocused('confirm')}
-            onBlur={() => setFocused('')}
-            placeholder="Repeat password"
-            style={inputStyle(focused, 'confirm', {
-              borderColor: passwordMismatch
-                ? C.red + 'aa'
-                : focused === 'confirm' ? C.electric + 'aa' : C.borderGold,
-            })}
-            autoComplete="new-password"
-          />
-        </div>
-      </div>
-
-      <div>
-        <label style={labelStyle}>
-          ᛈ Profile Image URL{' '}
-          <span style={{ color: C.textDim, fontSize: '8px', letterSpacing: '0.1em' }}>(optional)</span>
+      <div className="yp-field">
+        <label className="yp-label" htmlFor="yp-reg-image">
+          <b aria-hidden="true">ᛈ</b>Profile Image URL<em>(optional)</em>
         </label>
-        <div style={{ display: 'flex', gap: '10px', alignItems: 'center' }}>
+        <div className="yp-avatar-row">
           <input
+            id="yp-reg-image" className="yp-input" type="url" inputMode="url"
             value={profileImage}
-            onChange={e => setProfileImage(e.target.value)}
-            onFocus={() => setFocused('profileImage')}
-            onBlur={() => setFocused('')}
+            onChange={e => { setProfileImage(e.target.value); setImageBroken(false) }}
             placeholder="https://…"
-            style={{ ...inputStyle(focused, 'profileImage'), flex: 1 }}
           />
-          {/* Live preview */}
-          <div style={{
-            width: 40, height: 40, flexShrink: 0,
-            background: C.input,
-            border: `1px solid ${C.borderGold}`,
-            overflow: 'hidden',
-            display: 'flex', alignItems: 'center', justifyContent: 'center',
-          }}>
-            {profileImage
-              ? <img
-                  src={profileImage}
-                  alt="preview"
-                  style={{ width: '100%', height: '100%', objectFit: 'cover' }}
-                  onError={e => { e.target.style.display = 'none' }}
-                />
-              : <span style={{ fontSize: '16px', color: C.textDim }}>ᚢ</span>
-            }
+          <div className="yp-avatar-prev" aria-hidden="true">
+            {showPreview
+              ? <img src={profileImage.trim()} alt="" onError={() => setImageBroken(true)} />
+              : <span>{username.trim() ? username.trim()[0].toUpperCase() : 'ᚢ'}</span>}
           </div>
         </div>
       </div>
 
-      {error && (
-        <div style={{
-          fontSize: '12px', color: C.red, letterSpacing: '0.05em',
-          padding: '10px 14px', background: C.redSoft,
-          border: `1px solid ${C.red}33`,
-        }}>
-          {error}
-        </div>
-      )}
+      {error && <ErrorNote>{error}</ErrorNote>}
 
-      <button
-        onClick={handleSubmit}
-        disabled={loading}
-        style={{
-          fontFamily: '"Cinzel", serif', fontSize: '12px', letterSpacing: '0.3em',
-          color: loading ? C.textDim : C.electric,
-          background: loading ? C.surface : C.electricSoft,
-          border: `1px solid ${loading ? C.borderGold : C.electric + '77'}`,
-          padding: '14px',
-          cursor: loading ? 'wait' : 'pointer',
-          textTransform: 'uppercase',
-          transition: 'all 0.25s',
-          boxShadow: loading ? 'none' : '0 0 20px rgba(56,189,248,0.10)',
-          marginTop: '4px',
-        }}
-        onMouseEnter={e => { if (!loading) { e.currentTarget.style.background = 'rgba(56,189,248,0.18)'; e.currentTarget.style.boxShadow = '0 0 30px rgba(56,189,248,0.18)' }}}
-        onMouseLeave={e => { if (!loading) { e.currentTarget.style.background = C.electricSoft; e.currentTarget.style.boxShadow = '0 0 20px rgba(56,189,248,0.10)' }}}
-      >
-        {loading ? 'Creating your legend…' : 'ᚨ Begin the Journey'}
-      </button>
+      <RuneButton busy={loading} busyLabel="Forging your legend…">Begin the Journey</RuneButton>
 
-      <div style={{ textAlign: 'center', paddingTop: '4px' }}>
-        <span style={{ fontSize: '12px', color: C.textDim, letterSpacing: '0.05em' }}>
-          Already a wanderer?{' '}
-        </span>
-        <button
-          onClick={onSwitch}
-          style={{
-            fontSize: '12px', color: C.gold, background: 'none', border: 'none',
-            cursor: 'pointer', letterSpacing: '0.08em', padding: 0,
-            fontFamily: 'inherit', textDecoration: 'underline',
-            textDecorationColor: C.gold + '55', textUnderlineOffset: '3px',
-          }}
-        >
-          Sign in
-        </button>
-      </div>
-    </div>
+      <p className="yp-switch">
+        Already a wanderer?{' '}
+        <button type="button" className="yp-link" onClick={onSwitch}>Sign in</button>
+      </p>
+    </form>
   )
 }
 
@@ -413,157 +291,111 @@ function RegisterForm({ onSwitch }) {
 function ProfileView() {
   const { user, logout } = useAuth()
   const navigate = useNavigate()
+  const [counts, setCounts] = useState({})
+  const [armed, setArmed] = useState(false)
+  const disarm = useRef(null)
 
-  const [hoverLogout, setHoverLogout] = useState(false)
-  const [hoverHome,   setHoverHome]   = useState(false)
-  const [hoverStats,  setHoverStats]  = useState(false)
+  // How many titles the user keeps in each realm (shown on the gates).
+  useEffect(() => {
+    let live = true
+    REALMS.forEach(r => {
+      axios.get(`/api/media/${r.id}`)
+        .then(res => { if (live && Array.isArray(res.data)) setCounts(c => ({ ...c, [r.id]: res.data.length })) })
+        .catch(() => {})
+    })
+    return () => { live = false }
+  }, [])
 
+  useEffect(() => () => clearTimeout(disarm.current), [])
+
+  // Leaving takes a second tap, so a stray click can't sign you out.
   const handleLogout = () => {
+    if (!armed) {
+      setArmed(true)
+      clearTimeout(disarm.current)
+      disarm.current = setTimeout(() => setArmed(false), 3500)
+      return
+    }
+    clearTimeout(disarm.current)
     logout()
     navigate('/')
   }
 
   const initial = (user?.username?.[0] ?? 'ᚢ').toUpperCase()
-
-  const realms = [
-    { name: 'Alfheim',  rune: 'ᚨ', color: '#7EB8F7', sub: 'Anime'  },
-    { name: 'Valhalla', rune: '⚔', color: '#C084FC', sub: 'Manga'  },
-    { name: 'Midgard',  rune: 'ᛗ', color: '#F4A261', sub: 'Drama'  },
-  ]
+  const known = REALMS.filter(r => counts[r.id] != null)
+  const total = known.reduce((n, r) => n + counts[r.id], 0)
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '36px' }}>
-
-      {/* Avatar */}
-      <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '16px' }}>
-        <div style={{
-          width: 110, height: 110,
-          border: `1px solid ${C.gold}66`,
-          overflow: 'hidden', position: 'relative',
-          boxShadow: `0 0 40px rgba(201,168,76,0.18), 0 0 0 1px ${C.gold}22`,
-        }}>
-          <Corners color={C.gold} size={10} opacity={0.6} />
-          {user?.profileImage
-            ? <img
-                src={user.profileImage}
-                alt={user.username}
-                style={{ width: '100%', height: '100%', objectFit: 'cover' }}
-              />
-            : (
-              <div style={{
-                width: '100%', height: '100%',
-                display: 'flex', alignItems: 'center', justifyContent: 'center',
-                background: `linear-gradient(135deg, ${C.surface}, ${C.bg})`,
-                fontFamily: '"Cinzel Decorative", "Cinzel", serif',
-                fontSize: 38, color: C.gold,
-                textShadow: '0 0 20px rgba(201,168,76,0.5)',
-              }}>
-                {initial}
-              </div>
-            )
-          }
-        </div>
-
-        <div style={{ textAlign: 'center' }}>
-          <div style={{
-            fontFamily: '"Cinzel", serif',
-            fontSize: 22, fontWeight: 700,
-            letterSpacing: '0.15em', color: C.text,
-            textShadow: '0 0 30px rgba(201,168,76,0.2)',
-          }}>
-            {user?.username}
-          </div>
-          <div style={{
-            fontSize: 12, color: C.textDim,
-            letterSpacing: '0.1em', marginTop: 6,
-            fontFamily: '"Cinzel", serif',
-          }}>
-            {user?.email}
+    <div>
+      <div className="yp-hero">
+        <div className="yp-avatar">
+          <svg viewBox="0 0 148 148" aria-hidden="true">
+            <defs><path id="yp-av-path" d="M74 74m-66 0a66 66 0 1 1 132 0a66 66 0 1 1-132 0" /></defs>
+            <circle cx="74" cy="74" r="72" />
+            <g className="yp-av-ring" style={{ transformOrigin: '74px 74px' }}>
+              <text><textPath href="#yp-av-path" textLength="405">{FUTHARK} ·</textPath></text>
+            </g>
+          </svg>
+          <div className="yp-av-face">
+            {user?.profileImage
+              ? <img src={user.profileImage} alt={user.username} />
+              : <span aria-hidden="true">{initial}</span>}
           </div>
         </div>
+        <div>
+          <h2 className="yp-name">{user?.username}</h2>
+          <p className="yp-email">{user?.email}</p>
+        </div>
+        {known.length > 0 && (
+          <p className="yp-total" aria-live="polite"><b>{total}</b> {total === 1 ? 'tale' : 'tales'} across the realms</p>
+        )}
       </div>
 
-      {/* Divider */}
-      <div style={{ display: 'flex', alignItems: 'center', gap: 16, width: '100%' }}>
-        <div style={{ flex: 1, height: 1, background: `linear-gradient(to right, transparent, ${C.borderGold})` }} />
-        <div style={{ color: C.gold + '66', fontSize: 14, fontFamily: '"Cinzel", serif' }}>ᛟ</div>
-        <div style={{ flex: 1, height: 1, background: `linear-gradient(to left, transparent, ${C.borderGold})` }} />
-      </div>
+      <div className="yp-section-h"><h2>Your Realms</h2></div>
 
-      {/* Realm badges */}
-      <div style={{ display: 'flex', gap: 12, justifyContent: 'center', flexWrap: 'wrap' }}>
-        {realms.map(realm => (
-          <div key={realm.name} style={{
-            padding: '14px 20px',
-            background: C.surface,
-            border: `1px solid ${realm.color}33`,
-            display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 6,
-            minWidth: 90, position: 'relative',
-          }}>
-            <Corners color={realm.color} size={7} opacity={0.3} />
-            <div style={{ fontSize: 20, color: realm.color, textShadow: `0 0 12px ${realm.color}55` }}>
-              {realm.rune}
-            </div>
-            <div style={{ fontFamily: '"Cinzel", serif', fontSize: 10, letterSpacing: '0.2em', color: realm.color }}>
-              {realm.name}
-            </div>
-            <div style={{ fontSize: 9, color: C.textDim, letterSpacing: '0.15em', fontFamily: '"Cinzel", serif' }}>
-              {realm.sub}
-            </div>
-          </div>
+      <div className="yp-gates">
+        {REALMS.map((r, i) => (
+          <button
+            key={r.id}
+            type="button"
+            className="yp-gate"
+            style={{ '--accent': r.accent, '--i': i }}
+            onClick={() => navigate(r.path)}
+            aria-label={`Enter ${r.name}, realm of ${r.sub}${counts[r.id] != null ? `, ${counts[r.id]} titles` : ''}`}
+          >
+            <span className="yp-gate-art"><img src={r.image} alt="" loading="lazy" /></span>
+            <svg className="yp-gate-frame" viewBox="0 0 100 136" preserveAspectRatio="none" aria-hidden="true">
+              <path d="M0.5 135.5V42C0.5 15.5 30 4.5 50 0.5c20 4 49.5 15 49.5 41.5v93.5z" />
+            </svg>
+            <span className="yp-gate-txt" aria-hidden="true">
+              <span className="yp-gate-rune">{r.rune}</span>
+              <span className="yp-gate-name">{r.name}</span>
+              <span className="yp-gate-sub">{r.sub}</span>
+              <span className="yp-gate-count">{counts[r.id] != null ? <><b>{counts[r.id]}</b> titles</> : '·'}</span>
+            </span>
+          </button>
         ))}
       </div>
 
-      {/* Actions */}
-      <div style={{ display: 'flex', flexDirection: 'column', gap: 10, width: '100%' }}>
-        <button
-          onClick={() => navigate('/analytics')}
-          onMouseEnter={() => setHoverStats(true)}
-          onMouseLeave={() => setHoverStats(false)}
-          style={{
-            fontFamily: '"Cinzel", serif', fontSize: 11, letterSpacing: '0.3em',
-            color: hoverStats ? C.electric : C.textMuted,
-            background: hoverStats ? C.electricSoft : 'transparent',
-            border: `1px solid ${hoverStats ? C.electric + 'aa' : C.borderGold}`,
-            padding: 13, cursor: 'pointer', textTransform: 'uppercase',
-            transition: 'all 0.25s',
-            boxShadow: hoverStats ? '0 0 24px rgba(56,189,248,0.14)' : 'none',
-          }}
-        >
-          ᛊ View Analytics
+      <div className="yp-actions">
+        <button type="button" className="yp-rune-btn" onClick={() => navigate('/analytics')}>
+          <span className="yp-orn" aria-hidden="true" />
+          <span>View Analytics</span>
+          <span className="yp-orn" aria-hidden="true" />
         </button>
-        <button
-          onClick={() => navigate('/')}
-          onMouseEnter={() => setHoverHome(true)}
-          onMouseLeave={() => setHoverHome(false)}
-          style={{
-            fontFamily: '"Cinzel", serif', fontSize: 11, letterSpacing: '0.3em',
-            color: hoverHome ? C.goldBright : C.gold,
-            background: hoverHome ? 'rgba(201,168,76,0.15)' : C.goldSoft,
-            border: `1px solid ${hoverHome ? C.gold + 'aa' : C.gold + '55'}`,
-            padding: 13, cursor: 'pointer', textTransform: 'uppercase',
-            transition: 'all 0.25s',
-            boxShadow: hoverHome ? '0 0 24px rgba(201,168,76,0.18)' : 'none',
-          }}
-        >
-          ᛟ Return to Yggdrasil
-        </button>
-
-        <button
-          onClick={handleLogout}
-          onMouseEnter={() => setHoverLogout(true)}
-          onMouseLeave={() => setHoverLogout(false)}
-          style={{
-            fontFamily: '"Cinzel", serif', fontSize: 11, letterSpacing: '0.3em',
-            color: hoverLogout ? C.red : C.textMuted,
-            background: hoverLogout ? C.redSoft : 'transparent',
-            border: `1px solid ${hoverLogout ? C.red + '66' : C.borderGold}`,
-            padding: 13, cursor: 'pointer', textTransform: 'uppercase',
-            transition: 'all 0.25s',
-          }}
-        >
-          ✕ Leave the Realm
-        </button>
+        <div className="yp-actions-row">
+          <button type="button" className="yp-ghost" onClick={() => navigate('/')}>
+            {Icon.tree}<span>Yggdrasil</span>
+          </button>
+          <button
+            type="button"
+            className={`yp-ghost is-danger${armed ? ' is-armed' : ''}`}
+            onClick={handleLogout}
+            onBlur={() => setArmed(false)}
+          >
+            {Icon.leave}<span aria-live="polite">{armed ? 'Tap again' : 'Leave the Realm'}</span>
+          </button>
+        </div>
       </div>
     </div>
   )
@@ -573,181 +405,85 @@ function ProfileView() {
 export default function ProfilePage() {
   const { user, loading } = useAuth()
   const navigate = useNavigate()
-  const isMobile = useIsMobile()
   const [mode, setMode] = useState('login')
 
   if (loading) {
     return (
-      <div style={{
-        minHeight: '100vh', background: C.bg,
-        display: 'flex', alignItems: 'center', justifyContent: 'center',
-      }}>
-        <div style={{
-          fontFamily: '"Cinzel", serif', fontSize: 13,
-          letterSpacing: '0.3em', color: C.textDim,
-        }}>
-          ᛟ Consulting the runes…
+      <div className="yp">
+        <Backdrop />
+        <div className="yp-loading" role="status">
+          <Seal rune="ᚱ" />
+          <p>Consulting the runes…</p>
         </div>
       </div>
     )
   }
 
-  const headerRune     = user ? 'ᛟ' : mode === 'login' ? 'ᚢ' : 'ᚨ'
-  const headerTitle    = user ? 'YOUR LEGEND' : mode === 'login' ? 'ENTER THE REALM' : 'FORGE YOUR PATH'
-  const headerSubtitle = user
+  const rune     = mode === 'login' ? 'ᚢ' : 'ᚨ'
+  const kicker   = user ? 'Keeper of Worlds' : 'The Gate of Yggdrasil'
+  const title    = user ? 'Your Legend' : mode === 'login' ? 'Enter the Realm' : 'Forge Your Path'
+  const subtitle = user
     ? `Welcome back, ${user.username}`
     : mode === 'login' ? 'Sign in to your account' : 'Create a new account'
 
   return (
-    <div style={{ minHeight: '100vh', background: C.bg, color: C.text, position: 'relative' }}>
-      <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cinzel+Decorative:wght@700&family=Cinzel:wght@400;600;700&display=swap" />
-      <VegvisirWatermark />
+    <div className="yp">
+      <Backdrop />
 
-      {/* Ambient edge glows */}
-      <div style={{
-        position: 'fixed', top: 0, left: 0, width: 400, height: 400,
-        background: 'radial-gradient(ellipse at top left, rgba(201,168,76,0.06), transparent 70%)',
-        pointerEvents: 'none', zIndex: 0,
-      }} />
-      <div style={{
-        position: 'fixed', bottom: 0, right: 0, width: 400, height: 400,
-        background: 'radial-gradient(ellipse at bottom right, rgba(56,189,248,0.05), transparent 70%)',
-        pointerEvents: 'none', zIndex: 0,
-      }} />
-
-      {/* Back button */}
-      <div style={{ position: 'relative', zIndex: 1, padding: isMobile ? '20px 16px 0' : '28px 36px 0' }}>
-        <button
-          onClick={() => navigate('/')}
-          style={{
-            fontFamily: '"Cinzel", serif', fontSize: 11, letterSpacing: '0.25em',
-            color: C.textDim, background: 'transparent', border: 'none',
-            cursor: 'pointer', padding: 0,
-            display: 'flex', alignItems: 'center', gap: 8,
-            transition: 'color 0.2s',
-          }}
-          onMouseEnter={e => e.currentTarget.style.color = C.gold}
-          onMouseLeave={e => e.currentTarget.style.color = C.textDim}
-        >
-          ← Yggdrasil
+      <header className="yp-top">
+        <button type="button" className="yp-back" onClick={() => navigate('/')}>
+          {Icon.back}<span>Yggdrasil</span>
         </button>
-      </div>
+        <span className="yp-top-runes" aria-hidden="true">{NAME_RUNES}</span>
+      </header>
 
-      {/* Main content */}
-      <div style={{
-  position: 'relative', zIndex: 1,
-  minHeight: 'calc(100vh - 80px)',
-  display: 'flex', alignItems: 'center', justifyContent: 'center',
-  padding: isMobile ? '20px 16px 56px' : '32px 24px 80px',
-}}>
-        <div style={{ width: '100%', maxWidth: 460 }}>
+      <main className="yp-main">
+        <section className={`yp-panel${user ? ' is-wide' : ''}`} aria-labelledby="yp-title">
+          <div className="yp-panel-in">
+            <Knot pos="tl" /><Knot pos="tr" /><Knot pos="bl" /><Knot pos="br" />
 
-          {/* Card */}
-          <div style={{
-            background: C.surface,
-            border: `1px solid ${C.borderGold}`,
-            position: 'relative',
-            boxShadow: '0 0 80px rgba(0,0,0,0.6)',
-          }}>
-            <Corners color={C.goldBright} size={13} opacity={0.4} />
+            <div className="yp-head">
+              {!user && <Seal rune={rune} />}
+              <p className="yp-kicker">{kicker}</p>
+              <h1 className="yp-title" id="yp-title">{title}</h1>
+              <p className="yp-sub">{subtitle}</p>
+              <div className="yp-braid" aria-hidden="true" />
 
-            {/* Top accent line */}
-            <div style={{
-              position: 'absolute', top: 0, left: '10%', right: '10%', height: 1,
-              background: `linear-gradient(to right, transparent, ${C.gold}88, transparent)`,
-            }} />
-
-            {/* Header */}
-            <div style={{
-              padding: isMobile ? '26px 20px 22px' : '32px 36px 28px',
-              borderBottom: `1px solid ${C.borderGold}`,
-              textAlign: 'center',
-            }}>
-              <div style={{
-                fontFamily: '"Cinzel", serif', fontSize: 24,
-                color: C.gold + '66', marginBottom: 14, letterSpacing: '0.3em',
-              }}>
-                {headerRune}
-              </div>
-
-              <div style={{
-                fontFamily: '"Cinzel Decorative", "Cinzel", serif',
-                fontSize: 18, fontWeight: 700,
-                letterSpacing: '0.2em', color: C.text,
-                textShadow: '0 0 30px rgba(201,168,76,0.2)',
-                marginBottom: 8,
-              }}>
-                {headerTitle}
-              </div>
-
-              <div style={{
-                fontSize: 10, letterSpacing: '0.35em', color: C.textDim,
-                fontFamily: '"Cinzel", serif', textTransform: 'uppercase',
-              }}>
-                {headerSubtitle}
-              </div>
-
-              {/* Tab switcher — guests only */}
               {!user && (
-                <div style={{ display: 'flex', marginTop: 22 }}>
+                <div className="yp-tabs" role="tablist" aria-label="Account" data-mode={mode}>
+                  <span className="yp-tabs-glide" aria-hidden="true" />
                   {[
                     { key: 'login',    label: 'Sign In',  rune: 'ᚢ' },
                     { key: 'register', label: 'Register', rune: 'ᚨ' },
                   ].map(tab => (
                     <button
                       key={tab.key}
+                      type="button"
+                      role="tab"
+                      className="yp-tab"
+                      aria-selected={mode === tab.key}
                       onClick={() => setMode(tab.key)}
-                      style={{
-                        flex: 1,
-                        fontFamily: '"Cinzel", serif', fontSize: 10,
-                        letterSpacing: '0.25em', textTransform: 'uppercase',
-                        color: mode === tab.key ? C.gold : C.textDim,
-                        background: mode === tab.key ? C.goldSoft : 'transparent',
-                        border: 'none',
-                        borderBottom: `2px solid ${mode === tab.key ? C.gold : C.borderGold}`,
-                        padding: 10, cursor: 'pointer', transition: 'all 0.2s',
-                      }}
                     >
-                      {tab.rune} {tab.label}
+                      <span aria-hidden="true">{tab.rune}</span>{tab.label}
                     </button>
                   ))}
                 </div>
               )}
             </div>
 
-            {/* Body */}
-            <div style={{ padding: isMobile ? '24px 20px 28px' : '32px 36px 36px' }}>
+            <div className="yp-body">
               {user
                 ? <ProfileView />
                 : mode === 'login'
-                  ? <LoginForm    onSwitch={() => setMode('register')} />
-                  : <RegisterForm onSwitch={() => setMode('login')} />
+                  ? <LoginForm    key="login"    onSwitch={() => setMode('register')} />
+                  : <RegisterForm key="register" onSwitch={() => setMode('login')} />
               }
             </div>
 
-            {/* Bottom rune row */}
-            <div style={{
-  borderTop: `1px solid ${C.borderGold}`,
-  padding: 14, textAlign: 'center',
-  fontFamily: '"Cinzel", serif',
-  fontSize: isMobile ? 9 : 11,
-  letterSpacing: isMobile ? '0.25em' : '0.4em',
-  color: C.textDim + '88',
-}}>
-              ᛟ ᚹ ᛁ ᚷ ᛞ ᚱ ᚨ ᛊ ᛁ ᛚ ᛟ
-            </div>
+            <div className="yp-foot" aria-hidden="true">{NAME_RUNES}</div>
           </div>
-
-          {/* Below-card note */}
-          <div style={{
-            textAlign: 'center', marginTop: 20,
-            fontSize: 11, color: C.textDim, letterSpacing: '0.1em',
-            fontFamily: '"Cinzel", serif',
-          }}>
-            Keeper of Worlds · Yggdrasil
-          </div>
-        </div>
-      </div>
+        </section>
+      </main>
     </div>
   )
 }
