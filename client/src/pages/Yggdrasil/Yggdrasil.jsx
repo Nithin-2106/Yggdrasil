@@ -300,7 +300,9 @@ export default function Yggdrasil() {
   const isMobile = useIsMobile()
   const [phase, setPhase] = useState('landing')
   const [realmVisible, setRealmVisible] = useState(false)
-  const stylesInjected = useRef(false)
+  const phaseTimer = useRef(null)
+
+  useEffect(() => () => clearTimeout(phaseTimer.current), [])
 
   // Inject Google Fonts + animation keyframes once on mount.
   useEffect(() => {
@@ -313,7 +315,7 @@ export default function Yggdrasil() {
       document.head.appendChild(link)
     }
 
-    if (!stylesInjected.current && !document.getElementById('yggdrasil-anim-styles')) {
+    if (!document.getElementById('yggdrasil-anim-styles')) {
       const style = document.createElement('style')
       style.id = 'yggdrasil-anim-styles'
       style.textContent = `
@@ -331,19 +333,20 @@ export default function Yggdrasil() {
       `
       document.head.appendChild(style)
     }
-    stylesInjected.current = true
   }, [])
 
   const handleEnter = () => {
+    clearTimeout(phaseTimer.current)
     setPhase('realm')
     // Small delay lets the background transition start before cards fade in
-    setTimeout(() => setRealmVisible(true), 100)
+    phaseTimer.current = setTimeout(() => setRealmVisible(true), 100)
   }
 
   const handleBack = () => {
+    clearTimeout(phaseTimer.current)
     setRealmVisible(false)
     // Wait for card fade-out before switching phase
-    setTimeout(() => setPhase('landing'), 400)
+    phaseTimer.current = setTimeout(() => setPhase('landing'), 400)
   }
 
   const isLanding = phase === 'landing'

@@ -2,6 +2,7 @@ import { connectDB } from "../../_lib/mongodb.js";
 import Top10 from "../../_lib/models/Top10.js";
 import { requireAuth } from "../../_lib/auth.js";
 import { withSentry } from "../../_lib/sentry.js";
+import { isTop10Region } from "../../_lib/schemas/top10.js";
 
 const emptySlots = () =>
   Array.from({ length: 10 }, (_, i) => ({
@@ -24,19 +25,15 @@ async function handler(req, res) {
     return res.status(auth.status).json({ message: auth.error });
 
   const { region } = req.query;
+  if (!isTop10Region(region))
+    return res.status(400).json({ message: "Invalid region" });
 
-  let doc = await Top10.findOne({
-    region,
-    userId: auth.user._id,
-  });
-
-  if (!doc) {
-    doc = await Top10.create({
-      region,
-      userId: auth.user._id,
-      entries: emptySlots(),
-    });
-  }
+  // Atomic get-or-create (unique on userId + region)
+  const doc = await Top10.findOneAndUpdate(
+    { region, userId: auth.user._id },
+    { $setOnInsert: { region, userId: auth.user._id, entries: emptySlots() } },
+    { upsert: true, returnDocument: "after" }
+  );
 
   res.json(doc);
 }

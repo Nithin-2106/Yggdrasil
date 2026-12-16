@@ -22,30 +22,32 @@ export default defineConfig({
         scope: '/',
         icons: [
           { src: '/logo_192.png', sizes: '192x192', type: 'image/png' },
-          { src: '/logo.png', sizes: '512x512', type: 'image/png' }, 
-          { src: '/logo_mask.png', sizes: '512x512', type: 'image/png', purpose: 'maskable' }, 
+          { src: '/logo.png', sizes: '512x512', type: 'image/png' },
+          { src: '/logo_mask.png', sizes: '512x512', type: 'image/png', purpose: 'maskable' },
         ],
       },
       workbox: {
         navigateFallback: '/index.html',
         navigateFallbackDenylist: [/^\/api\//],
         runtimeCaching: [
-          // Your own backend — GET reads only. NEVER intercepts POST/PUT/DELETE.
+          // Public TMDB proxy only. Personal /api data (lists, profile) is
+          // never cached, so it can't be read by the next person on a shared
+          // device after logout.
           {
             urlPattern: ({ url, request }) =>
-              request.method === 'GET' && url.pathname.startsWith('/api/'),
+              request.method === 'GET' && url.pathname === '/api/tmdb',
             handler: 'NetworkFirst',
             options: {
-              cacheName: 'yggdrasil-api-cache',
+              cacheName: 'yggdrasil-tmdb-cache',
               networkTimeoutSeconds: 4,
               expiration: { maxEntries: 100, maxAgeSeconds: 60 * 60 * 24 },
               cacheableResponse: { statuses: [0, 200] },
             },
           },
-          // Cover images — MAL, AniList, TMDB
+          // Cover images — AniList, TMDB
           {
             urlPattern: ({ url }) =>
-              /^(cdn\.myanimelist\.net|s4\.anilist\.co|image\.tmdb\.org)$/.test(url.hostname),
+              /^(s4\.anilist\.co|image\.tmdb\.org)$/.test(url.hostname),
             handler: 'CacheFirst',
             options: {
               cacheName: 'yggdrasil-cover-images',
@@ -53,29 +55,17 @@ export default defineConfig({
               cacheableResponse: { statuses: [0, 200] },
             },
           },
-          // Google Fonts
-          {
-            urlPattern: /^https:\/\/fonts\.googleapis\.com\/.*/i,
-            handler: 'CacheFirst',
-            options: { cacheName: 'google-fonts-stylesheets' },
-          },
-          {
-            urlPattern: /^https:\/\/fonts\.gstatic\.com\/.*/i,
-            handler: 'CacheFirst',
-            options: {
-              cacheName: 'google-fonts-webfonts',
-              cacheableResponse: { statuses: [0, 200] },
-              expiration: { maxEntries: 30, maxAgeSeconds: 60 * 60 * 24 * 365 },
-            },
-          },
         ],
       },
     }),
   ],
+  // `npm run dev` serves only the frontend. Run the API with `npx vercel dev`
+  // (port 3000 by default) and /api is proxied to it; override the target
+  // with API_PROXY_TARGET if it runs elsewhere.
   server: {
     proxy: {
       '/api': {
-        target: 'http://localhost:5000',
+        target: process.env.API_PROXY_TARGET || 'http://localhost:3000',
         changeOrigin: true,
       }
     }

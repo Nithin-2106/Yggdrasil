@@ -5,7 +5,7 @@
   "description": "Personal Asian media tracker — dramas, anime, and manga across three Norse realms.",
   "type": "module",
   "engines": {
-    "node": ">=20.x"
+    "node": "^20.19.0 || >=22.12.0"
   },
   "scripts": {
     "dev": "vite",
@@ -16,6 +16,8 @@
     "test:watch": "vitest"
   },
   "dependencies": {
+    "@fontsource/cinzel": "^5.3.1",
+    "@fontsource/cinzel-decorative": "^5.3.1",
     "@sentry/node": "^10.65.0",
     "@sentry/react": "^10.65.0",
     "axios": "^1.18.0",
@@ -33,7 +35,7 @@
     "@tailwindcss/vite": "^4.3.1",
     "@types/bcryptjs": "^2.4.6",
     "@types/jsonwebtoken": "^9.0.10",
-    "@types/node": "^26.1.1",
+    "@types/node": "^22.20.8",
     "@types/react": "^19.2.14",
     "@types/react-dom": "^19.2.3",
     "@vitejs/plugin-react": "^6.0.1",

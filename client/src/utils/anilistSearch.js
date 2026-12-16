@@ -1,4 +1,4 @@
-import { withCache } from './apiCache'
+import { withCache, Uncached } from './apiCache'
 import { anilistFetch } from './anilistClient'
 
 const TTL_LIST   = 10 * 60 * 1000 // trending/popular/recent/sort pages
@@ -104,51 +104,8 @@ export async function searchManga(query) {
       }
     `
     const data = await anilistFetch(qGql, { search: q })
+    if (!data) throw new Uncached([])
     return data?.Page?.media || []
-  })
-}
-
-export async function fetchTrending(limit = 25) {
-  return withCache(`anilist:trending:${limit}`, TTL_LIST, async () => {
-    const q = `
-      query ($limit: Int) {
-        Page(page: 1, perPage: $limit) {
-          media(
-            type: MANGA
-            format_not_in: [NOVEL]
-            sort: [TRENDING_DESC]
-            status_not: NOT_YET_RELEASED
-            isAdult: false
-          ) {
-            ${MEDIA_FIELDS}
-          }
-        }
-      }
-    `
-    const data = await anilistFetch(q, { limit })
-    return data?.Page?.media || []
-  })
-}
-
-export async function fetchPopular(limit = 50) {
-  return withCache(`anilist:popular:${limit}`, TTL_LIST, async () => {
-    const q = `
-      query ($limit: Int) {
-        Page(page: 1, perPage: $limit) {
-          media(
-            type: MANGA
-            format_not_in: [NOVEL]
-            sort: [POPULARITY_DESC]
-            isAdult: false
-          ) {
-            ${MEDIA_FIELDS}
-          }
-        }
-      }
-    `
-    const data = await anilistFetch(q, { limit })
-    const media = data?.Page?.media || []
-    return media.filter(item => getCover(item) !== '')
   })
 }
 
@@ -169,28 +126,7 @@ export async function fetchBySort(sort, page = 1, perPage = 40) {
       }
     `
     const data = await anilistFetch(q, { page, perPage })
-    return data?.Page?.media || []
-  })
-}
-
-export async function fetchRecentlyReleased(limit = 25) {
-  return withCache(`anilist:recent:${limit}`, TTL_LIST, async () => {
-    const q = `
-      query ($limit: Int) {
-        Page(page: 1, perPage: $limit) {
-          media(
-            type: MANGA
-            format_not_in: [NOVEL]
-            sort: [START_DATE_DESC]
-            status_not: NOT_YET_RELEASED
-            isAdult: false
-          ) {
-            ${MEDIA_FIELDS}
-          }
-        }
-      }
-    `
-    const data = await anilistFetch(q, { limit })
+    if (!data) throw new Uncached([])
     return data?.Page?.media || []
   })
 }
@@ -208,10 +144,8 @@ export async function fetchMangaDetail(id) {
           status
           countryOfOrigin
           averageScore
-          meanScore
           popularity
           favourites
-          trending
           chapters
           volumes
           genres
@@ -219,15 +153,13 @@ export async function fetchMangaDetail(id) {
           startDate { year month day }
           endDate { year month day }
           description(asHtml: false)
-          siteUrl
           staff(sort: [RELEVANCE]) {
             edges {
               role
               node {
                 id
-                name { full native }
-                image { medium large }
-                siteUrl
+                name { full }
+                image { large }
               }
             }
           }
@@ -237,8 +169,7 @@ export async function fetchMangaDetail(id) {
               node {
                 id
                 name { full native }
-                image { medium large }
-                description
+                image { large }
               }
             }
           }
@@ -264,6 +195,7 @@ export async function fetchMangaDetail(id) {
       }
     `
     const data = await anilistFetch(q, { id })
+    if (!data) throw new Uncached(null)
     return data?.Media || null
   })
 }

@@ -31,12 +31,9 @@ const C = {
   primary:      '#5EEAD4',
   primarySoft:  'rgba(94,234,212,0.12)',
   aurora:       '#C084FC',
-  auroraSoft:   'rgba(192,132,252,0.15)',
   crystal:      '#67E8F9',
   green:        '#34D399',
-  greenSoft:    'rgba(52,211,153,0.12)',
   gold:         '#A3E635',
-  goldSoft:     'rgba(163,230,53,0.15)',
   red:          '#F87171',
   text:         '#E0F7F4',
   textMuted:    '#7ABFB8',
@@ -127,12 +124,16 @@ function HorizontalScroll({
     if (!el) return
     const ro = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(check) : null
     ro?.observe(el)
+    // Re-check when the rail's items change (scrollWidth changes, el size doesn't)
+    const mo = typeof MutationObserver !== 'undefined' ? new MutationObserver(check) : null
+    mo?.observe(el, { childList: true })
     window.addEventListener('resize', check)
     return () => {
       ro?.disconnect()
+      mo?.disconnect()
       window.removeEventListener('resize', check)
     }
-  }, [check, children])
+  }, [check])
 
   const scroll = dir => ref.current?.scrollBy({ left: dir * scrollAmount, behavior: 'smooth' })
 
@@ -315,6 +316,15 @@ function StatCard({ label, value, color, rune, isCompact }) {
   const isNumeric = typeof value === 'number' ||
     (typeof value === 'string' && !isNaN(parseFloat(value)) && value !== '—')
   const numericValue = isNumeric ? parseFloat(value) : 0
+  // Keep the digit layout of pre-formatted strings (e.g. "8.0") — parseFloat
+  // would drop the trailing zero and Counter would render just "8"
+  const places = isNumeric && typeof value === 'string' && value.includes('.')
+    ? [...value].map((ch, i, a) => {
+        if (ch === '.') return '.'
+        const dotIdx = a.indexOf('.')
+        return 10 ** (i < dotIdx ? dotIdx - i - 1 : -(i - dotIdx))
+      })
+    : undefined
 
   return (
     <div
@@ -351,7 +361,7 @@ function StatCard({ label, value, color, rune, isCompact }) {
       }}>
         {isNumeric ? (
           <Counter
-            value={numericValue} fontSize={isCompact ? 24 : 36} padding={4} gap={1}
+            value={numericValue} places={places} fontSize={isCompact ? 24 : 36} padding={4} gap={1}
             horizontalPadding={0} borderRadius={0} gradientHeight={0}
             textColor={hovered ? color : C.text} fontWeight={700}
             counterStyle={{ fontFamily: '"Cinzel", serif', transition: 'color 0.35s' }}
@@ -535,17 +545,21 @@ function Top10SearchModal({ position, existingIds, onClose, onSaved, isCompact }
   const [saving,  setSaving]  = useState(false)
   const [focused, setFocused] = useState(false)
   const inputRef = useRef(null)
+  const requestId = useRef(0)
 
   const runSearch = useCallback(async (q) => {
+    const id = ++requestId.current
     if (!q.trim()) { setResults([]); setLoading(false); return }
     setLoading(true)
     try {
       const res = await searchAnime(q)
+      if (id !== requestId.current) return
       setResults(res.slice(0, 12))
     } catch {
+      if (id !== requestId.current) return
       setResults([])
     } finally {
-      setLoading(false)
+      if (id === requestId.current) setLoading(false)
     }
   }, [])
 
@@ -764,8 +778,11 @@ function Top10Card({ entry, index, onEdit, onClear, onNavigate, isCompact }) {
   const handlePosterClick = () => {
     if (longPressFired.current) { longPressFired.current = false; return }
     if (isEmpty) onEdit()
-    else if (entry.anilistId) onNavigate('Info', entry.anilistId)
+    else onNavigate('Info', entry.anilistId)
   }
+
+  // Clear a pending long-press timer on unmount
+  useEffect(() => () => clearTimeout(longPressTimer.current), [])
 
   useEffect(() => {
     if (!showActions) return
@@ -1060,7 +1077,7 @@ function ExploreSection({ onNavigate, isCompact }) {
       const sorts = ['POPULARITY_DESC', 'SCORE_DESC', 'TRENDING_DESC', 'FAVOURITES_DESC']
       const fetches = sorts.map(sort => {
         const randomPage = Math.floor(Math.random() * 5) + 1
-        return fetchBySort(sort, randomPage, 60).catch(() => [])
+        return fetchBySort(sort, randomPage, 50).catch(() => [])
       })
       const results = await Promise.all(fetches)
       if (cancelled) return

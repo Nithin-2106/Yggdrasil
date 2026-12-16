@@ -3,6 +3,7 @@ import axios from 'axios'
 import { useNavigate } from 'react-router-dom'
 import { useAuth } from '../../context/AuthContext'
 import { useIsCompact } from '../../hooks/useMediaQuery'
+import { detectDramaType } from '../../utils/tmdbSearch'
 
 const TMDB_BASE = '/api/tmdb'
 const IMG_BASE  = 'https://image.tmdb.org/t/p'
@@ -15,16 +16,13 @@ surface:      '#141B2E',
 surfaceHover: '#1B2438',
 input:        '#0E1424',
   ember:        '#7A3B12',
-  emberSoft:    'rgba(122,59,18,0.18)',
   gold:         '#F0B429',
   goldSoft:     'rgba(240,180,41,0.14)',
   goldBright:   '#FFCB57',
   electric:     '#38BDF8',
   electricSoft: 'rgba(56,189,248,0.12)',
   violet:       '#A855F7',
-violetSoft:   'rgba(168,85,247,0.15)',
   indigo:       '#FF9F45',
-  indigoSoft:   'rgba(255,159,69,0.15)',
   green:        '#22C55E',
   greenSoft:    'rgba(34,197,94,0.12)',
   red:          '#EF4444',
@@ -45,12 +43,10 @@ const STATUS_CONFIG = {
 }
 
 // ── Helpers ───────────────────────────────────────────────────────────────────
+// Shared detection; the backend enum has no generic 'Drama', so fall back to Kdrama.
 function detectType(item) {
-  const origin = (item.origin_country || []).map(c => c.toUpperCase())
-  if (origin.includes('KR')) return 'Kdrama'
-  if (origin.includes('CN') || origin.includes('TW') || origin.includes('HK')) return 'Cdrama'
-  if (origin.includes('JP')) return 'Jdrama'
-  return 'Kdrama'
+  const type = detectDramaType(item)
+  return type === 'Drama' ? 'Kdrama' : type
 }
 
 function typeColor(type) {
@@ -678,7 +674,7 @@ function TrailerSection({ videos, isCompact }) {
 }
 
 // ── Main InfoPage ─────────────────────────────────────────────────────────────
-export default function InfoPage({ tmdbId }) {
+export default function InfoPage({ tmdbId, onBack }) {
   const navigate = useNavigate()
   const { user } = useAuth()
   const isCompact = useIsCompact()
@@ -695,18 +691,19 @@ export default function InfoPage({ tmdbId }) {
   const [showAllCast,  setShowAllCast]  = useState(false)
   const [showTrailers, setShowTrailers] = useState(false)
 
-  const fetchExisting = useCallback(async (tmdbIdToMatch) => {
+  const fetchExisting = useCallback(async (tmdbIdToMatch, isCancelled = () => false) => {
     try {
-      const r = await axios.get(API)
-      const found = r.data.find(e => e.tmdbId === tmdbIdToMatch)
-      setExisting(found || null)
+      const r = await axios.get(API, { params: { tmdbId: tmdbIdToMatch } })
+      if (isCancelled()) return
+      setExisting(Array.isArray(r.data) ? (r.data[0] ?? null) : null)
     } catch {
       // silently ignore — non-critical
     }
   }, [])
 
   useEffect(() => {
-    if (!tmdbId) return
+    if (!tmdbId) { setLoading(false); return }
+    let cancelled = false
     window.scrollTo({ top: 0, behavior: 'instant' })
     setLoading(true)
     setData(null)
@@ -716,22 +713,29 @@ export default function InfoPage({ tmdbId }) {
     setExisting(null)
 
     Promise.all([
-      fetch(`${TMDB_BASE}?path=tv/${tmdbId}`).then(r => r.json()),
+      fetch(`${TMDB_BASE}?path=tv/${tmdbId}`).then(async r => {
+        const body = await r.json()
+        if (!r.ok || !body?.id) throw new Error(`Failed to load tv/${tmdbId}`)
+        return body
+      }),
       fetch(`${TMDB_BASE}?path=tv/${tmdbId}/credits`).then(r => r.json()),
       fetch(`${TMDB_BASE}?path=tv/${tmdbId}/images`).then(r => r.json()),
       fetch(`${TMDB_BASE}?path=tv/${tmdbId}/videos`).then(r => r.json()),
       fetch(`${TMDB_BASE}?path=tv/${tmdbId}/keywords`).then(r => r.json()),
     ])
       .then(async ([d, c, img, v, kw]) => {
+        if (cancelled) return
         setData(d)
         setCredits(c)
         setImages(img)
         setVideos(v)
         setKeywords((kw.results || []).slice(0, 20))
-        await fetchExisting(d.id)
+        await fetchExisting(d.id, () => cancelled)
       })
-      .catch(console.error)
-      .finally(() => setLoading(false))
+      .catch(err => { if (!cancelled) console.error(err) })
+      .finally(() => { if (!cancelled) setLoading(false) })
+
+    return () => { cancelled = true }
   }, [tmdbId, fetchExisting])
 
   const toggleTrailers = () => {
@@ -787,8 +791,19 @@ export default function InfoPage({ tmdbId }) {
     <div style={{ animation: 'fadeIn 0.4s ease' }}>
       <style>{`
         @keyframes fadeIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
-        @keyframes shimmer { 0% { background-position: -200% 0; } 100% { background-position: 200% 0; } }
       `}</style>
+
+      {/* Back button */}
+      {onBack && (
+        <div style={{ marginBottom: '36px' }}>
+          <button
+            onClick={onBack}
+            style={{ fontFamily: '"Cinzel", serif', fontSize: '11px', letterSpacing: '0.25em', color: C.textDim, background: 'transparent', border: 'none', cursor: 'pointer', padding: 0, display: 'flex', alignItems: 'center', gap: '8px', transition: 'color 0.2s' }}
+            onMouseEnter={(e) => { e.currentTarget.style.color = C.electric }}
+            onMouseLeave={(e) => { e.currentTarget.style.color = C.textDim }}
+          >← Back</button>
+        </div>
+      )}
 
       {/* ── Hero ── */}
       <div style={{ position: 'relative', marginBottom: isCompact ? '40px' : '60px' }}>

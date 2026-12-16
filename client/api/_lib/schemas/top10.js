@@ -2,8 +2,8 @@ import { z } from 'zod'
 
 // Shared across all three Top10 variants (anime/manga/drama-region)
 const baseSlotFields = {
-  title: z.string().trim().optional().default(''),
-  coverImage: z.string().trim().optional().default(''),
+  title: z.string().trim().max(500).optional().default(''),
+  coverImage: z.string().trim().max(2048).optional().default(''),
   year: z.number().int().nullable().optional(),
 }
 
@@ -34,3 +34,7 @@ export const positionSchema = z
   .int('Position must be an integer')
   .min(1, 'Position must be between 1 and 10')
   .max(10, 'Position must be between 1 and 10')
+
+// Midgard Top 10 regions (must match the Top10 model's enum).
+export const TOP10_REGIONS = ['Korean', 'Chinese', 'Japanese']
+export const isTop10Region = (value) => TOP10_REGIONS.includes(value)

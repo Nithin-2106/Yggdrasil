@@ -2,7 +2,7 @@ import { connectDB } from "../../_lib/mongodb.js";
 import Top10 from "../../_lib/models/Top10.js";
 import { requireAuth } from "../../_lib/auth.js";
 import { validateBody, ValidationError } from "../../_lib/validate.js";
-import { dramaSlotSchema, positionSchema } from "../../_lib/schemas/top10.js";
+import { dramaSlotSchema, positionSchema, isTop10Region } from "../../_lib/schemas/top10.js";
 import { withSentry } from "../../_lib/sentry.js";
 
 async function handler(req, res) {
@@ -14,7 +14,7 @@ async function handler(req, res) {
 
   const { region, position } = req.query;
 
-  if (!region)
+  if (!isTop10Region(region))
     return res.status(400).json({ message: "Invalid region" });
 
   let pos;

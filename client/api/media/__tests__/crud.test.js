@@ -233,3 +233,127 @@ describe('createItemHandler — GET/PUT/DELETE /api/media/anime/:id', () => {
     expect(res.statusCode).toBe(404)
   })
 })
+describe('createItemHandler — regressions', () => {
+  it('a partial PUT only changes the fields it sends', async () => {
+    const created = await Anime.create({
+      ...sampleAnime,
+      userId: userA,
+      review: 'Loved it',
+      genres: ['Action'],
+      customTags: ['fav'],
+      rewatchCount: 2,
+    })
+    const { req, res } = mockReqRes({
+      method: 'PUT',
+      query: { type: 'anime', id: created._id.toString() },
+      headers: authHeader(tokenA),
+      body: { status: 'Completed' },
+    })
+    await itemHandler(req, res)
+    expect(res.statusCode).toBe(200)
+
+    const after = await Anime.findById(created._id)
+    expect(after.status).toBe('Completed')
+    expect(after.review).toBe('Loved it')
+    expect(after.genres).toEqual(['Action'])
+    expect(after.customTags).toEqual(['fav'])
+    expect(after.rewatchCount).toBe(2)
+  })
+
+  it('a PUT cannot move an entry to another user', async () => {
+    const created = await Anime.create({ ...sampleAnime, userId: userA })
+    const { req, res } = mockReqRes({
+      method: 'PUT',
+      query: { type: 'anime', id: created._id.toString() },
+      headers: authHeader(tokenA),
+      body: { userId: userB },
+    })
+    await itemHandler(req, res)
+    const after = await Anime.findById(created._id)
+    expect(after.userId.toString()).toBe(userA.toString())
+  })
+
+  it('accepts a cleared episode count (null) as 0', async () => {
+    const created = await Anime.create({ ...sampleAnime, userId: userA, episodes: { current: 5, total: 12 } })
+    const { req, res } = mockReqRes({
+      method: 'PUT',
+      query: { type: 'anime', id: created._id.toString() },
+      headers: authHeader(tokenA),
+      body: { episodes: { current: null, total: 12 } },
+    })
+    await itemHandler(req, res)
+    expect(res.statusCode).toBe(200)
+    expect(res._json.episodes.current).toBe(0)
+  })
+
+  it('returns 404 (not 500) for a malformed id', async () => {
+    const { req, res } = mockReqRes({
+      method: 'GET',
+      query: { type: 'anime', id: 'not-an-object-id' },
+      headers: authHeader(tokenA),
+    })
+    await itemHandler(req, res)
+    expect(res.statusCode).toBe(404)
+  })
+
+  it('returns 404 for an inherited property name used as a media type', async () => {
+    const { req, res } = mockReqRes({
+      method: 'GET',
+      query: { type: 'constructor' },
+      headers: authHeader(tokenA),
+    })
+    await listHandler(req, res)
+    expect(res.statusCode).toBe(404)
+  })
+})
+
+describe('createListHandler — lookup and duplicates', () => {
+  it('filters the list by ?anilistId=', async () => {
+    await Anime.create({ ...sampleAnime, userId: userA })
+    await Anime.create({ ...sampleAnime, title: 'Other', anilistId: 999, userId: userA })
+    const { req, res } = mockReqRes({
+      method: 'GET',
+      query: { type: 'anime', anilistId: '999' },
+      headers: authHeader(tokenA),
+    })
+    await listHandler(req, res)
+    expect(res.statusCode).toBe(200)
+    expect(res._json).toHaveLength(1)
+    expect(res._json[0].title).toBe('Other')
+  })
+
+  it('rejects a non-numeric ?anilistId=', async () => {
+    const { req, res } = mockReqRes({
+      method: 'GET',
+      query: { type: 'anime', anilistId: 'abc' },
+      headers: authHeader(tokenA),
+    })
+    await listHandler(req, res)
+    expect(res.statusCode).toBe(400)
+  })
+
+  it('returns 409 when the title is already in the list', async () => {
+    await Anime.create({ ...sampleAnime, userId: userA })
+    const { req, res } = mockReqRes({
+      method: 'POST',
+      query: { type: 'anime' },
+      headers: authHeader(tokenA),
+      body: sampleAnime,
+    })
+    await listHandler(req, res)
+    expect(res.statusCode).toBe(409)
+    expect(await Anime.countDocuments({ userId: userA })).toBe(1)
+  })
+
+  it('lets a different user add the same title', async () => {
+    await Anime.create({ ...sampleAnime, userId: userA })
+    const { req, res } = mockReqRes({
+      method: 'POST',
+      query: { type: 'anime' },
+      headers: authHeader(tokenB),
+      body: sampleAnime,
+    })
+    await listHandler(req, res)
+    expect(res.statusCode).toBe(201)
+  })
+})

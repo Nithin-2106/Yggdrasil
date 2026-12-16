@@ -9,21 +9,18 @@ const AUTH_API = '/api/auth'
 const C = {
   bg:           '#07080F',
   surface:      '#0D0F1C',
-  surfaceHover: '#12152A',
   input:        '#090B18',
   gold:         '#C9A84C',
   goldBright:   '#F0C040',
   goldSoft:     'rgba(201,168,76,0.12)',
   electric:     '#38BDF8',
   electricSoft: 'rgba(56,189,248,0.10)',
-  green:        '#22C55E',
   red:          '#EF4444',
   redSoft:      'rgba(239,68,68,0.12)',
   text:         '#EEF2FA',
   textMuted:    '#8899B4',
   textDim:      '#3D4F6B',
   borderGold:   'rgba(201,168,76,0.22)',
-  borderElec:   'rgba(56,189,248,0.18)',
 }
 
 // ── Corner ornaments ──────────────────────────────────────────────────────────
@@ -724,7 +721,7 @@ export default function ProfilePage() {
                 ? <ProfileView />
                 : mode === 'login'
                   ? <LoginForm    onSwitch={() => setMode('register')} />
-                  : <RegisterForm onSwitch={() => setMode('login')} isMobile={isMobile} />
+                  : <RegisterForm onSwitch={() => setMode('login')} />
               }
             </div>
 
@@ -747,7 +744,7 @@ export default function ProfilePage() {
             fontSize: 11, color: C.textDim, letterSpacing: '0.1em',
             fontFamily: '"Cinzel", serif',
           }}>
-            Keeper of Worlds · Mimir's Well
+            Keeper of Worlds · Yggdrasil
           </div>
         </div>
       </div>

@@ -9,14 +9,12 @@ const C = {
   bg:            '#0D0514',
   surface:       '#130920',
   surfaceHover:  '#1A0F2A',
-  input:         '#0A0410',
   primary:       '#A855F7',
   primarySoft:   'rgba(168,85,247,0.12)',
   crimson:       '#DC2626',
   gold:          '#D97706',
   goldBright:    '#F59E0B',
   rose:          '#FB7185',
-  green:         '#34D399',
   text:          '#F3E8FF',
   textMuted:     '#B08EC2',
   textDim:       '#4A3560',
@@ -398,9 +396,9 @@ export default function BrowsePage({ onNavigate }) {
       const fresh = items.filter(i =>
         !existingIds.has(i.id) && getCover(i) !== '' && isValidForSort(i, sortMode)
       )
+      nextPage.current += 1
       if (fresh.length > 0) {
         pool.current = [...pool.current, ...fresh]
-        nextPage.current += 1
         setPoolSize(pool.current.length)
       }
       if (!hasNext) exhausted.current = true
@@ -412,12 +410,9 @@ export default function BrowsePage({ onNavigate }) {
 
   const onSentinelVisible = useCallback(() => {
     if (!poolReady || loading) return
-    setVisibleCount(prev => {
-      const next = Math.min(prev + PAGE_SIZE, pool.current.length)
-      if (!exhausted.current && pool.current.length - prev < 48) expandPool()
-      return next
-    })
-  }, [poolReady, loading, expandPool])
+    if (!exhausted.current && pool.current.length - visibleCount < 48) expandPool()
+    setVisibleCount(prev => Math.min(prev + PAGE_SIZE, pool.current.length))
+  }, [poolReady, loading, visibleCount, expandPool])
 
   const displayed   = pool.current.slice(0, visibleCount)
   const activeType  = TYPE_FILTERS.find(f => f.key === typeFilter)
@@ -534,7 +529,7 @@ export default function BrowsePage({ onNavigate }) {
       )}
 
       {/* ── Infinite scroll sentinel ── */}
-      {!loading && hasMore && <ScrollSentinel onVisible={onSentinelVisible} />}
+      {!loading && hasMore && <ScrollSentinel key={poolSize} onVisible={onSentinelVisible} />}
 
       {/* ── End of results ── */}
       {!loading && poolReady && !hasMore && poolSize > 0 && (

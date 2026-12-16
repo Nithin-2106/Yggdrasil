@@ -17,16 +17,12 @@ surface:      '#141B2E',
 surfaceHover: '#1B2438',
 input:        '#0E1424',
   ember:        '#7A3B12',
-  emberSoft:    'rgba(122,59,18,0.18)',
   gold:         '#F0B429',
-  goldSoft:     'rgba(240,180,41,0.14)',
   goldBright:   '#FFCB57',
   electric:     '#38BDF8', // Korean
   electricSoft: 'rgba(56,189,248,0.12)',
   violet:       '#A855F7', // Chinese
-violetSoft:   'rgba(168,85,247,0.15)',
   indigo:       '#FF9F45', // Japanese
-  indigoSoft:   'rgba(255,159,69,0.15)',
   green:        '#22C55E',
   red:          '#EF4444',
   text:         '#EDEAF5',
@@ -186,12 +182,16 @@ function HorizontalScroll({
     if (!el) return
     const ro = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(check) : null
     ro?.observe(el)
+    // Re-check when cards are added/removed (scrollWidth changes without el resizing)
+    const mo = typeof MutationObserver !== 'undefined' ? new MutationObserver(check) : null
+    mo?.observe(el, { childList: true })
     window.addEventListener('resize', check)
     return () => {
       ro?.disconnect()
+      mo?.disconnect()
       window.removeEventListener('resize', check)
     }
-  }, [check, children])
+  }, [check])
 
   const scroll = dir => {
     ref.current?.scrollBy({ left: dir * scrollAmount, behavior: 'smooth' })
@@ -418,8 +418,18 @@ function TrendingCard({ item, onNavigate, isCompact }) {
 function StatCard({ label, value, color, rune, isCompact }) {
   const [hovered, setHovered] = useState(false)
   const isNumeric    = typeof value === 'number' ||
-    (typeof value === 'string' && !isNaN(parseFloat(value)) && value !== '—')
+    (typeof value === 'string' && !isNaN(parseFloat(value)))
   const numericValue = isNumeric ? parseFloat(value) : 0
+  // Counter derives its digit places from value.toString(), which drops
+  // trailing zeros (8.0 → "8"). For pre-formatted strings, derive the places
+  // from the string itself so "8.0" keeps its decimal digit.
+  const places = isNumeric && typeof value === 'string'
+    ? [...value].map((ch, i, a) => {
+        if (ch === '.') return '.'
+        const dotIdx = a.indexOf('.')
+        return 10 ** (dotIdx === -1 ? a.length - i - 1 : i < dotIdx ? dotIdx - i - 1 : -(i - dotIdx))
+      })
+    : undefined
 
   return (
     <div
@@ -468,6 +478,7 @@ function StatCard({ label, value, color, rune, isCompact }) {
         {isNumeric ? (
           <Counter
             value={numericValue}
+            places={places}
             fontSize={isCompact ? 24 : 36}
             padding={4}
             gap={1}
@@ -534,6 +545,7 @@ function TrendingSection({ onNavigate, isCompact }) {
   const [loading, setLoading] = useState(true)
 
   useEffect(() => {
+    let cancelled = false
     const currentYear = new Date().getFullYear()
     const countries = ['KR', 'CN', 'JP', 'TW']
     const fetches   = countries.flatMap(country =>
@@ -546,6 +558,7 @@ function TrendingSection({ onNavigate, isCompact }) {
     )
 
     Promise.all(fetches).then(pages => {
+      if (cancelled) return
       const seen     = new Set()
       const filtered = pages.flat().filter(item => {
         if (seen.has(item.id)) return false
@@ -554,7 +567,8 @@ function TrendingSection({ onNavigate, isCompact }) {
         return isValidDrama(item) && year === String(currentYear)
       }).sort((a, b) => (b.popularity || 0) - (a.popularity || 0)).slice(0, 45)
       setItems(filtered)
-    }).finally(() => setLoading(false))
+    }).finally(() => { if (!cancelled) setLoading(false) })
+    return () => { cancelled = true }
   }, [])
 
   if (loading) return (
@@ -695,7 +709,7 @@ function WatchingCard({ drama, onNavigate, isCompact }) {
         WebkitBoxOrient: 'vertical',
       }}>{drama.title}</div>
 
-      {drama.episodes?.total && (
+      {drama.episodes?.total > 0 && (
         <div style={{ fontSize: '11px', color: C.textDim, marginTop: '3px' }}>
           Ep {drama.episodes.current} / {drama.episodes.total}
         </div>
@@ -728,14 +742,17 @@ function Top10SearchModal({ position, region, existingIds, onClose, onSaved, isC
   const [saving,  setSaving]  = useState(false)
   const [focused, setFocused] = useState(false)
   const inputRef = useRef(null)
+  const searchReq = useRef(0)
 
   const targetType = REGION_TYPE[region]
 
   const runSearch = useCallback(async (q) => {
+    const reqId = ++searchReq.current
     if (!q.trim()) { setResults([]); setLoading(false); return }
     setLoading(true)
     try {
       const res = await searchDramas(q)
+      if (reqId !== searchReq.current) return
       // Region-locked: Korean Top 10 can only ever surface Kdrama results,
       // same for Chinese/Japanese. isValidDrama is still the shared guard
       // that keeps anime and non-drama TV out entirely.
@@ -745,9 +762,9 @@ function Top10SearchModal({ position, region, existingIds, onClose, onSaved, isC
            .slice(0, 12)
       )
     } catch {
-      setResults([])
+      if (reqId === searchReq.current) setResults([])
     } finally {
-      setLoading(false)
+      if (reqId === searchReq.current) setLoading(false)
     }
   }, [targetType])
 
@@ -1043,8 +1060,10 @@ function Top10Card({ entry, index, onEdit, onClear, onNavigate, isCompact }) {
   const handlePosterClick = () => {
     if (longPressFired.current) { longPressFired.current = false; return }
     if (isEmpty) onEdit()
-    else if (entry.tmdbId) onNavigate('Info', entry.tmdbId)
+    else onNavigate('Info', entry.tmdbId)
   }
+
+  useEffect(() => () => clearTimeout(longPressTimer.current), [])
 
   // Tap outside closes the buttons once they're shown via long-press.
   useEffect(() => {
@@ -1286,15 +1305,18 @@ function Top10Section({ onNavigate, isCompact }) {
 
   // load() accepts an explicit region string so it's always correct even
   // when called right after a region switch.
+  // loadReq guards against out-of-order responses when switching regions fast.
+  const loadReq = useRef(0)
   const load = useCallback(async (r) => {
+    const reqId = ++loadReq.current
     setLoading(true)
     try {
       const res = await axios.get(`${TOP10_API}/${r}`)
-      setEntries(normaliseEntries(res.data.entries))
+      if (reqId === loadReq.current) setEntries(normaliseEntries(res.data.entries))
     } catch {
-      setEntries(EMPTY_ENTRIES())
+      if (reqId === loadReq.current) setEntries(EMPTY_ENTRIES())
     } finally {
-      setLoading(false)
+      if (reqId === loadReq.current) setLoading(false)
     }
   }, [])
 
@@ -1397,13 +1419,15 @@ function RecentlyReleasedSection({ onNavigate, isCompact }) {
   const [loading, setLoading] = useState(true)
 
   useEffect(() => {
+    let cancelled = false
     const threeMonthsAgo = new Date(Date.now() - 90 * 24 * 60 * 60 * 1000)
       .toISOString().split('T')[0]
+    const today = new Date().toISOString().split('T')[0]
     const countries = ['KR', 'CN', 'JP', 'TW']
 
     const fetches = countries.flatMap(country =>
       [1, 2, 3].map(page =>
-        fetch(`${TMDB_BASE}?path=discover/tv&with_origin_country=${country}&first_air_date.gte=${threeMonthsAgo}&sort_by=first_air_date.desc&page=${page}`)
+        fetch(`${TMDB_BASE}?path=discover/tv&with_origin_country=${country}&first_air_date.gte=${threeMonthsAgo}&first_air_date.lte=${today}&sort_by=first_air_date.desc&page=${page}`)
           .then(r => r.json())
           .then(d => d.results || [])
           .catch(() => [])
@@ -1411,6 +1435,7 @@ function RecentlyReleasedSection({ onNavigate, isCompact }) {
     )
 
     Promise.all(fetches).then(pages => {
+      if (cancelled) return
       const seen     = new Set()
       const filtered = pages.flat().filter(item => {
         if (seen.has(item.id)) return false
@@ -1420,7 +1445,8 @@ function RecentlyReleasedSection({ onNavigate, isCompact }) {
         (b.first_air_date || '').localeCompare(a.first_air_date || '')
       ).slice(0, 45)
       setItems(filtered)
-    }).finally(() => setLoading(false))
+    }).finally(() => { if (!cancelled) setLoading(false) })
+    return () => { cancelled = true }
   }, [])
 
   if (loading) return (
@@ -1465,6 +1491,9 @@ function ExploreSection({ onNavigate, isCompact }) {
   const [loading,  setLoading]  = useState(true)
   const [spinning, setSpinning] = useState(false)
   const shownIds               = useRef(new Set())
+  const spinTimer              = useRef(null)
+
+  useEffect(() => () => clearTimeout(spinTimer.current), [])
 
   function pickN(arr, excludeIds, n) {
     const available = arr.filter(i => !excludeIds.has(i.id))
@@ -1517,7 +1546,8 @@ function ExploreSection({ onNavigate, isCompact }) {
     const next = pickN(pool, shownIds.current, EXPLORE_COUNT)
     shownIds.current = new Set(next.map(i => i.id))
     setShown(next)
-    setTimeout(() => setSpinning(false), 400)
+    clearTimeout(spinTimer.current)
+    spinTimer.current = setTimeout(() => setSpinning(false), 400)
   }
 
   const RefreshButton = (
@@ -1720,17 +1750,8 @@ function RecentlyAddedCard({ drama, onNavigate, isCompact }) {
   )
 }
 
-function RecentlyAddedSection({ onNavigate, isCompact }) {
-  const [dramas,  setDramas]  = useState([])
-  const [loading, setLoading] = useState(true)
-
-  useEffect(() => {
-    axios.get(API)
-      .then(r => setDramas(r.data))
-      .catch(console.error)
-      .finally(() => setLoading(false))
-  }, [])
-
+// Receives the list fetched once by Dashboard (no separate GET here).
+function RecentlyAddedSection({ dramas, loading, onNavigate, isCompact }) {
   if (loading) return null
 
   const recent = [...dramas]
@@ -1757,10 +1778,12 @@ export default function Dashboard({ onNavigate, isCompact = false }) {
   const [loading, setLoading] = useState(true)
 
   useEffect(() => {
+    let cancelled = false
     axios.get(API)
-      .then(r => setDramas(r.data))
+      .then(r => { if (!cancelled) setDramas(r.data) })
       .catch(console.error)
-      .finally(() => setLoading(false))
+      .finally(() => { if (!cancelled) setLoading(false) })
+    return () => { cancelled = true }
   }, [])
 
   return (
@@ -1788,7 +1811,7 @@ export default function Dashboard({ onNavigate, isCompact = false }) {
 
       <ExploreSection onNavigate={onNavigate} isCompact={isCompact} />
 
-      <RecentlyAddedSection onNavigate={onNavigate} isCompact={isCompact} />
+      <RecentlyAddedSection dramas={dramas} loading={loading} onNavigate={onNavigate} isCompact={isCompact} />
     </div>
   )
 }

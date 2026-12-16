@@ -19,7 +19,6 @@ const C = {
   textMuted:    '#A89BC2',
   textDim:      '#4A3F6B',
   borderPrimary:'rgba(167,139,250,0.2)',
-  borderCrimson:'rgba(244,63,94,0.18)',
 }
 
 const STATUS_TABS = ['All', 'Reading', 'Completed', 'Plan to Read', 'On Hold', 'Dropped']
@@ -46,6 +45,7 @@ const TYPE_FILTERS = [
 const ALL_TYPE_VALUES = TYPE_FILTERS.map(t => t.type)
 
 const SORT_OPTIONS = [
+  { key: 'createdAt',     label: 'Date Added' },
   { key: 'title',         label: 'Title' },
   { key: 'year',          label: 'Year' },
   { key: 'dateCompleted', label: 'Date Completed' },
@@ -69,11 +69,12 @@ const TOTAL_COLUMNS = COLUMNS.length
 
 function formatDate(iso) {
   if (!iso) return '—'
-  return new Date(iso).toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' })
+  return new Date(iso).toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric', timeZone: 'UTC' })
 }
 
-function emptyMessage(status, searchQuery) {
+function emptyMessage(status, searchQuery, typeFiltered = false) {
   if (searchQuery) return `No results for "${searchQuery}"`
+  if (typeFiltered) return 'No entries match the selected types'
   if (status === 'All') return 'No entries yet in this realm'
   return `Nothing under "${status}" yet`
 }
@@ -296,14 +297,14 @@ function MangaRow({ manga, index, onNavigate }) {
   )
 }
 
-function EmptyState({ status, searchQuery }) {
+function EmptyState({ status, searchQuery, typeFiltered }) {
   return (
     <tr>
       <td colSpan={TOTAL_COLUMNS}>
         <div style={{ padding: '64px 24px', textAlign: 'center' }}>
           <div style={{ fontFamily: '"Cinzel", serif', fontSize: '32px', color: C.primary + '22', letterSpacing: '0.4em', marginBottom: '16px' }}>⚔</div>
           <div style={{ fontFamily: '"Cinzel", serif', fontSize: '13px', letterSpacing: '0.3em', color: C.textDim, textTransform: 'uppercase' }}>
-            {emptyMessage(status, searchQuery)}
+            {emptyMessage(status, searchQuery, typeFiltered)}
           </div>
         </div>
       </td>
@@ -527,6 +528,8 @@ function FilterPopup({ sortKey, sortDir, onSort, selectedTypes, onToggleType, on
 export default function MyList({ onNavigate }) {
   const [manga, setManga]                   = useState([])
   const [loading, setLoading]               = useState(true)
+  const [loadError, setLoadError]           = useState(false)
+  const [reloadKey, setReloadKey]           = useState(0)
   const [activeTab, setActiveTab]           = useState('All')
   const [searchQuery, setSearch]            = useState('')
   const [focused, setFocused]               = useState(false)
@@ -537,11 +540,26 @@ export default function MyList({ onNavigate }) {
   const isCompact = useIsCompact()
 
   useEffect(() => {
+    let cancelled = false
     axios.get(API)
-      .then(r => setManga(r.data))
-      .catch(console.error)
-      .finally(() => setLoading(false))
-  }, [])
+      .then(r => { if (!cancelled) setManga(r.data) })
+      .catch(err => {
+        console.error(err)
+        if (!cancelled) setLoadError(true)
+      })
+      .finally(() => { if (!cancelled) setLoading(false) })
+    return () => { cancelled = true }
+  }, [reloadKey])
+
+  const retryLoad = () => {
+    setLoadError(false)
+    setLoading(true)
+    setReloadKey(k => k + 1)
+  }
+
+  // The type filter can only be changed from the mobile popup, so it only
+  // applies in the compact layout.
+  const typeFilterActive = isCompact && selectedTypes.length < ALL_TYPE_VALUES.length
 
   const counts = useMemo(() => {
     const map = { All: manga.length }
@@ -554,7 +572,7 @@ export default function MyList({ onNavigate }) {
       setSortDir(d => d === 'asc' ? 'desc' : 'asc')
     } else {
       setSortKey(key)
-      setSortDir('asc')
+      setSortDir(key === 'createdAt' ? 'desc' : 'asc')
     }
   }
 
@@ -571,7 +589,7 @@ export default function MyList({ onNavigate }) {
       list = list.filter(m => m.status === activeTab)
     }
 
-    if (selectedTypes.length < ALL_TYPE_VALUES.length) {
+    if (typeFilterActive) {
       list = list.filter(m => selectedTypes.includes(m.type))
     }
 
@@ -604,7 +622,7 @@ export default function MyList({ onNavigate }) {
       if (aVal > bVal) return sortDir === 'asc' ? 1 : -1
       return 0
     })
-  }, [manga, activeTab, searchQuery, sortKey, sortDir, selectedTypes])
+  }, [manga, activeTab, searchQuery, sortKey, sortDir, selectedTypes, typeFilterActive])
 
   return (
     <div>
@@ -749,13 +767,28 @@ export default function MyList({ onNavigate }) {
           fontFamily: '"Cinzel", serif', fontSize: '13px',
           letterSpacing: '0.3em', color: C.textDim,
         }}>Loading the realm...</div>
+      ) : loadError ? (
+        <div style={{ padding: '64px 24px', textAlign: 'center' }}>
+          <div style={{ fontFamily: '"Cinzel", serif', fontSize: '28px', color: C.crimson + '55', letterSpacing: '0.4em', marginBottom: '14px' }}>⚔</div>
+          <div style={{ fontFamily: '"Cinzel", serif', fontSize: '12px', letterSpacing: '0.25em', color: C.textMuted, textTransform: 'uppercase', marginBottom: '18px' }}>
+            Couldn't load your list
+          </div>
+          <button
+            onClick={retryLoad}
+            style={{
+              fontFamily: '"Cinzel", serif', fontSize: '11px', letterSpacing: '0.2em',
+              color: C.primary, background: C.primarySoft,
+              border: `1px solid ${C.primary}66`, padding: '10px 22px', cursor: 'pointer',
+            }}
+          >RETRY</button>
+        </div>
       ) : isCompact ? (
         <div style={{ display: 'flex', flexDirection: 'column', gap: '10px', marginTop: '14px' }}>
           {filtered.length === 0 ? (
             <div style={{ padding: '48px 16px', textAlign: 'center' }}>
               <div style={{ fontFamily: '"Cinzel", serif', fontSize: '28px', color: C.primary + '22', letterSpacing: '0.4em', marginBottom: '14px' }}>⚔</div>
               <div style={{ fontFamily: '"Cinzel", serif', fontSize: '12px', letterSpacing: '0.25em', color: C.textDim, textTransform: 'uppercase' }}>
-                {emptyMessage(activeTab, searchQuery)}
+                {emptyMessage(activeTab, searchQuery, typeFilterActive && manga.length > 0)}
               </div>
             </div>
           ) : (
@@ -776,7 +809,7 @@ export default function MyList({ onNavigate }) {
             </thead>
             <tbody>
               {filtered.length === 0
-                ? <EmptyState status={activeTab} searchQuery={searchQuery} />
+                ? <EmptyState status={activeTab} searchQuery={searchQuery} typeFiltered={typeFilterActive && manga.length > 0} />
                 : filtered.map((m, i) => <MangaRow key={m._id} manga={m} index={i} onNavigate={onNavigate} />)
               }
             </tbody>

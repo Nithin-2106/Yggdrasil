@@ -23,6 +23,11 @@ export function mockReqRes({ method = 'GET', body = {}, query = {}, headers = {}
     end() {
       return this
     },
+    _headers: {},
+    setHeader(name, value) {
+      this._headers[name.toLowerCase()] = value
+      return this
+    },
   }
 
   return { req, res }

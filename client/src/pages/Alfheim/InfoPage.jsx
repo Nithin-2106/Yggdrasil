@@ -58,7 +58,8 @@ function myRatingColor(r) {
 
 function formatDate(iso) {
   if (!iso) return null
-  return new Date(iso).toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' })
+  // Stored dates are UTC midnight — format in UTC so they don't shift a day
+  return new Date(iso).toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric', timeZone: 'UTC' })
 }
 
 function anilistDateToString(dateObj) {
@@ -592,7 +593,7 @@ function StaffCard({ edge }) {
 }
 
 // ── Relation card ─────────────────────────────────────────────────────────────
-function RelationCard({ edge }) {
+function RelationCard({ edge, onOpen }) {
   const [hov, setHov] = useState(false)
   const rel      = edge.node
   const relType  = edge.relationType
@@ -601,10 +602,15 @@ function RelationCard({ edge }) {
     PREQUEL: C.primary, SEQUEL: C.aurora, ADAPTATION: C.gold,
     SIDE_STORY: C.silver, SPIN_OFF: C.silver, ALTERNATIVE: C.silver, SOURCE: C.green,
   }[relType] || C.textDim
+  const clickable = !!onOpen && !!rel?.id && (rel.type === 'ANIME' || rel.type === 'MANGA')
 
   return (
     <div onMouseEnter={() => setHov(true)} onMouseLeave={() => setHov(false)}
-      style={{ width: '110px', flexShrink: 0, transform: hov ? 'translateY(-4px)' : 'none', transition: 'transform 0.2s' }}
+      onClick={clickable ? () => onOpen(rel) : undefined}
+      onKeyDown={clickable ? (e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onOpen(rel) } }) : undefined}
+      role={clickable ? 'link' : undefined}
+      tabIndex={clickable ? 0 : undefined}
+      style={{ width: '110px', flexShrink: 0, transform: hov ? 'translateY(-4px)' : 'none', transition: 'transform 0.2s', cursor: clickable ? 'pointer' : 'default' }}
     >
       <div style={{ width: '110px', height: '150px', background: C.surface, border: `1px solid ${hov ? relColor + '88' : C.borderPrimary}`, overflow: 'hidden', position: 'relative', transition: 'border-color 0.2s' }}>
         {cover
@@ -670,9 +676,8 @@ export default function InfoPage({ anilistId, onBack }) {
 
   const fetchExisting = useCallback(async (animeId) => {
     try {
-      const r = await axios.get(API)
-      const found = r.data.find((e) => e.anilistId === animeId)
-      setExisting(found || null)
+      const r = await axios.get(API, { params: { anilistId: animeId } })
+      setExisting(r.data?.[0] ?? null)
     } catch {
       // silently fail — user may not be logged in
     }
@@ -681,24 +686,24 @@ export default function InfoPage({ anilistId, onBack }) {
   useEffect(() => {
     if (!anilistId) return
     window.scrollTo({ top: 0, behavior: 'instant' })
-    setLoading(true)
-    setShowModal(false)
-    setShowAllCast(false)
-    setData(null)
-    setExisting(null)
+    // Per-title state starts fresh: Alfheim keys InfoPage by anilistId,
+    // so a different title remounts this component instead of resetting here.
 
+    let cancelled = false
     const run = async () => {
       try {
-        const d = await fetchAnimeDetail(anilistId)
+        const d = await fetchAnimeDetail(Number(anilistId))
+        if (cancelled) return
         setData(d)
         if (d) await fetchExisting(d.id)
       } catch (err) {
-        console.error('InfoPage fetch error:', err)
+        if (!cancelled) console.error('InfoPage fetch error:', err)
       } finally {
-        setLoading(false)
+        if (!cancelled) setLoading(false)
       }
     }
     run()
+    return () => { cancelled = true }
   }, [anilistId, fetchExisting])
 
   if (loading) return (
@@ -725,32 +730,39 @@ export default function InfoPage({ anilistId, onBack }) {
   const aniScore     = formatScore(data.averageScore)
   const statusCfg    = existing ? (STATUS_CONFIG[existing.status] || {}) : null
   const runtime      = formatRuntime(data.duration, format)
-  const keywords     = [...(data.genres || [])].slice(0, 20)
 
   const posterW = isCompact ? 190 : 230
   const posterH = isCompact ? 276 : 335
 
   const mainStudios = (data.studios?.edges || []).filter((e) => e.isMain).map((e) => e.node.name)
 
+  // Roles often carry a suffix like "Script (eps 1-3)" — match on the base role
   const staffEdges = (data.staff?.edges || []).filter((e) =>
-    ['Director', 'Series Composition', 'Character Design', 'Music', 'Original Creator', 'Script', 'Episode Director', 'Sound Director'].includes(e.role)
+    ['Director', 'Series Composition', 'Character Design', 'Music', 'Original Creator', 'Script', 'Episode Director', 'Sound Director'].includes(e.role?.replace(/\s*\(.*\)\s*$/, ''))
   ).slice(0, 8)
 
-  const charEdges = (data.characters?.edges || [])
+  const charEdges = [...(data.characters?.edges || [])]
     .sort((a, b) => {
       const order = { MAIN: 0, SUPPORTING: 1, BACKGROUND: 2 }
       return (order[a.role] ?? 2) - (order[b.role] ?? 2)
     })
     .slice(0, 24)
 
-  const relationEdges = (data.relations?.edges || []).filter((e) => e.node?.type !== 'CHARACTER')
+  const relationEdges = data.relations?.edges || []
+
+  // ANIME relations open here; MANGA relations jump to Valhalla's Info page
+  const openRelation = (node) => {
+    if (!node?.id) return
+    if (node.type === 'ANIME') navigate(`/alfheim?page=Info&id=${node.id}`)
+    else if (node.type === 'MANGA') navigate(`/valhalla?page=Info&id=${node.id}`)
+  }
 
   const tags = (data.tags || [])
     .filter((t) => !t.isMediaSpoiler)
     .sort((a, b) => (b.rank || 0) - (a.rank || 0))
     .slice(0, 20)
 
-  const watchLinks = (data.externalLinks || []).filter((l) => l.type === 'STREAMING' || l.type === 'INFO')
+  const watchLinks = (data.externalLinks || []).filter((l) => l.type === 'STREAMING')
 
   return (
     <div style={{ animation: 'fadeIn 0.4s ease' }}>
@@ -766,7 +778,7 @@ export default function InfoPage({ anilistId, onBack }) {
           style={{ fontFamily: '"Cinzel", serif', fontSize: '11px', letterSpacing: '0.25em', color: C.textDim, background: 'transparent', border: 'none', cursor: 'pointer', padding: 0, display: 'flex', alignItems: 'center', gap: '8px', transition: 'color 0.2s' }}
           onMouseEnter={(e) => { e.currentTarget.style.color = C.primary }}
           onMouseLeave={(e) => { e.currentTarget.style.color = C.textDim }}
-        >← Back to Search</button>
+        >← Back</button>
       </div>
 
       {/* Hero */}
@@ -839,7 +851,7 @@ export default function InfoPage({ anilistId, onBack }) {
                 {title}
                 {year && <span style={{ fontSize: 'clamp(14px, 1.8vw, 22px)', color: C.textDim, fontWeight: 400, marginLeft: '14px', letterSpacing: '0.1em' }}>({year})</span>}
               </h2>
-              {altTitle && altTitle !== title && (
+              {altTitle && (
                 <div style={{ fontSize: '14px', color: C.textMuted, marginTop: '6px', fontStyle: 'italic', letterSpacing: '0.04em' }}>{altTitle}</div>
               )}
               {nativeTitle && (
@@ -871,8 +883,8 @@ export default function InfoPage({ anilistId, onBack }) {
               </div>
               {data.popularity > 0 && (
                 <div>
-                  <div style={{ fontSize: '9px', letterSpacing: '0.3em', color: C.textDim, fontFamily: '"Cinzel", serif', textTransform: 'uppercase', marginBottom: '5px' }}>ᚱ Popularity</div>
-                  <div style={{ fontFamily: '"Cinzel", serif', fontSize: '28px', fontWeight: 700, color: '#67E8F9', lineHeight: 1 }}>#{data.popularity}</div>
+                  <div style={{ fontSize: '9px', letterSpacing: '0.3em', color: C.textDim, fontFamily: '"Cinzel", serif', textTransform: 'uppercase', marginBottom: '5px' }}>ᚱ Members</div>
+                  <div style={{ fontFamily: '"Cinzel", serif', fontSize: '28px', fontWeight: 700, color: '#67E8F9', lineHeight: 1 }}>{data.popularity.toLocaleString()}</div>
                 </div>
               )}
             </div>
@@ -914,7 +926,7 @@ export default function InfoPage({ anilistId, onBack }) {
       </div>
 
       {/* Trailer */}
-      {data.trailer?.id && (
+      {data.trailer?.id && data.trailer.site === 'youtube' && (
         <div style={{ marginBottom: '56px' }}>
           <SectionDivider title="Trailer" rune="▶" />
           <TrailerSection trailer={data.trailer} isCompact={isCompact} />
@@ -960,7 +972,7 @@ export default function InfoPage({ anilistId, onBack }) {
               { label: 'Start Date', value: anilistDateToString(data.startDate),            rune: 'ᛞ' },
               { label: 'End Date',   value: anilistDateToString(data.endDate),              rune: 'ᛞ' },
               { label: 'Season',     value: data.season && data.seasonYear ? `${data.season.charAt(0).toUpperCase() + data.season.slice(1).toLowerCase()} ${data.seasonYear}` : null, rune: 'ᚨ' },
-              { label: 'Popularity', value: data.popularity ? `#${data.popularity}` : null, rune: 'ᚠ' },
+              { label: 'Members',    value: data.popularity ? data.popularity.toLocaleString() : null, rune: 'ᚠ' },
             ].filter((r) => r.value).map((row) => (
               <div key={row.label} style={{ padding: '14px 16px', background: C.surface, border: `1px solid ${C.borderPrimary}` }}>
                 <div style={{ fontSize: '9px', letterSpacing: '0.25em', color: C.textDim, fontFamily: '"Cinzel", serif', textTransform: 'uppercase', marginBottom: '6px' }}>
@@ -1061,7 +1073,7 @@ export default function InfoPage({ anilistId, onBack }) {
         <div style={{ marginBottom: '56px' }}>
           <SectionDivider title="Related Titles" rune="ᚦ" right={`${relationEdges.length} related`} />
           <div style={{ display: 'flex', gap: '14px', flexWrap: 'wrap' }}>
-            {relationEdges.map((edge, i) => <RelationCard key={i} edge={edge} />)}
+            {relationEdges.map((edge, i) => <RelationCard key={i} edge={edge} onOpen={openRelation} />)}
           </div>
         </div>
       )}

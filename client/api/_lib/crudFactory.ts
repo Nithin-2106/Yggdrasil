@@ -1,9 +1,12 @@
-import { connectDB } from './mongodb.js'
+import mongoose from 'mongoose'
 import { requireAuth } from './auth.js'
 import { MEDIA_MODELS, isMediaType } from './models/mediaModels.js'
 import { validateBody, ValidationError } from './validate.js'
 import { MEDIA_SCHEMAS, MEDIA_UPDATE_SCHEMAS } from './schemas/media.js'
 import type { ApiRequest, ApiResponse } from './httpTypes.js'
+
+// The external API id each media type is keyed by.
+const EXTERNAL_ID_FIELD = { anime: 'anilistId', manga: 'anilistId', drama: 'tmdbId' } as const
 
 // Resolves the Mongoose model for the current request's `type` param.
 // Writes a 404 and returns null if the type isn't recognized.
@@ -22,7 +25,7 @@ function resolveModel(req: ApiRequest, res: ApiResponse) {
 // - create scoped to the authenticated user
 export function createListHandler() {
   return async function handler(req: ApiRequest, res: ApiResponse) {
-    await connectDB()
+    // requireAuth connects to the database itself once the token checks out
     const { user, error, status } = await requireAuth(req)
     if (error) return res.status(status).json({ message: error })
 
@@ -31,13 +34,28 @@ export function createListHandler() {
     if (!Model) return
 
     if (req.method === 'GET') {
-      const items = await Model.find({ userId: user._id }).sort({ title: 1 })
+      // Optional ?anilistId= / ?tmdbId= narrows the list to that title, so an
+      // Info page can check "is this in my list?" without downloading it all.
+      const filter: Record<string, unknown> = { userId: user._id }
+      const idField = EXTERNAL_ID_FIELD[type as keyof typeof EXTERNAL_ID_FIELD]
+      const externalId = req.query[idField]
+      if (typeof externalId === 'string' && externalId !== '') {
+        const n = Number(externalId)
+        if (!Number.isInteger(n)) return res.status(400).json({ message: `Invalid ${idField}` })
+        filter[idField] = n
+      }
+      const items = await Model.find(filter).sort({ title: 1 })
       return res.json(items)
     }
 
     if (req.method === 'POST') {
       try {
         const data = validateBody(MEDIA_SCHEMAS[type as keyof typeof MEDIA_SCHEMAS], req.body)
+        const idField = EXTERNAL_ID_FIELD[type as keyof typeof EXTERNAL_ID_FIELD]
+        const externalId = (data as Record<string, unknown>)[idField]
+        if (externalId != null && await Model.exists({ userId: user._id, [idField]: externalId })) {
+          return res.status(409).json({ message: 'This title is already in your list' })
+        }
         const item = await Model.create({ ...data, userId: user._id })
         return res.status(201).json(item)
       } catch (err) {
@@ -54,7 +72,7 @@ export function createListHandler() {
 // Matches the exact behavior of the former anime/manga/drama [id].js files.
 export function createItemHandler() {
   return async function handler(req: ApiRequest, res: ApiResponse) {
-    await connectDB()
+    // requireAuth connects to the database itself once the token checks out
     const { user, error, status } = await requireAuth(req)
     if (error) return res.status(status).json({ message: error })
 
@@ -63,6 +81,9 @@ export function createItemHandler() {
     if (!Model) return
 
     const { id } = req.query
+    // A malformed id would otherwise throw a CastError and surface as a 500.
+    if (typeof id !== 'string' || !mongoose.isValidObjectId(id))
+      return res.status(404).json({ message: 'Not found' })
 
     if (req.method === 'GET') {
       const item = await Model.findOne({ _id: id, userId: user._id })
@@ -76,7 +97,7 @@ export function createItemHandler() {
         const item = await Model.findOneAndUpdate(
           { _id: id, userId: user._id },
           data,
-          { new: true, runValidators: true }
+          { returnDocument: 'after', runValidators: true }
         )
         if (!item) return res.status(404).json({ message: 'Not found' })
         return res.json(item)

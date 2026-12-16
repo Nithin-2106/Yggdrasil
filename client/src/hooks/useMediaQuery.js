@@ -27,7 +27,7 @@ export function useMediaQuery(query) {
 }
 
 // ── Breakpoint tokens ─────────────────────────────────────────────────────────
-export const BREAKPOINTS = {
+const BREAKPOINTS = {
   mobile: 640,   // < 640px
   tablet: 1024,  // 640px – 1023px
   // desktop: >= 1024px
@@ -36,16 +36,6 @@ export const BREAKPOINTS = {
 // ── Convenience hooks ─────────────────────────────────────────────────────────
 export function useIsMobile() {
   return useMediaQuery(`(max-width: ${BREAKPOINTS.mobile - 1}px)`)
-}
-
-export function useIsTablet() {
-  return useMediaQuery(
-    `(min-width: ${BREAKPOINTS.mobile}px) and (max-width: ${BREAKPOINTS.tablet - 1}px)`
-  )
-}
-
-export function useIsDesktop() {
-  return useMediaQuery(`(min-width: ${BREAKPOINTS.tablet}px)`)
 }
 
 // Handy when mobile+tablet should share a "not full desktop nav" treatment.

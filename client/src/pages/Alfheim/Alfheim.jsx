@@ -14,12 +14,10 @@ import { useAuth } from '../../context/AuthContext'
 const C = {
   bg:           '#050C10',
   surface:      '#0A1A20',
-  surfaceHover: '#0E2228',
   input:        '#071318',
   primary:      '#5EEAD4',
   primarySoft:  'rgba(94,234,212,0.12)',
   aurora:       '#C084FC',
-  auroraSoft:   'rgba(192,132,252,0.15)',
   gold:         '#A3E635',
   goldSoft:     'rgba(163,230,53,0.15)',
   text:         '#E0F7F4',
@@ -559,9 +557,43 @@ function PageTitle({ activePage, searchQuery }) {
   )
 }
 
+// ── Sign-in prompt (My List while logged out) ─────────────────────────────────
+function SignInPrompt({ onSignIn }) {
+  return (
+    <div style={{
+      display: 'flex', flexDirection: 'column',
+      alignItems: 'center', justifyContent: 'center',
+      minHeight: '35vh', gap: '16px', textAlign: 'center',
+    }}>
+      <div style={{ fontFamily: '"Cinzel", serif', fontSize: '40px', color: C.primary + '22', letterSpacing: '0.3em' }}>ᚨ</div>
+      <div style={{ fontFamily: '"Cinzel", serif', fontSize: '12px', letterSpacing: '0.3em', color: C.textMuted, textTransform: 'uppercase' }}>
+        Sign in to view your list
+      </div>
+      <button
+        onClick={onSignIn}
+        style={{
+          fontFamily:    '"Cinzel", serif',
+          fontSize:      '11px',
+          letterSpacing: '0.2em',
+          color:         C.primary,
+          background:    C.primarySoft,
+          border:        `1px solid ${C.primary}55`,
+          padding:       '12px 28px',
+          cursor:        'pointer',
+          transition:    'background 0.25s',
+        }}
+        onMouseEnter={e => { e.currentTarget.style.background = 'rgba(94,234,212,0.2)' }}
+        onMouseLeave={e => { e.currentTarget.style.background = C.primarySoft }}
+      >
+        Sign In
+      </button>
+    </div>
+  )
+}
+
 // ── Root component ────────────────────────────────────────────────────────────
 export default function Alfheim() {
-  const { user }    = useAuth()
+  const { user, loading } = useAuth()
   const navigate    = useNavigate()
   const isCompact   = useIsCompact()
   const [searchParams, setSearchParams] = useSearchParams()
@@ -572,12 +604,20 @@ export default function Alfheim() {
 
   // Central navigation handler — navigate is stable here at the top level
   const handleNavigate = (page, payload = '') => {
-    if (page === 'My List' && !user) { navigate('/profile'); return }
+    // While auth is still resolving, let the render guard below decide
+    if (page === 'My List' && !user && !loading) { navigate('/profile'); return }
     const next = new URLSearchParams(searchParams)
     next.set('page', page)
     if (page === 'Search') next.set('q', payload)
     if (page === 'Info')   next.set('id', payload)
     setSearchParams(next)
+  }
+
+  // Back from Info: return to wherever the user came from (Dashboard, Browse,
+  // My List, Search) if there is in-app history; otherwise land on Dashboard.
+  const handleBack = () => {
+    if (window.history.state?.idx > 0) navigate(-1)
+    else handleNavigate('Dashboard')
   }
 
   return (
@@ -606,26 +646,36 @@ export default function Alfheim() {
       }}>
         <PageTitle activePage={activePage} searchQuery={searchQuery} />
 
-        <ErrorBoundary colors={C} realmName="Alfheim" onReturnHome={() => handleNavigate('Dashboard')}>
+        <ErrorBoundary
+          key={activePage === 'Info' ? `Info-${selectedAnimeId}` : activePage}
+          colors={C}
+          realmName="Alfheim"
+          onReturnHome={() => handleNavigate('Dashboard')}
+        >
           {activePage === 'Dashboard' && (
             <Dashboard onNavigate={handleNavigate} isCompact={isCompact} />
           )}
           {activePage === 'Browse' && (
             <BrowsePage onNavigate={handleNavigate} />
           )}
-          {activePage === 'My List' && (
+          {activePage === 'My List' && user && (
             <MyList onNavigate={handleNavigate} />
+          )}
+          {activePage === 'My List' && !user && !loading && (
+            <SignInPrompt onSignIn={() => navigate('/profile')} />
           )}
           {activePage === 'Search' && (
             <SearchPage
               query={searchQuery}
+              onSearch={q => handleNavigate('Search', q)}
               onSelectAnime={item => handleNavigate('Info', item.id)}
             />
           )}
           {activePage === 'Info' && (
             <InfoPage
+              key={selectedAnimeId}
               anilistId={selectedAnimeId}
-              onBack={() => handleNavigate('Search', searchQuery)}
+              onBack={handleBack}
             />
           )}
         </ErrorBoundary>

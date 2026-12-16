@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react'
+import { useState } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import SearchPage  from './SearchPage'
 import InfoPage    from './InfoPage'
@@ -16,17 +16,14 @@ import { useIsCompact } from '../../hooks/useMediaQuery'
 const C = {
   bg:           '#0B0E1A',
   surface:      '#141B2E',
-  surfaceHover: '#1B2438',
   input:        '#0E1424',
   gold:         '#D4A24C',
   goldBright:   '#F0C36B',
   goldSoft:     'rgba(212,162,76,0.18)',
   ember:        '#B4552F',
-  emberSoft:    'rgba(180,85,47,0.16)',
   electric:     '#38BDF8',
   electricSoft: 'rgba(56,189,248,0.12)',
   violet:       '#A855F7',
-  violetSoft:   'rgba(168,85,247,0.15)',
   text:         '#E9EDF6',
   textMuted:    '#8C97B4',
   textDim:      '#3E4A66',
@@ -234,10 +231,9 @@ function HamburgerIcon({ open, color }) {
 function Navbar({ activePage, onNavigate, onSearch, isCompact }) {
   const navigate = useNavigate()
   const links    = ['Dashboard', 'Browse', 'My List']
+  // Parent keys this component on isCompact, so the mobile panel resets
+  // (closes) whenever the viewport crosses the breakpoint.
   const [menuOpen, setMenuOpen] = useState(false)
-
-  // Auto-close the mobile panel if the viewport grows past the breakpoint
-  useEffect(() => { if (!isCompact) setMenuOpen(false) }, [isCompact])
 
   const handleNav = (page) => {
     onNavigate(page)
@@ -565,9 +561,47 @@ function PageHeader({ activePage, searchQuery }) {
   )
 }
 
+// ── Sign-in prompt (My List while logged out) ─────────────────────────────────
+function SignInPrompt({ onSignIn }) {
+  return (
+    <div style={{
+      textAlign:  'center',
+      padding:    '80px 20px',
+      fontFamily: '"Cinzel", serif',
+    }}>
+      <div style={{ fontSize: '28px', color: C.gold + '66', marginBottom: '16px' }}>ᛉ</div>
+      <div style={{ fontSize: '14px', letterSpacing: '0.2em', color: C.text, marginBottom: '8px' }}>
+        SIGN IN TO VIEW YOUR LIST
+      </div>
+      <div style={{ fontSize: '12px', letterSpacing: '0.08em', color: C.textMuted, marginBottom: '28px' }}>
+        Your drama list is kept with your account.
+      </div>
+      <button
+        onClick={onSignIn}
+        style={{
+          fontFamily:    '"Cinzel", serif',
+          fontSize:      '11px',
+          letterSpacing: '0.25em',
+          color:         C.electric,
+          background:    C.electricSoft,
+          border:        `1px solid ${C.electric}66`,
+          padding:       '12px 28px',
+          minHeight:     '44px',
+          cursor:        'pointer',
+          transition:    'all 0.25s ease',
+        }}
+        onMouseEnter={e => { e.currentTarget.style.boxShadow = `0 0 18px rgba(56,189,248,0.2)` }}
+        onMouseLeave={e => { e.currentTarget.style.boxShadow = 'none' }}
+      >
+        SIGN IN
+      </button>
+    </div>
+  )
+}
+
 // ── Main component ────────────────────────────────────────────────────────────
 export default function Midgard() {
-  const { user }     = useAuth()
+  const { user, loading } = useAuth()
   const navigate     = useNavigate()
   const isCompact     = useIsCompact()
   const [searchParams, setSearchParams] = useSearchParams()
@@ -577,12 +611,17 @@ export default function Midgard() {
   const selectedDramaId = searchParams.get('id') || null
 
   const handleNavigate = (page, payload = '') => {
-    if (page === 'My List' && !user) { navigate('/profile'); return }
+    if (page === 'My List' && !user && !loading) { navigate('/profile'); return }
     const next = new URLSearchParams(searchParams)
     next.set('page', page)
     if (page === 'Search') next.set('q', payload)
     if (page === 'Info')   next.set('id', payload)
     setSearchParams(next)
+  }
+
+  const handleBack = () => {
+    if (window.history.state?.idx > 0) navigate(-1)
+    else handleNavigate('Dashboard')
   }
 
   return (
@@ -596,6 +635,7 @@ export default function Midgard() {
       <AmbientGlows />
 
       <Navbar
+        key={isCompact ? 'compact' : 'wide'}
         activePage={activePage}
         onNavigate={handleNavigate}
         onSearch={q => handleNavigate('Search', q)}
@@ -611,7 +651,12 @@ export default function Midgard() {
       }}>
         <PageHeader activePage={activePage} searchQuery={searchQuery} />
 
-        <ErrorBoundary colors={C} realmName="Midgard" onReturnHome={() => handleNavigate('Dashboard')}>
+        <ErrorBoundary
+          key={activePage === 'Info' ? `Info:${selectedDramaId}` : activePage}
+          colors={C}
+          realmName="Midgard"
+          onReturnHome={() => handleNavigate('Dashboard')}
+        >
           {activePage === 'Dashboard' && (
             <Dashboard onNavigate={handleNavigate} isCompact={isCompact} />
           )}
@@ -619,19 +664,20 @@ export default function Midgard() {
             <BrowsePage onNavigate={handleNavigate} />
           )}
           {activePage === 'My List' && (
-            <MyList onNavigate={handleNavigate} />
+            !user && !loading
+              ? <SignInPrompt onSignIn={() => navigate('/profile')} />
+              : <MyList onNavigate={handleNavigate} />
           )}
           {activePage === 'Search' && (
             <SearchPage
+              key={searchQuery}
               query={searchQuery}
+              onSearch={q => handleNavigate('Search', q)}
               onSelectDrama={item => handleNavigate('Info', item.id)}
             />
           )}
           {activePage === 'Info' && (
-            <InfoPage
-              tmdbId={selectedDramaId}
-              onBack={() => handleNavigate('Search', searchQuery)}
-            />
+            <InfoPage tmdbId={selectedDramaId} onBack={handleBack} />
           )}
         </ErrorBoundary>
       </main>

@@ -20,7 +20,7 @@ export function initSentry() {
  * Wraps a Vercel serverless handler so any exception that escapes it
  * (unhandled DB errors, bugs in crudFactory, etc.) is reported to Sentry
  * before the request gets a 500. Handlers with their own try/catch
- * (auth, ai/chat) should additionally call Sentry.captureException in
+ * (e.g. auth) should additionally call Sentry.captureException in
  * their own catch blocks — this wrapper only sees what bubbles past them.
  */
 export function withSentry(handler: (req: any, res: any) => any) {

@@ -97,6 +97,8 @@ function getExtraParams(sortMode) {
       .toISOString().split('T')[0]
     return `&first_air_date.gte=${cutoff}`
   }
+  // Skip barely-voted titles that isValidItem would drop anyway
+  if (sortMode === 'toprated') return '&vote_count.gte=50'
   return ''
 }
 
@@ -135,7 +137,10 @@ function sortPool(items, sortMode) {
       return diff !== 0 ? diff : (b.popularity || 0) - (a.popularity || 0)
     })
   }
-  // mostwatched / popularity — sort by vote_count desc, tiebreak by vote_average
+  if (sortMode === 'popularity') {
+    return [...items].sort((a, b) => (b.popularity || 0) - (a.popularity || 0))
+  }
+  // mostwatched — sort by vote_count desc, tiebreak by vote_average
   return [...items].sort((a, b) => {
     const diff = (b.vote_count || 0) - (a.vote_count || 0)
     return diff !== 0 ? diff : (b.vote_average || 0) - (a.vote_average || 0)
@@ -355,12 +360,15 @@ export default function BrowsePage({ onNavigate }) {
   const nextPageMap   = useRef({})
   const exhaustedMap  = useRef({})
   const currentKey    = useRef('')
+  const visibleCountRef = useRef(PAGE_SIZE)
 
   const [visibleCount, setVisibleCount] = useState(PAGE_SIZE)
   const [loading,      setLoading]      = useState(true)
   const [poolReady,    setPoolReady]    = useState(false)
   const [expanding,    setExpanding]    = useState(false)
   const [poolSize,     setPoolSize]     = useState(0)
+
+  useEffect(() => { visibleCountRef.current = visibleCount }, [visibleCount])
 
   // ── Build initial pool ────────────────────────────────────────────────────
   useEffect(() => {
@@ -373,6 +381,7 @@ export default function BrowsePage({ onNavigate }) {
     setVisibleCount(PAGE_SIZE)
     setPoolReady(false)
     setPoolSize(0)
+    setExpanding(false)
     setLoading(true)
 
     const filterDef = TYPE_FILTERS.find(f => f.key === typeFilter)
@@ -404,27 +413,30 @@ export default function BrowsePage({ onNavigate }) {
     if (expanding) return
 
     const key = currentKey.current
+    // Capture this filter's maps so late writes can't land in a newer filter's maps
+    const exhausted = exhaustedMap.current
+    const nextPages = nextPageMap.current
     const filterDef = TYPE_FILTERS.find(f => f.key === typeFilter)
     if (!filterDef) return
 
-    const allExhausted = filterDef.countries.every(c => exhaustedMap.current[c])
+    const allExhausted = filterDef.countries.every(c => exhausted[c])
     if (allExhausted) return
 
     setExpanding(true)
     try {
       const fetches = filterDef.countries
-        .filter(c => !exhaustedMap.current[c])
+        .filter(c => !exhausted[c])
         .map(async country => {
-          const startPage = nextPageMap.current[country] || INITIAL_PAGES + 1
+          const startPage = nextPages[country] || INITIAL_PAGES + 1
           if (startPage > MAX_TMDB_PAGES) {
-            exhaustedMap.current[country] = true
+            exhausted[country] = true
             return []
           }
           const results = await fetchPagesForCountry(country, sortMode, startPage, EXPAND_PAGES)
           if (results.length === 0) {
-            exhaustedMap.current[country] = true
+            exhausted[country] = true
           } else {
-            nextPageMap.current[country] = startPage + EXPAND_PAGES
+            nextPages[country] = startPage + EXPAND_PAGES
           }
           return results
         })
@@ -452,13 +464,12 @@ export default function BrowsePage({ onNavigate }) {
   // ── Infinite scroll ───────────────────────────────────────────────────────
   const onSentinelVisible = useCallback(() => {
     if (!poolReady || loading) return
-    setVisibleCount(prev => {
-      const next = Math.min(prev + PAGE_SIZE, pool.current.length)
-      if (next >= pool.current.length - 72) {
-        expandPool()
-      }
-      return next
-    })
+    const total = pool.current.length
+    setVisibleCount(prev => Math.min(prev + PAGE_SIZE, total))
+    const next = Math.min(visibleCountRef.current + PAGE_SIZE, total)
+    if (next >= total - 72) {
+      expandPool()
+    }
   }, [poolReady, loading, expandPool])
 
   const filterDef    = TYPE_FILTERS.find(f => f.key === typeFilter)

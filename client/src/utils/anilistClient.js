@@ -22,10 +22,12 @@ const MAX_RETRIES = 3
 
 const queue = []
 let processing = false
+let pausedUntil = 0 // set on a 429: AniList locks the whole IP out, not one query
 const requestTimestamps = [] // rolling window of request start times
 
 function msUntilSlotFree() {
   const now = Date.now()
+  if (pausedUntil > now) return pausedUntil - now
   while (requestTimestamps.length && now - requestTimestamps[0] > WINDOW_MS) {
     requestTimestamps.shift()
   }
@@ -89,6 +91,8 @@ export async function anilistFetch(query, variables = {}, attempt = 0) {
       }
       const retryAfterHeader = Number(res.headers.get('Retry-After'))
       const retryAfterSeconds = retryAfterHeader > 0 ? retryAfterHeader : (2 ** attempt) * 2
+      // Hold every queued request, not just this one, until the lockout ends.
+      pausedUntil = Math.max(pausedUntil, Date.now() + retryAfterSeconds * 1000)
       await sleep(retryAfterSeconds * 1000)
       return anilistFetch(query, variables, attempt + 1)
     }

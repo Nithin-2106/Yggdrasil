@@ -5,7 +5,12 @@ import { validateBody, ValidationError } from '../_lib/validate.js'
 import { registerSchema, loginSchema } from '../_lib/schemas/auth.js'
 import { rateLimitKey, countRecentAttempts, recordAttempt } from '../_lib/rateLimit.js'
 import { withSentry } from '../_lib/sentry.js'
+import { requireAuth } from '../_lib/auth.js'
 import * as Sentry from '@sentry/node'
+
+// Usernames are matched case-insensitively with a regex, so any regex
+// metacharacters in user input must be escaped first.
+const escapeRegex = (str) => str.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
 
 const signToken = (id) =>
   jwt.sign({ id }, process.env.JWT_SECRET, { expiresIn: '30d' })
@@ -62,7 +67,7 @@ async function handler(req, res) {
       const exists = await User.findOne({
         $or: [
           { email: email.toLowerCase() },
-          { username: { $regex: `^${username.trim()}$`, $options: 'i' } }
+          { username: { $regex: `^${escapeRegex(username.trim())}$`, $options: 'i' } }
         ]
       })
       if (exists)
@@ -83,20 +88,8 @@ async function handler(req, res) {
 
     // GET /api/auth/me
     if (action === 'me' && req.method === 'GET') {
-      const authHeader = req.headers.authorization
-      if (!authHeader?.startsWith('Bearer '))
-        return res.status(401).json({ message: 'No token' })
-      const token = authHeader.split(' ')[1]
-
-      let decoded
-      try {
-        decoded = jwt.verify(token, process.env.JWT_SECRET)
-      } catch {
-        return res.status(401).json({ message: 'Invalid or expired token' })
-      }
-
-      const user = await User.findById(decoded.id).select('-password')
-      if (!user) return res.status(404).json({ message: 'User not found' })
+      const { user, error, status } = await requireAuth(req)
+      if (error) return res.status(status).json({ message: error })
       return res.json({
         id: user._id, username: user.username,
         email: user.email, profileImage: user.profileImage
@@ -110,7 +103,7 @@ async function handler(req, res) {
     }
     console.error('Auth handler error:', err)
     Sentry.captureException(err)
-    return res.status(500).json({ message: err.message || 'Internal server error' })
+    return res.status(500).json({ message: 'Internal server error' })
   }
 }
 

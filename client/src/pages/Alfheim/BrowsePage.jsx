@@ -2,6 +2,7 @@
 import { useState, useEffect, useRef, useCallback } from 'react'
 import { useIsCompact } from '../../hooks/useMediaQuery'
 import { anilistFetch } from '../../utils/anilistClient'
+import { detectAnimeFormat } from '../../utils/anilistAnimeSearch'
 
 const PER_PAGE  = 25
 const PAGE_SIZE = 24
@@ -10,7 +11,6 @@ const C = {
   bg:            '#050C10',
   surface:       '#0A1A20',
   surfaceHover:  '#0E2228',
-  input:         '#071318',
   primary:       '#5EEAD4',
   primarySoft:   'rgba(94,234,212,0.12)',
   aurora:        '#C084FC',
@@ -31,10 +31,10 @@ const SORT_MODES = [
 
 const FORMAT_FILTERS = [
   { key: 'all',     label: 'All',     color: C.primary, formats: null },
-  { key: 'tv',      label: 'Series',  color: C.primary, formats: ['TV', 'TV_SHORT'] },
+  { key: 'tv',      label: 'Series',  color: C.primary, formats: ['TV', 'TV_SHORT', 'ONA'] },
   { key: 'movie',   label: 'Movie',   color: C.gold,     formats: ['MOVIE'] },
   { key: 'ova',     label: 'OVA',     color: C.aurora,   formats: ['OVA'] },
-  { key: 'special', label: 'Special', color: C.green,    formats: ['SPECIAL', 'ONA'] },
+  { key: 'special', label: 'Special', color: C.green,    formats: ['SPECIAL'] },
 ]
 
 const MEDIA_FIELDS = `
@@ -82,16 +82,8 @@ function buildQuery(sortKey, formatKey, page) {
   }
 }
 
-function detectFormat(item) {
-  const f = (item.format || '').toUpperCase()
-  if (f === 'MOVIE')   return 'Movie'
-  if (f === 'OVA')     return 'OVA'
-  if (f === 'SPECIAL' || f === 'ONA') return 'Special'
-  return 'Series'
-}
-
 function formatColor(item) {
-  const t = detectFormat(item)
+  const t = detectAnimeFormat(item)
   if (t === 'Movie')   return C.gold
   if (t === 'OVA')     return C.aurora
   if (t === 'Special') return C.green
@@ -145,7 +137,7 @@ function SkeletonCard() {
 function AnimeCard({ item, onNavigate }) {
   const [hovered, setHovered] = useState(false)
   const fColor = formatColor(item)
-  const format = detectFormat(item)
+  const format = detectAnimeFormat(item)
   const title  = getTitle(item)
   const cover  = getCover(item)
   const score  = formatScore(item.averageScore)
@@ -389,9 +381,10 @@ export default function BrowsePage({ onNavigate }) {
       const hasNext = data.Page?.pageInfo?.hasNextPage ?? false
       const existingIds = new Set(pool.current.map(i => i.id))
       const fresh = items.filter(i => !existingIds.has(i.id) && getCover(i) !== '')
+      // Advance even if every item was a duplicate, or the same page is refetched forever
+      nextPage.current += 1
       if (fresh.length > 0) {
         pool.current = [...pool.current, ...fresh]
-        nextPage.current += 1
         setPoolSize(pool.current.length)
       }
       if (!hasNext) exhausted.current = true
@@ -403,12 +396,10 @@ export default function BrowsePage({ onNavigate }) {
 
   const onSentinelVisible = useCallback(() => {
     if (!poolReady || loading) return
-    setVisibleCount(prev => {
-      const next = Math.min(prev + PAGE_SIZE, pool.current.length)
-      if (!exhausted.current && pool.current.length - prev < 48) expandPool()
-      return next
-    })
-  }, [poolReady, loading, expandPool])
+    // Side effect kept out of the state updater (updaters must be pure)
+    if (!exhausted.current && pool.current.length - visibleCount < 48) expandPool()
+    setVisibleCount(prev => Math.min(prev + PAGE_SIZE, pool.current.length))
+  }, [poolReady, loading, expandPool, visibleCount])
 
   const displayed    = pool.current.slice(0, visibleCount)
   const activeFilter = FORMAT_FILTERS.find(f => f.key === formatFilter)
@@ -525,7 +516,7 @@ export default function BrowsePage({ onNavigate }) {
       )}
 
       {/* ── Infinite scroll sentinel ── */}
-      {!loading && hasMore && <ScrollSentinel onVisible={onSentinelVisible} />}
+      {!loading && hasMore && <ScrollSentinel key={`${poolSize}-${expanding}`} onVisible={onSentinelVisible} />}
 
       {/* ── End of results ── */}
       {!loading && poolReady && !hasMore && poolSize > 0 && (

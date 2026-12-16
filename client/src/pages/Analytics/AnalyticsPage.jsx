@@ -23,8 +23,6 @@ const C = {
   textMuted:    '#8899B4',
   textDim:      '#3D4F6B',
   border:       'rgba(201,168,76,0.2)',
-  green:        '#22C55E',
-  red:          '#EF4444',
 }
 
 const REALMS = [
@@ -64,13 +62,11 @@ function normalizedStatus(s) {
   return (s || '').toLowerCase().trim()
 }
 
-function resolveYear(e) {
-  return (
-    e.seasonYear || e.year || e.releaseYear ||
-    (e.startDate ? new Date(e.startDate).getFullYear() : null) ||
-    (e.first_air_date ? new Date(e.first_air_date).getFullYear() : null) ||
-    null
-  )
+// Local-calendar YYYY-MM-DD key (toISOString would give the UTC date instead)
+function ymd(date) {
+  const m = String(date.getMonth() + 1).padStart(2, '0')
+  const d = String(date.getDate()).padStart(2, '0')
+  return `${date.getFullYear()}-${m}-${d}`
 }
 
 function polarToCartesian(cx, cy, r, angleDeg) {
@@ -346,7 +342,7 @@ function buildHeatmapWeeks(countsByDate) {
   while (cur <= today) {
     const week = []
     for (let d = 0; d < 7; d++) {
-      const dateStr = cur.toISOString().split('T')[0]
+      const dateStr = ymd(cur)
       week.push({
         date: new Date(cur),
         dateStr,
@@ -382,14 +378,14 @@ function ActivityHeatmap({ countsByDate, accent }) {
   }
 
   let lastMonth = null
-  const monthLabels = weeks.map((week) => {
+  const monthLabels = []
+  for (const week of weeks) {
     const firstOfMonth = week.find(d => d.date.getDate() <= 7)
-    if (!firstOfMonth) return null
-    const m = firstOfMonth.date.getMonth()
-    if (m === lastMonth) return null
+    const m = firstOfMonth ? firstOfMonth.date.getMonth() : null
+    if (m === null || m === lastMonth) { monthLabels.push(null); continue }
     lastMonth = m
-    return MONTH_ABBR[m]
-  })
+    monthLabels.push(MONTH_ABBR[m])
+  }
 
   return (
     <div>
@@ -474,20 +470,29 @@ export default function AnalyticsPage() {
   const navigate = useNavigate()
   const isCompact = useIsCompact()
 
-  const [data, setData]       = useState({ anime: [], manga: [], drama: [] })
-  const [loading, setLoading] = useState(true)
-  const [filter, setFilter]   = useState('all')
+  const [data, setData]           = useState({ anime: [], manga: [], drama: [] })
+  const [loadedFor, setLoadedFor] = useState(null)
+  const [filter, setFilter]       = useState('all')
+
+  // Track which user the current data belongs to, so switching accounts shows
+  // the loading state instead of the previous user's numbers.
+  const userKey = user ? (user.id ?? user._id ?? user.email ?? 'user') : null
+  const loading = loadedFor !== userKey
 
   useEffect(() => {
-    if (!user) return
+    if (!userKey) return
+    let cancelled = false
     Promise.all([
       axios.get(API.anime).catch(() => ({ data: [] })),
       axios.get(API.manga).catch(() => ({ data: [] })),
       axios.get(API.drama).catch(() => ({ data: [] })),
     ]).then(([a, m, d]) => {
+      if (cancelled) return
       setData({ anime: a.data, manga: m.data, drama: d.data })
-    }).finally(() => setLoading(false))
-  }, [user])
+      setLoadedFor(userKey)
+    })
+    return () => { cancelled = true }
+  }, [userKey])
 
   const activeRealm = REALMS.find(r => r.key === filter)
 
@@ -526,7 +531,7 @@ export default function AnalyticsPage() {
     const counts = {}
     entries.forEach(e => {
       if (!e.createdAt) return
-      const key = e.createdAt.split('T')[0]
+      const key = ymd(new Date(e.createdAt))
       counts[key] = (counts[key] || 0) + 1
     })
     return counts
@@ -555,7 +560,7 @@ export default function AnalyticsPage() {
 
   const yearData = useMemo(() => {
     const counts = {}
-    entries.forEach(e => { const y = resolveYear(e); if (y) counts[y] = (counts[y] || 0) + 1 })
+    entries.forEach(e => { const y = e.year; if (y) counts[y] = (counts[y] || 0) + 1 })
     return Object.entries(counts).sort((a, b) => Number(a[0]) - Number(b[0]))
   }, [entries])
 

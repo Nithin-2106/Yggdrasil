@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef } from 'react'
+import { useState, useEffect, useMemo, useRef } from 'react'
 import { searchDramas, detectDramaType } from '../../utils/tmdbSearch'
 import { useIsCompact } from '../../hooks/useMediaQuery'
 
@@ -218,7 +218,7 @@ function ResultCard({ item, onSelect }) {
 }
 
 // ── Empty state ───────────────────────────────────────────────────────────────
-function EmptyResults({ query }) {
+function EmptyResults({ query, filterLabel }) {
   const corners = [
     { top: 10, left: 10, borderTop: `1px solid ${C.gold}44`, borderLeft: `1px solid ${C.gold}44` },
     { top: 10, right: 10, borderTop: `1px solid ${C.gold}44`, borderRight: `1px solid ${C.gold}44` },
@@ -240,25 +240,32 @@ function EmptyResults({ query }) {
         ᛟ
       </div>
       <div style={{ fontFamily: '"Cinzel", serif', fontSize: '13px', letterSpacing: '0.25em', color: C.textMuted, marginBottom: '8px' }}>
-        No results found
+        {filterLabel ? 'No matches for this filter' : 'No results found'}
       </div>
       <div style={{ fontSize: '12px', color: C.textDim, letterSpacing: '0.05em' }}>
-        No dramas found for <span style={{ color: C.electric }}>"{query}"</span> — try a different title
+        {filterLabel ? (
+          <>No {filterLabel} dramas among the results for <span style={{ color: C.electric }}>"{query}"</span> — try another filter</>
+        ) : (
+          <>No dramas found for <span style={{ color: C.electric }}>"{query}"</span> — try a different title</>
+        )}
       </div>
     </div>
   )
 }
 
 // ── Main SearchPage ───────────────────────────────────────────────────────────
-export default function SearchPage({ query: initialQuery, onSelectDrama }) {
+// Midgard keys this component on the URL query (?q=), so a new query remounts
+// it with fresh state; the URL is the source of truth for the active search.
+export default function SearchPage({ query: initialQuery, onSearch, onSelectDrama }) {
+  const initialTerm = (initialQuery || '').trim()
   const [query, setQuery]               = useState(initialQuery || '')
   const [results, setResults]           = useState([])
-  const [filtered, setFiltered]         = useState([])
-  const [loading, setLoading]           = useState(false)
-  const [searched, setSearched]         = useState(false)
+  // Seeded from the URL query so the mount search needs no synchronous setState
+  const [loading, setLoading]           = useState(!!initialTerm)
+  const [searched, setSearched]         = useState(initialTerm) // last searched term ('' = none yet)
   const [activeFilter, setActiveFilter] = useState('All')
   const [focused, setFocused]           = useState(false)
-  const inputRef = useRef(null)
+  const searchReq = useRef(0)
   const isCompact = useIsCompact()
 
   const filters = [
@@ -268,41 +275,49 @@ export default function SearchPage({ query: initialQuery, onSelectDrama }) {
   { label: 'Jdrama', display: 'Japanese', color: C.indigo },
 ]
 
-  const runSearch = async (q) => {
-    if (!q.trim()) return
-    setLoading(true)
-    setSearched(true)
-    setActiveFilter('All')
+  // Async part of a search; responses from superseded requests are ignored.
+  const fetchResults = async (q) => {
+    const reqId = ++searchReq.current
     try {
       const res = await searchDramas(q)
-      setResults(res)
+      if (reqId === searchReq.current) setResults(res)
     } catch {
-      setResults([])
+      if (reqId === searchReq.current) setResults([])
     } finally {
-      setLoading(false)
+      if (reqId === searchReq.current) setLoading(false)
     }
   }
 
-  // Auto-search when query arrives from navbar
-  useEffect(() => {
-    if (initialQuery) {
-      setQuery(initialQuery)
-      runSearch(initialQuery)
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [initialQuery])
+  const runSearch = (q) => {
+    if (!q.trim()) return
+    setLoading(true)
+    setSearched(q.trim())
+    setActiveFilter('All')
+    fetchResults(q)
+  }
 
-  // Apply filter whenever results or activeFilter change
-  useEffect(() => {
-    if (activeFilter === 'All') {
-      setFiltered(results)
-    } else {
-      setFiltered(results.filter(item => detectType(item).label === activeFilter))
-    }
-  }, [results, activeFilter])
+  // Run the search for the URL query (navbar or in-page submit) on mount;
+  // loading/searched state is already seeded from it above.
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  useEffect(() => { if (initialTerm) fetchResults(initialQuery) }, [])
+
+  const filtered = useMemo(() => (
+    activeFilter === 'All'
+      ? results
+      : results.filter(item => detectType(item).label === activeFilter)
+  ), [results, activeFilter])
+
+  // Push the term into the URL (?q=) so Back/refresh and the page header stay
+  // in sync; re-submitting the current term just re-runs the search.
+  const submitSearch = () => {
+    const q = query.trim()
+    if (!q) return
+    if (onSearch && q !== (initialQuery || '').trim()) onSearch(q)
+    else runSearch(q)
+  }
 
   const handleKeyDown = (e) => {
-    if (e.key === 'Enter') runSearch(query)
+    if (e.key === 'Enter') submitSearch()
   }
 
   return (
@@ -327,7 +342,6 @@ export default function SearchPage({ query: initialQuery, onSelectDrama }) {
             transition: 'color 0.25s',
           }}>⌕</span>
           <input
-            ref={inputRef}
             value={query}
             onChange={e => setQuery(e.target.value)}
             onKeyDown={handleKeyDown}
@@ -350,7 +364,7 @@ export default function SearchPage({ query: initialQuery, onSelectDrama }) {
           />
         </div>
         <button
-          onClick={() => runSearch(query)}
+          onClick={submitSearch}
           disabled={loading}
           style={{
             fontFamily: '"Cinzel", serif',
@@ -427,7 +441,12 @@ export default function SearchPage({ query: initialQuery, onSelectDrama }) {
       }}>
         {loading && Array.from({ length: 12 }).map((_, i) => <SkeletonCard key={i} />)}
 
-        {!loading && searched && filtered.length === 0 && <EmptyResults query={query} />}
+        {!loading && searched && filtered.length === 0 && (
+          <EmptyResults
+            query={searched}
+            filterLabel={results.length > 0 ? filters.find(f => f.label === activeFilter)?.display : null}
+          />
+        )}
 
         {!loading && filtered.map(item => (
           <ResultCard key={item.id} item={item} onSelect={onSelectDrama} />

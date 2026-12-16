@@ -24,7 +24,6 @@ const C = {
   primary:      '#A78BFA',
   primarySoft:  'rgba(167,139,250,0.12)',
   crimson:      '#F43F5E',
-  crimsonSoft:  'rgba(244,63,94,0.15)',
   gold:         '#FCD34D',
   green:        '#34D399',
   silver:       '#94A3B8',
@@ -55,7 +54,7 @@ function myRatingColor(r) {
 }
 function formatDate(iso) {
   if (!iso) return null
-  return new Date(iso).toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' })
+  return new Date(iso).toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric', timeZone: 'UTC' })
 }
 function anilistDateToString(dateObj) {
   if (!dateObj?.year) return null
@@ -708,7 +707,7 @@ function StaffCard({ edge }) {
 
 // ── Relation card ─────────────────────────────────────────────────────────────
 
-function RelationCard({ edge }) {
+function RelationCard({ edge, onOpen }) {
   const [hov, setHov] = useState(false)
   const rel     = edge.node
   const relType = edge.relationType
@@ -717,10 +716,15 @@ function RelationCard({ edge }) {
     PREQUEL: C.primary, SEQUEL: C.crimson, ADAPTATION: C.gold,
     SIDE_STORY: C.silver, SPIN_OFF: C.silver, ALTERNATIVE: C.silver, SOURCE: C.green,
   }[relType] || C.textDim
+  const clickable = !!onOpen && !!rel?.id && (rel.type === 'MANGA' || rel.type === 'ANIME')
 
   return (
     <div onMouseEnter={() => setHov(true)} onMouseLeave={() => setHov(false)}
-      style={{ width: '110px', flexShrink: 0, transform: hov ? 'translateY(-4px)' : 'none', transition: 'transform 0.2s' }}
+      onClick={clickable ? () => onOpen(rel) : undefined}
+      onKeyDown={clickable ? (e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onOpen(rel) } }) : undefined}
+      role={clickable ? 'link' : undefined}
+      tabIndex={clickable ? 0 : undefined}
+      style={{ width: '110px', flexShrink: 0, transform: hov ? 'translateY(-4px)' : 'none', transition: 'transform 0.2s', cursor: clickable ? 'pointer' : 'default' }}
     >
       <div style={{
         width: '110px', height: '150px', background: C.surface,
@@ -752,7 +756,7 @@ function RelationCard({ edge }) {
 
 // ── Main InfoPage ─────────────────────────────────────────────────────────────
 
-export default function InfoPage({ anilistId }) {
+export default function InfoPage({ anilistId, onBack, onNavigate }) {
   const navigate = useNavigate()
   const { user }  = useAuth()
   const [data, setData]             = useState(null)
@@ -764,37 +768,36 @@ export default function InfoPage({ anilistId }) {
 
   // fetchExisting is stable after mount — defined with useCallback so it
   // can be called both inside the load effect and after modal saves
-  const fetchExisting = useCallback(async (mangaId) => {
+  const fetchExisting = useCallback(async (mangaId, isCancelled = () => false) => {
     try {
-      const r = await axios.get(API)
-      const found = r.data.find(e => e.anilistId === mangaId)
-      setExisting(found || null)
+      const r = await axios.get(API, { params: { anilistId: mangaId } })
+      if (!isCancelled()) setExisting(r.data?.[0] ?? null)
     } catch {
       // silently ignore — user may not be logged in
     }
   }, [])
 
+  // The shell keys this page by id (ErrorBoundary key `Info:<id>`), so a new
+  // title always remounts with fresh state — no manual reset needed here.
   useEffect(() => {
     if (!anilistId) return
     window.scrollTo({ top: 0, behavior: 'instant' })
-    setLoading(true)
-    setShowModal(false)
-    setShowAllChars(false)
-    setData(null)
-    setExisting(null)
 
+    let cancelled = false
     const run = async () => {
       try {
-        const d = await fetchMangaDetail(anilistId)
+        const d = await fetchMangaDetail(Number(anilistId))
+        if (cancelled) return
         setData(d)
-        if (d) await fetchExisting(d.id)
+        if (d) await fetchExisting(d.id, () => cancelled)
       } catch (err) {
-        console.error('InfoPage fetch error:', err)
+        if (!cancelled) console.error('InfoPage fetch error:', err)
       } finally {
-        setLoading(false)
+        if (!cancelled) setLoading(false)
       }
     }
     run()
+    return () => { cancelled = true }
   }, [anilistId, fetchExisting])
 
   if (loading) return (
@@ -828,21 +831,28 @@ export default function InfoPage({ anilistId }) {
     ['Story', 'Art', 'Story & Art', 'Original Story', 'Character Design', 'Original Character Design'].includes(e.role)
   ).slice(0, 8)
 
-  const charEdges = (data.characters?.edges || [])
+  const charEdges = [...(data.characters?.edges || [])]
     .sort((a, b) => {
       const order = { MAIN: 0, SUPPORTING: 1, BACKGROUND: 2 }
       return (order[a.role] ?? 2) - (order[b.role] ?? 2)
     })
     .slice(0, 24)
 
-  const relationEdges = (data.relations?.edges || []).filter(e => e.node?.type !== 'CHARACTER')
+  const relationEdges = data.relations?.edges || []
 
   const tags = (data.tags || [])
     .filter(t => !t.isMediaSpoiler)
     .sort((a, b) => (b.rank || 0) - (a.rank || 0))
     .slice(0, 20)
 
-  const readLinks = (data.externalLinks || []).filter(l => l.type === 'STREAMING' || l.type === 'INFO')
+  const readLinks = (data.externalLinks || []).filter(l => l.type === 'STREAMING')
+
+  // MANGA relations open in Valhalla; ANIME relations jump to Alfheim's Info page
+  const openRelation = (node) => {
+    if (!node?.id) return
+    if (node.type === 'MANGA') onNavigate?.('Info', String(node.id))
+    else if (node.type === 'ANIME') navigate(`/alfheim?page=Info&id=${node.id}`)
+  }
 
   return (
     <div style={{ animation: 'fadeIn 0.4s ease' }}>
@@ -850,6 +860,18 @@ export default function InfoPage({ anilistId }) {
         @keyframes fadeIn  { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
         @keyframes shimmer { 0%   { background-position: -200% 0; } 100% { background-position: 200% 0; } }
       `}</style>
+
+      {/* Back button */}
+      {onBack && (
+        <div style={{ marginBottom: '36px' }}>
+          <button
+            onClick={onBack}
+            style={{ fontFamily: '"Cinzel", serif', fontSize: '11px', letterSpacing: '0.25em', color: C.textDim, background: 'transparent', border: 'none', cursor: 'pointer', padding: 0, display: 'flex', alignItems: 'center', gap: '8px', transition: 'color 0.2s' }}
+            onMouseEnter={(e) => { e.currentTarget.style.color = C.primary }}
+            onMouseLeave={(e) => { e.currentTarget.style.color = C.textDim }}
+          >← Back</button>
+        </div>
+      )}
 
       {/* Hero */}
       <div style={{ position: 'relative', marginBottom: isCompact ? '40px' : '60px' }}>
@@ -961,7 +983,7 @@ export default function InfoPage({ anilistId }) {
                   </span>
                 )}
               </h2>
-              {altTitle && altTitle !== title && (
+              {altTitle && (
                 <div style={{ fontSize: '14px', color: C.textMuted, marginTop: '6px', fontStyle: 'italic', letterSpacing: '0.04em' }}>{altTitle}</div>
               )}
               {nativeTitle && (
@@ -993,7 +1015,7 @@ export default function InfoPage({ anilistId }) {
                 </div>
                 {!existing && <div style={{ fontSize: '10px', color: C.textDim, marginTop: '3px', letterSpacing: '0.05em' }}>Not in list</div>}
               </div>
-              {data.popularity && (
+              {data.popularity > 0 && (
                 <div>
                   <div style={{ fontSize: '9px', letterSpacing: '0.3em', color: C.textDim, fontFamily: '"Cinzel", serif', textTransform: 'uppercase', marginBottom: '5px' }}>ᚱ Popularity</div>
                   <div style={{ fontFamily: '"Cinzel", serif', fontSize: isCompact ? '24px' : '28px', fontWeight: 700, color: C.primary, lineHeight: 1 }}>#{data.popularity}</div>
@@ -1198,7 +1220,7 @@ export default function InfoPage({ anilistId }) {
         <div style={{ marginBottom: '56px' }}>
           <SectionDivider title="Related Titles" rune="ᚦ" right={`${relationEdges.length} related`} />
           <div style={{ display: 'flex', gap: '14px', flexWrap: 'wrap' }}>
-            {relationEdges.map((edge, i) => <RelationCard key={i} edge={edge} />)}
+            {relationEdges.map((edge, i) => <RelationCard key={i} edge={edge} onOpen={openRelation} />)}
           </div>
         </div>
       )}

@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react'
+import { useState } from 'react'
 import { useIsCompact } from '../../hooks/useMediaQuery'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import SearchPage  from './SearchPage'
@@ -13,16 +13,12 @@ import { useAuth } from '../../context/AuthContext'
 const C = {
   bg:           '#0A0810',
   surface:      '#120F1E',
-  surfaceHover: '#17132A',
   input:        '#0D0A18',
   primary:      '#A78BFA',
   primarySoft:  'rgba(167,139,250,0.12)',
   crimson:      '#F43F5E',
-  crimsonSoft:  'rgba(244,63,94,0.15)',
   gold:         '#FCD34D',
   goldSoft:     'rgba(252,211,77,0.15)',
-  green:        '#34D399',
-  red:          '#F87171',
   text:         '#EDE9FE',
   textMuted:    '#A89BC2',
   textDim:      '#4A3F6B',
@@ -210,9 +206,13 @@ function Navbar({ activePage, onNavigate, onSearch, isCompact }) {
   const navigate = useNavigate()
   const links    = ['Dashboard', 'Browse', 'My List']
   const [menuOpen, setMenuOpen] = useState(false)
+  const [prevCompact, setPrevCompact] = useState(isCompact)
 
   // Auto-close the mobile panel if the viewport grows past the breakpoint
-  useEffect(() => { if (!isCompact) setMenuOpen(false) }, [isCompact])
+  if (isCompact !== prevCompact) {
+    setPrevCompact(isCompact)
+    if (!isCompact) setMenuOpen(false)
+  }
 
   const handleNav = (page) => {
     onNavigate(page)
@@ -475,9 +475,38 @@ function PageTitle({ activePage, searchQuery }) {
   )
 }
 
+// ── Signed-out My List prompt ────────────────────────────────────────────────
+function SignInPrompt({ onSignIn }) {
+  return (
+    <div style={{
+      padding: '64px 24px', textAlign: 'center',
+      border: `1px dashed ${C.borderPrimary}`, marginTop: '12px',
+    }}>
+      <div style={{ fontFamily: '"Cinzel", serif', fontSize: '28px', color: C.primary + '33', letterSpacing: '0.4em', marginBottom: '14px' }}>⚔</div>
+      <div style={{ fontFamily: '"Cinzel", serif', fontSize: '13px', letterSpacing: '0.25em', color: C.textMuted, textTransform: 'uppercase', marginBottom: '8px' }}>
+        Sign in to view your list
+      </div>
+      <div style={{ fontSize: '12px', color: C.textDim, letterSpacing: '0.05em', marginBottom: '22px' }}>
+        Your reading list is kept with your account.
+      </div>
+      <button
+        onClick={onSignIn}
+        style={{
+          fontFamily: '"Cinzel", serif', fontSize: '11px', letterSpacing: '0.25em',
+          color: C.primary, background: C.primarySoft,
+          border: `1px solid ${C.primary}66`, padding: '10px 24px', cursor: 'pointer',
+          transition: 'all 0.3s ease',
+        }}
+        onMouseEnter={e => { e.currentTarget.style.color = C.gold; e.currentTarget.style.borderColor = `${C.gold}88` }}
+        onMouseLeave={e => { e.currentTarget.style.color = C.primary; e.currentTarget.style.borderColor = `${C.primary}66` }}
+      >SIGN IN</button>
+    </div>
+  )
+}
+
 // ── Main ──────────────────────────────────────────────────────────────────────
 export default function Valhalla() {
-  const { user }    = useAuth()
+  const { user, loading } = useAuth()
   const navigate    = useNavigate()
   const isCompact = useIsCompact()
   const [searchParams, setSearchParams] = useSearchParams()
@@ -487,13 +516,22 @@ export default function Valhalla() {
   const selectedMangaId = searchParams.get('id') || null
 
   const handleNavigate = (page, payload = '') => {
-    if (page === 'My List' && !user) { navigate('/profile'); return }
-    const next = new URLSearchParams(searchParams)
-    next.set('page', page)
+    if (page === 'My List' && !user && !loading) { navigate('/profile'); return }
+    // Start from a clean slate so stale q/id params don't linger on other pages
+    const next = new URLSearchParams({ page })
     if (page === 'Search') next.set('q', payload)
     if (page === 'Info')   next.set('id', payload)
     setSearchParams(next)
   }
+
+  // Back from Info: return to wherever the user came from if there is in-app
+  // history; otherwise land on Dashboard.
+  const handleBack = () => {
+    if (window.history.state?.idx > 0) navigate(-1)
+    else handleNavigate('Dashboard')
+  }
+
+  const showSignInPrompt = activePage === 'My List' && !user && !loading
 
   return (
     <div style={{ minHeight:'100vh', background:C.bg, color:C.text, overflowX:'hidden' }}>
@@ -512,24 +550,24 @@ export default function Valhalla() {
         <PageTitle activePage={activePage} searchQuery={searchQuery} />
 
         <ErrorBoundary
+          key={activePage === 'Info' ? `Info:${selectedMangaId}` : activePage}
           colors={C}
           realmName="Valhalla"
           onReturnHome={() => handleNavigate('Dashboard')}
         >
           {activePage === 'Dashboard' && <Dashboard   onNavigate={handleNavigate} isCompact={isCompact} />}
           {activePage === 'Browse'    && <BrowsePage  onNavigate={handleNavigate} />}
-          {activePage === 'My List'   && <MyList      onNavigate={handleNavigate} />}
+          {activePage === 'My List'   && user && <MyList onNavigate={handleNavigate} />}
+          {showSignInPrompt && <SignInPrompt onSignIn={() => navigate('/profile')} />}
           {activePage === 'Search'    && (
             <SearchPage
               query={searchQuery}
+              onSearch={q => handleNavigate('Search', q)}
               onSelectManga={item => handleNavigate('Info', item.id)}
             />
           )}
           {activePage === 'Info' && (
-            <InfoPage
-              anilistId={selectedMangaId}
-              onBack={() => handleNavigate('Search', searchQuery)}
-            />
+            <InfoPage anilistId={selectedMangaId} onBack={handleBack} onNavigate={handleNavigate} />
           )}
         </ErrorBoundary>
       </main>

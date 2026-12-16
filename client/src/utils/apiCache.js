@@ -23,6 +23,16 @@ function setCached(key, value, ttlMs) {
 }
 
 /**
+ * Thrown from inside a `withCache` callback to hand `value` back to the
+ * caller WITHOUT caching it — for helpers that swallow errors and return a
+ * fallback ([] / null). Without this, one failed request was cached as
+ * "no results" for the whole TTL.
+ */
+export class Uncached {
+  constructor(value) { this.value = value }
+}
+
+/**
  * Runs `fn()` and caches its resolved value under `key` for `ttlMs`.
  * - A fresh, unexpired hit returns immediately with no network call.
  * - Concurrent calls with the same key while one is in flight share the
@@ -40,6 +50,9 @@ export async function withCache(key, ttlMs, fn) {
       const value = await fn()
       setCached(key, value, ttlMs)
       return value
+    } catch (err) {
+      if (err instanceof Uncached) return err.value
+      throw err
     } finally {
       pending.delete(key)
     }
@@ -47,10 +60,4 @@ export async function withCache(key, ttlMs, fn) {
 
   pending.set(key, promise)
   return promise
-}
-
-// Exposed mainly for debugging / manual invalidation if ever needed.
-export function clearApiCache() {
-  cache.clear()
-  pending.clear()
 }

@@ -1,5 +1,5 @@
 // client/src/pages/Alfheim/SearchPage.jsx
-import { useState, useEffect, useRef } from 'react'
+import { useState, useEffect, useRef, useMemo } from 'react'
 import { useIsCompact } from '../../hooks/useMediaQuery'
 import {
   searchAnime,
@@ -18,7 +18,6 @@ const C = {
   primary:      '#5EEAD4',
   primarySoft:  'rgba(94,234,212,0.12)',
   aurora:       '#C084FC',
-  crimson:      '#F43F5E',
   green:        '#34D399',
   gold:         '#A3E635',
   text:         '#E0F7F4',
@@ -252,52 +251,64 @@ function EmptyResults({ query }) {
 }
 
 // ── Main SearchPage ───────────────────────────────────────────────────────────
-export default function SearchPage({ query: initialQuery, onSelectAnime }) {
+export default function SearchPage({ query: initialQuery, onSearch, onSelectAnime }) {
   const [query, setQuery]               = useState(initialQuery || '')
+  const [prevInitial, setPrevInitial]   = useState(initialQuery)
   const [results, setResults]           = useState([])
-  const [filtered, setFiltered]         = useState([])
   const [loading, setLoading]           = useState(false)
   const [searched, setSearched]         = useState(false)
   const [activeFilter, setActiveFilter] = useState('All')
   const [focused, setFocused]           = useState(false)
-  const inputRef = useRef(null)
+  const requestId = useRef(0)
   const isCompact = useIsCompact()
 
   const runSearch = async (q) => {
     if (!q.trim()) return
+    const id = ++requestId.current
     setLoading(true)
     setSearched(true)
     setActiveFilter('All')
     try {
       const res = await searchAnime(q)
+      if (id !== requestId.current) return
       setResults(res)
     } catch {
+      if (id !== requestId.current) return
       setResults([])
     } finally {
-      setLoading(false)
+      if (id === requestId.current) setLoading(false)
     }
   }
 
-  // Auto-search when query arrives from navbar
+  // Keep the input in sync when ?q= changes (navbar search, Back/Forward)
+  if (initialQuery !== prevInitial) {
+    setPrevInitial(initialQuery)
+    if (initialQuery) setQuery(initialQuery)
+  }
+
+  // The URL (?q=) is the source of truth — search whenever it changes
   useEffect(() => {
-    if (initialQuery) {
-      setQuery(initialQuery)
-      runSearch(initialQuery)
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    if (initialQuery) runSearch(initialQuery)
   }, [initialQuery])
 
-  // Apply filter whenever results or activeFilter change
-  useEffect(() => {
-    if (activeFilter === 'All') {
-      setFiltered(results)
-    } else {
-      setFiltered(results.filter(item => detectAnimeFormat(item) === activeFilter))
-    }
-  }, [results, activeFilter])
+  const filtered = useMemo(
+    () => activeFilter === 'All'
+      ? results
+      : results.filter(item => detectAnimeFormat(item) === activeFilter),
+    [results, activeFilter],
+  )
+
+  // Push the query into the URL; the effect above runs the actual search.
+  // Re-submitting the same query won't change the URL, so search directly.
+  const submitSearch = () => {
+    const q = query.trim()
+    if (!q) return
+    if (q === initialQuery || !onSearch) runSearch(q)
+    else onSearch(q)
+  }
 
   const handleKeyDown = (e) => {
-    if (e.key === 'Enter') runSearch(query)
+    if (e.key === 'Enter') submitSearch()
   }
 
   return (
@@ -322,7 +333,6 @@ export default function SearchPage({ query: initialQuery, onSelectAnime }) {
             transition: 'color 0.25s',
           }}>⌕</span>
           <input
-            ref={inputRef}
             value={query}
             onChange={e => setQuery(e.target.value)}
             onKeyDown={handleKeyDown}
@@ -345,7 +355,7 @@ export default function SearchPage({ query: initialQuery, onSelectAnime }) {
           />
         </div>
         <button
-          onClick={() => runSearch(query)}
+          onClick={submitSearch}
           disabled={loading}
           style={{
             fontFamily: '"Cinzel", serif',

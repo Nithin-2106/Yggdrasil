@@ -97,6 +97,41 @@ describe('POST /api/auth/register', () => {
     expect(res.statusCode).toBe(400)
   })
 
+  it('treats regex characters in a username literally', async () => {
+    await User.create({ username: 'Shadow', email: 'a@example.com', password: 'hunter22' })
+
+    // ".*" would have matched every existing username before escaping
+    const { req, res } = mockReqRes({
+      method: 'POST',
+      query: { action: 'register' },
+      body: { username: '.*', email: 'b@example.com', password: 'hunter22' },
+    })
+
+    await handler(req, res)
+
+    expect(res.statusCode).toBe(201)
+  })
+
+  it('rejects a password over 72 characters', async () => {
+    const { req, res } = mockReqRes({
+      method: 'POST',
+      query: { action: 'register' },
+      body: { username: 'longpw', email: 'l@example.com', password: 'x'.repeat(73) },
+    })
+    await handler(req, res)
+    expect(res.statusCode).toBe(400)
+  })
+
+  it('rejects a non-https profile image', async () => {
+    const { req, res } = mockReqRes({
+      method: 'POST',
+      query: { action: 'register' },
+      body: { username: 'pic', email: 'p@example.com', password: 'hunter22', profileImage: 'javascript:alert(1)' },
+    })
+    await handler(req, res)
+    expect(res.statusCode).toBe(400)
+  })
+
   it('rejects a password under 6 characters', async () => {
     const { req, res } = mockReqRes({
       method: 'POST',
@@ -249,7 +284,7 @@ describe('GET /api/auth/me', () => {
 
     await handler(req, res)
 
-    expect(res.statusCode).toBe(404)
+    expect(res.statusCode).toBe(401)
   })
 })
 

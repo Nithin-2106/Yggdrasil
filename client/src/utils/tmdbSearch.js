@@ -1,8 +1,8 @@
-import { withCache } from './apiCache'
-
-const TTL_SEARCH = 5 * 60 * 1000
 // client/src/utils/tmdbSearch.js
 // Robust TMDB drama search with fallback, scoring, and typo tolerance
+import { withCache, Uncached } from './apiCache'
+
+const TTL_SEARCH = 5 * 60 * 1000
 
 const BASE = '/api/tmdb'
 
@@ -30,16 +30,12 @@ async function safeFetch(url, timeoutMs = 6000) {
   }
 }
 
-// ── Fetch one page of TV search results ──────────────────────────────────────
+// ── Fetch one page of TV search results (rejects on failure) ────────────────
 async function fetchPage(query, page = 1) {
-  try {
-    const data = await safeFetch(
-      `${BASE}?path=search/tv&query=${encodeURIComponent(query)}&include_adult=false&page=${page}`
-    )
-    return data.results || []
-  } catch {
-    return []
-  }
+  const data = await safeFetch(
+    `${BASE}?path=search/tv&query=${encodeURIComponent(query)}&include_adult=false&page=${page}`
+  )
+  return data.results || []
 }
 
 // ── Check if an item is a valid Asian drama ───────────────────────────────────
@@ -146,6 +142,9 @@ export async function searchDramas(query) {
     ]
 
     const pages      = await Promise.allSettled(fetches)
+    // Every request failed (offline, proxy down): return nothing, but don't
+    // cache it as a genuine "no results" for this query.
+    if (pages.every(p => p.status === 'rejected')) throw new Uncached([])
     const allResults = pages.flatMap(p => p.status === 'fulfilled' ? p.value : [])
 
     const unique = dedupe(allResults)

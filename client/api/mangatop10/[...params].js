@@ -3,13 +3,14 @@ import MangaTop10 from '../_lib/models/MangaTop10.js'
 import { requireAuth } from '../_lib/auth.js'
 import { validateBody, ValidationError } from '../_lib/validate.js'
 import { mangaSlotSchema, positionSchema } from '../_lib/schemas/top10.js'
+import { withSentry } from '../_lib/sentry.js'
 
 const emptySlots = () =>
   Array.from({ length: 10 }, (_, i) => ({
     position: i + 1, anilistId: null, title: '', coverImage: '', year: null, type: '', format: ''
   }))
 
-export default async function handler(req, res) {
+async function handler(req, res) {
   await connectDB()
   const { user, error, status } = await requireAuth(req)
   if (error) return res.status(status).json({ message: error })
@@ -29,8 +30,12 @@ const position = isList ? null : (first ? parseInt(first) : null);
 
   // GET /api/mangatop10
   if (isList && req.method === "GET") {
-    let doc = await MangaTop10.findOne({ userId: user._id })
-    if (!doc) doc = await MangaTop10.create({ userId: user._id, entries: emptySlots() })
+    // Atomic get-or-create, so two first visits at once can't create two lists
+    const doc = await MangaTop10.findOneAndUpdate(
+      { userId: user._id },
+      { $setOnInsert: { userId: user._id, entries: emptySlots() } },
+      { upsert: true, returnDocument: 'after' }
+    )
     return res.json(doc)
   }
 
@@ -76,3 +81,4 @@ const position = isList ? null : (first ? parseInt(first) : null);
 
   res.status(405).json({ message: 'Method not allowed' })
 }
+export default withSentry(handler)

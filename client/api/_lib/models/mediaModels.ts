@@ -14,5 +14,7 @@ export const MEDIA_MODELS: Record<MediaType, Model<MediaDocument>> = {
 }
 
 export function isMediaType(value: string | string[] | undefined): value is MediaType {
-  return typeof value === 'string' && value in MEDIA_MODELS
+  // Object.hasOwn, not `in` — `in` also matches inherited keys like
+  // "constructor", which would resolve to a non-model and crash the route.
+  return typeof value === 'string' && Object.hasOwn(MEDIA_MODELS, value)
 }

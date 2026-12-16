@@ -48,6 +48,7 @@ const COUNTRY_FILTERS = [
 const ALL_COUNTRY_TYPES = COUNTRY_FILTERS.map(c => c.type)
 
 const SORT_OPTIONS = [
+  { key: 'createdAt',     label: 'Date Added' },
   { key: 'title',         label: 'Title' },
   { key: 'year',          label: 'Year' },
   { key: 'dateCompleted', label: 'Date Completed' },
@@ -75,11 +76,16 @@ function getCountry(drama) {
 
 function formatDate(iso) {
   if (!iso) return '—'
-  return new Date(iso).toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' })
+  return new Date(iso).toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric', timeZone: 'UTC' })
 }
 
-function emptyMessage(status, searchQuery) {
-  if (searchQuery) return `No results for "${searchQuery}"`
+function emptyMessage(status, searchQuery, countryFiltered = false) {
+  if (searchQuery) return `No results for "${searchQuery}"${countryFiltered ? ' in the selected countries' : ''}`
+  if (countryFiltered) {
+    return status === 'All'
+      ? 'No entries match the selected countries'
+      : `Nothing under "${status}" in the selected countries`
+  }
   if (status === 'All') return 'No entries yet in this realm'
   return `Nothing under "${status}" yet`
 }
@@ -298,14 +304,14 @@ function DramaRow({ drama, index, onNavigate }) {
   )
 }
 
-function EmptyState({ status, searchQuery }) {
+function EmptyState({ status, searchQuery, countryFiltered }) {
   return (
     <tr>
       <td colSpan={TOTAL_COLUMNS}>
         <div style={{ padding: '64px 24px', textAlign: 'center' }}>
           <div style={{ fontFamily: '"Cinzel", serif', fontSize: '32px', color: C.gold + '22', letterSpacing: '0.4em', marginBottom: '16px' }}>ᛗ</div>
           <div style={{ fontFamily: '"Cinzel", serif', fontSize: '13px', letterSpacing: '0.3em', color: C.textDim, textTransform: 'uppercase' }}>
-            {emptyMessage(status, searchQuery)}
+            {emptyMessage(status, searchQuery, countryFiltered)}
           </div>
         </div>
       </td>
@@ -531,14 +537,32 @@ export default function MyList({ onNavigate }) {
   const [sortDir, setSortDir]                     = useState('desc')
   const [selectedCountries, setSelectedCountries] = useState(ALL_COUNTRY_TYPES)
   const [filterOpen, setFilterOpen]               = useState(false)
+  const [loadError, setLoadError]                 = useState(false)
+  const [reloadKey, setReloadKey]                 = useState(0)
   const isCompact = useIsCompact()
 
+  // The country filter can only be changed from the mobile Sort & Filter popup,
+  // so only apply it while that control is available.
+  const countryFiltered = isCompact && selectedCountries.length < ALL_COUNTRY_TYPES.length
+
   useEffect(() => {
+    let cancelled = false
     axios.get(API)
-      .then(r => setDramas(r.data))
-      .catch(console.error)
-      .finally(() => setLoading(false))
-  }, [])
+      .then(r => { if (!cancelled) setDramas(r.data) })
+      .catch(err => {
+        if (cancelled) return
+        console.error(err)
+        setLoadError(true)
+      })
+      .finally(() => { if (!cancelled) setLoading(false) })
+    return () => { cancelled = true }
+  }, [reloadKey])
+
+  const retryLoad = () => {
+    setLoadError(false)
+    setLoading(true)
+    setReloadKey(k => k + 1)
+  }
 
   const counts = useMemo(() => {
     const map = { All: dramas.length }
@@ -551,7 +575,8 @@ export default function MyList({ onNavigate }) {
       setSortDir(d => d === 'asc' ? 'desc' : 'asc')
     } else {
       setSortKey(key)
-      setSortDir('asc')
+      // Date Added defaults to newest first (the list's initial order)
+      setSortDir(key === 'createdAt' ? 'desc' : 'asc')
     }
   }
 
@@ -568,7 +593,7 @@ export default function MyList({ onNavigate }) {
       list = list.filter(d => d.status === activeTab)
     }
 
-    if (selectedCountries.length < ALL_COUNTRY_TYPES.length) {
+    if (countryFiltered) {
       list = list.filter(d => selectedCountries.includes(d.type))
     }
 
@@ -601,7 +626,7 @@ export default function MyList({ onNavigate }) {
       if (aVal > bVal) return sortDir === 'asc' ? 1 : -1
       return 0
     })
-  }, [dramas, activeTab, searchQuery, sortKey, sortDir, selectedCountries])
+  }, [dramas, activeTab, searchQuery, sortKey, sortDir, selectedCountries, countryFiltered])
 
   return (
     <div>
@@ -666,9 +691,9 @@ export default function MyList({ onNavigate }) {
               style={{
                 width: '44px', height: '44px', flexShrink: 0,
                 display: 'flex', alignItems: 'center', justifyContent: 'center',
-                background: selectedCountries.length < ALL_COUNTRY_TYPES.length ? C.electricSoft : C.surface,
-                border: `1px solid ${selectedCountries.length < ALL_COUNTRY_TYPES.length ? C.electric + '66' : C.borderGold}`,
-                color: selectedCountries.length < ALL_COUNTRY_TYPES.length ? C.electric : C.gold,
+                background: countryFiltered ? C.electricSoft : C.surface,
+                border: `1px solid ${countryFiltered ? C.electric + '66' : C.borderGold}`,
+                color: countryFiltered ? C.electric : C.gold,
                 fontSize: '16px', cursor: 'pointer',
               }}
             >☰</button>
@@ -743,13 +768,31 @@ export default function MyList({ onNavigate }) {
         <div style={{ padding: '64px', textAlign: 'center', fontFamily: '"Cinzel", serif', fontSize: '13px', letterSpacing: '0.3em', color: C.textDim }}>
           Loading the realm...
         </div>
+      ) : loadError ? (
+        <div style={{ padding: isCompact ? '48px 16px' : '64px 24px', textAlign: 'center' }}>
+          <div style={{ fontFamily: '"Cinzel", serif', fontSize: isCompact ? '28px' : '32px', color: C.ember + '66', letterSpacing: '0.4em', marginBottom: '14px' }}>ᛗ</div>
+          <div style={{ fontFamily: '"Cinzel", serif', fontSize: isCompact ? '12px' : '13px', letterSpacing: '0.25em', color: C.textMuted, textTransform: 'uppercase', marginBottom: '20px' }}>
+            Couldn't load your list
+          </div>
+          <button
+            onClick={retryLoad}
+            style={{
+              fontFamily: '"Cinzel", serif', fontSize: '11px', letterSpacing: '0.2em',
+              color: C.electric, background: C.electricSoft,
+              border: `1px solid ${C.electric}66`,
+              padding: '0 22px', minHeight: '44px', cursor: 'pointer',
+            }}
+          >
+            RETRY
+          </button>
+        </div>
       ) : isCompact ? (
         <div style={{ display: 'flex', flexDirection: 'column', gap: '10px', marginTop: '14px' }}>
           {filtered.length === 0 ? (
             <div style={{ padding: '48px 16px', textAlign: 'center' }}>
               <div style={{ fontFamily: '"Cinzel", serif', fontSize: '28px', color: C.gold + '22', letterSpacing: '0.4em', marginBottom: '14px' }}>ᛗ</div>
               <div style={{ fontFamily: '"Cinzel", serif', fontSize: '12px', letterSpacing: '0.25em', color: C.textDim, textTransform: 'uppercase' }}>
-                {emptyMessage(activeTab, searchQuery)}
+                {emptyMessage(activeTab, searchQuery, countryFiltered)}
               </div>
             </div>
           ) : (
@@ -770,7 +813,7 @@ export default function MyList({ onNavigate }) {
             </thead>
             <tbody>
               {filtered.length === 0
-                ? <EmptyState status={activeTab} searchQuery={searchQuery} />
+                ? <EmptyState status={activeTab} searchQuery={searchQuery} countryFiltered={countryFiltered} />
                 : filtered.map((drama, i) => (
                     <DramaRow key={drama._id} drama={drama} index={i} onNavigate={onNavigate} />
                   ))

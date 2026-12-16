@@ -11,6 +11,14 @@ const ALLOWED_ORIGINS = (process.env.ALLOWED_ORIGINS || "")
   .map(o => o.trim())
   .filter(Boolean);
 
+// Only the TMDB endpoints the app actually uses — keeps this public proxy
+// from being used as a general-purpose relay for the server's API key.
+const ALLOWED_PATHS = [
+  /^search\/tv$/,
+  /^discover\/tv$/,
+  /^tv\/\d+(\/(credits|images|videos|keywords))?$/,
+];
+
 async function handler(req, res) {
   const origin = req.headers.origin;
   if (origin && ALLOWED_ORIGINS.includes(origin)) {
@@ -27,6 +35,9 @@ async function handler(req, res) {
 
   if (!path) {
     return res.status(400).json({ message: "No path provided" });
+  }
+  if (typeof path !== "string" || !ALLOWED_PATHS.some(re => re.test(path))) {
+    return res.status(400).json({ message: "Path not allowed" });
   }
 
   const tmdbKey = process.env.TMDB_KEY;

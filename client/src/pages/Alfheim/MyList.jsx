@@ -40,6 +40,7 @@ const FORMAT_COLOR = {
 }
 
 const SORT_OPTIONS = [
+  { key: 'createdAt',     label: 'Date Added' },
   { key: 'title',         label: 'Title' },
   { key: 'year',          label: 'Year' },
   { key: 'dateCompleted', label: 'Date Completed' },
@@ -62,7 +63,7 @@ const TOTAL_COLUMNS = COLUMNS.length
 
 function formatDate(iso) {
   if (!iso) return '—'
-  return new Date(iso).toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' })
+  return new Date(iso).toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric', timeZone: 'UTC' })
 }
 
 function emptyMessage(status, searchQuery) {
@@ -463,6 +464,8 @@ function EmptyState({ status, searchQuery }) {
 export default function MyList({ onNavigate }) {
   const [anime,       setAnime]       = useState([])
   const [loading,     setLoading]     = useState(true)
+  const [loadError,   setLoadError]   = useState(false)
+  const [reloadKey,   setReloadKey]   = useState(0)
   const [activeTab,   setActiveTab]   = useState('All')
   const [searchQuery, setSearch]      = useState('')
   const [focused,     setFocused]     = useState(false)
@@ -473,10 +476,16 @@ export default function MyList({ onNavigate }) {
 
   useEffect(() => {
     axios.get(API)
-      .then((r) => setAnime(r.data))
-      .catch(console.error)
+      .then((r) => { setAnime(r.data); setLoadError(false) })
+      .catch((err) => { console.error(err); setLoadError(true) })
       .finally(() => setLoading(false))
-  }, [])
+  }, [reloadKey])
+
+  const retryLoad = () => {
+    setLoading(true)
+    setLoadError(false)
+    setReloadKey((k) => k + 1)
+  }
 
   const counts = useMemo(() => {
     const map = { All: anime.length }
@@ -489,7 +498,8 @@ export default function MyList({ onNavigate }) {
       setSortDir((d) => (d === 'asc' ? 'desc' : 'asc'))
     } else {
       setSortKey(key)
-      setSortDir('asc')
+      // Date Added is the default view: newest first
+      setSortDir(key === 'createdAt' ? 'desc' : 'asc')
     }
   }
 
@@ -660,6 +670,24 @@ export default function MyList({ onNavigate }) {
       {loading ? (
         <div style={{ padding: '64px', textAlign: 'center', fontFamily: '"Cinzel", serif', fontSize: '13px', letterSpacing: '0.3em', color: C.textDim }}>
           Loading the realm...
+        </div>
+      ) : loadError ? (
+        <div style={{ padding: '64px 24px', textAlign: 'center' }}>
+          <div style={{ fontFamily: '"Cinzel", serif', fontSize: '32px', color: C.red + '55', letterSpacing: '0.4em', marginBottom: '16px' }}>ᚨ</div>
+          <div style={{ fontFamily: '"Cinzel", serif', fontSize: '13px', letterSpacing: '0.3em', color: C.red, textTransform: 'uppercase', marginBottom: '20px' }}>
+            Could not load your list
+          </div>
+          <button
+            onClick={retryLoad}
+            style={{
+              fontFamily: '"Cinzel", serif', fontSize: '11px', letterSpacing: '0.2em',
+              color: C.primary, background: C.primarySoft,
+              border: `1px solid ${C.primary}55`,
+              padding: '10px 24px', cursor: 'pointer',
+            }}
+          >
+            Retry
+          </button>
         </div>
       ) : isCompact ? (
         <div style={{ display: 'flex', flexDirection: 'column', gap: '10px', marginTop: '14px' }}>

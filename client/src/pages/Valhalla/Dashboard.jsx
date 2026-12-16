@@ -4,6 +4,7 @@ import Counter from '../../components/Counter'
 import { useAuth } from '../../context/AuthContext'
 import { useNavigate } from 'react-router-dom'
 import { anilistFetch } from '../../utils/anilistClient'
+import { withCache, Uncached } from '../../utils/apiCache'
 import {
   fetchBySort,
   searchManga,
@@ -46,8 +47,12 @@ const DASH_MEDIA_FIELDS = `
   startDate { year }
 `
 
+const POOL_PAGE_TTL = 10 * 60 * 1000 // 10 min — dashboard rails don't need fresher data
+
 // Pulls pages until `target` items pass `accept`, or we run out of pages / hit maxPages.
-async function fetchMangaPool({ sort, extraFilter = '', accept, target, maxPages = 6, perPage = 50 }) {
+// Each page is cached via withCache (failed/null pages are not cached), and
+// `isCancelled` lets callers stop the page loop after unmount.
+async function fetchMangaPool({ sort, extraFilter = '', accept, target, maxPages = 6, perPage = 50, isCancelled = () => false }) {
   const query = `
     query ($page: Int) {
       Page(page: $page, perPage: ${perPage}) {
@@ -65,8 +70,14 @@ async function fetchMangaPool({ sort, extraFilter = '', accept, target, maxPages
   `
   const seen = new Set()
   const pool = []
+  const keyBase = `valhalla:dashPool:${sort}:${extraFilter.replace(/\s+/g, ' ').trim()}:${perPage}`
   for (let page = 1; page <= maxPages; page++) {
-    const data = await anilistFetch(query, { page })
+    if (isCancelled()) break
+    const data = await withCache(`${keyBase}:p${page}`, POOL_PAGE_TTL, async () => {
+      const res = await anilistFetch(query, { page })
+      if (!res) throw new Uncached(null)
+      return res
+    })
     if (!data) break
     const items = data.Page?.media || []
     for (const item of items) {
@@ -89,12 +100,8 @@ const C = {
   primary:      '#A78BFA',
   primarySoft:  'rgba(167,139,250,0.12)',
   crimson:      '#F43F5E',
-  crimsonSoft:  'rgba(244,63,94,0.15)',
   gold:         '#FCD34D',
-  goldSoft:     'rgba(252,211,77,0.15)',
   green:        '#34D399',
-  greenSoft:    'rgba(52,211,153,0.12)',
-  silver:       '#94A3B8',
   red:          '#F87171',
   text:         '#EDE9FE',
   textMuted:    '#A89BC2',
@@ -189,12 +196,16 @@ function HorizontalScroll({
     if (!el) return
     const ro = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(check) : null
     ro?.observe(el)
+    // Re-check when items are added/removed (container size alone won't change)
+    const mo = typeof MutationObserver !== 'undefined' ? new MutationObserver(check) : null
+    mo?.observe(el, { childList: true })
     window.addEventListener('resize', check)
     return () => {
       ro?.disconnect()
+      mo?.disconnect()
       window.removeEventListener('resize', check)
     }
-  }, [check, children])
+  }, [check])
 
   const scroll = (dir) => {
     ref.current?.scrollBy({ left: dir * scrollAmount, behavior: 'smooth' })
@@ -275,6 +286,15 @@ function StatCard({ label, value, color, rune, isCompact }) {
   const isNumeric = typeof value === 'number' ||
     (typeof value === 'string' && !isNaN(parseFloat(value)) && value !== '—')
   const numericValue = isNumeric ? parseFloat(value) : 0
+  // parseFloat('8.0') === 8, which would make Counter drop the decimal —
+  // derive digit places from the formatted string so "8.0" keeps its ".0".
+  const counterPlaces = isNumeric && typeof value === 'string' && value.includes('.')
+    ? [...value].map((ch, i, a) => {
+        if (ch === '.') return '.'
+        const dotIdx = a.indexOf('.')
+        return 10 ** (i < dotIdx ? dotIdx - i - 1 : -(i - dotIdx))
+      })
+    : undefined
 
   return (
     <div
@@ -308,7 +328,7 @@ function StatCard({ label, value, color, rune, isCompact }) {
       <div style={{ marginBottom: isCompact ? '6px' : '10px', display: 'flex', justifyContent: 'center', alignItems: 'baseline' }}>
         {isNumeric ? (
           <Counter
-            value={numericValue} fontSize={isCompact ? 24 : 36} padding={4} gap={1}
+            value={numericValue} places={counterPlaces} fontSize={isCompact ? 24 : 36} padding={4} gap={1}
             horizontalPadding={0} borderRadius={0} gradientHeight={0}
             textColor={hovered ? color : C.text} fontWeight={700}
             counterStyle={{ fontFamily: '"Cinzel", serif', transition: 'color 0.35s' }}
@@ -485,6 +505,7 @@ function TrendingSection({ onNavigate, isCompact }) {
       sort: 'TRENDING_DESC',
       accept: item => ['KR', 'CN'].includes(item.countryOfOrigin) && Boolean(getCover(item)),
       target: 45,
+      isCancelled: () => cancelled,
     })
       .then(pool => { if (!cancelled) setItems(pool.slice(0, 45)) })
       .catch(() => {})
@@ -617,17 +638,19 @@ function Top10SearchModal({ position, existingIds, onClose, onSaved, isCompact }
   const [saving,  setSaving]  = useState(false)
   const [focused, setFocused] = useState(false)
   const inputRef = useRef(null)
+  const searchId = useRef(0)
 
   const runSearch = useCallback(async (q) => {
+    const id = ++searchId.current
     if (!q.trim()) { setResults([]); setLoading(false); return }
     setLoading(true)
     try {
       const res = await searchManga(q)
-      setResults(res.slice(0, 12))
+      if (id === searchId.current) setResults(res.slice(0, 12))
     } catch {
-      setResults([])
+      if (id === searchId.current) setResults([])
     } finally {
-      setLoading(false)
+      if (id === searchId.current) setLoading(false)
     }
   }, [])
 
@@ -842,6 +865,7 @@ function Top10Card({ entry, index, onEdit, onClear, onNavigate, isCompact }) {
       longPressTimer.current = null
     }
   }
+  useEffect(() => () => clearTimeout(longPressTimer.current), [])
   const handlePosterClick = () => {
     if (longPressFired.current) { longPressFired.current = false; return }
     if (isEmpty) onEdit()
@@ -1100,6 +1124,7 @@ function RecentlyReleasedSection({ onNavigate, isCompact }) {
         extraFilter: 'countryOfOrigin: "KR"\n          startDate_greater: 10000101',
         accept: item => Boolean(item.startDate?.year) && Boolean(getCover(item)),
         target: 45,
+        isCancelled: () => cancelled,
       })
         .then(pool => { if (!cancelled) setItems(pool.slice(0, 45)) })
         .catch(() => {})
@@ -1138,6 +1163,8 @@ function ExploreSection({ onNavigate, isCompact }) {
   const [loading,  setLoading]  = useState(true)
   const [spinning, setSpinning] = useState(false)
   const shownIds = useRef(new Set())
+  const spinTimer = useRef(null)
+  useEffect(() => () => clearTimeout(spinTimer.current), [])
 
   function pick10(arr, excludeIds) {
     const available = arr.filter(i => !excludeIds.has(i.id))
@@ -1177,7 +1204,8 @@ function ExploreSection({ onNavigate, isCompact }) {
     const next = pick10(pool, shownIds.current)
     shownIds.current = new Set(next.map(i => i.id))
     setShown(next)
-    setTimeout(() => setSpinning(false), 400)
+    clearTimeout(spinTimer.current)
+    spinTimer.current = setTimeout(() => setSpinning(false), 400)
   }
 
   const RefreshButton = (

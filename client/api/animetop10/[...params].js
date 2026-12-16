@@ -30,8 +30,12 @@ const position = isList ? null : (first ? parseInt(first) : null);
 
   // GET /api/animetop10
   if (isList && req.method === "GET") {
-    let doc = await AnimeTop10.findOne({ userId: user._id })
-    if (!doc) doc = await AnimeTop10.create({ userId: user._id, entries: emptySlots() })
+    // Atomic get-or-create, so two first visits at once can't create two lists
+    const doc = await AnimeTop10.findOneAndUpdate(
+      { userId: user._id },
+      { $setOnInsert: { userId: user._id, entries: emptySlots() } },
+      { upsert: true, returnDocument: 'after' }
+    )
     return res.json(doc)
   }
 

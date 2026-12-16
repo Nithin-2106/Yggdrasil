@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef } from 'react'
+import { useState, useEffect, useRef, useMemo } from 'react'
 import { useIsCompact } from '../../hooks/useMediaQuery'
 import {
   searchManga,
@@ -247,52 +247,64 @@ function EmptyResults({ query }) {
 }
 
 // ── Main SearchPage ───────────────────────────────────────────────────────────
-export default function SearchPage({ query: initialQuery, onSelectManga }) {
+export default function SearchPage({ query: initialQuery, onSelectManga, onSearch }) {
   const [query, setQuery]               = useState(initialQuery || '')
+  const [prevInitial, setPrevInitial]   = useState(initialQuery)
   const [results, setResults]           = useState([])
-  const [filtered, setFiltered]         = useState([])
   const [loading, setLoading]           = useState(false)
   const [searched, setSearched]         = useState(false)
+  const [searchedTerm, setSearchedTerm] = useState('')
   const [activeFilter, setActiveFilter] = useState('All')
   const [focused, setFocused]           = useState(false)
-  const inputRef = useRef(null)
+  const searchId = useRef(0)
   const isCompact = useIsCompact()
+
+  // Keep the input in sync when the URL query changes (navbar search, Back/Forward)
+  if (initialQuery !== prevInitial) {
+    setPrevInitial(initialQuery)
+    setQuery(initialQuery || '')
+  }
 
   const runSearch = async (q) => {
     if (!q.trim()) return
+    const id = ++searchId.current
     setLoading(true)
     setSearched(true)
+    setSearchedTerm(q.trim())
     setActiveFilter('All')
     try {
       const res = await searchManga(q)
-      setResults(res)
+      if (id === searchId.current) setResults(res)
     } catch {
-      setResults([])
+      if (id === searchId.current) setResults([])
     } finally {
-      setLoading(false)
+      if (id === searchId.current) setLoading(false)
     }
   }
 
-  // Auto-search when query arrives from navbar
+  // In-page submit: push the term into the URL (?q=) so Back/headers stay in
+  // sync; the initialQuery effect below then performs the search.
+  const submitSearch = (q) => {
+    const term = q.trim()
+    if (!term) return
+    if (!onSearch || term === initialQuery) runSearch(term)
+    else onSearch(term)
+  }
+
+  // Auto-search whenever the URL query changes
   useEffect(() => {
-    if (initialQuery) {
-      setQuery(initialQuery)
-      runSearch(initialQuery)
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    if (initialQuery) runSearch(initialQuery)
   }, [initialQuery])
 
-  // Apply filter whenever results or activeFilter change
-  useEffect(() => {
-    if (activeFilter === 'All') {
-      setFiltered(results)
-    } else {
-      setFiltered(results.filter(item => detectMangaType(item) === activeFilter))
-    }
-  }, [results, activeFilter])
+  const filtered = useMemo(
+    () => activeFilter === 'All'
+      ? results
+      : results.filter(item => detectMangaType(item) === activeFilter),
+    [results, activeFilter],
+  )
 
   const handleKeyDown = (e) => {
-    if (e.key === 'Enter') runSearch(query)
+    if (e.key === 'Enter') submitSearch(query)
   }
 
   return (
@@ -317,7 +329,6 @@ export default function SearchPage({ query: initialQuery, onSelectManga }) {
             transition: 'color 0.25s',
           }}>⌕</span>
           <input
-            ref={inputRef}
             value={query}
             onChange={e => setQuery(e.target.value)}
             onKeyDown={handleKeyDown}
@@ -340,7 +351,7 @@ export default function SearchPage({ query: initialQuery, onSelectManga }) {
           />
         </div>
         <button
-          onClick={() => runSearch(query)}
+          onClick={() => submitSearch(query)}
           disabled={loading}
           style={{
             fontFamily: '"Cinzel", serif',
@@ -417,7 +428,7 @@ export default function SearchPage({ query: initialQuery, onSelectManga }) {
       }}>
         {loading && Array.from({ length: 12 }).map((_, i) => <SkeletonCard key={i} />)}
 
-        {!loading && searched && filtered.length === 0 && <EmptyResults query={query} />}
+        {!loading && searched && filtered.length === 0 && <EmptyResults query={searchedTerm} />}
 
         {!loading && filtered.map(item => (
           <ResultCard key={item.id} item={item} onSelect={onSelectManga} />

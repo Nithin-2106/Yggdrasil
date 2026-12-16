@@ -1,70 +1,84 @@
 import { z } from 'zod'
 
-const platformSchema = z.object({
-  name: z.string().trim().min(1),
-  url: z.string().trim().optional().default(''),
-})
+// Every media schema is built twice from the same field list:
+//   - create (POST): missing optional fields get their defaults
+//   - update (PUT):  every field is optional and NOTHING is defaulted, so a
+//     partial update only touches the fields it actually sent. (Zod 4 applies
+//     `.default()` even inside `.partial()`, which used to silently reset
+//     review/genres/platforms/tags/etc. on every partial PUT.)
+// Both strip unknown keys, so a body can never set userId/_id.
+function buildFields(withDefaults) {
+  const opt = (schema, def) => (withDefaults ? schema.optional().default(def) : schema.optional())
 
-const progressSchema = z.object({
-  current: z.number().int().nonnegative().optional().default(0),
-  total: z.number().int().nonnegative().nullable().optional(),
-})
+  const platformSchema = z.object({
+    name: z.string().trim().min(1).max(100),
+    url: opt(z.string().trim().max(2048), ''),
+  })
 
-// Shared fields across all three media types
-const baseFields = {
-  title: z.string().trim().min(1, 'Title is required'),
-  coverImage: z.string().trim().optional().default(''),
-  rating: z.number().min(1).max(10).nullable().optional(),
-  year: z.number().int().nullable().optional(),
-  genres: z.array(z.string()).optional().default([]),
-  review: z.string().optional().default(''),
-  dateStarted: z.string().nullable().optional(),
-  dateCompleted: z.string().nullable().optional(),
-  platforms: z.array(platformSchema).optional().default([]),
-  customTags: z.array(z.string()).optional().default([]),
+  // A cleared "current" input arrives as null — store it as 0 rather than
+  // rejecting the whole save.
+  const progressSchema = z.object({
+    current: opt(z.preprocess(v => (v === null ? 0 : v), z.number().int().nonnegative()), 0),
+    total: z.number().int().nonnegative().nullable().optional(),
+  })
+
+  const base = {
+    title: z.string().trim().min(1, 'Title is required').max(500),
+    coverImage: opt(z.string().trim().max(2048), ''),
+    rating: z.number().min(1).max(10).nullable().optional(),
+    year: z.number().int().nullable().optional(),
+    genres: opt(z.array(z.string().max(100)).max(50), []),
+    review: opt(z.string().max(10000, 'Review must be at most 10,000 characters'), ''),
+    dateStarted: z.string().max(40).nullable().optional(),
+    dateCompleted: z.string().max(40).nullable().optional(),
+    platforms: opt(z.array(platformSchema).max(20), []),
+    customTags: opt(z.array(z.string().trim().max(50)).max(30), []),
+  }
+
+  return { base, progressSchema, opt }
 }
 
-export const animeCreateSchema = z.object({
-  ...baseFields,
-  anilistId: z.number().int().nullable().optional(),
-  status: z.enum(['Watching', 'Completed', 'Dropped', 'Plan to Watch', 'On Hold']),
-  format: z.enum(['Series', 'Movie', 'Special', 'OVA']),
-  episodes: progressSchema.optional().default({}),
-  rewatchCount: z.number().int().nonnegative().optional().default(0),
-})
+function buildSchemas(withDefaults) {
+  const { base, progressSchema, opt } = buildFields(withDefaults)
 
-export const mangaCreateSchema = z.object({
-  ...baseFields,
-  anilistId: z.number().int().nullable().optional(),
-  status: z.enum(['Reading', 'Completed', 'Dropped', 'Plan to Read', 'On Hold']),
-  type: z.enum(['Manhwa', 'Manga', 'Manhua']),
-  format: z.enum(['Series', 'Special']),
-  chapters: progressSchema.optional().default({}),
-  rereadCount: z.number().int().nonnegative().optional().default(0),
-})
+  const anime = z.object({
+    ...base,
+    anilistId: z.number().int().nullable().optional(),
+    status: z.enum(['Watching', 'Completed', 'Dropped', 'Plan to Watch', 'On Hold']),
+    format: z.enum(['Series', 'Movie', 'Special', 'OVA']),
+    episodes: opt(progressSchema, {}),
+    rewatchCount: opt(z.number().int().nonnegative(), 0),
+  })
 
-export const dramaCreateSchema = z.object({
-  ...baseFields,
-  tmdbId: z.number().int().nullable().optional(),
-  status: z.enum(['Watching', 'Completed', 'Dropped', 'Plan to Watch', 'On Hold']),
-  type: z.enum(['Kdrama', 'Cdrama', 'Jdrama']),
-  format: z.enum(['Series', 'Movie', 'Special']),
-  episodes: progressSchema.optional().default({}),
-  rewatchCount: z.number().int().nonnegative().optional().default(0),
-})
+  const manga = z.object({
+    ...base,
+    anilistId: z.number().int().nullable().optional(),
+    status: z.enum(['Reading', 'Completed', 'Dropped', 'Plan to Read', 'On Hold']),
+    type: z.enum(['Manhwa', 'Manga', 'Manhua']),
+    format: z.enum(['Series', 'Special']),
+    chapters: opt(progressSchema, {}),
+    rereadCount: opt(z.number().int().nonnegative(), 0),
+  })
 
-export const MEDIA_SCHEMAS = {
-  anime: animeCreateSchema,
-  manga: mangaCreateSchema,
-  drama: dramaCreateSchema,
+  const drama = z.object({
+    ...base,
+    tmdbId: z.number().int().nullable().optional(),
+    status: z.enum(['Watching', 'Completed', 'Dropped', 'Plan to Watch', 'On Hold']),
+    type: z.enum(['Kdrama', 'Cdrama', 'Jdrama']),
+    format: z.enum(['Series', 'Movie', 'Special']),
+    episodes: opt(progressSchema, {}),
+    rewatchCount: opt(z.number().int().nonnegative(), 0),
+  })
+
+  return { anime, manga, drama }
 }
 
-// PUT allows partial updates — Mongoose's findOneAndUpdate doesn't
-// require a full document, and every realm's AddToListModal happens to
-// resend the full form anyway, but there's no reason to require that
-// at the validation layer when the model itself doesn't.
+export const MEDIA_SCHEMAS = buildSchemas(true)
+
+// PUT allows partial updates with no defaults applied.
+const updateBase = buildSchemas(false)
 export const MEDIA_UPDATE_SCHEMAS = {
-  anime: animeCreateSchema.partial(),
-  manga: mangaCreateSchema.partial(),
-  drama: dramaCreateSchema.partial(),
+  anime: updateBase.anime.partial(),
+  manga: updateBase.manga.partial(),
+  drama: updateBase.drama.partial(),
 }

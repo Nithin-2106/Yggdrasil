@@ -2,7 +2,6 @@ import { Suspense, lazy } from 'react'
 import { BrowserRouter, Routes, Route } from 'react-router-dom'
 import { AuthProvider } from './context/AuthContext'
 import Yggdrasil   from './pages/Yggdrasil/Yggdrasil'
-import AiAssistant  from './components/AiAssistant/AiAssistant'
 
 // Code-split every realm + Profile — only the visited page's bundle
 // loads. Initial bundle stays down to Yggdrasil (the hub) + shared chrome.
@@ -49,7 +48,6 @@ function App() {
           </Routes>
         </Suspense>
       </BrowserRouter>
-      <AiAssistant />
     </AuthProvider>
   )
 }

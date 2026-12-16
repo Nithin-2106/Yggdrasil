@@ -231,3 +231,12 @@ describe('DELETE /api/top10/:region/:position', () => {
     expect(res.statusCode).toBe(401)
   })
 })
+describe('region validation', () => {
+  it('rejects an unknown region with 400', async () => {
+    const { req, res } = mockReqRes({
+      method: 'GET', query: { region: 'Martian' }, headers: authHeader(tokenA),
+    })
+    await listHandler(req, res)
+    expect(res.statusCode).toBe(400)
+  })
+})

@@ -21,6 +21,13 @@ export async function connectDB(): Promise<typeof mongoose> {
   if (!cached!.promise) {
     cached!.promise = mongoose.connect(MONGODB_URI as string).then(m => m)
   }
-  cached!.conn = await cached!.promise
+  try {
+    cached!.conn = await cached!.promise
+  } catch (err) {
+    // Don't cache a failed connection — otherwise every later request on
+    // this warm instance re-awaits the same rejected promise forever.
+    cached!.promise = null
+    throw err
+  }
   return cached!.conn
 }

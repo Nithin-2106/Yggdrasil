@@ -30,4 +30,7 @@ const mangaTop10Schema = new mongoose.Schema<IMangaTop10>({
   userId:  { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true },
 }, { timestamps: true })
 
-export default (mongoose.models.MangaTop10 as Model<IMangaTop10>) || mongoose.model<IMangaTop10>('MangaTop10', mangaTop10Schema)
+// One Top 10 document per user
+mangaTop10Schema.index({ userId: 1 }, { unique: true })
+
+export default(mongoose.models.MangaTop10 as Model<IMangaTop10>) || mongoose.model<IMangaTop10>('MangaTop10', mangaTop10Schema)
