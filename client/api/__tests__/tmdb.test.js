@@ -16,3 +16,18 @@ describe('GET /api/tmdb path allowlist', () => {
     })
   }
 })
+
+describe('GET /api/tmdb append_to_response', () => {
+  for (const [path, append] of [
+    ['tv/1', 'account_states'],
+    ['tv/1', 'credits,season/1'],
+    ['search/tv', 'credits'],
+    ['tv/1/credits', 'images'],
+  ]) {
+    it(`rejects "${append}" on "${path}"`, async () => {
+      const { req, res } = mockReqRes({ method: 'GET', query: { path, append_to_response: append }, headers: {} })
+      await handler(req, res)
+      expect(res.statusCode).toBe(400)
+    })
+  }
+})

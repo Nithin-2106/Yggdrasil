@@ -49,3 +49,64 @@ describe('withCache', () => {
     expect(await withCache('t:error', 60_000, fn)).toBe('ok')
   })
 })
+
+describe('withCache({ persist: true })', () => {
+  function fakeStorage() {
+    const map = new Map()
+    return {
+      get length() { return map.size },
+      key: i => [...map.keys()][i] ?? null,
+      getItem: k => (map.has(k) ? map.get(k) : null),
+      setItem: (k, v) => { map.set(k, String(v)) },
+      removeItem: k => { map.delete(k) },
+      map,
+    }
+  }
+
+  it('reads a value saved by an earlier page load', async () => {
+    const store = fakeStorage()
+    vi.stubGlobal('window', { localStorage: store })
+    try {
+      store.setItem('ygg:cache:v1:t:persist-read', JSON.stringify({ value: ['saved'], expiresAt: Date.now() + 60_000 }))
+      const fn = vi.fn().mockResolvedValue(['network'])
+      expect(await withCache('t:persist-read', 60_000, fn, { persist: true })).toEqual(['saved'])
+      expect(fn).not.toHaveBeenCalled()
+    } finally {
+      vi.unstubAllGlobals()
+    }
+  })
+
+  it('saves fresh results and ignores expired ones', async () => {
+    const store = fakeStorage()
+    vi.stubGlobal('window', { localStorage: store })
+    try {
+      store.setItem('ygg:cache:v1:t:persist-old', JSON.stringify({ value: ['stale'], expiresAt: Date.now() - 1 }))
+      const fn = vi.fn().mockResolvedValue(['fresh'])
+      expect(await withCache('t:persist-old', 60_000, fn, { persist: true })).toEqual(['fresh'])
+      expect(JSON.parse(store.getItem('ygg:cache:v1:t:persist-old')).value).toEqual(['fresh'])
+    } finally {
+      vi.unstubAllGlobals()
+    }
+  })
+
+  it('never saves Uncached failures, and skips storage without persist', async () => {
+    const store = fakeStorage()
+    vi.stubGlobal('window', { localStorage: store })
+    try {
+      await withCache('t:persist-fail', 60_000, () => Promise.reject(new Uncached([])), { persist: true })
+      await withCache('t:not-persisted', 60_000, () => Promise.resolve('x'))
+      expect(store.map.size).toBe(0)
+    } finally {
+      vi.unstubAllGlobals()
+    }
+  })
+
+  it('keeps working when storage throws', async () => {
+    vi.stubGlobal('window', { localStorage: { get length() { return 0 }, key: () => null, getItem: () => { throw new Error('denied') }, setItem: () => { throw new Error('full') }, removeItem: () => {} } })
+    try {
+      expect(await withCache('t:persist-broken', 60_000, () => Promise.resolve('ok'), { persist: true })).toBe('ok')
+    } finally {
+      vi.unstubAllGlobals()
+    }
+  })
+})

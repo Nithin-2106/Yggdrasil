@@ -12,6 +12,8 @@
 // can blow the budget for the whole app, which is exactly what was
 // happening before this file existed.
 
+import { withCache, Uncached } from './apiCache'
+
 const ENDPOINT = 'https://graphql.anilist.co'
 
 // Conservative cap — stays under AniList's current 30/min degraded-mode
@@ -110,4 +112,28 @@ export async function anilistFetch(query, variables = {}, attempt = 0) {
     console.error('AniList fetch error:', err)
     return null
   }
+}
+
+// Short, stable key for a query + variables pair (FNV-1a, 32-bit).
+function hashKey(text) {
+  let h = 0x811c9dc5
+  for (let i = 0; i < text.length; i++) {
+    h ^= text.charCodeAt(i)
+    h = Math.imul(h, 0x01000193)
+  }
+  return (h >>> 0).toString(36) + text.length.toString(36)
+}
+
+/**
+ * `anilistFetch` with caching. Successful results are kept for `ttl` ms
+ * (and in localStorage too when `persist` is set — public lists only);
+ * failures are never cached, so the next call retries.
+ */
+export function anilistFetchCached(query, variables = {}, { ttl = 10 * 60 * 1000, persist = false } = {}) {
+  const key = `anilist:q:${hashKey(query.replace(/\s+/g, ' ') + JSON.stringify(variables))}`
+  return withCache(key, ttl, async () => {
+    const data = await anilistFetch(query, variables)
+    if (!data) throw new Uncached(null)
+    return data
+  }, { persist })
 }

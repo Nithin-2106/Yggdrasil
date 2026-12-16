@@ -16,6 +16,7 @@ import {
 import { C, FONT, TYPE_COLOR, STATUS_COLOR } from './theme'
 import { Filigree, RuneStone, ShieldEmblem, KnotRule } from './ornaments'
 import { clickable } from './a11y'
+import { fetchMangaUpdates } from '../../utils/mangaUpdates'
 
 const API = '/api/media/manga'
 
@@ -656,6 +657,153 @@ function HeroStat({ label, rune, children, sub }) {
   )
 }
 
+// ── Release Ledger (MangaUpdates) ─────────────────────────────────────────────
+// Publishers, English licence, scanlation status and the latest releases,
+// which AniList doesn't track. Loads after the page; hidden when MangaUpdates
+// has no confident match or can't be reached.
+function ledgerDate(ymd) {
+  if (!ymd) return null
+  const d = new Date(`${ymd.slice(0, 10)}T00:00:00Z`)
+  if (Number.isNaN(d.getTime())) return null
+  return d.toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric', timeZone: 'UTC' })
+}
+
+function LedgerTile({ label, rune, value, sub, color = C.text }) {
+  return (
+    <div style={{ padding: '14px 16px', borderRadius: 12, background: 'rgba(26,18,14,0.6)', border: '1px solid rgba(255,255,255,0.07)', minWidth: 0 }}>
+      <div style={{ ...tinyLabel, display: 'flex', gap: 6 }}>
+        <span aria-hidden="true" style={{ color: C.gold }}>{rune}</span>{label}
+      </div>
+      <div style={{ fontSize: 14, color, fontWeight: 600, overflowWrap: 'anywhere' }}>{value}</div>
+      {sub && <div style={{ fontSize: 11, color: C.textDim, marginTop: 3 }}>{sub}</div>}
+    </div>
+  )
+}
+
+function ReleaseLedger({ media, isCompact, sectionStyle }) {
+  const [state, setState] = useState({ id: null, match: null, loading: true })
+
+  useEffect(() => {
+    let cancelled = false
+    fetchMangaUpdates(media).then(match => {
+      if (!cancelled) setState({ id: media.id, match, loading: false })
+    })
+    return () => { cancelled = true }
+  }, [media])
+
+  const loading = state.loading || state.id !== media.id
+  const m = loading ? null : state.match
+
+  if (loading) {
+    return (
+      <section className="val-section" style={sectionStyle} aria-busy="true">
+        <SectionDivider title="Release Ledger" rune="ᚲ" right="MangaUpdates" />
+        <div style={{ display: 'grid', gridTemplateColumns: `repeat(auto-fill, minmax(${isCompact ? 140 : 168}px, 1fr))`, gap: 10 }}>
+          {Array.from({ length: isCompact ? 4 : 6 }).map((_, i) => <SkeletonBlock key={i} h="66px" style={{ borderRadius: 12 }} />)}
+        </div>
+      </section>
+    )
+  }
+  if (!m) return null
+
+  const original = m.publishers.filter(p => p.type === 'Original')
+  const english  = m.publishers.filter(p => p.type === 'English')
+  const tiles = [
+    m.latestChapter && { label: 'Latest Chapter', rune: 'ᚾ', value: `Ch. ${m.latestChapter}` },
+    { label: 'Scanlation', rune: 'ᛊ', value: m.completed ? 'Complete' : 'Ongoing', color: m.completed ? C.green : C.primary },
+    { label: 'English Licence', rune: 'ᛚ', value: m.licensed ? 'Licensed' : 'Not licensed', color: m.licensed ? C.green : C.textMuted },
+    m.rating != null && { label: 'MU Rating', rune: 'ᛏ', value: `${Number(m.rating).toFixed(2)} / 10`, sub: m.votes ? `${m.votes.toLocaleString()} votes` : null },
+    m.rank && { label: 'Rank This Year', rune: 'ᚠ', value: `#${m.rank.toLocaleString()}` },
+    m.lists.reading > 0 && { label: 'Reading Lists', rune: 'ᚱ', value: m.lists.reading.toLocaleString(), sub: m.lists.wish ? `${m.lists.wish.toLocaleString()} wish-listed` : null },
+  ].filter(Boolean)
+
+  const pill = (text, color) => (
+    <span key={text} style={{ fontSize: 11.5, color, padding: '4px 11px', borderRadius: 999, border: `1px solid ${color}44`, background: 'rgba(26,18,14,0.6)' }}>{text}</span>
+  )
+
+  return (
+    <section className="val-section" style={sectionStyle}>
+      <SectionDivider title="Release Ledger" rune="ᚲ" right="MangaUpdates" />
+      <div style={{ display: 'flex', flexDirection: 'column', gap: 26 }}>
+        <div style={{ display: 'grid', gridTemplateColumns: `repeat(auto-fill, minmax(${isCompact ? 140 : 168}px, 1fr))`, gap: 10 }}>
+          {tiles.map(t => <LedgerTile key={t.label} {...t} />)}
+        </div>
+
+        <div style={{ display: 'grid', gridTemplateColumns: isCompact ? '1fr' : 'minmax(0,1fr) minmax(0,1.2fr)', gap: isCompact ? 22 : 28 }}>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 20, minWidth: 0 }}>
+            {m.status.length > 0 && (
+              <div>
+                <div style={{ ...tinyLabel, marginBottom: 10 }}>ᛊ Release Status</div>
+                <ul style={{ margin: 0, padding: 0, listStyle: 'none', display: 'flex', flexDirection: 'column', gap: 5 }}>
+                  {m.status.map(line => (
+                    <li key={line} style={{ fontFamily: FONT.story, fontStyle: 'italic', fontSize: 15.5, color: C.textMuted, overflowWrap: 'anywhere' }}>{line}</li>
+                  ))}
+                </ul>
+              </div>
+            )}
+            {m.anime && (
+              <div>
+                <div style={{ ...tinyLabel, marginBottom: 8 }}>ᚨ Anime Adapts</div>
+                <div style={{ fontSize: 13, color: C.textMuted, overflowWrap: 'anywhere' }}>
+                  {[m.anime.start && `From ${m.anime.start}`, m.anime.end && `to ${m.anime.end}`].filter(Boolean).join(' ')}
+                </div>
+              </div>
+            )}
+            {(original.length > 0 || english.length > 0) && (
+              <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+                {original.length > 0 && (
+                  <div>
+                    <div style={{ ...tinyLabel, marginBottom: 8 }}>ᚢ Original Publishers</div>
+                    <div style={{ display: 'flex', gap: 7, flexWrap: 'wrap' }}>{original.map(p => pill(p.name, C.gold))}</div>
+                  </div>
+                )}
+                {english.length > 0 && (
+                  <div>
+                    <div style={{ ...tinyLabel, marginBottom: 8 }}>ᛖ English Publishers</div>
+                    <div style={{ display: 'flex', gap: 7, flexWrap: 'wrap' }}>{english.map(p => pill(p.name, C.aurora))}</div>
+                  </div>
+                )}
+              </div>
+            )}
+          </div>
+
+          {m.releases.length > 0 && (
+            <div style={{ minWidth: 0 }}>
+              <div style={{ ...tinyLabel, marginBottom: 10 }}>ᚾ Latest Releases</div>
+              <Panel accent={C.primary} style={{ padding: '6px 0' }}>
+                <ul style={{ margin: 0, padding: 0, listStyle: 'none' }}>
+                  {m.releases.map((r, i) => (
+                    <li key={`${r.chapter}-${r.date}-${i}`} style={{ display: 'grid', gridTemplateColumns: 'auto minmax(0,1fr) auto', alignItems: 'baseline', gap: 14, padding: '11px 18px', borderTop: i ? '1px solid rgba(255,255,255,0.06)' : 'none' }}>
+                      <span style={{ fontFamily: FONT.display, fontSize: 12.5, letterSpacing: '0.08em', color: C.primary, whiteSpace: 'nowrap' }}>
+                        {r.volume ? `Vol. ${r.volume} ` : ''}{r.chapter ? `Ch. ${r.chapter}` : '—'}
+                      </span>
+                      <span style={{ fontSize: 12.5, color: C.textMuted, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }} title={r.groups.join(', ')}>
+                        {r.groups.join(', ') || 'Unknown group'}
+                      </span>
+                      <span style={{ fontSize: 11.5, color: C.textDim, whiteSpace: 'nowrap' }}>{ledgerDate(r.date)}</span>
+                    </li>
+                  ))}
+                </ul>
+              </Panel>
+            </div>
+          )}
+        </div>
+
+        {m.url && (
+          <div style={{ display: 'flex', alignItems: 'center', gap: 14, flexWrap: 'wrap' }}>
+            <a href={m.url} target="_blank" rel="noopener noreferrer"
+              style={{ fontSize: 11.5, fontWeight: 600, letterSpacing: '0.1em', color: C.gold, padding: '0 16px', minHeight: 36, display: 'inline-flex', alignItems: 'center', gap: 8, borderRadius: 999, border: `1px solid ${C.borderGold}`, background: C.goldSoft, fontFamily: FONT.display, textDecoration: 'none' }}>
+              OPEN ON MANGAUPDATES
+              <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true"><path d="M7 17L17 7M9 7h8v8" /></svg>
+            </a>
+            {m.lastUpdated && <span style={{ fontSize: 11, color: C.textDim }}>Updated {ledgerDate(m.lastUpdated)}</span>}
+          </div>
+        )}
+      </div>
+    </section>
+  )
+}
+
 // ── Main InfoPage ─────────────────────────────────────────────────────────────
 export default function InfoPage({ anilistId, onBack, onNavigate }) {
   const navigate = useNavigate()
@@ -1062,6 +1210,8 @@ export default function InfoPage({ anilistId, onBack, onNavigate }) {
           )}
         </div>
       </section>
+
+      <ReleaseLedger media={data} isCompact={isCompact} sectionStyle={sectionStyle} />
 
       {/* Staff */}
       {staffEdges.length > 0 && (

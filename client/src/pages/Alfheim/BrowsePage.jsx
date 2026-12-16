@@ -1,11 +1,15 @@
 // client/src/pages/Alfheim/BrowsePage.jsx
 import { useState, useEffect, useRef, useCallback } from 'react'
 import { useIsCompact } from '../../hooks/useMediaQuery'
-import { anilistFetch } from '../../utils/anilistClient'
+import { anilistFetchCached } from '../../utils/anilistClient'
 import { detectAnimeFormat } from '../../utils/anilistAnimeSearch'
 import { C, FONT, FORMAT_COLOR } from './theme'
 import { ElvenStar, Filigree, RuneStone, KnotRule } from './ornaments'
 import { clickable } from './a11y'
+
+// Browse pages are kept in memory for 15 minutes, so flipping between sort
+// tabs and formats doesn't spend AniList's ~30-a-minute budget again.
+const BROWSE_TTL = 15 * 60 * 1000
 
 const PER_PAGE  = 25
 const PAGE_SIZE = 24
@@ -350,7 +354,7 @@ export default function BrowsePage({ onNavigate }) {
       for (let p = 1; p <= 2; p++) {
         if (currentKey.current !== key) return
         const { query, variables } = buildQuery(sortMode, formatFilter, p)
-        const data = await anilistFetch(query, variables)
+        const data = await anilistFetchCached(query, variables, { ttl: BROWSE_TTL })
         if (!data) break
         const items   = data.Page?.media || []
         const hasNext = data.Page?.pageInfo?.hasNextPage ?? false
@@ -384,7 +388,7 @@ export default function BrowsePage({ onNavigate }) {
     setExpanding(true)
 
     const { query, variables } = buildQuery(sortMode, formatFilter, nextPage.current)
-    const data = await anilistFetch(query, variables)
+    const data = await anilistFetchCached(query, variables, { ttl: BROWSE_TTL })
 
     if (currentKey.current !== key) { fetching.current = false; setExpanding(false); return }
 

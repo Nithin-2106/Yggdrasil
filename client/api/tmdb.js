@@ -13,11 +13,17 @@ const ALLOWED_ORIGINS = (process.env.ALLOWED_ORIGINS || "")
 
 // Only the TMDB endpoints the app actually uses — keeps this public proxy
 // from being used as a general-purpose relay for the server's API key.
+// The tv/{id}/... sub-paths are no longer requested by the app (it uses
+// append_to_response now) but stay allowed for clients still running the
+// previous version from the offline cache.
 const ALLOWED_PATHS = [
   /^search\/tv$/,
   /^discover\/tv$/,
   /^tv\/\d+(\/(credits|images|videos|keywords))?$/,
 ];
+
+// What tv/{id} may bundle into its response.
+const ALLOWED_APPENDS = new Set(["credits", "images", "videos", "keywords"]);
 
 async function handler(req, res) {
   const origin = req.headers.origin;
@@ -38,6 +44,14 @@ async function handler(req, res) {
   }
   if (typeof path !== "string" || !ALLOWED_PATHS.some(re => re.test(path))) {
     return res.status(400).json({ message: "Path not allowed" });
+  }
+  const append = query.append_to_response;
+  if (append !== undefined && (
+    typeof append !== "string" ||
+    !/^tv\/\d+$/.test(path) ||
+    !append.split(",").every(part => ALLOWED_APPENDS.has(part))
+  )) {
+    return res.status(400).json({ message: "append_to_response not allowed" });
   }
 
   const tmdbKey = process.env.TMDB_KEY;

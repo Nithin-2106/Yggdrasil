@@ -4,6 +4,7 @@ import { useNavigate } from 'react-router-dom'
 import { useAuth } from '../../context/AuthContext'
 import { useIsCompact } from '../../hooks/useMediaQuery'
 import { detectDramaType } from '../../utils/tmdbSearch'
+import { withCache } from '../../utils/apiCache'
 import { C, FONT, TYPE_COLOR, STATUS_COLOR } from './theme'
 import { Filigree, RuneStone, SerpentEmblem, KnotRule } from './ornaments'
 import { clickable } from './a11y'
@@ -53,10 +54,17 @@ function formatAirDate(str) {
   return d.toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric', timeZone: 'UTC' })
 }
 
-// Secondary TMDB requests (credits, images…) are optional: a failure there
-// shouldn't take the whole page down.
-const fetchOptional = path =>
-  fetch(`${TMDB_BASE}?path=${path}`).then(r => (r.ok ? r.json() : null)).catch(() => null)
+// The show plus its cast, images, videos and keywords in ONE TMDB request
+// (append_to_response) instead of five. Kept in memory for 10 minutes so
+// going back and forth between titles doesn't refetch.
+const DETAIL_TTL = 10 * 60 * 1000
+const fetchDrama = id =>
+  withCache(`tmdb:tv:${id}`, DETAIL_TTL, async () => {
+    const r = await fetch(`${TMDB_BASE}?path=tv/${id}&append_to_response=credits,images,videos,keywords`)
+    const body = await r.json().catch(() => null)
+    if (!r.ok || !body?.id) throw new Error(`Failed to load tv/${id}`)
+    return body
+  })
 
 // ── Shared UI ─────────────────────────────────────────────────────────────────
 
@@ -801,24 +809,14 @@ export default function InfoPage({ tmdbId: tmdbIdProp, anilistId, onBack }) {
     let cancelled = false
     window.scrollTo({ top: 0, behavior: 'instant' })
 
-    Promise.all([
-      fetch(`${TMDB_BASE}?path=tv/${tmdbId}`).then(async r => {
-        const body = await r.json()
-        if (!r.ok || !body?.id) throw new Error(`Failed to load tv/${tmdbId}`)
-        return body
-      }),
-      fetchOptional(`tv/${tmdbId}/credits`),
-      fetchOptional(`tv/${tmdbId}/images`),
-      fetchOptional(`tv/${tmdbId}/videos`),
-      fetchOptional(`tv/${tmdbId}/keywords`),
-    ])
-      .then(async ([d, c, img, v, kw]) => {
+    fetchDrama(tmdbId)
+      .then(async d => {
         if (cancelled) return
         setData(d)
-        setCredits(c)
-        setImages(img)
-        setVideos(v)
-        setKeywords((kw?.results || []).slice(0, 20))
+        setCredits(d.credits || null)
+        setImages(d.images || null)
+        setVideos(d.videos || null)
+        setKeywords((d.keywords?.results || []).slice(0, 20))
         await fetchExisting(d.id, () => cancelled)
       })
       .catch(err => { if (!cancelled) console.error('InfoPage fetch error:', err) })

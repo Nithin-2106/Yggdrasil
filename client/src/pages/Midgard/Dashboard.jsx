@@ -2,6 +2,7 @@ import { useState, useEffect, useRef, useCallback } from 'react'
 import axios from 'axios'
 import { useNavigate } from 'react-router-dom'
 import { searchDramas } from '../../utils/tmdbSearch'
+import { withCache, Uncached } from '../../utils/apiCache'
 import { useAuth }      from '../../context/AuthContext'
 import Counter          from '../../components/Counter'
 import { C, FONT, TYPE_COLOR, STATUS_COLOR, RANK_COLOR } from './theme'
@@ -70,6 +71,17 @@ const discover = query =>
     .then(r => (r.ok ? r.json() : {}))
     .then(d => d.results || [])
     .catch(() => [])
+
+// Each rail's finished list is kept in the browser for a few hours, so a
+// reload doesn't refire its dozen TMDB requests. An empty result (every
+// request failed) is never cached.
+const RAIL_TTL = 3 * 60 * 60 * 1000
+const cachedRail = (key, build) =>
+  withCache(key, RAIL_TTL, async () => {
+    const list = await build()
+    if (!list.length) throw new Uncached([])
+    return list
+  }, { persist: true })
 
 // Canonical poster card size for the whole dashboard — Top10Card mirrors
 // these exact dimensions so every horizontal rail feels consistent.
@@ -413,23 +425,23 @@ function TrendingSection({ onNavigate, isCompact }) {
     let cancelled = false
     const currentYear = new Date().getFullYear()
     const countries = ['KR', 'CN', 'JP', 'TW']
-    const fetches   = countries.flatMap(country =>
-      [1, 2, 3].map(page =>
-        discover(`with_origin_country=${country}&first_air_date_year=${currentYear}&sort_by=popularity.desc&page=${page}`)
-      )
-    )
 
-    Promise.all(fetches).then(pages => {
-      if (cancelled) return
-      const seen     = new Set()
-      const filtered = pages.flat().filter(item => {
+    cachedRail(`tmdb:dash:trending:${currentYear}`, async () => {
+      const pages = await Promise.all(countries.flatMap(country =>
+        [1, 2, 3].map(page =>
+          discover(`with_origin_country=${country}&first_air_date_year=${currentYear}&sort_by=popularity.desc&page=${page}`)
+        )
+      ))
+      const seen = new Set()
+      return pages.flat().filter(item => {
         if (seen.has(item.id)) return false
         seen.add(item.id)
         const year = item.first_air_date ? item.first_air_date.split('-')[0] : null
         return isValidDrama(item) && year === String(currentYear)
       }).sort((a, b) => (b.popularity || 0) - (a.popularity || 0)).slice(0, 45)
-      setItems(filtered)
-    }).finally(() => { if (!cancelled) setLoading(false) })
+    })
+      .then(filtered => { if (!cancelled) setItems(filtered) })
+      .finally(() => { if (!cancelled) setLoading(false) })
     return () => { cancelled = true }
   }, [])
 
@@ -1064,24 +1076,23 @@ function RecentlyReleasedSection({ onNavigate, isCompact }) {
     const today = new Date().toISOString().split('T')[0]
     const countries = ['KR', 'CN', 'JP', 'TW']
 
-    const fetches = countries.flatMap(country =>
-      [1, 2, 3].map(page =>
-        discover(`with_origin_country=${country}&first_air_date.gte=${threeMonthsAgo}&first_air_date.lte=${today}&sort_by=first_air_date.desc&page=${page}`)
-      )
-    )
-
-    Promise.all(fetches).then(pages => {
-      if (cancelled) return
-      const seen     = new Set()
-      const filtered = pages.flat().filter(item => {
+    cachedRail(`tmdb:dash:recent:${today}`, async () => {
+      const pages = await Promise.all(countries.flatMap(country =>
+        [1, 2, 3].map(page =>
+          discover(`with_origin_country=${country}&first_air_date.gte=${threeMonthsAgo}&first_air_date.lte=${today}&sort_by=first_air_date.desc&page=${page}`)
+        )
+      ))
+      const seen = new Set()
+      return pages.flat().filter(item => {
         if (seen.has(item.id)) return false
         seen.add(item.id)
         return isValidDrama(item)
       }).sort((a, b) =>
         (b.first_air_date || '').localeCompare(a.first_air_date || '')
       ).slice(0, 45)
-      setItems(filtered)
-    }).finally(() => { if (!cancelled) setLoading(false) })
+    })
+      .then(filtered => { if (!cancelled) setItems(filtered) })
+      .finally(() => { if (!cancelled) setLoading(false) })
     return () => { cancelled = true }
   }, [])
 
@@ -1136,21 +1147,22 @@ function ExploreSection({ onNavigate, isCompact }) {
 
     // Cross product of country × sort — each combo hits a random page (1–8)
     // instead of always the same top-of-catalog pages, so the pool varies.
-    const fetches = countries.flatMap(country =>
-      sorts.map(sort => {
-        const randomPage = Math.floor(Math.random() * 8) + 1
-        return discover(`with_origin_country=${country}&sort_by=${sort}&page=${randomPage}`)
-      })
-    )
-
-    Promise.all(fetches).then(pages => {
-      if (cancelled) return
+    // The pool is cached like the rails; Shuffle still draws fresh picks.
+    cachedRail('tmdb:dash:explore', async () => {
+      const pages = await Promise.all(countries.flatMap(country =>
+        sorts.map(sort => {
+          const randomPage = Math.floor(Math.random() * 8) + 1
+          return discover(`with_origin_country=${country}&sort_by=${sort}&page=${randomPage}`)
+        })
+      ))
       const seen = new Set()
-      const all  = pages.flat().filter(item => {
+      return pages.flat().filter(item => {
         if (seen.has(item.id)) return false
         seen.add(item.id)
         return isValidDrama(item)
       })
+    }).then(all => {
+      if (cancelled) return
       setPool(all)
       const initial = pickN(all, new Set(), EXPLORE_COUNT)
       shownIds.current = new Set(initial.map(i => i.id))

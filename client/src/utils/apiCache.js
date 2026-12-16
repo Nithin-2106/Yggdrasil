@@ -1,9 +1,11 @@
 // client/src/utils/apiCache.js
-// Lightweight in-memory TTL cache shared across the three realm search
-// utils. Module-level `Map`, so it lives for the tab's lifetime and resets
-// on full reload — that's fine here since the goal is just avoiding
-// refetches during normal Dashboard → Info → back navigation, not
-// long-term persistence.
+// Lightweight TTL cache shared across the three realm search utils.
+//
+// Every entry lives in a module-level `Map` for the tab's lifetime. Entries
+// cached with `{ persist: true }` are also written to localStorage, so they
+// survive a reload: use that only for public lists that are the same for
+// everyone (dashboard rails, browse pages) — never for anything personal,
+// and not for per-title pages, which would leave a browsing history behind.
 
 const cache = new Map()      // key -> { value, expiresAt }
 const pending = new Map()    // key -> in-flight Promise (dedupes concurrent calls)
@@ -22,6 +24,87 @@ function setCached(key, value, ttlMs) {
   cache.set(key, { value, expiresAt: Date.now() + ttlMs })
 }
 
+// ── localStorage layer ────────────────────────────────────────────────────────
+// Bump the version when a cached payload changes shape, so old entries are
+// ignored instead of breaking a page.
+const STORE_PREFIX = 'ygg:cache:v1:'
+const MAX_PERSISTED = 40
+
+function getStore() {
+  try {
+    return typeof window !== 'undefined' && window.localStorage ? window.localStorage : null
+  } catch {
+    return null // storage disabled (privacy mode, blocked cookies)
+  }
+}
+
+function persistedKeys(store) {
+  const keys = []
+  for (let i = 0; i < store.length; i++) {
+    const k = store.key(i)
+    if (k && k.startsWith(STORE_PREFIX)) keys.push(k)
+  }
+  return keys
+}
+
+function readEntry(store, storeKey) {
+  try {
+    const entry = JSON.parse(store.getItem(storeKey))
+    return entry && typeof entry.expiresAt === 'number' ? entry : null
+  } catch {
+    return null
+  }
+}
+
+// Removes expired or unreadable entries, then the soonest-to-expire ones
+// until at most `keep` remain.
+function prune(store, keep = MAX_PERSISTED) {
+  const live = []
+  for (const k of persistedKeys(store)) {
+    const entry = readEntry(store, k)
+    if (!entry || entry.expiresAt <= Date.now()) store.removeItem(k)
+    else live.push({ k, expiresAt: entry.expiresAt })
+  }
+  live.sort((a, b) => a.expiresAt - b.expiresAt)
+  while (live.length > keep) store.removeItem(live.shift().k)
+}
+
+function readPersisted(key) {
+  const store = getStore()
+  if (!store) return undefined
+  const storeKey = STORE_PREFIX + key
+  const entry = readEntry(store, storeKey)
+  if (!entry) return undefined
+  if (entry.expiresAt <= Date.now()) {
+    store.removeItem(storeKey)
+    return undefined
+  }
+  return entry
+}
+
+function writePersisted(key, value, expiresAt) {
+  const store = getStore()
+  if (!store) return
+  const payload = JSON.stringify({ value, expiresAt })
+  try {
+    prune(store, MAX_PERSISTED - 1)
+    store.setItem(STORE_PREFIX + key, payload)
+  } catch {
+    // Quota full: drop every cached list and try once more. The cache is
+    // only a speed-up, so giving up silently is fine.
+    try {
+      prune(store, 0)
+      store.setItem(STORE_PREFIX + key, payload)
+    } catch { /* ignore */ }
+  }
+}
+
+// Clear out expired entries once per page load.
+{
+  const store = getStore()
+  if (store) { try { prune(store) } catch { /* ignore */ } }
+}
+
 /**
  * Thrown from inside a `withCache` callback to hand `value` back to the
  * caller WITHOUT caching it — for helpers that swallow errors and return a
@@ -38,10 +121,20 @@ export class Uncached {
  * - Concurrent calls with the same key while one is in flight share the
  *   same promise instead of firing duplicate requests.
  * - Rejections are never cached — a failed call is retried next time.
+ * - `{ persist: true }` also keeps the value in localStorage until it
+ *   expires, so it outlives a reload. Public, non-personal data only.
  */
-export async function withCache(key, ttlMs, fn) {
+export async function withCache(key, ttlMs, fn, { persist = false } = {}) {
   const hit = getCached(key)
   if (hit !== undefined) return hit
+
+  if (persist) {
+    const stored = readPersisted(key)
+    if (stored) {
+      cache.set(key, { value: stored.value, expiresAt: stored.expiresAt })
+      return stored.value
+    }
+  }
 
   if (pending.has(key)) return pending.get(key)
 
@@ -49,6 +142,7 @@ export async function withCache(key, ttlMs, fn) {
     try {
       const value = await fn()
       setCached(key, value, ttlMs)
+      if (persist) writePersisted(key, value, Date.now() + ttlMs)
       return value
     } catch (err) {
       if (err instanceof Uncached) return err.value

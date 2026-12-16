@@ -3,10 +3,8 @@ import axios from 'axios'
 import Counter from '../../components/Counter'
 import { useAuth } from '../../context/AuthContext'
 import { useNavigate } from 'react-router-dom'
-import { anilistFetch } from '../../utils/anilistClient'
-import { withCache, Uncached } from '../../utils/apiCache'
 import {
-  fetchBySort,
+  fetchMangaDashboard,
   searchManga,
   detectMangaType,
   detectMangaFormat,
@@ -21,79 +19,6 @@ import { clickable } from './a11y'
 
 const API   = '/api/media/manga'
 const TOP10 = '/api/mangatop10'
-
-// ── AniList direct-fetch helpers (Trending + Recently Released) ────────────────
-// These two sections bypass anilistSearch's fetchTrending/fetchRecentlyReleased
-// because those helpers only pull a single AniList page and don't request/filter
-// on startDate — which meant Trending got starved after the KR/CN filter, and
-// Recently Released came back completely empty once a startDate check was added.
-// This mirrors the proven pattern from BrowsePage.jsx: server-side filtering
-// where possible, and pooled multi-page fetching so client-side filters never
-// run the section dry.
-//
-// All requests still go through the shared anilistClient queue (imported
-// above) — AniList enforces one rate-limit budget across the whole app, so
-// Trending/Recently Released here share it with every other AniList call in
-// both Alfheim and Valhalla, not just within this file.
-
-const DASH_MEDIA_FIELDS = `
-  id
-  title { english romaji native }
-  coverImage { large extraLarge }
-  format
-  status
-  countryOfOrigin
-  averageScore
-  popularity
-  chapters
-  genres
-  startDate { year }
-`
-
-const POOL_PAGE_TTL = 10 * 60 * 1000 // 10 min — dashboard rails don't need fresher data
-
-// Pulls pages until `target` items pass `accept`, or we run out of pages / hit maxPages.
-// Each page is cached via withCache (failed/null pages are not cached), and
-// `isCancelled` lets callers stop the page loop after unmount.
-async function fetchMangaPool({ sort, extraFilter = '', accept, target, maxPages = 6, perPage = 50, isCancelled = () => false }) {
-  const query = `
-    query ($page: Int) {
-      Page(page: $page, perPage: ${perPage}) {
-        pageInfo { hasNextPage }
-        media(
-          type: MANGA
-          format_not_in: [NOVEL, MUSIC]
-          sort: [${sort}]
-          status_not: NOT_YET_RELEASED
-          isAdult: false
-          ${extraFilter}
-        ) { ${DASH_MEDIA_FIELDS} }
-      }
-    }
-  `
-  const seen = new Set()
-  const pool = []
-  const keyBase = `valhalla:dashPool:${sort}:${extraFilter.replace(/\s+/g, ' ').trim()}:${perPage}`
-  for (let page = 1; page <= maxPages; page++) {
-    if (isCancelled()) break
-    const data = await withCache(`${keyBase}:p${page}`, POOL_PAGE_TTL, async () => {
-      const res = await anilistFetch(query, { page })
-      if (!res) throw new Uncached(null)
-      return res
-    })
-    if (!data) break
-    const items = data.Page?.media || []
-    for (const item of items) {
-      if (seen.has(item.id)) continue
-      if (!accept(item)) continue
-      seen.add(item.id)
-      pool.push(item)
-    }
-    const hasNext = data.Page?.pageInfo?.hasNextPage ?? false
-    if (!hasNext || pool.length >= target) break
-  }
-  return pool
-}
 
 // Number of items pulled for the horizontal-scroll rails.
 const TRENDING_COUNT = 45
@@ -417,23 +342,16 @@ function StatsRow({ manga, isCompact }) {
 const sectionGap = isCompact => ({ marginBottom: isCompact ? 44 : 64 })
 
 // ── 2. TRENDING ───────────────────────────────────────────────────────────────
-// Pulled directly from AniList (not the fetchTrending util) because the util
-// only fetches a single page — after filtering down to KR/CN countries that
-// left the rail with far fewer than the target 40-45 cards. This pools across
-// pages until 45 KR/CN items are collected (or AniList runs out of pages).
+// Manhwa + manhua only. Comes from the Dashboard's single AniList request
+// (fetchMangaDashboard), which filters by country on AniList's side.
 function TrendingSection({ onNavigate, isCompact }) {
   const [items,   setItems]   = useState([])
   const [loading, setLoading] = useState(true)
 
   useEffect(() => {
     let cancelled = false
-    fetchMangaPool({
-      sort: 'TRENDING_DESC',
-      accept: item => ['KR', 'CN'].includes(item.countryOfOrigin) && Boolean(getCover(item)),
-      target: TRENDING_COUNT,
-      isCancelled: () => cancelled,
-    })
-      .then(pool => { if (!cancelled) setItems(pool.slice(0, TRENDING_COUNT)) })
+    fetchMangaDashboard()
+      .then(data => { if (!cancelled) setItems((data?.trending || []).slice(0, TRENDING_COUNT)) })
       .catch(() => {})
       .finally(() => { if (!cancelled) setLoading(false) })
     return () => { cancelled = true }
@@ -998,32 +916,19 @@ function Top10Section({ onNavigate, isCompact }) {
 }
 
 // ── 5. RECENTLY RELEASED ──────────────────────────────────────────────────────
-// Manhwa-only, ~40-45 items. Pulled directly from AniList with the same
-// server-side filter used on BrowsePage: countryOfOrigin "KR" + a
-// startDate_greater floor, sorted by START_DATE_DESC. The old approach relied
-// on fetchRecentlyReleased() and then filtered client-side on getYear(item) —
-// but that util's query never requested startDate, so every item failed the
-// filter and the section rendered nothing. Filtering by real start dates here
-// also keeps old, never-actually-started series from occupying the top spots.
+// Manhwa only, newest start dates first; titles that haven't started yet
+// are excluded on AniList's side. Shares the Dashboard's single request.
 function RecentlyReleasedSection({ onNavigate, isCompact }) {
   const [items,   setItems]   = useState([])
   const [loading, setLoading] = useState(true)
 
   useEffect(() => {
     let cancelled = false
-    const timer = setTimeout(() => {
-      fetchMangaPool({
-        sort: 'START_DATE_DESC',
-        extraFilter: 'countryOfOrigin: "KR"\n          startDate_greater: 10000101',
-        accept: item => Boolean(item.startDate?.year) && Boolean(getCover(item)),
-        target: RELEASED_COUNT,
-        isCancelled: () => cancelled,
-      })
-        .then(pool => { if (!cancelled) setItems(pool.slice(0, RELEASED_COUNT)) })
-        .catch(() => {})
-        .finally(() => { if (!cancelled) setLoading(false) })
-    }, 600)
-    return () => { cancelled = true; clearTimeout(timer) }
+    fetchMangaDashboard()
+      .then(data => { if (!cancelled) setItems((data?.recent || []).slice(0, RELEASED_COUNT)) })
+      .catch(() => {})
+      .finally(() => { if (!cancelled) setLoading(false) })
+    return () => { cancelled = true }
   }, [])
 
   if (loading) return (
@@ -1072,28 +977,19 @@ function ExploreSection({ onNavigate, isCompact }) {
 
   useEffect(() => {
     let cancelled = false
-    const timer = setTimeout(async () => {
-      const sorts = ['POPULARITY_DESC', 'SCORE_DESC', 'TRENDING_DESC', 'FAVOURITES_DESC']
-      const fetches = sorts.map(sort => {
-        const randomPage = Math.floor(Math.random() * 5) + 1
-        return fetchBySort(sort, randomPage, 60).catch(() => [])
+    // Shares the Dashboard's single AniList request, so no stagger delay.
+    fetchMangaDashboard()
+      .catch(() => null)
+      .then(data => {
+        if (cancelled) return
+        const valid = data?.explore || []
+        setPool(valid)
+        const initial = pick10(valid, new Set())
+        shownIds.current = new Set(initial.map(i => i.id))
+        setShown(initial)
+        setLoading(false)
       })
-      const results = await Promise.all(fetches)
-      if (cancelled) return
-      const seen = new Set()
-      const valid = results.flat().filter(item => {
-        if (!getCover(item)) return false
-        if (seen.has(item.id)) return false
-        seen.add(item.id)
-        return true
-      })
-      setPool(valid)
-      const initial = pick10(valid, new Set())
-      shownIds.current = new Set(initial.map(i => i.id))
-      setShown(initial)
-      setLoading(false)
-    }, 1200)
-    return () => { cancelled = true; clearTimeout(timer); clearTimeout(spinTimer.current) }
+    return () => { cancelled = true; clearTimeout(spinTimer.current) }
   }, [])
 
   const refresh = () => {

@@ -1,7 +1,6 @@
 import { withCache, Uncached } from './apiCache'
 import { anilistFetch } from './anilistClient'
 
-const TTL_LIST   = 10 * 60 * 1000 // trending/popular/seasonal/sort pages
 const TTL_SEARCH = 5 * 60 * 1000
 const TTL_DETAIL = 10 * 60 * 1000
 // client/src/utils/anilistAnimeSearch.js
@@ -136,61 +135,40 @@ export async function searchAnime(query) {
   })
 }
 
-export async function fetchTrending(limit = 25) {
-  return withCache(`anilist:anime:trending:${limit}`, TTL_LIST, async () => {
+// ── Dashboard bundle ──────────────────────────────────────────────────────────
+// Trending, this season's airing shows and the Explore pool in ONE request.
+// AniList allows ~30 requests a minute per IP and supports several `Page`
+// blocks in a single GraphQL query, so the Dashboard costs 1 request instead
+// of 6. The lists barely move, so the result is kept in the browser for a
+// few hours and survives a reload.
+const TTL_DASHBOARD  = 3 * 60 * 60 * 1000
+const RAIL_COUNT     = 45
+const EXPLORE_SORTS  = ['POPULARITY_DESC', 'SCORE_DESC', 'TRENDING_DESC', 'FAVOURITES_DESC']
+
+const withCover = list => (list || []).filter(item => getCover(item) !== '')
+
+export async function fetchAnimeDashboard() {
+  const { year, season } = getCurrentSeason()
+  return withCache(`anilist:anime:dashboard:${season}:${year}`, TTL_DASHBOARD, async () => {
+    // Explore pulls a random page (1–5) of each sort, as before; the choice
+    // is fixed for as long as the bundle is cached.
+    const pages = EXPLORE_SORTS.map(() => Math.floor(Math.random() * 5) + 1)
+    const explore = EXPLORE_SORTS.map((sort, i) => `
+        explore${i}: Page(page: $p${i}, perPage: 50) {
+          media(type: ANIME, format_not_in: [MUSIC], sort: [${sort}], isAdult: false) { ${MEDIA_FIELDS} }
+        }`).join('')
     const q = `
-      query ($limit: Int) {
-        Page(page: 1, perPage: $limit) {
+      query ($year: Int, $season: MediaSeason, $p0: Int, $p1: Int, $p2: Int, $p3: Int) {
+        trending: Page(page: 1, perPage: ${RAIL_COUNT}) {
           media(
             type: ANIME
             format_not_in: [MUSIC]
             sort: [TRENDING_DESC]
             status_not: NOT_YET_RELEASED
             isAdult: false
-          ) {
-            ${MEDIA_FIELDS}
-          }
+          ) { ${MEDIA_FIELDS} }
         }
-      }
-    `
-    const data = await anilistFetch(q, { limit })
-    if (!data) throw new Uncached([])
-    const media = data?.Page?.media || []
-    return media.filter(item => getCover(item) !== '')
-  })
-}
-
-export async function fetchBySort(sort, page = 1, perPage = 40) {
-  return withCache(`anilist:anime:sort:${sort}:${page}:${perPage}`, TTL_LIST, async () => {
-    const q = `
-      query ($page: Int, $perPage: Int) {
-        Page(page: $page, perPage: $perPage) {
-          media(
-            type: ANIME
-            format_not_in: [MUSIC]
-            sort: [${sort}]
-            isAdult: false
-          ) {
-            ${MEDIA_FIELDS}
-          }
-        }
-      }
-    `
-    const data = await anilistFetch(q, { page, perPage })
-    if (!data) throw new Uncached([])
-    return data?.Page?.media || []
-  })
-}
-
-// Current-season airing anime — replaces the old seasons/now Jikan fallback chain.
-// AniList's season/seasonYear filter is accurate server-side, so no client-side
-// thinning or pooling across pages is needed here.
-export async function fetchSeasonal(limit = 25) {
-  const { year, season } = getCurrentSeason()
-  return withCache(`anilist:anime:season:${season}:${year}:${limit}`, TTL_LIST, async () => {
-    const q = `
-      query ($year: Int, $season: MediaSeason, $limit: Int) {
-        Page(page: 1, perPage: $limit) {
+        seasonal: Page(page: 1, perPage: ${RAIL_COUNT}) {
           media(
             type: ANIME
             format_not_in: [MUSIC]
@@ -199,17 +177,24 @@ export async function fetchSeasonal(limit = 25) {
             sort: [POPULARITY_DESC]
             status_not: NOT_YET_RELEASED
             isAdult: false
-          ) {
-            ${MEDIA_FIELDS}
-          }
-        }
+          ) { ${MEDIA_FIELDS} }
+        }${explore}
       }
     `
-    const data = await anilistFetch(q, { year, season, limit })
-    if (!data) throw new Uncached([])
-    const media = data?.Page?.media || []
-    return media.filter(item => getCover(item) !== '')
-  })
+    const data = await anilistFetch(q, { year, season, p0: pages[0], p1: pages[1], p2: pages[2], p3: pages[3] })
+    if (!data) throw new Uncached(null)
+
+    const seen = new Set()
+    const explorePool = EXPLORE_SORTS
+      .flatMap((_, i) => withCover(data[`explore${i}`]?.media))
+      .filter(item => !seen.has(item.id) && seen.add(item.id))
+
+    return {
+      trending: withCover(data.trending?.media),
+      seasonal: withCover(data.seasonal?.media),
+      explore:  explorePool,
+    }
+  }, { persist: true })
 }
 
 export async function fetchAnimeDetail(id) {

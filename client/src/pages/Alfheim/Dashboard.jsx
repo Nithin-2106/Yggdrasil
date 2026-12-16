@@ -4,9 +4,7 @@ import { useAuth } from '../../context/AuthContext'
 import { useNavigate } from 'react-router-dom'
 import Counter from '../../components/Counter'
 import {
-  fetchTrending,
-  fetchSeasonal,
-  fetchBySort,
+  fetchAnimeDashboard,
   searchAnime,
   detectAnimeFormat,
   getTitle,
@@ -350,8 +348,8 @@ function TrendingSection({ onNavigate, isCompact }) {
 
   useEffect(() => {
     let cancelled = false
-    fetchTrending(TRENDING_COUNT)
-      .then(data => { if (!cancelled) setItems(data) })
+    fetchAnimeDashboard()
+      .then(data => { if (!cancelled) setItems((data?.trending || []).slice(0, TRENDING_COUNT)) })
       .catch(() => {})
       .finally(() => { if (!cancelled) setLoading(false) })
     return () => { cancelled = true }
@@ -917,8 +915,8 @@ function RecentlyReleasedSection({ onNavigate, isCompact }) {
 
   useEffect(() => {
     let cancelled = false
-    fetchSeasonal(SEASONAL_COUNT)
-      .then(data => { if (!cancelled) setItems(data) })
+    fetchAnimeDashboard()
+      .then(data => { if (!cancelled) setItems((data?.seasonal || []).slice(0, SEASONAL_COUNT)) })
       .catch(() => {})
       .finally(() => { if (!cancelled) setLoading(false) })
     return () => { cancelled = true }
@@ -969,28 +967,20 @@ function ExploreSection({ onNavigate, isCompact }) {
 
   useEffect(() => {
     let cancelled = false
-    const timer = setTimeout(async () => {
-      const sorts = ['POPULARITY_DESC', 'SCORE_DESC', 'TRENDING_DESC', 'FAVOURITES_DESC']
-      const fetches = sorts.map(sort => {
-        const randomPage = Math.floor(Math.random() * 5) + 1
-        return fetchBySort(sort, randomPage, 50).catch(() => [])
+    // Shares the Dashboard's single AniList request with Trending and
+    // Recently Released, so no stagger delay is needed any more.
+    fetchAnimeDashboard()
+      .catch(() => null)
+      .then(data => {
+        if (cancelled) return
+        const valid = data?.explore || []
+        setPool(valid)
+        const initial = pick10(valid, new Set())
+        shownIds.current = new Set(initial.map(i => i.id))
+        setShown(initial)
+        setLoading(false)
       })
-      const results = await Promise.all(fetches)
-      if (cancelled) return
-      const seen = new Set()
-      const valid = results.flat().filter(item => {
-        if (!getCover(item)) return false
-        if (seen.has(item.id)) return false
-        seen.add(item.id)
-        return true
-      })
-      setPool(valid)
-      const initial = pick10(valid, new Set())
-      shownIds.current = new Set(initial.map(i => i.id))
-      setShown(initial)
-      setLoading(false)
-    }, 1200)
-    return () => { cancelled = true; clearTimeout(timer); clearTimeout(spinTimer.current) }
+    return () => { cancelled = true; clearTimeout(spinTimer.current) }
   }, [])
 
   const refresh = () => {

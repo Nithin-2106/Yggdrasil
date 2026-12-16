@@ -1,7 +1,6 @@
 import { withCache, Uncached } from './apiCache'
 import { anilistFetch } from './anilistClient'
 
-const TTL_LIST   = 10 * 60 * 1000 // trending/popular/recent/sort pages
 const TTL_SEARCH = 5 * 60 * 1000
 const TTL_DETAIL = 10 * 60 * 1000
 // client/src/utils/anilistSearch.js
@@ -109,26 +108,58 @@ export async function searchManga(query) {
   })
 }
 
-export async function fetchBySort(sort, page = 1, perPage = 40) {
-  return withCache(`anilist:sort:${sort}:${page}:${perPage}`, TTL_LIST, async () => {
+// ── Dashboard bundle ──────────────────────────────────────────────────────────
+// Trending, Recently Released and the Explore pool in ONE request (AniList
+// allows ~30 requests a minute per IP, and one GraphQL query can hold several
+// `Page` blocks). This replaces up to 16 requests: Trending and Recently
+// Released used to page through results 50 at a time and filter in the
+// browser; now the country filter runs on AniList's side.
+// Kept in the browser for a few hours, so a reload costs nothing.
+const TTL_DASHBOARD = 3 * 60 * 60 * 1000
+const RAIL_COUNT    = 45
+const EXPLORE_SORTS = ['POPULARITY_DESC', 'SCORE_DESC', 'TRENDING_DESC', 'FAVOURITES_DESC']
+
+const withCover = list => (list || []).filter(item => getCover(item) !== '')
+
+export async function fetchMangaDashboard() {
+  return withCache('anilist:manga:dashboard', TTL_DASHBOARD, async () => {
+    const pages = EXPLORE_SORTS.map(() => Math.floor(Math.random() * 5) + 1)
+    const rail = `type: MANGA, format_not_in: [NOVEL, MUSIC], status_not: NOT_YET_RELEASED, isAdult: false`
+    const explore = EXPLORE_SORTS.map((sort, i) => `
+        explore${i}: Page(page: $p${i}, perPage: 50) {
+          media(type: MANGA, format_not_in: [NOVEL], sort: [${sort}], isAdult: false) { ${MEDIA_FIELDS} }
+        }`).join('')
     const q = `
-      query ($page: Int, $perPage: Int) {
-        Page(page: $page, perPage: $perPage) {
-          media(
-            type: MANGA
-            format_not_in: [NOVEL]
-            sort: [${sort}]
-            isAdult: false
-          ) {
-            ${MEDIA_FIELDS}
-          }
+      query ($p0: Int, $p1: Int, $p2: Int, $p3: Int) {
+        trendingKR: Page(page: 1, perPage: 50) {
+          media(${rail}, countryOfOrigin: "KR", sort: [TRENDING_DESC]) { ${MEDIA_FIELDS} }
         }
+        trendingCN: Page(page: 1, perPage: 50) {
+          media(${rail}, countryOfOrigin: "CN", sort: [TRENDING_DESC]) { ${MEDIA_FIELDS} }
+        }
+        recent: Page(page: 1, perPage: 50) {
+          media(${rail}, countryOfOrigin: "KR", startDate_greater: 10000101, sort: [START_DATE_DESC]) { ${MEDIA_FIELDS} }
+        }${explore}
       }
     `
-    const data = await anilistFetch(q, { page, perPage })
-    if (!data) throw new Uncached([])
-    return data?.Page?.media || []
-  })
+    const data = await anilistFetch(q, { p0: pages[0], p1: pages[1], p2: pages[2], p3: pages[3] })
+    if (!data) throw new Uncached(null)
+
+    // Manhwa and manhua merged back into one trending order.
+    const trending = withCover([...(data.trendingKR?.media || []), ...(data.trendingCN?.media || [])])
+      .sort((a, b) => (b.trending || 0) - (a.trending || 0))
+      .slice(0, RAIL_COUNT)
+    const recent = withCover(data.recent?.media)
+      .filter(item => item.startDate?.year)
+      .slice(0, RAIL_COUNT)
+
+    const seen = new Set()
+    const explorePool = EXPLORE_SORTS
+      .flatMap((_, i) => withCover(data[`explore${i}`]?.media))
+      .filter(item => !seen.has(item.id) && seen.add(item.id))
+
+    return { trending, recent, explore: explorePool }
+  }, { persist: true })
 }
 
 export async function fetchMangaDetail(id) {
