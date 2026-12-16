@@ -1,25 +1,11 @@
 import { useState, useEffect, useRef, useCallback } from 'react'
 import { useIsCompact } from '../../hooks/useMediaQuery'
 import { anilistFetch } from '../../utils/anilistClient'
+import { C, TYPE_COLOR } from './theme'
 
 const PER_PAGE  = 25
 const PAGE_SIZE = 24
 
-const C = {
-  bg:            '#0D0514',
-  surface:       '#130920',
-  surfaceHover:  '#1A0F2A',
-  primary:       '#A855F7',
-  primarySoft:   'rgba(168,85,247,0.12)',
-  crimson:       '#DC2626',
-  gold:          '#D97706',
-  goldBright:    '#F59E0B',
-  rose:          '#FB7185',
-  text:          '#F3E8FF',
-  textMuted:     '#B08EC2',
-  textDim:       '#4A3560',
-  borderPrimary: 'rgba(168,85,247,0.2)',
-}
 
 const SORT_MODES = [
   { key: 'trending', label: 'Trending',          rune: 'ᚦ', sort: 'TRENDING_DESC'   },
@@ -30,9 +16,9 @@ const SORT_MODES = [
 
 const TYPE_FILTERS = [
   { key: 'all',    label: 'All',    color: C.primary, country: null },
-  { key: 'manhwa', label: 'Manhwa', color: C.rose,     country: 'KR' },
-  { key: 'manga',  label: 'Manga',  color: C.primary,  country: 'JP' },
-  { key: 'manhua', label: 'Manhua', color: C.gold,     country: 'CN' },
+  { key: 'manhwa', label: 'Manhwa', color: TYPE_COLOR.Manhwa, country: 'KR' },
+  { key: 'manga',  label: 'Manga',  color: TYPE_COLOR.Manga,  country: 'JP' },
+  { key: 'manhua', label: 'Manhua', color: TYPE_COLOR.Manhua, country: 'CN' },
 ]
 
 const MEDIA_FIELDS = `
@@ -89,10 +75,7 @@ function detectType(item) {
 }
 
 function typeColor(item) {
-  const t = detectType(item)
-  if (t === 'Manhwa') return C.rose
-  if (t === 'Manhua') return C.gold
-  return C.primary
+  return TYPE_COLOR[detectType(item)] || C.primary
 }
 
 function getTitle(item) {
@@ -194,7 +177,7 @@ function MangaCard({ item, onNavigate }) {
 
         <div style={{
           position: 'absolute', top: '8px', left: '8px',
-          padding: '3px 8px', background: 'rgba(13,5,20,0.92)',
+          padding: '3px 8px', background: 'rgba(12,8,6,0.92)',
           border: `1px solid ${tColor}66`,
           fontSize: '9px', letterSpacing: '0.15em',
           color: tColor, fontFamily: '"Cinzel", serif',
@@ -203,9 +186,9 @@ function MangaCard({ item, onNavigate }) {
         {score && parseFloat(score) > 0 && (
           <div style={{
             position: 'absolute', top: '8px', right: '8px',
-            padding: '3px 8px', background: 'rgba(13,5,20,0.92)',
-            border: `1px solid ${C.goldBright}55`,
-            fontSize: '10px', color: C.goldBright,
+            padding: '3px 8px', background: 'rgba(12,8,6,0.92)',
+            border: `1px solid ${C.gold}55`,
+            fontSize: '10px', color: C.gold,
             fontFamily: '"Cinzel", serif', fontWeight: 700,
           }}>★ {score}</div>
         )}
@@ -261,7 +244,7 @@ function SortTab({ mode, active, onClick, isCompact }) {
         flexShrink: 0,
       }}
     >
-      <span style={{ color: active ? C.primary : C.goldBright + '66', fontSize: '13px' }}>
+      <span style={{ color: active ? C.primary : C.gold + '66', fontSize: '13px' }}>
         {mode.rune}
       </span>
       {mode.label}
@@ -490,7 +473,7 @@ export default function BrowsePage({ onNavigate }) {
             <span style={{ color: C.borderPrimary }}>·</span>
             <span><span style={{ color: C.textMuted }}>{poolSize.toLocaleString()}</span><span style={{ color: C.textDim }}> loaded</span></span>
             {expanding && (
-              <><span style={{ color: C.borderPrimary }}>·</span><span style={{ color: C.goldBright + '88' }}>expanding…</span></>
+              <><span style={{ color: C.borderPrimary }}>·</span><span style={{ color: C.gold + '88' }}>expanding…</span></>
             )}
           </>
         )}
@@ -499,7 +482,7 @@ export default function BrowsePage({ onNavigate }) {
       {/* ── Divider ── */}
       <div style={{
         height: '1px', marginBottom: isCompact ? '24px' : '32px',
-        background: `linear-gradient(to right, ${C.crimson}66, ${C.primary}44, transparent)`,
+        background: `linear-gradient(to right, ${C.red}66, ${C.primary}44, transparent)`,
       }} />
 
       {/* ── Grid ── */}
@@ -538,7 +521,7 @@ export default function BrowsePage({ onNavigate }) {
           fontSize: '11px', letterSpacing: '0.3em',
           color: C.textDim, fontFamily: '"Cinzel", serif',
         }}>
-          ᛟ · End of the Realm · ᛟ
+          ᛉ · End of the Realm · ᛉ
         </div>
       )}
     </>

@@ -1,0 +1,130 @@
+/* Valhalla realm: shared keyframes, focus styles and the living backdrop.
+   Palette values mirror theme.js. */
+
+.val-root { --val-bg: #0C0806; --val-ember: #FF9F5A; --val-gold: #F5CF78; --val-steel: #9DB8E6; }
+.val-root ::selection { background: var(--val-ember); color: var(--val-bg); }
+.val-root :focus-visible { outline: 2px solid var(--val-gold); outline-offset: 3px; }
+.val-root [role="link"]:focus-visible { outline-offset: 4px; }
+
+@keyframes shimmer { 0% { background-position: -200% 0; } 100% { background-position: 200% 0; } }
+@keyframes fadeIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+@keyframes val-rise { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: none; } }
+.hide-scroll::-webkit-scrollbar { display: none; }
+.hide-scroll { -ms-overflow-style: none; scrollbar-width: none; }
+
+/* sections march in as the page loads */
+.val-section { animation: val-rise .8s cubic-bezier(.16, 1, .3, 1) backwards; }
+.val-section:nth-child(2) { animation-delay: .06s; }
+.val-section:nth-child(3) { animation-delay: .12s; }
+.val-section:nth-child(4) { animation-delay: .18s; }
+.val-section:nth-child(5) { animation-delay: .24s; }
+
+/* ---------------- living backdrop (all drawn in code) ---------------- */
+.val-backdrop { position: fixed; inset: 0; z-index: 0; pointer-events: none; overflow: hidden; background: var(--val-bg); }
+.val-sky {
+  position: absolute; inset: 0;
+  background: linear-gradient(180deg, #070405 0%, #120a0a 38%, #2a1510 72%, #3a1c12 86%, #1a0f0b 100%);
+}
+.val-fireglow {
+  position: absolute; left: 30%; right: -10%; bottom: 8vh; height: 50vh;
+  background: radial-gradient(50% 50% at 55% 75%, rgba(255,130,60,.28), rgba(255,90,40,.08) 55%, transparent 75%);
+  will-change: transform, opacity; transform-origin: 55% 90%;
+  animation: val-breathe 7s ease-in-out infinite alternate;
+}
+@keyframes val-breathe { from { transform: scale(.94); opacity: .7; } to { transform: scale(1.05); opacity: 1; } }
+
+.val-clouds { position: absolute; left: -8%; width: 116%; top: 0; height: 48vh; will-change: transform; }
+.val-clouds-back  { opacity: .8; animation: val-cloud-a 110s ease-in-out infinite alternate; }
+.val-clouds-front { top: 4vh; animation: val-cloud-b 80s ease-in-out infinite alternate; }
+@keyframes val-cloud-a { from { transform: translate3d(-3%,0,0); } to { transform: translate3d(3%,0,0); } }
+@keyframes val-cloud-b { from { transform: translate3d(4%,0,0); } to { transform: translate3d(-4%,0,0); } }
+
+/* distant lightning: a soft glow in the clouds and a far bolt, twice a minute */
+.val-flash {
+  position: absolute; left: 0; right: 0; top: 0; height: 50vh; opacity: 0;
+  background: radial-gradient(40% 60% at 24% 20%, rgba(200,215,255,.22), transparent 70%);
+  will-change: opacity; animation: val-strike 23s linear infinite;
+}
+.val-bolt { position: absolute; left: 20vw; top: 6vh; width: 40px; height: 100px; opacity: 0; will-change: opacity; animation: val-strike 23s linear infinite; }
+@keyframes val-strike {
+  0%, 62% { opacity: 0; } 62.6% { opacity: .9; } 63.4% { opacity: .15; } 64.2% { opacity: .7; } 66% { opacity: 0; } 100% { opacity: 0; }
+}
+
+.val-wheel {
+  position: absolute; left: 50%; top: 42%; width: min(720px, 120vw); height: min(720px, 120vw);
+  margin: calc(min(720px, 120vw) / -2) 0 0 calc(min(720px, 120vw) / -2);
+  opacity: .045; overflow: visible; will-change: transform;
+  animation: val-turn 260s linear infinite;
+}
+.val-wheel circle, .val-wheel line { fill: none; stroke: var(--val-gold); stroke-width: .8; }
+.val-wheel text { fill: var(--val-gold); font-family: "Cinzel", serif; font-size: 7px; letter-spacing: 1px; }
+@keyframes val-turn { to { transform: rotate(360deg); } }
+
+.val-embers { position: absolute; inset: 0; width: 100%; height: 100%; }
+
+/* Huginn and Muninn */
+.val-raven { position: absolute; left: 0; will-change: transform; }
+.val-raven-a { top: 16vh; animation: val-fly 46s linear infinite; }
+.val-raven-b { top: 22vh; animation: val-fly 46s linear -7s infinite; }
+.val-raven-b .val-raven-bob { transform: scale(.7); }
+@keyframes val-fly { from { transform: translate3d(-12vw,0,0); } 60% { transform: translate3d(112vw,-6vh,0); } to { transform: translate3d(112vw,-6vh,0); } }
+.val-raven-bob { position: relative; width: 60px; height: 24px; animation: val-bob 3.4s ease-in-out infinite alternate; }
+.val-raven-bob svg { position: absolute; inset: 0; }
+.val-raven-wings { transform-origin: 50% 60%; will-change: transform; animation: val-flap .9s ease-in-out infinite alternate; }
+@keyframes val-bob { from { translate: 0 -5px; } to { translate: 0 5px; } }
+@keyframes val-flap { from { transform: scaleY(1); } to { transform: scaleY(-.55); } }
+
+/* landscape silhouettes, each drifting at its own depth */
+.val-land { position: absolute; left: -3%; width: 106%; bottom: 0; height: 42vh; will-change: transform; }
+.val-land-far  { height: 46vh; opacity: .85; animation: val-drift-far 90s ease-in-out infinite alternate; }
+.val-land-mid  { height: 44vh; animation: val-drift-mid 70s ease-in-out infinite alternate; }
+.val-land-near { height: 30vh; animation: val-drift-near 50s ease-in-out infinite alternate; }
+@keyframes val-drift-far  { from { transform: translate3d(-.6%,0,0); } to { transform: translate3d(.6%,0,0); } }
+@keyframes val-drift-mid  { from { transform: translate3d(1.2%,0,0); } to { transform: translate3d(-1.2%,0,0); } }
+@keyframes val-drift-near { from { transform: translate3d(-2%,0,0); } to { transform: translate3d(2%,0,0); } }
+.val-doors { will-change: transform, opacity; }
+.val-doors-0 { animation: val-drift-mid 70s ease-in-out infinite alternate, val-flicker 2.6s ease-in-out infinite alternate; }
+.val-doors-1 { animation: val-drift-mid 70s ease-in-out infinite alternate, val-flicker 3.8s ease-in-out -1s infinite alternate; }
+.val-doors-2 { animation: val-drift-mid 70s ease-in-out infinite alternate, val-flicker 1.9s ease-in-out -2s infinite alternate; }
+@keyframes val-flicker { 0% { opacity: .45; } 35% { opacity: .95; } 55% { opacity: .65; } 100% { opacity: 1; } }
+
+/* smoke puffs rise and fade from the roof vents, one after another */
+.val-smoke { opacity: 0; will-change: transform, opacity; animation: val-drift-mid 70s ease-in-out infinite alternate, val-puff 12s ease-out infinite; }
+.val-smoke-1 { animation-delay: 0s, -4s; }
+.val-smoke-2 { animation-delay: 0s, -8s; }
+@keyframes val-puff {
+  0%   { opacity: 0;   translate: 0 0; }
+  15%  { opacity: .9; }
+  100% { opacity: 0;   translate: 1.5vw -14vh; }
+}
+
+.val-haze { position: absolute; left: -30%; width: 160%; will-change: transform; }
+.val-haze-back  { bottom: 12vh; height: 20vh; background: radial-gradient(50% 50% at 50% 50%, rgba(160,110,90,.12), transparent 70%); animation: val-roll 60s linear infinite alternate; }
+.val-haze-front { bottom: 2vh;  height: 18vh; background: radial-gradient(45% 50% at 40% 60%, rgba(140,100,85,.12), transparent 70%), radial-gradient(35% 50% at 80% 50%, rgba(255,159,90,.06), transparent 70%); animation: val-roll 44s linear -20s infinite alternate-reverse; }
+@keyframes val-roll { from { transform: translate3d(-8%,0,0); } to { transform: translate3d(8%,0,0); } }
+
+.val-vignette { position: absolute; inset: 0; background: radial-gradient(ellipse at 50% 40%, transparent 50%, rgba(6,3,2,.72) 100%), linear-gradient(180deg, rgba(6,3,2,.4), transparent 22%); }
+
+/* ---------------- page title ---------------- */
+.val-title-glow {
+  background: linear-gradient(100deg, #F6EFE8 0%, #F6EFE8 40%, #FFE0B0 50%, #F6EFE8 60%, #F6EFE8 100%);
+  background-size: 250% 100%; background-position: 100% 0;
+  -webkit-background-clip: text; background-clip: text; color: transparent;
+  animation: val-title-sheen 2.4s ease-out .4s both;
+}
+@keyframes val-title-sheen { from { background-position: 100% 0; } to { background-position: 0% 0; } }
+
+/* Top 10: keep the edit/clear actions reachable from the keyboard */
+.val-top10:focus-within .val-top10-actions { display: flex !important; }
+
+@media (max-width: 760px) {
+  .val-wheel { opacity: .035; animation-duration: 420s; }
+  .val-clouds-back, .val-haze-back, .val-raven-b, .val-bolt { display: none; }
+  .val-land-far { height: 30vh; } .val-land-mid { height: 30vh; } .val-land-near { height: 20vh; }
+  .val-fireglow { left: 0; right: -40%; height: 34vh; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .val-root *, .val-backdrop * { animation-duration: .01ms !important; animation-iteration-count: 1 !important; animation-delay: 0s !important; transition-duration: .01ms !important; }
+  .val-flash, .val-bolt { display: none; }
+}

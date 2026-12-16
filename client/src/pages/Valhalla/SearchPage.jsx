@@ -8,33 +8,15 @@ import {
   getCover,
   formatScore,
 } from '../../utils/anilistSearch'
+import { C, TYPE_COLOR } from './theme'
 
-const C = {
-  bg:           '#0A0810',
-  surface:      '#120F1E',
-  surfaceHover: '#17132A',
-  input:        '#0D0A18',
-  primary:      '#A78BFA',
-  primarySoft:  'rgba(167,139,250,0.12)',
-  crimson:      '#F43F5E',
-  gold:         '#FCD34D',
-  text:         '#EDE9FE',
-  textMuted:    '#A89BC2',
-  textDim:      '#4A3F6B',
-  borderPrimary:'rgba(167,139,250,0.2)',
-}
 
-const TYPE_COLOR = {
-  Manhwa: '#A78BFA',
-  Manga:  '#FCD34D',
-  Manhua: '#F43F5E',
-}
 
 const FILTERS = [
   { label: 'All',    display: 'All',    color: C.primary },
-  { label: 'Manhwa', display: 'Manhwa', color: '#A78BFA' },
-  { label: 'Manga',  display: 'Manga',  color: '#FCD34D' },
-  { label: 'Manhua', display: 'Manhua', color: '#F43F5E' },
+  { label: 'Manhwa', display: 'Manhwa', color: TYPE_COLOR.Manhwa },
+  { label: 'Manga',  display: 'Manga',  color: TYPE_COLOR.Manga },
+  { label: 'Manhua', display: 'Manhua', color: TYPE_COLOR.Manhua },
 ]
 
 function typeColor(type) { return TYPE_COLOR[type] || C.primary }
@@ -140,7 +122,7 @@ function ResultCard({ item, onSelect }) {
         <div style={{
           position: 'absolute', top: '8px', left: '8px',
           padding: '3px 8px',
-          background: 'rgba(10,8,16,0.92)',
+          background: 'rgba(12,8,6,0.92)',
           border: `1px solid ${tColor}66`,
           fontSize: '9px', letterSpacing: '0.15em',
           color: tColor,
@@ -153,7 +135,7 @@ function ResultCard({ item, onSelect }) {
           <div style={{
             position: 'absolute', top: '8px', right: '8px',
             padding: '3px 8px',
-            background: 'rgba(10,8,16,0.92)',
+            background: 'rgba(12,8,6,0.92)',
             border: `1px solid ${C.gold}55`,
             fontSize: '10px',
             color: C.gold,
@@ -345,7 +327,7 @@ export default function SearchPage({ query: initialQuery, onSelectManga, onSearc
               fontFamily: 'inherit',
               outline: 'none',
               boxSizing: 'border-box',
-              boxShadow: focused ? '0 0 20px rgba(167,139,250,0.12)' : 'none',
+              boxShadow: focused ? '0 0 20px rgba(255,159,90,0.12)' : 'none',
               transition: 'all 0.25s ease',
             }}
           />
@@ -366,7 +348,7 @@ export default function SearchPage({ query: initialQuery, onSelectManga, onSearc
             whiteSpace: 'nowrap',
             opacity: loading ? 0.6 : 1,
           }}
-          onMouseEnter={e => { if (!loading) e.currentTarget.style.background = 'rgba(167,139,250,0.2)' }}
+          onMouseEnter={e => { if (!loading) e.currentTarget.style.background = 'rgba(255,159,90,0.2)' }}
           onMouseLeave={e => { if (!loading) e.currentTarget.style.background = C.primarySoft }}
         >
           {loading ? 'Searching...' : 'Search'}
@@ -416,7 +398,7 @@ export default function SearchPage({ query: initialQuery, onSelectManga, onSearc
       {searched && (
         <div style={{
           height: '1px', marginBottom: '32px',
-          background: `linear-gradient(to right, ${C.primary}66, ${C.crimson}33, transparent)`,
+          background: `linear-gradient(to right, ${C.primary}66, ${C.red}33, transparent)`,
         }} />
       )}
 

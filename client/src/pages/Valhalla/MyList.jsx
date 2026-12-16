@@ -1,41 +1,14 @@
 import { useState, useEffect, useMemo } from 'react'
 import { useIsCompact } from '../../hooks/useMediaQuery'
 import axios from 'axios'
+import { C, STATUS_COLOR, TYPE_COLOR } from './theme'
 
 const API = '/api/media/manga'
 
-const C = {
-  bg:           '#0A0810',
-  surface:      '#120F1E',
-  surfaceHover: '#17132A',
-  input:        '#0D0A18',
-  primary:      '#A78BFA',
-  primarySoft:  'rgba(167,139,250,0.12)',
-  crimson:      '#F43F5E',
-  gold:         '#FCD34D',
-  green:        '#34D399',
-  red:          '#F87171',
-  text:         '#EDE9FE',
-  textMuted:    '#A89BC2',
-  textDim:      '#4A3F6B',
-  borderPrimary:'rgba(167,139,250,0.2)',
-}
 
 const STATUS_TABS = ['All', 'Reading', 'Completed', 'Plan to Read', 'On Hold', 'Dropped']
 
-const STATUS_COLOR = {
-  Reading:       C.primary,
-  Completed:     C.green,
-  Dropped:       C.red,
-  'Plan to Read':C.crimson,
-  'On Hold':     C.gold,
-}
 
-const TYPE_COLOR = {
-  Manhwa: C.primary,
-  Manga:  C.gold,
-  Manhua: C.crimson,
-}
 
 const TYPE_FILTERS = [
   { type: 'Manhwa', label: 'Manhwa' },
@@ -84,7 +57,7 @@ function ScoreDisplay({ rating }) {
   if (!rating) return (
     <span style={{ color: C.textDim, fontSize: '14px', fontFamily: '"Cinzel", serif' }}>—</span>
   )
-  const color  = rating >= 8 ? C.green : rating >= 6 ? C.gold : rating >= 4 ? C.crimson : C.red
+  const color  = rating >= 8 ? C.gold : rating >= 6 ? C.primary : rating >= 4 ? C.aurora : C.red
   const filled = Math.round(rating / 2)
   return (
     <div style={{ display: 'flex', alignItems: 'center', gap: '7px', justifyContent: 'center' }}>
@@ -445,7 +418,7 @@ function FilterPopup({ sortKey, sortDir, onSort, selectedTypes, onToggleType, on
       onClick={e => e.target === e.currentTarget && onClose()}
       style={{
         position: 'fixed', inset: 0, zIndex: 9999,
-        background: 'rgba(10,8,16,0.88)', backdropFilter: 'blur(6px)',
+        background: 'rgba(12,8,6,0.88)',
         display: 'flex', alignItems: 'flex-end', justifyContent: 'center',
       }}
     >
@@ -757,7 +730,7 @@ export default function MyList({ onNavigate }) {
 
       <div style={{
         height: '1px', margin: '12px 0 0',
-        background: `linear-gradient(to right, ${C.primary}88, ${C.crimson}44, transparent)`,
+        background: `linear-gradient(to right, ${C.primary}88, ${C.red}44, transparent)`,
       }} />
 
       {/* ── List ── */}
@@ -769,7 +742,7 @@ export default function MyList({ onNavigate }) {
         }}>Loading the realm...</div>
       ) : loadError ? (
         <div style={{ padding: '64px 24px', textAlign: 'center' }}>
-          <div style={{ fontFamily: '"Cinzel", serif', fontSize: '28px', color: C.crimson + '55', letterSpacing: '0.4em', marginBottom: '14px' }}>⚔</div>
+          <div style={{ fontFamily: '"Cinzel", serif', fontSize: '28px', color: C.red + '55', letterSpacing: '0.4em', marginBottom: '14px' }}>⚔</div>
           <div style={{ fontFamily: '"Cinzel", serif', fontSize: '12px', letterSpacing: '0.25em', color: C.textMuted, textTransform: 'uppercase', marginBottom: '18px' }}>
             Couldn't load your list
           </div>

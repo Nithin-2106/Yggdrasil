@@ -15,6 +15,9 @@ import {
   getCover,
   formatScore,
 } from '../../utils/anilistSearch'
+import { C, FONT, TYPE_COLOR, STATUS_COLOR, RANK_COLOR } from './theme'
+import { Filigree, RuneStone, ShieldEmblem, KnotRule } from './ornaments'
+import { clickable } from './a11y'
 
 const API   = '/api/media/manga'
 const TOP10 = '/api/mangatop10'
@@ -92,92 +95,79 @@ async function fetchMangaPool({ sort, extraFilter = '', accept, target, maxPages
   return pool
 }
 
-const C = {
-  bg:           '#0A0810',
-  surface:      '#120F1E',
-  surfaceHover: '#17132A',
-  input:        '#0D0A18',
-  primary:      '#A78BFA',
-  primarySoft:  'rgba(167,139,250,0.12)',
-  crimson:      '#F43F5E',
-  gold:         '#FCD34D',
-  green:        '#34D399',
-  red:          '#F87171',
-  text:         '#EDE9FE',
-  textMuted:    '#A89BC2',
-  textDim:      '#4A3F6B',
-  borderPrimary:'rgba(167,139,250,0.2)',
-  borderCrimson:'rgba(244,63,94,0.18)',
-}
+// Number of items pulled for the horizontal-scroll rails.
+const TRENDING_COUNT = 45
+const RELEASED_COUNT = 45
 
-const TYPE_COLOR = {
-  Manhwa: C.primary,
-  Manga:  C.gold,
-  Manhua: C.crimson,
-}
+// Canonical poster card size for the whole dashboard — Top10Card mirrors
+// these exact dimensions so every horizontal rail feels consistent.
+const CARD_W = { compact: 108, full: 164 }
+const CARD_H = { compact: 154, full: 236 }
+const RADIUS = 12
 
-// Canonical card geometry — every poster rail on this page (Trending,
-// Recently Released, Explore, Top 10) shares these two breakpoints so
-// switching between desktop and mobile never feels inconsistent.
-const CARD_W = { compact: 96,  full: 160 }
-const CARD_H = { compact: 134, full: 220 }
+const placeholder = (size = 30) => (
+  <div style={{
+    width: '100%', height: '100%', display: 'grid', placeItems: 'center',
+    background: `radial-gradient(circle at 50% 40%, ${C.surfaceHover}, ${C.bg})`,
+  }}>
+    <ShieldEmblem size={size} color={C.textDim} strokeWidth={1.2} />
+  </div>
+)
 
-// ── Shared UI ─────────────────────────────────────────────────────────────────
-function Corners({ color = C.gold, size = 12, opacity = 0.4 }) {
-  const s = { position: 'absolute', width: size, height: size, opacity }
-  const b = `1px solid ${color}`
+// Small dark-glass badge that sits on posters.
+function PosterBadge({ color, children, style }) {
   return (
-    <>
-      <div style={{ ...s, top: 8,    left: 8,   borderTop: b, borderLeft: b }} />
-      <div style={{ ...s, top: 8,    right: 8,  borderTop: b, borderRight: b }} />
-      <div style={{ ...s, bottom: 8, left: 8,   borderBottom: b, borderLeft: b }} />
-      <div style={{ ...s, bottom: 8, right: 8,  borderBottom: b, borderRight: b }} />
-    </>
+    <div style={{
+      position: 'absolute', padding: '3px 8px', borderRadius: 999,
+      background: C.veil, border: `1px solid ${color}66`,
+      fontSize: 9, letterSpacing: '0.14em', color, fontFamily: FONT.display, fontWeight: 600,
+      lineHeight: 1.3, whiteSpace: 'nowrap',
+      ...style,
+    }}>{children}</div>
   )
 }
 
 function SectionHeader({ title, rune, count, right, isCompact }) {
   return (
-    <div style={{ marginBottom: '20px' }}>
+    <div style={{ marginBottom: isCompact ? 14 : 20 }}>
       <div style={{
         display: 'flex', alignItems: 'center',
         justifyContent: right ? 'space-between' : 'flex-start',
-        flexWrap: 'wrap', gap: isCompact ? '10px' : '14px',
+        flexWrap: 'wrap', gap: isCompact ? 10 : 14,
       }}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: isCompact ? '10px' : '14px', minWidth: 0 }}>
-          <span style={{
-            fontFamily: '"Cinzel", serif', fontSize: '16px',
-            color: C.primary + '88', letterSpacing: '0.1em',
-          }}>{rune}</span>
+        <div style={{ display: 'flex', alignItems: 'center', gap: isCompact ? 10 : 14, minWidth: 0 }}>
+          <RuneStone rune={rune} color={C.gold} size={isCompact ? 26 : 30} />
           <h2 style={{
-            fontFamily: '"Cinzel", serif', fontSize: isCompact ? '12px' : '13px', fontWeight: 600,
-            letterSpacing: isCompact ? '0.18em' : '0.3em', color: C.text,
-            margin: 0, textTransform: 'uppercase', whiteSpace: 'nowrap',
+            fontFamily: FONT.display, fontSize: isCompact ? 13 : 15, fontWeight: 700,
+            letterSpacing: isCompact ? '0.16em' : '0.26em', color: C.text, margin: 0,
+            textTransform: 'uppercase', whiteSpace: 'nowrap',
           }}>{title}</h2>
           {count > 0 && (
             <span style={{
-              fontSize: '11px', color: C.primary,
-              fontFamily: '"Cinzel", serif',
-              border: `1px solid ${C.primary}44`,
-              padding: '2px 8px', background: C.primarySoft,
+              fontSize: 11, color: C.primary, fontFamily: FONT.display, fontWeight: 600,
+              border: `1px solid ${C.primary}44`, padding: '2px 9px', borderRadius: 999, background: C.primarySoft,
             }}>{count}</span>
           )}
         </div>
         {right && <div>{right}</div>}
       </div>
-      <div style={{
-        height: '1px', marginTop: '14px',
-        background: `linear-gradient(to right, ${C.primary}55, ${C.crimson}22, transparent)`,
-      }} />
+      <KnotRule color={C.gold} style={{ marginTop: 12 }} />
     </div>
   )
 }
 
-// ── Horizontal scroll row ─────────────────────────────────────────────────────
+function ChevronIcon({ dir }) {
+  return (
+    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <path d={dir < 0 ? 'M15 5l-7 7 7 7' : 'M9 5l7 7-7 7'} />
+    </svg>
+  )
+}
+
+// ── Horizontal scroll container with arrow buttons ────────────────────────────
 function HorizontalScroll({
   children, isCompact,
-  scrollAmount = 520, gap = '14px',
-  paddingTop = '12px', paddingBottom = '12px',
+  scrollAmount = 540, gap = '16px', paddingTop = '14px', paddingBottom = '14px',
 }) {
   const ref = useRef(null)
   const [canLeft,  setCanLeft]  = useState(false)
@@ -196,7 +186,7 @@ function HorizontalScroll({
     if (!el) return
     const ro = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(check) : null
     ro?.observe(el)
-    // Re-check when items are added/removed (container size alone won't change)
+    // Re-check when the rail's items change (scrollWidth changes, el size doesn't)
     const mo = typeof MutationObserver !== 'undefined' ? new MutationObserver(check) : null
     mo?.observe(el, { childList: true })
     window.addEventListener('resize', check)
@@ -207,181 +197,52 @@ function HorizontalScroll({
     }
   }, [check])
 
-  const scroll = (dir) => {
-    ref.current?.scrollBy({ left: dir * scrollAmount, behavior: 'smooth' })
-  }
+  const scroll = dir => ref.current?.scrollBy({ left: dir * scrollAmount, behavior: 'smooth' })
 
-  // Arrows are desktop-only — mobile relies on native swipe.
+  // Arrows are desktop-only; on mobile the strip is swipeable directly.
   const showArrows = !isCompact
 
-  const arrowStyle = {
-    position: 'absolute', top: '50%', transform: 'translateY(-50%)', zIndex: 10,
-    width: '32px', height: '32px', borderRadius: '8px',
-    background: 'rgba(10,8,16,0.85)', backdropFilter: 'blur(6px)',
-    border: `1px solid ${C.borderPrimary}`,
-    color: C.gold, fontSize: '14px', cursor: 'pointer',
-    display: 'flex', alignItems: 'center', justifyContent: 'center',
-    boxShadow: '0 4px 14px rgba(0,0,0,0.6)',
-    transition: 'border-color 0.2s ease, transform 0.2s ease, color 0.2s ease',
-  }
+  const arrow = side => ({
+    position: 'absolute', top: '50%', [side]: 6, transform: 'translateY(-50%)', zIndex: 10,
+    width: 40, height: 40, borderRadius: '50%',
+    background: 'rgba(16,11,8,0.92)',
+    border: `1px solid ${C.borderGold}`, color: C.gold,
+    cursor: 'pointer', display: 'grid', placeItems: 'center',
+    boxShadow: '0 6px 20px rgba(0,0,0,0.6)',
+    transition: 'border-color .2s ease, color .2s ease, box-shadow .2s ease',
+  })
+  const hoverOn  = e => { e.currentTarget.style.borderColor = C.gold; e.currentTarget.style.boxShadow = `0 0 18px ${C.gold}44` }
+  const hoverOff = e => { e.currentTarget.style.borderColor = C.borderGold; e.currentTarget.style.boxShadow = '0 6px 20px rgba(0,0,0,0.6)' }
 
   return (
     <div style={{ position: 'relative', overflow: 'visible' }}>
       {showArrows && canLeft && (
-        <button
-          onClick={() => scroll(-1)}
-          aria-label="Scroll left"
-          style={{ ...arrowStyle, left: '8px' }}
-          onMouseEnter={e => {
-            e.currentTarget.style.borderColor = C.primary
-            e.currentTarget.style.color       = C.text
-            e.currentTarget.style.transform   = 'translateY(-50%) translateX(-2px)'
-          }}
-          onMouseLeave={e => {
-            e.currentTarget.style.borderColor = C.borderPrimary
-            e.currentTarget.style.color       = C.gold
-            e.currentTarget.style.transform   = 'translateY(-50%)'
-          }}
-        >‹</button>
+        <button onClick={() => scroll(-1)} aria-label="Scroll left" style={arrow('left')} onMouseEnter={hoverOn} onMouseLeave={hoverOff}>
+          <ChevronIcon dir={-1} />
+        </button>
       )}
       <div
-        ref={ref}
-        onScroll={check}
-        className="hide-scroll"
+        ref={ref} onScroll={check} className="hide-scroll"
         style={{
           display: 'flex', gap, overflowX: 'auto', overflowY: 'hidden',
-          paddingBottom, paddingTop,
-          paddingLeft:  showArrows && canLeft  ? '44px' : 0,
-          paddingRight: showArrows && canRight ? '44px' : 0,
+          paddingBottom, paddingTop, paddingLeft: 2, paddingRight: 2,
           width: '100%', boxSizing: 'border-box',
           scrollbarWidth: 'none', msOverflowStyle: 'none',
+          scrollSnapType: isCompact ? 'x proximity' : 'none',
         }}
       >
         {children}
       </div>
       {showArrows && canRight && (
-        <button
-          onClick={() => scroll(1)}
-          aria-label="Scroll right"
-          style={{ ...arrowStyle, right: '8px' }}
-          onMouseEnter={e => {
-            e.currentTarget.style.borderColor = C.primary
-            e.currentTarget.style.color       = C.text
-            e.currentTarget.style.transform   = 'translateY(-50%) translateX(2px)'
-          }}
-          onMouseLeave={e => {
-            e.currentTarget.style.borderColor = C.borderPrimary
-            e.currentTarget.style.color       = C.gold
-            e.currentTarget.style.transform   = 'translateY(-50%)'
-          }}
-        >›</button>
+        <button onClick={() => scroll(1)} aria-label="Scroll right" style={arrow('right')} onMouseEnter={hoverOn} onMouseLeave={hoverOff}>
+          <ChevronIcon dir={1} />
+        </button>
       )}
     </div>
   )
 }
 
-// ── 1. STATS ROW ──────────────────────────────────────────────────────────────
-function StatCard({ label, value, color, rune, isCompact }) {
-  const [hovered, setHovered] = useState(false)
-  const isNumeric = typeof value === 'number' ||
-    (typeof value === 'string' && !isNaN(parseFloat(value)) && value !== '—')
-  const numericValue = isNumeric ? parseFloat(value) : 0
-  // parseFloat('8.0') === 8, which would make Counter drop the decimal —
-  // derive digit places from the formatted string so "8.0" keeps its ".0".
-  const counterPlaces = isNumeric && typeof value === 'string' && value.includes('.')
-    ? [...value].map((ch, i, a) => {
-        if (ch === '.') return '.'
-        const dotIdx = a.indexOf('.')
-        return 10 ** (i < dotIdx ? dotIdx - i - 1 : -(i - dotIdx))
-      })
-    : undefined
-
-  return (
-    <div
-      onMouseEnter={() => setHovered(true)}
-      onMouseLeave={() => setHovered(false)}
-      style={{
-        flex: isCompact ? '1 1 100px' : '1 1 140px',
-        padding: isCompact ? '18px 12px 14px' : '28px 20px 22px',
-        background: hovered
-          ? `linear-gradient(135deg, ${C.surfaceHover}, ${C.surface})`
-          : `linear-gradient(135deg, ${C.surface}, ${C.bg})`,
-        border: `1px solid ${hovered ? color + 'cc' : C.borderPrimary}`,
-        transition: 'border-color 0.35s ease, box-shadow 0.35s ease, background 0.35s ease',
-        boxShadow: hovered
-          ? `0 0 40px ${color}55, 0 0 120px ${color}22, inset 0 0 30px rgba(0,0,0,0.3)`
-          : 'none',
-        cursor: 'default', position: 'relative', overflow: 'hidden', textAlign: 'center',
-      }}
-    >
-      <Corners color={hovered ? color : C.primary} size={10} opacity={hovered ? 0.8 : 0.3} />
-      <div style={{
-        position: 'absolute', top: 0, left: '15%', right: '15%', height: '1px',
-        background: `linear-gradient(to right, transparent, ${color}, transparent)`,
-        opacity: hovered ? 1 : 0.25, transition: 'opacity 0.35s',
-      }} />
-      <div style={{
-        fontFamily: '"Cinzel", serif', fontSize: isCompact ? '12px' : '14px',
-        color: hovered ? color : C.textDim,
-        marginBottom: isCompact ? '6px' : '10px', transition: 'color 0.35s', letterSpacing: '0.1em',
-      }}>{rune}</div>
-      <div style={{ marginBottom: isCompact ? '6px' : '10px', display: 'flex', justifyContent: 'center', alignItems: 'baseline' }}>
-        {isNumeric ? (
-          <Counter
-            value={numericValue} places={counterPlaces} fontSize={isCompact ? 24 : 36} padding={4} gap={1}
-            horizontalPadding={0} borderRadius={0} gradientHeight={0}
-            textColor={hovered ? color : C.text} fontWeight={700}
-            counterStyle={{ fontFamily: '"Cinzel", serif', transition: 'color 0.35s' }}
-          />
-        ) : (
-          <span style={{
-            fontSize: isCompact ? '24px' : '36px', fontWeight: 700,
-            color: hovered ? color : C.text,
-            fontFamily: '"Cinzel", serif', lineHeight: 1, transition: 'color 0.35s',
-          }}>{value}</span>
-        )}
-      </div>
-      <div style={{
-        fontSize: isCompact ? '9px' : '10px', letterSpacing: isCompact ? '0.18em' : '0.25em', color: C.textMuted,
-        textTransform: 'uppercase', fontFamily: '"Cinzel", serif',
-      }}>{label}</div>
-    </div>
-  )
-}
-
-function StatsRow({ manga, isCompact }) {
-  const rated = manga.filter(m => m.rating)
-  const avgRating = rated.length
-    ? (rated.reduce((s, m) => s + m.rating, 0) / rated.length).toFixed(1)
-    : '—'
-
-  const stats = [
-    { label: 'Total',        value: manga.length,                                          color: C.primary, rune: '⚔' },
-    { label: 'Reading',      value: manga.filter(m => m.status === 'Reading').length,       color: C.primary, rune: 'ᚹ' },
-    { label: 'Completed',    value: manga.filter(m => m.status === 'Completed').length,     color: C.green,   rune: 'ᚲ' },
-    { label: 'Plan to Read', value: manga.filter(m => m.status === 'Plan to Read').length,  color: C.crimson, rune: 'ᛈ' },
-    { label: 'On Hold',      value: manga.filter(m => m.status === 'On Hold').length,       color: C.gold,    rune: 'ᚺ' },
-    { label: 'Dropped',      value: manga.filter(m => m.status === 'Dropped').length,       color: C.red,     rune: 'ᛞ' },
-    { label: 'Avg Rating',   value: avgRating,                                              color: C.gold,    rune: '★' },
-  ]
-
-  return (
-    <div style={{
-      display: 'flex', gap: isCompact ? '8px' : '12px', flexWrap: 'wrap',
-      marginBottom: isCompact ? '36px' : '52px',
-    }}>
-      {stats.map(s => <StatCard key={s.label} {...s} isCompact={isCompact} />)}
-    </div>
-  )
-}
-
-// ── 2. SHARED MANGA CARD ──────────────────────────────────────────────────────
-// Note on mobile badge layout: on compact cards the type tag (top-left) and
-// score tag used to both sit on the top row and would visually collide for
-// longer type names ("Manhwa" + "★ 8.5" don't fit side-by-side at 96px wide).
-// On compact screens the score now anchors to the bottom-right instead, so
-// the two badges never share a row and can't overlap regardless of title/
-// score text length.
+// ── Manga card (shared by Trending / Recently Released / Explore) ─────────────
 function MangaCard({ item, onNavigate, isCompact }) {
   const [hovered, setHovered] = useState(false)
   const type   = detectMangaType(item)
@@ -397,74 +258,59 @@ function MangaCard({ item, onNavigate, isCompact }) {
 
   return (
     <div
-      onClick={() => onNavigate('Info', item.id)}
+      {...clickable(() => onNavigate('Info', item.id))}
+      aria-label={title}
       onMouseEnter={() => setHovered(true)}
       onMouseLeave={() => setHovered(false)}
       style={{
-        flexShrink: 0, width: `${w}px`, cursor: 'pointer',
-        transform: hovered ? 'translateY(-8px) scale(1.02)' : 'translateY(0) scale(1)',
-        transition: 'transform 0.3s ease',
+        flexShrink: 0, width: w, cursor: 'pointer', scrollSnapAlign: 'start', borderRadius: RADIUS,
+        transform: hovered ? 'translateY(-8px)' : 'none',
+        transition: 'transform .45s cubic-bezier(.16,1,.3,1)',
       }}
     >
       <div style={{
-        width: `${w}px`, height: `${h}px`, background: C.surface,
-        border: `1px solid ${hovered ? tColor + '99' : C.borderPrimary}`,
+        width: w, height: h, background: C.surface, borderRadius: RADIUS,
+        border: `1px solid ${hovered ? tColor + 'aa' : 'rgba(255,255,255,0.06)'}`,
         overflow: 'hidden', position: 'relative',
         boxShadow: hovered
-          ? `0 16px 48px rgba(0,0,0,0.7), 0 0 0 1px ${tColor}44`
-          : '0 4px 16px rgba(0,0,0,0.5)',
-        transition: 'all 0.3s ease',
+          ? `0 22px 50px rgba(0,0,0,0.65), 0 0 30px ${tColor}33`
+          : '0 8px 22px rgba(0,0,0,0.45)',
+        transition: 'border-color .3s ease, box-shadow .3s ease',
       }}>
         {cover
-          ? <img src={cover} alt={title} style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
-          : (
-            <div style={{
-              width: '100%', height: '100%',
-              display: 'flex', alignItems: 'center', justifyContent: 'center',
-              color: C.textDim, fontSize: '32px',
-              background: `linear-gradient(135deg, ${C.surface}, ${C.bg})`,
-            }}>⚔</div>
-          )
+          ? <img src={cover} alt="" loading="lazy" style={{ width: '100%', height: '100%', objectFit: 'cover', transform: hovered ? 'scale(1.06)' : 'none', transition: 'transform .6s cubic-bezier(.16,1,.3,1)' }} />
+          : placeholder(isCompact ? 26 : 34)
         }
-        <div style={{
-          position: 'absolute', top: '8px', left: '8px',
-          padding: isCompact ? '2px 6px' : '3px 8px',
-          background: 'rgba(10,8,16,0.85)', border: `1px solid ${tColor}66`,
-          fontSize: isCompact ? '8px' : '9px', letterSpacing: '0.15em', color: tColor, fontFamily: '"Cinzel", serif',
-        }}>{type}</div>
+        {/* soft shade so badges read on bright art */}
+        <div style={{ position: 'absolute', inset: 0, background: 'linear-gradient(180deg, rgba(12,8,6,0.45), transparent 28%, transparent 62%, rgba(12,8,6,0.7))' }} />
+        <PosterBadge color={tColor} style={{ top: 8, left: 8, fontSize: isCompact ? 8 : 9 }}>{type}</PosterBadge>
         {hasScore && (
-          <div style={{
-            position: 'absolute',
-            top:    isCompact ? 'auto' : '8px',
-            bottom: isCompact ? '8px'  : 'auto',
-            right: '8px',
-            padding: isCompact ? '2px 6px' : '3px 8px',
-            background: 'rgba(10,8,16,0.85)', border: `1px solid ${C.gold}55`,
-            fontSize: isCompact ? '9px' : '10px', color: C.gold, fontFamily: '"Cinzel", serif', fontWeight: 700,
-          }}>★ {score}</div>
+          <PosterBadge color={C.gold} style={{ bottom: 8, right: 8, fontSize: isCompact ? 9 : 10, fontWeight: 700 }}>
+            ★ {score}
+          </PosterBadge>
         )}
         <div style={{
           position: 'absolute', inset: 0,
-          background: `linear-gradient(to top, ${tColor}33, transparent 60%)`,
-          opacity: hovered ? 1 : 0, transition: 'opacity 0.3s',
+          background: `linear-gradient(to top, ${tColor}40, transparent 55%)`,
+          opacity: hovered ? 1 : 0, transition: 'opacity .3s',
         }} />
-        {hovered && <Corners color={tColor} size={10} opacity={0.7} />}
+        <div style={{ opacity: hovered ? 1 : 0, transition: 'opacity .3s' }}>
+          <Filigree color={tColor} size={isCompact ? 10 : 13} opacity={0.9} />
+        </div>
       </div>
-      <div style={{ marginTop: '10px', padding: '0 2px' }}>
+      <div style={{ marginTop: 10, padding: '0 2px' }}>
         <div style={{
-          fontSize: isCompact ? '11px' : '13px', fontWeight: 600,
+          fontSize: isCompact ? 12 : 13.5, fontWeight: 600,
           color: hovered ? C.text : C.textMuted,
-          transition: 'color 0.25s', lineHeight: 1.35,
+          transition: 'color .25s', lineHeight: 1.35,
           overflow: 'hidden', display: '-webkit-box',
           WebkitLineClamp: 2, WebkitBoxOrient: 'vertical',
         }}>{title}</div>
-        <div style={{ display: 'flex', gap: '8px', alignItems: 'center', marginTop: '5px' }}>
-          {year && <span style={{ fontSize: isCompact ? '10px' : '11px', color: C.textDim }}>{year}</span>}
-          {item.chapters && (
-            <span style={{
-              fontSize: '9px', color: tColor + 'aa',
-              fontFamily: '"Cinzel", serif', letterSpacing: '0.1em',
-            }}>{item.chapters} ch</span>
+        <div style={{ display: 'flex', gap: 8, alignItems: 'center', marginTop: 5 }}>
+          {year && <span style={{ fontSize: 11, color: C.textDim }}>{year}</span>}
+          {year && item.chapters > 0 && <span aria-hidden="true" style={{ width: 3, height: 3, borderRadius: '50%', background: C.textDim }} />}
+          {item.chapters > 0 && (
+            <span style={{ fontSize: 10, color: tColor, opacity: .85, fontFamily: FONT.display, letterSpacing: '0.08em' }}>{item.chapters} ch</span>
           )}
         </div>
       </div>
@@ -473,24 +319,104 @@ function MangaCard({ item, onNavigate, isCompact }) {
 }
 
 // ── Skeleton card (shared) ────────────────────────────────────────────────────
+const shimmerBg = {
+  background: `linear-gradient(110deg, ${C.surface} 30%, ${C.surfaceHover} 50%, ${C.surface} 70%)`,
+  backgroundSize: '200% 100%', animation: 'shimmer 1.6s infinite',
+}
+
 function SkeletonCard({ isCompact }) {
   const w = isCompact ? CARD_W.compact : CARD_W.full
   const h = isCompact ? CARD_H.compact : CARD_H.full
   return (
-    <div style={{ flexShrink: 0, width: `${w}px`, display: 'flex', flexDirection: 'column', gap: '8px' }}>
-      <div style={{
-        width: `${w}px`, height: `${h}px`,
-        background: `linear-gradient(110deg, ${C.surface} 30%, ${C.surfaceHover} 50%, ${C.surface} 70%)`,
-        backgroundSize: '200% 100%', animation: 'shimmer 1.4s infinite',
-        border: `1px solid ${C.borderPrimary}`,
-      }} />
-      <div style={{ height: '12px', width: '80%', background: C.surface, borderRadius: '2px' }} />
-      <div style={{ height: '10px', width: '50%', background: C.surface, borderRadius: '2px' }} />
+    <div style={{ flexShrink: 0, width: w, display: 'flex', flexDirection: 'column', gap: 8 }}>
+      <div style={{ width: w, height: h, borderRadius: RADIUS, ...shimmerBg }} />
+      <div style={{ height: 12, width: '80%', background: C.surface, borderRadius: 4 }} />
+      <div style={{ height: 10, width: '50%', background: C.surface, borderRadius: 4 }} />
     </div>
   )
 }
 
-// ── 3. TRENDING ───────────────────────────────────────────────────────────────
+// ── 1. STATS ROW ──────────────────────────────────────────────────────────────
+function StatCard({ label, value, color, rune, isCompact, wide = false }) {
+  const [hovered, setHovered] = useState(false)
+  const isNumeric = typeof value === 'number' ||
+    (typeof value === 'string' && !isNaN(parseFloat(value)) && value !== '—')
+  const numericValue = isNumeric ? parseFloat(value) : 0
+  // Keep the digit layout of pre-formatted strings (e.g. "8.0") — parseFloat
+  // would drop the trailing zero and Counter would render just "8"
+  const places = isNumeric && typeof value === 'string' && value.includes('.')
+    ? [...value].map((ch, i, a) => {
+        if (ch === '.') return '.'
+        const dotIdx = a.indexOf('.')
+        return 10 ** (i < dotIdx ? dotIdx - i - 1 : -(i - dotIdx))
+      })
+    : undefined
+
+  return (
+    <div
+      onMouseEnter={() => setHovered(true)}
+      onMouseLeave={() => setHovered(false)}
+      style={{
+        gridColumn: wide ? '1 / -1' : 'auto',
+        padding: isCompact ? '16px 8px 14px' : '26px 18px 22px',
+        borderRadius: 16,
+        background: `radial-gradient(120% 90% at 50% 0%, ${color}${hovered ? '26' : '12'}, transparent 60%), linear-gradient(180deg, rgba(38,26,19,0.8), rgba(26,18,14,0.7))`,
+        border: `1px solid ${hovered ? color + 'aa' : 'rgba(255,255,255,0.07)'}`,
+        boxShadow: hovered ? `0 0 34px ${color}33, inset 0 1px 0 rgba(255,255,255,0.06)` : 'inset 0 1px 0 rgba(255,255,255,0.05)',
+        transform: hovered ? 'translateY(-3px)' : 'none',
+        transition: 'border-color .35s ease, box-shadow .35s ease, background .35s ease, transform .35s cubic-bezier(.16,1,.3,1)',
+        cursor: 'default', position: 'relative', overflow: 'hidden', textAlign: 'center',
+        minWidth: 0, boxSizing: 'border-box',
+      }}
+    >
+      <Filigree color={color} size={isCompact ? 9 : 12} opacity={hovered ? 0.9 : 0.35} />
+      <div style={{ display: 'flex', justifyContent: 'center', marginBottom: isCompact ? 6 : 10 }}>
+        <RuneStone rune={rune} color={color} size={isCompact ? 22 : 28} />
+      </div>
+      <div style={{ marginBottom: isCompact ? 4 : 8, display: 'flex', justifyContent: 'center', alignItems: 'baseline' }}>
+        {isNumeric ? (
+          <Counter
+            value={numericValue} places={places} fontSize={isCompact ? 24 : 36} padding={4} gap={1}
+            horizontalPadding={0} borderRadius={0} gradientHeight={0}
+            textColor={hovered ? color : C.text} fontWeight={700}
+            counterStyle={{ fontFamily: FONT.display, transition: 'color .35s' }}
+          />
+        ) : (
+          <span style={{ fontSize: isCompact ? 24 : 36, fontWeight: 700, lineHeight: 1, color: hovered ? color : C.text, fontFamily: FONT.display, transition: 'color .35s' }}>{value}</span>
+        )}
+      </div>
+      <div style={{
+        fontSize: isCompact ? 8.5 : 10, letterSpacing: isCompact ? '0.12em' : '0.24em', fontWeight: 600,
+        color: hovered ? color : C.textMuted,
+        textTransform: 'uppercase', fontFamily: FONT.display, transition: 'color .35s',
+        whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis',
+      }}>{label}</div>
+    </div>
+  )
+}
+
+function StatsRow({ manga, isCompact }) {
+  const rated = manga.filter(m => m.rating)
+  const avgRating = rated.length
+    ? (rated.reduce((s, m) => s + m.rating, 0) / rated.length).toFixed(1)
+    : '—'
+
+  return (
+    <div className="val-section" style={{ display: 'grid', gridTemplateColumns: isCompact ? 'repeat(3, minmax(0, 1fr))' : 'repeat(7, minmax(0, 1fr))', gap: isCompact ? 8 : 12, marginBottom: isCompact ? 40 : 60 }}>
+      <StatCard label="Total"        value={manga.length}                                         color={C.primary}                    rune="ᚨ" isCompact={isCompact} />
+      <StatCard label="Reading"      value={manga.filter(m => m.status === 'Reading').length}      color={STATUS_COLOR.Reading}         rune="ᚹ" isCompact={isCompact} />
+      <StatCard label="Completed"    value={manga.filter(m => m.status === 'Completed').length}    color={STATUS_COLOR.Completed}       rune="ᚲ" isCompact={isCompact} />
+      <StatCard label="Plan to Read" value={manga.filter(m => m.status === 'Plan to Read').length} color={STATUS_COLOR['Plan to Read']} rune="ᛈ" isCompact={isCompact} />
+      <StatCard label="On Hold"      value={manga.filter(m => m.status === 'On Hold').length}      color={STATUS_COLOR['On Hold']}      rune="ᚺ" isCompact={isCompact} />
+      <StatCard label="Dropped"      value={manga.filter(m => m.status === 'Dropped').length}      color={STATUS_COLOR.Dropped}         rune="ᛞ" isCompact={isCompact} />
+      <StatCard label="Avg Rating"   value={avgRating}                                             color={C.gold}                       rune="★" isCompact={isCompact} wide={isCompact} />
+    </div>
+  )
+}
+
+const sectionGap = isCompact => ({ marginBottom: isCompact ? 44 : 64 })
+
+// ── 2. TRENDING ───────────────────────────────────────────────────────────────
 // Pulled directly from AniList (not the fetchTrending util) because the util
 // only fetches a single page — after filtering down to KR/CN countries that
 // left the rail with far fewer than the target 40-45 cards. This pools across
@@ -504,115 +430,104 @@ function TrendingSection({ onNavigate, isCompact }) {
     fetchMangaPool({
       sort: 'TRENDING_DESC',
       accept: item => ['KR', 'CN'].includes(item.countryOfOrigin) && Boolean(getCover(item)),
-      target: 45,
+      target: TRENDING_COUNT,
       isCancelled: () => cancelled,
     })
-      .then(pool => { if (!cancelled) setItems(pool.slice(0, 45)) })
+      .then(pool => { if (!cancelled) setItems(pool.slice(0, TRENDING_COUNT)) })
       .catch(() => {})
       .finally(() => { if (!cancelled) setLoading(false) })
     return () => { cancelled = true }
   }, [])
 
   if (loading) return (
-    <div style={{ marginBottom: '52px' }}>
+    <section style={sectionGap(isCompact)}>
       <SectionHeader title="Trending Now" rune="ᚦ" isCompact={isCompact} />
-      <div style={{ display: 'flex', gap: isCompact ? '8px' : '14px', overflow: 'hidden' }}>
-        {Array.from({ length: isCompact ? 4 : 6 }).map((_, i) => <SkeletonCard key={i} isCompact={isCompact} />)}
+      <div style={{ display: 'flex', gap: isCompact ? 10 : 16, overflow: 'hidden' }}>
+        {Array.from({ length: isCompact ? 4 : 7 }).map((_, i) => <SkeletonCard key={i} isCompact={isCompact} />)}
       </div>
-    </div>
+    </section>
   )
 
   if (!items.length) return null
 
   return (
-    <div style={{ marginBottom: '52px' }}>
+    <section className="val-section" style={sectionGap(isCompact)}>
       <SectionHeader title="Trending Now" rune="ᚦ" count={items.length} isCompact={isCompact} />
-      <HorizontalScroll isCompact={isCompact} gap={isCompact ? '8px' : '14px'}>
+      <HorizontalScroll isCompact={isCompact} gap={isCompact ? '10px' : '16px'}>
         {items.map(item => <MangaCard key={item.id} item={item} onNavigate={onNavigate} isCompact={isCompact} />)}
       </HorizontalScroll>
-    </div>
+    </section>
   )
 }
 
-// ── 4. CURRENTLY READING ──────────────────────────────────────────────────────
+// ── 3. CURRENTLY READING ──────────────────────────────────────────────────────
 function ReadingCard({ manga, onNavigate, isCompact }) {
   const [hovered, setHovered] = useState(false)
-  const type    = manga.type || 'Manga'
-  const tColor  = TYPE_COLOR[type] || C.primary
+  const type     = manga.type || 'Manga'
+  const tColor   = TYPE_COLOR[type] || C.primary
   const progress = manga.chapters?.total
     ? (manga.chapters.current / manga.chapters.total) * 100
     : null
+  const canNav = !!manga.anilistId
 
-  const w = isCompact ? CARD_W.compact : 150
-  const h = isCompact ? CARD_H.compact : 210
+  const w = isCompact ? CARD_W.compact : 156
+  const h = isCompact ? CARD_H.compact : 224
 
   return (
     <div
-      onClick={() => manga.anilistId && onNavigate('Info', manga.anilistId)}
+      {...clickable(() => onNavigate('Info', manga.anilistId), canNav)}
+      aria-label={manga.title}
       onMouseEnter={() => setHovered(true)}
       onMouseLeave={() => setHovered(false)}
       style={{
-        flexShrink: 0, width: `${w}px`,
-        cursor: manga.anilistId ? 'pointer' : 'default',
-        transform: hovered ? 'translateY(-8px)' : 'translateY(0)',
-        transition: 'transform 0.3s ease',
+        flexShrink: 0, width: w, borderRadius: RADIUS, scrollSnapAlign: 'start',
+        cursor: canNav ? 'pointer' : 'default',
+        transform: hovered ? 'translateY(-8px)' : 'none',
+        transition: 'transform .45s cubic-bezier(.16,1,.3,1)',
       }}
     >
       <div style={{
-        width: `${w}px`, height: `${h}px`, background: C.surface,
-        border: `1px solid ${hovered ? C.primary + '88' : C.borderPrimary}`,
+        width: w, height: h, background: C.surface, borderRadius: RADIUS,
+        border: `1px solid ${hovered ? C.primary + 'aa' : 'rgba(255,255,255,0.06)'}`,
         overflow: 'hidden', position: 'relative',
-        boxShadow: hovered
-          ? `0 12px 40px ${C.primarySoft}, 0 0 0 1px ${C.primary}33`
-          : '0 4px 16px rgba(0,0,0,0.5)',
-        transition: 'all 0.3s ease',
+        boxShadow: hovered ? `0 22px 50px rgba(0,0,0,0.6), 0 0 30px ${C.primary}33` : '0 8px 22px rgba(0,0,0,0.45)',
+        transition: 'border-color .3s ease, box-shadow .3s ease',
       }}>
         {manga.coverImage
-          ? <img src={manga.coverImage} alt={manga.title} style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
-          : (
-            <div style={{
-              width: '100%', height: '100%',
-              display: 'flex', alignItems: 'center', justifyContent: 'center',
-              color: C.textDim, fontSize: '32px',
-              background: `linear-gradient(135deg, ${C.surface}, ${C.bg})`,
-            }}>⚔</div>
-          )
+          ? <img src={manga.coverImage} alt="" loading="lazy" style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
+          : placeholder(isCompact ? 26 : 34)
         }
-        <div style={{
-          position: 'absolute', top: '8px', left: '8px',
-          padding: isCompact ? '2px 6px' : '3px 8px',
-          background: 'rgba(10,8,16,0.85)', border: `1px solid ${tColor}55`,
-          fontSize: isCompact ? '8px' : '9px', letterSpacing: '0.15em', color: tColor, fontFamily: '"Cinzel", serif',
-        }}>{type}</div>
-        <div style={{
-          position: 'absolute', inset: 0,
-          background: `linear-gradient(to top, ${C.primary}22, transparent)`,
-          opacity: hovered ? 1 : 0, transition: 'opacity 0.3s',
-        }} />
-        {hovered && <Corners color={C.primary} size={10} opacity={0.7} />}
+        <div style={{ position: 'absolute', inset: 0, background: 'linear-gradient(180deg, rgba(12,8,6,0.45), transparent 30%, transparent 55%, rgba(12,8,6,0.85))' }} />
+        <PosterBadge color={tColor} style={{ top: 8, left: 8, fontSize: isCompact ? 8 : 9 }}>{type}</PosterBadge>
+        {manga.chapters?.total > 0 && (
+          <div style={{ position: 'absolute', left: 10, right: 10, bottom: 10, display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', fontFamily: FONT.display }}>
+            <span style={{ fontSize: isCompact ? 9 : 10, letterSpacing: '0.18em', color: C.primary }}>CH</span>
+            <span style={{ fontSize: isCompact ? 12 : 14, fontWeight: 700, color: C.text }}>
+              {manga.chapters.current}<span style={{ color: C.textMuted, fontWeight: 400 }}> / {manga.chapters.total}</span>
+            </span>
+          </div>
+        )}
+        <div style={{ opacity: hovered ? 1 : 0, transition: 'opacity .3s' }}>
+          <Filigree color={C.primary} size={isCompact ? 10 : 13} opacity={0.9} />
+        </div>
       </div>
       {progress !== null && (
-        <div style={{ height: '2px', background: C.borderPrimary, marginTop: '6px', overflow: 'hidden' }}>
+        <div style={{ height: 3, background: 'rgba(255,255,255,0.07)', marginTop: 8, borderRadius: 3, overflow: 'hidden' }}>
           <div style={{
-            height: '100%', width: `${progress}%`,
-            background: `linear-gradient(to right, ${C.crimson}, ${C.primary})`,
-            boxShadow: `0 0 6px ${C.primary}`,
-            transition: 'width 0.5s ease',
+            height: '100%', width: `${Math.min(progress, 100)}%`, borderRadius: 3,
+            background: `linear-gradient(to right, ${C.aurora}, ${C.primary})`,
+            boxShadow: `0 0 8px ${C.primary}`,
+            transition: 'width .5s ease',
           }} />
         </div>
       )}
       <div style={{
-        marginTop: '8px', fontSize: isCompact ? '11px' : '12px', fontWeight: 600,
+        marginTop: 8, fontSize: isCompact ? 12 : 13, fontWeight: 600,
         color: hovered ? C.text : C.textMuted,
-        transition: 'color 0.3s', lineHeight: 1.3,
+        transition: 'color .3s', lineHeight: 1.3,
         overflow: 'hidden', display: '-webkit-box',
         WebkitLineClamp: 2, WebkitBoxOrient: 'vertical',
       }}>{manga.title}</div>
-      {manga.chapters?.total > 0 && (
-        <div style={{ fontSize: '11px', color: C.textDim, marginTop: '3px' }}>
-          Ch {manga.chapters.current} / {manga.chapters.total}
-        </div>
-      )}
     </div>
   )
 }
@@ -621,36 +536,39 @@ function CurrentlyReadingSection({ manga, onNavigate, isCompact }) {
   const reading = manga.filter(m => m.status === 'Reading')
   if (!reading.length) return null
   return (
-    <div style={{ marginBottom: '52px' }}>
+    <section className="val-section" style={sectionGap(isCompact)}>
       <SectionHeader title="Currently Reading" rune="ᚹ" count={reading.length} isCompact={isCompact} />
-      <HorizontalScroll isCompact={isCompact} gap={isCompact ? '8px' : '14px'}>
+      <HorizontalScroll isCompact={isCompact} gap={isCompact ? '10px' : '16px'}>
         {reading.map(m => <ReadingCard key={m._id} manga={m} onNavigate={onNavigate} isCompact={isCompact} />)}
       </HorizontalScroll>
-    </div>
+    </section>
   )
 }
 
-// ── 5. TOP 10 ─────────────────────────────────────────────────────────────────
+// ── 4. TOP 10 ─────────────────────────────────────────────────────────────────
 function Top10SearchModal({ position, existingIds, onClose, onSaved, isCompact }) {
   const [query,   setQuery]   = useState('')
   const [results, setResults] = useState([])
   const [loading, setLoading] = useState(false)
   const [saving,  setSaving]  = useState(false)
+  const [error,   setError]   = useState('')
   const [focused, setFocused] = useState(false)
   const inputRef = useRef(null)
-  const searchId = useRef(0)
+  const requestId = useRef(0)
 
   const runSearch = useCallback(async (q) => {
-    const id = ++searchId.current
+    const id = ++requestId.current
     if (!q.trim()) { setResults([]); setLoading(false); return }
     setLoading(true)
     try {
       const res = await searchManga(q)
-      if (id === searchId.current) setResults(res.slice(0, 12))
+      if (id !== requestId.current) return
+      setResults(res.slice(0, 12))
     } catch {
-      if (id === searchId.current) setResults([])
+      if (id !== requestId.current) return
+      setResults([])
     } finally {
-      if (id === searchId.current) setLoading(false)
+      if (id === requestId.current) setLoading(false)
     }
   }, [])
 
@@ -662,9 +580,18 @@ function Top10SearchModal({ position, existingIds, onClose, onSaved, isCompact }
 
   useEffect(() => { inputRef.current?.focus() }, [])
 
+  // Escape closes; the page behind doesn't scroll while the modal is open
+  useEffect(() => {
+    const onKey = e => { if (e.key === 'Escape') onClose() }
+    window.addEventListener('keydown', onKey)
+    const prev = document.body.style.overflow
+    document.body.style.overflow = 'hidden'
+    return () => { window.removeEventListener('keydown', onKey); document.body.style.overflow = prev }
+  }, [onClose])
+
   const select = async (item) => {
     if (saving || existingIds.includes(item.id)) return
-    setSaving(true)
+    setSaving(true); setError('')
     try {
       await axios.put(`${TOP10}/${position}`, {
         anilistId:  item.id,
@@ -675,8 +602,10 @@ function Top10SearchModal({ position, existingIds, onClose, onSaved, isCompact }
         format:     detectMangaFormat(item),
       })
       onSaved()
+      onClose()
     } catch (err) {
-      console.error('Top10 select error:', err)
+      console.error('Top10 save error:', err)
+      setError(err.response?.data?.message || 'Could not save this pick. Try again.')
     } finally {
       setSaving(false)
     }
@@ -687,96 +616,91 @@ function Top10SearchModal({ position, existingIds, onClose, onSaved, isCompact }
       onClick={e => e.target === e.currentTarget && onClose()}
       style={{
         position: 'fixed', inset: 0, zIndex: 600,
-        background: 'rgba(8,6,14,0.92)', backdropFilter: 'blur(8px)',
+        background: 'rgba(7,4,3,0.88)',
         display: 'flex', alignItems: 'center', justifyContent: 'center',
-        padding: isCompact ? '12px' : '24px',
+        padding: isCompact ? 12 : 24,
       }}
     >
-      <div style={{
-        background: C.surface, border: `1px solid ${C.borderPrimary}`,
-        width: '100%', maxWidth: '600px', maxHeight: '85vh', overflowY: 'auto',
-        position: 'relative', boxShadow: '0 0 80px rgba(0,0,0,0.8)',
+      <div role="dialog" aria-modal="true" aria-label={`Choose manga for Top 10 slot ${position}`} style={{
+        background: `linear-gradient(180deg, ${C.surfaceHover}, ${C.surface} 30%)`,
+        border: `1px solid ${C.borderGold}`, borderRadius: 18,
+        width: '100%', maxWidth: 620, maxHeight: '85vh', overflowY: 'auto',
+        position: 'relative', boxShadow: `0 30px 90px rgba(0,0,0,0.8), 0 0 60px ${C.gold}14`,
+        animation: 'val-rise .35s cubic-bezier(.16,1,.3,1)',
       }}>
-        <Corners color={C.primary} size={12} opacity={0.4} />
+        <Filigree color={C.gold} size={14} opacity={0.6} />
 
-        {/* Header */}
         <div style={{
           padding: isCompact ? '16px 18px 12px' : '18px 24px 14px',
-          borderBottom: `1px solid ${C.borderPrimary}`,
+          borderBottom: `1px solid ${C.borderGold}`,
           display: 'flex', alignItems: 'center', justifyContent: 'space-between',
-          position: 'sticky', top: 0, background: C.surface, zIndex: 10,
+          position: 'sticky', top: 0, background: C.surfaceHover, zIndex: 10,
         }}>
-          <span style={{
-            fontFamily: '"Cinzel", serif', fontSize: isCompact ? '11px' : '12px',
-            letterSpacing: '0.3em', color: C.primary,
-          }}>SELECT FOR SLOT #{position}</span>
+          <span style={{ display: 'flex', alignItems: 'center', gap: 10, fontFamily: FONT.display, fontSize: isCompact ? 11 : 12, fontWeight: 700, letterSpacing: '0.26em', color: C.gold }}>
+            <RuneStone rune={String(position)} color={C.gold} size={26} />
+            SELECT FOR SLOT {position}
+          </span>
           <button
-            onClick={onClose}
-            style={{ background: 'none', border: 'none', color: C.textDim, fontSize: '20px', cursor: 'pointer', padding: '4px' }}
-            onMouseEnter={e => e.currentTarget.style.color = C.text}
-            onMouseLeave={e => e.currentTarget.style.color = C.textDim}
+            onClick={onClose} aria-label="Close"
+            style={{ width: 36, height: 36, borderRadius: '50%', background: 'rgba(255,255,255,0.04)', border: `1px solid rgba(255,255,255,0.08)`, color: C.textMuted, fontSize: 18, cursor: 'pointer', lineHeight: 1 }}
           >×</button>
         </div>
 
-        {/* Search row */}
-        <div style={{ padding: isCompact ? '16px 18px 14px' : '20px 24px 16px', display: 'flex', gap: '10px' }}>
-          <div style={{ flex: 1, position: 'relative' }}>
-            <span style={{
-              position: 'absolute', left: '12px', top: '50%',
-              transform: 'translateY(-50%)',
-              color: focused ? C.primary : C.textDim, fontSize: '14px', pointerEvents: 'none',
-            }}>⌕</span>
+        <div style={{ padding: isCompact ? '16px 18px 14px' : '20px 24px 16px', display: 'flex', gap: 10 }}>
+          <div style={{ flex: 1, minWidth: 0, position: 'relative' }}>
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke={focused ? C.primary : C.textMuted} strokeWidth="1.8" strokeLinecap="round" aria-hidden="true"
+              style={{ position: 'absolute', left: 14, top: '50%', transform: 'translateY(-50%)', pointerEvents: 'none' }}>
+              <circle cx="10.5" cy="10.5" r="6.5" /><path d="M15.5 15.5L21 21" />
+            </svg>
             <input
               ref={inputRef}
               value={query}
+              aria-label="Search manga, manhwa or manhua title"
               onChange={e => setQuery(e.target.value)}
               onKeyDown={e => e.key === 'Enter' && runSearch(query)}
               onFocus={() => setFocused(true)}
               onBlur={() => setFocused(false)}
-              placeholder="Search manga / manhwa / manhua..."
+              placeholder="Search manga / manhwa / manhua…"
               style={{
-                width: '100%', padding: '10px 34px 10px 36px',
+                width: '100%', height: 44, padding: '0 36px 0 40px', borderRadius: 999,
                 background: C.input,
                 border: `1px solid ${focused ? C.primary + '88' : C.borderPrimary}`,
-                color: C.text, fontSize: '13px', fontFamily: 'inherit',
-                outline: 'none', boxSizing: 'border-box', transition: 'border-color 0.2s',
+                color: C.text, fontSize: 14, fontFamily: 'inherit',
+                outline: 'none', boxSizing: 'border-box', transition: 'border-color .2s',
+                textOverflow: 'ellipsis',
               }}
             />
             {query && (
               <button
                 onClick={() => setQuery('')}
                 aria-label="Clear search"
-                style={{
-                  position: 'absolute', right: '10px', top: '50%', transform: 'translateY(-50%)',
-                  background: 'none', border: 'none', color: C.textDim, fontSize: '15px',
-                  cursor: 'pointer', padding: '2px 4px',
-                }}
+                style={{ position: 'absolute', right: 8, top: '50%', transform: 'translateY(-50%)', width: 28, height: 28, background: 'none', border: 'none', color: C.textMuted, fontSize: 16, cursor: 'pointer' }}
               >×</button>
             )}
           </div>
           <button
-            onClick={() => runSearch(query)}
-            disabled={loading || saving}
+            onClick={() => runSearch(query)} disabled={loading || saving}
             style={{
-              fontFamily: '"Cinzel", serif', fontSize: '11px', letterSpacing: '0.15em',
-              color: C.primary, background: C.primarySoft,
-              border: `1px solid ${C.primary}55`, padding: '0 20px',
+              fontFamily: FONT.display, fontSize: 11, fontWeight: 600, letterSpacing: '0.16em',
+              color: C.bg, background: `linear-gradient(135deg, ${C.primary}, #E8803C)`,
+              border: 'none', borderRadius: 999, padding: '0 20px', minHeight: 44,
               cursor: loading || saving ? 'wait' : 'pointer', opacity: loading || saving ? 0.6 : 1,
-              whiteSpace: 'nowrap', transition: 'opacity 0.2s',
+              whiteSpace: 'nowrap',
             }}
-          >{loading ? 'Searching…' : saving ? 'Saving…' : 'Search'}</button>
+          >{loading ? 'Seeking…' : saving ? 'Saving…' : 'Search'}</button>
         </div>
 
+        {error && <div role="alert" style={{ padding: '0 24px 12px', color: C.red, fontSize: 12 }}>{error}</div>}
+
         {!loading && query.trim() && results.length === 0 && (
-          <div style={{ padding: '0 24px 28px', textAlign: 'center', color: C.textDim, fontSize: '12px', letterSpacing: '0.05em' }}>
-            No results found for "{query}"
+          <div style={{ padding: '0 24px 28px', textAlign: 'center', color: C.textMuted, fontSize: 16, fontFamily: FONT.story, fontStyle: 'italic' }}>
+            No manga found for “{query}”
           </div>
         )}
 
-        {/* Results grid */}
         <div style={{
-          padding: `0 ${isCompact ? '18px' : '24px'} 24px`,
-          display: 'grid', gridTemplateColumns: `repeat(auto-fill, minmax(${isCompact ? 92 : 110}px, 1fr))`, gap: '12px',
+          padding: `0 ${isCompact ? 18 : 24}px 24px`,
+          display: 'grid', gridTemplateColumns: `repeat(auto-fill, minmax(${isCompact ? 92 : 110}px, 1fr))`, gap: 12,
         }}>
           {results.map(item => {
             const tColor = TYPE_COLOR[detectMangaType(item)] || C.primary
@@ -784,39 +708,33 @@ function Top10SearchModal({ position, existingIds, onClose, onSaved, isCompact }
             return (
               <div
                 key={item.id}
-                onClick={() => select(item)}
-                style={{ cursor: dup || saving ? 'not-allowed' : 'pointer', opacity: saving && !dup ? 0.6 : 1 }}
+                {...clickable(() => select(item), !dup)}
+                aria-disabled={dup || undefined}
+                style={{ cursor: dup || saving ? 'not-allowed' : 'pointer', opacity: saving && !dup ? 0.6 : 1, borderRadius: 10 }}
               >
                 <div
                   style={{
-                    height: '150px', background: C.bg, position: 'relative',
-                    border: `1px solid ${C.borderPrimary}`, overflow: 'hidden',
-                    transition: 'border-color 0.2s',
+                    height: 150, background: C.bg, borderRadius: 10,
+                    border: `1px solid ${C.borderPrimary}`, overflow: 'hidden', position: 'relative',
+                    transition: 'border-color .2s',
                     filter: dup ? 'grayscale(0.6) brightness(0.5)' : 'none',
                   }}
                   onMouseEnter={e => { if (!saving && !dup) e.currentTarget.style.borderColor = tColor }}
-                  onMouseLeave={e => e.currentTarget.style.borderColor = C.borderPrimary}
+                  onMouseLeave={e => { e.currentTarget.style.borderColor = C.borderPrimary }}
                 >
                   {getCover(item)
-                    ? <img src={getCover(item)} alt={getTitle(item)} style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
-                    : <div style={{ width: '100%', height: '100%', display: 'flex', alignItems: 'center', justifyContent: 'center', color: C.textDim }}>⚔</div>
+                    ? <img src={getCover(item)} alt="" style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
+                    : placeholder(24)
                   }
                   {dup && (
-                    <div style={{
-                      position: 'absolute', inset: 0, display: 'flex',
-                      alignItems: 'center', justifyContent: 'center',
-                      background: 'rgba(10,8,16,0.55)',
-                    }}>
-                      <span style={{
-                        fontFamily: '"Cinzel", serif', fontSize: '9px', letterSpacing: '0.12em',
-                        color: C.gold, border: `1px solid ${C.gold}66`,
-                        padding: '3px 7px', background: 'rgba(10,8,16,0.8)',
-                      }}>IN TOP 10</span>
+                    <div style={{ position: 'absolute', inset: 0, display: 'grid', placeItems: 'center' }}>
+                      <span style={{ fontFamily: FONT.display, fontSize: 9, letterSpacing: '0.12em', color: C.gold, border: `1px solid ${C.gold}66`, padding: '3px 8px', borderRadius: 999, background: C.veil }}>IN TOP 10</span>
                     </div>
                   )}
                 </div>
                 <div style={{
-                  marginTop: '6px', fontSize: '11px', color: dup ? C.textDim : C.textMuted, lineHeight: 1.3,
+                  marginTop: 6, fontSize: 11.5,
+                  color: dup ? C.textDim : C.textMuted, lineHeight: 1.3,
                   overflow: 'hidden', display: '-webkit-box',
                   WebkitLineClamp: 2, WebkitBoxOrient: 'vertical',
                 }}>{getTitle(item)}</div>
@@ -832,25 +750,20 @@ function Top10SearchModal({ position, existingIds, onClose, onSaved, isCompact }
 function Top10Card({ entry, index, onEdit, onClear, onNavigate, isCompact }) {
   const [hovered,     setHovered]     = useState(false)
   const [showActions, setShowActions] = useState(false)
-  const isEmpty = !entry.anilistId
+  const isEmpty   = !entry.anilistId
+  const tColor    = entry.type ? (TYPE_COLOR[entry.type] || C.primary) : C.textDim
+  const rankColor = index < 3 ? RANK_COLOR[index] : index <= 5 ? C.primary : C.aurora
 
   const wrapperRef     = useRef(null)
   const longPressTimer = useRef(null)
   const longPressFired = useRef(false)
 
-  const rankColor = index === 0 ? '#FFD700'
-    : index === 1 ? '#E8C04A'
-    : index === 2 ? '#C9963A'
-    : index <= 5  ? C.primary
-    : C.crimson
-
   const posterW      = isCompact ? CARD_W.compact : CARD_W.full
   const posterH      = isCompact ? CARD_H.compact : CARD_H.full
-  const rankFontSize  = isCompact ? '110px' : '150px'
-  const rankStroke    = isCompact ? '3.5px' : '3px'
-  const actionsGap    = isCompact ? '34px' : '38px'
+  const rankFontSize = isCompact ? 112 : 160
+  const actionsGap   = isCompact ? 40 : 44
 
-  // Long press (mobile) reveals Edit/Clear without needing hover.
+  // Long press (mobile) — reveals the action buttons without triggering navigation.
   const startLongPress = () => {
     if (isEmpty) return
     longPressFired.current = false
@@ -865,127 +778,129 @@ function Top10Card({ entry, index, onEdit, onClear, onNavigate, isCompact }) {
       longPressTimer.current = null
     }
   }
-  useEffect(() => () => clearTimeout(longPressTimer.current), [])
   const handlePosterClick = () => {
     if (longPressFired.current) { longPressFired.current = false; return }
     if (isEmpty) onEdit()
-    else if (entry.anilistId) onNavigate('Info', entry.anilistId)
+    else onNavigate('Info', entry.anilistId)
   }
+
+  // Clear a pending long-press timer on unmount
+  useEffect(() => () => clearTimeout(longPressTimer.current), [])
 
   useEffect(() => {
     if (!showActions) return
     const handleOutside = (e) => {
-      if (wrapperRef.current && !wrapperRef.current.contains(e.target)) setShowActions(false)
+      if (wrapperRef.current && !wrapperRef.current.contains(e.target)) {
+        setShowActions(false)
+      }
     }
     document.addEventListener('touchstart', handleOutside)
     return () => document.removeEventListener('touchstart', handleOutside)
   }, [showActions])
 
+  const actionBtn = color => ({
+    fontFamily: FONT.display, fontSize: 9.5, fontWeight: 600, letterSpacing: '0.12em',
+    color, background: 'rgba(16,11,8,0.96)',
+    border: `1px solid ${color}55`, borderRadius: 999, padding: '7px 14px', minHeight: 30, cursor: 'pointer',
+  })
+
   return (
     <div
       ref={wrapperRef}
-      style={{
-        position: 'relative', flexShrink: 0, display: 'flex', alignItems: 'flex-end',
-        paddingBottom: actionsGap,
-      }}
+      className="val-top10"
+      style={{ position: 'relative', flexShrink: 0, display: 'flex', alignItems: 'flex-end', paddingBottom: actionsGap, scrollSnapAlign: 'start' }}
       onMouseEnter={() => { setHovered(true); setShowActions(true) }}
       onMouseLeave={() => { setHovered(false); setShowActions(false) }}
       onTouchStart={startLongPress}
       onTouchEnd={cancelLongPress}
       onTouchMove={cancelLongPress}
     >
-      {/* Big rank number */}
-      <div style={{
-        height: `${posterH}px`, display: 'flex', alignItems: 'flex-end',
-        overflow: 'hidden', marginRight: isCompact ? '-16px' : '-24px', zIndex: 1,
+      {/* the rank numeral, carved in outline behind the poster */}
+      <div aria-hidden="true" style={{
+        height: posterH, display: 'flex', alignItems: 'flex-end',
+        overflow: 'hidden', marginRight: isCompact ? -18 : -26, zIndex: 1,
       }}>
         <div style={{
-          fontFamily: '"Cinzel Decorative", "Cinzel", serif',
-          fontSize: rankFontSize, fontWeight: 900, lineHeight: 1,
-          color: 'transparent',
-          WebkitTextStroke: `${rankStroke} ${
-            hovered && !isEmpty ? rankColor
-            : isEmpty ? rankColor + '22'
-            : rankColor + '66'
-          }`,
-          filter: hovered && !isEmpty ? `drop-shadow(0 0 6px ${rankColor})` : 'none',
-          userSelect: 'none', transition: 'all 0.3s ease', letterSpacing: '-0.05em',
+          fontFamily: FONT.deco,
+          fontSize: rankFontSize, fontWeight: 900, lineHeight: 0.86,
+          color: isEmpty ? 'transparent' : `${rankColor}${hovered ? '22' : '10'}`,
+          WebkitTextStroke: `2.5px ${isEmpty ? rankColor + '26' : rankColor + (hovered ? 'ee' : '88')}`,
+          textShadow: hovered && !isEmpty ? `0 0 26px ${rankColor}55` : 'none',
+          userSelect: 'none', transition: 'all .35s ease', letterSpacing: '-0.06em',
         }}>{index + 1}</div>
       </div>
 
-      {/* Card */}
       <div
-        onClick={handlePosterClick}
+        {...clickable(handlePosterClick)}
+        aria-label={isEmpty ? `Add manga to Top 10 slot ${index + 1}` : `${index + 1}. ${entry.title}`}
         style={{
-          width: `${posterW}px`, height: `${posterH}px`, flexShrink: 0, position: 'relative', zIndex: 2,
-          background: isEmpty ? C.surface : C.bg,
-          border: `1px solid ${hovered
-            ? isEmpty ? C.gold + '66' : C.primary + '99'
-            : C.borderPrimary}`,
+          width: posterW, height: posterH, flexShrink: 0,
+          position: 'relative', zIndex: 2, borderRadius: RADIUS,
+          background: isEmpty ? 'rgba(26,18,14,0.6)' : C.bg,
+          border: isEmpty
+            ? `1px dashed ${hovered ? C.gold + 'aa' : C.borderGold}`
+            : `1px solid ${hovered ? tColor + 'aa' : 'rgba(255,255,255,0.06)'}`,
           overflow: 'hidden', cursor: 'pointer',
-          transform: hovered ? 'translateY(-10px) scale(1.03)' : 'translateY(0) scale(1)',
-          transformOrigin: 'bottom center', transition: 'all 0.3s ease',
+          transform: hovered ? 'translateY(-10px)' : 'none',
+          transformOrigin: 'bottom center', transition: 'transform .45s cubic-bezier(.16,1,.3,1), border-color .3s, box-shadow .3s',
           boxShadow: hovered && !isEmpty
-            ? `0 20px 50px rgba(0,0,0,0.8), 0 0 0 1px ${C.primary}44`
-            : hovered && isEmpty ? '0 8px 24px rgba(0,0,0,0.5)' : '0 4px 16px rgba(0,0,0,0.5)',
+            ? `0 24px 54px rgba(0,0,0,0.75), 0 0 30px ${rankColor}33`
+            : '0 8px 22px rgba(0,0,0,0.45)',
         }}
       >
         {isEmpty ? (
-          <div style={{
-            width: '100%', height: '100%',
-            display: 'flex', flexDirection: 'column',
-            alignItems: 'center', justifyContent: 'center',
-            gap: '10px', color: C.textDim,
-          }}>
-            <div style={{ fontSize: '28px', opacity: 0.4 }}>+</div>
-            <div style={{
-              fontSize: '9px', letterSpacing: '0.2em', fontFamily: '"Cinzel", serif',
-              color: C.textDim + '88', textAlign: 'center', padding: '0 12px',
-            }}>CLICK TO ADD</div>
+          <div style={{ width: '100%', height: '100%', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 12 }}>
+            <div style={{ width: 40, height: 40, borderRadius: '50%', border: `1px solid ${C.borderGold}`, display: 'grid', placeItems: 'center', color: C.gold, fontSize: 22, opacity: hovered ? 1 : .6, transition: 'opacity .3s' }}>+</div>
+            <div style={{ fontSize: 9, letterSpacing: '0.2em', fontFamily: FONT.display, color: C.textDim, textAlign: 'center', padding: '0 12px' }}>
+              {isCompact ? 'TAP' : 'CLICK'} TO ADD
+            </div>
           </div>
         ) : (
           <>
             {entry.coverImage
-              ? <img src={entry.coverImage} alt={entry.title} style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
-              : <div style={{ width: '100%', height: '100%', display: 'flex', alignItems: 'center', justifyContent: 'center', color: C.textDim, fontSize: '28px' }}>⚔</div>
+              ? <img src={entry.coverImage} alt="" loading="lazy" style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
+              : placeholder(28)
             }
+            <div style={{ position: 'absolute', inset: 0, background: 'linear-gradient(180deg, rgba(12,8,6,0.45), transparent 28%)' }} />
+            {entry.type && <PosterBadge color={tColor} style={{ top: 8, left: 8 }}>{entry.type}</PosterBadge>}
             <div style={{
               position: 'absolute', inset: 0,
-              background: `linear-gradient(to top, ${C.primary}44, transparent 60%)`,
-              opacity: hovered ? 1 : 0, transition: 'opacity 0.3s',
+              background: `linear-gradient(to top, ${rankColor}40, transparent 60%)`,
+              opacity: hovered ? 1 : 0, transition: 'opacity .3s',
             }} />
+            {index < 3 && (
+              <div style={{ opacity: hovered ? 1 : .55, transition: 'opacity .3s' }}>
+                <Filigree color={rankColor} size={isCompact ? 10 : 13} opacity={1} />
+              </div>
+            )}
           </>
         )}
-        {hovered && <Corners color={isEmpty ? C.gold : C.primary} size={9} opacity={0.6} />}
       </div>
 
-      {/* Edit / Clear actions */}
-      {showActions && !isEmpty && (
-        <div style={{
-          position: 'absolute', bottom: '0px', left: '50%',
-          transform: 'translateX(-50%)',
-          display: 'flex', gap: '6px', zIndex: 10, whiteSpace: 'nowrap',
+      {!isEmpty && (
+        <div className="val-top10-actions" style={{
+          position: 'absolute', bottom: 0, left: '50%',
+          transform: 'translateX(-50%)', display: showActions ? 'flex' : 'none', gap: 6, zIndex: 10, whiteSpace: 'nowrap',
         }}>
-          <button
-            onClick={e => { e.stopPropagation(); onEdit(); setShowActions(false) }}
-            style={{
-              fontFamily: '"Cinzel", serif', fontSize: '9px', letterSpacing: '0.1em',
-              color: C.primary, background: 'rgba(10,8,16,0.95)',
-              border: `1px solid ${C.primary}44`, padding: '6px 12px', cursor: 'pointer',
-            }}
-          >Edit</button>
-          <button
-            onClick={e => { e.stopPropagation(); onClear(); setShowActions(false) }}
-            style={{
-              fontFamily: '"Cinzel", serif', fontSize: '9px', letterSpacing: '0.1em',
-              color: C.red, background: 'rgba(10,8,16,0.95)',
-              border: '1px solid rgba(248,113,113,0.3)', padding: '6px 12px', cursor: 'pointer',
-            }}
-          >Clear</button>
+          <button onClick={e => { e.stopPropagation(); onEdit(); setShowActions(false) }} style={actionBtn(C.primary)}>Edit</button>
+          <button onClick={e => { e.stopPropagation(); onClear(); setShowActions(false) }} style={actionBtn(C.red)}>Clear</button>
         </div>
       )}
     </div>
   )
+}
+
+const EMPTY_SLOT = (i) => ({
+  position: i + 1, anilistId: null, title: '', coverImage: '', year: null, type: '', format: '',
+})
+
+const EMPTY_ENTRIES = () => Array.from({ length: 10 }, (_, i) => EMPTY_SLOT(i))
+
+function normaliseEntries(rawEntries) {
+  return Array.from({ length: 10 }, (_, i) => {
+    const found = (rawEntries || []).find(e => e.position === i + 1)
+    return found || EMPTY_SLOT(i)
+  })
 }
 
 function Top10Skeleton({ isCompact }) {
@@ -994,21 +909,11 @@ function Top10Skeleton({ isCompact }) {
   const rankW   = isCompact ? 48 : 64
 
   return (
-    <div style={{ display: 'flex', gap: '4px', paddingTop: '16px', overflow: 'hidden' }}>
+    <div style={{ display: 'flex', gap: 6, paddingTop: 16, overflow: 'hidden' }}>
       {Array.from({ length: 10 }).map((_, i) => (
         <div key={i} style={{ display: 'flex', alignItems: 'flex-end', flexShrink: 0 }}>
-          <div style={{
-            width: `${rankW}px`, height: `${posterH * 0.6}px`,
-            marginRight: isCompact ? '-16px' : '-24px', zIndex: 1,
-            background: `linear-gradient(110deg, ${C.surface} 30%, ${C.surfaceHover} 50%, ${C.surface} 70%)`,
-            backgroundSize: '200% 100%', animation: 'shimmer 1.4s infinite', opacity: 0.5,
-          }} />
-          <div style={{
-            width: `${posterW}px`, height: `${posterH}px`, position: 'relative', zIndex: 2,
-            background: `linear-gradient(110deg, ${C.surface} 30%, ${C.surfaceHover} 50%, ${C.surface} 70%)`,
-            backgroundSize: '200% 100%', animation: 'shimmer 1.4s infinite',
-            border: `1px solid ${C.borderPrimary}`,
-          }} />
+          <div style={{ width: rankW, height: posterH * 0.6, marginRight: isCompact ? -18 : -26, zIndex: 1, borderRadius: 8, opacity: 0.5, ...shimmerBg }} />
+          <div style={{ width: posterW, height: posterH, position: 'relative', zIndex: 2, borderRadius: RADIUS, ...shimmerBg }} />
         </div>
       ))}
     </div>
@@ -1016,27 +921,19 @@ function Top10Skeleton({ isCompact }) {
 }
 
 function Top10Section({ onNavigate, isCompact }) {
-  const [entries,   setEntries]   = useState([])
+  const [entries,   setEntries]   = useState(EMPTY_ENTRIES)
   const [loading,   setLoading]   = useState(true)
   const [modalSlot, setModalSlot] = useState(null)
   const { user } = useAuth()
-  const navigate  = useNavigate()
-
-  const EMPTY_SLOT = (i) => ({
-    position: i + 1, anilistId: null, title: '', coverImage: '', year: null, type: '', format: '',
-  })
+  const navigate = useNavigate()
 
   const load = useCallback(async () => {
     setLoading(true)
     try {
-      const res   = await axios.get(`${TOP10}/list`)
-      const slots = Array.from({ length: 10 }, (_, i) => {
-        const found = res.data.entries?.find(e => e.position === i + 1)
-        return found || EMPTY_SLOT(i)
-      })
-      setEntries(slots)
+      const res = await axios.get(`${TOP10}/list`)
+      setEntries(normaliseEntries(res.data.entries))
     } catch {
-      setEntries(Array.from({ length: 10 }, (_, i) => EMPTY_SLOT(i)))
+      setEntries(EMPTY_ENTRIES())
     } finally {
       setLoading(false)
     }
@@ -1044,21 +941,22 @@ function Top10Section({ onNavigate, isCompact }) {
 
   useEffect(() => { load() }, [load])
 
-  const guardAuth = (fn) => {
+  const clearSlot = async (pos) => {
     if (!user) { navigate('/profile'); return }
-    fn()
+    try {
+      await axios.delete(`${TOP10}/${pos}`)
+      load()
+    } catch (err) {
+      console.error('Top10 clear error:', err)
+    }
   }
 
-  const clearSlot = async (pos) => {
-    guardAuth(async () => {
-      try {
-        await axios.delete(`${TOP10}/${pos}`)
-        load()
-      } catch (err) {
-        console.error('Clear slot error:', err)
-      }
-    })
+  const openEdit = (pos) => {
+    if (!user) { navigate('/profile'); return }
+    setModalSlot(pos)
   }
+
+  const closeModal = useCallback(() => setModalSlot(null), [])
 
   // anilistIds already occupying a different slot — used to block duplicates
   // in the search modal.
@@ -1066,25 +964,20 @@ function Top10Section({ onNavigate, isCompact }) {
     entries.filter(e => e.position !== pos && e.anilistId).map(e => e.anilistId)
 
   return (
-    <div style={{ marginBottom: '52px' }}>
+    <section className="val-section" style={sectionGap(isCompact)}>
       <SectionHeader title="Top 10" rune="ᛏ" isCompact={isCompact} />
       {loading ? (
         <Top10Skeleton isCompact={isCompact} />
       ) : (
         <HorizontalScroll
           isCompact={isCompact}
-          scrollAmount={isCompact ? 380 : 460}
-          gap="4px"
-          paddingTop="16px"
-          paddingBottom="60px"
+          scrollAmount={isCompact ? 380 : 480}
+          gap="6px" paddingTop="18px" paddingBottom="6px"
         >
           {entries.map((entry, i) => (
             <Top10Card
-              key={entry.position}
-              entry={entry}
-              index={i}
-              isCompact={isCompact}
-              onEdit={() => guardAuth(() => setModalSlot(entry.position))}
+              key={entry.position} entry={entry} index={i} isCompact={isCompact}
+              onEdit={() => openEdit(entry.position)}
               onClear={() => clearSlot(entry.position)}
               onNavigate={onNavigate}
             />
@@ -1096,15 +989,15 @@ function Top10Section({ onNavigate, isCompact }) {
           position={modalSlot}
           existingIds={existingIdsForSlot(modalSlot)}
           isCompact={isCompact}
-          onClose={() => setModalSlot(null)}
-          onSaved={() => { setModalSlot(null); load() }}
+          onClose={closeModal}
+          onSaved={() => load()}
         />
       )}
-    </div>
+    </section>
   )
 }
 
-// ── 6. RECENTLY RELEASED ──────────────────────────────────────────────────────
+// ── 5. RECENTLY RELEASED ──────────────────────────────────────────────────────
 // Manhwa-only, ~40-45 items. Pulled directly from AniList with the same
 // server-side filter used on BrowsePage: countryOfOrigin "KR" + a
 // startDate_greater floor, sorted by START_DATE_DESC. The old approach relied
@@ -1123,10 +1016,10 @@ function RecentlyReleasedSection({ onNavigate, isCompact }) {
         sort: 'START_DATE_DESC',
         extraFilter: 'countryOfOrigin: "KR"\n          startDate_greater: 10000101',
         accept: item => Boolean(item.startDate?.year) && Boolean(getCover(item)),
-        target: 45,
+        target: RELEASED_COUNT,
         isCancelled: () => cancelled,
       })
-        .then(pool => { if (!cancelled) setItems(pool.slice(0, 45)) })
+        .then(pool => { if (!cancelled) setItems(pool.slice(0, RELEASED_COUNT)) })
         .catch(() => {})
         .finally(() => { if (!cancelled) setLoading(false) })
     }, 600)
@@ -1134,43 +1027,48 @@ function RecentlyReleasedSection({ onNavigate, isCompact }) {
   }, [])
 
   if (loading) return (
-    <div style={{ marginBottom: '52px' }}>
+    <section style={sectionGap(isCompact)}>
       <SectionHeader title="Recently Released" rune="ᚾ" isCompact={isCompact} />
-      <div style={{ display: 'flex', gap: isCompact ? '8px' : '14px', overflow: 'hidden' }}>
-        {Array.from({ length: isCompact ? 4 : 5 }).map((_, i) => <SkeletonCard key={i} isCompact={isCompact} />)}
+      <div style={{ display: 'flex', gap: isCompact ? 10 : 16, overflow: 'hidden' }}>
+        {Array.from({ length: isCompact ? 4 : 7 }).map((_, i) => <SkeletonCard key={i} isCompact={isCompact} />)}
       </div>
-    </div>
+    </section>
   )
 
   if (!items.length) return null
 
   return (
-    <div style={{ marginBottom: '52px' }}>
+    <section className="val-section" style={sectionGap(isCompact)}>
       <SectionHeader title="Recently Released" rune="ᚾ" count={items.length} isCompact={isCompact} />
-      <HorizontalScroll isCompact={isCompact} gap={isCompact ? '8px' : '14px'}>
+      <HorizontalScroll isCompact={isCompact} gap={isCompact ? '10px' : '16px'}>
         {items.map(item => <MangaCard key={item.id} item={item} onNavigate={onNavigate} isCompact={isCompact} />)}
       </HorizontalScroll>
-    </div>
+    </section>
   )
 }
 
-// ── 7. EXPLORE ────────────────────────────────────────────────────────────────
-// Shows 10 random picks per refresh (was 6). Pool page size bumped 40 → 60 per
-// sort so there's enough variety to keep refreshes feeling fresh with 10 slots.
+// ── 6. EXPLORE ────────────────────────────────────────────────────────────────
+// Shows 10 random picks per refresh, pooled across 4 sort orders on random
+// pages (60 per sort so refreshes keep feeling fresh with 10 slots).
+function pick10(arr, excludeIds) {
+  const available = arr.filter(i => !excludeIds.has(i.id))
+  const source    = available.length >= 10 ? available : arr
+  // Fisher–Yates; sort(() => random) is biased
+  const out = [...source]
+  for (let i = out.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [out[i], out[j]] = [out[j], out[i]]
+  }
+  return out.slice(0, 10)
+}
+
 function ExploreSection({ onNavigate, isCompact }) {
   const [pool,     setPool]     = useState([])
   const [shown,    setShown]    = useState([])
   const [loading,  setLoading]  = useState(true)
   const [spinning, setSpinning] = useState(false)
-  const shownIds = useRef(new Set())
+  const shownIds  = useRef(new Set())
   const spinTimer = useRef(null)
-  useEffect(() => () => clearTimeout(spinTimer.current), [])
-
-  function pick10(arr, excludeIds) {
-    const available = arr.filter(i => !excludeIds.has(i.id))
-    const source    = available.length >= 10 ? available : arr
-    return [...source].sort(() => Math.random() - 0.5).slice(0, 10)
-  }
 
   useEffect(() => {
     let cancelled = false
@@ -1195,7 +1093,7 @@ function ExploreSection({ onNavigate, isCompact }) {
       setShown(initial)
       setLoading(false)
     }, 1200)
-    return () => { cancelled = true; clearTimeout(timer) }
+    return () => { cancelled = true; clearTimeout(timer); clearTimeout(spinTimer.current) }
   }, [])
 
   const refresh = () => {
@@ -1205,178 +1103,163 @@ function ExploreSection({ onNavigate, isCompact }) {
     shownIds.current = new Set(next.map(i => i.id))
     setShown(next)
     clearTimeout(spinTimer.current)
-    spinTimer.current = setTimeout(() => setSpinning(false), 400)
+    spinTimer.current = setTimeout(() => setSpinning(false), 450)
   }
 
   const RefreshButton = (
     <button
       onClick={refresh}
+      disabled={loading}
       style={{
-        display: 'flex', alignItems: 'center', gap: '6px',
-        fontFamily: '"Cinzel", serif', fontSize: '10px', letterSpacing: '0.2em',
-        color: C.primary, background: 'transparent',
-        border: `1px solid ${C.primary}44`, padding: '6px 14px',
-        cursor: 'pointer', transition: 'background 0.2s', whiteSpace: 'nowrap',
+        display: 'flex', alignItems: 'center', gap: 8,
+        fontFamily: FONT.display, fontSize: 10.5, fontWeight: 600, letterSpacing: '0.2em',
+        color: C.primary, background: C.primarySoft,
+        border: `1px solid ${C.primary}44`, borderRadius: 999, padding: '0 16px', minHeight: 36,
+        cursor: loading ? 'wait' : 'pointer', transition: 'all .2s', whiteSpace: 'nowrap',
       }}
-      onMouseEnter={e => e.currentTarget.style.background = C.primarySoft}
-      onMouseLeave={e => e.currentTarget.style.background = 'transparent'}
+      onMouseEnter={e => { e.currentTarget.style.borderColor = C.primary; e.currentTarget.style.boxShadow = `0 0 16px ${C.primary}33` }}
+      onMouseLeave={e => { e.currentTarget.style.borderColor = C.primary + '44'; e.currentTarget.style.boxShadow = 'none' }}
     >
-      <span style={{
-        display: 'inline-block',
-        transform: spinning ? 'rotate(360deg)' : 'rotate(0deg)',
-        transition: 'transform 0.4s ease', fontSize: '13px',
-      }}>↻</span>
-      Refresh
+      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" aria-hidden="true"
+        style={{ transform: spinning ? 'rotate(360deg)' : 'none', transition: spinning ? 'transform .45s ease' : 'none' }}>
+        <path d="M20 12a8 8 0 1 1-2.3-5.6M20 4v5h-5" />
+      </svg>
+      Cast the Runes
     </button>
   )
 
   return (
-    <div style={{ marginBottom: '52px' }}>
+    <section className="val-section" style={sectionGap(isCompact)}>
       <SectionHeader title="Explore" rune="ᚱ" right={RefreshButton} isCompact={isCompact} />
-      <div style={{ opacity: spinning ? 0.4 : 1, transition: 'opacity 0.2s' }}>
-        <HorizontalScroll isCompact={isCompact} gap={isCompact ? '8px' : '14px'}>
+      <div style={{ opacity: spinning ? 0.4 : 1, transition: 'opacity .2s' }}>
+        <HorizontalScroll isCompact={isCompact} gap={isCompact ? '10px' : '16px'}>
           {loading
             ? Array.from({ length: 10 }).map((_, i) => <SkeletonCard key={i} isCompact={isCompact} />)
             : shown.map(item => <MangaCard key={item.id} item={item} onNavigate={onNavigate} isCompact={isCompact} />)
           }
         </HorizontalScroll>
       </div>
-    </div>
+    </section>
   )
 }
 
-// ── 8. RECENTLY ADDED ─────────────────────────────────────────────────────────
+// ── 7. RECENTLY ADDED ─────────────────────────────────────────────────────────
 function RecentlyAddedCard({ manga, onNavigate, isCompact }) {
   const [hovered, setHovered] = useState(false)
   const type   = manga.type || 'Manga'
   const tColor = TYPE_COLOR[type] || C.primary
-  const sc = {
-    'Reading':      C.primary,
-    'Completed':    C.green,
-    'Dropped':      C.red,
-    'Plan to Read': C.crimson,
-    'On Hold':      C.gold,
-  }[manga.status] || C.textMuted
+  const sc     = STATUS_COLOR[manga.status] || C.textMuted
+  const canNav = !!manga.anilistId
 
   return (
     <div
-      onClick={() => manga.anilistId && onNavigate('Info', manga.anilistId)}
+      {...clickable(() => onNavigate('Info', manga.anilistId), canNav)}
       onMouseEnter={() => setHovered(true)}
       onMouseLeave={() => setHovered(false)}
       style={{
-        display: 'flex', alignItems: 'center', gap: isCompact ? '8px' : '16px',
-        padding: isCompact ? '10px' : '14px 20px',
-        background: hovered ? `linear-gradient(90deg, ${C.surfaceHover}, ${C.surface})` : 'transparent',
-        border: `1px solid ${hovered ? C.borderCrimson : 'transparent'}`,
-        borderLeft: `2px solid ${hovered ? sc : C.textDim + '33'}`,
-        cursor: manga.anilistId ? 'pointer' : 'default',
-        transition: 'all 0.25s ease', position: 'relative', overflow: 'hidden', minWidth: 0,
+        display: 'flex', alignItems: 'center', gap: isCompact ? 10 : 18,
+        padding: isCompact ? '10px 10px' : '12px 20px',
+        borderRadius: 14,
+        background: hovered ? `linear-gradient(90deg, ${sc}14, rgba(38,26,19,0.6) 40%, transparent)` : 'rgba(26,18,14,0.35)',
+        border: `1px solid ${hovered ? sc + '44' : 'rgba(255,255,255,0.04)'}`,
+        cursor: canNav ? 'pointer' : 'default',
+        transition: 'all .25s ease', position: 'relative', overflow: 'hidden', minWidth: 0,
       }}
     >
-      {hovered && (
-        <div style={{
-          position: 'absolute', inset: 0, pointerEvents: 'none',
-          background: `linear-gradient(90deg, ${sc}08, transparent)`,
-        }} />
-      )}
+      {/* status gem on the left edge */}
+      <span aria-hidden="true" style={{ position: 'absolute', left: 0, top: '20%', bottom: '20%', width: 2, borderRadius: 2, background: sc, opacity: hovered ? 1 : .5, boxShadow: hovered ? `0 0 10px ${sc}` : 'none', transition: 'all .25s' }} />
       <div style={{
-        width: isCompact ? '32px' : '42px', height: isCompact ? '46px' : '60px', flexShrink: 0, background: C.surface,
-        border: `1px solid ${hovered ? C.borderCrimson : C.borderPrimary}`,
-        overflow: 'hidden', transition: 'border-color 0.25s',
+        width: isCompact ? 36 : 44, height: isCompact ? 52 : 62,
+        flexShrink: 0, background: C.surface, borderRadius: 6,
+        border: `1px solid ${hovered ? sc + '66' : 'rgba(255,255,255,0.06)'}`,
+        overflow: 'hidden', transition: 'border-color .25s',
       }}>
         {manga.coverImage
-          ? <img src={manga.coverImage} alt={manga.title} style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
-          : <div style={{ width: '100%', height: '100%', display: 'flex', alignItems: 'center', justifyContent: 'center', color: C.textDim, fontSize: '16px' }}>⚔</div>
+          ? <img src={manga.coverImage} alt="" loading="lazy" style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
+          : placeholder(16)
         }
       </div>
       <div style={{ flex: 1, minWidth: 0 }}>
         <div style={{
-          fontSize: isCompact ? '12px' : '14px', fontWeight: 600,
+          fontSize: isCompact ? 13 : 14.5, fontWeight: 600,
           color: hovered ? C.text : C.textMuted,
-          transition: 'color 0.25s', whiteSpace: 'nowrap',
+          transition: 'color .25s', whiteSpace: 'nowrap',
           overflow: 'hidden', textOverflow: 'ellipsis',
         }}>{manga.title}</div>
-        <div style={{
-          fontSize: '11px', color: C.textDim, marginTop: '4px',
-          display: 'flex', gap: '10px', letterSpacing: '0.05em',
-        }}>
-          <span style={{ color: tColor + 'aa', fontFamily: '"Cinzel", serif' }}>{type}</span>
+        <div style={{ fontSize: 11, color: C.textDim, marginTop: 5, display: 'flex', gap: 10, letterSpacing: '0.04em', alignItems: 'center' }}>
+          <span style={{ color: tColor, opacity: .8, fontFamily: FONT.display, letterSpacing: '0.1em' }}>{type}</span>
           {manga.year && <span>{manga.year}</span>}
           {!isCompact && manga.genres?.[0] && <span>{manga.genres[0]}</span>}
         </div>
       </div>
-      {manga.rating && (
+
+      {manga.rating > 0 && (
         <div style={{
-          fontSize: isCompact ? '12px' : '14px', fontWeight: 700, color: C.gold,
-          minWidth: isCompact ? '24px' : '36px', textAlign: 'right',
-          textShadow: `0 0 10px ${C.gold}`, fontFamily: '"Cinzel", serif', flexShrink: 0,
+          fontSize: isCompact ? 13 : 16, fontWeight: 700, color: C.gold,
+          minWidth: isCompact ? 28 : 44, textAlign: 'right',
+          textShadow: `0 0 12px ${C.gold}66`, fontFamily: FONT.display, flexShrink: 0,
         }}>
-          {manga.rating}<span style={{ fontSize: '9px', color: C.textDim, fontWeight: 400 }}>/10</span>
+          {manga.rating}
+          <span style={{ fontSize: 9, color: C.textDim, fontWeight: 400 }}>/10</span>
         </div>
       )}
       <div style={{
-        fontSize: isCompact ? '8px' : '10px', letterSpacing: '0.1em', color: sc,
-        padding: isCompact ? '3px 5px' : '4px 10px', border: `1px solid ${sc}44`,
-        background: `${sc}0f`, minWidth: isCompact ? '58px' : '108px', textAlign: 'center',
-        boxSizing: 'border-box', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis',
-        flexShrink: 0, fontFamily: '"Cinzel", serif',
+        fontSize: isCompact ? 8.5 : 10, fontWeight: 600, letterSpacing: '0.1em', color: sc,
+        padding: isCompact ? '4px 7px' : '5px 12px', borderRadius: 999,
+        border: `1px solid ${sc}44`, background: `${sc}12`,
+        minWidth: isCompact ? 62 : 112, textAlign: 'center', boxSizing: 'border-box',
+        whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis',
+        flexShrink: 0, fontFamily: FONT.display,
       }}>{manga.status}</div>
     </div>
   )
 }
 
-// ── MAIN DASHBOARD ────────────────────────────────────────────────────────────
+function RecentlyAddedSection({ manga, onNavigate, isCompact }) {
+  // Slice recent 10 from already-fetched manga — no second API call needed
+  const recent = [...manga]
+    .sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt))
+    .slice(0, 10)
+  if (!recent.length) return null
+  return (
+    <section className="val-section" style={sectionGap(isCompact)}>
+      <SectionHeader title="Recently Added to My List" rune="ᛊ" count={recent.length} isCompact={isCompact} />
+      <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+        {recent.map(m => <RecentlyAddedCard key={m._id} manga={m} onNavigate={onNavigate} isCompact={isCompact} />)}
+      </div>
+    </section>
+  )
+}
+
+// ── Root Dashboard ────────────────────────────────────────────────────────────
 export default function Dashboard({ onNavigate, isCompact = false }) {
+  const { user, loading: authLoading } = useAuth()
   const [manga,   setManga]   = useState([])
   const [loading, setLoading] = useState(true)
 
   useEffect(() => {
+    if (authLoading) return
+    // Signed out: no personal list to fetch (avoids a guaranteed 401)
+    if (!user) { setManga([]); setLoading(false); return }
+    let cancelled = false
     axios.get(API)
-      .then(r => setManga(r.data))
+      .then(r => { if (!cancelled) setManga(r.data) })
       .catch(console.error)
-      .finally(() => setLoading(false))
-  }, [])
-
-  // Slice recent 10 from already-fetched manga — no second API call needed
-  const recentManga = [...manga]
-    .sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt))
-    .slice(0, 10)
+      .finally(() => { if (!cancelled) setLoading(false) })
+    return () => { cancelled = true }
+  }, [user, authLoading])
 
   return (
-    <div style={{ width: '100%', overflowX: 'hidden' }}>
-      <style>{`
-        @keyframes shimmer {
-          0%   { background-position: -200% 0; }
-          100% { background-position:  200% 0; }
-        }
-        .hide-scroll::-webkit-scrollbar { display: none; }
-        .hide-scroll { -ms-overflow-style: none; scrollbar-width: none; }
-      `}</style>
-
+    <div style={{ width: '100%' }}>
       {/* Stats always render (shows zeros while loading) */}
       <StatsRow manga={manga} isCompact={isCompact} />
-
       <TrendingSection onNavigate={onNavigate} isCompact={isCompact} />
-
       {!loading && <CurrentlyReadingSection manga={manga} onNavigate={onNavigate} isCompact={isCompact} />}
-
       <Top10Section onNavigate={onNavigate} isCompact={isCompact} />
-
       <RecentlyReleasedSection onNavigate={onNavigate} isCompact={isCompact} />
-
       <ExploreSection onNavigate={onNavigate} isCompact={isCompact} />
-
       {/* Recently Added — uses manga already fetched above, no extra API call */}
-      {!loading && recentManga.length > 0 && (
-        <div style={{ marginBottom: '52px' }}>
-          <SectionHeader title="Recently Added to My List" rune="ᛊ" count={recentManga.length} isCompact={isCompact} />
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '2px' }}>
-            {recentManga.map(m => (
-              <RecentlyAddedCard key={m._id} manga={m} onNavigate={onNavigate} isCompact={isCompact} />
-            ))}
-          </div>
-        </div>
-      )}
+      {!loading && <RecentlyAddedSection manga={manga} onNavigate={onNavigate} isCompact={isCompact} />}
     </div>
   )
 }
