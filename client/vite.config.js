@@ -10,7 +10,7 @@ export default defineConfig({
     VitePWA({
       registerType: 'autoUpdate',
       injectRegister: 'auto',
-      includeAssets: ['favicon-32.png', 'apple-touch-icon.png', 'logo.png'],
+      includeAssets: ['favicon-32.png', 'favicon-64.png', 'apple-touch-icon.png', 'logo.png'],
       manifest: {
         name: 'Yggdrasil',
         short_name: 'Yggdrasil',
