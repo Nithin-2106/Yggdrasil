@@ -28,12 +28,6 @@ function subscribe(fn) {
 }
 const getSnapshot = () => cache
 
-/** The cached list for this user, or null if there is none yet. */
-export function readCachedList(user) {
-  const key = userKey(user)
-  return key && cache.key === key ? cache.entries : null
-}
-
 /** Fetches the list (one request at a time per user) and caches it. */
 export function refreshMangaList(user) {
   const key = userKey(user)
@@ -62,12 +56,6 @@ export function upsertCachedEntry(entry) {
 export function removeCachedEntry(id) {
   if (!id || !cache.entries) return
   store(cache.key, cache.entries.filter(m => m._id !== id))
-}
-
-/** Forget the list, so the next visit downloads it again. */
-export function invalidateMangaList() {
-  inflight = null
-  store(null, null)
 }
 
 /** Re-renders whenever the cached list changes; the list for `user` or null. */
