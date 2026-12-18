@@ -8,7 +8,14 @@ import { mockReqRes } from '../../_lib/__tests__/testHelpers.js'
 const mailbox = vi.hoisted(() => [])
 vi.mock('../../_lib/email.js', () => ({
   EmailNotConfigured: class EmailNotConfigured extends Error {},
-  sendCodeEmail: async (to, code, purpose) => { mailbox.push({ to, code, purpose }) },
+  EmailSendFailed: class EmailSendFailed extends Error {},
+  sendCodeEmail: async (to, code, purpose) => {
+    if (to.startsWith('bounce@')) {
+      const { EmailSendFailed } = await import('../../_lib/email.js')
+      throw new EmailSendFailed('Brevo 401: test')
+    }
+    mailbox.push({ to, code, purpose })
+  },
 }))
 // Google ID tokens: the test names the claims a token stands for.
 const googleTokens = vi.hoisted(() => new Map())
@@ -556,6 +563,13 @@ describe('Email codes', () => {
       expect((await call('verify-email', { email: details.email, code: first })).statusCode).toBe(400)
     }
     expect((await call('verify-email', { email: details.email, code: second })).statusCode).toBe(201)
+  })
+
+  it('a failed send says so plainly and does not block a retry', async () => {
+    const res = await call('register', { username: 'bo', email: 'bounce@example.com', password: 'hunter22' })
+    expect(res.statusCode).toBe(503)
+    expect(res._json.message).toMatch(/couldn’t send the email/)
+    expect(await EmailCode.countDocuments({ email: 'bounce@example.com' })).toBe(0)
   })
 
   it('a duplicate email is refused before any code is sent', async () => {

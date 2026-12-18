@@ -5,6 +5,8 @@
 // server console instead, so sign-up can be tried without sending mail.
 
 export class EmailNotConfigured extends Error {}
+// The email service refused or couldn't be reached.
+export class EmailSendFailed extends Error {}
 
 type Purpose = 'signup' | 'reset'
 
@@ -57,7 +59,9 @@ export async function sendCodeEmail(to: string, code: string, purpose: Purpose, 
     }
     throw new EmailNotConfigured('Email sending is not configured')
   }
-  const res = await fetch('https://api.brevo.com/v3/smtp/email', {
+  let res: Response
+  try {
+    res = await fetch('https://api.brevo.com/v3/smtp/email', {
     method: 'POST',
     headers: { 'api-key': key, 'content-type': 'application/json', accept: 'application/json' },
     body: JSON.stringify({
@@ -68,9 +72,12 @@ export async function sendCodeEmail(to: string, code: string, purpose: Purpose, 
       textContent: text(code, purpose, minutes),
     }),
     signal: AbortSignal.timeout(10_000),
-  })
+    })
+  } catch (err) {
+    throw new EmailSendFailed(`Brevo unreachable: ${(err as Error)?.message || err}`)
+  }
   if (!res.ok) {
     const detail = await res.text().catch(() => '')
-    throw new Error(`Brevo ${res.status}: ${detail.slice(0, 200)}`)
+    throw new EmailSendFailed(`Brevo ${res.status}: ${detail.slice(0, 200)}`)
   }
 }

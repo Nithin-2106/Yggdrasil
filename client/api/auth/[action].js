@@ -9,7 +9,7 @@ import {
   registerSchema, loginSchema, verifyEmailSchema, resendSchema, forgotSchema, resetSchema, googleSchema,
 } from '../_lib/schemas/auth.js'
 import { rateLimitKey, countRecentAttempts, recordAttempt, removeAttempts, clearAttempts } from '../_lib/rateLimit.js'
-import { sendCodeEmail, EmailNotConfigured } from '../_lib/email.js'
+import { sendCodeEmail, EmailNotConfigured, EmailSendFailed } from '../_lib/email.js'
 import bcrypt from 'bcryptjs'
 import { withSentry } from '../_lib/sentry.js'
 import { requireAuth } from '../_lib/auth.js'
@@ -388,6 +388,13 @@ async function handler(req, res) {
     }
     if (err instanceof EmailNotConfigured) {
       return res.status(503).json({ message: 'Email codes aren’t set up yet. Please try again later.' })
+    }
+    if (err instanceof EmailSendFailed) {
+      // Logged (with the email service's reason) so it shows in Vercel's logs.
+      console.error('Email send failed:', err.message)
+      Sentry.captureException(err)
+      await Sentry.flush(2000).catch(() => {})
+      return res.status(503).json({ message: 'We couldn’t send the email just now. Please try again in a few minutes.' })
     }
     console.error('Auth handler error:', err)
     Sentry.captureException(err)
