@@ -153,6 +153,12 @@ export function AuthProvider({ children }) {
     setSessionExpired(false)
   }
 
+  // Account settings changed the name, email or picture.
+  const updateUser = (userData) => {
+    rememberUser(userData)
+    setUser(userData)
+  }
+
   const logout = () => {
     forgetLogin()
     setUser(null)
@@ -165,7 +171,7 @@ export function AuthProvider({ children }) {
   }
 
   return (
-    <AuthContext.Provider value={{ user, loading, login, logout, logoutEverywhere, sessionExpired }}>
+    <AuthContext.Provider value={{ user, loading, login, logout, logoutEverywhere, updateUser, sessionExpired }}>
       {children}
     </AuthContext.Provider>
   )

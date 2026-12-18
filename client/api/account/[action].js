@@ -1,0 +1,261 @@
+// Account settings for the signed-in user: profile, password, email, public
+// profile switch, backup (export / import) and deleting the account.
+import { z } from 'zod'
+import User from '../_lib/models/User.js'
+import EmailCode from '../_lib/models/EmailCode.js'
+import Top10 from '../_lib/models/Top10.js'
+import AnimeTop10 from '../_lib/models/AnimeTop10.js'
+import MangaTop10 from '../_lib/models/MangaTop10.js'
+import { MEDIA_MODELS } from '../_lib/models/mediaModels.js'
+import { MEDIA_SCHEMAS } from '../_lib/schemas/media.js'
+import { requireAuth } from '../_lib/auth.js'
+import { validateBody, ValidationError } from '../_lib/validate.js'
+import { rateLimitKey, countRecentAttempts, recordAttempt } from '../_lib/rateLimit.js'
+import { HttpError, issueCode, consumeCode, CODE_TTL_MIN } from '../_lib/codes.js'
+import { EmailNotConfigured, EmailSendFailed } from '../_lib/email.js'
+import { withSentry } from '../_lib/sentry.js'
+import * as Sentry from '@sentry/node'
+import jwt from 'jsonwebtoken'
+
+const escapeRegex = (str) => str.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+const signToken = (user) =>
+  jwt.sign({ id: user._id, tv: user.tokenVersion ?? 0 }, process.env.JWT_SECRET, { expiresIn: '30d' })
+const publicUser = (user) =>
+  ({ id: user._id, username: user.username, email: user.email, profileImage: user.profileImage })
+
+const usernameField = z.string().trim().min(1, 'Username is required').max(30, 'Username must be at most 30 characters')
+  .regex(/^[\p{L}\p{N}](?:[\p{L}\p{N} ._-]*[\p{L}\p{N}])?$/u, 'Username can use letters, numbers, spaces, dots, dashes and underscores')
+const newPasswordField = z.string().min(8, 'Password must be at least 8 characters').max(72, 'Password must be at most 72 characters')
+const emailField = z.string().trim().min(1, 'Email is required').max(254).email('Must be a valid email address')
+
+const profileSchema = z.object({
+  username: usernameField.optional(),
+  profileImage: z.string().trim().max(2048)
+    .refine(v => v === '' || /^https:\/\/\S+$/i.test(v), 'Profile image must be an https:// URL').optional(),
+  isPublic: z.boolean().optional(),
+})
+const passwordSchema = z.object({
+  currentPassword: z.string().max(72).optional().default(''),
+  newPassword: newPasswordField,
+})
+const emailStartSchema = z.object({ newEmail: emailField, password: z.string().max(72).optional().default('') })
+const emailConfirmSchema = z.object({ newEmail: emailField, code: z.string().trim().regex(/^\d{6}$/, 'Enter the 6-digit code from the email') })
+const deleteSchema = z.object({ password: z.string().max(72).optional().default(''), confirm: z.string() })
+const importSchema = z.object({
+  type: z.enum(['anime', 'manga', 'drama']),
+  entries: z.array(z.record(z.string(), z.unknown())).max(1000, 'Import at most 1,000 entries at a time'),
+})
+
+// Password checks here share the login's per-account limit, so settings
+// can't be used to guess a password faster than the sign-in form.
+const CHECK_WINDOW_MS = 15 * 60 * 1000
+const CHECK_MAX = 5
+async function checkPassword(req, user, password) {
+  if (!user.password) return true
+  const key = `account-password:${user._id}`
+  if (await countRecentAttempts(key, CHECK_WINDOW_MS) >= CHECK_MAX)
+    throw new HttpError(429, 'Too many wrong passwords. Please try again in 15 minutes.')
+  const ok = await user.comparePassword(password || '')
+  if (!ok) {
+    await recordAttempt(key, CHECK_WINDOW_MS)
+    throw new HttpError(400, 'Your current password isn’t right.')
+  }
+  return true
+}
+
+const EXTERNAL_ID = { anime: 'anilistId', manga: 'anilistId', drama: 'tmdbId' }
+const strip = ({ _id, __v, userId, ...rest }) => rest // eslint-disable-line no-unused-vars
+
+async function handler(req, res) {
+  try {
+    const auth = await requireAuth(req)
+    if (auth.error) return res.status(auth.status).json({ message: auth.error })
+    // requireAuth selects without the password; settings need it.
+    const user = await User.findById(auth.user._id)
+    if (!user) return res.status(401).json({ message: 'User not found' })
+    const { action } = req.query
+
+    // GET /api/account/summary
+    if (action === 'summary' && req.method === 'GET') {
+      return res.json({
+        username: user.username,
+        email: user.email,
+        profileImage: user.profileImage,
+        hasPassword: !!user.password,
+        googleConnected: !!user.googleId,
+        isPublic: !!user.isPublic,
+        createdAt: user.createdAt,
+      })
+    }
+
+    // PUT /api/account/profile — username, picture, public profile switch
+    if (action === 'profile' && req.method === 'PUT') {
+      const data = validateBody(profileSchema, req.body)
+      if (data.username !== undefined && data.username !== user.username) {
+        const taken = await User.exists({
+          _id: { $ne: user._id },
+          username: { $regex: `^${escapeRegex(data.username)}$`, $options: 'i' },
+        })
+        if (taken) return res.status(400).json({ message: 'That username is taken — try another' })
+        user.username = data.username
+      }
+      if (data.profileImage !== undefined) user.profileImage = data.profileImage
+      if (data.isPublic !== undefined) user.isPublic = data.isPublic
+      try {
+        await user.save()
+      } catch (err) {
+        if (err?.code === 11000) return res.status(400).json({ message: 'That username is taken — try another' })
+        throw err
+      }
+      return res.json({ user: publicUser(user), isPublic: user.isPublic })
+    }
+
+    // POST /api/account/password — change (or, for Google-only accounts, set)
+    // the password. Other devices are signed out; this one gets a new token.
+    if (action === 'password' && req.method === 'POST') {
+      const { currentPassword, newPassword } = validateBody(passwordSchema, req.body)
+      await checkPassword(req, user, currentPassword)
+      user.password = newPassword
+      user.tokenVersion = (user.tokenVersion ?? 0) + 1
+      await user.save()
+      return res.json({ token: signToken(user), user: publicUser(user) })
+    }
+
+    // POST /api/account/email-start — emails a code to the new address.
+    if (action === 'email-start' && req.method === 'POST') {
+      const { newEmail: raw, password } = validateBody(emailStartSchema, req.body)
+      const newEmail = raw.toLowerCase()
+      if (newEmail === user.email) return res.status(400).json({ message: 'That’s already your email.' })
+      await checkPassword(req, user, password)
+      if (await User.exists({ email: newEmail }))
+        return res.status(400).json({ message: 'Another account already uses that email.' })
+      await issueCode(req, newEmail, 'email-change', { userId: String(user._id) })
+      return res.json({ status: 'code_sent', expiresInMinutes: CODE_TTL_MIN })
+    }
+
+    // POST /api/account/email-confirm — the code moves the account to the new address.
+    if (action === 'email-confirm' && req.method === 'POST') {
+      const { newEmail: raw, code } = validateBody(emailConfirmSchema, req.body)
+      const newEmail = raw.toLowerCase()
+      const doc = await consumeCode(req, newEmail, 'email-change', code)
+      if (doc.payload?.userId !== String(user._id))
+        return res.status(400).json({ message: 'That code has expired. Ask for a new one.', expired: true })
+      user.email = newEmail
+      user.emailVerified = true
+      try {
+        await user.save()
+      } catch (err) {
+        if (err?.code === 11000) return res.status(400).json({ message: 'Another account already uses that email.' })
+        throw err
+      }
+      return res.json({ user: publicUser(user) })
+    }
+
+    // POST /api/account/delete — removes the account and everything in it.
+    if (action === 'delete' && req.method === 'POST') {
+      const { password, confirm } = validateBody(deleteSchema, req.body)
+      if (confirm !== 'DELETE') return res.status(400).json({ message: 'Type DELETE to confirm.' })
+      await checkPassword(req, user, password)
+      await Promise.all([
+        ...Object.values(MEDIA_MODELS).map(M => M.deleteMany({ userId: user._id })),
+        Top10.deleteMany({ userId: user._id }),
+        AnimeTop10.deleteMany({ userId: user._id }),
+        MangaTop10.deleteMany({ userId: user._id }),
+        EmailCode.deleteMany({ email: user.email }),
+      ])
+      await User.deleteOne({ _id: user._id })
+      return res.json({ message: 'Account deleted' })
+    }
+
+    // GET /api/account/export — everything, as one JSON backup.
+    if (action === 'export' && req.method === 'GET') {
+      const [anime, manga, drama, animeTop10, mangaTop10, dramaTop10] = await Promise.all([
+        MEDIA_MODELS.anime.find({ userId: user._id }).sort({ title: 1 }).lean(),
+        MEDIA_MODELS.manga.find({ userId: user._id }).sort({ title: 1 }).lean(),
+        MEDIA_MODELS.drama.find({ userId: user._id }).sort({ title: 1 }).lean(),
+        AnimeTop10.findOne({ userId: user._id }).lean(),
+        MangaTop10.findOne({ userId: user._id }).lean(),
+        Top10.find({ userId: user._id }).lean(),
+      ])
+      res.setHeader('Cache-Control', 'no-store')
+      return res.json({
+        app: 'Yggdrasil',
+        version: 1,
+        exportedAt: new Date().toISOString(),
+        username: user.username,
+        anime: anime.map(strip),
+        manga: manga.map(strip),
+        drama: drama.map(strip),
+        top10: {
+          anime: animeTop10?.entries ?? [],
+          manga: mangaTop10?.entries ?? [],
+          drama: Object.fromEntries(dramaTop10.map(d => [d.region, d.entries])),
+        },
+      })
+    }
+
+    // POST /api/account/import — adds entries to one realm. Titles already in
+    // the list (same AniList/TMDB id) are skipped; invalid rows are counted.
+    if (action === 'import' && req.method === 'POST') {
+      const { type, entries } = validateBody(importSchema, req.body)
+      const key = rateLimitKey(req, 'import')
+      if (await countRecentAttempts(key, 60 * 60 * 1000) >= 30)
+        return res.status(429).json({ message: 'Too many imports. Please try again in an hour.' })
+      await recordAttempt(key, 60 * 60 * 1000)
+
+      const Model = MEDIA_MODELS[type]
+      const idField = EXTERNAL_ID[type]
+      const existing = await Model.find({ userId: user._id }).select({ [idField]: 1, tmdbKind: 1, title: 1 }).lean()
+      const seen = new Set(existing.map(e => e[idField] != null ? `${e.tmdbKind ?? ''}:${e[idField]}` : `t:${String(e.title).toLowerCase()}`))
+      const toAdd = []
+      let skipped = 0
+      let invalid = 0
+      const problems = []
+      entries.forEach((raw, i) => {
+        const parsed = MEDIA_SCHEMAS[type].safeParse(raw)
+        if (!parsed.success) {
+          invalid++
+          if (problems.length < 5) problems.push(`Row ${i + 1}: ${parsed.error.issues[0]?.message || 'invalid'}`)
+          return
+        }
+        const d = parsed.data
+        const k = d[idField] != null ? `${type === 'drama' ? (d.tmdbKind ?? 'tv') : ''}:${d[idField]}` : `t:${d.title.toLowerCase()}`
+        if (seen.has(k)) { skipped++; return }
+        seen.add(k)
+        toAdd.push({ ...d, userId: user._id })
+      })
+      let added = 0
+      if (toAdd.length) {
+        try {
+          const r = await Model.insertMany(toAdd, { ordered: false })
+          added = r.length
+        } catch (err) {
+          // Duplicates that slipped past the check (another tab) are skipped.
+          added = err?.insertedDocs?.length ?? err?.result?.insertedCount ?? 0
+          skipped += toAdd.length - added
+          if (!err?.writeErrors && err?.code !== 11000) throw err
+        }
+      }
+      return res.json({ added, skipped, invalid, problems })
+    }
+
+    return res.status(405).json({ message: 'Method not allowed' })
+  } catch (err) {
+    if (err instanceof ValidationError) return res.status(400).json({ message: err.message })
+    if (err instanceof HttpError) return res.status(err.status).json({ message: err.message, ...err.extra })
+    if (err instanceof EmailNotConfigured)
+      return res.status(503).json({ message: 'Email codes aren’t set up yet. Please try again later.' })
+    if (err instanceof EmailSendFailed) {
+      console.error('Email send failed:', err.message)
+      Sentry.captureException(err)
+      await Sentry.flush(2000).catch(() => {})
+      return res.status(503).json({ message: 'We couldn’t send the email just now. Please try again in a few minutes.' })
+    }
+    console.error('Account handler error:', err)
+    Sentry.captureException(err)
+    await Sentry.flush(2000).catch(() => {})
+    return res.status(500).json({ message: 'Internal server error' })
+  }
+}
+
+export default withSentry(handler)

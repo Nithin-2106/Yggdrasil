@@ -10,6 +10,8 @@ export interface IUser extends Document {
   // Google's stable account id, once the account has signed in with Google.
   googleId?: string
   emailVerified: boolean
+  // Shows a read-only profile (Top 10s and stats) at /u/<username>.
+  isPublic: boolean
   // Bumped by "sign out everywhere" and by a password reset: tokens carrying
   // an older value stop working.
   tokenVersion: number
@@ -23,6 +25,7 @@ const userSchema = new mongoose.Schema<IUser>({
   profileImage:  { type: String, default: '' },
   googleId:      { type: String, unique: true, sparse: true },
   emailVerified: { type: Boolean, default: false },
+  isPublic:      { type: Boolean, default: false },
   tokenVersion:  { type: Number, default: 0 },
 }, { timestamps: true })
 

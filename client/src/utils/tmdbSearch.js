@@ -34,10 +34,10 @@ export async function safeFetch(url, timeoutMs = 6000) {
   }
 }
 
-// ── Fetch one page of TV search results (rejects on failure) ────────────────
-async function fetchPage(query, page = 1) {
+// ── Fetch one page of TV (or film) search results (rejects on failure) ─────
+async function fetchPage(query, page = 1, kind = 'tv') {
   const data = await safeFetch(
-    `${BASE}?path=search/tv&query=${encodeURIComponent(query)}&include_adult=false&page=${page}`
+    `${BASE}?path=search/${kind === 'movie' ? 'movie' : 'tv'}&query=${encodeURIComponent(query)}&include_adult=false&page=${page}`
   )
   return { results: data.results || [], totalPages: Number(data.total_pages) || 0 }
 }
@@ -52,14 +52,17 @@ export function normalizeSearchQuery(query) {
 }
 
 // ── Check if an item is a valid Asian drama ───────────────────────────────────
-function isValidDrama(item) {
+// Film results usually carry no origin_country, so films are judged by their
+// original language, Cantonese ('cn') included.
+function isValidDrama(item, kind = 'tv') {
   const countries = (item.origin_country || []).map(c => c.toUpperCase())
   const lang      = (item.original_language || '').toLowerCase()
   const genres    = item.genre_ids || []
 
   const validOrigin =
     countries.some(c => ALLOWED_COUNTRIES.has(c)) ||
-    ALLOWED_LANGUAGES.has(lang)
+    ALLOWED_LANGUAGES.has(lang) ||
+    (kind === 'movie' && lang === 'cn')
 
   if (!validOrigin) return false
   if (genres.some(g => BLOCKED_GENRES.has(g))) return false
@@ -96,8 +99,8 @@ function levenshtein(a, b) {
 function scoreItem(item, query) {
   const q      = query.toLowerCase().trim()
   const titles = [
-    (item.name          || '').toLowerCase(),
-    (item.original_name || '').toLowerCase(),
+    (item.name           || item.title          || '').toLowerCase(),
+    (item.original_name  || item.original_title || '').toLowerCase(),
   ].filter(Boolean)
 
   let score = 0
@@ -144,17 +147,20 @@ function buildQueryVariants(query) {
 // Resolves { results, totalPages, nextPage }: the first two TMDB pages of the
 // query (plus fallback variants), filtered and ranked. `nextPage` is the next
 // TMDB page searchDramasPage() can load, or null when there is none.
-export async function searchDramasWithMeta(query) {
+// `kind` 'movie' searches films instead of series.
+const searchKey = (q, kind) => (kind === 'movie' ? `tmdb:search:movie:${q}` : `tmdb:search:${q}`)
+
+export async function searchDramasWithMeta(query, kind = 'tv') {
   const q = normalizeSearchQuery(query)
   if (!q) return { results: [], totalPages: 0, nextPage: null }
 
-  return withCache(`tmdb:search:${q}`, TTL_SEARCH, async () => {
+  return withCache(searchKey(q, kind), TTL_SEARCH, async () => {
     const variants = buildQueryVariants(q)
 
     const fetches = [
-      fetchPage(variants[0], 1),
-      fetchPage(variants[0], 2),
-      ...variants.slice(1).map(v => fetchPage(v, 1)),
+      fetchPage(variants[0], 1, kind),
+      fetchPage(variants[0], 2, kind),
+      ...variants.slice(1).map(v => fetchPage(v, 1, kind)),
     ]
 
     const pages      = await Promise.allSettled(fetches)
@@ -167,7 +173,7 @@ export async function searchDramasWithMeta(query) {
     const totalPages = Math.max(0, ...pages.slice(0, 2).map(p => (p.status === 'fulfilled' ? p.value.totalPages : 0)))
 
     const unique = dedupe(allResults)
-    const valid  = unique.filter(isValidDrama)
+    const valid  = unique.filter(item => isValidDrama(item, kind))
     const scored = valid.map(item => ({ item, score: scoreItem(item, q) }))
     scored.sort((a, b) => b.score - a.score)
 
@@ -183,12 +189,12 @@ export async function searchDramas(query) {
 
 // One further TMDB page of a search ("Load more"). Resolves
 // { results, totalPages, nextPage } with that page's valid dramas, ranked.
-export async function searchDramasPage(query, page) {
+export async function searchDramasPage(query, page, kind = 'tv') {
   const q = normalizeSearchQuery(query)
   if (!q || !(page > 0)) return { results: [], totalPages: 0, nextPage: null }
-  return withCache(`tmdb:search:${q}:p${page}`, TTL_SEARCH, async () => {
-    const { results, totalPages } = await fetchPage(q, page)
-    const scored = dedupe(results).filter(isValidDrama)
+  return withCache(`${searchKey(q, kind)}:p${page}`, TTL_SEARCH, async () => {
+    const { results, totalPages } = await fetchPage(q, page, kind)
+    const scored = dedupe(results).filter(item => isValidDrama(item, kind))
       .map(item => ({ item, score: scoreItem(item, q) }))
       .sort((a, b) => b.score - a.score)
     return {
@@ -213,4 +219,90 @@ export function detectDramaType(item) {
   if (['CN', 'TW', 'HK'].some(c => countries.includes(c))) return 'Cdrama'
   if (countries.includes('JP')) return 'Jdrama'
   return 'Drama'
+}
+
+// ── Per-title helpers for Midgard's Dashboard and entry editor ───────────────
+
+// Runs `fn` over `items` with at most `limit` calls in flight; resolves the
+// settled results in order (like Promise.allSettled).
+export async function mapLimit(items, limit, fn) {
+  const out = new Array(items.length)
+  let next = 0
+  const worker = async () => {
+    while (next < items.length) {
+      const i = next++
+      try { out[i] = { status: 'fulfilled', value: await fn(items[i], i) } }
+      catch (reason) { out[i] = { status: 'rejected', reason } }
+    }
+  }
+  await Promise.all(Array.from({ length: Math.min(limit, items.length) }, worker))
+  return out
+}
+
+// The few fields of tv/{id} the airing schedule and season picker need,
+// kept for this browser session (sessionStorage), so the Dashboard doesn't
+// refetch every listed show on each visit.
+const SLIM_TTL = 6 * 60 * 60 * 1000
+const SLIM_PREFIX = 'mid:tv-slim:'
+const slimMemory = new Map()
+const slimPending = new Map()
+
+function readSlim(id) {
+  const now = Date.now()
+  const mem = slimMemory.get(id)
+  if (mem && now - mem.at < SLIM_TTL) return mem.value
+  try {
+    const raw = JSON.parse(sessionStorage.getItem(SLIM_PREFIX + id) || 'null')
+    if (raw && now - raw.at < SLIM_TTL) { slimMemory.set(id, raw); return raw.value }
+  } catch { /* storage unavailable */ }
+  return undefined
+}
+
+function writeSlim(id, value) {
+  const rec = { at: Date.now(), value }
+  slimMemory.set(id, rec)
+  try { sessionStorage.setItem(SLIM_PREFIX + id, JSON.stringify(rec)) } catch { /* storage full or blocked */ }
+}
+
+// Resolves { id, status, next_episode_to_air, number_of_episodes, number_of_seasons, seasons }
+export function fetchTvSlim(id, timeoutMs = 8000) {
+  const key = String(id)
+  const cached = readSlim(key)
+  if (cached !== undefined) return Promise.resolve(cached)
+  if (slimPending.has(key)) return slimPending.get(key)
+  const p = safeFetch(`${BASE}?path=tv/${encodeURIComponent(key)}`, timeoutMs)
+    .then(d => {
+      if (!d?.id) throw new Error(`Failed to load tv/${key}`)
+      const value = {
+        id: d.id,
+        status: d.status || '',
+        next_episode_to_air: d.next_episode_to_air
+          ? {
+              air_date: d.next_episode_to_air.air_date,
+              episode_number: d.next_episode_to_air.episode_number,
+              season_number: d.next_episode_to_air.season_number,
+            }
+          : null,
+        number_of_episodes: d.number_of_episodes ?? null,
+        number_of_seasons: d.number_of_seasons ?? null,
+        seasons: (d.seasons || []).map(s => ({
+          season_number: s.season_number, episode_count: s.episode_count, air_date: s.air_date, name: s.name,
+        })),
+      }
+      writeSlim(key, value)
+      return value
+    })
+    .finally(() => slimPending.delete(key))
+  slimPending.set(key, p)
+  return p
+}
+
+// TMDB's recommendations for a series or film (first page), cached briefly.
+const TTL_RECS = 30 * 60 * 1000
+export function fetchRecommendations(kind, id, timeoutMs = 8000) {
+  const k = kind === 'movie' ? 'movie' : 'tv'
+  return withCache(`tmdb:recs:${k}:${id}`, TTL_RECS, async () => {
+    const d = await safeFetch(`${BASE}?path=${k}/${encodeURIComponent(id)}/recommendations&page=1`, timeoutMs)
+    return d.results || []
+  })
 }

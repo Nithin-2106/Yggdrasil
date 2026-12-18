@@ -120,6 +120,22 @@
 /* Top 10 posters: no "save image" sheet or drag ghost on a long press */
 .val-top10 img { -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }
 
+/* text for screen readers only */
+.val-sr { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
+
+/* the ⋯ quick menu on cards and rows */
+@keyframes val-qm-in { from { opacity: 0; transform: translateY(-4px); } to { opacity: 1; transform: none; } }
+.val-qm-btn > span { transition: border-color .2s, box-shadow .2s, color .2s; }
+.val-qm-btn:hover > span { border-color: var(--val-gold) !important; box-shadow: 0 0 14px rgba(245,207,120,.3) !important; }
+.val-qm-layer [role^="menuitem"]:hover { background: rgba(255,255,255,0.05); }
+.val-qm-layer [role^="menuitem"]:focus-visible { outline: 2px solid var(--val-gold); outline-offset: -2px; }
+
+/* Top 10 drag handle and the card being dragged */
+.val-t10-handle { touch-action: none; cursor: grab; }
+.val-t10-handle:active { cursor: grabbing; }
+.val-t10-dragging { cursor: grabbing; }
+.val-t10-dragging * { cursor: grabbing !important; }
+
 /* iOS zooms the page into any field under 16px: never let that happen */
 @media (max-width: 1023px), (pointer: coarse) {
   .val-root input, .val-root select, .val-root textarea { font-size: 16px !important; }

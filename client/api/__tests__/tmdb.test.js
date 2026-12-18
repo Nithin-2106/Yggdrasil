@@ -8,7 +8,7 @@ beforeAll(async () => {
 })
 
 describe('GET /api/tmdb path allowlist', () => {
-  for (const path of ['account', 'movie/550', 'tv/1/account_states', '../3/authentication', 'tv/abc']) {
+  for (const path of ['account', 'movie/550/account_states', 'tv/1/account_states', '../3/authentication', 'tv/abc']) {
     it(`rejects "${path}"`, async () => {
       const { req, res } = mockReqRes({ method: 'GET', query: { path }, headers: {} })
       await handler(req, res)

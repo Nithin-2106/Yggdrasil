@@ -53,6 +53,8 @@ export function createListHandler() {
         const n = Number(externalId)
         if (!Number.isInteger(n)) return res.status(400).json({ message: `Invalid ${idField}` })
         filter[idField] = n
+        // A film and a series can share a TMDB number.
+        if (type === 'drama') filter.tmdbKind = req.query.tmdbKind === 'movie' ? 'movie' : 'tv'
       }
       const items = await Model.find(filter).sort({ title: 1 })
       return res.json(items)
@@ -63,7 +65,8 @@ export function createListHandler() {
         const data = validateBody(MEDIA_SCHEMAS[type as keyof typeof MEDIA_SCHEMAS], req.body)
         const idField = EXTERNAL_ID_FIELD[type as keyof typeof EXTERNAL_ID_FIELD]
         const externalId = (data as Record<string, unknown>)[idField]
-        if (externalId != null && await Model.exists({ userId: user._id, [idField]: externalId })) {
+        const kind = type === 'drama' ? { tmdbKind: (data as { tmdbKind?: string }).tmdbKind ?? 'tv' } : {}
+        if (externalId != null && await Model.exists({ userId: user._id, [idField]: externalId, ...kind })) {
           return res.status(409).json({ message: 'This title is already in your list' })
         }
         const item = await Model.create({ ...data, userId: user._id })

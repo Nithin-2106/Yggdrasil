@@ -12,6 +12,8 @@ import EntryModal from './EntryModal'
 import CoverImg from './CoverImg'
 import { infoPath, foldText } from './links'
 import { useMangaList, refreshMangaList } from './listCache'
+import { useLatestChapters, behindOf } from './chaptersBehind'
+import { BehindChip, QuickMenu } from './quickActions'
 
 const STATUS_TABS = ['All', 'Reading', 'Completed', 'Plan to Read', 'On Hold', 'Dropped']
 
@@ -39,6 +41,7 @@ const SORT_OPTIONS = [
   { key: 'dateCompleted', label: 'Date Completed' },
   { key: 'rating',        label: 'My Score' },
   { key: 'rereadCount',   label: 'Times Read' },
+  { key: 'behind',        label: 'Most behind' },
 ]
 
 // The cover thumbnail now sits inside the Title cell.
@@ -52,7 +55,7 @@ const COLUMNS = [
   { key: 'format',        label: 'Format',    sortable: true,  width: '108px', align: 'center' },
   { key: 'rereadCount',   label: 'Rereads',   sortable: true,  width: '108px', align: 'center' },
   { key: 'rating',        label: 'My Score',  sortable: true,  width: '150px', align: 'center' },
-  { key: 'edit',          label: 'Edit',      sortable: false, width: '76px',  align: 'center' },
+  { key: 'edit',          label: 'Edit',      sortable: false, width: '124px', align: 'center' },
 ]
 
 // Low-value columns dropped on narrower laptops (below ~1200px), so the
@@ -409,7 +412,7 @@ function HeaderCell({ col, sortKey, sortDir, onSort }) {
 }
 
 // ── Manga row (desktop table) ───────────────────────────────────────────────
-function MangaRow({ manga, index, onNavigate, onEdit, narrow }) {
+function MangaRow({ manga, index, onNavigate, onEdit, narrow, behind }) {
   const sc = STATUS_COLOR[manga.status] || C.textMuted
   const canNavigate = !!manga.anilistId
   // Entries without an AniList link have no Info page: clicking edits them
@@ -478,7 +481,10 @@ function MangaRow({ manga, index, onNavigate, onEdit, narrow }) {
       </td>
 
       <td style={{ ...td, textAlign: 'center' }}>
-        <ProgressDisplay manga={manga} />
+        <span style={{ display: 'inline-flex', flexDirection: 'column', alignItems: 'center', gap: 7 }}>
+          <ProgressDisplay manga={manga} />
+          <BehindChip behind={behind} small style={{ alignSelf: 'center' }} />
+        </span>
       </td>
 
       <td style={{ ...td, textAlign: 'center' }}>
@@ -512,8 +518,9 @@ function MangaRow({ manga, index, onNavigate, onEdit, narrow }) {
       </td>
 
       <td style={{ ...td, textAlign: 'center' }}>
-        <span style={{ position: 'relative', zIndex: 1, display: 'inline-flex' }}>
+        <span style={{ position: 'relative', zIndex: 1, display: 'inline-flex', alignItems: 'center', gap: 2 }}>
           <EditButton title={manga.title} onEdit={() => onEdit(manga)} size={40} />
+          <QuickMenu entry={manga} title={manga.title} ring={34} style={{ position: 'relative' }} />
         </span>
       </td>
     </tr>
@@ -615,7 +622,7 @@ function FilterField({ value, onChange, isCompact }) {
 }
 
 // ── Mobile card ───────────────────────────────────────────────────────────────
-function MobileMangaCard({ manga, onEdit }) {
+function MobileMangaCard({ manga, onEdit, behind }) {
   const sc = STATUS_COLOR[manga.status] || C.textMuted
   const tc = TYPE_COLOR[manga.type] || C.primary
   const canNavigate = !!manga.anilistId
@@ -705,6 +712,7 @@ function MobileMangaCard({ manga, onEdit }) {
             </span>
           )}
         </div>
+        {behind != null && <BehindChip behind={behind} small />}
 
         {manga.dateCompleted && (
           <span style={{ display: 'inline-flex', alignItems: 'center', gap: 5, fontSize: 10.5, color: C.textDim, fontFamily: FONT.display, letterSpacing: '0.03em' }}>
@@ -723,8 +731,9 @@ function MobileMangaCard({ manga, onEdit }) {
         </div>
       </div>
 
-      <div style={{ alignSelf: 'center', flexShrink: 0, position: 'relative', zIndex: 2 }}>
+      <div style={{ alignSelf: 'center', flexShrink: 0, position: 'relative', zIndex: 2, display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 6 }}>
         <EditButton title={manga.title} onEdit={() => onEdit(manga)} size={44} />
+        <QuickMenu entry={manga} title={manga.title} ring={36} style={{ position: 'relative' }} />
       </div>
     </div>
   )
@@ -863,6 +872,33 @@ function FilterPopup({ sortKey, sortDir, onSort, selectedTypes, onToggleType, on
   )
 }
 
+// ── Desktop "Most behind" sort (Reading entries, by chapters still to read) ──
+function BehindSort({ active, dir, onClick }) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      aria-pressed={active}
+      aria-label={active ? `Sorted by chapters behind, ${dir === 'asc' ? 'fewest' : 'most'} first` : 'Sort by most chapters behind'}
+      className="val-ml-th"
+      style={{
+        display: 'inline-flex', alignItems: 'center', gap: 8,
+        fontFamily: FONT.display, fontSize: 10.5, fontWeight: 700, letterSpacing: '0.22em', textTransform: 'uppercase',
+        color: active ? C.gold : C.textMuted,
+        background: active ? C.goldSoft : 'rgba(16,11,8,0.6)',
+        border: `1px solid ${active ? C.gold + '66' : C.borderGold}`,
+        borderRadius: 999, padding: '0 16px', minHeight: 38, cursor: 'pointer',
+      }}
+    >
+      <svg width="13" height="13" viewBox="0 0 24 24" {...svgBase} strokeWidth="2"><path d="M12 4v12M6 11l6 6 6-6M5 20h14" /></svg>
+      Most behind
+      <span className={active ? undefined : 'val-ml-th-hint'} style={{ display: 'inline-flex', color: active ? C.gold : C.textDim }}>
+        {active ? <ArrowIcon dir={dir} size={12} /> : <SortBothIcon size={12} />}
+      </span>
+    </button>
+  )
+}
+
 // ── Desktop "Date added" sort ────────────────────────────────────────────────
 function DateAddedSort({ active, dir, onClick }) {
   return (
@@ -919,6 +955,8 @@ export default function MyList({ onNavigate, onDialogChange }) {
   // Shared with the Dashboard: the last copy shows at once and refreshes
   // in the background; the entry form keeps it up to date.
   const { manga, loading, error: loadError, retry: retryLoad } = useMangaList(user, authLoading)
+  // Latest released chapters for Reading entries ("N behind"), cached
+  const latest = useLatestChapters(manga)
   // Tab, title filter, sort and type filter live in the URL
   // (?tab=&find=&sort=&dir=&types=), so Back comes back to the same view.
   const [params, updateParams] = useUrlParams()
@@ -1012,16 +1050,19 @@ export default function MyList({ onNavigate, onDialogChange }) {
     const q = foldText(searchQuery)
     if (q) list = list.filter(m => matchesQuery(m, q))
 
+    // "Most behind": Reading entries by chapters still to read; entries
+    // that aren't Reading, or whose latest chapter isn't known, go last
+    const valueOf = m => (sortKey === 'behind' ? behindOf(m, latest) : sortValue(m, sortKey))
     return [...list].sort((a, b) => {
-      const aVal = sortValue(a, sortKey)
-      const bVal = sortValue(b, sortKey)
+      const aVal = valueOf(a)
+      const bVal = valueOf(b)
       // Missing values last, whichever way the sort runs
       if (aVal == null || bVal == null) return aVal == null ? (bVal == null ? 0 : 1) : -1
       if (aVal < bVal) return sortDir === 'asc' ? -1 : 1
       if (aVal > bVal) return sortDir === 'asc' ? 1 : -1
       return 0
     })
-  }, [manga, activeTab, searchQuery, sortKey, sortDir, selectedTypes, typeFilterActive])
+  }, [manga, activeTab, searchQuery, sortKey, sortDir, selectedTypes, typeFilterActive, latest])
 
   const typeFilteredEmpty = typeFilterActive && manga.length > 0
   const filterLit = typesNarrowed || sortKey !== 'createdAt'
@@ -1060,7 +1101,7 @@ export default function MyList({ onNavigate, onDialogChange }) {
         .val-ml-edit:hover { background: ${C.goldSoft} !important; border-color: ${C.gold}aa !important; box-shadow: 0 0 14px ${C.gold}33; }
         .val-root .val-ml-row:focus-visible { outline-offset: -2px; }
         .val-ml-card { transition: transform .2s ease; }
-        .val-ml-card:active:not(:has(.val-ml-edit:active)) { transform: scale(.985); }
+        .val-ml-card:active:not(:has(.val-ml-edit:active, .val-qm-btn:active)) { transform: scale(.985); }
         .val-root .val-ml-card:has(.val-ml-card-link:focus-visible) { outline: 2px solid var(--val-gold); outline-offset: 3px; }
         .val-root .val-ml-card-link:focus-visible { outline: none; }
         .val-ml-spin { animation: val-ml-turn 6s linear infinite; }
@@ -1117,7 +1158,10 @@ export default function MyList({ onNavigate, onDialogChange }) {
           table has no column for it) */}
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: isCompact ? 'flex-end' : 'space-between', flexWrap: 'wrap', gap: 10, padding: isCompact ? '14px 0 0' : '18px 0 0' }}>
         {!isCompact && (
-          <DateAddedSort active={sortKey === 'createdAt'} dir={sortDir} onClick={() => handleSort('createdAt')} />
+          <span style={{ display: 'inline-flex', gap: 8, flexWrap: 'wrap' }}>
+            <DateAddedSort active={sortKey === 'createdAt'} dir={sortDir} onClick={() => handleSort('createdAt')} />
+            <BehindSort active={sortKey === 'behind'} dir={sortDir} onClick={() => handleSort('behind')} />
+          </span>
         )}
         <span aria-live="polite" style={{ fontSize: 12, color: C.textDim, fontFamily: FONT.display, letterSpacing: '0.16em', textTransform: 'uppercase' }}>
           {loading ? (
@@ -1166,7 +1210,7 @@ export default function MyList({ onNavigate, onDialogChange }) {
             <EmptyNotice status={activeTab} searchQuery={searchQuery} typeFiltered={typeFilteredEmpty} compact />
           ) : (
             filtered.map(m => (
-              <MobileMangaCard key={m._id} manga={m} onEdit={openEdit} />
+              <MobileMangaCard key={m._id} manga={m} onEdit={openEdit} behind={behindOf(m, latest)} />
             ))
           )}
         </div>
@@ -1174,7 +1218,7 @@ export default function MyList({ onNavigate, onDialogChange }) {
         <div className="val-section" style={{ ...glass, marginTop: 18 }}>
           <Filigree color={C.gold} size={12} opacity={0.45} />
           <div style={{ overflowX: 'auto', borderRadius: 16 }}>
-            <table style={{ width: '100%', minWidth: narrow ? 820 : 1060, borderCollapse: 'separate', borderSpacing: 0 }}>
+            <table style={{ width: '100%', minWidth: narrow ? 868 : 1108, borderCollapse: 'separate', borderSpacing: 0 }}>
               <thead>
                 <tr>
                   {columns.map(col => (
@@ -1186,7 +1230,7 @@ export default function MyList({ onNavigate, onDialogChange }) {
                 {filtered.length === 0
                   ? <EmptyState status={activeTab} searchQuery={searchQuery} typeFiltered={typeFilteredEmpty} colSpan={columns.length} />
                   : filtered.map((m, i) => (
-                      <MangaRow key={m._id} manga={m} index={i} onNavigate={onNavigate} onEdit={openEdit} narrow={narrow} />
+                      <MangaRow key={m._id} manga={m} index={i} onNavigate={onNavigate} onEdit={openEdit} narrow={narrow} behind={behindOf(m, latest)} />
                     ))
                 }
               </tbody>

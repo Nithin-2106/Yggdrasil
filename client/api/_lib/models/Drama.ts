@@ -8,6 +8,10 @@ export type DramaFormat = 'Series' | 'Movie' | 'Special'
 export interface IDrama extends Document {
   title: string
   tmdbId: number | null
+  // TMDB keeps films and series in separate id ranges.
+  tmdbKind: 'tv' | 'movie'
+  // Which season you're on, for shows with several (episodes count within it).
+  season: { current: number | null; total: number | null }
   coverImage: string
   status: DramaStatus
   type: DramaType
@@ -33,6 +37,11 @@ const platformSchema = new mongoose.Schema<IPlatform>({
 const dramaSchema = new mongoose.Schema<IDrama>({
   title:        { type: String, required: true },
   tmdbId:       { type: Number, default: null },
+  tmdbKind:     { type: String, enum: ['tv', 'movie'], default: 'tv' },
+  season: {
+    current:    { type: Number, default: null },
+    total:      { type: Number, default: null }
+  },
   coverImage:   { type: String, default: '' },
   status:       { type: String, enum: ['Watching', 'Completed', 'Dropped', 'Plan to Watch', 'On Hold'], required: true },
   type:         { type: String, enum: ['Kdrama', 'Cdrama', 'Jdrama'], required: true },
@@ -59,8 +68,8 @@ dramaSchema.index({ userId: 1, title: 1 })
 // "already in your list" check alone could be beaten by a double tap or two
 // open tabs. Entries without an id (old data) are exempt.
 dramaSchema.index(
-  { userId: 1, tmdbId: 1 },
-  { unique: true, partialFilterExpression: { tmdbId: { $type: 'number' } } }
+  { userId: 1, tmdbKind: 1, tmdbId: 1 },
+  { unique: true, partialFilterExpression: { tmdbId: { $type: 'number' } }, name: 'user_tmdb_kind_unique' }
 )
 
 export default (mongoose.models.Drama as Model<IDrama>) || mongoose.model<IDrama>('Drama', dramaSchema)

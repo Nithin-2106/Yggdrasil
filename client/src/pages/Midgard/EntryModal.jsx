@@ -2,15 +2,17 @@
 // Add/edit modal for a list entry. Works with TMDB data (from the Info page)
 // or without it (My List, Dashboard, or when TMDB fails) — then it falls back
 // to the entry's own title, cover, type and episode total.
-import { useState, useId, useMemo, useRef, useCallback } from 'react'
+import { useState, useId, useMemo, useRef, useCallback, useEffect } from 'react'
 import axios from 'axios'
 import { useNavigate, useLocation } from 'react-router-dom'
 import { useAuth } from '../../context/AuthContext'
 import { C, FONT, TYPE_COLOR } from './theme'
 import { Filigree, RuneStone, SerpentEmblem } from './ornaments'
-import { API, STATUS_CONFIG, STATUSES, DRAMA_TYPES, FORMATS, detectType, myRatingColor, todayInputDate } from './entryShared'
+import { API, STATUS_CONFIG, STATUSES, DRAMA_TYPES, FORMATS, detectType, myRatingColor, todayInputDate, normKind } from './entryShared'
 import { useDialog } from './useDialog'
 import { safeHttpUrl } from '../../utils/safeUrl'
+import { fetchTvSlim } from '../../utils/tmdbSearch'
+import { useMyList } from './myListStore'
 
 const IMG_BASE = 'https://image.tmdb.org/t/p'
 
@@ -170,8 +172,14 @@ function Stepper({ value, onChange, min = 0, labelId, isCompact }) {
 // `notice` is a note shown above the form; `onConflict` (optional) is called
 // when adding fails because the title is already in the list (409) and
 // resolves true if it switched to the stored entry.
-export default function EntryModal({ tmdbData = null, existingEntry = null, notice = '', onConflict, onClose, onSaved, onDeleted, isCompact }) {
+// `kind` is 'movie' for a film (tmdbData is then the film's details, with the
+// series field names: name, first_air_date…); entries carry their own tmdbKind.
+// Saves and deletes also update the realm's shared list; a delete offers Undo.
+export default function EntryModal({ tmdbData = null, existingEntry = null, kind, notice = '', onConflict, onClose, onSaved, onDeleted, isCompact }) {
   const tmdb   = tmdbData || null
+  const entryKind = normKind(kind ?? existingEntry?.tmdbKind)
+  const isFilm = entryKind === 'movie'
+  const myList = useMyList()
   const type   = tmdb ? detectType(tmdb) : (existingEntry?.type || 'Kdrama')
   const year   = tmdb?.first_air_date ? tmdb.first_air_date.split('-')[0] : (existingEntry?.year ? String(existingEntry.year) : null)
   // TMDB's own poster (when TMDB data is available), to restore after a custom cover
@@ -181,11 +189,33 @@ export default function EntryModal({ tmdbData = null, existingEntry = null, noti
   const uid    = useId()
   const fid    = name => `${uid}-${name}`
 
+  // The show's real seasons (season 0 = specials is left out), from the Info
+  // page's TMDB data, or fetched here when the editor opens from a list.
+  const [fetchedSeasons, setFetchedSeasons] = useState(null)
+  const tmdbSeasons = Array.isArray(tmdb?.seasons) ? tmdb.seasons : null
+  const lookupId = !isFilm && !tmdbSeasons ? (existingEntry?.tmdbId ?? null) : null
+  useEffect(() => {
+    if (lookupId == null) return
+    let cancelled = false
+    fetchTvSlim(lookupId)
+      .then(d => { if (!cancelled) setFetchedSeasons(d.seasons || []) })
+      .catch(() => { /* no season picker without TMDB */ })
+    return () => { cancelled = true }
+  }, [lookupId])
+  const seasonList = useMemo(() => (
+    (tmdbSeasons || fetchedSeasons || [])
+      .filter(s => s.season_number > 0)
+      .sort((a, b) => a.season_number - b.season_number)
+  ), [tmdbSeasons, fetchedSeasons])
+  const multiSeason = !isFilm && seasonList.length > 1
+
   // Built once. For an existing entry, TMDB's fresh episode count wins when it
   // is larger: TMDB often only counted aired episodes when the drama was added,
   // which leaves a stale, too-low total that blocks saving progress past it.
+  // (Not when a season is tracked: the total is then that season's.)
   const [initialForm] = useState(() => {
     if (existingEntry) {
+      if (existingEntry.season?.current) return existingEntry
       const fresh  = Number(tmdb?.number_of_episodes)
       const stored = Number(existingEntry.episodes?.total) || 0
       if (Number.isFinite(fresh) && fresh > 0 && fresh > stored) {
@@ -193,15 +223,20 @@ export default function EntryModal({ tmdbData = null, existingEntry = null, noti
       }
       return existingEntry
     }
+    // A new multi-season show starts on season 1, counting its episodes
+    const realSeasons = (tmdbSeasons || []).filter(s => s.season_number > 0).sort((a, b) => a.season_number - b.season_number)
+    const startSeason = !isFilm && realSeasons.length > 1 ? realSeasons[0] : null
     return {
       tmdbId:        tmdb?.id ?? null,
+      tmdbKind:      entryKind,
+      season:        startSeason ? { current: startSeason.season_number, total: realSeasons.length } : { current: null, total: null },
       title,
       coverImage:    poster,
       status:        'Plan to Watch',
       type,
-      format:        'Series',
+      format:        isFilm ? 'Movie' : 'Series',
       rating:        null,
-      episodes:      { current: 0, total: tmdb?.number_of_episodes || null },
+      episodes:      { current: 0, total: isFilm ? 1 : (startSeason?.episode_count || tmdb?.number_of_episodes || null) },
       year:          year ? parseInt(year, 10) : null,
       genres:        (tmdb?.genres || []).map(g => g.name),
       review:        '',
@@ -228,6 +263,23 @@ export default function EntryModal({ tmdbData = null, existingEntry = null, noti
 
   const set   = (k, v) => setForm((f) => ({ ...f, [k]: v }))
   const setEp = (k, v) => setForm((f) => ({ ...f, episodes: { ...f.episodes, [k]: v === '' ? null : Number(v) } }))
+  // Whether episodes watched was typed in this session (a season change keeps it then)
+  const typedCurrent = useRef(false)
+  // Season n (null = the whole show): the total becomes that season's episode
+  // count and watched resets to 0, unless it was typed.
+  const pickSeason = (n) => {
+    const s = n == null ? null : seasonList.find(x => x.season_number === n)
+    setForm(f => {
+      if ((f.season?.current ?? null) === (n ?? null)) return f
+      const total = s ? (Number(s.episode_count) || null)
+        : (Number(tmdb?.number_of_episodes) || seasonList.reduce((sum, x) => sum + (Number(x.episode_count) || 0), 0) || f.episodes?.total || null)
+      return {
+        ...f,
+        season: { current: n ?? null, total: seasonList.length || null },
+        episodes: { ...f.episodes, total, current: typedCurrent.current ? (f.episodes?.current ?? 0) : 0 },
+      }
+    })
+  }
   // A typed cover must be a web address that actually loads an image.
   const [coverBroken, setCoverBroken] = useState(false)
   const coverTyped = coverOverride.trim()
@@ -330,7 +382,10 @@ export default function EntryModal({ tmdbData = null, existingEntry = null, noti
       const res = existingEntry?._id
         ? await axios.put(`${API}/${existingEntry._id}`, payload)
         : await axios.post(API, payload)
-      onSaved(res?.data && res.data._id ? res.data : null)
+      const saved = res?.data && res.data._id ? res.data : null
+      if (saved) myList.upsert(saved)
+      else myList.reload()
+      onSaved(saved)
     } catch (err) {
       // Already in the list: let the page switch to the stored entry
       if (err.response?.status === 409 && !existingEntry?._id && onConflict) {
@@ -349,6 +404,8 @@ export default function EntryModal({ tmdbData = null, existingEntry = null, noti
     setDeleting(true)
     try {
       await axios.delete(`${API}/${existingEntry._id}`)
+      myList.removeLocal(existingEntry._id)
+      myList.announceRemoval(existingEntry)
       onDeleted()
     } catch {
       setError('Delete failed')
@@ -565,10 +622,36 @@ export default function EntryModal({ tmdbData = null, existingEntry = null, noti
                 </div>
               </div>
 
+              {multiSeason && (
+                <div>
+                  <div id={fid('season')} style={lbl}>{runeMark('ᚢ')} Season</div>
+                  {seasonList.length <= 10 ? (
+                    <div role="radiogroup" aria-labelledby={fid('season')} style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
+                      {chip('Whole show', C.silver, !form.season?.current, () => pickSeason(null), 'all')}
+                      {seasonList.map(sn => chip(`S${sn.season_number}`, C.primary, form.season?.current === sn.season_number, () => pickSeason(sn.season_number), sn.season_number))}
+                    </div>
+                  ) : (
+                    <select
+                      aria-labelledby={fid('season')}
+                      value={form.season?.current ?? ''}
+                      onChange={e => pickSeason(e.target.value === '' ? null : Number(e.target.value))}
+                      {...focusProps('season')}
+                      style={{ ...inputStyle('season'), width: isCompact ? '100%' : 220 }}
+                    >
+                      <option value="">Whole show</option>
+                      {seasonList.map(sn => (
+                        <option key={sn.season_number} value={sn.season_number}>Season {sn.season_number} · {sn.episode_count} eps</option>
+                      ))}
+                    </select>
+                  )}
+                </div>
+              )}
+
+              {!isFilm && (
               <div>
-                <div id={fid('episodes')} style={lbl}>{runeMark('ᚹ')} Episodes</div>
+                <div id={fid('episodes')} style={lbl}>{runeMark('ᚹ')} Episodes{multiSeason && form.season?.current ? <span style={{ color: C.primary, letterSpacing: '0.12em' }}>· Season {form.season.current}</span> : null}</div>
                 <div role="group" aria-labelledby={fid('episodes')} style={{ display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap' }}>
-                  <input type="number" min="0" aria-label="Episodes watched" placeholder="Watched" value={form.episodes?.current ?? ''} onChange={(e) => setEp('current', e.target.value)} {...focusProps('epCurrent')} style={{ ...inputStyle('epCurrent'), width: 96, textAlign: 'center' }} />
+                  <input type="number" min="0" aria-label="Episodes watched" placeholder="Watched" value={form.episodes?.current ?? ''} onChange={(e) => { typedCurrent.current = true; setEp('current', e.target.value) }} {...focusProps('epCurrent')} style={{ ...inputStyle('epCurrent'), width: 96, textAlign: 'center' }} />
                   <span style={{ color: C.textDim, fontSize: 16 }}>/</span>
                   <input type="number" min="0" aria-label="Total episodes" placeholder="Total" value={form.episodes?.total ?? ''} onChange={(e) => setEp('total', e.target.value)} {...focusProps('epTotal')} style={{ ...inputStyle('epTotal'), width: 96, textAlign: 'center' }} />
                   {form.episodes?.total > 0 && (
@@ -580,6 +663,7 @@ export default function EntryModal({ tmdbData = null, existingEntry = null, noti
                   )}
                 </div>
               </div>
+              )}
 
               <div>
                 <div id={fid('rewatch')} style={lbl}>{runeMark('ᚲ')} No. of Times Watched</div>

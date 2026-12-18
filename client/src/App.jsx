@@ -11,6 +11,9 @@ const Valhalla    = lazy(() => import('./pages/Valhalla/Valhalla'))
 const Midgard     = lazy(() => import('./pages/Midgard/Midgard'))
 const ProfilePage = lazy(() => import('./pages/Profile/ProfilePage'))
 const AnalyticsPage = lazy(() => import('./pages/Analytics/AnalyticsPage'))
+const AccountPage = lazy(() => import('./pages/Account/AccountPage'))
+const PublicProfile = lazy(() => import('./pages/Account/PublicProfile'))
+const YearReview = lazy(() => import('./pages/Account/YearReview'))
 
 function RouteLoading() {
   return (
@@ -84,6 +87,9 @@ function App() {
             <Route path="/midgard/*"  element={<Midgard />} />
             <Route path="/profile"    element={<ProfilePage />} />
             <Route path="/analytics"  element={<AnalyticsPage />} />
+            <Route path="/account"    element={<AccountPage />} />
+            <Route path="/review"     element={<YearReview />} />
+            <Route path="/u/:username" element={<PublicProfile />} />
             <Route path="*"           element={<NotFound />} />
           </Routes>
         </Suspense>

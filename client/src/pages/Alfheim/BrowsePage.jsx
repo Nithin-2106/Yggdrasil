@@ -9,6 +9,8 @@ import { C, FONT, FORMAT_COLOR } from './theme'
 import { ElvenStar, Filigree, RuneStone, KnotRule } from './ornaments'
 import { ErrorNotice, InlineError, BusyNote } from './feedback'
 import { infoTo, linkReset } from './infoLink'
+import QuickMenu, { InListChip } from './QuickMenu'
+import { useListStatus } from './listStore'
 
 // Browse pages are kept in memory for 15 minutes, so flipping between sort
 // tabs and formats doesn't spend AniList's ~30-a-minute budget again.
@@ -142,21 +144,29 @@ function AnimeCard({ item, isCompact }) {
   const score    = formatScore(item.averageScore)
   const hasScore = score && parseFloat(score) > 0
   const year     = item.startDate?.year || null
+  const inList   = useListStatus(item.id)
 
+  // The ⋯ menu is the link's sibling, so using it never opens the title
   return (
-    <Link
-      to={infoTo(item.id)}
-      aria-label={title}
+    <div
       onMouseEnter={() => setHovered(true)}
       onMouseLeave={() => setHovered(false)}
+      style={{
+        position: 'relative', minWidth: 0, borderRadius: RADIUS,
+        display: 'flex', flexDirection: 'column',
+        transform: hovered ? 'translateY(-8px)' : 'none',
+        transition: `transform .45s ${EASE}`,
+      }}
+    >
+    <Link
+      to={infoTo(item.id)}
+      aria-label={inList ? `${title}, in your list: ${inList}` : title}
       onFocus={() => setHovered(true)}
       onBlur={() => setHovered(false)}
       style={{
         ...linkReset,
         minWidth: 0, cursor: 'pointer', borderRadius: RADIUS,
-        display: 'flex', flexDirection: 'column',
-        transform: hovered ? 'translateY(-8px)' : 'none',
-        transition: `transform .45s ${EASE}`,
+        display: 'flex', flexDirection: 'column', flex: 1,
       }}
     >
       <div style={{ position: 'relative' }}>
@@ -182,6 +192,7 @@ function AnimeCard({ item, isCompact }) {
           {/* soft shade so badges read on bright art */}
           <div style={{ position: 'absolute', inset: 0, background: 'linear-gradient(180deg, rgba(7,11,22,0.45), transparent 28%, transparent 62%, rgba(7,11,22,0.7))' }} />
           <PosterBadge color={fColor} style={{ top: 8, left: 8, fontSize: isCompact ? 8 : 9 }}>{format}</PosterBadge>
+          <InListChip anilistId={item.id} compact={isCompact} style={{ top: isCompact ? 30 : 33, left: 8 }} />
           {hasScore && (
             <PosterBadge color={C.gold} style={{ bottom: 8, right: 8, fontSize: isCompact ? 9 : 10, fontWeight: 700 }}>
               ★ {score}
@@ -216,6 +227,8 @@ function AnimeCard({ item, isCompact }) {
         </div>
       </div>
     </Link>
+    <QuickMenu media={item} style={{ position: 'absolute', top: 0, right: 0 }} />
+    </div>
   )
 }
 

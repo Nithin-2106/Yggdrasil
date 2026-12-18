@@ -24,6 +24,8 @@ const Icon = {
   chart: <svg className="yp-i" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2" /></svg>,
   tree: <svg className="yp-i" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 22V9" /><path d="M12 13l-4-3M12 11l4-3M12 16l-5 2M12 16l5 2" /><circle cx="12" cy="6" r="3" /></svg>,
   check: <svg className="yp-i" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12.5l5 5L20 6.5" /></svg>,
+  gear: <svg className="yp-i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3" /><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1L7 17M17 7l2.1-2.1" /></svg>,
+  calendar: <svg className="yp-i" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2" /><path d="M3 10h18M8 3v4M16 3v4" /></svg>,
   leave: <svg className="yp-i" viewBox="0 0 24 24" aria-hidden="true"><path d="M14 4h5v16h-5" /><path d="M10 8l-4 4 4 4" /><path d="M6 12h10" /></svg>,
 }
 
@@ -631,6 +633,14 @@ function ProfileView() {
           <span>View Analytics</span>
           <span className="yp-orn" aria-hidden="true" />
         </button>
+        <div className="yp-actions-row">
+          <button type="button" className="yp-ghost" onClick={() => navigate('/review')}>
+            {Icon.calendar}<span>Year in Review</span>
+          </button>
+          <button type="button" className="yp-ghost" onClick={() => navigate('/account')}>
+            {Icon.gear}<span>Account Settings</span>
+          </button>
+        </div>
         <div className="yp-actions-row">
           <button type="button" className="yp-ghost" onClick={() => navigate('/')}>
             {Icon.tree}<span>Yggdrasil</span>

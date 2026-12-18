@@ -1,0 +1,203 @@
+import { describe, it, expect, beforeAll, afterAll, beforeEach, vi } from 'vitest'
+import { MongoMemoryServer } from 'mongodb-memory-server'
+import mongoose from 'mongoose'
+import jwt from 'jsonwebtoken'
+import { mockReqRes } from '../../_lib/__tests__/testHelpers.js'
+
+const mailbox = vi.hoisted(() => [])
+vi.mock('../../_lib/email.js', () => ({
+  EmailNotConfigured: class EmailNotConfigured extends Error {},
+  EmailSendFailed: class EmailSendFailed extends Error {},
+  sendCodeEmail: async (to, code, purpose) => { mailbox.push({ to, code, purpose }) },
+}))
+
+let mongod
+let account, publicProfile, listHandler, itemHandler, animeTop10, dramaTop10
+let User, Anime, Drama, AnimeTop10, Top10, RateLimitAttempt, EmailCode
+
+beforeAll(async () => {
+  mongod = await MongoMemoryServer.create()
+  process.env.MONGODB_URI = mongod.getUri()
+  process.env.JWT_SECRET = 'test-secret'
+  const { connectDB } = await import('../../_lib/mongodb.js')
+  ;({ default: account } = await import('../[action].js'))
+  ;({ default: publicProfile } = await import('../../u/[username].js'))
+  ;({ default: animeTop10 } = await import('../../animetop10/[...params].js'))
+  ;({ default: dramaTop10 } = await import('../../top10/[region]/index.js'))
+  const factory = await import('../../_lib/crudFactory.js')
+  listHandler = factory.createListHandler()
+  itemHandler = factory.createItemHandler()
+  ;({ default: User } = await import('../../_lib/models/User.js'))
+  ;({ default: Anime } = await import('../../_lib/models/Anime.js'))
+  ;({ default: Drama } = await import('../../_lib/models/Drama.js'))
+  ;({ default: AnimeTop10 } = await import('../../_lib/models/AnimeTop10.js'))
+  ;({ default: Top10 } = await import('../../_lib/models/Top10.js'))
+  ;({ default: RateLimitAttempt } = await import('../../_lib/models/RateLimitAttempt.js'))
+  ;({ default: EmailCode } = await import('../../_lib/models/EmailCode.js'))
+  await connectDB()
+  await Drama.syncIndexes()
+}, 30000)
+
+afterAll(async () => {
+  await mongoose.disconnect()
+  await mongod.stop()
+})
+
+let user, token
+beforeEach(async () => {
+  await Promise.all([User, Anime, Drama, AnimeTop10, Top10, RateLimitAttempt, EmailCode].map(M => M.deleteMany({})))
+  mailbox.length = 0
+  user = await User.create({ username: 'Runa', email: 'runa@example.com', password: 'hunter22', emailVerified: true })
+  token = jwt.sign({ id: user._id, tv: 0 }, process.env.JWT_SECRET)
+})
+
+const run = (handler, { method = 'GET', query = {}, body = {}, auth = token } = {}) => {
+  const { req, res } = mockReqRes({ method, query, body, headers: auth ? { authorization: `Bearer ${auth}` } : {} })
+  return handler(req, res).then(() => res)
+}
+const act = (action, method, body, auth) => run(account, { method, query: { action }, body, auth })
+
+describe('account settings', () => {
+  it('summarises the account without leaking the password', async () => {
+    const res = await act('summary', 'GET')
+    expect(res.statusCode).toBe(200)
+    expect(res._json).toMatchObject({ username: 'Runa', hasPassword: true, googleConnected: false, isPublic: false })
+    expect(res._json.password).toBeUndefined()
+  })
+
+  it('changes username and picture, refusing a taken name', async () => {
+    await User.create({ username: 'Taken', email: 't@example.com', password: 'hunter22' })
+    expect((await act('profile', 'PUT', { username: 'taken' })).statusCode).toBe(400)
+    const ok = await act('profile', 'PUT', { username: 'Runa Fjord', profileImage: 'https://example.com/a.png', isPublic: true })
+    expect(ok.statusCode).toBe(200)
+    expect(ok._json.user.username).toBe('Runa Fjord')
+    expect(ok._json.isPublic).toBe(true)
+  })
+
+  it('changes the password only with the current one, and signs out other sessions', async () => {
+    expect((await act('password', 'POST', { currentPassword: 'wrong', newPassword: 'newpass99' })).statusCode).toBe(400)
+    const res = await act('password', 'POST', { currentPassword: 'hunter22', newPassword: 'newpass99' })
+    expect(res.statusCode).toBe(200)
+    expect((await act('summary', 'GET')).statusCode).toBe(401) // old token
+    expect((await act('summary', 'GET', {}, res._json.token)).statusCode).toBe(200)
+    expect(await (await User.findById(user._id)).comparePassword('newpass99')).toBe(true)
+  })
+
+  it('moves the account to a new email once its code is entered', async () => {
+    const start = await act('email-start', 'POST', { newEmail: 'new@example.com', password: 'hunter22' })
+    expect(start.statusCode).toBe(200)
+    const code = mailbox.find(m => m.to === 'new@example.com' && m.purpose === 'email-change').code
+    const done = await act('email-confirm', 'POST', { newEmail: 'new@example.com', code })
+    expect(done.statusCode).toBe(200)
+    expect((await User.findById(user._id)).email).toBe('new@example.com')
+  })
+
+  it('refuses an email another account uses', async () => {
+    await User.create({ username: 'Other', email: 'other@example.com', password: 'hunter22' })
+    expect((await act('email-start', 'POST', { newEmail: 'other@example.com', password: 'hunter22' })).statusCode).toBe(400)
+    expect(mailbox.length).toBe(0)
+  })
+
+  it('deletes the account and everything in it', async () => {
+    await Anime.create({ title: 'Frieren', status: 'Watching', format: 'Series', userId: user._id })
+    expect((await act('delete', 'POST', { password: 'hunter22', confirm: 'nope' })).statusCode).toBe(400)
+    expect((await act('delete', 'POST', { password: 'wrong', confirm: 'DELETE' })).statusCode).toBe(400)
+    expect((await act('delete', 'POST', { password: 'hunter22', confirm: 'DELETE' })).statusCode).toBe(200)
+    expect(await User.countDocuments({ _id: user._id })).toBe(0)
+    expect(await Anime.countDocuments({ userId: user._id })).toBe(0)
+  })
+})
+
+describe('backup', () => {
+  it('exports every list without ids or owner', async () => {
+    await Anime.create({ title: 'Frieren', anilistId: 154587, status: 'Completed', format: 'Series', userId: user._id })
+    const res = await act('export', 'GET')
+    expect(res.statusCode).toBe(200)
+    expect(res._json.anime).toHaveLength(1)
+    expect(res._json.anime[0].title).toBe('Frieren')
+    expect(res._json.anime[0]._id).toBeUndefined()
+    expect(res._json.anime[0].userId).toBeUndefined()
+  })
+
+  it('imports entries, skipping ones already in the list and counting bad rows', async () => {
+    await Anime.create({ title: 'Frieren', anilistId: 154587, status: 'Completed', format: 'Series', userId: user._id })
+    const res = await act('import', 'POST', {
+      type: 'anime',
+      entries: [
+        { title: 'Frieren', anilistId: 154587, status: 'Watching', format: 'Series' },
+        { title: 'Mushishi', anilistId: 457, status: 'Completed', format: 'Series', rating: 9 },
+        { title: 'Mushishi again', anilistId: 457, status: 'Completed', format: 'Series' },
+        { title: '', status: 'Nope', format: 'Series' },
+      ],
+    })
+    expect(res.statusCode).toBe(200)
+    expect(res._json).toMatchObject({ added: 1, skipped: 2, invalid: 1 })
+    expect(await Anime.countDocuments({ userId: user._id })).toBe(2)
+  })
+})
+
+describe('Top 10 reorder', () => {
+  it('moves slots into the new order and renumbers them', async () => {
+    await run(animeTop10, { query: { params: ['list'] } })
+    for (const [pos, title] of [[1, 'A'], [2, 'B'], [3, 'C']]) {
+      await run(animeTop10, { method: 'PUT', query: { params: [String(pos)] }, body: { title, anilistId: pos } })
+    }
+    const res = await run(animeTop10, { method: 'PUT', query: { params: ['reorder'] }, body: { order: [3, 1, 2, 4, 5, 6, 7, 8, 9, 10] } })
+    expect(res.statusCode).toBe(200)
+    expect(res._json.entries.slice(0, 3).map(e => [e.position, e.title])).toEqual([[1, 'C'], [2, 'A'], [3, 'B']])
+  })
+
+  it('refuses an order that repeats or misses a slot', async () => {
+    await run(animeTop10, { query: { params: ['list'] } })
+    const res = await run(animeTop10, { method: 'PUT', query: { params: ['reorder'] }, body: { order: [1, 1, 2, 3, 4, 5, 6, 7, 8, 9] } })
+    expect(res.statusCode).toBe(400)
+  })
+
+  it('works for a Midgard region', async () => {
+    await run(dramaTop10, { query: { region: 'Korean' } })
+    await Top10.updateOne({ userId: user._id, region: 'Korean', 'entries.position': 2 }, { $set: { 'entries.$.title': 'Moving' } })
+    const res = await run(dramaTop10, { method: 'PUT', query: { region: 'Korean' }, body: { order: [2, 1, 3, 4, 5, 6, 7, 8, 9, 10] } })
+    expect(res.statusCode).toBe(200)
+    expect(res._json.entries[0].title).toBe('Moving')
+  })
+})
+
+describe('films in Midgard', () => {
+  const add = body => run(listHandler, { method: 'POST', query: { type: 'drama' }, body })
+  const base = { title: 'X', status: 'Plan to Watch', type: 'Kdrama' }
+
+  it('a film and a series with the same TMDB number can both be added', async () => {
+    expect((await add({ ...base, tmdbId: 500, format: 'Series' })).statusCode).toBe(201)
+    expect((await add({ ...base, tmdbId: 500, tmdbKind: 'movie', format: 'Movie' })).statusCode).toBe(201)
+    expect((await add({ ...base, tmdbId: 500, tmdbKind: 'movie', format: 'Movie' })).statusCode).toBe(409)
+  })
+
+  it('saves the season being watched', async () => {
+    const res = await add({ ...base, tmdbId: 9, format: 'Series', season: { current: 2, total: 3 } })
+    expect(res._json.season).toEqual({ current: 2, total: 3 })
+    const id = res._json._id
+    const upd = await run(itemHandler, { method: 'PUT', query: { type: 'drama', id }, body: { season: { current: 3, total: 3 } } })
+    expect(upd._json.season.current).toBe(3)
+  })
+
+  it('looks an entry up by kind', async () => {
+    await add({ ...base, tmdbId: 77, tmdbKind: 'movie', format: 'Movie' })
+    const tv = await run(listHandler, { query: { type: 'drama', tmdbId: '77' } })
+    const film = await run(listHandler, { query: { type: 'drama', tmdbId: '77', tmdbKind: 'movie' } })
+    expect(tv._json).toHaveLength(0)
+    expect(film._json).toHaveLength(1)
+  })
+})
+
+describe('public profile', () => {
+  it('is hidden until switched on, then shows stats and Top 10 without the email', async () => {
+    await Anime.create({ title: 'Frieren', status: 'Completed', format: 'Series', rating: 9, episodes: { current: 28, total: 28 }, userId: user._id })
+    expect((await run(publicProfile, { query: { username: 'runa' }, auth: null })).statusCode).toBe(404)
+    await User.updateOne({ _id: user._id }, { isPublic: true })
+    const res = await run(publicProfile, { query: { username: 'runa' }, auth: null })
+    expect(res.statusCode).toBe(200)
+    expect(res._json.username).toBe('Runa')
+    expect(res._json.email).toBeUndefined()
+    expect(res._json.stats.anime).toMatchObject({ total: 1, meanRating: 9, progress: 28 })
+  })
+})

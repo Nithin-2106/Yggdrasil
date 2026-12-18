@@ -14,6 +14,8 @@ import { C, FONT } from './theme'
 import { SerpentEmblem, TreeGlyph, KnotRule } from './ornaments'
 import { MID_NAV } from './entryShared'
 import { usePageTitle } from '../../hooks/usePageTitle'
+import UndoToast from '../../components/UndoToast'
+import { MyListContext, useMyListState } from './myListStore'
 import './midgard.css'
 
 function SearchIcon({ size = 15, color }) {
@@ -319,10 +321,10 @@ function Navbar({ activePage, onNavigate, onSearch, isCompact }) {
 }
 
 // ── Page title bar ────────────────────────────────────────────────────────────
-function PageTitle({ activePage, searchQuery }) {
+function PageTitle({ activePage, searchQuery, film = false }) {
   const title =
     activePage === 'Search' ? 'SEARCH'     :
-    activePage === 'Info'   ? 'DRAMA INFO' :
+    activePage === 'Info'   ? (film ? 'FILM INFO' : 'DRAMA INFO') :
     activePage === 'Browse' ? 'BROWSE'     :
     activePage.toUpperCase()
 
@@ -450,6 +452,11 @@ export default function Midgard() {
   const activePage      = PAGES.has(pageParam) ? pageParam : 'Dashboard'
   const searchQuery     = searchParams.get('q') || ''
   const selectedDramaId = searchParams.get('id') || null
+  // Films open with &kind=movie; anything else is a series
+  const selectedKind    = searchParams.get('kind') === 'movie' ? 'movie' : 'tv'
+
+  // The user's list, fetched once and shared by every page of the realm
+  const myList = useMyListState()
 
   // Sign-in remembers where to come back to (`from`)
   const signIn = (from = location.pathname + location.search) => navigate('/profile', { state: { from } })
@@ -459,7 +466,7 @@ export default function Midgard() {
   const [listModalOpen, setListModalOpen] = useState(false)
 
   // Central navigation handler — navigate is stable here at the top level
-  const handleNavigate = (page, payload = '') => {
+  const handleNavigate = (page, payload = '', kind = 'tv') => {
     // While auth is still resolving, let the render guard below decide
     if (page === 'My List' && !user && !loading) {
       signIn(`${location.pathname}?${new URLSearchParams({ page })}`)
@@ -469,6 +476,7 @@ export default function Midgard() {
     const next = new URLSearchParams({ page })
     if (page === 'Search') next.set('q', payload)
     if (page === 'Info')   next.set('id', payload)
+    if (page === 'Info' && kind === 'movie') next.set('kind', 'movie')
     // The flag tells Info's Back that the previous entry is a Midgard page
     setSearchParams(next, { state: MID_NAV })
   }
@@ -487,6 +495,7 @@ export default function Midgard() {
   useScrollMemory()
 
   return (
+    <MyListContext.Provider value={myList}>
     <div className="mid-root" style={{ minHeight: '100vh', background: C.bg, color: C.text, overflowX: 'clip' }}>
       <Backdrop />
 
@@ -504,10 +513,10 @@ export default function Midgard() {
           ? `calc(92px + ${SAFE_TOP}) max(16px, env(safe-area-inset-right, 0px)) 64px max(16px, env(safe-area-inset-left, 0px))`
           : `calc(112px + ${SAFE_TOP}) 44px 96px`,
       }}>
-        <PageTitle activePage={activePage} searchQuery={searchQuery} />
+        <PageTitle activePage={activePage} searchQuery={searchQuery} film={selectedKind === 'movie'} />
 
         <ErrorBoundary
-          key={activePage === 'Info' ? `Info-${selectedDramaId}` : activePage === 'Search' ? `Search-${searchQuery}` : activePage}
+          key={activePage === 'Info' ? `Info-${selectedKind}-${selectedDramaId}` : activePage === 'Search' ? `Search-${searchQuery}` : activePage}
           colors={C}
           realmName="Midgard"
           onReturnHome={() => handleNavigate('Dashboard')}
@@ -533,13 +542,18 @@ export default function Midgard() {
           )}
           {activePage === 'Info' && (
             <InfoPage
-              key={selectedDramaId}
+              key={`${selectedKind}-${selectedDramaId}`}
               tmdbId={selectedDramaId}
+              kind={selectedKind}
               onBack={handleBack}
             />
           )}
         </ErrorBoundary>
       </main>
+
+      {/* "Removed “X” — Undo" and quick-action notices, shared by every page */}
+      <UndoToast {...myList.undoProps} accent={C.primary} />
     </div>
+    </MyListContext.Provider>
   )
 }

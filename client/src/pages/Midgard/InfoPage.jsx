@@ -9,8 +9,9 @@ import { C, FONT, TYPE_COLOR } from './theme'
 import { Filigree, RuneStone, SerpentEmblem, KnotRule } from './ornaments'
 import { clickable } from './a11y'
 import EntryModal from './EntryModal'
-import { API, STATUS_CONFIG, detectType, myRatingColor, episodeProgress, typeLabel } from './entryShared'
+import { API, STATUS_CONFIG, detectType, myRatingColor, episodeProgress, typeLabel, progressLabel } from './entryShared'
 import { useDialog } from './useDialog'
+import { useMyList } from './myListStore'
 import { usePageTitle } from '../../hooks/usePageTitle'
 
 const TMDB_BASE = '/api/tmdb'
@@ -45,6 +46,49 @@ const fetchDrama = id =>
     return body
   })
 
+// A film's details under the series field names the page reads (name,
+// first_air_date, keywords.results…), with `runtime` kept as the film's.
+// Production companies stand in for networks.
+function normalizeMovie(d) {
+  const countries = Array.isArray(d.origin_country) && d.origin_country.length
+    ? d.origin_country
+    : (d.production_countries || []).map(c => c.iso_3166_1).filter(Boolean)
+  return {
+    ...d,
+    name: d.title,
+    original_name: d.original_title,
+    first_air_date: d.release_date,
+    origin_country: countries,
+    keywords: { results: d.keywords?.keywords || d.keywords?.results || [] },
+    networks: (d.production_companies || []).slice(0, 4),
+  }
+}
+
+// The film plus its extras in one request; if the proxy refuses the extras,
+// the bare film still loads.
+const fetchFilm = id =>
+  withCache(`tmdb:movie:${id}`, DETAIL_TTL, async () => {
+    let body
+    try {
+      body = await safeFetch(`${TMDB_BASE}?path=movie/${id}&append_to_response=credits,images,videos,keywords`, TMDB_TIMEOUT)
+    } catch (err) {
+      if (/HTTP 404/.test(err.message)) throw err
+      body = await safeFetch(`${TMDB_BASE}?path=movie/${id}`, TMDB_TIMEOUT)
+    }
+    if (!body?.id) throw new Error(`Failed to load movie/${id}`)
+    return normalizeMovie(body)
+  })
+
+const fetchTitle = (kind, id) => (kind === 'movie' ? fetchFilm(id) : fetchDrama(id))
+
+// "2h 14m" / "48m"
+function filmRuntime(min) {
+  const m = Number(min) || 0
+  if (!m) return null
+  const h = Math.floor(m / 60)
+  return h ? `${h}h ${m % 60 ? `${m % 60}m` : ''}`.trim() : `${m}m`
+}
+
 // TMDB ids are positive integers; anything else can't load
 const isValidTmdbId = id => /^\d+$/.test(String(id ?? '')) && Number(id) > 0
 
@@ -52,10 +96,10 @@ const isValidTmdbId = id => /^\d+$/.test(String(id ?? '')) && Number(id) > 0
 // TMDB's `language` takes ISO 639-1; its original_language uses 'cn' for
 // Cantonese, which shares the Chinese translations.
 const ORIGINAL_SYNOPSIS_LANGS = { ko: 'ko', zh: 'zh', cn: 'zh', ja: 'ja' }
-const fetchOriginalOverview = (id, lang) =>
-  withCache(`tmdb:tv:${id}:overview:${lang}`, DETAIL_TTL, async () => {
-    const body = await safeFetch(`${TMDB_BASE}?path=tv/${id}&language=${lang}`, TMDB_TIMEOUT)
-    if (!body?.id) throw new Error(`Failed to load tv/${id} (${lang})`)
+const fetchOriginalOverview = (id, lang, kind = 'tv') =>
+  withCache(`tmdb:${kind}:${id}:overview:${lang}`, DETAIL_TTL, async () => {
+    const body = await safeFetch(`${TMDB_BASE}?path=${kind}/${id}&language=${lang}`, TMDB_TIMEOUT)
+    if (!body?.id) throw new Error(`Failed to load ${kind}/${id} (${lang})`)
     return (body.overview || '').trim()
   })
 
@@ -423,9 +467,12 @@ function HeroStat({ label, rune, children, sub }) {
 }
 
 // ── Main InfoPage ─────────────────────────────────────────────────────────────
-// The shell passes the TMDB id from the URL (?id=).
-export default function InfoPage({ tmdbId, onBack }) {
+// The shell passes the TMDB id from the URL (?id=) and the kind (&kind=movie
+// for a film; a series otherwise).
+export default function InfoPage({ tmdbId, kind = 'tv', onBack }) {
   const validId = isValidTmdbId(tmdbId)
+  const isFilm = kind === 'movie'
+  const myList = useMyList()
   const navigate = useNavigate()
   const location = useLocation()
   const signIn = () => navigate('/profile', { state: { from: location.pathname + location.search } })
@@ -465,14 +512,14 @@ export default function InfoPage({ tmdbId, onBack }) {
   const fetchExisting = useCallback(async (tmdbIdToMatch, isCancelled = () => false) => {
     if (!user) return
     try {
-      const r = await axios.get(API, { params: { tmdbId: tmdbIdToMatch } })
+      const r = await axios.get(API, { params: { tmdbId: tmdbIdToMatch, tmdbKind: kind } })
       if (isCancelled()) return
       setExisting(Array.isArray(r.data) ? (r.data[0] ?? null) : null)
     } catch {
       // list lookup failed — the page still works without it
     }
     if (!isCancelled()) setCheckedFor(user)
-  }, [user])
+  }, [user, kind])
 
   // The user's own entry, looked up by the TMDB id from the URL alongside
   // the TMDB request (not after it). Waits for auth to settle, so a reload
@@ -482,12 +529,12 @@ export default function InfoPage({ tmdbId, onBack }) {
   useEffect(() => {
     if (!validId || authLoading || !user) return
     let cancelled = false
-    axios.get(API, { params: { tmdbId: Number(tmdbId) || tmdbId } })
+    axios.get(API, { params: { tmdbId: Number(tmdbId) || tmdbId, tmdbKind: kind } })
       .then(r => { if (!cancelled) setExisting(Array.isArray(r.data) ? (r.data[0] ?? null) : null) })
       .catch(() => { /* list lookup failed — the page still works without it */ })
       .finally(() => { if (!cancelled) setCheckedFor(user) })
     return () => { cancelled = true }
-  }, [tmdbId, validId, authLoading, user, attempt])
+  }, [tmdbId, kind, validId, authLoading, user, attempt])
 
   // The shell keys this page by id, so a new drama always remounts with
   // fresh state — no manual reset needed here.
@@ -496,7 +543,7 @@ export default function InfoPage({ tmdbId, onBack }) {
     let cancelled = false
     // (Scroll position is handled by the shell: top on a new page, restored on Back.)
 
-    fetchDrama(tmdbId)
+    fetchTitle(kind, tmdbId)
       .then(d => {
         if (cancelled) return
         setData(d)
@@ -506,7 +553,7 @@ export default function InfoPage({ tmdbId, onBack }) {
         setKeywords((d.keywords?.results || []).slice(0, 20))
         const lang = ORIGINAL_SYNOPSIS_LANGS[(d.original_language || '').toLowerCase()]
         if (!(d.overview || '').trim() && lang) {
-          fetchOriginalOverview(d.id, lang)
+          fetchOriginalOverview(d.id, lang, kind)
             .then(text => { if (!cancelled && text) setOrigSynopsis({ text, lang }) })
             .catch(() => { /* no synopsis either way */ })
         }
@@ -518,12 +565,14 @@ export default function InfoPage({ tmdbId, onBack }) {
       .finally(() => { if (!cancelled) setLoading(false) })
 
     return () => { cancelled = true }
-  }, [tmdbId, validId, attempt])
+  }, [tmdbId, kind, validId, attempt])
 
-  // Signed out: nothing to check. Signed in: wait for this user's lookup.
-  const entryKnown = !authLoading && (!user || checkedFor === user)
-  // Signing out while here drops the entry from view
-  const myEntry = user ? existing : null
+  // Signed out: nothing to check. Signed in: wait for this user's lookup
+  // (or the realm's shared list, once that has loaded).
+  const entryKnown = !authLoading && (!user || checkedFor === user || myList.ready)
+  // The shared list wins once loaded, so quick changes, deletes and Undo
+  // elsewhere show here too. Signing out drops the entry from view.
+  const myEntry = !user ? null : myList.ready ? myList.find(kind, tmdbId) : existing
 
   const retry = () => { setLoading(true); setAttempt(a => a + 1) }
 
@@ -533,10 +582,11 @@ export default function InfoPage({ tmdbId, onBack }) {
   // Adding a title that's already in the list (409): show the stored entry
   // in edit mode instead of failing.
   const handleConflict = async () => {
-    const r = await axios.get(API, { params: { tmdbId: data?.id ?? tmdbId } })
+    const r = await axios.get(API, { params: { tmdbId: data?.id ?? tmdbId, tmdbKind: kind } })
     const entry = Array.isArray(r.data) ? (r.data[0] ?? null) : null
     if (!entry) return false
     setExisting(entry)
+    myList.upsert(entry)
     setModalEntry(entry)
     setModalNote('This was already in your list — showing your entry.')
     return true
@@ -564,7 +614,7 @@ export default function InfoPage({ tmdbId, onBack }) {
   if (!validId || (!loading && !data)) return (
     <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 16, padding: '64px 16px', textAlign: 'center' }}>
       <SerpentEmblem size={44} color={C.textDim} strokeWidth={1} />
-      <div style={{ color: C.textMuted, fontFamily: FONT.story, fontStyle: 'italic', fontSize: 19 }}>The tide carried this tale away. Failed to load drama information.</div>
+      <div style={{ color: C.textMuted, fontFamily: FONT.story, fontStyle: 'italic', fontSize: 19 }}>The tide carried this tale away. Failed to load {isFilm ? 'film' : 'drama'} information.</div>
       {(validId || onBack) && (
         <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', justifyContent: 'center' }}>
           {/* A malformed id can't load however often it's retried */}
@@ -588,6 +638,7 @@ export default function InfoPage({ tmdbId, onBack }) {
           key={modalEntry._id}
           tmdbData={null}
           existingEntry={modalEntry}
+          kind={kind}
           onClose={closeModal}
           onSaved={(saved) => handleSaved(saved, tmdbId)}
           onDeleted={handleDeleted}
@@ -609,7 +660,8 @@ export default function InfoPage({ tmdbId, onBack }) {
   const title        = data.name || data.original_name
   const altTitle     = data.original_name && data.original_name !== data.name ? data.original_name : null
   const tmdbRating   = data.vote_average ? data.vote_average.toFixed(1) : null
-  const runtime      = data.episode_run_time?.[0]
+  const runtime      = isFilm ? null : data.episode_run_time?.[0]
+  const filmLength   = isFilm ? filmRuntime(data.runtime) : null
   const cast         = credits?.cast || []
   const backdrops    = images?.backdrops || []
   const posters      = images?.posters   || []
@@ -631,7 +683,8 @@ export default function InfoPage({ tmdbId, onBack }) {
   const gridCols = `repeat(auto-fill, minmax(${isCompact ? 96 : 112}px, 1fr))`
 
   // Progress shows even with an unknown total ("3 / ?"), just without a bar
-  const myProg = episodeProgress(myEntry?.episodes)
+  const myProg = isFilm ? { show: false } : episodeProgress(myEntry?.episodes)
+  const mySeason = !isFilm && Number(myEntry?.season?.current) > 0 && Number(myEntry?.season?.total) > 1 ? myEntry.season.current : null
 
   const sectionStyle = { marginBottom: isCompact ? 44 : 60 }
   const subLabel = { ...tinyLabel, marginBottom: 12, display: 'flex', gap: 6, alignItems: 'center' }
@@ -784,13 +837,14 @@ export default function InfoPage({ tmdbId, onBack }) {
             </div>
 
             {/* Seasons / Episodes / Runtime / My Progress */}
-            {(data.number_of_seasons > 0 || data.number_of_episodes > 0 || runtime || myProg.show) && (
+            {(data.number_of_seasons > 0 || data.number_of_episodes > 0 || runtime || filmLength || myProg.show) && (
               <div style={{ display: 'flex', gap: isCompact ? 22 : 34, flexWrap: 'wrap', justifyContent: isCompact ? 'center' : 'flex-start', paddingTop: 16, borderTop: '1px solid rgba(255,255,255,0.07)', width: isCompact ? '100%' : 'auto' }}>
                 {[
                   data.number_of_seasons > 0  && { label: 'Seasons',  value: data.number_of_seasons,  rune: 'ᚢ' },
                   data.number_of_episodes > 0 && { label: 'Episodes', value: data.number_of_episodes, rune: 'ᚹ' },
                   runtime                     && { label: 'Runtime',  value: `${runtime}m`,           rune: 'ᛏ' },
-                  myProg.show && { label: 'My Progress', value: myProg.hasTotal ? `${myProg.current}/${myProg.total}` : `${myProg.current} / ?`, rune: 'ᛗ', color: tColor, pct: myProg.pct },
+                  filmLength                  && { label: 'Runtime',  value: filmLength,              rune: 'ᛏ' },
+                  myProg.show && { label: 'My Progress', value: mySeason ? progressLabel(myEntry) : myProg.hasTotal ? `${myProg.current}/${myProg.total}` : `${myProg.current} / ?`, rune: 'ᛗ', color: tColor, pct: myProg.pct },
                 ].filter(Boolean).map((item) => (
                   <HeroStat key={item.label} label={item.label} rune={item.rune}>
                     <div style={{ fontSize: 22, fontWeight: 700, color: item.color || C.text, fontFamily: FONT.display }}>{item.value}</div>
@@ -882,9 +936,11 @@ export default function InfoPage({ tmdbId, onBack }) {
           {(() => {
             const rows = [
               { label: 'Status',      value: data.status,                       rune: 'ᛊ' },
-              { label: 'First Aired', value: formatAirDate(data.first_air_date), rune: 'ᛞ' },
-              { label: 'Last Aired',  value: formatAirDate(data.last_air_date),  rune: 'ᛞ' },
-              { label: 'Runtime',     value: runtime ? `${runtime} min/ep` : null, rune: 'ᛏ' },
+              { label: isFilm ? 'Released' : 'First Aired', value: formatAirDate(data.first_air_date), rune: 'ᛞ' },
+              { label: 'Last Aired',  value: isFilm ? null : formatAirDate(data.last_air_date),  rune: 'ᛞ' },
+              { label: 'Runtime',     value: runtime ? `${runtime} min/ep` : data.runtime && isFilm ? `${data.runtime} min` : null, rune: 'ᛏ' },
+              { label: 'Next Episode', value: !isFilm && data.next_episode_to_air?.air_date
+                  ? `Ep ${data.next_episode_to_air.episode_number} · ${formatAirDate(data.next_episode_to_air.air_date)}` : null, rune: 'ᚹ' },
             ].filter((r) => r.value)
             if (!rows.length) return null
             return (
@@ -1013,6 +1069,7 @@ export default function InfoPage({ tmdbId, onBack }) {
           key={modalEntry?._id || 'new'}
           tmdbData={data}
           existingEntry={modalEntry}
+          kind={kind}
           notice={modalNote}
           onConflict={handleConflict}
           onClose={closeModal}

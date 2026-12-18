@@ -79,6 +79,11 @@ function buildSchemas(withDefaults) {
   const drama = z.object({
     ...base,
     tmdbId: z.number().int().nullable().optional(),
+    tmdbKind: opt(z.enum(['tv', 'movie']), 'tv'),
+    season: z.object({
+      current: z.number().int().min(1).max(100).nullable().optional(),
+      total: z.number().int().min(1).max(100).nullable().optional(),
+    }).optional(),
     status: z.enum(['Watching', 'Completed', 'Dropped', 'Plan to Watch', 'On Hold']),
     type: z.enum(['Kdrama', 'Cdrama', 'Jdrama']),
     format: z.enum(['Series', 'Movie', 'Special']),

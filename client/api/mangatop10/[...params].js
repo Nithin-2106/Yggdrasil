@@ -1,7 +1,7 @@
 import MangaTop10 from '../_lib/models/MangaTop10.js'
 import { requireAuth } from '../_lib/auth.js'
 import { validateBody, ValidationError } from '../_lib/validate.js'
-import { mangaSlotSchema, positionSchema } from '../_lib/schemas/top10.js'
+import { mangaSlotSchema, positionSchema, reorderSchema, reorderEntries } from '../_lib/schemas/top10.js'
 import { withSentry } from '../_lib/sentry.js'
 
 const emptySlots = () =>
@@ -24,7 +24,8 @@ const params = Array.isArray(rawParams)
 const first = params[0];
 
 const isList = first === "list";
-const position = isList ? null : (first ? parseInt(first) : null);
+const isReorder = first === "reorder";
+const position = isList || isReorder ? null : (first ? parseInt(first) : null);
 
   // GET /api/mangatop10
   if (isList && req.method === "GET") {
@@ -34,6 +35,22 @@ const position = isList ? null : (first ? parseInt(first) : null);
       { $setOnInsert: { userId: user._id, entries: emptySlots() } },
       { upsert: true, returnDocument: 'after' }
     )
+    return res.json(doc)
+  }
+
+  // PUT /api/mangatop10/reorder — body { order: [positions in their new order] }
+  if (isReorder && req.method === 'PUT') {
+    let order
+    try {
+      ;({ order } = validateBody(reorderSchema, req.body))
+    } catch (err) {
+      if (err instanceof ValidationError) return res.status(400).json({ message: err.message })
+      throw err
+    }
+    const doc = await MangaTop10.findOne({ userId: user._id })
+    if (!doc) return res.status(404).json({ message: 'List not found' })
+    doc.entries = reorderEntries(doc.entries, order)
+    await doc.save()
     return res.json(doc)
   }
 

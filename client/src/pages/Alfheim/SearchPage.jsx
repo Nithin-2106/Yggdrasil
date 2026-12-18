@@ -15,6 +15,8 @@ import { C, FONT, FORMAT_COLOR } from './theme'
 import { ElvenStar, Filigree, RuneStone, KnotRule } from './ornaments'
 import { ErrorNotice, InlineError, BusyNote } from './feedback'
 import { infoTo, linkReset } from './infoLink'
+import QuickMenu, { InListChip } from './QuickMenu'
+import { useListStatus } from './listStore'
 
 const FILTERS = [
   { label: 'All',     display: 'All',     color: C.primary },
@@ -156,24 +158,33 @@ function ResultCard({ item, isCompact, index }) {
   const score  = formatScore(item.averageScore)
   const hasScore = score && parseFloat(score) > 0
 
+  const inList = useListStatus(item.id)
+
   const on  = () => setHovered(true)
   const off = () => setHovered(false)
 
+  // The ⋯ menu is the link's sibling, so using it never opens the title
   return (
-    <Link
-      to={infoTo(item.id)}
-      aria-label={title}
+    <div
       onMouseEnter={on}
       onMouseLeave={off}
-      onFocus={on}
-      onBlur={off}
       style={{
-        ...linkReset,
-        cursor: 'pointer', display: 'flex', flexDirection: 'column', minWidth: 0,
+        position: 'relative', display: 'flex', flexDirection: 'column', minWidth: 0,
         borderRadius: RADIUS,
         transform: hovered ? 'translateY(-8px)' : 'none',
         transition: `transform .45s ${EASE}`,
         animation: `alf-rise .6s ${EASE} ${Math.min(index, 14) * 35}ms backwards`,
+      }}
+    >
+    <Link
+      to={infoTo(item.id)}
+      aria-label={inList ? `${title}, in your list: ${inList}` : title}
+      onFocus={on}
+      onBlur={off}
+      style={{
+        ...linkReset,
+        cursor: 'pointer', display: 'flex', flexDirection: 'column', minWidth: 0, flex: 1,
+        borderRadius: RADIUS,
       }}
     >
       <div style={{ position: 'relative', width: '100%', aspectRatio: POSTER_RATIO }}>
@@ -211,6 +222,7 @@ function ResultCard({ item, isCompact, index }) {
           <div style={{ position: 'absolute', inset: 0, background: 'linear-gradient(180deg, rgba(7,11,22,0.45), transparent 28%, transparent 62%, rgba(7,11,22,0.7))' }} />
 
           <PosterBadge color={fColor} style={{ top: 8, left: 8, fontSize: isCompact ? 8 : 9 }}>{format}</PosterBadge>
+          <InListChip anilistId={item.id} compact={isCompact} style={{ top: isCompact ? 30 : 33, left: 8 }} />
           {hasScore && (
             <PosterBadge color={C.gold} style={{ bottom: 8, right: 8, fontSize: isCompact ? 9 : 10, fontWeight: 700 }}>
               <StarIcon size={isCompact ? 8 : 9} color={C.gold} />{score}
@@ -254,6 +266,8 @@ function ResultCard({ item, isCompact, index }) {
         </div>
       </div>
     </Link>
+    <QuickMenu media={item} style={{ position: 'absolute', top: 0, right: 0 }} />
+    </div>
   )
 }
 

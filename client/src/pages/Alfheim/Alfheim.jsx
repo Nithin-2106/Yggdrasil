@@ -14,6 +14,7 @@ import { useAuth } from '../../context/AuthContext'
 import { C, FONT } from './theme'
 import { ElvenStar, TreeGlyph, KnotRule } from './ornaments'
 import { useScrollMemory } from './useScrollMemory'
+import RealmUndo from './RealmUndo'
 import './alfheim.css'
 
 // iPhone notch / status bar: the fixed navbar grows by the top safe area
@@ -482,6 +483,8 @@ export default function Alfheim() {
           )}
         </ErrorBoundary>
       </main>
+
+      <RealmUndo />
     </div>
   )
 }

@@ -17,14 +17,16 @@ const ALLOWED_ORIGINS = (process.env.ALLOWED_ORIGINS || "")
 // append_to_response now) but stay allowed for clients still running the
 // previous version from the offline cache.
 const ALLOWED_PATHS = [
-  /^search\/tv$/,
-  /^discover\/tv$/,
-  /^trending\/tv\/(day|week)$/,
-  /^tv\/\d+(\/(credits|images|videos|keywords))?$/,
+  /^search\/(tv|movie)$/,
+  /^discover\/(tv|movie)$/,
+  /^trending\/(tv|movie)\/(day|week)$/,
+  /^tv\/\d+(\/(credits|images|videos|keywords|recommendations))?$/,
+  /^tv\/\d+\/season\/\d+$/,
+  /^movie\/\d+(\/(credits|images|videos|keywords|recommendations))?$/,
 ];
 
 // What tv/{id} may bundle into its response.
-const ALLOWED_APPENDS = new Set(["credits", "images", "videos", "keywords"]);
+const ALLOWED_APPENDS = new Set(["credits", "images", "videos", "keywords", "recommendations"]);
 
 async function handler(req, res) {
   const origin = req.headers.origin;
@@ -49,7 +51,7 @@ async function handler(req, res) {
   const append = query.append_to_response;
   if (append !== undefined && (
     typeof append !== "string" ||
-    !/^tv\/\d+$/.test(path) ||
+    !/^(tv|movie)\/\d+$/.test(path) ||
     !append.split(",").every(part => ALLOWED_APPENDS.has(part))
   )) {
     return res.status(400).json({ message: "append_to_response not allowed" });

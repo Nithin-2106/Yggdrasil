@@ -21,6 +21,7 @@ import { infoTo, linkReset } from './infoLink'
 import EntryModal from './EntryModal'
 import { RetryButton, BusyNote } from './feedback'
 import { STATUS_CONFIG, myRatingColor, episodeProgress } from './entryShared'
+import { subscribeEntryChanges } from './listStore'
 
 const API = '/api/media/anime'
 
@@ -329,6 +330,17 @@ export default function InfoPage({ anilistId, onBack }) {
     lookUpEntry().then(entry => { if (!cancelled) applyLookup(entry) })
     return () => { cancelled = true }
   }, [authLoading, user, validId, lookUpEntry, applyLookup])
+
+  // Changes made elsewhere in the realm (a quick status change, an Undo that
+  // puts a removed entry back) show here too
+  useEffect(() => {
+    if (!user || !validId) return
+    return subscribeEntryChanges(change => {
+      const id = Number(anilistId)
+      if (change.type === 'upsert' && Number(change.entry?.anilistId) === id) setExisting(change.entry)
+      if (change.type === 'remove' && Number(change.entry?.anilistId) === id) setExisting(null)
+    })
+  }, [user, validId, anilistId, setExisting])
 
   // Alfheim scrolls a newly opened title to the top (and restores the
   // position on Back), so this page doesn't scroll itself.

@@ -1,18 +1,17 @@
 // client/src/pages/Midgard/MyList.jsx
 import { useState, useEffect, useMemo, useRef, useCallback, useId } from 'react'
-import axios from 'axios'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import { useIsCompact } from '../../hooks/useMediaQuery'
 import { C, FONT, STATUS_COLOR, TYPE_COLOR } from './theme'
 import { SerpentEmblem, Filigree, RuneStone, KnotRule } from './ornaments'
 import { clickable } from './a11y'
 import EntryModal from './EntryModal'
-import { episodeProgress, entryMatches, sizedCover, infoPath, MID_NAV } from './entryShared'
+import { episodeProgress, entryMatches, sizedCover, infoPath, MID_NAV, kindOf, progressLabel } from './entryShared'
 import InfoLink from './InfoLink'
 import { usePageTitle } from '../../hooks/usePageTitle'
 import { useDialog } from './useDialog'
-
-const API = '/api/media/drama'
+import { useMyList } from './myListStore'
+import { QuickMenu } from './QuickActions'
 
 const STATUS_TABS = ['All', 'Watching', 'Completed', 'Plan to Watch', 'On Hold', 'Dropped']
 
@@ -330,12 +329,10 @@ function RewatchDisplay({ count }) {
   )
 }
 
-// Episode progress: "EP 8 / 16", "8 / ?" (total unknown) or "—".
+// Episode progress: "S2 · Ep 5/16" (a tracked season), "Ep 8/16", "Ep 8"
+// (total unknown) or "—" (none, and films).
 function progressText(drama) {
-  const ep = episodeProgress(drama.episodes)
-  if (ep.hasTotal) return `EP ${ep.current} / ${ep.total}`
-  if (ep.current > 0) return `${ep.current} / ?`
-  return null
+  return progressLabel(drama)
 }
 
 function ProgressDisplay({ drama }) {
@@ -401,6 +398,7 @@ function HeaderCell({ col, sortKey, sortDir, onSort }) {
 
 // ── Drama row (desktop table) ─────────────────────────────────────────────────
 function DramaRow({ drama, index, onOpen, onEdit }) {
+  const kind = kindOf(drama)
   const sc = STATUS_COLOR[drama.status] || C.textMuted
   const canNavigate = !!drama.tmdbId
 
@@ -413,7 +411,7 @@ function DramaRow({ drama, index, onOpen, onEdit }) {
     ? {
         onClick: e => {
           if (e.defaultPrevented || e.target.closest('a, button')) return
-          onOpen(drama.tmdbId)
+          onOpen(drama)
         },
       }
     : { ...clickable(() => onEdit(drama)), 'aria-label': `Edit ${drama.title}` }
@@ -435,6 +433,7 @@ function DramaRow({ drama, index, onOpen, onEdit }) {
         <div style={{ display: 'flex', alignItems: 'center', gap: 16, minWidth: 0 }}>
           <InfoLink
             id={canNavigate ? drama.tmdbId : null}
+            kind={kind}
             aria-label={canNavigate ? drama.title : undefined}
             className="mid-ml-link"
             style={{ display: 'flex', alignItems: 'center', gap: 16, minWidth: 0, flex: 1, borderRadius: 8 }}
@@ -464,6 +463,7 @@ function DramaRow({ drama, index, onOpen, onEdit }) {
             <StatusChip status={drama.status} />
           </div>
           </InfoLink>
+          <QuickMenu entry={drama} disc={32} hit={36} solid />
           <EditButton drama={drama} onEdit={onEdit} size={36} />
         </div>
       </td>
@@ -624,6 +624,7 @@ function MobileDramaCard({ drama, onEdit }) {
 
       <InfoLink
         id={canNavigate ? drama.tmdbId : null}
+        kind={kindOf(drama)}
         onActivate={() => onEdit(drama)}
         className="mid-ml-card-link"
         aria-label={canNavigate ? drama.title : `Edit ${drama.title}`}
@@ -694,8 +695,9 @@ function MobileDramaCard({ drama, onEdit }) {
       </div>
       </InfoLink>
 
-      <div style={{ alignSelf: 'flex-start' }}>
+      <div style={{ alignSelf: 'flex-start', display: 'flex', flexDirection: 'column', gap: 4 }}>
         <EditButton drama={drama} onEdit={onEdit} size={44} />
+        <QuickMenu entry={drama} disc={44} hit={44} solid />
       </div>
     </div>
   )
@@ -860,9 +862,12 @@ export default function MyList({ onModalChange }) {
   usePageTitle('My List · Midgard')
   const navigate = useNavigate()
   // Plain click on a linked desktop row (outside its title link)
-  const openInfo = useCallback(id => navigate(infoPath(id), { state: MID_NAV }), [navigate])
-  const [dramas, setDramas]                       = useState([])
-  const [loading, setLoading]                     = useState(true)
+  const openInfo = useCallback(d => navigate(infoPath(d.tmdbId, kindOf(d)), { state: MID_NAV }), [navigate])
+  // The realm's shared list (fetched once by the Midgard shell)
+  const myList  = useMyList()
+  const dramas  = myList.entries
+  const loading = myList.loading
+  const loadError = myList.error
   const [filterOpen, setFilterOpen]               = useState(false)
 
   // Tab, title filter, sort and countries live in the URL (?status=&find=
@@ -894,8 +899,6 @@ export default function MyList({ onModalChange }) {
   }, [setSearchParams])
   const setActiveTab = tab => updateParams({ status: tab === 'All' ? null : tab })
   const setSearch    = q => updateParams({ find: q })
-  const [loadError, setLoadError]                 = useState(false)
-  const [reloadKey, setReloadKey]                 = useState(0)
   const filterBtnRef = useRef(null)
   const isCompact = useIsCompact()
 
@@ -903,48 +906,17 @@ export default function MyList({ onModalChange }) {
   // so only apply it while that control is available.
   const countryFiltered = isCompact && selectedCountries.length < ALL_COUNTRY_TYPES.length
 
-  useEffect(() => {
-    let cancelled = false
-    axios.get(API)
-      .then(r => {
-        if (cancelled) return
-        // Anything but a list (an HTML error page, a proxy reply) is a failed load.
-        if (Array.isArray(r.data)) setDramas(r.data)
-        else setLoadError(true)
-      })
-      .catch(err => {
-        if (cancelled) return
-        console.error(err)
-        setLoadError(true)
-      })
-      .finally(() => { if (!cancelled) setLoading(false) })
-    return () => { cancelled = true }
-  }, [reloadKey])
-
   // Entry being edited in the modal (opened from a row's Edit button, or by
-  // clicking a row that has no TMDB link). Save/delete update the list in place.
+  // clicking a row that has no TMDB link). The modal updates the shared list
+  // itself on save and delete (a delete offers Undo).
   const [editing, setEditing] = useState(null)
   const closeEdit = useCallback(() => setEditing(null), [])
   const editOpen = !!editing
   useEffect(() => { onModalChange?.(editOpen) }, [editOpen, onModalChange])
   useEffect(() => () => onModalChange?.(false), [onModalChange])
-  const handleSaved = (saved) => {
-    const id = editing?._id
-    setEditing(null)
-    if (saved && id) setDramas(ds => ds.map(d => (d._id === id ? saved : d)))
-    else setReloadKey(k => k + 1) // no entry in the response: refetch quietly
-  }
-  const handleDeleted = () => {
-    const id = editing?._id
-    setEditing(null)
-    setDramas(ds => ds.filter(d => d._id !== id))
-  }
-
-  const retryLoad = () => {
-    setLoadError(false)
-    setLoading(true)
-    setReloadKey(k => k + 1)
-  }
+  const handleSaved = () => setEditing(null)
+  const handleDeleted = () => setEditing(null)
+  const retryLoad = myList.retry
 
   const counts = useMemo(() => {
     const map = { All: dramas.length }

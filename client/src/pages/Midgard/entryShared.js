@@ -74,8 +74,26 @@ export function episodeProgress(episodes) {
 // Midgard Dashboard instead of leaving the realm.
 export const MID_NAV = { midgard: true }
 
-// Relative link target for a drama's Info page (keeps the realm's path)
-export const infoPath = id => `?page=Info&id=${encodeURIComponent(id)}`
+// Relative link target for a drama's Info page (keeps the realm's path).
+// Films carry `&kind=movie`; no kind means a series.
+export const infoPath = (id, kind = 'tv') =>
+  `?page=Info&id=${encodeURIComponent(id)}${kind === 'movie' ? '&kind=movie' : ''}`
+
+// ── Series vs film ────────────────────────────────────────────────────────────
+// TMDB keeps films and series in separate id ranges. Entries saved before
+// films existed have no tmdbKind: they are series.
+export const kindOf = entry => (entry?.tmdbKind === 'movie' ? 'movie' : 'tv')
+export const normKind = kind => (kind === 'movie' ? 'movie' : 'tv')
+// Key for "is this title in my list?" lookups
+export const listKey = (kind, id) => `${normKind(kind)}:${id}`
+
+// A TMDB list item's title / first date, whichever kind it is
+export const itemTitle = item => item?.name || item?.title || item?.original_name || item?.original_title || ''
+export const itemDate  = item => item?.first_air_date || item?.release_date || ''
+export const itemYear  = item => {
+  const y = parseInt(itemDate(item).slice(0, 4), 10)
+  return Number.isFinite(y) ? y : null
+}
 
 // ── TMDB image sizes ──────────────────────────────────────────────────────────
 // Small cards and rails use w185/w342; only the Info hero uses w500 and up.
@@ -116,4 +134,117 @@ export function entryMatches(entry, query) {
     const f = foldText(name)
     return f.includes(q) || f.replace(/ /g, '').includes(qTight)
   })
+}
+
+// ── Quick add from a poster card ─────────────────────────────────────────────
+// TMDB genre ids (series and films share most of them)
+const GENRE_NAMES = {
+  10759: 'Action & Adventure', 16: 'Animation', 35: 'Comedy', 80: 'Crime', 99: 'Documentary',
+  18: 'Drama', 10751: 'Family', 10762: 'Kids', 9648: 'Mystery', 10763: 'News', 10764: 'Reality',
+  10765: 'Sci-Fi & Fantasy', 10766: 'Soap', 10767: 'Talk', 10768: 'War & Politics', 37: 'Western',
+  28: 'Action', 12: 'Adventure', 14: 'Fantasy', 36: 'History', 27: 'Horror', 10402: 'Music',
+  10749: 'Romance', 878: 'Science Fiction', 10770: 'TV Movie', 53: 'Thriller', 10752: 'War',
+}
+
+// Origin country first (KR → Kdrama, CN/TW/HK → Cdrama, JP → Jdrama), then
+// the shared language-based detection.
+export function typeFromOrigin(item) {
+  const countries = (item?.origin_country || []).map(c => String(c).toUpperCase())
+  if (countries.includes('KR')) return 'Kdrama'
+  if (['CN', 'TW', 'HK'].some(c => countries.includes(c))) return 'Cdrama'
+  if (countries.includes('JP')) return 'Jdrama'
+  return detectType(item)
+}
+
+// The entry a quick "Add as …" creates for a TMDB list item
+export function quickAddPayload(item, kind, status) {
+  const k = normKind(kind)
+  const genres = (item.genre_ids || []).map(id => GENRE_NAMES[id]).filter(Boolean)
+  if (!genres.length && Array.isArray(item.genres)) genres.push(...item.genres.map(g => g.name).filter(Boolean))
+  const total = k === 'movie' ? 1 : (Number(item.number_of_episodes) || null)
+  const payload = {
+    title:        itemTitle(item),
+    tmdbId:       item.id,
+    tmdbKind:     k,
+    coverImage:   tmdbImg(item.poster_path, 'w500'),
+    status,
+    type:         typeFromOrigin(item),
+    format:       k === 'movie' ? 'Movie' : 'Series',
+    year:         itemYear(item),
+    genres,
+    episodes:     { current: status === 'Completed' && total ? total : 0, total },
+  }
+  if (status === 'Watching') payload.dateStarted = todayInputDate()
+  return payload
+}
+
+// A removed entry's data, ready to POST again (Undo)
+const SERVER_FIELDS = new Set(['_id', 'userId', 'createdAt', 'updatedAt', '__v', 'id'])
+export function restorable(entry) {
+  return Object.fromEntries(Object.entries(entry || {}).filter(([k, v]) => !SERVER_FIELDS.has(k) && v !== undefined))
+}
+
+// Fields a quick status change also fills in (mirrors the editor: Completed
+// maxes out the episodes and dates an empty completion; Watching dates an
+// empty start). Dates the user set are never overwritten.
+export function statusPatch(entry, status) {
+  const patch = { status }
+  const today = todayInputDate()
+  if (status === 'Completed') {
+    const total = Number(entry?.episodes?.total) || 0
+    if (total) patch.episodes = { ...(entry.episodes || {}), current: total }
+    if (!entry?.dateCompleted) patch.dateCompleted = today
+    if (!entry?.dateStarted) patch.dateStarted = today
+  }
+  if (status === 'Watching' && !entry?.dateStarted) patch.dateStarted = today
+  return patch
+}
+
+// ── Progress text with seasons ───────────────────────────────────────────────
+// "S2 · Ep 5/16" on a multi-season show, "Ep 5/16" otherwise, "Ep 5" with
+// an unknown total; null when there is nothing to show (and for films).
+export function progressLabel(entry) {
+  if (kindOf(entry) === 'movie') return null
+  const ep = episodeProgress(entry?.episodes)
+  const s = Number(entry?.season?.current) || 0
+  const multi = s > 0 && (Number(entry?.season?.total) || 0) > 1
+  const epText = ep.hasTotal ? `Ep ${ep.current}/${ep.total}` : ep.current > 0 ? `Ep ${ep.current}` : null
+  if (multi) return epText ? `S${s} · ${epText}` : `S${s}`
+  return epText
+}
+
+// ── Air dates ─────────────────────────────────────────────────────────────────
+// TMDB air dates are plain 'YYYY-MM-DD' days; compared as local calendar days.
+export function localDay(offsetDays = 0) {
+  const d = new Date()
+  d.setDate(d.getDate() + offsetDays)
+  const pad = n => String(n).padStart(2, '0')
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`
+}
+
+export function dayDiff(isoDay) {
+  if (!isoDay) return null
+  const [y, m, d] = isoDay.split('-').map(Number)
+  if (!y || !m || !d) return null
+  const then = new Date(y, m - 1, d)
+  const now = new Date()
+  const today = new Date(now.getFullYear(), now.getMonth(), now.getDate())
+  return Math.round((then - today) / 86400000)
+}
+
+// "Today", "Tomorrow", "Fri" (within a week) or "12 Jan"
+export function airDayLabel(isoDay) {
+  const diff = dayDiff(isoDay)
+  if (diff == null) return ''
+  if (diff === 0) return 'Today'
+  if (diff === 1) return 'Tomorrow'
+  const [y, m, d] = isoDay.split('-').map(Number)
+  const date = new Date(y, m - 1, d)
+  if (diff > 1 && diff < 7) return date.toLocaleDateString('en-GB', { weekday: 'short' })
+  return date.toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })
+}
+
+// Accessible name for a poster card's link that shows the "in my list" chip
+export function cardLabel(title, entry) {
+  return entry ? `${title}, in your list: ${entry.status}` : title
 }

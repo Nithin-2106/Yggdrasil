@@ -3,7 +3,6 @@ import { useState, useEffect, useMemo, useRef, useCallback, useId } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { useIsCompact } from '../../hooks/useMediaQuery'
 import { usePageTitle } from '../../hooks/usePageTitle'
-import axios from 'axios'
 import { C, FONT, FORMAT_COLOR, STATUS_COLOR } from './theme'
 import { ElvenStar, Filigree, RuneStone, KnotRule } from './ornaments'
 import { clickable } from './a11y'
@@ -12,8 +11,8 @@ import { episodeProgress } from './entryShared'
 import { useDialog } from './useDialog'
 import { infoTo, linkReset } from './infoLink'
 import { storedCoverProps } from '../../utils/anilistAnimeSearch'
-
-const API = '/api/media/anime'
+import { useAnimeList } from './listStore'
+import QuickMenu from './QuickMenu'
 
 const STATUS_TABS = ['All', 'Watching', 'Completed', 'Plan to Watch', 'On Hold', 'Dropped']
 
@@ -50,7 +49,7 @@ const COLUMNS = [
   { key: 'format',        label: 'Format',    sortable: true,  width: '108px', align: 'center' },
   { key: 'rewatchCount',  label: 'Rewatches', sortable: true,  width: '112px', align: 'center' },
   { key: 'rating',        label: 'My Score',  sortable: true,  width: '150px', align: 'center' },
-  { key: 'edit',          label: 'Edit',      sortable: false, width: '76px',  align: 'center' },
+  { key: 'edit',          label: 'Actions',   sortable: false, width: '112px', align: 'center' },
 ]
 
 const TOTAL_COLUMNS = COLUMNS.length
@@ -442,8 +441,10 @@ function AnimeRow({ anime, index, onNavigate, onEdit }) {
       </td>
 
       <td style={{ ...td, textAlign: 'center' }}>
-        <div style={{ display: 'flex', justifyContent: 'center' }}>
+        <div style={{ display: 'flex', justifyContent: 'center', alignItems: 'center', gap: 2 }}>
           <EditButton title={anime.title} onEdit={onEdit} />
+          {/* Quick status change, without opening the form */}
+          <QuickMenu entry={anime} visual={36} tone="plain" />
         </div>
       </td>
     </tr>
@@ -645,8 +646,9 @@ function MobileAnimeCard({ anime, onEdit }) {
         </div>
       </div>
 
-      <div style={{ alignSelf: 'center', marginRight: -4, position: 'relative', zIndex: 2 }}>
+      <div style={{ alignSelf: 'center', marginRight: -4, position: 'relative', zIndex: 2, display: 'flex', flexDirection: 'column', gap: 4 }}>
         <EditButton title={anime.title} onEdit={onEdit} size={44} iconSize={17} />
+        <QuickMenu entry={anime} visual={40} tone="plain" />
       </div>
     </div>
   )
@@ -766,10 +768,12 @@ function EmptyState({ status, searchQuery }) {
 // ── Main MyList ───────────────────────────────────────────────────────────────
 export default function MyList({ onNavigate, onEditingChange }) {
   usePageTitle('My List · Alfheim')
-  const [anime,       setAnime]       = useState([])
-  const [loading,     setLoading]     = useState(true)
-  const [loadError,   setLoadError]   = useState(false)
-  const [reloadKey,   setReloadKey]   = useState(0)
+  // The realm's shared copy of the list: quick status changes, adds and
+  // removals made anywhere in Alfheim show up here at once
+  const list      = useAnimeList({ fresh: true })
+  const anime     = list.entries
+  const loading   = list.status === 'loading'
+  const loadError = list.status === 'error'
   // Tab, sort and title filter live in the URL (?status=…&sort=…&dir=…&filter=…)
   // so Back from a title returns to the same view
   const [searchParams, setSearchParams] = useSearchParams()
@@ -803,17 +807,6 @@ export default function MyList({ onNavigate, onEditingChange }) {
   const sortBtnRef = useRef(null)
   const isCompact = useIsCompact()
 
-  useEffect(() => {
-    axios.get(API)
-      .then((r) => {
-        // Anything but a list (an HTML error page, a proxy reply) is a failed load.
-        if (!Array.isArray(r.data)) { setLoadError(true); return }
-        setAnime(r.data); setLoadError(false)
-      })
-      .catch((err) => { console.error(err); setLoadError(true) })
-      .finally(() => setLoading(false))
-  }, [reloadKey])
-
   // ── Edit modal (works without the Info page / AniList) ──
   const [editing, setEditing] = useState(null)
   const closeEdit = useCallback(() => setEditing(null), [])
@@ -825,31 +818,11 @@ export default function MyList({ onNavigate, onEditingChange }) {
     return () => onEditingChange?.(false)
   }, [editing, onEditingChange])
 
-  // Quiet refetch: no spinner, the list stays on screen
-  const refreshList = useCallback(() => {
-    axios.get(API).then((r) => { if (Array.isArray(r.data)) setAnime(r.data) }).catch((err) => console.error(err))
-  }, [])
+  // The entry form has already updated the shared list
+  const handleSaved   = () => setEditing(null)
+  const handleDeleted = () => setEditing(null)
 
-  // Update in place when the API returns the saved entry, else refetch
-  const handleSaved = (saved) => {
-    setEditing(null)
-    if (saved && saved._id) {
-      setAnime((list) => list.map((a) => (a._id === saved._id ? { ...a, ...saved } : a)))
-    } else {
-      refreshList()
-    }
-  }
-
-  const handleDeleted = (id) => {
-    setEditing(null)
-    setAnime((list) => list.filter((a) => a._id !== id))
-  }
-
-  const retryLoad = () => {
-    setLoading(true)
-    setLoadError(false)
-    setReloadKey((k) => k + 1)
-  }
+  const retryLoad = () => list.reload()
 
   const counts = useMemo(() => {
     const map = { All: anime.length }
@@ -1085,7 +1058,7 @@ export default function MyList({ onNavigate, onEditingChange }) {
         <div className="alf-section" style={{ ...glass, marginTop: 18 }}>
           <Filigree color={C.gold} size={12} opacity={0.45} />
           <div style={{ overflowX: 'auto', borderRadius: 16 }}>
-            <table style={{ width: '100%', minWidth: 954, borderCollapse: 'separate', borderSpacing: 0 }}>
+            <table style={{ width: '100%', minWidth: 990, borderCollapse: 'separate', borderSpacing: 0 }}>
               <thead>
                 <tr>
                   {COLUMNS.map((col) => (

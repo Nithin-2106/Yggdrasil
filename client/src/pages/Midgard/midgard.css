@@ -118,9 +118,16 @@
 /* no long-press image callout / drag ghost on the Top 10 posters */
 .mid-top10, .mid-top10 img { -webkit-touch-callout: none; }
 
+/* Quick menu (poster cards, My List): option highlight */
+.mid-qa-menu { scrollbar-width: thin; }
+.mid-qa-item { transition: background .15s ease, border-color .15s ease; }
+.mid-qa-item:focus-visible { outline-offset: -2px; background: rgba(238,199,114,.10) !important; }
+
 /* hover-only feedback stays off touch screens (no sticky hover states) */
 @media (hover: hover) {
   .mid-rating-clear:hover { color: #FF5D73 !important; }
+  .mid-qa-item:hover { background: rgba(255,255,255,.05) !important; }
+  .mid-qa-btn:hover > span { border-color: var(--mid-gold) !important; }
 }
 
 /* Form fields are at least 16px on small screens, so iOS doesn't zoom in */

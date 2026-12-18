@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef, useCallback } from 'react'
+import { useState, useEffect, useRef, useCallback, useMemo } from 'react'
 import axios from 'axios'
 import { useAuth } from '../../context/AuthContext'
 import { Link, useNavigate, useLocation } from 'react-router-dom'
@@ -22,8 +22,10 @@ import { episodeProgress } from './entryShared'
 import { ErrorNotice, InlineError, BusyNote } from './feedback'
 import { useDialog } from './useDialog'
 import { infoTo, linkReset } from './infoLink'
+import { useAnimeList, useListStatus, showUndo } from './listStore'
+import QuickMenu, { InListChip, DotsIcon } from './QuickMenu'
+import { fetchAiring, fetchRecommendations } from './alfheimQueries'
 
-const API        = '/api/media/anime'
 const TOP10_LIST = '/api/animetop10/list'
 const TOP10_SLOT = '/api/animetop10'
 
@@ -175,8 +177,9 @@ function HorizontalScroll({
 }
 
 // ── Anime card (shared by Trending / Recently Released / Explore) ─────────────
-function AnimeCard({ item, isCompact }) {
+function AnimeCard({ item, isCompact, note }) {
   const [hovered, setHovered] = useState(false)
+  const inList = useListStatus(item.id)
   const format = detectAnimeFormat(item)
   const fColor = FORMAT_COLOR[format] || C.primary
   const cover  = getCardCover(item)
@@ -188,18 +191,21 @@ function AnimeCard({ item, isCompact }) {
   const w = isCompact ? CARD_W.compact : CARD_W.full
   const h = isCompact ? CARD_H.compact : CARD_H.full
 
+  // The ⋯ menu is the link's sibling, so using it never opens the title
   return (
-    <Link
-      to={infoTo(item.id)}
-      aria-label={title}
+    <div
       onMouseEnter={() => setHovered(true)}
       onMouseLeave={() => setHovered(false)}
       style={{
-        ...linkReset, display: 'block',
-        flexShrink: 0, width: w, cursor: 'pointer', scrollSnapAlign: 'start', borderRadius: RADIUS,
+        position: 'relative', flexShrink: 0, width: w, scrollSnapAlign: 'start', borderRadius: RADIUS,
         transform: hovered ? 'translateY(-8px)' : 'none',
         transition: 'transform .45s cubic-bezier(.16,1,.3,1)',
       }}
+    >
+    <Link
+      to={infoTo(item.id)}
+      aria-label={[title, inList && `in your list: ${inList}`, note].filter(Boolean).join(', ')}
+      style={{ ...linkReset, display: 'block', cursor: 'pointer', borderRadius: RADIUS }}
     >
       <div style={{
         width: w, height: h, background: C.surface, borderRadius: RADIUS,
@@ -217,6 +223,7 @@ function AnimeCard({ item, isCompact }) {
         {/* soft shade so badges read on bright art */}
         <div style={{ position: 'absolute', inset: 0, background: 'linear-gradient(180deg, rgba(7,11,22,0.45), transparent 28%, transparent 62%, rgba(7,11,22,0.7))' }} />
         <PosterBadge color={fColor} style={{ top: 8, left: 8, fontSize: isCompact ? 8 : 9 }}>{format}</PosterBadge>
+        <InListChip anilistId={item.id} compact={isCompact} style={{ top: isCompact ? 30 : 33, left: 8 }} />
         {hasScore && (
           <PosterBadge color={C.gold} style={{ bottom: 8, right: 8, fontSize: isCompact ? 9 : 10, fontWeight: 700 }}>
             ★ {score}
@@ -246,8 +253,18 @@ function AnimeCard({ item, isCompact }) {
             <span style={{ fontSize: 10, color: fColor, opacity: .85, fontFamily: FONT.display, letterSpacing: '0.08em' }}>{item.episodes} eps</span>
           )}
         </div>
+        {note && (
+          <div aria-hidden="true" style={{
+            marginTop: 6, fontFamily: FONT.story, fontStyle: 'italic', fontSize: isCompact ? 13 : 14,
+            color: C.textDim, lineHeight: 1.25,
+            overflow: 'hidden', display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical',
+            overflowWrap: 'anywhere',
+          }}>{note}</div>
+        )}
       </div>
     </Link>
+    <QuickMenu media={item} style={{ position: 'absolute', top: 0, right: 0 }} />
+    </div>
   )
 }
 
@@ -400,8 +417,36 @@ function TrendingSection({ rails, isCompact }) {
   )
 }
 
+// ── Airing times ──────────────────────────────────────────────────────────────
+const HOUR_MS = 60 * 60 * 1000
+const DAY_MS  = 24 * HOUR_MS
+
+// The next episode still to come (the cached schedule can be a little old)
+function nextEpisode(airing, now) {
+  if (!airing) return null
+  return airing.upcoming.find(n => n.airingAt > now) || (airing.next.airingAt > now ? airing.next : null)
+}
+
+// "in 3h" / "in 40m" inside a day, else the weekday, else the date
+function whenLabel(at, now) {
+  const ms = at - now
+  if (ms < HOUR_MS) return `in ${Math.max(1, Math.round(ms / 60000))}m`
+  if (ms < DAY_MS)  return `in ${Math.floor(ms / HOUR_MS)}h`
+  if (ms < 6 * DAY_MS) return new Date(at).toLocaleDateString(undefined, { weekday: 'short' })
+  return new Date(at).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })
+}
+const timeLabel = at => new Date(at).toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' })
+
+function CalendarGlyph({ size = 10 }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <rect x="4" y="5" width="16" height="15" rx="2" /><path d="M4 10h16M9 3v4M15 3v4" />
+    </svg>
+  )
+}
+
 // ── 3. CURRENTLY WATCHING ─────────────────────────────────────────────────────
-function WatchingCard({ anime, isCompact }) {
+function WatchingCard({ anime, isCompact, airing, now }) {
   const [hovered, setHovered] = useState(false)
   // With an unknown total, episodes watched still show ("EP 5"), just no bar
   const ep = episodeProgress(anime.episodes)
@@ -411,11 +456,17 @@ function WatchingCard({ anime, isCompact }) {
   const w = isCompact ? CARD_W.compact : 156
   const h = isCompact ? CARD_H.compact : 224
 
+  // Next episode: "Ep 7 · Fri", or "Ep 7 · in 3h" inside a day
+  const next  = nextEpisode(airing, now)
+  const soon  = next && next.airingAt - now < DAY_MS
+  const airsLabel = next && `Ep ${next.episode} · ${whenLabel(next.airingAt, now)}`
+  const airsSpoken = next && `episode ${next.episode} airs ${soon ? whenLabel(next.airingAt, now) : new Date(next.airingAt).toLocaleDateString(undefined, { weekday: 'long', month: 'long', day: 'numeric' })}`
+
   // A real link when the entry is tied to AniList; otherwise a plain card
   const Wrap = canNav ? Link : 'div'
   return (
     <Wrap
-      {...(canNav ? { to: infoTo(anime.anilistId), 'aria-label': anime.title } : {})}
+      {...(canNav ? { to: infoTo(anime.anilistId), 'aria-label': [anime.title, airsSpoken].filter(Boolean).join(', ') } : {})}
       onMouseEnter={() => setHovered(true)}
       onMouseLeave={() => setHovered(false)}
       style={{
@@ -439,6 +490,18 @@ function WatchingCard({ anime, isCompact }) {
         }
         <div style={{ position: 'absolute', inset: 0, background: 'linear-gradient(180deg, rgba(7,11,22,0.45), transparent 30%, transparent 55%, rgba(7,11,22,0.85))' }} />
         {anime.format && <PosterBadge color={C.gold} style={{ top: 8, left: 8, fontSize: isCompact ? 8 : 9 }}>{anime.format}</PosterBadge>}
+        {next && (
+          <PosterBadge
+            color={soon ? C.gold : C.aurora}
+            style={{
+              top: anime.format ? (isCompact ? 30 : 33) : 8, left: 8, fontSize: isCompact ? 8 : 9,
+              display: 'inline-flex', alignItems: 'center', gap: 4, textTransform: 'uppercase',
+              boxShadow: soon ? `0 0 12px ${C.gold}44` : 'none',
+            }}
+          >
+            <CalendarGlyph size={isCompact ? 9 : 10} />{airsLabel}
+          </PosterBadge>
+        )}
         {ep && (
           <div style={{ position: 'absolute', left: 10, right: 10, bottom: 10, display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', fontFamily: FONT.display }}>
             <span style={{ fontSize: isCompact ? 9 : 10, letterSpacing: '0.18em', color: C.primary }}>EP</span>
@@ -475,7 +538,7 @@ function WatchingCard({ anime, isCompact }) {
 // Most recently touched first: updatedAt, falling back to createdAt
 const lastTouched = a => new Date(a.updatedAt || a.createdAt || 0).getTime() || 0
 
-function CurrentlyWatchingSection({ anime, isCompact }) {
+function CurrentlyWatchingSection({ anime, isCompact, airingMap, now }) {
   const watching = anime
     .filter(a => a.status === 'Watching')
     .sort((a, b) => lastTouched(b) - lastTouched(a))
@@ -484,8 +547,153 @@ function CurrentlyWatchingSection({ anime, isCompact }) {
     <section className="alf-section" style={sectionGap(isCompact)}>
       <SectionHeader title="Currently Watching" rune="ᚹ" count={watching.length} isCompact={isCompact} />
       <HorizontalScroll isCompact={isCompact} gap={isCompact ? '10px' : '16px'}>
-        {watching.map(a => <WatchingCard key={a._id} anime={a} isCompact={isCompact} />)}
+        {watching.map(a => (
+          <WatchingCard
+            key={a._id} anime={a} isCompact={isCompact} now={now}
+            airing={a.anilistId ? airingMap?.get(Number(a.anilistId)) : null}
+          />
+        ))}
       </HorizontalScroll>
+    </section>
+  )
+}
+
+// ── 3b. THIS WEEK ─────────────────────────────────────────────────────────────
+// The next seven days of episodes for titles you're watching or plan to.
+const startOfDay = t => { const d = new Date(t); d.setHours(0, 0, 0, 0); return d.getTime() }
+
+function ScheduleItem({ item, isCompact, now }) {
+  const sc = STATUS_COLOR[item.status] || C.primary
+  const aired = item.airingAt <= now
+  const soon  = !aired && item.airingAt - now < DAY_MS
+  return (
+    <Link
+      to={infoTo(item.id)}
+      aria-label={`${item.title}, episode ${item.episode}, ${aired ? 'aired' : 'airs'} at ${timeLabel(item.airingAt)}. ${item.status}`}
+      className="alf-week-item"
+      style={{
+        ...linkReset, display: 'flex', alignItems: 'center', gap: 9, minHeight: 44,
+        padding: '6px 8px 6px 6px', borderRadius: 10, position: 'relative', minWidth: 0,
+        background: 'rgba(14,21,38,0.55)', border: `1px solid ${soon ? C.gold + '55' : 'rgba(255,255,255,0.05)'}`,
+        opacity: aired ? 0.55 : 1,
+      }}
+    >
+      <span aria-hidden="true" style={{ position: 'absolute', left: 0, top: '22%', bottom: '22%', width: 2, borderRadius: 2, background: sc, boxShadow: `0 0 8px ${sc}` }} />
+      <span style={{ width: 30, height: 43, flexShrink: 0, borderRadius: 5, overflow: 'hidden', background: C.surface, border: '1px solid rgba(255,255,255,0.08)' }}>
+        {item.cover
+          ? <img src={item.cover} alt="" loading="lazy" style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }} />
+          : placeholder(12)
+        }
+      </span>
+      <span style={{ display: 'flex', flexDirection: 'column', gap: 3, minWidth: 0, flex: 1 }}>
+        <span className="alf-week-title" style={{
+          fontSize: isCompact ? 12 : 12.5, fontWeight: 600, color: C.textMuted, lineHeight: 1.25,
+          overflow: 'hidden', display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflowWrap: 'anywhere',
+        }}>{item.title}</span>
+        <span style={{ fontFamily: FONT.display, fontSize: 9.5, letterSpacing: '0.1em', color: soon ? C.gold : C.textDim, whiteSpace: 'nowrap' }}>
+          EP {item.episode} · {timeLabel(item.airingAt)}
+        </span>
+      </span>
+    </Link>
+  )
+}
+
+function ThisWeekSection({ anime, airing, isCompact, now }) {
+  const days = useMemo(() => {
+    const start = startOfDay(now)
+    const list = Array.from({ length: 7 }, (_, i) => {
+      const d = new Date(start); d.setDate(d.getDate() + i)
+      return { start: d.getTime(), items: [] }
+    })
+    const end = (() => { const d = new Date(start); d.setDate(d.getDate() + 7); return d.getTime() })()
+    if (!airing.map) return list
+    const byId = new Map()
+    anime.forEach(a => {
+      if ((a.status === 'Watching' || a.status === 'Plan to Watch') && a.anilistId) byId.set(Number(a.anilistId), a)
+    })
+    airing.map.forEach((m, id) => {
+      const entry = byId.get(id)
+      if (!entry) return
+      m.upcoming.forEach(n => {
+        if (n.airingAt < start || n.airingAt >= end) return
+        const day = list.findIndex((d, i) => n.airingAt >= d.start && (i === 6 || n.airingAt < list[i + 1].start))
+        if (day < 0) return
+        list[day].items.push({
+          key: `${id}-${n.episode}`, id, episode: n.episode, airingAt: n.airingAt,
+          title: entry.title || m.title?.english || m.title?.romaji || '',
+          cover: m.coverImage?.medium || m.coverImage?.large || '',
+          status: entry.status,
+        })
+      })
+    })
+    list.forEach(d => d.items.sort((a, b) => a.airingAt - b.airingAt))
+    return list
+  }, [anime, airing.map, now])
+
+  const total = days.reduce((n, d) => n + d.items.length, 0)
+  if (airing.error) {
+    return (
+      <section style={sectionGap(isCompact)}>
+        <SectionHeader title="This Week" rune="ᛃ" isCompact={isCompact} />
+        <InlineError message="Couldn’t load the airing schedule from AniList." onRetry={airing.retry} />
+      </section>
+    )
+  }
+  if (!total) return null
+
+  const dayColumn = (d, i) => {
+    const date  = new Date(d.start)
+    const today = i === 0
+    return (
+      <div key={d.start} role="listitem" style={{
+        flexShrink: 0, width: isCompact ? 168 : 'auto', minWidth: 0, scrollSnapAlign: 'start',
+        display: 'flex', flexDirection: 'column', gap: 6,
+        padding: '10px 8px 10px', borderRadius: 14, boxSizing: 'border-box',
+        background: today
+          ? `radial-gradient(120% 60% at 50% 0%, ${C.gold}14, transparent 70%), rgba(14,21,38,0.45)`
+          : 'rgba(14,21,38,0.3)',
+        border: `1px solid ${today ? C.borderGold : 'rgba(255,255,255,0.05)'}`,
+      }}>
+        <div style={{ display: 'flex', alignItems: 'baseline', justifyContent: 'space-between', gap: 6, padding: '0 4px 4px' }}>
+          <span style={{ fontFamily: FONT.display, fontSize: 10.5, fontWeight: 700, letterSpacing: '0.2em', textTransform: 'uppercase', color: today ? C.gold : C.textMuted }}>
+            {today ? 'Today' : date.toLocaleDateString(undefined, { weekday: 'short' })}
+          </span>
+          <span style={{ fontFamily: FONT.display, fontSize: 10, color: C.textDim }}>
+            {date.toLocaleDateString(undefined, { month: 'short', day: 'numeric' })}
+          </span>
+        </div>
+        {d.items.length ? (
+          <div role="list" aria-label={`${today ? 'Today' : date.toLocaleDateString(undefined, { weekday: 'long' })}: ${d.items.length} episode${d.items.length === 1 ? '' : 's'}`} style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+            {d.items.map(item => <div role="listitem" key={item.key}><ScheduleItem item={item} isCompact={isCompact} now={now} /></div>)}
+          </div>
+        ) : (
+          <div style={{ padding: '10px 4px', fontFamily: FONT.story, fontStyle: 'italic', fontSize: 14, color: C.textDim }}>
+            No episodes
+          </div>
+        )}
+      </div>
+    )
+  }
+
+  return (
+    <section className="alf-section" style={sectionGap(isCompact)} aria-label="This week's episodes">
+      <style>{`
+        .alf-week-item { transition: border-color .2s, background .2s; }
+        .alf-week-item:hover, .alf-week-item:focus-visible { background: rgba(21,32,57,0.8) !important; border-color: ${C.primary}55 !important; }
+        .alf-week-item:hover .alf-week-title, .alf-week-item:focus-visible .alf-week-title { color: ${C.text} !important; }
+      `}</style>
+      <SectionHeader title="This Week" rune="ᛃ" count={total} isCompact={isCompact} />
+      {isCompact ? (
+        <div role="list">
+          <HorizontalScroll isCompact gap="8px" paddingTop="2px" paddingBottom="6px">
+            {days.map(dayColumn)}
+          </HorizontalScroll>
+        </div>
+      ) : (
+        <div role="list" style={{ display: 'grid', gridTemplateColumns: 'repeat(7, minmax(0, 1fr))', gap: 8, alignItems: 'start' }}>
+          {days.map(dayColumn)}
+        </div>
+      )}
     </section>
   )
 }
@@ -702,15 +910,18 @@ function Top10SearchModal({ position, existingIds, onClose, onSaved, isCompact }
   )
 }
 
-function DotsIcon({ size = 16 }) {
+// Six-dot grip: "this can be dragged"
+function GripIcon({ size = 16 }) {
   return (
     <svg width={size} height={size} viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
-      <circle cx="5" cy="12" r="2" /><circle cx="12" cy="12" r="2" /><circle cx="19" cy="12" r="2" />
+      <circle cx="9" cy="6" r="1.7" /><circle cx="15" cy="6" r="1.7" />
+      <circle cx="9" cy="12" r="1.7" /><circle cx="15" cy="12" r="1.7" />
+      <circle cx="9" cy="18" r="1.7" /><circle cx="15" cy="18" r="1.7" />
     </svg>
   )
 }
 
-function Top10Card({ entry, index, onEdit, onClear, isCompact }) {
+function Top10Card({ entry, index, onEdit, onClear, onMove, onDragStart, dragStyle, dragActive, slotRef, canMove, isCompact }) {
   const [hovered,     setHovered]     = useState(false)
   const [showActions, setActions]     = useState(false)
   const [confirming,  setConfirming]  = useState(false)
@@ -781,6 +992,18 @@ function Top10Card({ entry, index, onEdit, onClear, isCompact }) {
     }
   }, [showActions])
 
+  const moveBtn = pos => ({
+    position: 'absolute', width: 44, height: 44, padding: 0, border: 'none', background: 'none',
+    display: 'grid', placeItems: 'center', cursor: 'pointer', pointerEvents: 'auto',
+    WebkitTapHighlightColor: 'transparent', touchAction: 'manipulation',
+    ...pos,
+  })
+  const moveDisc = {
+    width: 30, height: 30, borderRadius: '50%', display: 'grid', placeItems: 'center',
+    background: C.veil, border: `1px solid ${C.borderGold}`, color: C.text,
+    boxShadow: '0 4px 12px rgba(0,0,0,0.5)',
+  }
+
   const actionBtn = (color, solid) => ({
     fontFamily: FONT.display, fontSize: 9.5, fontWeight: 600, letterSpacing: '0.12em',
     color: solid ? C.bg : color, background: solid ? color : 'rgba(9,14,28,0.96)',
@@ -817,12 +1040,16 @@ function Top10Card({ entry, index, onEdit, onClear, isCompact }) {
 
   return (
     <div
-      ref={wrapperRef}
+      ref={el => { wrapperRef.current = el; slotRef?.(el) }}
       className="alf-top10"
-      style={{ position: 'relative', flexShrink: 0, display: 'flex', alignItems: 'flex-end', paddingBottom: actionsGap, scrollSnapAlign: 'start' }}
-      onPointerDown={e => { pointerType.current = e.pointerType }}
-      onPointerEnter={e => { if (e.pointerType === 'mouse') { setHovered(true); setActions(true) } }}
-      onPointerLeave={e => { if (e.pointerType === 'mouse') { setHovered(false); setShowActions(false) } }}
+      style={{ position: 'relative', flexShrink: 0, display: 'flex', alignItems: 'flex-end', paddingBottom: actionsGap, scrollSnapAlign: 'start', ...dragStyle }}
+      onPointerDown={e => {
+        pointerType.current = e.pointerType
+        // With a mouse, the poster itself can be dragged to a new place
+        if (!isEmpty && canMove && e.pointerType === 'mouse' && e.button === 0 && !e.target.closest('button')) onDragStart(e, false)
+      }}
+      onPointerEnter={e => { if (e.pointerType === 'mouse' && !dragActive) { setHovered(true); setActions(true) } }}
+      onPointerLeave={e => { if (e.pointerType === 'mouse' && !dragActive) { setHovered(false); setShowActions(false) } }}
       // A long press opens the actions, not the browser's menu; a mouse
       // right-click still gets the menu (with "Open in new tab")
       onContextMenu={isEmpty ? undefined : e => { if (touching.current) e.preventDefault() }}
@@ -916,6 +1143,51 @@ function Top10Card({ entry, index, onEdit, onClear, isCompact }) {
         </button>
       )}
 
+      {/* Reorder controls over the poster: move up / down a place, and a
+          grip to drag from (on phones the drag starts only here, so the
+          rail still scrolls normally). The grip also takes arrow keys. */}
+      {!isEmpty && canMove && (
+        <div className="alf-top10-actions" style={{
+          position: 'absolute', right: 0, bottom: actionsGap, width: posterW, height: posterH,
+          display: showActions ? 'block' : 'none', zIndex: 9, pointerEvents: 'none',
+          transform: hovered ? 'translateY(-10px)' : 'none',
+          transition: 'transform .45s cubic-bezier(.16,1,.3,1)',
+        }}>
+          {index > 0 && (
+            <button
+              type="button"
+              data-t10={`${entry.anilistId}-up`}
+              aria-label={`Move ${entry.title} up to number ${index}`}
+              onClick={e => { e.stopPropagation(); onMove(-1, 'up') }}
+              style={moveBtn({ left: 0, top: '50%', marginTop: -22 })}
+            ><span style={moveDisc}><ChevronIcon dir={-1} /></span></button>
+          )}
+          {index < 9 && (
+            <button
+              type="button"
+              data-t10={`${entry.anilistId}-down`}
+              aria-label={`Move ${entry.title} down to number ${index + 2}`}
+              onClick={e => { e.stopPropagation(); onMove(1, 'down') }}
+              style={moveBtn({ right: 0, top: '50%', marginTop: -22 })}
+            ><span style={moveDisc}><ChevronIcon dir={1} /></span></button>
+          )}
+          <button
+            type="button"
+            data-t10={`${entry.anilistId}-grip`}
+            aria-label={`Reorder ${entry.title}, number ${index + 1} of 10. Drag, or use the arrow keys.`}
+            onPointerDown={e => { e.stopPropagation(); pointerType.current = e.pointerType; onDragStart(e, true) }}
+            onTouchStart={e => e.stopPropagation()}
+            onContextMenu={e => e.preventDefault()}
+            onClick={e => e.stopPropagation()}
+            onKeyDown={e => {
+              if (e.key === 'ArrowLeft' || e.key === 'ArrowUp')    { e.preventDefault(); e.stopPropagation(); onMove(-1, 'grip') }
+              if (e.key === 'ArrowRight' || e.key === 'ArrowDown') { e.preventDefault(); e.stopPropagation(); onMove(1, 'grip') }
+            }}
+            style={moveBtn({ left: '50%', bottom: 4, marginLeft: -22, cursor: dragActive ? 'grabbing' : 'grab', touchAction: 'none' })}
+          ><span style={{ ...moveDisc, color: C.gold }}><GripIcon size={16} /></span></button>
+        </div>
+      )}
+
       {!isEmpty && (
         <div className="alf-top10-actions" style={{
           position: 'absolute', bottom: 0, left: '50%',
@@ -963,6 +1235,8 @@ function Top10Skeleton({ isCompact }) {
   )
 }
 
+const visuallyHidden = { position: 'absolute', width: 1, height: 1, overflow: 'hidden', clip: 'rect(0 0 0 0)', whiteSpace: 'nowrap' }
+
 function Top10Section({ isCompact }) {
   const [entries,   setEntries]   = useState(EMPTY_ENTRIES)
   // 'loading' | 'ready' | 'error'. Slots can only be edited once the real
@@ -971,6 +1245,15 @@ function Top10Section({ isCompact }) {
   const [reloadKey, setReloadKey] = useState(0)
   const [modalSlot, setModalSlot] = useState(null)
   const [actionError, setActionError] = useState('')
+  // Drag to reorder: { from, to, dx, w } while a poster is being dragged
+  const [drag,       setDrag]       = useState(null)
+  const [reordering, setReordering] = useState(false)
+  const [liveMsg,    setLiveMsg]    = useState('')
+  const slotEls    = useRef([])
+  const dragRef    = useRef(null)
+  const sectionRef = useRef(null)
+  const entriesRef = useRef(entries)
+  useEffect(() => { entriesRef.current = entries }, [entries])
   const { user, loading: authLoading } = useAuth()
   const navigate = useNavigate()
   const location = useLocation()
@@ -991,6 +1274,9 @@ function Top10Section({ isCompact }) {
     return () => { cancelled = true }
   }, [user, authLoading, reloadKey])
 
+  // A drag in progress is dropped if the section goes away
+  useEffect(() => () => dragRef.current?.abort(), [])
+
   const retry = () => { setStatus('loading'); setActionError(''); setReloadKey(k => k + 1) }
 
   // Saves and clears answer with the updated list; use it, or reload
@@ -1003,9 +1289,22 @@ function Top10Section({ isCompact }) {
     if (!user) { signIn(); return }
     if (status !== 'ready') return
     setActionError('')
+    const before = entriesRef.current.find(e => e.position === pos)
     try {
       const res = await axios.delete(`${TOP10_SLOT}/${pos}`)
       applyResponse(res.data)
+      if (before?.anilistId) {
+        const { anilistId, title, coverImage, year, format } = before
+        showUndo(`Removed “${title}” from your Top 10`, async () => {
+          // Back into its own slot, or the first free one if that was filled since
+          const list = entriesRef.current
+          const own  = list.find(e => e.position === pos)
+          const slot = own && !own.anilistId ? pos : list.find(e => !e.anilistId)?.position
+          if (!slot) throw new Error('No free Top 10 slot')
+          const r = await axios.put(`${TOP10_SLOT}/${slot}`, { anilistId, title, coverImage, year, format })
+          applyResponse(r.data)
+        })
+      }
     } catch (err) {
       console.error('Top10 clear error:', err)
       setActionError(err.response?.data?.message || `Couldn’t clear slot ${pos}. Try again.`)
@@ -1024,9 +1323,150 @@ function Top10Section({ isCompact }) {
   const existingIdsForSlot = (pos) =>
     entries.filter(e => e.position !== pos && e.anilistId).map(e => e.anilistId)
 
+  // ── Reorder ──
+  // Moves slot `from` to `to` at once, then saves; a failed save puts the
+  // old order back and says so. `focusKey` (keyboard moves) names the
+  // control that keeps focus on the moved poster.
+  // (While a new order saves, further moves wait for it)
+  const canMove = !!user && status === 'ready'
+  const reorder = async (from, to, focusKey) => {
+    if (from === to || to < 0 || to > 9 || !canMove || reordering) return
+    const prev  = entriesRef.current
+    const order = prev.map(e => e.position)
+    const [moved] = order.splice(from, 1)
+    order.splice(to, 0, moved)
+    const byPos = new Map(prev.map(e => [e.position, e]))
+    const next  = order.map((p, i) => ({ ...byPos.get(p), position: i + 1 }))
+    const movedEntry = byPos.get(moved)
+    entriesRef.current = next
+    setEntries(next)
+    setActionError('')
+    setReordering(true)
+    setLiveMsg(`${movedEntry?.title || 'Slot'} moved to number ${to + 1}`)
+    if (focusKey) {
+      requestAnimationFrame(() => {
+        const root = sectionRef.current
+        const el = root?.querySelector(`[data-t10="${movedEntry.anilistId}-${focusKey}"]`)
+          || root?.querySelector(`[data-t10="${movedEntry.anilistId}-grip"]`)
+        el?.focus({ preventScroll: true })
+        el?.scrollIntoView?.({ block: 'nearest', inline: 'nearest' })
+      })
+    }
+    try {
+      const res = await axios.put(`${TOP10_SLOT}/reorder`, { order })
+      if (Array.isArray(res.data?.entries)) setEntries(normaliseEntries(res.data.entries))
+    } catch (err) {
+      console.error('Top10 reorder error:', err)
+      entriesRef.current = prev
+      setEntries(prev)
+      setLiveMsg('')
+      setActionError(err.response?.data?.message || 'Couldn’t save the new order, so it was put back. Try again.')
+    } finally {
+      setReordering(false)
+    }
+  }
+
+  // Pointer drag (mouse from anywhere on the poster, touch from the grip).
+  // `immediate` starts at once (the grip); otherwise only after the pointer
+  // has moved a few pixels, so a plain click still opens the title.
+  const startDrag = (index, e, immediate) => {
+    if (!canMove || reordering || dragRef.current) return
+    const el = slotEls.current[index]
+    const scroller = el?.parentElement
+    if (!scroller) return
+    const sRect = scroller.getBoundingClientRect()
+    const mids = slotEls.current.slice(0, 10).map(n => {
+      const r = n.getBoundingClientRect()
+      return r.left - sRect.left + scroller.scrollLeft + r.width / 2
+    })
+    const w = el.getBoundingClientRect().width + 6
+    const d = { index, pointerId: e.pointerId, startX: e.clientX, x: e.clientX, startScroll: scroller.scrollLeft, started: false, to: index, raf: 0 }
+
+    const compute = () => {
+      const dx  = d.x - d.startX + (scroller.scrollLeft - d.startScroll)
+      const mid = mids[index] + dx
+      let to = index, best = Infinity
+      mids.forEach((m, i) => { const dist = Math.abs(m - mid); if (dist < best) { best = dist; to = i } })
+      d.to = to
+      setDrag({ from: index, to, dx, w })
+    }
+    // Near either end of the rail, it scrolls along
+    const tick = () => {
+      const r = scroller.getBoundingClientRect()
+      const edge = 56
+      let v = 0
+      if (d.x < r.left + edge) v = -Math.ceil((r.left + edge - d.x) / 5)
+      else if (d.x > r.right - edge) v = Math.ceil((d.x - (r.right - edge)) / 5)
+      if (v) { scroller.scrollLeft += v; compute() }
+      d.raf = requestAnimationFrame(tick)
+    }
+    const begin = () => { d.started = true; compute(); d.raf = requestAnimationFrame(tick) }
+
+    const move = ev => {
+      if (ev.pointerId !== d.pointerId) return
+      d.x = ev.clientX
+      if (!d.started) {
+        if (Math.abs(d.x - d.startX) < 6) return
+        begin()
+      }
+      if (ev.cancelable) ev.preventDefault()
+      compute()
+    }
+    const finish = (cancelled) => {
+      window.removeEventListener('pointermove', move)
+      window.removeEventListener('pointerup', up)
+      window.removeEventListener('pointercancel', cancel)
+      window.removeEventListener('keydown', onKey, true)
+      cancelAnimationFrame(d.raf)
+      dragRef.current = null
+      setDrag(null)
+      if (!d.started) return
+      // The click that ends a drag doesn't open the title
+      const swallow = c => { c.preventDefault(); c.stopPropagation() }
+      window.addEventListener('click', swallow, { capture: true, once: true })
+      setTimeout(() => window.removeEventListener('click', swallow, { capture: true }), 250)
+      if (!cancelled) reorder(index, d.to)
+    }
+    const up     = ev => { if (ev.pointerId === d.pointerId) finish(false) }
+    const cancel = ev => { if (ev.pointerId === d.pointerId) finish(true) }
+    const onKey  = ev => { if (ev.key === 'Escape' && d.started) { ev.preventDefault(); ev.stopPropagation(); finish(true) } }
+
+    d.abort = () => finish(true)
+    dragRef.current = d
+    window.addEventListener('pointermove', move, { passive: false })
+    window.addEventListener('pointerup', up)
+    window.addEventListener('pointercancel', cancel)
+    window.addEventListener('keydown', onKey, true)
+    if (immediate) begin()
+  }
+
+  // Where each poster sits while one is dragged: the dragged one follows
+  // the pointer, the ones it passes step aside
+  const dragStyleFor = (i) => {
+    if (!drag) return undefined
+    const { from, to, dx, w } = drag
+    if (i === from) {
+      return { transform: `translateX(${dx}px)`, zIndex: 30, transition: 'none', filter: `drop-shadow(0 18px 30px rgba(0,0,0,0.6)) drop-shadow(0 0 18px ${C.gold}33)` }
+    }
+    let shift = 0
+    if (from < to && i > from && i <= to) shift = -w
+    if (from > to && i >= to && i < from) shift = w
+    return { transform: shift ? `translateX(${shift}px)` : 'none', transition: 'transform .25s cubic-bezier(.16,1,.3,1)' }
+  }
+
+  const hint = user && status === 'ready' && entries.some(e => e.anilistId)
+    ? (isCompact ? 'Tap ⋯, then drag the grip to reorder' : 'Drag a poster to reorder')
+    : null
+
   return (
-    <section className="alf-section" style={sectionGap(isCompact)}>
-      <SectionHeader title="Top 10 Anime" rune="ᛏ" isCompact={isCompact} />
+    <section ref={sectionRef} className="alf-section" style={sectionGap(isCompact)}>
+      <SectionHeader
+        title="Top 10 Anime" rune="ᛏ" isCompact={isCompact}
+        right={hint && (
+          <span style={{ fontFamily: FONT.story, fontStyle: 'italic', fontSize: isCompact ? 14 : 15, color: C.textDim }}>{hint}</span>
+        )}
+      />
+      <div aria-live="polite" style={visuallyHidden}>{liveMsg}</div>
       {actionError && status === 'ready' && (
         <div role="alert" style={{ marginBottom: 6, color: C.red, fontSize: 13, display: 'flex', alignItems: 'center', gap: 8 }}>
           <span aria-hidden="true" style={{ fontFamily: FONT.display }}>ᚾ</span>{actionError}
@@ -1044,9 +1484,17 @@ function Top10Section({ isCompact }) {
         >
           {entries.map((entry, i) => (
             <Top10Card
-              key={entry.position} entry={entry} index={i} isCompact={isCompact}
+              // Keyed by title, so a moved poster keeps its open menu and focus
+              key={entry.anilistId ? `t${entry.anilistId}` : `e${entry.position}`}
+              entry={entry} index={i} isCompact={isCompact}
               onEdit={() => openEdit(entry.position)}
               onClear={() => clearSlot(entry.position)}
+              onMove={(dir, focusKey) => reorder(i, i + dir, focusKey)}
+              onDragStart={(e, immediate) => startDrag(i, e, immediate)}
+              dragStyle={dragStyleFor(i)}
+              dragActive={!!drag}
+              canMove={canMove}
+              slotRef={el => { slotEls.current[i] = el }}
             />
           ))}
         </HorizontalScroll>
@@ -1060,6 +1508,85 @@ function Top10Section({ isCompact }) {
           onSaved={applyResponse}
         />
       )}
+    </section>
+  )
+}
+
+// ── 4b. BECAUSE YOU LIKED… ────────────────────────────────────────────────────
+// Recommendations from AniList for your three best-rated titles (7 or
+// higher), one request, minus anything already in your list.
+const REC_COUNT = 12
+
+function useRecommendations(anime, enabled) {
+  const seeds = useMemo(() => (
+    anime
+      .filter(a => a.anilistId && Number(a.rating) >= 7)
+      .sort((a, b) => Number(b.rating) - Number(a.rating) || lastTouched(b) - lastTouched(a))
+      .slice(0, 3)
+  ), [anime])
+  const key = enabled ? seeds.map(a => Number(a.anilistId)).join(',') : ''
+  const [state, setState] = useState({ key: '', groups: null, error: false })
+  const [retryKey, setRetryKey] = useState(0)
+
+  useEffect(() => {
+    if (!key) return
+    let cancelled = false
+    fetchRecommendations(key.split(',').map(Number))
+      .then(groups => { if (!cancelled) setState({ key, groups, error: false }) })
+      .catch(() => { if (!cancelled) setState({ key, groups: null, error: true }) })
+    return () => { cancelled = true }
+  }, [key, retryKey])
+
+  const current = state.key === key
+  return {
+    seeds,
+    groups: current ? state.groups : null,
+    loading: !!key && !current,
+    error: current && state.error,
+    retry: () => { setState({ key: '', groups: null, error: false }); setRetryKey(k => k + 1) },
+  }
+}
+
+function RecommendationsSection({ anime, enabled, isCompact }) {
+  const recs = useRecommendations(anime, enabled)
+  const { byAnilistId } = useAnimeList()
+
+  // Taken in turn from each liked title, so all three get a say
+  const items = useMemo(() => {
+    if (!recs.groups) return []
+    const titleOf = new Map(recs.seeds.map(a => [Number(a.anilistId), a.title]))
+    const seen = new Set(recs.seeds.map(a => Number(a.anilistId)))
+    const queues = recs.groups.map(g => g.items.filter(m => getCardCover(m)).map(m => ({ media: m, because: titleOf.get(g.seedId) })))
+    const out = []
+    for (let round = 0; out.length < REC_COUNT && queues.some(q => q.length); round++) {
+      for (const q of queues) {
+        while (q.length) {
+          const next = q.shift()
+          if (seen.has(next.media.id) || byAnilistId.has(next.media.id)) continue
+          seen.add(next.media.id)
+          out.push(next)
+          break
+        }
+        if (out.length >= REC_COUNT) break
+      }
+    }
+    return out
+  }, [recs.groups, recs.seeds, byAnilistId])
+
+  if (!enabled || !recs.seeds.length) return null
+  if (recs.loading || recs.error) {
+    return <RailFallback title="Because You Liked…" rune="ᚷ" rails={{ error: recs.error, retry: recs.retry }} isCompact={isCompact} />
+  }
+  if (!items.length) return null
+
+  return (
+    <section className="alf-section" style={sectionGap(isCompact)}>
+      <SectionHeader title="Because You Liked…" rune="ᚷ" count={items.length} isCompact={isCompact} />
+      <HorizontalScroll isCompact={isCompact} gap={isCompact ? '10px' : '16px'}>
+        {items.map(({ media, because }) => (
+          <AnimeCard key={media.id} item={media} isCompact={isCompact} note={because ? `Because you liked ${because}` : null} />
+        ))}
+      </HorizontalScroll>
     </section>
   )
 }
@@ -1299,33 +1826,58 @@ function useDashboardRails() {
   return { ...state, retry }
 }
 
-export default function Dashboard({ isCompact = false }) {
-  usePageTitle('Alfheim')
-  const { user, loading: authLoading } = useAuth()
-  const [list,      setList]      = useState({ anime: [], loading: true, error: false })
-  const [reloadKey, setReloadKey] = useState(0)
-  const rails = useDashboardRails()
+// The airing schedule for titles you're watching or plan to watch, in one
+// AniList request. A new set of titles keeps showing the last schedule
+// until its own arrives.
+function useAiring(anime, enabled) {
+  const key = useMemo(() => (
+    enabled
+      ? [...new Set(anime
+          .filter(a => (a.status === 'Watching' || a.status === 'Plan to Watch') && a.anilistId)
+          .map(a => Number(a.anilistId)))].sort((a, b) => a - b).join(',')
+      : ''
+  ), [anime, enabled])
+  const [state, setState] = useState({ key: '', map: null, error: false })
+  const [retryKey, setRetryKey] = useState(0)
 
   useEffect(() => {
-    if (authLoading) return
+    if (!key) return
     let cancelled = false
-    // Signed out: no personal list to fetch (avoids a guaranteed 401)
-    const request = user ? axios.get(API).then(r => r.data) : Promise.resolve([])
-    request
-      .then(anime => { if (!cancelled) setList({ anime: Array.isArray(anime) ? anime : [], loading: false, error: false }) })
-      .catch(err => {
-        console.error(err)
-        if (!cancelled) setList({ anime: [], loading: false, error: true })
-      })
+    fetchAiring(key.split(',').map(Number))
+      .then(map => { if (!cancelled) setState({ key, map, error: false }) })
+      .catch(() => { if (!cancelled) setState(st => ({ key, map: st.map, error: true })) })
     return () => { cancelled = true }
-  }, [user, authLoading, reloadKey])
+  }, [key, retryKey])
 
-  const retryList = () => {
-    setList({ anime: [], loading: true, error: false })
-    setReloadKey(k => k + 1)
+  return {
+    map: key ? state.map : null,
+    error: !!key && state.key === key && state.error,
+    retry: () => setRetryKey(k => k + 1),
   }
+}
 
-  const { anime, loading, error } = list
+// The time, refreshed every minute ("in 3h" counts down)
+function useNow(every = 60 * 1000) {
+  const [now, setNow] = useState(() => Date.now())
+  useEffect(() => {
+    const t = setInterval(() => setNow(Date.now()), every)
+    return () => clearInterval(t)
+  }, [every])
+  return now
+}
+
+export default function Dashboard({ isCompact = false }) {
+  usePageTitle('Alfheim')
+  // The realm's shared copy of your list (quick changes anywhere show here)
+  const list  = useAnimeList({ fresh: true })
+  const rails = useDashboardRails()
+  const now   = useNow()
+
+  const anime   = list.entries
+  const loading = list.status === 'loading'
+  const error   = list.status === 'error'
+  const ready   = list.status === 'ready'
+  const airing  = useAiring(anime, ready)
 
   return (
     <div style={{ width: '100%' }}>
@@ -1333,7 +1885,7 @@ export default function Dashboard({ isCompact = false }) {
       {error ? (
         <ErrorNotice
           message="Could not load your list, so your stats can’t be counted."
-          onRetry={retryList}
+          onRetry={list.reload}
           compact={isCompact}
           style={{ marginBottom: isCompact ? 40 : 60 }}
         />
@@ -1341,8 +1893,10 @@ export default function Dashboard({ isCompact = false }) {
         <StatsRow anime={anime} isCompact={isCompact} loading={loading} />
       )}
       <TrendingSection rails={rails} isCompact={isCompact} />
-      {!loading && !error && <CurrentlyWatchingSection anime={anime} isCompact={isCompact} />}
+      {!loading && !error && <CurrentlyWatchingSection anime={anime} isCompact={isCompact} airingMap={airing.map} now={now} />}
+      {ready && <ThisWeekSection anime={anime} airing={airing} isCompact={isCompact} now={now} />}
       <Top10Section isCompact={isCompact} />
+      <RecommendationsSection anime={anime} enabled={ready} isCompact={isCompact} />
       <RecentlyReleasedSection rails={rails} isCompact={isCompact} />
       <ExploreSection rails={rails} isCompact={isCompact} />
       {!loading && !error && <RecentlyAddedSection anime={anime} isCompact={isCompact} />}

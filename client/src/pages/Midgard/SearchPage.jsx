@@ -1,12 +1,16 @@
 // client/src/pages/Midgard/SearchPage.jsx
 import { useState, useEffect, useMemo, useRef } from 'react'
+import { useSearchParams } from 'react-router-dom'
 import { searchDramasWithMeta, searchDramasPage, detectDramaType, normalizeSearchQuery } from '../../utils/tmdbSearch'
 import { useIsCompact } from '../../hooks/useMediaQuery'
 import { C, FONT, TYPE_COLOR } from './theme'
 import { SerpentEmblem, Filigree, RuneStone, KnotRule } from './ornaments'
 import InfoLink from './InfoLink'
-import { tmdbImg } from './entryShared'
+import { tmdbImg, itemTitle, itemDate, cardLabel } from './entryShared'
 import { usePageTitle } from '../../hooks/usePageTitle'
+import { useMyList } from './myListStore'
+import { ListStatusChip, QuickMenu } from './QuickActions'
+import KindToggle from './KindToggle'
 
 const FILTERS = [
   { label: 'All',    display: 'All',      color: C.primary },
@@ -25,10 +29,12 @@ const EASE = 'cubic-bezier(.16,1,.3,1)'
 const SNAPSHOT_TTL = 15 * 60 * 1000
 let searchSnapshot = null
 
-function readSnapshot(term) {
+const snapKey = (term, kind) => `${kind}:${normalizeSearchQuery(term)}`
+
+function readSnapshot(term, kind) {
   const snap = searchSnapshot
   if (!term || !snap) return null
-  if (snap.key !== normalizeSearchQuery(term) || Date.now() - snap.at > SNAPSHOT_TTL) return null
+  if (snap.key !== snapKey(term, kind) || Date.now() - snap.at > SNAPSHOT_TTL) return null
   return snap
 }
 
@@ -141,12 +147,14 @@ function FilterPill({ label, count, active, color, onClick, isCompact }) {
 }
 
 // ── Result card ───────────────────────────────────────────────────────────────
-function ResultCard({ item, isCompact, index }) {
+function ResultCard({ item, kind, isCompact, index }) {
   const [hovered, setHovered] = useState(false)
+  const myList = useMyList()
+  const entry = myList.find(kind, item.id)
   const type = detectType(item)
   const tColor = type.color
-  const title = item.name || item.original_name
-  const year = item.first_air_date ? item.first_air_date.split('-')[0] : null
+  const title = itemTitle(item)
+  const year = itemDate(item) ? itemDate(item).split('-')[0] : null
   const rating = item.vote_average ? item.vote_average.toFixed(1) : null
   const hasRating = rating && parseFloat(rating) > 0
   const country = item.origin_country?.length > 0 ? item.origin_country[0] : null
@@ -154,20 +162,27 @@ function ResultCard({ item, isCompact, index }) {
   const on  = () => setHovered(true)
   const off = () => setHovered(false)
 
+  // The quick menu is the link's sibling (never inside it), over the poster
   return (
-    <InfoLink
-      id={item.id}
-      aria-label={title}
+    <div
       onMouseEnter={on}
       onMouseLeave={off}
       onFocus={on}
       onBlur={off}
       style={{
-        cursor: 'pointer', display: 'flex', flexDirection: 'column', minWidth: 0,
-        borderRadius: RADIUS,
+        position: 'relative', minWidth: 0, borderRadius: RADIUS,
         transform: hovered ? 'translateY(-8px)' : 'none',
         transition: `transform .45s ${EASE}`,
         animation: `mid-rise .6s ${EASE} ${Math.min(index, 14) * 35}ms backwards`,
+      }}
+    >
+    <InfoLink
+      id={item.id}
+      kind={kind}
+      aria-label={cardLabel(title, entry)}
+      style={{
+        cursor: 'pointer', display: 'flex', flexDirection: 'column', minWidth: 0,
+        borderRadius: RADIUS,
       }}
     >
       <div style={{ position: 'relative', width: '100%', aspectRatio: POSTER_RATIO }}>
@@ -206,6 +221,7 @@ function ResultCard({ item, isCompact, index }) {
           <div style={{ position: 'absolute', inset: 0, background: 'linear-gradient(180deg, rgba(3,7,10,0.45), transparent 28%, transparent 62%, rgba(3,7,10,0.7))' }} />
 
           <PosterBadge color={tColor} style={{ top: 8, left: 8, fontSize: isCompact ? 8 : 9 }}>{typeLabel(type.label)}</PosterBadge>
+          <ListStatusChip entry={entry} compact={isCompact} style={{ bottom: 8, left: 8, maxWidth: hasRating ? '58%' : 'calc(100% - 16px)' }} />
           {hasRating && (
             <PosterBadge color={C.gold} style={{ bottom: 8, right: 8, fontSize: isCompact ? 9 : 10, fontWeight: 700 }}>
               <StarIcon size={isCompact ? 8 : 9} color={C.gold} />{rating}
@@ -246,14 +262,19 @@ function ResultCard({ item, isCompact, index }) {
               {country}
             </span>
           )}
+          {kind === 'movie' && (
+            <span style={{ fontSize: 9.5, color: C.gold, opacity: .85, fontFamily: FONT.display, letterSpacing: '0.14em' }}>FILM</span>
+          )}
         </div>
       </div>
     </InfoLink>
+    <QuickMenu item={item} kind={kind} disc={isCompact ? 26 : 28} style={{ position: 'absolute', top: 0, right: 0 }} />
+    </div>
   )
 }
 
 // ── Empty state ───────────────────────────────────────────────────────────────
-function EmptyResults({ query, filterLabel, isCompact }) {
+function EmptyResults({ query, filterLabel, film, isCompact }) {
   return (
     <div style={{
       gridColumn: '1 / -1',
@@ -279,9 +300,9 @@ function EmptyResults({ query, filterLabel, isCompact }) {
       </div>
       <div style={{ fontFamily: FONT.story, fontStyle: 'italic', fontSize: isCompact ? 16 : 18, color: C.textMuted, lineHeight: 1.5, overflowWrap: 'anywhere' }}>
         {filterLabel ? (
-          <>No {filterLabel} dramas among the results for <span style={{ color: C.primary }}>“{query}”</span> — try another filter</>
+          <>No {filterLabel} {film ? 'films' : 'dramas'} among the results for <span style={{ color: C.primary }}>“{query}”</span> — try another filter</>
         ) : (
-          <>No dramas found for <span style={{ color: C.primary }}>“{query}”</span> — try a different title</>
+          <>No {film ? 'films' : 'dramas'} found for <span style={{ color: C.primary }}>“{query}”</span> — try a different title</>
         )}
       </div>
     </div>
@@ -323,8 +344,11 @@ function SearchError({ query, onRetry, isCompact }) {
 export default function SearchPage({ query: initialQuery, onSearch }) {
   const initialTerm = (initialQuery || '').trim()
   usePageTitle(initialTerm ? `Search: ${initialTerm} · Midgard` : 'Search · Midgard')
+  // Series or films (?kind=movie), kept in the URL so Back restores it
+  const [searchParams, setSearchParams] = useSearchParams()
+  const kind = searchParams.get('kind') === 'movie' ? 'movie' : 'tv'
   // Back to this query: start from what was on screen instead of refetching
-  const [restored]                      = useState(() => readSnapshot(initialTerm))
+  const [restored]                      = useState(() => readSnapshot(initialTerm, kind))
   const [query, setQuery]               = useState(initialQuery || '')
   const [results, setResults]           = useState(restored?.results ?? [])
   // Seeded from the URL query so the mount search needs no synchronous setState
@@ -342,10 +366,10 @@ export default function SearchPage({ query: initialQuery, onSearch }) {
   const isCompact = useIsCompact()
 
   // Async part of a search; responses from superseded requests are ignored.
-  const fetchResults = async (q) => {
+  const fetchResults = async (q, k = kind) => {
     const reqId = ++searchReq.current
     try {
-      const res = await searchDramasWithMeta(q)
+      const res = await searchDramasWithMeta(q, k)
       if (reqId === searchReq.current) { setResults(res.results); setNextPage(res.nextPage); setFailed(false) }
     } catch {
       if (reqId === searchReq.current) { setResults([]); setNextPage(null); setFailed(true) }
@@ -354,7 +378,7 @@ export default function SearchPage({ query: initialQuery, onSearch }) {
     }
   }
 
-  const runSearch = (q) => {
+  const runSearch = (q, k = kind) => {
     if (!q.trim()) return
     setLoading(true)
     setSearched(q.trim())
@@ -365,7 +389,19 @@ export default function SearchPage({ query: initialQuery, onSearch }) {
     // the button stuck disabled
     setMoreLoading(false)
     setActiveFilter('All')
-    fetchResults(q)
+    fetchResults(q, k)
+  }
+
+  // Series ⇄ Films: same term, the other catalogue
+  const setKind = k => {
+    if (k === kind) return
+    setSearchParams(prev => {
+      const next = new URLSearchParams(prev)
+      if (k === 'movie') next.set('kind', 'movie')
+      else next.delete('kind')
+      return next
+    }, { replace: true })
+    if (searched) runSearch(searched, k)
   }
 
   // Appends the next TMDB page (ranked within itself, after what's shown).
@@ -380,7 +416,7 @@ export default function SearchPage({ query: initialQuery, onSearch }) {
       let page = nextPage, added = []
       let res
       for (let tries = 0; tries < 3 && page; tries++) {
-        res = await searchDramasPage(term, page)
+        res = await searchDramasPage(term, page, kind)
         if (reqId !== searchReq.current) return
         added = res.results
         page = res.nextPage
@@ -406,8 +442,8 @@ export default function SearchPage({ query: initialQuery, onSearch }) {
   // Keep the snapshot Back restores in step with what's on screen
   useEffect(() => {
     if (loading || failed || !searched || !results.length) return
-    searchSnapshot = { key: normalizeSearchQuery(searched), at: Date.now(), results, nextPage, activeFilter }
-  }, [loading, failed, searched, results, nextPage, activeFilter])
+    searchSnapshot = { key: snapKey(searched, kind), at: Date.now(), results, nextPage, activeFilter }
+  }, [loading, failed, searched, results, nextPage, activeFilter, kind])
 
   const filtered = useMemo(() => (
     activeFilter === 'All'
@@ -454,14 +490,14 @@ export default function SearchPage({ query: initialQuery, onSearch }) {
           </span>
           <input
             type="search"
-            aria-label="Search dramas"
+            aria-label={kind === 'movie' ? 'Search films' : 'Search dramas'}
             enterKeyHint="search"
             value={query}
             onChange={e => setQuery(e.target.value)}
             onKeyDown={handleKeyDown}
             onFocus={() => setFocused(true)}
             onBlur={() => setFocused(false)}
-            placeholder="Search dramas…"
+            placeholder={kind === 'movie' ? 'Search films…' : 'Search dramas…'}
             style={{
               width: '100%', height: fieldH,
               padding: isCompact ? '0 16px 0 44px' : '0 20px 0 48px',
@@ -509,6 +545,7 @@ export default function SearchPage({ query: initialQuery, onSearch }) {
       {/* Results header */}
       {searched && (
         <div className="mid-section" style={{ marginBottom: isCompact ? 16 : 20 }}>
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: isCompact ? 10 : 14, minWidth: 0 }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: isCompact ? 10 : 14, minWidth: 0 }}>
             <RuneStone rune="ᛚ" color={C.gold} size={isCompact ? 26 : 30} />
             <h2 style={{
@@ -525,6 +562,8 @@ export default function SearchPage({ query: initialQuery, onSearch }) {
                 {filtered.length} result{filtered.length !== 1 ? 's' : ''}
               </span>
             )}
+          </div>
+          <KindToggle kind={kind} onChange={setKind} isCompact={isCompact} label="Search series or films" />
           </div>
           <KnotRule color={C.gold} style={{ marginTop: 12 }} />
         </div>
@@ -575,12 +614,13 @@ export default function SearchPage({ query: initialQuery, onSearch }) {
           <EmptyResults
             query={searched}
             filterLabel={results.length > 0 ? FILTERS.find(f => f.label === activeFilter)?.display : null}
+            film={kind === 'movie'}
             isCompact={isCompact}
           />
         )}
 
         {!loading && filtered.map((item, i) => (
-          <ResultCard key={item.id} item={item} index={i} isCompact={isCompact} />
+          <ResultCard key={item.id} item={item} kind={kind} index={i} isCompact={isCompact} />
         ))}
       </div>
 

@@ -17,6 +17,7 @@ import { C, FONT } from './theme'
 import { Filigree, RuneStone, ElvenStar } from './ornaments'
 import { STATUS_CONFIG, STATUSES, myRatingColor } from './entryShared'
 import { useDialog } from './useDialog'
+import { upsertEntry, reloadList, removeEntryLocal, restoreEntry, showUndo } from './listStore'
 import { safeHttpUrl } from '../../utils/safeUrl'
 
 const API = '/api/media/anime'
@@ -373,6 +374,9 @@ export default function EntryModal({ animeData, existingEntry: existingProp, onC
       const res = existingEntry?._id
         ? await axios.put(`${API}/${existingEntry._id}`, payload)
         : await axios.post(API, payload)
+      // Every card, badge and count in the realm follows the saved entry
+      if (res?.data?._id) upsertEntry(res.data)
+      else reloadList({ quiet: true })
       onSaved(res?.data)
     } catch (err) {
       if (!existingEntry?._id && err.response?.status === 409 && await switchToStored()) return
@@ -394,6 +398,7 @@ export default function EntryModal({ animeData, existingEntry: existingProp, onC
       const next = buildForm(stored)
       autoDates.current = {}
       setExistingEntry(stored)
+      upsertEntry(stored)
       setInitialForm(next)
       setForm(next)
       setCover(''); setPlatName(''); setPlatUrl('')
@@ -414,6 +419,11 @@ export default function EntryModal({ animeData, existingEntry: existingProp, onC
     setDeleting(true)
     try {
       await axios.delete(`${API}/${existingEntry._id}`)
+      // The shared list's copy is the freshest (a quick status change may
+      // have happened since this form opened); Undo puts that back
+      const removed = removeEntryLocal(existingEntry._id) || existingEntry
+      const name = removed.title || title
+      showUndo(`Removed “${name}”`, () => restoreEntry(removed))
       onDeleted(existingEntry._id)
     } catch {
       setError('Delete failed')

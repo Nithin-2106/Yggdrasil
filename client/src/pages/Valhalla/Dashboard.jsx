@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef, useCallback } from 'react'
+import { useState, useEffect, useRef, useCallback, useId, useMemo } from 'react'
 import axios from 'axios'
 import Counter from '../../components/Counter'
 import { useAuth } from '../../context/AuthContext'
@@ -21,7 +21,13 @@ import { ErrorNotice, AniListBusyNote } from './StatusNotes'
 import { infoPath, cardCover } from './links'
 import CoverImg from './CoverImg'
 import { readAdultPref } from './adultPref'
+import { anilistFetch } from '../../utils/anilistClient'
+import { withCache, Uncached } from '../../utils/apiCache'
 import { useMangaList } from './listCache'
+import { InListChip, BehindChip, QuickMenu } from './quickActions'
+import { useListEntry } from './listIndex'
+import { useLatestChapters, behindOf } from './chaptersBehind'
+import { announce } from './realmToast'
 
 const TOP10 = '/api/mangatop10'
 
@@ -203,8 +209,12 @@ function HorizontalScroll({
 }
 
 // ── Manga card (shared by Trending / Recently Released / Explore) ─────────────
-function MangaCard({ item, isCompact }) {
+// The link and the ⋯ quick menu are siblings inside one wrapper, so the
+// menu never opens the Info page. Titles already in the list wear their
+// status chip. `because` adds a "because you liked …" line.
+function MangaCard({ item, isCompact, because }) {
   const [hovered, setHovered] = useState(false)
+  const { entry } = useListEntry(item.id)
   const type   = detectMangaType(item)
   const tColor = TYPE_COLOR[type] || C.primary
   const cover  = cardCover(item)
@@ -215,68 +225,88 @@ function MangaCard({ item, isCompact }) {
 
   const w = isCompact ? CARD_W.compact : CARD_W.full
   const h = isCompact ? CARD_H.compact : CARD_H.full
+  const lift = hovered ? 'translateY(-8px)' : 'none'
 
   return (
-    <Link
-      to={infoPath(item.id)}
-      className="val-card"
-      aria-label={title}
+    <div
       onMouseEnter={() => setHovered(true)}
       onMouseLeave={() => setHovered(false)}
-      style={{
-        display: 'block', color: 'inherit', textDecoration: 'none',
-        flexShrink: 0, width: w, cursor: 'pointer', scrollSnapAlign: 'start', borderRadius: RADIUS,
-        transform: hovered ? 'translateY(-8px)' : 'none',
-        transition: 'transform .45s cubic-bezier(.16,1,.3,1)',
-      }}
+      style={{ position: 'relative', flexShrink: 0, width: w, scrollSnapAlign: 'start' }}
     >
-      <div style={{
-        width: w, height: h, background: C.surface, borderRadius: RADIUS,
-        border: `1px solid ${hovered ? tColor + 'aa' : 'rgba(255,255,255,0.06)'}`,
-        overflow: 'hidden', position: 'relative',
-        boxShadow: hovered
-          ? `0 22px 50px rgba(0,0,0,0.65), 0 0 30px ${tColor}33`
-          : '0 8px 22px rgba(0,0,0,0.45)',
-        transition: 'border-color .3s ease, box-shadow .3s ease',
-      }}>
-        {cover
-          ? <img src={cover} alt="" loading="lazy" style={{ width: '100%', height: '100%', objectFit: 'cover', transform: hovered ? 'scale(1.06)' : 'none', transition: 'transform .6s cubic-bezier(.16,1,.3,1)' }} />
-          : placeholder(isCompact ? 26 : 34)
-        }
-        {/* soft shade so badges read on bright art */}
-        <div style={{ position: 'absolute', inset: 0, background: 'linear-gradient(180deg, rgba(12,8,6,0.45), transparent 28%, transparent 62%, rgba(12,8,6,0.7))' }} />
-        <PosterBadge color={tColor} style={{ top: 8, left: 8, fontSize: isCompact ? 8 : 9 }}>{type}</PosterBadge>
-        {hasScore && (
-          <PosterBadge color={C.gold} style={{ bottom: 8, right: 8, fontSize: isCompact ? 9 : 10, fontWeight: 700 }}>
-            ★ {score}
-          </PosterBadge>
-        )}
+      <Link
+        to={infoPath(item.id)}
+        className="val-card"
+        aria-label={entry ? `${title} (in your list: ${entry.status})` : title}
+        style={{
+          display: 'block', color: 'inherit', textDecoration: 'none',
+          width: w, cursor: 'pointer', borderRadius: RADIUS,
+          transform: lift,
+          transition: 'transform .45s cubic-bezier(.16,1,.3,1)',
+        }}
+      >
         <div style={{
-          position: 'absolute', inset: 0,
-          background: `linear-gradient(to top, ${tColor}40, transparent 55%)`,
-          opacity: hovered ? 1 : 0, transition: 'opacity .3s',
-        }} />
-        <div style={{ opacity: hovered ? 1 : 0, transition: 'opacity .3s' }}>
-          <Filigree color={tColor} size={isCompact ? 10 : 13} opacity={0.9} />
+          width: w, height: h, background: C.surface, borderRadius: RADIUS,
+          border: `1px solid ${hovered ? tColor + 'aa' : 'rgba(255,255,255,0.06)'}`,
+          overflow: 'hidden', position: 'relative',
+          boxShadow: hovered
+            ? `0 22px 50px rgba(0,0,0,0.65), 0 0 30px ${tColor}33`
+            : '0 8px 22px rgba(0,0,0,0.45)',
+          transition: 'border-color .3s ease, box-shadow .3s ease',
+        }}>
+          {cover
+            ? <img src={cover} alt="" loading="lazy" style={{ width: '100%', height: '100%', objectFit: 'cover', transform: hovered ? 'scale(1.06)' : 'none', transition: 'transform .6s cubic-bezier(.16,1,.3,1)' }} />
+            : placeholder(isCompact ? 26 : 34)
+          }
+          {/* soft shade so badges read on bright art */}
+          <div style={{ position: 'absolute', inset: 0, background: 'linear-gradient(180deg, rgba(12,8,6,0.45), transparent 28%, transparent 62%, rgba(12,8,6,0.7))' }} />
+          <PosterBadge color={tColor} style={{ top: 8, left: 8, fontSize: isCompact ? 8 : 9 }}>{type}</PosterBadge>
+          {entry && <InListChip status={entry.status} isCompact={isCompact} style={{ top: isCompact ? 29 : 33, left: 8 }} />}
+          {hasScore && (
+            <PosterBadge color={C.gold} style={{ bottom: 8, right: 8, fontSize: isCompact ? 9 : 10, fontWeight: 700 }}>
+              ★ {score}
+            </PosterBadge>
+          )}
+          <div style={{
+            position: 'absolute', inset: 0,
+            background: `linear-gradient(to top, ${tColor}40, transparent 55%)`,
+            opacity: hovered ? 1 : 0, transition: 'opacity .3s',
+          }} />
+          <div style={{ opacity: hovered ? 1 : 0, transition: 'opacity .3s' }}>
+            <Filigree color={tColor} size={isCompact ? 10 : 13} opacity={0.9} />
+          </div>
         </div>
-      </div>
-      <div style={{ marginTop: 10, padding: '0 2px' }}>
-        <div style={{
-          fontSize: isCompact ? 12 : 13.5, fontWeight: 600,
-          color: hovered ? C.text : C.textMuted,
-          transition: 'color .25s', lineHeight: 1.35,
-          overflow: 'hidden', display: '-webkit-box',
-          WebkitLineClamp: 2, WebkitBoxOrient: 'vertical',
-        }}>{title}</div>
-        <div style={{ display: 'flex', gap: 8, alignItems: 'center', marginTop: 5 }}>
-          {year && <span style={{ fontSize: 11, color: C.textDim }}>{year}</span>}
-          {year && item.chapters > 0 && <span aria-hidden="true" style={{ width: 3, height: 3, borderRadius: '50%', background: C.textDim }} />}
-          {item.chapters > 0 && (
-            <span style={{ fontSize: 10, color: tColor, opacity: .85, fontFamily: FONT.display, letterSpacing: '0.08em' }}>{item.chapters} ch</span>
+        <div style={{ marginTop: 10, padding: '0 2px' }}>
+          <div style={{
+            fontSize: isCompact ? 12 : 13.5, fontWeight: 600,
+            color: hovered ? C.text : C.textMuted,
+            transition: 'color .25s', lineHeight: 1.35,
+            overflow: 'hidden', display: '-webkit-box',
+            WebkitLineClamp: 2, WebkitBoxOrient: 'vertical',
+          }}>{title}</div>
+          <div style={{ display: 'flex', gap: 8, alignItems: 'center', marginTop: 5 }}>
+            {year && <span style={{ fontSize: 11, color: C.textDim }}>{year}</span>}
+            {year && item.chapters > 0 && <span aria-hidden="true" style={{ width: 3, height: 3, borderRadius: '50%', background: C.textDim }} />}
+            {item.chapters > 0 && (
+              <span style={{ fontSize: 10, color: tColor, opacity: .85, fontFamily: FONT.display, letterSpacing: '0.08em' }}>{item.chapters} ch</span>
+            )}
+          </div>
+          {because && (
+            <div style={{
+              marginTop: 5, fontFamily: FONT.story, fontStyle: 'italic', fontSize: isCompact ? 12 : 13,
+              color: C.textDim, lineHeight: 1.3,
+              overflow: 'hidden', display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical',
+              overflowWrap: 'anywhere',
+            }}>
+              because you liked <span style={{ color: C.gold }}>{because}</span>
+            </div>
           )}
         </div>
-      </div>
-    </Link>
+      </Link>
+      <QuickMenu
+        entry={entry} media={item} title={title} ring={isCompact ? 26 : 28}
+        style={{ top: 0, right: 0, transform: lift, transition: 'transform .45s cubic-bezier(.16,1,.3,1)' }}
+      />
+    </div>
   )
 }
 
@@ -447,7 +477,7 @@ function TrendingSection({ dash, isCompact }) {
 }
 
 // ── 3. CURRENTLY READING ──────────────────────────────────────────────────────
-function ReadingCard({ manga, isCompact }) {
+function ReadingCard({ manga, isCompact, behind }) {
   const [hovered, setHovered] = useState(false)
   const type     = manga.type || 'Manga'
   const tColor   = TYPE_COLOR[type] || C.primary
@@ -461,64 +491,77 @@ function ReadingCard({ manga, isCompact }) {
   const w = isCompact ? CARD_W.compact : 156
   const h = isCompact ? CARD_H.compact : 224
 
-  // A real link when the entry has an AniList page; a plain card otherwise
+  const lift = hovered ? 'translateY(-8px)' : 'none'
+  const behindLabel = behind == null ? '' : behind === 0 ? ', caught up' : `, ${behind} chapters behind`
+
+  // A real link when the entry has an AniList page; a plain card otherwise.
+  // The ⋯ status menu sits beside it in the wrapper, never inside.
   const Shell = canNav ? Link : 'div'
   return (
-    <Shell
-      {...(canNav ? { to: infoPath(manga.anilistId), className: 'val-card', 'aria-label': manga.title } : {})}
+    <div
       onMouseEnter={() => setHovered(true)}
       onMouseLeave={() => setHovered(false)}
-      style={{
-        display: 'block', color: 'inherit', textDecoration: 'none',
-        flexShrink: 0, width: w, borderRadius: RADIUS, scrollSnapAlign: 'start',
-        cursor: canNav ? 'pointer' : 'default',
-        transform: hovered ? 'translateY(-8px)' : 'none',
-        transition: 'transform .45s cubic-bezier(.16,1,.3,1)',
-      }}
+      style={{ position: 'relative', flexShrink: 0, width: w, scrollSnapAlign: 'start' }}
     >
-      <div style={{
-        width: w, height: h, background: C.surface, borderRadius: RADIUS,
-        border: `1px solid ${hovered ? C.primary + 'aa' : 'rgba(255,255,255,0.06)'}`,
-        overflow: 'hidden', position: 'relative',
-        boxShadow: hovered ? `0 22px 50px rgba(0,0,0,0.6), 0 0 30px ${C.primary}33` : '0 8px 22px rgba(0,0,0,0.45)',
-        transition: 'border-color .3s ease, box-shadow .3s ease',
-      }}>
-        {manga.coverImage
-          ? <CoverImg src={manga.coverImage} alt="" loading="lazy" style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
-          : placeholder(isCompact ? 26 : 34)
-        }
-        <div style={{ position: 'absolute', inset: 0, background: 'linear-gradient(180deg, rgba(12,8,6,0.45), transparent 30%, transparent 55%, rgba(12,8,6,0.85))' }} />
-        <PosterBadge color={tColor} style={{ top: 8, left: 8, fontSize: isCompact ? 8 : 9 }}>{type}</PosterBadge>
-        {(chTotal || chCur > 0) && (
-          <div style={{ position: 'absolute', left: 10, right: 10, bottom: 10, display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', fontFamily: FONT.display }}>
-            <span style={{ fontSize: isCompact ? 9 : 10, letterSpacing: '0.18em', color: C.primary }}>CH</span>
-            <span style={{ fontSize: isCompact ? 12 : 14, fontWeight: 700, color: C.text }}>
-              {chCur}{chTotal && <span style={{ color: C.textMuted, fontWeight: 400 }}> / {chTotal}</span>}
-            </span>
+      <Shell
+        {...(canNav ? { to: infoPath(manga.anilistId), className: 'val-card', 'aria-label': manga.title + behindLabel } : {})}
+        style={{
+          display: 'block', color: 'inherit', textDecoration: 'none',
+          width: w, borderRadius: RADIUS,
+          cursor: canNav ? 'pointer' : 'default',
+          transform: lift,
+          transition: 'transform .45s cubic-bezier(.16,1,.3,1)',
+        }}
+      >
+        <div style={{
+          width: w, height: h, background: C.surface, borderRadius: RADIUS,
+          border: `1px solid ${hovered ? C.primary + 'aa' : 'rgba(255,255,255,0.06)'}`,
+          overflow: 'hidden', position: 'relative',
+          boxShadow: hovered ? `0 22px 50px rgba(0,0,0,0.6), 0 0 30px ${C.primary}33` : '0 8px 22px rgba(0,0,0,0.45)',
+          transition: 'border-color .3s ease, box-shadow .3s ease',
+        }}>
+          {manga.coverImage
+            ? <CoverImg src={manga.coverImage} alt="" loading="lazy" style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
+            : placeholder(isCompact ? 26 : 34)
+          }
+          <div style={{ position: 'absolute', inset: 0, background: 'linear-gradient(180deg, rgba(12,8,6,0.45), transparent 30%, transparent 55%, rgba(12,8,6,0.85))' }} />
+          <PosterBadge color={tColor} style={{ top: 8, left: 8, fontSize: isCompact ? 8 : 9 }}>{type}</PosterBadge>
+          {(chTotal || chCur > 0) && (
+            <div style={{ position: 'absolute', left: 10, right: 10, bottom: 10, display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', fontFamily: FONT.display }}>
+              <span style={{ fontSize: isCompact ? 9 : 10, letterSpacing: '0.18em', color: C.primary }}>CH</span>
+              <span style={{ fontSize: isCompact ? 12 : 14, fontWeight: 700, color: C.text }}>
+                {chCur}{chTotal && <span style={{ color: C.textMuted, fontWeight: 400 }}> / {chTotal}</span>}
+              </span>
+            </div>
+          )}
+          <div style={{ opacity: hovered ? 1 : 0, transition: 'opacity .3s' }}>
+            <Filigree color={C.primary} size={isCompact ? 10 : 13} opacity={0.9} />
+          </div>
+        </div>
+        {progress !== null && (
+          <div style={{ height: 3, background: 'rgba(255,255,255,0.07)', marginTop: 8, borderRadius: 3, overflow: 'hidden' }}>
+            <div style={{
+              height: '100%', width: `${Math.min(progress, 100)}%`, borderRadius: 3,
+              background: `linear-gradient(to right, ${C.aurora}, ${C.primary})`,
+              boxShadow: `0 0 8px ${C.primary}`,
+              transition: 'width .5s ease',
+            }} />
           </div>
         )}
-        <div style={{ opacity: hovered ? 1 : 0, transition: 'opacity .3s' }}>
-          <Filigree color={C.primary} size={isCompact ? 10 : 13} opacity={0.9} />
-        </div>
-      </div>
-      {progress !== null && (
-        <div style={{ height: 3, background: 'rgba(255,255,255,0.07)', marginTop: 8, borderRadius: 3, overflow: 'hidden' }}>
-          <div style={{
-            height: '100%', width: `${Math.min(progress, 100)}%`, borderRadius: 3,
-            background: `linear-gradient(to right, ${C.aurora}, ${C.primary})`,
-            boxShadow: `0 0 8px ${C.primary}`,
-            transition: 'width .5s ease',
-          }} />
-        </div>
-      )}
-      <div style={{
-        marginTop: 8, fontSize: isCompact ? 12 : 13, fontWeight: 600,
-        color: hovered ? C.text : C.textMuted,
-        transition: 'color .3s', lineHeight: 1.3,
-        overflow: 'hidden', display: '-webkit-box',
-        WebkitLineClamp: 2, WebkitBoxOrient: 'vertical',
-      }}>{manga.title}</div>
-    </Shell>
+        <div style={{
+          marginTop: 8, fontSize: isCompact ? 12 : 13, fontWeight: 600,
+          color: hovered ? C.text : C.textMuted,
+          transition: 'color .3s', lineHeight: 1.3,
+          overflow: 'hidden', display: '-webkit-box',
+          WebkitLineClamp: 2, WebkitBoxOrient: 'vertical',
+        }}>{manga.title}</div>
+        {behind != null && <BehindChip behind={behind} small style={{ marginTop: 6 }} />}
+      </Shell>
+      <QuickMenu
+        entry={manga} title={manga.title} ring={isCompact ? 26 : 28}
+        style={{ top: 0, right: 0, transform: lift, transition: 'transform .45s cubic-bezier(.16,1,.3,1)' }}
+      />
+    </div>
   )
 }
 
@@ -528,12 +571,14 @@ function CurrentlyReadingSection({ manga, isCompact }) {
   const reading = manga
     .filter(m => m.status === 'Reading')
     .sort((a, b) => touched(b) - touched(a))
+  // Latest released chapters (MangaUpdates / AniList), cached for hours
+  const latest = useLatestChapters(reading)
   if (!reading.length) return null
   return (
     <section className="val-section" style={sectionGap(isCompact)}>
       <SectionHeader title="Currently Reading" rune="ᚹ" count={reading.length} isCompact={isCompact} />
       <HorizontalScroll memoryKey="reading" isCompact={isCompact} gap={isCompact ? '10px' : '16px'}>
-        {reading.map(m => <ReadingCard key={m._id} manga={m} isCompact={isCompact} />)}
+        {reading.map(m => <ReadingCard key={m._id} manga={m} isCompact={isCompact} behind={behindOf(m, latest)} />)}
       </HorizontalScroll>
     </section>
   )
@@ -758,7 +803,20 @@ function MoreIcon({ size = 16 }) {
   )
 }
 
-function Top10Card({ entry, index, onEdit, onClear, isCompact }) {
+function GripIcon({ size = 14 }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+      <circle cx="9" cy="6" r="1.7" /><circle cx="15" cy="6" r="1.7" />
+      <circle cx="9" cy="12" r="1.7" /><circle cx="15" cy="12" r="1.7" />
+      <circle cx="9" cy="18" r="1.7" /><circle cx="15" cy="18" r="1.7" />
+    </svg>
+  )
+}
+
+// `drag` is this card's part in a reorder: { dx } while it is being
+// dragged, `target` when it is where the dragged card would land.
+// `handle` holds the drag handle's props (pointer + arrow keys).
+function Top10Card({ entry, index, onEdit, onClear, isCompact, cardRef, drag, target, handle }) {
   const [hovered,    setHovered]    = useState(false)
   const [menuOpen,   setMenuOpen]   = useState(false)
   const [confirming, setConfirming] = useState(false)
@@ -814,9 +872,12 @@ function Top10Card({ entry, index, onEdit, onClear, isCompact }) {
 
   return (
     <div
-      ref={wrapperRef}
-      className="val-top10"
-      style={{ position: 'relative', flexShrink: 0, display: 'flex', alignItems: 'flex-end', paddingBottom: actionsGap, scrollSnapAlign: 'start' }}
+      ref={el => { wrapperRef.current = el; cardRef?.(el) }}
+      className={`val-top10${drag ? ' val-t10-dragging' : ''}`}
+      style={{
+        position: 'relative', flexShrink: 0, display: 'flex', alignItems: 'flex-end', paddingBottom: actionsGap, scrollSnapAlign: 'start',
+        ...(drag ? { zIndex: 20, transform: `translateX(${drag.dx}px) scale(1.03)`, filter: 'drop-shadow(0 18px 30px rgba(0,0,0,0.6))' } : {}),
+      }}
       onPointerEnter={e => { if (e.pointerType === 'mouse') setHovered(true) }}
       onPointerLeave={e => { if (e.pointerType === 'mouse') { setHovered(false); if (!menuOpen) setConfirming(false) } }}
     >
@@ -852,9 +913,11 @@ function Top10Card({ entry, index, onEdit, onClear, isCompact }) {
           overflow: 'hidden', cursor: 'pointer',
           transform: hovered ? 'translateY(-10px)' : 'none',
           transformOrigin: 'bottom center', transition: 'transform .45s cubic-bezier(.16,1,.3,1), border-color .3s, box-shadow .3s',
-          boxShadow: hovered && !isEmpty
-            ? `0 24px 54px rgba(0,0,0,0.75), 0 0 30px ${rankColor}33`
-            : '0 8px 22px rgba(0,0,0,0.45)',
+          boxShadow: target
+            ? `0 0 0 2px ${C.gold}, 0 0 30px ${C.gold}55`
+            : hovered && !isEmpty
+              ? `0 24px 54px rgba(0,0,0,0.75), 0 0 30px ${rankColor}33`
+              : '0 8px 22px rgba(0,0,0,0.45)',
         }}
       >
         {isEmpty ? (
@@ -911,6 +974,35 @@ function Top10Card({ entry, index, onEdit, onClear, isCompact }) {
         </button>
       )}
 
+      {/* Drag handle: drag to reorder (mouse or touch; only the handle
+          starts a drag, so the rail still scrolls), or focus it and use
+          the arrow keys */}
+      {!isEmpty && handle && !(isCompact && showActions) && (
+        <button
+          type="button"
+          className="val-t10-handle"
+          data-t10-handle={entry.anilistId}
+          aria-label={`Reorder ${entry.title}, rank ${index + 1} of 10`}
+          aria-describedby={handle.hintId}
+          onPointerDown={handle.onPointerDown}
+          onKeyDown={handle.onKeyDown}
+          onClick={e => e.preventDefault()}
+          style={{
+            position: 'absolute', bottom: 0, left: 0, zIndex: 5,
+            width: 44, height: 44, padding: 0, display: 'grid', placeItems: 'center',
+            background: 'none', border: 'none', color: drag ? C.gold : C.textMuted,
+            WebkitTapHighlightColor: 'transparent', userSelect: 'none', WebkitUserSelect: 'none',
+          }}
+        >
+          <span style={{
+            width: 30, height: 30, borderRadius: '50%', display: 'grid', placeItems: 'center',
+            background: C.veil, border: `1px solid ${drag ? C.gold : C.borderGold}`,
+          }}>
+            <GripIcon size={14} />
+          </span>
+        </button>
+      )}
+
       {showActions && (
         <div className="val-top10-actions" style={{
           position: 'absolute', bottom: 0, right: 0, display: 'flex', gap: 6, zIndex: 10, whiteSpace: 'nowrap',
@@ -961,6 +1053,8 @@ function Top10Skeleton({ isCompact }) {
   )
 }
 
+const slotKey = e => (e.anilistId ? `id-${e.anilistId}` : `empty-${e.position}`)
+
 function Top10Section({ isCompact }) {
   const { user, loading: authLoading } = useAuth()
   const navigate = useNavigate()
@@ -970,6 +1064,17 @@ function Top10Section({ isCompact }) {
   const [attempt,   setAttempt]   = useState(0)
   const [modalSlot, setModalSlot] = useState(null)
   const [actionErr, setActionErr] = useState('')
+  const [drag,      setDrag]      = useState(null) // { from, dx, over } while a card is dragged
+  const [liveMsg,   setLiveMsg]   = useState('')
+  const hintId = useId()
+
+  const entriesRef = useRef(state.entries)
+  useEffect(() => { entriesRef.current = state.entries }, [state.entries])
+  const cardEls    = useRef([])
+  const saveQueue  = useRef(Promise.resolve())
+  const saveGen    = useRef(0)   // bumped by a failed save, which cancels the moves queued after it
+  const lastSave   = useRef(0)
+  const focusAfter = useRef(null)
 
   useEffect(() => {
     if (authLoading) return
@@ -989,30 +1094,15 @@ function Top10Section({ isCompact }) {
   const reload = useCallback(() => setAttempt(a => a + 1), [])
   const retry = () => { setState(s => ({ ...s, status: 'loading' })); reload() }
 
-  // Resolves true when cleared, false (with a message shown) when not
-  const clearSlot = async (pos) => {
-    if (!user) { navigate('/profile'); return false }
-    setActionErr('')
-    try {
-      const res = await axios.delete(`${TOP10}/${pos}`)
-      if (res.data?.entries) setState({ status: 'ready', entries: normaliseEntries(res.data.entries) })
-      else reload()
-      return true
-    } catch (err) {
-      console.error('Top10 clear error:', err)
-      setActionErr(err.response?.data?.message || `Couldn't clear slot ${pos}. Try again.`)
-      return false
-    }
-  }
-
-  const openEdit = (pos) => {
-    if (!user) { navigate('/profile'); return }
-    if (state.status !== 'ready') return
-    setActionErr('')
-    setModalSlot(pos)
-  }
-
-  const closeModal = useCallback(() => setModalSlot(null), [])
+  // A slot moved with the keyboard keeps focus on its handle
+  useEffect(() => {
+    const id = focusAfter.current
+    if (id == null) return
+    focusAfter.current = null
+    const el = document.querySelector(`[data-t10-handle="${id}"]`)
+    el?.focus({ preventScroll: true })
+    el?.scrollIntoView?.({ block: 'nearest', inline: 'nearest' })
+  }, [state.entries])
 
   // A saved pick updates the rail from the server's reply (or, if the reply
   // has no list, from the pick itself) instead of reloading all ten slots.
@@ -1028,14 +1118,188 @@ function Top10Section({ isCompact }) {
     }))
   }, [])
 
+  // Resolves true when cleared, false (with a message shown) when not.
+  // The toast's Undo puts the same pick back in the same slot.
+  const clearSlot = async (pos) => {
+    if (!user) { navigate('/profile'); return false }
+    setActionErr('')
+    const old = entriesRef.current.find(e => e.position === pos)
+    try {
+      const res = await axios.delete(`${TOP10}/${pos}`)
+      if (res.data?.entries) setState({ status: 'ready', entries: normaliseEntries(res.data.entries) })
+      else reload()
+      if (old?.anilistId) {
+        const pick = {
+          position: pos, anilistId: old.anilistId, title: old.title, coverImage: old.coverImage,
+          year: old.year, type: old.type, format: old.format,
+        }
+        announce(`Removed “${old.title}” from your Top 10`, async () => {
+          const r = await axios.put(`${TOP10}/${pos}`, pick)
+          handleSaved(r?.data, pick)
+        })
+      }
+      return true
+    } catch (err) {
+      console.error('Top10 clear error:', err)
+      setActionErr(err.response?.data?.message || `Couldn't clear slot ${pos}. Try again.`)
+      return false
+    }
+  }
+
+  // Moves the slot at `from` to `to` straight away, then saves the new
+  // order. Saves run one at a time, in order; if one fails, the rail goes
+  // back to how it was before that move (moves queued after it are
+  // dropped, since the server never saw it) and says so.
+  const moveSlot = useCallback((from, to, { keepFocus = false } = {}) => {
+    const prev = entriesRef.current
+    if (to < 0 || to >= prev.length || to === from || !prev[from]?.anilistId) return
+    const moved = [...prev]
+    const [item] = moved.splice(from, 1)
+    moved.splice(to, 0, item)
+    const order = moved.map(e => e.position)
+    const next  = moved.map((e, i) => ({ ...e, position: i + 1 }))
+    entriesRef.current = next
+    if (keepFocus) focusAfter.current = item.anilistId
+    setState({ status: 'ready', entries: next })
+    setActionErr('')
+    setLiveMsg(`${item.title} moved to rank ${to + 1} of 10`)
+
+    const gen = saveGen.current
+    const id  = ++lastSave.current
+    saveQueue.current = saveQueue.current.then(async () => {
+      if (gen !== saveGen.current) return
+      try {
+        const res = await axios.put(`${TOP10}/reorder`, { order })
+        if (id === lastSave.current && Array.isArray(res?.data?.entries)) {
+          const saved = normaliseEntries(res.data.entries)
+          entriesRef.current = saved
+          setState({ status: 'ready', entries: saved })
+        }
+      } catch (err) {
+        console.error('Top10 reorder error:', err)
+        saveGen.current++
+        entriesRef.current = prev
+        setState({ status: 'ready', entries: prev })
+        setActionErr(err.response?.data?.message || "Couldn't save the new order, so it was put back. Try again.")
+        setLiveMsg('The new order could not be saved and was undone')
+      }
+    })
+  }, [])
+
+  // Arrow keys on a focused handle move the slot one place; Home / End
+  // send it to the top or the bottom
+  const onHandleKey = (index) => (e) => {
+    const to = {
+      ArrowLeft: index - 1, ArrowUp: index - 1, ArrowRight: index + 1, ArrowDown: index + 1,
+      Home: 0, End: 9,
+    }[e.key]
+    if (to === undefined) return
+    e.preventDefault()
+    e.stopPropagation()
+    if (state.status === 'ready') moveSlot(index, Math.max(0, Math.min(9, to)), { keepFocus: true })
+  }
+
+  // Pointer drag from the handle (mouse, pen or touch). The card follows
+  // the pointer along the rail, the rail scrolls near its edges, and the
+  // slot nearest the pointer is where it lands.
+  const onHandlePointerDown = (index) => (e) => {
+    if (state.status !== 'ready') return
+    if (e.pointerType === 'mouse' && e.button !== 0) return
+    e.preventDefault()
+    e.stopPropagation()
+    const handle = e.currentTarget
+    try { handle.setPointerCapture(e.pointerId) } catch { /* not supported */ }
+    const scroller = handle.closest('.hide-scroll')
+    const startX = e.clientX
+    const startY = e.clientY
+    const startScroll = scroller?.scrollLeft || 0
+    let started = false
+    let over = index
+    let lastX = startX
+
+    // Slot centres measured once, before anything moves, in the rail's
+    // scroll coordinates (the dragged card's own box follows the pointer,
+    // so it can't be measured live)
+    const centres = cardEls.current.map(el => {
+      if (!el) return null
+      const r = el.getBoundingClientRect()
+      return r.left + r.width / 2 + startScroll
+    })
+    const nearest = x => {
+      const at = x + (scroller?.scrollLeft || 0)
+      let best = index
+      let bestD = Infinity
+      centres.forEach((c, i) => {
+        if (c == null) return
+        const d = Math.abs(at - c)
+        if (d < bestD) { bestD = d; best = i }
+      })
+      return best
+    }
+    const update = () => {
+      over = nearest(lastX)
+      const dx = lastX - startX + ((scroller?.scrollLeft || 0) - startScroll)
+      setDrag({ from: index, dx, over })
+    }
+    // Keep scrolling while the pointer rests near an edge
+    let raf = 0
+    const edgeScroll = () => {
+      raf = 0
+      if (!started || !scroller) return
+      const r = scroller.getBoundingClientRect()
+      const edge = 56
+      const step = lastX < r.left + edge ? -12 : lastX > r.right - edge ? 12 : 0
+      if (!step) return
+      const before = scroller.scrollLeft
+      scroller.scrollLeft += step
+      if (scroller.scrollLeft !== before) { update(); raf = requestAnimationFrame(edgeScroll) }
+    }
+
+    const onMove = ev => {
+      lastX = ev.clientX
+      if (!started) {
+        if (Math.hypot(ev.clientX - startX, ev.clientY - startY) < 6) return
+        started = true
+      }
+      update()
+      if (!raf) raf = requestAnimationFrame(edgeScroll)
+    }
+    const finish = (commit) => () => {
+      handle.removeEventListener('pointermove', onMove)
+      handle.removeEventListener('pointerup', onUp)
+      handle.removeEventListener('pointercancel', onCancel)
+      if (raf) cancelAnimationFrame(raf)
+      setDrag(null)
+      if (commit && started && over !== index) moveSlot(index, over)
+    }
+    const onUp = finish(true)
+    const onCancel = finish(false)
+    handle.addEventListener('pointermove', onMove)
+    handle.addEventListener('pointerup', onUp)
+    handle.addEventListener('pointercancel', onCancel)
+  }
+
+  const openEdit = (pos) => {
+    if (!user) { navigate('/profile'); return }
+    if (state.status !== 'ready') return
+    setActionErr('')
+    setModalSlot(pos)
+  }
+
+  const closeModal = useCallback(() => setModalSlot(null), [])
+
   // anilistIds already occupying a different slot — used to block duplicates
   // in the search modal.
   const existingIdsForSlot = (pos) =>
     state.entries.filter(e => e.position !== pos && e.anilistId).map(e => e.anilistId)
 
+  const canReorder = !!user && state.status === 'ready' && state.entries.filter(e => e.anilistId).length > 1
+
   return (
     <section className="val-section" style={sectionGap(isCompact)}>
       <SectionHeader title="Top 10" rune="ᛏ" isCompact={isCompact} />
+      <span id={hintId} className="val-sr">Drag to reorder, or use the arrow keys to move this pick one place. Home and End move it to the top or bottom.</span>
+      <span className="val-sr" role="status" aria-live="polite">{liveMsg}</span>
       {actionErr && (
         <div role="alert" style={{ marginBottom: 12, fontSize: 13, color: C.red }}>{actionErr}</div>
       )}
@@ -1051,7 +1315,11 @@ function Top10Section({ isCompact }) {
         >
           {state.entries.map((entry, i) => (
             <Top10Card
-              key={entry.position} entry={entry} index={i} isCompact={isCompact}
+              key={slotKey(entry)} entry={entry} index={i} isCompact={isCompact}
+              cardRef={el => { cardEls.current[i] = el }}
+              drag={drag?.from === i ? drag : null}
+              target={!!drag && drag.over === i && drag.from !== i}
+              handle={canReorder ? { onPointerDown: onHandlePointerDown(i), onKeyDown: onHandleKey(i), hintId } : null}
               onEdit={() => openEdit(entry.position)}
               onClear={() => clearSlot(entry.position)}
             />
@@ -1199,6 +1467,116 @@ function ExploreSection({ dash, isCompact }) {
   )
 }
 
+// ── 6b. BECAUSE YOU LIKED ─────────────────────────────────────────────────────
+// AniList's best-rated recommendations for the reader's three highest-rated
+// titles (7 or more), in one request, minus anything already in the list.
+// Kept for the tab for an hour (never in localStorage: it reveals the list).
+const RECS_TTL   = 60 * 60 * 1000
+const RECS_SHOWN = 12
+const REC_FIELDS = `
+  id
+  title { english romaji native }
+  coverImage { medium large extraLarge }
+  format
+  status
+  countryOfOrigin
+  averageScore
+  chapters
+  genres
+  startDate { year }
+  isAdult
+`
+
+function fetchBecauseYouLiked(ids) {
+  return withCache(`anilist:manga:recs:${ids.join(',')}`, RECS_TTL, async () => {
+    const q = `
+      query ($ids: [Int]) {
+        Page(perPage: ${ids.length}) {
+          media(id_in: $ids, type: MANGA) {
+            id
+            recommendations(sort: RATING_DESC, perPage: 15) {
+              nodes { rating mediaRecommendation { ${REC_FIELDS} } }
+            }
+          }
+        }
+      }
+    `
+    const data = await anilistFetch(q, { ids })
+    if (!data) throw new Uncached(null)
+    return data.Page?.media || []
+  })
+}
+
+function topRatedSources(manga) {
+  const touched = m => new Date(m.updatedAt || m.createdAt || 0).getTime() || 0
+  return manga
+    .filter(m => Number(m.rating) >= 7 && Number(m.anilistId) > 0)
+    .sort((a, b) => (b.rating - a.rating) || (touched(b) - touched(a)))
+    .slice(0, 3)
+}
+
+function BecauseYouLikedSection({ manga, isCompact }) {
+  const sources = useMemo(() => topRatedSources(manga), [manga])
+  const idKey = sources.map(m => Number(m.anilistId)).join(',')
+  const [state, setState] = useState({ key: null, data: null, failed: false })
+  const [attempt, setAttempt] = useState(0)
+
+  useEffect(() => {
+    if (!idKey) return
+    let cancelled = false
+    fetchBecauseYouLiked(idKey.split(',').map(Number))
+      .catch(() => null)
+      .then(data => { if (!cancelled) setState({ key: idKey, data, failed: !data }) })
+    return () => { cancelled = true }
+  }, [idKey, attempt])
+
+  // Round-robin across the three sources, best-rated first, skipping
+  // titles already in the list, repeats, novels and (unless the reader
+  // opted in) adult titles
+  const picks = useMemo(() => {
+    if (state.key !== idKey || !state.data) return []
+    const inList = new Set(manga.map(m => Number(m.anilistId)).filter(Boolean))
+    const showAdult = readAdultPref()
+    const nameOf = new Map(sources.map(m => [Number(m.anilistId), m.title]))
+    const lanes = sources.map(m => Number(m.anilistId)).map(id => {
+      const media = state.data.find(d => d.id === id)
+      return (media?.recommendations?.nodes || [])
+        .filter(n => n.mediaRecommendation && (n.rating ?? 0) > 0)
+        .map(n => ({ item: n.mediaRecommendation, because: nameOf.get(id) }))
+    })
+    const seen = new Set()
+    const out = []
+    for (let round = 0; out.length < RECS_SHOWN && lanes.some(l => l.length > round); round++) {
+      for (const lane of lanes) {
+        const rec = lane[round]
+        if (!rec || out.length >= RECS_SHOWN) continue
+        const it = rec.item
+        if (seen.has(it.id) || inList.has(it.id) || it.format === 'NOVEL' || (it.isAdult && !showAdult) || !cardCover(it)) continue
+        seen.add(it.id)
+        out.push(rec)
+      }
+    }
+    return out
+  }, [state, idKey, manga, sources])
+
+  if (!sources.length) return null
+  const loading = state.key !== idKey
+  if (!loading && !state.failed && !picks.length) return null
+
+  return (
+    <section className="val-section" style={sectionGap(isCompact)}>
+      <SectionHeader title="Because You Liked…" rune="ᚷ" count={picks.length} isCompact={isCompact} />
+      {loading ? <RailSkeleton isCompact={isCompact} /> : state.failed ? (
+        <RailError onRetry={() => { setState(s => ({ ...s, key: null })); setAttempt(a => a + 1) }} />
+      ) : (
+        <HorizontalScroll memoryKey="because" isCompact={isCompact} gap={isCompact ? '10px' : '16px'}>
+          {picks.map(({ item, because }) => <MangaCard key={item.id} item={item} because={because} isCompact={isCompact} />)}
+        </HorizontalScroll>
+      )}
+    </section>
+  )
+}
+
 // ── 7. RECENTLY ADDED ─────────────────────────────────────────────────────────
 function RecentlyAddedCard({ manga, isCompact }) {
   const [hovered, setHovered] = useState(false)
@@ -1318,6 +1696,8 @@ export default function Dashboard({ isCompact = false }) {
       <Top10Section isCompact={isCompact} />
       <RecentlyReleasedSection dash={dash} isCompact={isCompact} />
       <ExploreSection dash={dash} isCompact={isCompact} />
+      {/* Signed out (or nothing rated 7+), this hides itself */}
+      {user && !loading && !error && <BecauseYouLikedSection manga={manga} isCompact={isCompact} />}
       {/* Recently Added — uses manga already fetched above, no extra API call */}
       {!loading && !error && <RecentlyAddedSection manga={manga} isCompact={isCompact} />}
     </div>

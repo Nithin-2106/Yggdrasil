@@ -9,6 +9,8 @@ import BrowsePage  from './BrowsePage'
 import Backdrop    from './Backdrop'
 import ProfileIcon from '../../components/ProfileIcon'
 import ErrorBoundary from '../../components/ErrorBoundary'
+import UndoToast, { useUndoToast } from '../../components/UndoToast'
+import { registerRealmToast } from './realmToast'
 import { useAuth } from '../../context/AuthContext'
 import { C, FONT } from './theme'
 import { ShieldEmblem, TreeGlyph, KnotRule } from './ornaments'
@@ -475,6 +477,12 @@ export default function Valhalla() {
   // reader's edits aren't thrown away; the dialog says how to get back in.
   const [listDialogOpen, setListDialogOpen] = useState(false)
 
+  // The realm's one Undo toast (removed entries, cleared Top 10 slots,
+  // quick-action messages), kept here so it survives page changes
+  const undo = useUndoToast()
+  const showToast = undo.show
+  useEffect(() => registerRealmToast(showToast), [showToast])
+
   // Nav targets as real links: My List goes straight to sign-in when
   // nobody is signed in (once auth has resolved)
   const pathFor = page => (page === 'My List' && !user && !loading ? '/profile' : pagePath(page))
@@ -560,6 +568,7 @@ export default function Valhalla() {
           )}
         </ErrorBoundary>
       </main>
+      <UndoToast {...undo.props} accent={C.primary} />
     </div>
   )
 }

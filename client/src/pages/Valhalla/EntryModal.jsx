@@ -18,6 +18,7 @@ import { STATUS_CONFIG, myRatingColor } from './entryStatus'
 import { Filigree, RuneStone, ShieldEmblem } from './ornaments'
 import { useFocusTrap } from './a11y'
 import { upsertCachedEntry, removeCachedEntry } from './listCache'
+import { announceRemoved } from './listActions'
 import { safeHttpUrl } from '../../utils/safeUrl'
 
 const API = '/api/media/manga'
@@ -405,6 +406,8 @@ export default function EntryModal({ mangaData = null, existingEntry, onClose, o
     try {
       await axios.delete(`${API}/${entry._id}`)
       removeCachedEntry(entry._id)
+      // "Removed “X” — Undo": Undo posts the old entry back
+      announceRemoved(entry)
       onDeleted(entry._id)
     } catch {
       setError('Delete failed')

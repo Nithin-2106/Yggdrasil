@@ -7,8 +7,11 @@ import { detectDramaType, BLOCKED_GENRES } from '../../utils/tmdbSearch'
 import { C, FONT, TYPE_COLOR } from './theme'
 import { SerpentEmblem, Filigree, RuneStone, KnotRule } from './ornaments'
 import InfoLink from './InfoLink'
-import { tmdbImg } from './entryShared'
+import { tmdbImg, itemTitle, itemDate, cardLabel } from './entryShared'
 import { usePageTitle } from '../../hooks/usePageTitle'
+import { useMyList } from './myListStore'
+import { ListStatusChip, QuickMenu } from './QuickActions'
+import KindToggle from './KindToggle'
 
 const TMDB_BASE = '/api/tmdb'
 
@@ -84,21 +87,26 @@ function dedupeById(items) {
   })
 }
 
-function getSortParam(sortMode) {
+// Films are matched on origin country AND original language (TMDB tags many
+// foreign co-productions with an Asian origin country).
+const FILM_LANGUAGE = { KR: 'ko', CN: 'zh', TW: 'zh', HK: 'cn', JP: 'ja' }
+
+function getSortParam(sortMode, kind = 'tv') {
   if (sortMode === 'toprated')    return 'vote_average.desc'
-  if (sortMode === 'recent')      return 'first_air_date.desc'
+  if (sortMode === 'recent')      return kind === 'movie' ? 'primary_release_date.desc' : 'first_air_date.desc'
   if (sortMode === 'mostwatched') return 'vote_count.desc'
   return 'popularity.desc'
 }
 
-function getExtraParams(sortMode) {
+function getExtraParams(sortMode, kind = 'tv') {
+  const dateField = kind === 'movie' ? 'primary_release_date' : 'first_air_date'
   if (sortMode === 'recent') {
     // Local dates, not UTC, so today's premieres count from local midnight.
     const day = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
     const cutoff = day(new Date(Date.now() - 3 * 365 * 24 * 60 * 60 * 1000))
     const today = day(new Date())
     // No vote minimum here: new dramas have few votes. Upcoming ones are left out.
-    return `&first_air_date.gte=${cutoff}&first_air_date.lte=${today}`
+    return `&${dateField}.gte=${cutoff}&${dateField}.lte=${today}`
   }
   // Skip barely-voted titles that isValidItem would drop anyway, so TMDB's
   // page count ends where the usable titles do
@@ -110,12 +118,14 @@ function getExtraParams(sortMode) {
 // Rejects on failure so callers can tell an error from an empty page.
 // `signal` aborts the request when the user leaves that tab (an aborted
 // request rejects and is never cached).
-function fetchDiscoverPage(country, sortMode, page, signal) {
+function fetchDiscoverPage(country, sortMode, page, signal, kind = 'tv') {
+  const film = kind === 'movie'
   const url =
-    `${TMDB_BASE}?path=discover/tv` +
+    `${TMDB_BASE}?path=discover/${film ? 'movie' : 'tv'}` +
     `&with_origin_country=${country}` +
-    `&sort_by=${getSortParam(sortMode)}` +
-    `${getExtraParams(sortMode)}` +
+    (film && FILM_LANGUAGE[country] ? `&with_original_language=${FILM_LANGUAGE[country]}` : '') +
+    `&sort_by=${getSortParam(sortMode, kind)}` +
+    `${getExtraParams(sortMode, kind)}` +
     `&page=${page}`
   return withCache(`tmdb:browse:${url}`, PAGE_TTL, async () => {
     const r = await fetch(url, { signal })
@@ -127,11 +137,11 @@ function fetchDiscoverPage(country, sortMode, page, signal) {
 
 // Loads `count` pages for one country starting at `startPage`. Stops at the
 // first failed page (so a retry resumes there) or at the last page TMDB has.
-async function fetchCountryPages(country, sortMode, startPage, count, signal) {
+async function fetchCountryPages(country, sortMode, startPage, count, signal, kind) {
   const last = Math.min(startPage + count - 1, MAX_TMDB_PAGES)
   if (startPage > last) return { items: [], nextPage: startPage, exhausted: true, failed: false }
   const pages = Array.from({ length: last - startPage + 1 }, (_, i) => startPage + i)
-  const settled = await Promise.allSettled(pages.map(p => fetchDiscoverPage(country, sortMode, p, signal)))
+  const settled = await Promise.allSettled(pages.map(p => fetchDiscoverPage(country, sortMode, p, signal, kind)))
 
   const items = []
   let nextPage = startPage, exhausted = false, failed = false
@@ -155,7 +165,7 @@ function sortPool(items, sortMode) {
   }
   if (sortMode === 'recent') {
     return [...items].sort((a, b) => {
-      const diff = (b.first_air_date || '').localeCompare(a.first_air_date || '')
+      const diff = itemDate(b).localeCompare(itemDate(a))
       return diff !== 0 ? diff : (b.popularity || 0) - (a.popularity || 0)
     })
   }
@@ -205,28 +215,37 @@ function SkeletonCard() {
   )
 }
 
-function DramaCard({ item, isCompact }) {
+function DramaCard({ item, kind, isCompact }) {
   const [hovered, setHovered] = useState(false)
+  const myList = useMyList()
+  const entry  = myList.find(kind, item.id)
   const type   = getDramaType(item) || 'Kdrama'
   const tColor = typeColor(type)
-  const title  = item.name || item.original_name || ''
-  const year   = item.first_air_date ? item.first_air_date.split('-')[0] : null
+  const title  = itemTitle(item)
+  const year   = itemDate(item) ? itemDate(item).split('-')[0] : null
   const rating = item.vote_average   ? item.vote_average.toFixed(1) : null
   const hasRating = rating && parseFloat(rating) > 0
 
+  // The quick menu is the link's sibling (never inside it), over the poster
   return (
-    <InfoLink
-      id={item.id}
-      aria-label={title}
+    <div
       onMouseEnter={() => setHovered(true)}
       onMouseLeave={() => setHovered(false)}
       onFocus={() => setHovered(true)}
       onBlur={() => setHovered(false)}
       style={{
-        minWidth: 0, cursor: 'pointer', borderRadius: RADIUS,
-        display: 'flex', flexDirection: 'column',
+        position: 'relative', minWidth: 0, borderRadius: RADIUS,
         transform: hovered ? 'translateY(-8px)' : 'none',
         transition: `transform .45s ${EASE}`,
+      }}
+    >
+    <InfoLink
+      id={item.id}
+      kind={kind}
+      aria-label={cardLabel(title, entry)}
+      style={{
+        minWidth: 0, cursor: 'pointer', borderRadius: RADIUS,
+        display: 'flex', flexDirection: 'column',
       }}
     >
       <div style={{ position: 'relative' }}>
@@ -253,6 +272,7 @@ function DramaCard({ item, isCompact }) {
           {/* soft shade so badges read on bright art */}
           <div style={{ position: 'absolute', inset: 0, background: 'linear-gradient(180deg, rgba(6,12,16,0.45), transparent 28%, transparent 62%, rgba(6,12,16,0.7))' }} />
           <PosterBadge color={tColor} style={{ top: 8, left: 8, fontSize: isCompact ? 8 : 9 }}>{typeLabel(type)}</PosterBadge>
+          <ListStatusChip entry={entry} compact={isCompact} style={{ bottom: 8, left: 8, maxWidth: hasRating ? '58%' : 'calc(100% - 16px)' }} />
           {hasRating && (
             <PosterBadge color={C.gold} style={{ bottom: 8, right: 8, fontSize: isCompact ? 9 : 10, fontWeight: 700 }}>
               ★ {rating}
@@ -290,6 +310,8 @@ function DramaCard({ item, isCompact }) {
         </div>
       </div>
     </InfoLink>
+    <QuickMenu item={item} kind={kind} disc={isCompact ? 26 : 28} style={{ position: 'absolute', top: 0, right: 0 }} />
+    </div>
   )
 }
 
@@ -435,15 +457,19 @@ export default function BrowsePage() {
   const realmParam = searchParams.get('realm')
   const sortMode   = SORT_KEYS.has(sortParam) ? sortParam : 'popularity'
   const typeFilter = TYPE_KEYS.has(realmParam) ? realmParam : 'Kdrama'
+  // Series (default) or films (?kind=movie)
+  const kind       = searchParams.get('kind') === 'movie' ? 'movie' : 'tv'
   const setParam = useCallback((name, value) => {
     setSearchParams(prev => {
       const next = new URLSearchParams(prev)
-      next.set(name, value)
+      if (value == null) next.delete(name)
+      else next.set(name, value)
       return next
     }, { replace: true })
   }, [setSearchParams])
   const setSortMode   = mode => setParam('sort', mode)
   const setTypeFilter = type => setParam('realm', type)
+  const setKind       = k => setParam('kind', k === 'movie' ? 'movie' : null)
   const isCompact = useIsCompact()
 
   const pool         = useRef([])
@@ -485,7 +511,7 @@ export default function BrowsePage() {
     if (!countries.length) return { failed: false, added: 0 }
 
     const outcomes = await Promise.all(countries.map(country =>
-      fetchCountryPages(country, sortMode, nextPages[country] || 1, pagesPerCountry, signal)
+      fetchCountryPages(country, sortMode, nextPages[country] || 1, pagesPerCountry, signal, kind)
     ))
     if (currentKey.current !== key || signal?.aborted) return { failed: false, added: 0 }
 
@@ -514,11 +540,11 @@ export default function BrowsePage() {
       setPoolSize(pool.current.length)
     }
     return { failed: anyFailed, added: fresh.length }
-  }, [typeFilter, sortMode])
+  }, [typeFilter, sortMode, kind])
 
   // ── Build initial pool (or restore the one Back returns to) ───────────────
   useEffect(() => {
-    const key = `${typeFilter}__${sortMode}`
+    const key = `${kind}__${typeFilter}__${sortMode}`
     currentKey.current = key
     const controller = new AbortController()
     abortRef.current = controller
@@ -575,7 +601,7 @@ export default function BrowsePage() {
     if (isFirst) start()
     else timer = setTimeout(start, SWITCH_DELAY)
     return () => { clearTimeout(timer); controller.abort() }
-  }, [sortMode, typeFilter, attempt, loadMore])
+  }, [sortMode, typeFilter, kind, attempt, loadMore])
 
   // Remember the list for Back (only once something has loaded)
   useEffect(() => {
@@ -673,6 +699,13 @@ export default function BrowsePage() {
         ))}
       </div>
 
+      {/* ── Series / Films ── */}
+      {isCompact && (
+        <div style={{ marginBottom: 14 }}>
+          <KindToggle kind={kind} onChange={setKind} isCompact label="Browse series or films" />
+        </div>
+      )}
+
       {/* ── Realm (country) filter row — single scrollable line on mobile ── */}
       <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginBottom: isCompact ? 18 : 22, minWidth: 0 }}>
         {!isCompact && (
@@ -697,6 +730,7 @@ export default function BrowsePage() {
             <TypePill key={f.key} filter={f} active={typeFilter === f.key} onClick={() => setTypeFilter(f.key)} isCompact={isCompact} />
           ))}
         </div>
+        {!isCompact && <KindToggle kind={kind} onChange={setKind} label="Browse series or films" />}
       </div>
 
       {/* ── Heading + counts, over a knot rule ── */}
@@ -744,7 +778,7 @@ export default function BrowsePage() {
         {loading
           ? Array.from({ length: PAGE_SIZE }).map((_, i) => <SkeletonCard key={i} />)
           : displayed.map(item => (
-              <DramaCard key={item.id} item={item} isCompact={isCompact} />
+              <DramaCard key={item.id} item={item} kind={kind} isCompact={isCompact} />
             ))
         }
       </div>
@@ -752,7 +786,7 @@ export default function BrowsePage() {
       {/* ── First load failed ── */}
       {!loading && loadError && (
         <BrowseError
-          text="Couldn’t reach TMDB to load these dramas."
+          text={`Couldn’t reach TMDB to load these ${kind === 'movie' ? 'films' : 'dramas'}.`}
           onRetry={retryLoad}
           isCompact={isCompact}
         />

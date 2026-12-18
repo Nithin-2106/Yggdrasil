@@ -1,15 +1,17 @@
 import mongoose, { Document, Model } from 'mongoose'
 
 // A one-time code emailed to someone: to confirm the address before an
-// account is created ('signup'), or to reset a forgotten password ('reset').
+// account is created ('signup'), to reset a forgotten password ('reset'), or
+// to confirm a new address for an existing account ('email-change', keyed by
+// the new address).
 // Only a keyed hash of the code is stored. One live code per email and
 // purpose; asking again replaces it.
 export interface IEmailCode extends Document {
   email: string
-  purpose: 'signup' | 'reset'
+  purpose: 'signup' | 'reset' | 'email-change'
   codeHash: string
   // Sign-up details held until the email is confirmed (password already hashed).
-  payload?: { username: string; passwordHash: string; profileImage: string }
+  payload?: { username?: string; passwordHash?: string; profileImage?: string; userId?: string }
   attempts: number
   lastSentAt: Date
   expiresAt: Date
@@ -17,12 +19,13 @@ export interface IEmailCode extends Document {
 
 const emailCodeSchema = new mongoose.Schema<IEmailCode>({
   email:      { type: String, required: true, lowercase: true, trim: true },
-  purpose:    { type: String, required: true, enum: ['signup', 'reset'] },
+  purpose:    { type: String, required: true, enum: ['signup', 'reset', 'email-change'] },
   codeHash:   { type: String, required: true },
   payload:    {
     username:     String,
     passwordHash: String,
     profileImage: String,
+    userId:       String,
   },
   attempts:   { type: Number, default: 0 },
   lastSentAt: { type: Date, required: true },

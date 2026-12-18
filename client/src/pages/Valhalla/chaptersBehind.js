@@ -1,0 +1,183 @@
+// "N behind": how far each Reading entry trails the latest released
+// chapter. The latest chapter comes from MangaUpdates (the same lookup as
+// the Info page's Release Ledger), or from AniList's chapter count once a
+// title has finished. Results are kept for the tab and in localStorage for
+// a few hours, so a visit doesn't refetch them; MangaUpdates is asked at
+// most three titles at a time, and only for Reading entries.
+import { useEffect, useSyncExternalStore } from 'react'
+import { anilistFetch } from '../../utils/anilistClient'
+import { fetchMangaUpdates, MU_UNAVAILABLE } from '../../utils/mangaUpdates'
+
+const STORE_KEY  = 'val:latest-ch:v1'
+const TTL        = 4 * 60 * 60 * 1000
+const FAIL_TTL   = 10 * 60 * 1000 // a failed lookup waits a while before retrying
+const MU_PARALLEL = 3
+const ANILIST_BATCH = 50
+
+// anilistId -> { latest: number|null, at: ms, failed?: true }
+let results = readStore()
+const listeners = new Set()
+const queued  = new Set()   // ids waiting for, or in, a lookup
+let pumping = false
+
+function readStore() {
+  try {
+    const raw = JSON.parse(window.localStorage.getItem(STORE_KEY) || '{}')
+    const now = Date.now()
+    const out = {}
+    for (const [id, r] of Object.entries(raw || {})) {
+      if (r && typeof r.at === 'number' && !r.failed && now - r.at < TTL) out[id] = r
+    }
+    return out
+  } catch { return {} }
+}
+
+function writeStore() {
+  try {
+    const keep = {}
+    for (const [id, r] of Object.entries(results)) if (!r.failed) keep[id] = r
+    window.localStorage.setItem(STORE_KEY, JSON.stringify(keep))
+  } catch { /* storage full or blocked */ }
+}
+
+function publish(updates) {
+  results = { ...results, ...updates }
+  writeStore()
+  listeners.forEach(fn => fn())
+}
+
+function fresh(id) {
+  const r = results[id]
+  if (!r) return false
+  return Date.now() - r.at < (r.failed ? FAIL_TTL : TTL)
+}
+
+const MEDIA_QUERY = `
+  query ($ids: [Int]) {
+    Page(perPage: ${ANILIST_BATCH}) {
+      media(id_in: $ids, type: MANGA) {
+        id
+        title { english romaji native }
+        startDate { year }
+        countryOfOrigin
+        status
+        chapters
+      }
+    }
+  }
+`
+
+const toNumber = v => {
+  const n = parseFloat(v)
+  return Number.isFinite(n) && n > 0 ? n : null
+}
+
+// Runs `fn` over `items`, at most `limit` at once.
+async function eachLimited(items, limit, fn) {
+  let next = 0
+  const worker = async () => {
+    while (next < items.length) {
+      const item = items[next++]
+      await fn(item)
+    }
+  }
+  await Promise.all(Array.from({ length: Math.min(limit, items.length) }, worker))
+}
+
+async function lookUp(ids) {
+  // One AniList request per 50 titles gives the names MangaUpdates is
+  // searched by, and the final count for finished titles.
+  const media = new Map()
+  for (let i = 0; i < ids.length; i += ANILIST_BATCH) {
+    const chunk = ids.slice(i, i + ANILIST_BATCH)
+    const data = await anilistFetch(MEDIA_QUERY, { ids: chunk })
+    ;(data?.Page?.media || []).forEach(m => media.set(m.id, m))
+  }
+
+  const now = Date.now()
+  const done = {}
+  const needMu = []
+  for (const id of ids) {
+    const m = media.get(id)
+    if (!m) { done[id] = { latest: null, at: now, failed: true }; continue }
+    const aniCount = toNumber(m.chapters)
+    if (m.status === 'FINISHED' && aniCount) done[id] = { latest: aniCount, at: now }
+    else needMu.push(m)
+  }
+  if (Object.keys(done).length) publish(done)
+
+  await eachLimited(needMu, MU_PARALLEL, async m => {
+    let match = null
+    let failed = false
+    // A failed lookup (MangaUpdates down, no connection) is retried later;
+    // "no confident match" is an answer and is kept.
+    try { match = await fetchMangaUpdates(m) } catch { failed = true }
+    if (match === MU_UNAVAILABLE) { match = null; failed = true }
+    const latest = toNumber(match?.latestChapter) ?? toNumber(m.chapters)
+    publish({ [m.id]: failed && latest == null ? { latest: null, at: Date.now(), failed: true } : { latest, at: Date.now() } })
+  })
+}
+
+async function pump() {
+  if (pumping) return
+  pumping = true
+  try {
+    while (queued.size) {
+      const ids = [...queued].filter(id => !fresh(id))
+      if (!ids.length) { queued.clear(); break }
+      try { await lookUp(ids) } catch (err) { console.error('Latest chapter lookup failed:', err) }
+      ids.forEach(id => {
+        queued.delete(id)
+        if (!results[id]) results[id] = { latest: null, at: Date.now(), failed: true }
+      })
+    }
+  } finally {
+    pumping = false
+  }
+}
+
+function want(ids) {
+  let added = false
+  for (const id of ids) {
+    if (!fresh(id) && !queued.has(id)) { queued.add(id); added = true }
+  }
+  if (added) pump()
+}
+
+function subscribe(fn) {
+  listeners.add(fn)
+  return () => listeners.delete(fn)
+}
+const getSnapshot = () => results
+
+const readingIds = entries => [...new Set(
+  (entries || [])
+    .filter(m => m.status === 'Reading' && Number(m.anilistId) > 0)
+    .map(m => Number(m.anilistId)),
+)]
+
+/**
+ * Latest-chapter results for the Reading entries in `entries`, looked up
+ * as needed. Returns `{ [anilistId]: { latest } }`; read with behindOf().
+ */
+export function useLatestChapters(entries) {
+  const snap = useSyncExternalStore(subscribe, getSnapshot)
+  const key = readingIds(entries).sort((a, b) => a - b).join(',')
+  useEffect(() => {
+    if (key) want(key.split(',').map(Number))
+  }, [key])
+  return snap
+}
+
+/**
+ * How many chapters an entry is behind: a number (0 = caught up), or null
+ * when it isn't Reading or the latest chapter isn't known. Half chapters
+ * count: at 45.5 with chapter 46 out, one is still to read.
+ */
+export function behindOf(entry, latestMap) {
+  if (entry?.status !== 'Reading' || !entry.anilistId) return null
+  const latest = latestMap?.[Number(entry.anilistId)]?.latest
+  if (!(latest > 0)) return null
+  const current = Number(entry.chapters?.current) || 0
+  return Math.max(0, Math.ceil(latest - current - 1e-9))
+}

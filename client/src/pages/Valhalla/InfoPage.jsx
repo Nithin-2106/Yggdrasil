@@ -499,7 +499,9 @@ export default function InfoPage({ anilistId, onBack }) {
   const cachedList    = useCachedList(user)
   const cachedEntry   = cachedList && numericId ? (cachedList.find(m => Number(m.anilistId) === numericId) ?? null) : null
   const lookupFresh   = !!user && lookup.user === user && lookup.id === anilistId
-  const existing      = lookupFresh ? lookup.entry : cachedEntry
+  // A lookup that found nothing still yields to the shared list, so an
+  // entry brought back with Undo (or quick-added elsewhere) shows again.
+  const existing      = lookupFresh ? (lookup.entry ?? cachedEntry) : cachedEntry
   const entryChecked  = !authLoading && (!user || lookupFresh || !!cachedList)
   const setExisting   = useCallback(entry => setLookup({ user, id: anilistId, entry }), [user, anilistId])
 
