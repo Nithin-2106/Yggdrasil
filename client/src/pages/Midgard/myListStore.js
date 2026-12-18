@@ -84,6 +84,9 @@ export function useMyListState() {
       const types = e?.detail?.types
       if (!Array.isArray(types) || !types.length || types.includes('drama')) reload()
     }
+    // A drama added or changed outside the realm (command bar, For You, Pick
+    // for me): reload quietly so every Midgard page shows it.
+    const onListChanged = e => { if (e?.detail?.realm === 'drama') reload() }
     let timer = 0
     const onOnline = () => {
       if (!showingOfflineCopy) return
@@ -92,10 +95,12 @@ export function useMyListState() {
       timer = setTimeout(reload, 2500)
     }
     window.addEventListener('ygg:offline-synced', onSynced)
+    window.addEventListener('ygg:list-changed', onListChanged)
     window.addEventListener('online', onOnline)
     return () => {
       clearTimeout(timer)
       window.removeEventListener('ygg:offline-synced', onSynced)
+      window.removeEventListener('ygg:list-changed', onListChanged)
       window.removeEventListener('online', onOnline)
     }
   }, [user, authLoading, reload, showingOfflineCopy])

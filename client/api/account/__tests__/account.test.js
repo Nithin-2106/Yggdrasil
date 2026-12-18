@@ -189,6 +189,56 @@ describe('films in Midgard', () => {
   })
 })
 
+describe('watch history', () => {
+  const add = body => run(listHandler, { method: 'POST', query: { type: 'anime' }, body })
+  const put = (id, body) => run(itemHandler, { method: 'PUT', query: { type: 'anime', id }, body })
+
+  it('logs additions, progress, status and rating changes, newest first', async () => {
+    const created = await add({ title: 'Frieren', anilistId: 154587, status: 'Watching', format: 'Series', episodes: { current: 2, total: 28 } })
+    const id = created._json._id
+    await put(id, { episodes: { current: 5, total: 28 } })
+    await put(id, { status: 'Completed', rating: 9, episodes: { current: 28, total: 28 } })
+    await put(id, { review: 'lovely' }) // nothing tracked changed
+
+    const res = await act('history', 'GET')
+    expect(res.statusCode).toBe(200)
+    const kinds = res._json.events.map(e => `${e.kind}:${e.from}->${e.to}`)
+    expect(kinds).toEqual(expect.arrayContaining(['added:null->Watching', 'progress:0->2', 'progress:2->5', 'progress:5->28', 'status:Watching->Completed', 'rating:null->9']))
+    expect(res._json.events).toHaveLength(6)
+    expect(res._json.events[0].title).toBe('Frieren')
+
+    const one = await run(account, { query: { action: 'history', entryId: id } })
+    expect(one._json.events).toHaveLength(6)
+    const other = await run(account, { query: { action: 'history', realm: 'manga' } })
+    expect(other._json.events).toHaveLength(0)
+  })
+
+  it('removes one line, only your own', async () => {
+    const created = await add({ title: 'A', status: 'Watching', format: 'Series' })
+    const [ev] = (await act('history', 'GET'))._json.events
+    expect(created.statusCode).toBe(201)
+    expect((await act('history-delete', 'POST', { id: String(ev._id) })).statusCode).toBe(200)
+    expect((await act('history-delete', 'POST', { id: String(ev._id) })).statusCode).toBe(404)
+  })
+})
+
+describe('smart lists', () => {
+  const list = { id: 'sl1', realm: 'anime', name: 'Short and great', rules: { statuses: ['Plan to Watch'], minRating: 8, maxLength: 13, tags: ['cosy'] } }
+
+  it('saves and reads the set, with defaults filled in', async () => {
+    const put = await act('smart-lists', 'PUT', { lists: [list] })
+    expect(put.statusCode).toBe(200)
+    const get = await act('smart-lists', 'GET')
+    expect(get._json.lists[0]).toMatchObject({ id: 'sl1', name: 'Short and great', rules: { tagMode: 'any', unfinished: false, minRating: 8 } })
+  })
+
+  it('refuses bad lists', async () => {
+    expect((await act('smart-lists', 'PUT', { lists: [{ ...list, name: '' }] })).statusCode).toBe(400)
+    expect((await act('smart-lists', 'PUT', { lists: [list, list] })).statusCode).toBe(400)
+    expect((await act('smart-lists', 'PUT', { lists: [{ ...list, realm: 'books' }] })).statusCode).toBe(400)
+  })
+})
+
 describe('public profile', () => {
   it('is hidden until switched on, then shows stats and Top 10 without the email', async () => {
     await Anime.create({ title: 'Frieren', status: 'Completed', format: 'Series', rating: 9, episodes: { current: 28, total: 28 }, userId: user._id })

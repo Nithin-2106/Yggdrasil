@@ -1,6 +1,7 @@
 import { createContext, useContext, useState, useEffect, useCallback } from 'react'
 import axios from 'axios'
 import { clearOfflineData, flushOutbox } from '../utils/offline'
+import { resetSmartLists } from '../utils/smartLists'
 
 const AuthContext = createContext(null)
 const TOKEN_KEY = 'mimir_token'
@@ -179,6 +180,7 @@ export function AuthProvider({ children }) {
   // Signing out also wipes the offline copy of your lists from this device.
   const logout = () => {
     clearOfflineData()
+    resetSmartLists()
     forgetLogin()
     setUser(null)
   }

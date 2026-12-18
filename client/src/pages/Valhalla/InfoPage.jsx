@@ -24,6 +24,10 @@ import { useCachedList } from './listCache'
 import { RelTime } from './ui'
 import { myScoreHint } from './uiShared'
 import { anilistPosterProps } from '../../utils/display'
+import EntryHistory from '../../components/EntryHistory'
+import { AniListFranchise } from '../../components/Franchise'
+import WhereToWatch from '../../components/WhereToWatch'
+import { anilistLinks } from '../../utils/whereToWatch'
 
 const API = '/api/media/manga'
 
@@ -655,7 +659,8 @@ export default function InfoPage({ anilistId, onBack }) {
   const spoilerCount = allTags.filter(t => t.isMediaSpoiler).length
   const tags = allTags.filter((t) => showSpoilers || !t.isMediaSpoiler).slice(0, showSpoilers ? 30 : 20)
 
-  const readLinks = (data.externalLinks || []).filter((l) => l.type === 'STREAMING')
+  // Official reading links (AniList), shown in the shared "Where to read" panel
+  const readLinks = anilistLinks(data.externalLinks)
   const heroArt   = data.bannerImage || cover
   const gridCols  = `repeat(auto-fill, minmax(${isCompact ? 96 : 112}px, 1fr))`
 
@@ -951,28 +956,29 @@ export default function InfoPage({ anilistId, onBack }) {
               </div>
             </div>
           )}
-
-          {/* External links */}
-          {readLinks.length > 0 && (
-            <div>
-              <div style={{ ...tinyLabel, marginBottom: 12 }}>ᛚ Read Online</div>
-              <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-                {readLinks.map((link, i) => (
-                  <a key={i} href={link.url} target="_blank" rel="noopener noreferrer" style={{ fontSize: 11.5, fontWeight: 600, letterSpacing: '0.1em', color: C.primary, padding: '0 16px', minHeight: 36, display: 'inline-flex', alignItems: 'center', gap: 8, borderRadius: 999, border: `1px solid ${C.primary}44`, background: C.primarySoft, fontFamily: FONT.display, textDecoration: 'none', transition: 'all .2s', ...(isCompact ? { minHeight: 44 } : {}) }}
-                    onMouseEnter={(e) => { e.currentTarget.style.borderColor = C.primary; e.currentTarget.style.boxShadow = `0 0 16px ${C.primary}33` }}
-                    onMouseLeave={(e) => { e.currentTarget.style.borderColor = C.primary + '44'; e.currentTarget.style.boxShadow = 'none' }}
-                  >
-                    {link.site}
-                    <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true"><path d="M7 17L17 7M9 7h8v8" /></svg>
-                  </a>
-                ))}
-              </div>
-            </div>
-          )}
         </div>
       </section>
 
+      {/* Where to read: AniList's official links (replaces "Read Online") */}
+      {readLinks.length > 0 && (
+        <div className="val-section val-feat" style={sectionStyle}>
+          <WhereToWatch theme={C} links={readLinks} verb="Read" />
+        </div>
+      )}
+
       <ReleaseLedger media={data} isCompact={isCompact} sectionStyle={sectionStyle} />
+
+      {/* Your history with this title (only when it's in your list) */}
+      {existing?._id && (
+        <div className="val-section val-feat" style={sectionStyle}>
+          <EntryHistory realm="manga" entryId={existing._id} theme={C} />
+        </div>
+      )}
+
+      {/* The whole saga: sequels, side stories and the anime adaptation */}
+      <div className="val-section val-feat" style={sectionStyle}>
+        <AniListFranchise realm="manga" anilistId={data.id ?? anilistId} theme={C} entries={user ? cachedList || undefined : undefined} signedIn={!!user} />
+      </div>
 
       {/* Staff */}
       {staffEdges.length > 0 && (

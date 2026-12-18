@@ -14,6 +14,9 @@ import { useDialog } from './useDialog'
 import { useMyList } from './myListStore'
 import { usePageTitle } from '../../hooks/usePageTitle'
 import { tmdbPosterProps, ratingLabel } from '../../utils/display'
+import EntryHistory from '../../components/EntryHistory'
+import WhereToWatch from '../../components/WhereToWatch'
+import DramaFranchise from './DramaFranchise'
 
 const TMDB_BASE = '/api/tmdb'
 const IMG_BASE  = 'https://image.tmdb.org/t/p'
@@ -700,6 +703,7 @@ export default function InfoPage({ tmdbId, kind = 'tv', onBack }) {
 
   return (
     <div style={{ animation: 'fadeIn .45s ease' }}>
+      <style>{'.mid-info-slot:empty { display: none; }'}</style>
       {/* Back button */}
       {onBack && (
         <div style={{ marginBottom: 26 }}>
@@ -931,6 +935,11 @@ export default function InfoPage({ tmdbId, kind = 'tv', onBack }) {
         </section>
       )}
 
+      {/* Where to watch (TMDB watch providers, by country) */}
+      <div className="mid-info-slot" style={sectionStyle}>
+        <WhereToWatch theme={C} tmdb={{ kind: isFilm ? 'movie' : 'tv', id: data.id }} verb="Watch" />
+      </div>
+
       {/* Overview */}
       <section className="mid-section" style={sectionStyle}>
         <SectionDivider title="Overview" rune="ᚱ" />
@@ -987,8 +996,9 @@ export default function InfoPage({ tmdbId, kind = 'tv', onBack }) {
             )
           })()}
 
-          {/* Seasons breakdown */}
-          {seasons.length > 0 && (
+          {/* Seasons breakdown (a single season; more than one show in
+              "Every season" below, with your progress) */}
+          {seasons.length === 1 && (
             <div>
               <div style={subLabel}><span aria-hidden="true" style={{ color: C.gold }}>ᚢ</span>Seasons Breakdown</div>
               <div style={{ display: 'grid', gridTemplateColumns: `repeat(auto-fill, minmax(${isCompact ? 110 : 130}px, 1fr))`, gap: 10 }}>
@@ -1019,6 +1029,24 @@ export default function InfoPage({ tmdbId, kind = 'tv', onBack }) {
           )}
         </div>
       </section>
+
+      {/* The whole saga: a film's collection, or a series' seasons */}
+      <div className="mid-info-slot" style={sectionStyle}>
+        <DramaFranchise
+          data={data}
+          kind={isFilm ? 'movie' : 'tv'}
+          entry={myEntry}
+          signedIn={!!user}
+          findEntry={myList.find}
+        />
+      </div>
+
+      {/* Your history with this title (in your list only) */}
+      {myEntry?._id && (
+        <div className="mid-info-slot" style={sectionStyle}>
+          <EntryHistory realm="drama" entryId={myEntry._id} theme={C} />
+        </div>
+      )}
 
       {/* Cast */}
       {cast.length > 0 && (

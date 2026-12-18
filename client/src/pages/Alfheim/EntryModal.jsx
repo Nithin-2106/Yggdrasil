@@ -18,7 +18,10 @@ import { Filigree, RuneStone, ElvenStar } from './ornaments'
 import { STATUS_CONFIG, STATUSES, myRatingColor } from './entryShared'
 import { ratingLabel } from '../../utils/display'
 import { useDialog } from './useDialog'
-import { upsertEntry, reloadList, removeEntryLocal, restoreEntry, showUndo, resolveId } from './listStore'
+import { upsertEntry, reloadList, removeEntryLocal, restoreEntry, showUndo, resolveId, useAnimeList } from './listStore'
+import { TagInput } from '../../components/Tags'
+import { themeVars } from '../../components/featureTheme'
+import { normaliseTag } from '../../utils/tags'
 import { safeHttpUrl } from '../../utils/safeUrl'
 
 const API = '/api/media/anime'
@@ -234,7 +237,9 @@ export default function EntryModal({ animeData, existingEntry: existingProp, onC
   // and it is written back on the next Update.
   const buildForm = (entry) => {
     if (entry) {
-      let out = entry
+      // Tags always load as a clean array, so the form edits (and saves) the
+      // ones already there instead of starting from nothing
+      let out = { ...entry, customTags: Array.isArray(entry.customTags) ? entry.customTags.map(normaliseTag).filter(Boolean) : [] }
       const freshTotal = Number(animeData?.episodes)
       // Skip it if you're already past it, or the form would open failing its own check.
       if (freshTotal > 0 && (entry.episodes?.current ?? 0) <= freshTotal) {
@@ -269,6 +274,8 @@ export default function EntryModal({ animeData, existingEntry: existingProp, onC
   const [initialForm, setInitialForm] = useState(() => buildForm(existingEntry))
 
   const [form, setForm]             = useState(initialForm)
+  // Your own tags across the list, offered as suggestions
+  const { entries: listEntries } = useAnimeList()
   const [coverOverride, setCover]   = useState('')
   const [platName, setPlatName]     = useState('')
   const [platUrl, setPlatUrl]       = useState('')
@@ -383,6 +390,7 @@ export default function EntryModal({ animeData, existingEntry: existingProp, onC
       // Every card, badge and count in the realm follows the saved entry
       if (res?.data?._id) upsertEntry(res.data)
       else reloadList({ quiet: true })
+      window.dispatchEvent(new CustomEvent('ygg:saved'))
       onSaved(res?.data)
     } catch (err) {
       if (!existingEntry?._id && err.response?.status === 409 && await switchToStored()) return
@@ -431,6 +439,7 @@ export default function EntryModal({ animeData, existingEntry: existingProp, onC
       const removed = removeEntryLocal(id) || existingEntry
       const name = removed.title || title
       showUndo(`Removed “${name}”`, () => restoreEntry(removed))
+      window.dispatchEvent(new CustomEvent('ygg:saved'))
       onDeleted(existingEntry._id)
     } catch {
       setError('Delete failed')
@@ -656,6 +665,10 @@ export default function EntryModal({ animeData, existingEntry: existingProp, onC
                     <button type="button" onClick={addPlat} style={{ ...pill(C.primary, false), width: isCompact ? '100%' : 'auto', padding: '0 16px', minHeight: 42 }}>+ Add</button>
                   </div>
                 </div>
+              </div>
+
+              <div className="yf" style={themeVars(C)}>
+                <TagInput value={form.customTags || []} onChange={(v) => set('customTags', v)} entries={listEntries} />
               </div>
 
               <div>

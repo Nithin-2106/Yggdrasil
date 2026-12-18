@@ -30,6 +30,7 @@ import { InListChip, BehindChip, QuickMenu } from './quickActions'
 import { useListEntry } from './listIndex'
 import { useLatestChapters, behindOf } from './chaptersBehind'
 import { announce } from './realmToast'
+import { openPickForMe } from '../../utils/globalUi'
 
 const TOP10 = '/api/mangatop10'
 
@@ -1688,6 +1689,42 @@ function RecentlyAddedSection({ manga, isCompact }) {
 }
 
 // ── Root Dashboard ────────────────────────────────────────────────────────────
+// ── Shortcuts: For You, History and Pick for me (signed in) ─────────────────
+const shortcutIcon = { width: 14, height: 14, viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', strokeWidth: 1.8, strokeLinecap: 'round', strokeLinejoin: 'round', 'aria-hidden': true, style: { flexShrink: 0 } }
+const SHORTCUT_ICONS = {
+  forYou:  <svg {...shortcutIcon}><path d="M12 3v4M12 17v4M3 12h4M17 12h4M6 6l2.5 2.5M15.5 15.5L18 18M6 18l2.5-2.5M15.5 8.5L18 6" /></svg>,
+  history: <svg {...shortcutIcon}><path d="M4 12a8 8 0 1 0 2.4-5.7L4 8.5" /><path d="M4 4v4.5h4.5M12 8v4l3 2" /></svg>,
+  pick:    <svg {...shortcutIcon}><rect x="4" y="4" width="16" height="16" rx="3.5" /><circle cx="9" cy="9" r="1.1" fill="currentColor" stroke="none" /><circle cx="15" cy="15" r="1.1" fill="currentColor" stroke="none" /><circle cx="15" cy="9" r="1.1" fill="currentColor" stroke="none" /><circle cx="9" cy="15" r="1.1" fill="currentColor" stroke="none" /></svg>,
+}
+
+function Shortcuts({ isCompact }) {
+  const pill = {
+    display: 'inline-flex', alignItems: 'center', gap: 8, boxSizing: 'border-box',
+    fontFamily: FONT.display, fontSize: 10.5, fontWeight: 700, letterSpacing: '0.2em', textTransform: 'uppercase',
+    color: C.textMuted, background: 'rgba(16,11,8,0.6)', border: `1px solid ${C.borderGold}`,
+    borderRadius: 999, padding: '0 16px', minHeight: isCompact ? 44 : 38, cursor: 'pointer',
+    textDecoration: 'none', whiteSpace: 'nowrap',
+    WebkitTapHighlightColor: 'transparent', touchAction: 'manipulation',
+  }
+  return (
+    <nav aria-label="Shortcuts" className="val-section" style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginBottom: isCompact ? 26 : 34 }}>
+      <Link to="/for-you" className="val-dash-shortcut" style={pill}>
+        <span style={{ display: 'inline-flex', color: C.gold }}>{SHORTCUT_ICONS.forYou}</span>For You
+      </Link>
+      <Link to="/history" className="val-dash-shortcut" style={pill}>
+        <span style={{ display: 'inline-flex', color: C.primary }}>{SHORTCUT_ICONS.history}</span>History
+      </Link>
+      <button type="button" className="val-dash-shortcut" style={pill} aria-haspopup="dialog" onClick={() => openPickForMe({ realm: 'manga' })}>
+        <span style={{ display: 'inline-flex', color: C.aurora }}>{SHORTCUT_ICONS.pick}</span>Pick for me
+      </button>
+      <style>{`
+        .val-dash-shortcut { transition: color .2s, border-color .2s, background .2s; }
+        .val-dash-shortcut:hover { color: ${C.text} !important; border-color: ${C.gold}88 !important; background: ${C.goldSoft} !important; }
+      `}</style>
+    </nav>
+  )
+}
+
 export default function Dashboard({ isCompact = false }) {
   usePageTitle('Valhalla')
   const { user, loading: authLoading } = useAuth()
@@ -1700,6 +1737,7 @@ export default function Dashboard({ isCompact = false }) {
   return (
     <div style={{ width: '100%' }}>
       {dash.loading && <AniListBusyNote style={{ marginBottom: 18 }} />}
+      {user && <Shortcuts isCompact={isCompact} />}
       {/* A failed list load says so, rather than showing zeros */}
       {error ? (
         <ErrorNotice

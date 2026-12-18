@@ -1,5 +1,6 @@
 // client/src/pages/Valhalla/MyList.jsx
 import { useState, useEffect, useMemo, useRef, useCallback, useId } from 'react'
+import axios from 'axios'
 import { Link, useLocation, useNavigationType } from 'react-router-dom'
 import { useIsCompact, useMediaQuery } from '../../hooks/useMediaQuery'
 import { usePageTitle } from '../../hooks/usePageTitle'
@@ -13,8 +14,15 @@ import CoverImg from './CoverImg'
 import { infoPath, foldText, pagePath } from './links'
 import { RelTime, EmptyHint, PendingSyncMark, OfflineCopyNote } from './ui'
 import { myScoreColor, myScoreHint } from './uiShared'
-import PickOne from './PickOne'
-import { useMangaList, refreshMangaList, useListIsOfflineCopy } from './listCache'
+import { useMangaList, refreshMangaList, useListIsOfflineCopy, upsertCachedEntry, resolveEntryId } from './listCache'
+import { TagLine } from '../../components/Tags'
+import { SmartListBar } from '../../components/SmartLists'
+import GapsDialog from '../../components/GapsDialog'
+import { themeVars, infoHref, entryHref } from '../../components/featureTheme'
+import { normaliseTag, hasTag } from '../../utils/tags'
+import { matchesRules, useSmartLists } from '../../utils/smartLists'
+import { anilistPayload } from '../../utils/quickAdd'
+import { openPickForMe } from '../../utils/globalUi'
 import { useSortChain, compareByChain } from '../../hooks/useSortChain'
 import SortChainBar from '../../components/SortChainBar'
 import { useLatestChapters, behindOf } from './chaptersBehind'
@@ -38,6 +46,12 @@ const TYPE_FILTERS = [
   { type: 'Manhua', label: 'Manhua' },
 ]
 const ALL_TYPE_VALUES = TYPE_FILTERS.map(t => t.type)
+
+// What a smart list's rules may pick from (a rule matches type or format)
+const SMART_STATUSES = ['Reading', 'Completed', 'Plan to Read', 'On Hold', 'Dropped']
+const SMART_FORMATS  = ['Manga', 'Manhwa', 'Manhua', 'Series', 'Special']
+// The shared feature styles (tag lines) read the realm palette from these
+const FEATURE_VARS = themeVars(C)
 
 // Every order the list can be put in. On phones the sort sheet offers them
 // all; on desktop most are table columns, plus Date added and Most behind
@@ -471,7 +485,7 @@ function HeaderCell({ col, chain, onSort }) {
 }
 
 // ── Manga row (desktop table) ───────────────────────────────────────────────
-function MangaRow({ manga, index, onNavigate, onEdit, narrow, behind }) {
+function MangaRow({ manga, index, onNavigate, onEdit, narrow, behind, onTag }) {
   const sc = STATUS_COLOR[manga.status] || C.textMuted
   const canNavigate = !!manga.anilistId
   // Entries without an AniList link have no Info page: clicking edits them
@@ -539,6 +553,11 @@ function MangaRow({ manga, index, onNavigate, onEdit, narrow, behind }) {
               <RelTime date={manga.createdAt} prefix="Added " style={{ fontSize: 12, color: C.textDim, fontFamily: FONT.story, fontStyle: 'italic' }} />
               <PendingSyncMark entry={manga} small />
             </span>
+            {manga.customTags?.length > 0 && (
+              <span style={{ ...FEATURE_VARS, position: 'relative', zIndex: 1, display: 'flex', minWidth: 0 }}>
+                <TagLine tags={manga.customTags} max={3} onTagClick={onTag} />
+              </span>
+            )}
           </div>
         </div>
       </td>
@@ -685,7 +704,7 @@ function FilterField({ value, onChange, isCompact }) {
 }
 
 // ── Mobile card ───────────────────────────────────────────────────────────────
-function MobileMangaCard({ manga, onEdit, behind }) {
+function MobileMangaCard({ manga, onEdit, behind, onTag }) {
   const sc = STATUS_COLOR[manga.status] || C.textMuted
   const tc = TYPE_COLOR[manga.type] || C.primary
   const canNavigate = !!manga.anilistId
@@ -786,6 +805,12 @@ function MobileMangaCard({ manga, onEdit, behind }) {
         {!canNavigate && (
           <span style={{ fontSize: 12.5, color: C.textDim, fontFamily: FONT.story, fontStyle: 'italic' }}>
             Edit only — no AniList link
+          </span>
+        )}
+
+        {manga.customTags?.length > 0 && (
+          <span style={{ ...FEATURE_VARS, position: 'relative', zIndex: 2, display: 'flex', minWidth: 0 }}>
+            <TagLine tags={manga.customTags} max={2} onTagClick={onTag} />
           </span>
         )}
 
@@ -1005,10 +1030,75 @@ function ChainSortPill({ sortKey, label, icon, chain, onClick }) {
   )
 }
 
+// ── Toolbar buttons: Pick for me and Find gaps ──────────────────────────────
+function DiceIcon({ size = 14 }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinejoin="round" aria-hidden="true" style={{ flexShrink: 0 }}>
+      <rect x="4" y="4" width="16" height="16" rx="3.5" />
+      <circle cx="9" cy="9" r="1.2" fill="currentColor" stroke="none" />
+      <circle cx="15" cy="15" r="1.2" fill="currentColor" stroke="none" />
+      <circle cx="15" cy="9" r="1.2" fill="currentColor" stroke="none" />
+      <circle cx="9" cy="15" r="1.2" fill="currentColor" stroke="none" />
+    </svg>
+  )
+}
+
+function GapIcon({ size = 14 }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 24 24" {...svgBase} strokeWidth="1.8" style={{ flexShrink: 0 }}>
+      <path d="M4 7h6M14 7h6M4 12h16M4 17h4M12 17h8" />
+    </svg>
+  )
+}
+
+function ToolbarButton({ icon, label, onClick, compact, tone = C.aurora, border = C.borderAurora, ...rest }) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      className="val-ml-th"
+      style={{
+        display: 'inline-flex', alignItems: 'center', gap: 8,
+        fontFamily: FONT.display, fontSize: 10.5, fontWeight: 700, letterSpacing: '0.2em', textTransform: 'uppercase',
+        color: C.textMuted, background: 'rgba(16,11,8,0.6)', border: `1px solid ${border}`,
+        borderRadius: 999, padding: compact ? '0 14px' : '0 16px', minHeight: compact ? 44 : 38, cursor: 'pointer',
+        whiteSpace: 'nowrap', WebkitTapHighlightColor: 'transparent', touchAction: 'manipulation',
+      }}
+      {...rest}
+    >
+      <span style={{ display: 'inline-flex', color: tone }}>{icon}</span>
+      {label}
+    </button>
+  )
+}
+
+// The active #tag filter, with a way to clear it
+function TagFilterChip({ tag, onClear }) {
+  return (
+    <span style={{
+      display: 'inline-flex', alignItems: 'center', gap: 2, maxWidth: '100%', minWidth: 0,
+      padding: '0 2px 0 14px', minHeight: 40, borderRadius: 999,
+      fontFamily: FONT.display, fontSize: 12, fontWeight: 600, letterSpacing: '0.04em',
+      color: C.gold, background: C.goldSoft, border: `1px solid ${C.gold}55`,
+    }}>
+      <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', minWidth: 0 }}>#{tag}</span>
+      <button
+        type="button"
+        onClick={onClear}
+        aria-label={`Stop filtering by tag ${tag}`}
+        style={{
+          width: 36, height: 36, flexShrink: 0, borderRadius: '50%', display: 'grid', placeItems: 'center',
+          background: 'none', border: 'none', color: C.gold, cursor: 'pointer', padding: 0,
+        }}
+      ><CloseIcon size={13} /></button>
+    </span>
+  )
+}
+
 // ── Empty / error states ─────────────────────────────────────────────────────
 // A short hint and one way forward: a filter that matches nothing can be
 // cleared, an empty tab leads back to All, an empty list leads to Browse.
-function EmptyNotice({ status, searchQuery, typeFiltered, listEmpty, onClearFilter, onShowAllTypes, onShowAll, compact }) {
+function EmptyNotice({ status, searchQuery, typeFiltered, listEmpty, tag, smartName, onClearFilter, onClearTag, onClearSmart, onShowAllTypes, onShowAll, compact }) {
   let message, action
   if (listEmpty) {
     message = 'Your list is empty — browse trending manhwa'
@@ -1016,6 +1106,12 @@ function EmptyNotice({ status, searchQuery, typeFiltered, listEmpty, onClearFilt
   } else if (searchQuery) {
     message = <>No titles match “{searchQuery}”{status !== 'All' ? ` in ${status}` : ''}</>
     action  = { label: 'Clear filter', onClick: onClearFilter }
+  } else if (tag) {
+    message = <>No titles tagged #{tag}{smartName ? ` in “${smartName}”` : status !== 'All' ? ` in ${status}` : ''}</>
+    action  = { label: 'Clear tag', onClick: onClearTag }
+  } else if (smartName) {
+    message = <>Nothing in “{smartName}” right now</>
+    action  = { label: 'Clear smart list', onClick: onClearSmart }
   } else if (typeFiltered) {
     message = 'No titles match the selected types'
     action  = { label: 'Show all types', onClick: onShowAllTypes }
@@ -1048,7 +1144,7 @@ export default function MyList({ onNavigate, onDialogChange }) {
   // Tab, title filter, sort and type filter live in the URL
   // (?tab=&find=&sort=&types=), so Back comes back to the same view.
   const [params, updateParams] = useUrlParams()
-  const activeTab   = pick(params, 'tab', STATUS_TABS, 'All')
+  const tabParam    = pick(params, 'tab', STATUS_TABS, 'All')
   // The text field keeps its own state (a URL update can land a frame
   // later, which would drop keystrokes) and mirrors it into the URL.
   const [searchQuery, setSearchText] = useState(() => params.get('find') || '')
@@ -1072,7 +1168,18 @@ export default function MyList({ onNavigate, onDialogChange }) {
     () => (typesParam == null ? ALL_TYPE_VALUES : typesParam.split(',').filter(t => ALL_TYPE_VALUES.includes(t))),
     [typesParam],
   )
-  const setActiveTab = tab => updateParams({ tab: tab === 'All' ? null : tab })
+  // A #tag filter (?tag=) and a smart list (?sl=) also live in the URL
+  const tagFilter = normaliseTag(params.get('tag'))
+  const smartId   = params.get('sl') || null
+  const { lists: smartLists } = useSmartLists('manga', !!user)
+  const activeSmart = smartId ? smartLists.find(l => l.id === smartId) || null : null
+  // While a smart list is showing, the status tab counts as All
+  const activeTab   = activeSmart ? 'All' : tabParam
+  const setTagFilter = t => updateParams({ tag: normaliseTag(t) || null })
+  // Picking a smart list shows all statuses; picking a status leaves the smart list
+  const setSmart = id => updateParams({ sl: id || null, ...(id ? { tab: null } : {}) })
+  const [gapsOpen, setGapsOpen] = useState(false)
+  const setActiveTab = tab => updateParams({ tab: tab === 'All' ? null : tab, sl: null })
   const setSearch    = q => { setSearchText(q); updateParams({ find: q || null }) }
   const [filterOpen,    setFilterOpen]    = useState(false)
   const [editing,       setEditing]       = useState(null)
@@ -1124,7 +1231,10 @@ export default function MyList({ onNavigate, onDialogChange }) {
   const filtered = useMemo(() => {
     let list = manga
 
-    if (activeTab !== 'All') list = list.filter(m => m.status === activeTab)
+    if (activeSmart) list = list.filter(m => matchesRules(m, activeSmart.rules))
+    else if (activeTab !== 'All') list = list.filter(m => m.status === activeTab)
+
+    if (tagFilter) list = list.filter(m => hasTag(m, tagFilter))
 
     if (typeFilterActive) list = list.filter(m => selectedTypes.includes(m.type))
 
@@ -1134,20 +1244,63 @@ export default function MyList({ onNavigate, onDialogChange }) {
     // Each level in turn; missing values (no score, not Reading for "Most
     // behind"…) go last at every level, whichever way it runs
     return [...list].sort(compareByChain(sortChain, (m, key) => sortValue(m, key, latest), tieBreak))
-  }, [manga, activeTab, searchQuery, sortChain, selectedTypes, typeFilterActive, latest])
+  }, [manga, activeTab, activeSmart, tagFilter, searchQuery, sortChain, selectedTypes, typeFilterActive, latest])
 
   const typeFilteredEmpty = typeFilterActive && manga.length > 0
   const emptyProps = {
     status: activeTab, searchQuery, typeFiltered: typeFilteredEmpty,
     listEmpty: manga.length === 0,
+    tag: tagFilter, smartName: activeSmart?.name || '',
     onClearFilter:  () => setSearch(''),
+    onClearTag:     () => setTagFilter(null),
+    onClearSmart:   () => setSmart(null),
     onShowAllTypes: () => updateParams({ types: null }),
     onShowAll:      () => setActiveTab('All'),
   }
 
-  // "Pick one for me": from the Plan to Read entries, on that tab or All
-  const planned = useMemo(() => manga.filter(m => m.status === 'Plan to Read' && m.anilistId), [manga])
-  const showPick = !loading && !loadError && (activeTab === 'All' || activeTab === 'Plan to Read') && planned.length >= 2
+  // "Pick for me" opens the app-wide picker (preset to manga), on Plan to
+  // Read or All, when there is something planned to pick from
+  const hasPlanned = useMemo(() => manga.some(m => m.status === 'Plan to Read'), [manga])
+  const showPick = !loading && !loadError && (activeTab === 'All' || activeTab === 'Plan to Read') && hasPlanned
+  // "Find gaps": sequels not added, skipped parts, totals that changed
+  const showGaps = !!user && !loading && !loadError && manga.length > 0
+  const showTools = showPick || showGaps
+
+  // Gap check actions keep the shared list in step, so My List updates at once
+  const addGap = useCallback(async node => {
+    try {
+      const res = await axios.post('/api/media/manga', anilistPayload('manga', node))
+      if (res?.data?._id) upsertCachedEntry(res.data)
+      else if (user) await refreshMangaList(user)
+    } catch (err) {
+      // Already in the list (another tab or device): show the stored entry
+      if (err.response?.status === 409) { if (user) await refreshMangaList(user).catch(() => {}); return }
+      throw err
+    }
+  }, [user])
+  const fixGapTotal = useCallback(async (entry, total) => {
+    const id = await resolveEntryId(entry)
+    const res = await axios.put(`/api/media/manga/${id}`, { chapters: { ...(entry.chapters || {}), total } })
+    if (res?.data?._id) upsertCachedEntry(res.data)
+    else upsertCachedEntry({ ...entry, chapters: { ...(entry.chapters || {}), total } })
+  }, [])
+  const gapNodeHref  = useCallback(node => infoHref('manga', node.id), [])
+  const gapEntryHref = useCallback(entry => entryHref('manga', entry), [])
+  const closeGaps    = useCallback(() => setGapsOpen(false), [])
+
+  const toolButtons = (
+    <>
+      {showPick && (
+        <ToolbarButton icon={<DiceIcon size={14} />} label="Pick for me" compact={isCompact}
+          aria-haspopup="dialog" onClick={() => openPickForMe({ realm: 'manga' })} />
+      )}
+      {showGaps && (
+        <ToolbarButton icon={<GapIcon size={14} />} label="Find gaps" compact={isCompact}
+          tone={C.gold} border={C.borderGold}
+          aria-haspopup="dialog" aria-expanded={gapsOpen} onClick={() => setGapsOpen(true)} />
+      )}
+    </>
+  )
   const filterLit = typesNarrowed || !sortIsDefault
 
   const tabs = STATUS_TABS.map(tab => (
@@ -1237,17 +1390,40 @@ export default function MyList({ onNavigate, onDialogChange }) {
         </div>
       )}
 
+      {/* Smart lists (saved filters) and the active #tag filter */}
+      {user && (
+        <div style={{ marginTop: isCompact ? 12 : 14, minWidth: 0 }}>
+          <SmartListBar
+            realm="manga"
+            theme={C}
+            entries={manga}
+            statuses={SMART_STATUSES}
+            formats={SMART_FORMATS}
+            unit="ch"
+            activeId={activeSmart ? activeSmart.id : null}
+            onSelect={setSmart}
+            enabled={!!user}
+          />
+        </div>
+      )}
+      {tagFilter && (
+        <div role="group" aria-label="Tag filter" style={{ marginTop: 10, display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap', minWidth: 0 }}>
+          <span style={{ fontFamily: FONT.story, fontStyle: 'italic', fontSize: 15, color: C.textMuted }}>Tagged</span>
+          <TagFilterChip tag={tagFilter} onClear={() => setTagFilter(null)} />
+        </div>
+      )}
+
       {/* Count (and, on desktop, the way back to Date Added order — the
           table has no column for it) */}
-      <div style={{ display: 'flex', alignItems: 'center', justifyContent: isCompact && !showPick ? 'flex-end' : 'space-between', flexWrap: 'wrap', gap: 10, padding: isCompact ? '14px 0 0' : '18px 0 0' }}>
+      <div style={{ display: 'flex', alignItems: 'center', justifyContent: isCompact && !showTools ? 'flex-end' : 'space-between', flexWrap: 'wrap', gap: 10, padding: isCompact ? '14px 0 0' : '18px 0 0' }}>
         {!isCompact ? (
           <span style={{ display: 'inline-flex', gap: 8, flexWrap: 'wrap' }}>
             <ChainSortPill sortKey="createdAt" label="Date added" icon={<CalendarIcon size={13} />} chain={sortChain} onClick={() => toggleSort('createdAt')} />
             <ChainSortPill sortKey="behind" label="Most behind" chain={sortChain} onClick={() => toggleSort('behind')}
               icon={<svg width="13" height="13" viewBox="0 0 24 24" {...svgBase} strokeWidth="2"><path d="M12 4v12M6 11l6 6 6-6M5 20h14" /></svg>} />
-            {showPick && <PickOne entries={planned} />}
+            {toolButtons}
           </span>
-        ) : showPick && <PickOne entries={planned} compact />}
+        ) : showTools && <span style={{ display: 'inline-flex', gap: 8, flexWrap: 'wrap', minWidth: 0 }}>{toolButtons}</span>}
         <span aria-live="polite" style={{ fontSize: 12, color: C.textDim, fontFamily: FONT.display, letterSpacing: '0.16em', textTransform: 'uppercase' }}>
           {loading ? (
             <span style={{ fontFamily: FONT.story, fontStyle: 'italic', fontSize: 15, letterSpacing: 0, textTransform: 'none', color: C.textMuted }}>Counting entries…</span>
@@ -1316,7 +1492,7 @@ export default function MyList({ onNavigate, onDialogChange }) {
             <EmptyNotice {...emptyProps} compact />
           ) : (
             filtered.map(m => (
-              <MobileMangaCard key={m._id} manga={m} onEdit={openEdit} behind={behindOf(m, latest)} />
+              <MobileMangaCard key={m._id} manga={m} onEdit={openEdit} behind={behindOf(m, latest)} onTag={setTagFilter} />
             ))
           )}
         </div>
@@ -1336,7 +1512,7 @@ export default function MyList({ onNavigate, onDialogChange }) {
                 {filtered.length === 0
                   ? <EmptyState {...emptyProps} colSpan={columns.length} />
                   : filtered.map((m, i) => (
-                      <MangaRow key={m._id} manga={m} index={i} onNavigate={onNavigate} onEdit={openEdit} narrow={narrow} behind={behindOf(m, latest)} />
+                      <MangaRow key={m._id} manga={m} index={i} onNavigate={onNavigate} onEdit={openEdit} narrow={narrow} behind={behindOf(m, latest)} onTag={setTagFilter} />
                     ))
                 }
               </tbody>
@@ -1351,6 +1527,21 @@ export default function MyList({ onNavigate, onDialogChange }) {
           selectedTypes={selectedTypes}
           onToggleType={toggleType}
           onClose={closeFilter}
+        />
+      )}
+
+      {gapsOpen && (
+        <GapsDialog
+          realm="manga"
+          theme={C}
+          entries={manga}
+          nodeHref={gapNodeHref}
+          entryHref={gapEntryHref}
+          onAdd={addGap}
+          onFixTotal={fixGapTotal}
+          unit="chapters"
+          plan="Plan to Read"
+          onClose={closeGaps}
         />
       )}
 

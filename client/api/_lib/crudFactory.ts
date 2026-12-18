@@ -4,6 +4,7 @@ import { MEDIA_MODELS, isMediaType } from './models/mediaModels.js'
 import { validateBody, ValidationError } from './validate.js'
 import { MEDIA_SCHEMAS, MEDIA_UPDATE_SCHEMAS } from './schemas/media.js'
 import type { ApiRequest, ApiResponse } from './httpTypes.js'
+import { recordHistory } from './history.js'
 
 // MongoDB's error for a unique-index clash (the same title added twice).
 function isDuplicateKey(err: unknown): boolean {
@@ -70,6 +71,7 @@ export function createListHandler() {
           return res.status(409).json({ message: 'This title is already in your list' })
         }
         const item = await Model.create({ ...data, userId: user._id })
+        await recordHistory(type as 'anime', null, item.toObject())
         return res.status(201).json(item)
       } catch (err) {
         if (err instanceof ValidationError) return res.status(400).json({ message: err.message })
@@ -108,12 +110,16 @@ export function createItemHandler() {
     if (req.method === 'PUT') {
       try {
         const data = validateBody(MEDIA_UPDATE_SCHEMAS[type as keyof typeof MEDIA_UPDATE_SCHEMAS], req.body)
+        // The entry as it was, so the history log can record what changed
+        const before = await Model.findOne({ _id: id, userId: user._id }).lean()
+        if (!before) return res.status(404).json({ message: 'Not found' })
         const item = await Model.findOneAndUpdate(
           { _id: id, userId: user._id },
           data,
           { returnDocument: 'after', runValidators: true }
         )
         if (!item) return res.status(404).json({ message: 'Not found' })
+        await recordHistory(type as 'anime', before as never, item.toObject())
         return res.json(item)
       } catch (err) {
         if (err instanceof ValidationError) return res.status(400).json({ message: err.message })

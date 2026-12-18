@@ -27,6 +27,7 @@ import { fetchAiring, fetchRecommendations } from './alfheimQueries'
 import RelativeDate from './RelativeDate'
 import { SyncMarker } from './SyncMarker'
 import { anilistPosterProps, storedAnilistPosterProps, ratingColor, ratingLabel } from '../../utils/display'
+import { openPickForMe } from '../../utils/globalUi'
 
 const TOP10_LIST = '/api/animetop10/list'
 const TOP10_SLOT = '/api/animetop10'
@@ -372,6 +373,51 @@ function StatsRow({ anime, isCompact, loading }) {
 }
 
 const sectionGap = isCompact => ({ marginBottom: isCompact ? 44 : 64 })
+
+// ── Shortcuts: For You, History, Pick for me (signed in) ─────────────────────
+const shortcutIcons = {
+  // a leaf: suggestions grown from your list
+  forYou: <path d="M5 19c0-8 5-13 14-14-1 9-6 14-14 14zM5 19l7-7" />,
+  // an hourglass: your history
+  history: <path d="M7 3h10M7 21h10M8 3c0 5 8 5 8 9s-8 4-8 9M16 3c0 5-8 5-8 9s8 4 8 9" />,
+  // a die: pick something for me
+  pick: <><rect x="4" y="4" width="16" height="16" rx="3.5" /><circle cx="9" cy="9" r="1.1" fill="currentColor" stroke="none" /><circle cx="15" cy="15" r="1.1" fill="currentColor" stroke="none" /><circle cx="15" cy="9" r="1.1" fill="currentColor" stroke="none" /><circle cx="9" cy="15" r="1.1" fill="currentColor" stroke="none" /></>,
+}
+
+function ShortcutsRow({ isCompact }) {
+  const item = color => ({
+    display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: 9, boxSizing: 'border-box',
+    minHeight: 44, padding: '0 18px', borderRadius: 999, minWidth: 0,
+    fontFamily: FONT.display, fontSize: 10.5, fontWeight: 700, letterSpacing: '0.18em', textTransform: 'uppercase',
+    color, background: 'rgba(10,17,32,0.6)', border: `1px solid ${color}44`,
+    textDecoration: 'none', cursor: 'pointer', whiteSpace: 'nowrap',
+    WebkitTapHighlightColor: 'transparent', touchAction: 'manipulation',
+  })
+  const icon = d => (
+    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" style={{ flexShrink: 0 }}>{d}</svg>
+  )
+  return (
+    <nav aria-label="Shortcuts" className="alf-section alf-dash-shortcuts" style={{
+      display: isCompact ? 'grid' : 'flex', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))',
+      flexWrap: 'wrap', gap: isCompact ? 8 : 10, marginBottom: isCompact ? 18 : 24,
+    }}>
+      <style>{`
+        .alf-dash-shortcuts > * { transition: border-color .2s, box-shadow .2s, transform .2s; }
+        .alf-dash-shortcuts > *:hover { border-color: currentColor !important; box-shadow: 0 0 18px -6px currentColor; transform: translateY(-1px); }
+        @media (max-width: 430px) {
+          .alf-dash-shortcuts > * { padding: 0 8px !important; letter-spacing: 0.1em !important; gap: 6px !important; }
+          .alf-dash-long { display: none; }
+        }
+        @media (prefers-reduced-motion: reduce) { .alf-dash-shortcuts > * { transition: none; } .alf-dash-shortcuts > *:hover { transform: none; } }
+      `}</style>
+      <Link to="/for-you" style={item(C.primary)}>{icon(shortcutIcons.forYou)}<span style={{ overflow: 'hidden', textOverflow: 'ellipsis' }}>For You</span></Link>
+      <Link to="/history" style={item(C.crystal)}>{icon(shortcutIcons.history)}<span style={{ overflow: 'hidden', textOverflow: 'ellipsis' }}>History</span></Link>
+      <button type="button" onClick={() => openPickForMe({ realm: 'anime' })} aria-haspopup="dialog" aria-label="Pick for me" style={item(C.aurora)}>
+        {icon(shortcutIcons.pick)}<span style={{ overflow: 'hidden', textOverflow: 'ellipsis' }}>Pick<span className="alf-dash-long"> for me</span></span>
+      </button>
+    </nav>
+  )
+}
 
 // ── 2. TRENDING ───────────────────────────────────────────────────────────────
 // Loading and failure states shared by the AniList rails. A failed rail
@@ -1915,6 +1961,7 @@ export default function Dashboard({ isCompact = false }) {
 
   return (
     <div style={{ width: '100%' }}>
+      {list.signedIn && <ShortcutsRow isCompact={isCompact} />}
       {/* A failed list load must not read as an empty list (all zeros) */}
       {error ? (
         <ErrorNotice

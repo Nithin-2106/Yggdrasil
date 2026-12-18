@@ -13,6 +13,8 @@ import { useDialog } from './useDialog'
 import { safeHttpUrl } from '../../utils/safeUrl'
 import { fetchTvSlim } from '../../utils/tmdbSearch'
 import { useMyList } from './myListStore'
+import { TagInput } from '../../components/Tags'
+import { themeVars } from '../../components/featureTheme'
 
 const IMG_BASE = 'https://image.tmdb.org/t/p'
 
@@ -704,6 +706,15 @@ export default function EntryModal({ tmdbData = null, existingEntry = null, kind
                     <button type="button" onClick={addPlat} style={{ ...pill(C.primary, false), width: isCompact ? '100%' : 'auto', padding: '0 16px', minHeight: 42 }}>+ Add</button>
                   </div>
                 </div>
+              </div>
+
+              {/* Tags and moods (customTags), suggested from the rest of the list */}
+              <div className="yf" style={themeVars(C)}>
+                <TagInput
+                  value={form.customTags || []}
+                  onChange={tags => set('customTags', tags)}
+                  entries={myList.entries}
+                />
               </div>
 
               <div>

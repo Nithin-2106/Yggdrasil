@@ -6,12 +6,10 @@ import { C, FONT, STATUS_COLOR, TYPE_COLOR } from './theme'
 import { SerpentEmblem, Filigree, RuneStone, KnotRule } from './ornaments'
 import { clickable } from './a11y'
 import EntryModal from './EntryModal'
-import { episodeProgress, entryMatches, infoPath, MID_NAV, kindOf, progressLabel, myRatingColor } from './entryShared'
+import { API, STATUSES, episodeProgress, entryMatches, infoPath, MID_NAV, kindOf, progressLabel, myRatingColor } from './entryShared'
 import { tmdbPosterProps, ratingLabel } from '../../utils/display'
 import RelTime from './RelTime'
 import EmptyHint from './EmptyHint'
-import { PickOneButton, PickOneCard } from './PickOne'
-import { usePickOne } from './usePickOne'
 import InfoLink from './InfoLink'
 import { usePageTitle } from '../../hooks/usePageTitle'
 import { useDialog } from './useDialog'
@@ -20,6 +18,18 @@ import { QuickMenu } from './QuickActions'
 import PendingSyncMark from './PendingSync'
 import { useSortChain, compareByChain } from '../../hooks/useSortChain'
 import SortChainBar from '../../components/SortChainBar'
+import { TagLine } from '../../components/Tags'
+import { SmartListBar } from '../../components/SmartLists'
+import GapsDialog from '../../components/GapsDialog'
+import { themeVars, infoHref, entryHref } from '../../components/featureTheme'
+import { normaliseTag, hasTag } from '../../utils/tags'
+import { matchesRules, useSmartLists } from '../../utils/smartLists'
+import { openPickForMe } from '../../utils/globalUi'
+import axios from 'axios'
+import { runDramaGaps } from './dramaGaps'
+
+// Smart-list rules match either the origin (type) or the format
+const SMART_FORMATS = ['Kdrama', 'Cdrama', 'Jdrama', 'Series', 'Movie', 'Special']
 
 const STATUS_TABS = ['All', 'Watching', 'Completed', 'Plan to Watch', 'On Hold', 'Dropped']
 
@@ -165,6 +175,15 @@ const glass = {
   boxShadow: 'inset 0 1px 0 rgba(255,255,255,0.05), 0 18px 50px rgba(0,0,0,0.35)',
 }
 
+// Pill buttons in the toolbar under the tabs (Pick one for me, Find gaps)
+const toolBtn = {
+  display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: 8,
+  minHeight: 44, padding: '0 16px', borderRadius: 999, boxSizing: 'border-box',
+  fontFamily: FONT.display, fontSize: 10.5, fontWeight: 700, letterSpacing: '0.16em', textTransform: 'uppercase',
+  cursor: 'pointer', whiteSpace: 'nowrap',
+  WebkitTapHighlightColor: 'transparent', touchAction: 'manipulation',
+}
+
 const placeholder = (size = 18) => (
   <div style={{
     width: '100%', height: '100%', display: 'grid', placeItems: 'center',
@@ -274,6 +293,29 @@ function EditButton({ drama, onEdit, size }) {
     >
       <PencilIcon size={size >= 44 ? 17 : 15} />
     </button>
+  )
+}
+
+function DiceIcon({ size = 15 }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 24 24" {...svgBase} strokeWidth="1.8" style={{ flexShrink: 0 }}>
+      <rect x="4" y="4" width="16" height="16" rx="3.5" />
+      <circle cx="9" cy="9" r="1.1" fill="currentColor" stroke="none" />
+      <circle cx="15" cy="15" r="1.1" fill="currentColor" stroke="none" />
+      <circle cx="15" cy="9" r="1.1" fill="currentColor" stroke="none" />
+      <circle cx="9" cy="15" r="1.1" fill="currentColor" stroke="none" />
+    </svg>
+  )
+}
+
+// A chain with a missing link: the gap check
+function GapIcon({ size = 15 }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 24 24" {...svgBase} strokeWidth="1.8" style={{ flexShrink: 0 }}>
+      <path d="M9.5 14.5l-2 2a3.2 3.2 0 0 1-4.5-4.5l2-2a3.2 3.2 0 0 1 4.5 0" />
+      <path d="M14.5 9.5l2-2a3.2 3.2 0 0 1 4.5 4.5l-2 2a3.2 3.2 0 0 1-4.5 0" />
+      <path d="M12 4v2M12 18v2M4 12h1.5M18.5 12H20" opacity=".55" />
+    </svg>
   )
 }
 
@@ -471,7 +513,7 @@ function HeaderCell({ col, chain, onSort }) {
 }
 
 // ── Drama row (desktop table) ─────────────────────────────────────────────────
-function DramaRow({ drama, index, onOpen, onEdit }) {
+function DramaRow({ drama, index, onOpen, onEdit, onTag }) {
   const kind = kindOf(drama)
   const sc = STATUS_COLOR[drama.status] || C.textMuted
   const canNavigate = !!drama.tmdbId
@@ -505,6 +547,7 @@ function DramaRow({ drama, index, onOpen, onEdit }) {
       {/* Poster + title + status */}
       <td style={td}>
         <div style={{ display: 'flex', alignItems: 'center', gap: 16, minWidth: 0 }}>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 6, minWidth: 0, flex: 1 }}>
           <InfoLink
             id={canNavigate ? drama.tmdbId : null}
             kind={kind}
@@ -541,6 +584,12 @@ function DramaRow({ drama, index, onOpen, onEdit }) {
             </span>
           </div>
           </InfoLink>
+          {drama.customTags?.length > 0 && (
+            <span className="mid-ml-tags" style={{ ...themeVars(C), paddingLeft: 62, minWidth: 0 }}>
+              <TagLine tags={drama.customTags} max={3} onTagClick={onTag} />
+            </span>
+          )}
+          </div>
           <QuickMenu entry={drama} disc={32} hit={36} solid />
           <EditButton drama={drama} onEdit={onEdit} size={36} />
         </div>
@@ -674,7 +723,7 @@ function FilterField({ value, onChange, isCompact }) {
 }
 
 // ── Mobile card ───────────────────────────────────────────────────────────────
-function MobileDramaCard({ drama, onEdit }) {
+function MobileDramaCard({ drama, onEdit, onTag }) {
   const sc = STATUS_COLOR[drama.status] || C.textMuted
   const tc = TYPE_COLOR[drama.type] || C.textMuted
   const canNavigate = !!drama.tmdbId
@@ -700,6 +749,7 @@ function MobileDramaCard({ drama, onEdit }) {
     >
       <span aria-hidden="true" style={{ position: 'absolute', left: 0, top: '18%', bottom: '18%', width: 2, borderRadius: 2, background: sc, boxShadow: `0 0 10px ${sc}` }} />
 
+      <div style={{ display: 'flex', flexDirection: 'column', gap: 8, flex: 1, minWidth: 0 }}>
       <InfoLink
         id={canNavigate ? drama.tmdbId : null}
         kind={kindOf(drama)}
@@ -776,6 +826,12 @@ function MobileDramaCard({ drama, onEdit }) {
         </div>
       </div>
       </InfoLink>
+      {drama.customTags?.length > 0 && (
+        <span className="mid-ml-tags" style={{ ...themeVars(C), paddingLeft: 84, minWidth: 0 }}>
+          <TagLine tags={drama.customTags} max={3} onTagClick={onTag} />
+        </span>
+      )}
+      </div>
 
       <div style={{ alignSelf: 'flex-start', display: 'flex', flexDirection: 'column', gap: 4 }}>
         <EditButton drama={drama} onEdit={onEdit} size={44} />
@@ -948,14 +1004,14 @@ function FilterPopup({ chain, isDefault, onSort, onReset, selectedCountries, onT
 // ── Empty / error states ─────────────────────────────────────────────────────
 // A filter with no match offers to clear it; an empty tab goes back to All;
 // an empty list points to Browse.
-function EmptyNotice({ status, searchQuery, countryFiltered, total, onClearFilter, onShowAll, compact }) {
+function EmptyNotice({ status, searchQuery, countryFiltered, narrowed, total, onClearFilter, onShowAll, compact }) {
   const browse = { label: 'Browse dramas', to: '?page=Browse' }
-  if (searchQuery || countryFiltered) {
+  if (searchQuery || countryFiltered || narrowed) {
     return (
       <EmptyHint
         compact={compact}
         title="No titles match"
-        text={emptyMessage(status, searchQuery, countryFiltered)}
+        text={searchQuery || countryFiltered ? emptyMessage(status, searchQuery, countryFiltered) : narrowed}
         action={{ label: 'Clear filter', onClick: onClearFilter }}
       />
     )
@@ -1022,6 +1078,14 @@ export default function MyList({ onModalChange }) {
       : countriesParam.split(',').filter(t => ALL_COUNTRY_TYPES.includes(t))
   ), [countriesParam])
 
+  // A tag clicked on a row (?tag=) and the active smart list (?sl=)
+  const tagFilter = normaliseTag(searchParams.get('tag') || '')
+  const slParam = searchParams.get('sl') || ''
+  const { lists: smartLists, ready: smartReady } = useSmartLists('drama', myList.signedIn)
+  const activeSmart = slParam ? smartLists.find(l => l.id === slParam) || null : null
+  // While a smart list is showing, its rules decide and the tab reads as All
+  const effectiveTab = activeSmart ? 'All' : activeTab
+
   const updateParams = useCallback((changes) => {
     setSearchParams(prev => {
       const next = new URLSearchParams(prev)
@@ -1032,9 +1096,15 @@ export default function MyList({ onModalChange }) {
       return next
     }, { replace: true })
   }, [setSearchParams])
-  const setActiveTab = tab => updateParams({ status: tab === 'All' ? null : tab })
+  const setActiveTab = tab => updateParams({ status: tab === 'All' ? null : tab, sl: null })
   const setSearch    = q => updateParams({ find: q })
-  const clearFilter  = () => updateParams({ find: null, countries: null })
+  const clearFilter  = () => updateParams({ find: null, countries: null, tag: null, sl: null })
+  const setTagFilter = tag => updateParams({ tag: tag ? normaliseTag(tag) : null })
+  const selectSmart  = useCallback(id => updateParams({ sl: id || null, status: null }), [updateParams])
+  // A smart list that no longer exists (deleted elsewhere) drops out of the URL
+  useEffect(() => {
+    if (slParam && smartReady && !activeSmart) updateParams({ sl: null })
+  }, [slParam, smartReady, activeSmart, updateParams])
   const filterBtnRef = useRef(null)
   const isCompact = useIsCompact()
 
@@ -1080,8 +1150,14 @@ export default function MyList({ onModalChange }) {
   const filtered = useMemo(() => {
     let list = dramas
 
-    if (activeTab !== 'All') {
+    if (activeSmart) {
+      list = list.filter(d => matchesRules(d, activeSmart.rules))
+    } else if (activeTab !== 'All') {
       list = list.filter(d => d.status === activeTab)
+    }
+
+    if (tagFilter) {
+      list = list.filter(d => hasTag(d, tagFilter))
     }
 
     if (countryFiltered) {
@@ -1096,17 +1172,37 @@ export default function MyList({ onModalChange }) {
 
     // Level by level; entries without a value go last at that level
     return [...list].sort(compareByChain(sortChain, sortValue, tieBreak))
-  }, [dramas, activeTab, searchQuery, sortChain, selectedCountries, countryFiltered])
+  }, [dramas, activeTab, activeSmart, tagFilter, searchQuery, sortChain, selectedCountries, countryFiltered])
 
-  // "Pick one for me" draws from Plan to Watch (on that tab and on All)
-  const planPool = useMemo(() => dramas.filter(d => d.status === 'Plan to Watch'), [dramas])
-  const picker = usePickOne(planPool)
-  const pickBtnRef = useRef(null)
-  const canPick = !loading && !loadError && (activeTab === 'All' || activeTab === 'Plan to Watch') && planPool.length >= 2
+  // "Pick one for me" opens the app-wide picker, preset to dramas; offered
+  // on All and Plan to Watch while something is planned
+  const hasPlanned = useMemo(() => dramas.some(d => d.status === 'Plan to Watch'), [dramas])
+  const listShown = !loading && !loadError
+  const canPick = listShown && (effectiveTab === 'All' || effectiveTab === 'Plan to Watch') && hasPlanned
+  const narrowed = tagFilter
+    ? `Nothing tagged #${tagFilter}${activeSmart ? ` in “${activeSmart.name}”` : effectiveTab !== 'All' ? ` under “${effectiveTab}”` : ''}`
+    : activeSmart ? `Nothing in “${activeSmart.name}” right now` : ''
   const emptyProps = {
-    status: activeTab, searchQuery, countryFiltered, total: dramas.length,
+    status: effectiveTab, searchQuery, countryFiltered, narrowed, total: dramas.length,
     onClearFilter: clearFilter, onShowAll: () => setActiveTab('All'),
   }
+
+  // Gap check (sequels and earlier films not in the list, changed totals)
+  const [gapsOpen, setGapsOpen] = useState(false)
+  const gapsBtnRef = useRef(null)
+  const closeGaps = useCallback(() => { setGapsOpen(false); gapsBtnRef.current?.focus() }, [])
+  const runGaps = useCallback(opts => runDramaGaps(dramas, opts), [dramas])
+  const { add: addToList, resolve: resolveEntry, upsert: upsertEntry } = myList
+  const addGap = useCallback(node => addToList(node.item || { id: node.id, title: node.title }, node.kind, 'Plan to Watch'), [addToList])
+  const fixTotal = useCallback(async (entry, total) => {
+    const cur = resolveEntry(entry)
+    const current = Math.min(Number(cur.episodes?.current) || 0, total)
+    const episodes = { ...(cur.episodes || {}), total, current }
+    const { data } = await axios.put(`${API}/${cur._id}`, { episodes })
+    upsertEntry(data?._id ? data : { ...cur, episodes })
+  }, [resolveEntry, upsertEntry])
+  const gapNodeHref = useCallback(node => infoHref('drama', node.id, node.kind), [])
+  const gapEntryHref = useCallback(e => entryHref('drama', e), [])
 
   // The mobile sheet button lights up when the view differs from the default
   const tuned = countryFiltered || !sortIsDefault
@@ -1117,7 +1213,7 @@ export default function MyList({ onModalChange }) {
     <StatusTab
       key={tab} label={tab}
       count={counts[tab] || 0}
-      active={activeTab === tab}
+      active={effectiveTab === tab}
       onClick={() => setActiveTab(tab)}
       isCompact={isCompact}
     />
@@ -1148,13 +1244,21 @@ export default function MyList({ onModalChange }) {
         .mid-ml-edit { transition: background .2s, border-color .2s; }
         .mid-ml-edit:hover { background: ${C.goldSoft} !important; border-color: ${C.gold} !important; }
         .mid-ml-spin { animation: mid-ml-turn 6s linear infinite; }
+        .mid-ml-tool { transition: transform .2s ease, box-shadow .2s ease; }
+        .mid-ml-tool:hover { transform: translateY(-1px); box-shadow: 0 0 16px rgba(238,199,114,0.18); }
+        .mid-ml-tags .yf-tagline > button { cursor: pointer; border: none; font-family: inherit; }
+        .mid-ml-tags .yf-tagline > button:focus-visible { outline: 2px solid ${C.gold}; outline-offset: 2px; }
+        @media (max-width: 1023px) {
+          .mid-ml-tags .yf-tagline { gap: 6px; }
+          .mid-ml-tags .yf-tagline > button { min-height: 30px; padding: 0 11px; }
+        }
         @keyframes mid-ml-turn { to { transform: rotate(360deg); } }
         @media (max-width: 1023px) {
           .mid-ml-chain .ysc-flip, .mid-ml-chain .ysc-x, .mid-ml-chain .ysc-reset { min-height: 44px; }
           .mid-ml-chain .ysc-x { width: 44px; }
         }
         @media (prefers-reduced-motion: reduce) {
-          .mid-ml-tab, .mid-ml-card, .mid-ml-thumb img { transition: none; }
+          .mid-ml-tab, .mid-ml-card, .mid-ml-thumb img, .mid-ml-tool { transition: none; }
           .mid-ml-spin { animation: none; }
         }
       `}</style>
@@ -1226,9 +1330,67 @@ export default function MyList({ onModalChange }) {
         </div>
       )}
 
-      {/* Pick one + count */}
-      <div style={{ display: 'flex', alignItems: 'center', justifyContent: canPick ? 'space-between' : 'flex-end', gap: 10, flexWrap: 'wrap', padding: isCompact ? '14px 0 0' : '18px 0 0' }}>
-        {canPick && <PickOneButton ref={pickBtnRef} pool={planPool} open={picker.open} onPick={picker.pickNext} />}
+      {/* Smart lists (saved filters), signed in only */}
+      {myList.signedIn && listShown && (
+        <div className="mid-ml-smart" style={{ marginTop: isCompact ? 12 : 16, minWidth: 0 }}>
+          <SmartListBar
+            realm="drama"
+            theme={C}
+            entries={dramas}
+            statuses={STATUSES}
+            formats={SMART_FORMATS}
+            unit="eps"
+            activeId={activeSmart ? activeSmart.id : null}
+            onSelect={selectSmart}
+            enabled={myList.signedIn}
+          />
+        </div>
+      )}
+
+      {/* Toolbar: Pick for me, Find gaps, the tag filter and the count */}
+      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10, flexWrap: 'wrap', padding: isCompact ? '14px 0 0' : '18px 0 0' }}>
+        <span style={{ display: 'inline-flex', alignItems: 'center', gap: 8, flexWrap: 'wrap', minWidth: 0 }}>
+          {canPick && (
+            <button
+              type="button"
+              className="mid-ml-tool"
+              onClick={() => openPickForMe({ realm: 'drama' })}
+              aria-haspopup="dialog"
+              style={{ ...toolBtn, color: C.crystal, background: 'rgba(143,227,208,0.08)', border: `1px solid ${C.crystal}55` }}
+            >
+              <DiceIcon size={15} />
+              Pick one for me
+            </button>
+          )}
+          {listShown && dramas.length > 0 && (
+            <button
+              ref={gapsBtnRef}
+              type="button"
+              className="mid-ml-tool"
+              onClick={() => setGapsOpen(true)}
+              aria-haspopup="dialog"
+              aria-expanded={gapsOpen}
+              title="Sequels you haven’t added, films you skipped and episode counts that changed"
+              style={{ ...toolBtn, color: C.gold, background: C.goldSoft, border: `1px solid ${C.gold}55` }}
+            >
+              <GapIcon size={15} />
+              Find gaps
+            </button>
+          )}
+          {tagFilter && (
+            <button
+              type="button"
+              className="mid-ml-tool"
+              onClick={() => setTagFilter(null)}
+              aria-label={`Showing titles tagged ${tagFilter}. Clear the tag filter`}
+              title="Clear the tag filter"
+              style={{ ...toolBtn, textTransform: 'none', letterSpacing: '0.02em', fontFamily: 'inherit', fontSize: 13, fontWeight: 600, maxWidth: '100%', color: C.primary, background: C.primarySoft, border: `1px solid ${C.primary}66` }}
+            >
+              <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', minWidth: 0, maxWidth: isCompact ? 200 : 320 }}>#{tagFilter}</span>
+              <CloseIcon size={13} />
+            </button>
+          )}
+        </span>
         <span style={{ display: 'inline-flex', alignItems: 'center', gap: 12, flexWrap: 'wrap', justifyContent: 'flex-end' }}>
           {myList.offlineCopy && !loading && !loadError && (
             <span
@@ -1250,7 +1412,6 @@ export default function MyList({ onModalChange }) {
           </span>
         </span>
       </div>
-      {canPick && <PickOneCard picker={picker} onEdit={setEditing} onClosed={() => pickBtnRef.current?.focus()} isCompact={isCompact} />}
       <KnotRule color={C.gold} style={{ marginTop: 10 }} />
 
       {/* "Sorted by ① Country ↑ then ② My Score ↓" */}
@@ -1308,7 +1469,7 @@ export default function MyList({ onModalChange }) {
             <EmptyNotice {...emptyProps} compact />
           ) : (
             filtered.map(drama => (
-              <MobileDramaCard key={drama._id} drama={drama} onEdit={setEditing} />
+              <MobileDramaCard key={drama._id} drama={drama} onEdit={setEditing} onTag={setTagFilter} />
             ))
           )}
         </div>
@@ -1328,7 +1489,7 @@ export default function MyList({ onModalChange }) {
                 {filtered.length === 0
                   ? <EmptyState {...emptyProps} />
                   : filtered.map((drama, i) => (
-                      <DramaRow key={drama._id} drama={drama} index={i} onOpen={openInfo} onEdit={setEditing} />
+                      <DramaRow key={drama._id} drama={drama} index={i} onOpen={openInfo} onEdit={setEditing} onTag={setTagFilter} />
                     ))
                 }
               </tbody>
@@ -1346,6 +1507,22 @@ export default function MyList({ onModalChange }) {
           selectedCountries={selectedCountries}
           onToggleCountry={toggleCountry}
           onClose={closeFilter}
+        />
+      )}
+
+      {gapsOpen && (
+        <GapsDialog
+          realm="drama"
+          theme={C}
+          entries={dramas}
+          run={runGaps}
+          nodeHref={gapNodeHref}
+          entryHref={gapEntryHref}
+          onAdd={addGap}
+          onFixTotal={fixTotal}
+          unit="episodes"
+          plan="Plan to Watch"
+          onClose={closeGaps}
         />
       )}
 

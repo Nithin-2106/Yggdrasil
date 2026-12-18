@@ -157,11 +157,39 @@ export async function setEntryStatus(entry, status) {
   try {
     const res = await axios.put(`${API}/${resolveId(entry)}`, patch)
     if (res?.data?._id) upsertEntry(res.data)
+    window.dispatchEvent(new CustomEvent('ygg:saved'))
     return res?.data
   } catch (err) {
     upsertEntry(before)
     throw err
   }
+}
+
+/**
+ * Save a partial change to an entry right away (optimistic), e.g. a new
+ * episode total from the gap check. Throws (after putting it back) on failure.
+ */
+export async function updateEntry(entry, patch) {
+  if (!entry?._id) return entry
+  const before = state.entries.find(e => e._id === entry._id) || entry
+  upsertEntry({ ...before, ...patch })
+  try {
+    const res = await axios.put(`${API}/${resolveId(entry)}`, patch)
+    if (res?.data?._id) upsertEntry(res.data)
+    window.dispatchEvent(new CustomEvent('ygg:saved'))
+    return res?.data
+  } catch (err) {
+    upsertEntry(before)
+    throw err
+  }
+}
+
+// Something outside the realm (For You, the command bar, the picker) added
+// to the anime list: fetch it again quietly
+if (typeof window !== 'undefined') {
+  window.addEventListener('ygg:list-changed', e => {
+    if (e?.detail?.realm === 'anime') reloadList({ quiet: true })
+  })
 }
 
 /**

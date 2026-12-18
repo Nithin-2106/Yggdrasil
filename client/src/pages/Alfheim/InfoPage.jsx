@@ -21,7 +21,11 @@ import { infoTo, linkReset } from './infoLink'
 import EntryModal from './EntryModal'
 import { RetryButton, BusyNote } from './feedback'
 import { STATUS_CONFIG, myRatingColor, episodeProgress } from './entryShared'
-import { subscribeEntryChanges } from './listStore'
+import { subscribeEntryChanges, useAnimeList } from './listStore'
+import EntryHistory from '../../components/EntryHistory'
+import { AniListFranchise } from '../../components/Franchise'
+import WhereToWatch from '../../components/WhereToWatch'
+import { anilistLinks } from '../../utils/whereToWatch'
 import RelativeDate from './RelativeDate'
 import { anilistPosterProps, ratingLabel } from '../../utils/display'
 
@@ -274,6 +278,9 @@ export default function InfoPage({ anilistId, onBack }) {
   const location = useLocation()
   const { user, loading: authLoading } = useAuth()
   const isCompact = useIsCompact()
+  // The realm's list (for the franchise view's "in your list" marks)
+  const realmList = useAnimeList()
+  const listEntries = realmList.status === 'ready' ? realmList.entries : undefined
 
   // ?id= must be a positive whole number; anything else (missing, "abc",
   // "0") goes straight to the error state instead of loading forever
@@ -465,7 +472,8 @@ export default function InfoPage({ anilistId, onBack }) {
   const spoilerCount = allTags.filter(t => t.isMediaSpoiler).length
   const tags = allTags.filter((t) => showSpoilers || !t.isMediaSpoiler).slice(0, showSpoilers ? 30 : 20)
 
-  const watchLinks = (data.externalLinks || []).filter((l) => l.type === 'STREAMING')
+  const watchLinks = anilistLinks(data.externalLinks)
+  const watchTitles = [data.title?.english, data.title?.romaji].filter(Boolean)
   const heroArt    = data.bannerImage || cover
   const gridCols   = `repeat(auto-fill, minmax(${isCompact ? 96 : 112}px, 1fr))`
 
@@ -774,25 +782,34 @@ export default function InfoPage({ anilistId, onBack }) {
             </div>
           )}
 
-          {/* External links */}
-          {watchLinks.length > 0 && (
-            <div>
-              <div style={{ ...tinyLabel, marginBottom: 12 }}>ᛚ Watch Online</div>
-              <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-                {watchLinks.map((link, i) => (
-                  <a key={i} href={link.url} target="_blank" rel="noopener noreferrer" style={{ fontSize: 11.5, fontWeight: 600, letterSpacing: '0.1em', color: C.primary, padding: '0 16px', minHeight: isCompact ? 44 : 36, display: 'inline-flex', alignItems: 'center', gap: 8, borderRadius: 999, border: `1px solid ${C.primary}44`, background: C.primarySoft, fontFamily: FONT.display, textDecoration: 'none', transition: 'all .2s' }}
-                    onMouseEnter={(e) => { e.currentTarget.style.borderColor = C.primary; e.currentTarget.style.boxShadow = `0 0 16px ${C.primary}33` }}
-                    onMouseLeave={(e) => { e.currentTarget.style.borderColor = C.primary + '44'; e.currentTarget.style.boxShadow = 'none' }}
-                  >
-                    {link.site}
-                    <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true"><path d="M7 17L17 7M9 7h8v8" /></svg>
-                  </a>
-                ))}
-              </div>
-            </div>
-          )}
+          {/* Where to watch: services in your country plus AniList's
+              official links (it replaces the old "Watch Online" row) */}
+          <WhereToWatch
+            theme={C}
+            anime={watchTitles.length ? { titles: watchTitles, year: getYear(data), isMovie: format === 'Movie' } : undefined}
+            links={watchLinks}
+            verb="Watch"
+          />
         </div>
       </section>
+
+      {/* Your history with this title (only when it's in your list) */}
+      {existing?._id && (
+        <div className="alf-section alf-info-slot" style={sectionStyle}>
+          <EntryHistory realm="anime" entryId={existing._id} theme={C} />
+        </div>
+      )}
+
+      {/* The whole franchise, in watch order */}
+      <div className="alf-section alf-info-slot" style={sectionStyle}>
+        <AniListFranchise
+          realm="anime"
+          anilistId={Number(anilistId)}
+          theme={C}
+          signedIn={!!user}
+          {...(listEntries ? { entries: listEntries } : {})}
+        />
+      </div>
 
       {/* Staff */}
       {staffEdges.length > 0 && (

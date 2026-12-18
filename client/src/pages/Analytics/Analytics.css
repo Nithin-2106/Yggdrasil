@@ -159,6 +159,8 @@
   padding: 4px 6px; margin: 0 -6px; border-radius: 8px; transition: background-color .25s;
 }
 .ya-bar-row:hover { background: rgba(255, 255, 255, .035); }
+.ya-tagbars .ya-bar-row { grid-template-columns: minmax(120px, 220px) 1fr 40px; }
+@media (max-width: 640px) { .ya-tagbars .ya-bar-row { grid-template-columns: minmax(0, 1.4fr) 1fr 34px; } }
 .ya-bar-label { font-size: 12px; letter-spacing: .04em; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .ya-bar-track { height: 12px; border-radius: 6px; background: var(--track); overflow: hidden; }
 .ya-bar-fill {

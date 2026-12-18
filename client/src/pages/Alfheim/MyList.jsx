@@ -11,13 +11,22 @@ import { episodeProgress } from './entryShared'
 import { useDialog } from './useDialog'
 import { infoTo, linkReset } from './infoLink'
 import { storedAnilistPosterProps, ratingColor, ratingLabel } from '../../utils/display'
-import { useAnimeList } from './listStore'
+import { useAnimeList, addEntry, updateEntry } from './listStore'
 import QuickMenu from './QuickMenu'
 import RelativeDate from './RelativeDate'
-import PickOne from './PickOne'
 import { SyncMarker, OfflineNote } from './SyncMarker'
 import { useSortChain, compareByChain } from '../../hooks/useSortChain'
 import SortChainBar from '../../components/SortChainBar'
+import { TagLine } from '../../components/Tags'
+import { SmartListBar } from '../../components/SmartLists'
+import GapsDialog from '../../components/GapsDialog'
+import { themeVars, infoHref, entryHref } from '../../components/featureTheme'
+import { hasTag, normaliseTag } from '../../utils/tags'
+import { matchesRules, useSmartLists } from '../../utils/smartLists'
+import { anilistPayload } from '../../utils/quickAdd'
+import { openPickForMe } from '../../utils/globalUi'
+
+const FORMATS = ['Series', 'Movie', 'OVA', 'Special']
 
 const STATUS_TABS = ['All', 'Watching', 'Completed', 'Plan to Watch', 'On Hold', 'Dropped']
 
@@ -222,6 +231,38 @@ function CalendarIcon({ size = 12 }) {
   )
 }
 
+function DiceIcon({ size = 14 }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 24 24" {...svgBase} strokeWidth="1.7" style={{ flexShrink: 0 }}>
+      <rect x="4" y="4" width="16" height="16" rx="3.5" />
+      <circle cx="9" cy="9" r="1.1" fill="currentColor" stroke="none" />
+      <circle cx="15" cy="15" r="1.1" fill="currentColor" stroke="none" />
+      <circle cx="15" cy="9" r="1.1" fill="currentColor" stroke="none" />
+      <circle cx="9" cy="15" r="1.1" fill="currentColor" stroke="none" />
+    </svg>
+  )
+}
+
+// A chain with a missing link: the gap check
+function GapIcon({ size = 14 }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 24 24" {...svgBase} strokeWidth="1.8" style={{ flexShrink: 0 }}>
+      <path d="M9.5 14.5l-2 2a3.5 3.5 0 0 1-5-5l3-3a3.5 3.5 0 0 1 5 0" />
+      <path d="M14.5 9.5l2-2a3.5 3.5 0 0 1 5 5l-3 3a3.5 3.5 0 0 1-5 0" />
+      <path d="M12 3v2M12 19v2" />
+    </svg>
+  )
+}
+
+// Toolbar pill (Pick for me, Find gaps)
+const toolPill = (color, soft, border, isCompact) => ({
+  display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: 8,
+  fontFamily: FONT.display, fontSize: 10.5, fontWeight: 700, letterSpacing: '0.16em', textTransform: 'uppercase',
+  borderRadius: 999, padding: '0 14px', minHeight: isCompact ? 44 : 36, cursor: 'pointer', whiteSpace: 'nowrap',
+  boxSizing: 'border-box', color, background: soft, border: `1px solid ${border}`,
+  WebkitTapHighlightColor: 'transparent', touchAction: 'manipulation',
+})
+
 function PencilIcon({ size = 16 }) {
   return (
     <svg width={size} height={size} viewBox="0 0 24 24" {...svgBase} strokeWidth="1.8">
@@ -422,7 +463,7 @@ function HeaderCell({ col, chain, onSort }) {
 }
 
 // ── Anime row (desktop table) ───────────────────────────────────────────────
-function AnimeRow({ anime, index, onNavigate, onEdit }) {
+function AnimeRow({ anime, index, onNavigate, onEdit, onTag }) {
   const sc = STATUS_COLOR[anime.status] || C.textMuted
   const canNavigate = !!anime.anilistId
 
@@ -484,6 +525,11 @@ function AnimeRow({ anime, index, onNavigate, onEdit }) {
             </span>
           </div>
         </TitleWrap>
+        {anime.customTags?.length > 0 && (
+          <div className="yf" style={{ ...themeVars(C), paddingLeft: 62, marginTop: 8 }}>
+            <TagLine tags={anime.customTags} max={4} onTagClick={onTag} />
+          </div>
+        )}
       </td>
 
       <td style={{ ...td, textAlign: 'center' }}>
@@ -618,7 +664,7 @@ function FilterField({ value, onChange, isCompact }) {
 }
 
 // ── Mobile card ───────────────────────────────────────────────────────────────
-function MobileAnimeCard({ anime, onEdit }) {
+function MobileAnimeCard({ anime, onEdit, onTag }) {
   const sc = STATUS_COLOR[anime.status] || C.textMuted
   const fc = FORMAT_COLOR[anime.format] || C.primary
   const canNavigate = !!anime.anilistId
@@ -720,6 +766,13 @@ function MobileAnimeCard({ anime, onEdit }) {
             ? <SyncMarker entry={anime} compact />
             : <RelativeDate at={anime.createdAt} style={{ fontSize: 10.5, color: C.textDim, fontFamily: FONT.display, letterSpacing: '0.03em' }} />}
         </div>
+
+        {/* Above the card's link, so a tag filters instead of opening the title */}
+        {anime.customTags?.length > 0 && (
+          <div className="yf" style={{ ...themeVars(C), position: 'relative', zIndex: 2, minWidth: 0 }}>
+            <TagLine tags={anime.customTags} max={3} onTagClick={onTag} />
+          </div>
+        )}
       </div>
 
       <div style={{ alignSelf: 'center', marginRight: -4, position: 'relative', zIndex: 2, display: 'flex', flexDirection: 'column', gap: 4 }}>
@@ -866,8 +919,11 @@ const EMPTY_TAB = {
 // What to say, and the one thing to do about it:
 // an empty list → Browse; a filter with no match → clear it;
 // an empty status tab → back to All
-function emptyHint({ total, status, searchQuery, onBrowse, onClearFilter, onShowAll }) {
+function emptyHint({ total, status, searchQuery, tag, smartList, onBrowse, onClearFilter, onShowAll, onClearTag, onClearSmart }) {
   if (!total) return { rune: 'ᚨ', text: 'Your list is empty — browse trending anime to begin your chronicle', action: 'Browse anime', onAction: onBrowse }
+  if (searchQuery.trim() && (tag || smartList)) return { rune: 'ᚲ', text: <>No titles match <span style={{ color: C.primary }}>“{searchQuery.trim()}”</span> here</>, action: 'Clear filter', onAction: onClearFilter }
+  if (tag) return { rune: 'ᛏ', color: C.primary, text: <>Nothing tagged <span style={{ color: C.primary }}>#{tag}</span>{smartList ? ` in ${smartList.name}` : status !== 'All' ? ` in ${status}` : ''}</>, action: 'Clear tag', onAction: onClearTag }
+  if (smartList) return { rune: 'ᛊ', text: <>Nothing in <span style={{ color: C.gold }}>{smartList.name}</span> yet</>, action: 'Clear smart list', onAction: onClearSmart }
   if (searchQuery.trim()) return { rune: 'ᚲ', text: <>No titles match <span style={{ color: C.primary }}>“{searchQuery.trim()}”</span>{status !== 'All' ? ` in ${status}` : ''}</>, action: 'Clear filter', onAction: onClearFilter }
   return { rune: STATUS_CONFIG[status]?.rune || 'ᚨ', color: STATUS_CONFIG[status]?.color, text: EMPTY_TAB[status] || 'Nothing here yet', action: 'Show all', onAction: onShowAll }
 }
@@ -923,7 +979,13 @@ export default function MyList({ onNavigate, onEditingChange }) {
   // returns to the same view
   const [searchParams, setSearchParams] = useSearchParams()
   const statusParam = searchParams.get('status')
-  const activeTab   = STATUS_TABS.includes(statusParam) ? statusParam : 'All'
+  // A tag (?tag=cosy) and a smart list (?sl=<id>) filter too; while a smart
+  // list is showing, its own rules decide the statuses (the tab reads All)
+  const activeTag   = normaliseTag(searchParams.get('tag')) || null
+  const slParam     = searchParams.get('sl') || null
+  const smart       = useSmartLists('anime', list.signedIn)
+  const activeSmart = list.signedIn && slParam ? smart.lists.find(l => l.id === slParam) || null : null
+  const activeTab   = slParam ? 'All' : STATUS_TABS.includes(statusParam) ? statusParam : 'All'
   const { chain, isDefault, toggle, setChain, remove: removeSort, reset: resetSort } = useSortChain('alfheim', {
     validKeys: SORT_KEYS, defaultChain: DEFAULT_CHAIN, defaultDir,
   })
@@ -940,7 +1002,30 @@ export default function MyList({ onNavigate, onEditingChange }) {
     }
     if (next.toString() !== searchParams.toString()) setSearchParams(next, { replace: true })
   }, [searchParams, setSearchParams])
-  const setActiveTab = tab => setParams({ status: tab === 'All' ? null : tab })
+  const setActiveTab = tab => setParams({ status: tab === 'All' ? null : tab, sl: null })
+  const selectSmart  = id => setParams({ sl: id || null, status: null })
+  const setTag       = tag => setParams({ tag: tag ? normaliseTag(tag) : null })
+
+  // A smart list that no longer exists (deleted elsewhere) drops out of the URL
+  useEffect(() => {
+    if (slParam && smart.ready && list.signedIn && !smart.lists.some(l => l.id === slParam)) setParams({ sl: null })
+  }, [slParam, smart.ready, smart.lists, list.signedIn, setParams])
+
+  // ── Gap check ──
+  const [gapsOpen, setGapsOpen] = useState(false)
+  const gapsBtnRef = useRef(null)
+  const closeGaps = useCallback(() => {
+    setGapsOpen(false)
+    requestAnimationFrame(() => gapsBtnRef.current?.focus())
+  }, [])
+  const addGap = useCallback(async node => {
+    await addEntry(anilistPayload('anime', node), 'Plan to Watch')
+    window.dispatchEvent(new CustomEvent('ygg:saved'))
+  }, [])
+  const fixGapTotal = useCallback(async (entry, total) => {
+    const current = entry.episodes?.current ?? 0
+    await updateEntry(entry, { episodes: { ...(entry.episodes || {}), current, total } })
+  }, [])
 
   // The typed filter reaches the URL after a short pause, not every keystroke
   useEffect(() => {
@@ -993,7 +1078,10 @@ export default function MyList({ onNavigate, onEditingChange }) {
   const filtered = useMemo(() => {
     let list = anime
 
-    if (activeTab !== 'All') list = list.filter((a) => a.status === activeTab)
+    if (activeSmart) list = list.filter((a) => matchesRules(a, activeSmart.rules))
+    else if (activeTab !== 'All') list = list.filter((a) => a.status === activeTab)
+
+    if (activeTag) list = list.filter((a) => hasTag(a, activeTag))
 
     const q = foldTitle(searchQuery)
     if (q) {
@@ -1005,22 +1093,53 @@ export default function MyList({ onNavigate, onEditingChange }) {
     }
 
     return [...list].sort(compareByChain(chain, sortValue, tieBreak))
-  }, [anime, foldedTitles, activeTab, searchQuery, chain])
+  }, [anime, foldedTitles, activeTab, activeSmart, activeTag, searchQuery, chain])
 
   const sorted = !isDefault
 
   const emptyHintNow = filtered.length === 0
     ? emptyHint({
-        total: anime.length, status: activeTab, searchQuery,
+        total: anime.length, status: activeTab, searchQuery, tag: activeTag, smartList: activeSmart,
         onBrowse: () => onNavigate('Browse'),
         onClearFilter: () => { setSearch(''); setParams({ filter: null }) },
         onShowAll: () => setActiveTab('All'),
+        onClearTag: () => setTag(null),
+        onClearSmart: () => selectSmart(null),
       })
     : null
 
-  // "Pick one for me": from Plan to Watch, on its tab or on All
-  const planPool = useMemo(() => anime.filter(a => a.status === 'Plan to Watch'), [anime])
-  const canPick  = (activeTab === 'All' || activeTab === 'Plan to Watch') && planPool.length >= 2
+  // "Pick for me" (the app-wide picker, set to anime): on All or Plan to Watch
+  const planCount = counts['Plan to Watch'] || 0
+  const canPick   = list.signedIn && !loading && (activeTab === 'All' || activeTab === 'Plan to Watch') && planCount >= 1
+  const canGaps   = list.signedIn && !loading && !loadError && anime.length > 0
+
+  const pickBtn = canPick && (
+    <button
+      type="button"
+      className="alf-ml-tool"
+      onClick={() => openPickForMe({ realm: 'anime' })}
+      aria-haspopup="dialog"
+      style={toolPill(C.aurora, C.auroraSoft, C.borderAurora, isCompact)}
+    >
+      <DiceIcon size={14} />
+      Pick for me
+    </button>
+  )
+  const gapsBtn = canGaps && (
+    <button
+      ref={gapsBtnRef}
+      type="button"
+      className="alf-ml-tool"
+      onClick={() => setGapsOpen(true)}
+      aria-haspopup="dialog"
+      aria-expanded={gapsOpen}
+      title="Sequels you haven’t added, parts you skipped and totals that changed"
+      style={toolPill(C.primary, C.primarySoft, C.borderPrimary, isCompact)}
+    >
+      <GapIcon size={14} />
+      Find gaps
+    </button>
+  )
 
   const tabs = STATUS_TABS.map((tab) => (
     <StatusTab
@@ -1057,6 +1176,11 @@ export default function MyList({ onNavigate, onEditingChange }) {
         .alf-ml-card:active { transform: scale(.985); }
         .alf-ml-edit { transition: border-color .2s, background .2s, box-shadow .2s; }
         .alf-ml-edit:hover, .alf-ml-edit:focus-visible { border-color: ${C.gold} !important; background: ${C.goldSoft} !important; box-shadow: 0 0 14px ${C.gold}33; }
+        .alf-ml-tool { transition: border-color .2s, box-shadow .2s, transform .2s; }
+        .alf-ml-tool:hover { box-shadow: 0 0 14px currentColor; }
+        .alf-ml-tool:active { transform: scale(.97); }
+        .alf-ml-tagchip { transition: border-color .2s, background .2s; }
+        .alf-ml-tagchip:hover { border-color: ${C.primary} !important; }
         .alf-ml-spin { animation: alf-ml-turn 6s linear infinite; }
         @keyframes alf-ml-turn { to { transform: rotate(360deg); } }
         @media (max-width: 560px) {
@@ -1064,7 +1188,7 @@ export default function MyList({ onNavigate, onEditingChange }) {
           .alf-root .alf-ml-chain .ysc-x { width: 44px; }
         }
         @media (prefers-reduced-motion: reduce) {
-          .alf-ml-tab, .alf-ml-card, .alf-ml-thumb img { transition: none; }
+          .alf-ml-tab, .alf-ml-card, .alf-ml-thumb img, .alf-ml-tool { transition: none; }
           .alf-ml-spin { animation: none; }
         }
       `}</style>
@@ -1111,10 +1235,56 @@ export default function MyList({ onNavigate, onEditingChange }) {
         </div>
       )}
 
+      {/* Smart lists, under the status tabs */}
+      {list.signedIn && (
+        <div style={{ marginTop: isCompact ? 10 : 14, minWidth: 0 }}>
+          <SmartListBar
+            realm="anime"
+            theme={C}
+            entries={anime}
+            statuses={STATUS_TABS.slice(1)}
+            formats={FORMATS}
+            unit="eps"
+            activeId={activeSmart ? activeSmart.id : null}
+            onSelect={selectSmart}
+            enabled={list.signedIn}
+          />
+        </div>
+      )}
+
+      {/* The tag being filtered on, with a way out */}
+      {activeTag && (
+        <div style={{ marginTop: 10, display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap', minWidth: 0 }}>
+          <span style={{ fontFamily: FONT.display, fontSize: 10, letterSpacing: '0.22em', textTransform: 'uppercase', color: C.textDim }}>Tagged</span>
+          <button
+            type="button"
+            className="alf-ml-tagchip"
+            onClick={() => setTag(null)}
+            aria-label={`Clear the tag filter #${activeTag}`}
+            style={{
+              display: 'inline-flex', alignItems: 'center', gap: 8, maxWidth: '100%', minWidth: 0,
+              minHeight: isCompact ? 44 : 34, padding: '0 8px 0 14px', borderRadius: 999,
+              fontSize: 13, color: C.primary, background: C.primarySoft,
+              border: `1px solid ${C.primary}55`, cursor: 'pointer',
+              WebkitTapHighlightColor: 'transparent', touchAction: 'manipulation',
+            }}
+          >
+            <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', minWidth: 0 }}>#{activeTag}</span>
+            <span aria-hidden="true" style={{ display: 'inline-grid', placeItems: 'center', width: 20, height: 20, borderRadius: '50%', background: `${C.primary}22`, flexShrink: 0 }}>
+              <CloseIcon size={11} />
+            </span>
+          </button>
+        </div>
+      )}
+
       {/* Count (and, on desktop, the way back to "date added" order: the
           table's columns sort everything else) */}
-      <div style={{ display: 'flex', alignItems: 'center', justifyContent: isCompact && !canPick ? 'flex-end' : 'space-between', gap: 10, flexWrap: 'wrap', padding: isCompact ? '14px 0 0' : '18px 0 0', position: 'relative', zIndex: 4 }}>
-        {isCompact && canPick && !loading && <PickOne pool={planPool} onEdit={setEditing} isCompact />}
+      <div style={{ display: 'flex', alignItems: 'center', justifyContent: isCompact && !canPick && !canGaps ? 'flex-end' : 'space-between', gap: 10, flexWrap: 'wrap', padding: isCompact ? '14px 0 0' : '18px 0 0', position: 'relative', zIndex: 4 }}>
+        {isCompact && (pickBtn || gapsBtn) && (
+          <span style={{ display: 'inline-flex', alignItems: 'center', gap: 8, flexWrap: 'wrap', minWidth: 0 }}>
+            {pickBtn}{gapsBtn}
+          </span>
+        )}
         {!isCompact && (
           <span style={{ display: 'inline-flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
           <button
@@ -1172,7 +1342,8 @@ export default function MyList({ onNavigate, onEditingChange }) {
         )}
         <span style={{ display: 'inline-flex', alignItems: 'center', gap: 14, marginLeft: 'auto', flexWrap: 'wrap', justifyContent: 'flex-end', minWidth: 0 }}>
         {list.offline && !loading && <OfflineNote />}
-        {!isCompact && canPick && !loading && <PickOne pool={planPool} onEdit={setEditing} isCompact={false} />}
+        {!isCompact && pickBtn}
+        {!isCompact && gapsBtn}
         <span aria-live="polite" style={{ fontSize: 12, color: C.textDim, fontFamily: FONT.display, letterSpacing: '0.16em', textTransform: 'uppercase', display: 'inline-flex', alignItems: 'center', gap: 6 }}>
           {loading ? (
             // Not "0 entries" while the list is still on its way
@@ -1246,7 +1417,7 @@ export default function MyList({ onNavigate, onEditingChange }) {
             <EmptyNotice hint={emptyHintNow} compact />
           ) : (
             filtered.map((a) => (
-              <MobileAnimeCard key={a._id} anime={a} onEdit={() => setEditing(a)} />
+              <MobileAnimeCard key={a._id} anime={a} onEdit={() => setEditing(a)} onTag={setTag} />
             ))
           )}
         </div>
@@ -1266,7 +1437,7 @@ export default function MyList({ onNavigate, onEditingChange }) {
                 {filtered.length === 0
                   ? <EmptyState hint={emptyHintNow} />
                   : filtered.map((a, i) => (
-                      <AnimeRow key={a._id} anime={a} index={i} onNavigate={onNavigate} onEdit={() => setEditing(a)} />
+                      <AnimeRow key={a._id} anime={a} index={i} onNavigate={onNavigate} onEdit={() => setEditing(a)} onTag={setTag} />
                     ))
                 }
               </tbody>
@@ -1282,6 +1453,21 @@ export default function MyList({ onNavigate, onEditingChange }) {
           onSort={handleSort}
           onReset={resetSort}
           onClose={closeSort}
+        />
+      )}
+
+      {gapsOpen && (
+        <GapsDialog
+          realm="anime"
+          theme={C}
+          entries={anime}
+          nodeHref={node => infoHref('anime', node.id)}
+          entryHref={entry => entryHref('anime', entry)}
+          onAdd={addGap}
+          onFixTotal={fixGapTotal}
+          unit="episodes"
+          plan="Plan to Watch"
+          onClose={closeGaps}
         />
       )}
 

@@ -16,7 +16,7 @@ import axios from 'axios'
 import { idbGet, idbSet, idbClearPrefix } from './offlineStore'
 
 const MEDIA = /^\/api\/media\/(anime|manga|drama)(?:\/([^/?#]+))?$/
-const READ_ONLY = /^\/api\/(animetop10|mangatop10|top10)(\/|$)|^\/api\/account\/summary$/
+const READ_ONLY = /^\/api\/(animetop10|mangatop10|top10)(\/|$)|^\/api\/account\/(summary|history|smart-lists)$/
 const TOP10_WRITE = /^\/api\/(animetop10|mangatop10|top10)(\/|$)/
 // Lookups on a list by AniList/TMDB id: answered from the cached list
 const ID_FIELDS = { anime: 'anilistId', manga: 'anilistId', drama: 'tmdbId' }

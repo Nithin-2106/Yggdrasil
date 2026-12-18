@@ -31,3 +31,32 @@ describe('GET /api/tmdb append_to_response', () => {
     })
   }
 })
+
+describe('GET /api/tmdb new feature paths', () => {
+  for (const [path, append] of [
+    ['tv/1396/watch/providers'],
+    ['movie/496243/watch/providers'],
+    ['collection/10'],
+    ['genre/tv/list'],
+    ['movie/496243', 'credits,watch/providers'],
+  ]) {
+    it(`passes the allowlist for "${path}"${append ? ` + ${append}` : ''}`, async () => {
+      const saved = process.env.TMDB_KEY
+      delete process.env.TMDB_KEY // stop before any network call
+      try {
+        const { req, res } = mockReqRes({ method: 'GET', query: append ? { path, append_to_response: append } : { path }, headers: {} })
+        await handler(req, res)
+        expect(res.statusCode).toBe(500) // reached the key check, past the allowlist
+      } finally {
+        if (saved !== undefined) process.env.TMDB_KEY = saved
+      }
+    })
+  }
+  for (const path of ['collection/abc', 'tv/1/watch', 'person/1/watch/providers', 'genre/anime/list']) {
+    it(`still rejects "${path}"`, async () => {
+      const { req, res } = mockReqRes({ method: 'GET', query: { path }, headers: {} })
+      await handler(req, res)
+      expect(res.statusCode).toBe(400)
+    })
+  }
+})

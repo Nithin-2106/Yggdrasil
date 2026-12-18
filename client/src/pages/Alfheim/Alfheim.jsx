@@ -18,6 +18,7 @@ import RealmUndo from './RealmUndo'
 import { RecentMenu } from './RecentSearches'
 import { useRecentMenu } from './useRecentMenu'
 import { useRecentSearches } from '../../hooks/useRecentSearches'
+import { openCommandBar, commandShortcutLabel } from '../../utils/globalUi'
 import './alfheim.css'
 
 // iPhone notch / status bar: the fixed navbar grows by the top safe area
@@ -89,6 +90,49 @@ function SearchBar({ onSearch, recents, mobile = false }) {
     </div>
     <RecentMenu menu={menu} inline={mobile} style={mobile ? undefined : { left: 'auto', width: 280 }} />
     </div>
+  )
+}
+
+// ── Command bar button ───────────────────────────────────────────────────────
+// A small rune-ringed magnifier beside the search box; desktop also shows the
+// shortcut (from 1280px, so the bar never crowds at 1024px)
+function CommandIcon({ size = 16 }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <circle cx="10.5" cy="10.5" r="6.5" />
+      <path d="M15.5 15.5L21 21" />
+      <path d="M10.5 7v7M10.5 9.2l2.4-1.6M10.5 11.6l2.4-1.6" />
+    </svg>
+  )
+}
+
+function CommandButton({ isCompact }) {
+  const keys = commandShortcutLabel()
+  return (
+    <button
+      type="button"
+      className="alf-cmd-btn"
+      onClick={openCommandBar}
+      aria-label="Open the command bar (Ctrl K)"
+      aria-keyshortcuts="Control+K Meta+K"
+      title={`Command bar (${keys})`}
+      style={{
+        display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: 8, flexShrink: 0,
+        height: isCompact ? 44 : 36, minWidth: isCompact ? 44 : 36, padding: isCompact ? 0 : '0 10px',
+        borderRadius: isCompact ? 12 : 999, boxSizing: 'border-box',
+        color: C.primary, background: 'rgba(10,17,32,0.7)', border: `1px solid ${C.borderPrimary}`,
+        cursor: 'pointer', WebkitTapHighlightColor: 'transparent', touchAction: 'manipulation',
+      }}
+    >
+      <CommandIcon size={isCompact ? 18 : 16} />
+      {!isCompact && (
+        <kbd className="alf-cmd-kbd" aria-hidden="true" style={{
+          fontFamily: FONT.display, fontSize: 9.5, fontWeight: 600, letterSpacing: '0.08em', lineHeight: 1,
+          color: C.textMuted, padding: '4px 6px', borderRadius: 6,
+          border: '1px solid rgba(255,255,255,0.12)', background: 'rgba(255,255,255,0.04)', whiteSpace: 'nowrap',
+        }}>{keys}</kbd>
+      )}
+    </button>
   )
 }
 
@@ -201,6 +245,9 @@ function Navbar({ activePage, onNavigate, onSearch, recents, isCompact }) {
     <>
       <style>{`
         @keyframes alfheim-mobile-menu-in { from { opacity: 0; transform: translateY(-8px); } to { opacity: 1; transform: translateY(0); } }
+        .alf-cmd-btn { transition: border-color .2s, box-shadow .2s, background .2s; }
+        .alf-cmd-btn:hover { border-color: ${C.primary}99 !important; background: rgba(14,21,38,0.95) !important; box-shadow: 0 0 16px ${C.primary}26; }
+        @media (max-width: 1279px) { .alf-cmd-kbd { display: none; } }
       `}</style>
 
       <nav style={{
@@ -257,6 +304,7 @@ function Navbar({ activePage, onNavigate, onSearch, recents, isCompact }) {
         {/* Right side */}
         <div style={{ flex: 1, display: 'flex', justifyContent: 'flex-end', alignItems: 'center', gap: isCompact ? 10 : 14 }}>
           {!isCompact && <SearchBar onSearch={onSearch} recents={recents} />}
+          <CommandButton isCompact={isCompact} />
           <ProfileIcon borderColor={C.borderGold} size={isCompact ? 44 : 34} />
           {!isCompact && <TreeButton onClick={() => navigate('/')} />}
 

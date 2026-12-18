@@ -19,6 +19,7 @@ import { MyListContext, useMyListState } from './myListStore'
 import { useRecentSearches } from '../../hooks/useRecentSearches'
 import { RecentMenu } from './RecentSearches'
 import { useRecentMenu } from './useRecentMenu'
+import { openCommandBar, commandShortcutLabel } from '../../utils/globalUi'
 import './midgard.css'
 
 function SearchIcon({ size = 15, color }) {
@@ -86,6 +87,52 @@ function SearchBar({ onSearch, recent, mobile = false, narrow = false }) {
     </div>
     <RecentMenu menu={menu} recent={recent.recent} forget={recent.forget} clear={recent.clear} inline={mobile} align="right" />
     </div>
+  )
+}
+
+// ── Command bar button (next to search) ──────────────────────────────────────
+// Opens the app-wide command bar; desktop shows the shortcut as a key hint.
+function CommandIcon({ size = 16 }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" style={{ flexShrink: 0 }}>
+      <rect x="3" y="5" width="18" height="14" rx="3" />
+      <path d="M7 10l3 2-3 2M12.5 14.5H17" />
+    </svg>
+  )
+}
+
+function CommandButton({ compact = false, showKey = true }) {
+  const [hov, setHov] = useState(false)
+  const keyLabel = commandShortcutLabel()
+  return (
+    <button
+      type="button"
+      onClick={() => openCommandBar()}
+      aria-label="Open the command bar (Ctrl K)"
+      title={`Command bar (${keyLabel})`}
+      onMouseEnter={() => setHov(true)}
+      onMouseLeave={() => setHov(false)}
+      style={{
+        display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: 8, flexShrink: 0,
+        height: compact ? 44 : 36, minWidth: compact ? 44 : 36, boxSizing: 'border-box',
+        padding: compact || !showKey ? 0 : '0 8px 0 10px',
+        borderRadius: compact ? 12 : 999,
+        color: hov ? C.primary : C.textMuted,
+        background: 'rgba(10,20,27,0.7)',
+        border: `1px solid ${hov ? C.primary + '88' : C.borderPrimary}`,
+        cursor: 'pointer', transition: 'color .2s ease, border-color .2s ease',
+        WebkitTapHighlightColor: 'transparent', touchAction: 'manipulation',
+      }}
+    >
+      <CommandIcon size={compact ? 18 : 16} />
+      {!compact && showKey && (
+        <kbd aria-hidden="true" style={{
+          fontFamily: FONT.display, fontSize: 9.5, fontWeight: 600, letterSpacing: '0.08em',
+          color: C.textMuted, padding: '2px 6px', borderRadius: 6, whiteSpace: 'nowrap',
+          border: `1px solid ${C.borderPrimary}`, background: 'rgba(6,12,16,0.6)',
+        }}>{keyLabel}</kbd>
+      )}
+    </button>
   )
 }
 
@@ -260,6 +307,7 @@ function Navbar({ activePage, onNavigate, onSearch, recent, isCompact }) {
         {/* Right side */}
         <div style={{ flex: 1, display: 'flex', justifyContent: 'flex-end', alignItems: 'center', gap: isCompact ? 10 : narrow ? 10 : 14 }}>
           {!isCompact && <SearchBar onSearch={onSearch} recent={recent} narrow={narrow} />}
+          <CommandButton compact={isCompact} showKey={!narrow} />
           <ProfileIcon borderColor={C.borderGold} size={34} />
           {!isCompact && <TreeButton onClick={() => navigate('/')} iconOnly={narrow} />}
 

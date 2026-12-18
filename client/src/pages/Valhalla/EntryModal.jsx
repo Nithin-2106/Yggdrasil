@@ -17,9 +17,11 @@ import { C, FONT } from './theme'
 import { STATUS_CONFIG, myRatingColor } from './entryStatus'
 import { Filigree, RuneStone, ShieldEmblem } from './ornaments'
 import { useFocusTrap } from './a11y'
-import { upsertCachedEntry, removeCachedEntry, resolveEntryId } from './listCache'
+import { upsertCachedEntry, removeCachedEntry, resolveEntryId, useCachedList } from './listCache'
 import { announceRemoved } from './listActions'
 import { safeHttpUrl } from '../../utils/safeUrl'
+import { TagInput } from '../../components/Tags'
+import { themeVars } from '../../components/featureTheme'
 
 const API = '/api/media/manga'
 
@@ -224,6 +226,8 @@ export default function EntryModal({ mangaData = null, existingEntry, onClose, o
   const navigate  = useNavigate()
   const location  = useLocation()
   const signInAgain = () => navigate('/profile', { state: { from: location.pathname + location.search } })
+  // The reader's own tags are offered as suggestions in the tag box
+  const listEntries = useCachedList(user)
 
   const buildDefault = () => ({
     anilistId:    mangaData?.id ?? null,
@@ -640,6 +644,14 @@ export default function EntryModal({ mangaData = null, existingEntry, onClose, o
               <div>
                 <label htmlFor={fid('review')} style={lbl}>{runeMark('ᚾ')} Review / Notes</label>
                 <textarea id={fid('review')} value={form.review ?? ''} onChange={(e) => set('review', e.target.value)} {...focusProps('review')} placeholder="Your thoughts on this title…" style={{ ...inputStyle('review'), resize: 'vertical', minHeight: 96, fontFamily: FONT.story, fontSize: 16, lineHeight: 1.55 }} />
+              </div>
+
+              <div className="yf" style={themeVars(C)}>
+                <TagInput
+                  value={Array.isArray(form.customTags) ? form.customTags : []}
+                  onChange={tags => set('customTags', tags)}
+                  entries={listEntries || []}
+                />
               </div>
 
               {error && <div role="alert" style={{ fontSize: 13, color: C.red }}>{error}</div>}

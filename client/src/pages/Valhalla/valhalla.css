@@ -152,3 +152,7 @@
   .val-root *, .val-backdrop * { animation-duration: .01ms !important; animation-iteration-count: 1 !important; animation-delay: 0s !important; transition-duration: .01ms !important; }
   .val-flash, .val-bolt { display: none; }
 }
+
+/* Shared feature panels on the Info page: a panel that renders nothing
+   leaves no gap */
+.val-feat:empty { display: none; }

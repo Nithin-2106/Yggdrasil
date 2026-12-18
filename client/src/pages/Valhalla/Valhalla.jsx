@@ -1,5 +1,5 @@
 import { useState, useEffect, useLayoutEffect, useRef } from 'react'
-import { useIsCompact } from '../../hooks/useMediaQuery'
+import { useIsCompact, useMediaQuery } from '../../hooks/useMediaQuery'
 import { Link, useNavigate, useSearchParams, useLocation, useNavigationType } from 'react-router-dom'
 import SearchPage  from './SearchPage'
 import InfoPage    from './InfoPage'
@@ -18,6 +18,7 @@ import { pagePath } from './links'
 import { RecentSearchList } from './ui'
 import { useRecentDropdown } from './uiShared'
 import { useRecentSearches } from '../../hooks/useRecentSearches'
+import { openCommandBar, commandShortcutLabel } from '../../utils/globalUi'
 import './valhalla.css'
 
 // Every page the realm knows; anything else in ?page= falls back to Dashboard
@@ -94,6 +95,51 @@ function SearchBar({ onSearch, recentSearches, mobile = false }) {
       </div>
       {rd.open && <RecentSearchList {...rd.listProps} inline={mobile} />}
     </div>
+  )
+}
+
+// ── Command bar button ───────────────────────────────────────────────────────
+// Opens the app-wide command bar (also Ctrl K / ⌘K anywhere). A 44px round
+// button on phones; on desktop a pill with the shortcut, which drops to the
+// icon alone on narrower laptops so the bar never overflows.
+function CommandIcon({ size = 16 }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" style={{ flexShrink: 0 }}>
+      <rect x="3" y="4.5" width="18" height="15" rx="3.5" />
+      <path d="M7.5 10l3 2.5-3 2.5M12.5 15.5h4" />
+    </svg>
+  )
+}
+
+function CommandButton({ compact, showHint }) {
+  const hint = showHint && !compact
+  return (
+    <button
+      type="button"
+      className="val-cmd-btn"
+      onClick={() => openCommandBar()}
+      aria-label="Open the command bar (Ctrl K)"
+      title={`Command bar (${commandShortcutLabel()})`}
+      style={{
+        display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: 8, flexShrink: 0,
+        height: compact ? 44 : 36, minWidth: compact ? 44 : 36,
+        padding: hint ? '0 8px 0 12px' : 0, boxSizing: 'border-box',
+        borderRadius: compact ? 12 : 999,
+        background: compact ? 'rgba(26,18,14,0.6)' : 'rgba(18,12,9,0.7)',
+        border: `1px solid ${compact ? C.borderGold : C.borderPrimary}`,
+        color: C.textMuted, cursor: 'pointer',
+        WebkitTapHighlightColor: 'transparent', touchAction: 'manipulation',
+      }}
+    >
+      <CommandIcon size={compact ? 18 : 15} />
+      {hint && (
+        <kbd aria-hidden="true" style={{
+          fontFamily: FONT.display, fontSize: 9.5, fontWeight: 700, letterSpacing: '0.08em', lineHeight: 1,
+          color: C.gold, padding: '4px 7px', borderRadius: 6, whiteSpace: 'nowrap',
+          background: C.goldSoft, border: `1px solid ${C.borderGold}`,
+        }}>{commandShortcutLabel()}</kbd>
+      )}
+    </button>
   )
 }
 
@@ -178,6 +224,8 @@ function Navbar({ activePage, pathFor, onSearch, recentSearches, isCompact }) {
   const links    = ['Dashboard', 'Browse', 'My List']
   const [menuOpen, setMenuOpen] = useState(false)
   const [scrolled, setScrolled] = useState(false)
+  // Room for the command bar's shortcut hint
+  const wide = useMediaQuery('(min-width: 1280px)')
 
   // Auto-close the mobile panel if the viewport grows past the breakpoint
   useEffect(() => { if (!isCompact) setMenuOpen(false) }, [isCompact])
@@ -220,6 +268,8 @@ function Navbar({ activePage, pathFor, onSearch, recentSearches, isCompact }) {
     <>
       <style>{`
         @keyframes alfheim-mobile-menu-in { from { opacity: 0; transform: translateY(-8px); } to { opacity: 1; transform: translateY(0); } }
+        .val-cmd-btn { transition: color .2s, border-color .2s, background .2s; }
+        .val-cmd-btn:hover { color: ${C.primary} !important; border-color: ${C.primary}88 !important; }
       `}</style>
 
       <nav style={{
@@ -275,8 +325,9 @@ function Navbar({ activePage, pathFor, onSearch, recentSearches, isCompact }) {
         )}
 
         {/* Right side */}
-        <div style={{ flex: 1, display: 'flex', justifyContent: 'flex-end', alignItems: 'center', gap: isCompact ? 10 : 14 }}>
+        <div style={{ flex: 1, display: 'flex', justifyContent: 'flex-end', alignItems: 'center', gap: isCompact ? 8 : wide ? 14 : 10 }}>
           {!isCompact && <SearchBar onSearch={onSearch} recentSearches={recentSearches} />}
+          <CommandButton compact={isCompact} showHint={wide} />
           <ProfileIcon borderColor={C.borderGold} size={34} />
           {!isCompact && <TreeButton onClick={() => navigate('/')} />}
 

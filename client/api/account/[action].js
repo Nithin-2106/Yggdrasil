@@ -6,6 +6,7 @@ import EmailCode from '../_lib/models/EmailCode.js'
 import Top10 from '../_lib/models/Top10.js'
 import AnimeTop10 from '../_lib/models/AnimeTop10.js'
 import MangaTop10 from '../_lib/models/MangaTop10.js'
+import HistoryEvent from '../_lib/models/HistoryEvent.js'
 import { MEDIA_MODELS } from '../_lib/models/mediaModels.js'
 import { MEDIA_SCHEMAS } from '../_lib/schemas/media.js'
 import { requireAuth } from '../_lib/auth.js'
@@ -41,6 +42,40 @@ const passwordSchema = z.object({
 const emailStartSchema = z.object({ newEmail: emailField, password: z.string().max(72).optional().default('') })
 const emailConfirmSchema = z.object({ newEmail: emailField, code: z.string().trim().regex(/^\d{6}$/, 'Enter the 6-digit code from the email') })
 const deleteSchema = z.object({ password: z.string().max(72).optional().default(''), confirm: z.string() })
+// Saved filters ("smart lists") for My List. Validated here so the stored
+// shape is always what the realms expect.
+const num = (min, max) => z.number().min(min).max(max).nullable().optional()
+const smartListSchema = z.object({
+  id: z.string().trim().min(1).max(40),
+  realm: z.enum(['anime', 'manga', 'drama']),
+  name: z.string().trim().min(1, 'Give the list a name').max(40, 'Names can be at most 40 characters'),
+  rules: z.object({
+    statuses: z.array(z.string().max(30)).max(5).optional().default([]),
+    tags: z.array(z.string().trim().max(50)).max(15).optional().default([]),
+    tagMode: z.enum(['any', 'all']).optional().default('any'),
+    genres: z.array(z.string().max(50)).max(15).optional().default([]),
+    formats: z.array(z.string().max(30)).max(10).optional().default([]),
+    minRating: num(0, 10),
+    maxRating: num(0, 10),
+    unrated: z.boolean().optional().default(false),
+    yearFrom: num(1000, 3000),
+    yearTo: num(1000, 3000),
+    minLength: num(0, 100000),
+    maxLength: num(0, 100000),
+    unfinished: z.boolean().optional().default(false),
+    addedWithinDays: num(1, 3650),
+  }).strip(),
+  sort: z.string().max(80).optional().default(''),
+}).strip()
+const smartListsSchema = z.object({ lists: z.array(smartListSchema).max(30, 'You can keep up to 30 smart lists') })
+
+const historyQuery = z.object({
+  realm: z.enum(['anime', 'manga', 'drama']).optional(),
+  entryId: z.string().regex(/^[a-f\d]{24}$/i).optional(),
+  before: z.string().optional(),
+  limit: z.coerce.number().int().min(1).max(500).optional().default(100),
+})
+
 const importSchema = z.object({
   type: z.enum(['anime', 'manga', 'drama']),
   entries: z.array(z.record(z.string(), z.unknown())).max(1000, 'Import at most 1,000 entries at a time'),
@@ -161,21 +196,58 @@ async function handler(req, res) {
         Top10.deleteMany({ userId: user._id }),
         AnimeTop10.deleteMany({ userId: user._id }),
         MangaTop10.deleteMany({ userId: user._id }),
+        HistoryEvent.deleteMany({ userId: user._id }),
         EmailCode.deleteMany({ email: user.email }),
       ])
       await User.deleteOne({ _id: user._id })
       return res.json({ message: 'Account deleted' })
     }
 
+    // GET /api/account/history?realm=&entryId=&before=&limit= — newest first.
+    // `before` (an ISO date) pages back through older events.
+    if (action === 'history' && req.method === 'GET') {
+      const q = validateBody(historyQuery, req.query)
+      const filter = { userId: user._id }
+      if (q.realm) filter.realm = q.realm
+      if (q.entryId) filter.entryId = q.entryId
+      if (q.before && !Number.isNaN(Date.parse(q.before))) filter.at = { $lt: new Date(q.before) }
+      const events = await HistoryEvent.find(filter).sort({ at: -1 }).limit(q.limit).lean()
+      res.setHeader('Cache-Control', 'no-store')
+      return res.json({ events, more: events.length === q.limit })
+    }
+
+    // POST /api/account/history-delete { id } — removes one mistaken line.
+    if (action === 'history-delete' && req.method === 'POST') {
+      const id = String(req.body?.id || '')
+      if (!/^[a-f\d]{24}$/i.test(id)) return res.status(400).json({ message: 'Invalid id' })
+      const r = await HistoryEvent.deleteOne({ _id: id, userId: user._id })
+      if (!r.deletedCount) return res.status(404).json({ message: 'Not found' })
+      return res.json({ message: 'Removed' })
+    }
+
+    // GET/PUT /api/account/smart-lists — the whole set is saved at once.
+    if (action === 'smart-lists' && req.method === 'GET') {
+      res.setHeader('Cache-Control', 'no-store')
+      return res.json({ lists: user.smartLists || [] })
+    }
+    if (action === 'smart-lists' && req.method === 'PUT') {
+      const { lists } = validateBody(smartListsSchema, req.body)
+      const ids = new Set(lists.map(l => l.id))
+      if (ids.size !== lists.length) return res.status(400).json({ message: 'Two smart lists share an id' })
+      await User.updateOne({ _id: user._id }, { $set: { smartLists: lists } })
+      return res.json({ lists })
+    }
+
     // GET /api/account/export — everything, as one JSON backup.
     if (action === 'export' && req.method === 'GET') {
-      const [anime, manga, drama, animeTop10, mangaTop10, dramaTop10] = await Promise.all([
+      const [anime, manga, drama, animeTop10, mangaTop10, dramaTop10, history] = await Promise.all([
         MEDIA_MODELS.anime.find({ userId: user._id }).sort({ title: 1 }).lean(),
         MEDIA_MODELS.manga.find({ userId: user._id }).sort({ title: 1 }).lean(),
         MEDIA_MODELS.drama.find({ userId: user._id }).sort({ title: 1 }).lean(),
         AnimeTop10.findOne({ userId: user._id }).lean(),
         MangaTop10.findOne({ userId: user._id }).lean(),
         Top10.find({ userId: user._id }).lean(),
+        HistoryEvent.find({ userId: user._id }).sort({ at: -1 }).limit(20000).lean(),
       ])
       res.setHeader('Cache-Control', 'no-store')
       return res.json({
@@ -191,6 +263,8 @@ async function handler(req, res) {
           manga: mangaTop10?.entries ?? [],
           drama: Object.fromEntries(dramaTop10.map(d => [d.region, d.entries])),
         },
+        smartLists: user.smartLists || [],
+        history: history.map(({ _id, userId, entryId, ...h }) => h), // eslint-disable-line no-unused-vars
       })
     }
 

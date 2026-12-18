@@ -15,6 +15,8 @@ export interface IUser extends Document {
   // Bumped by "sign out everywhere" and by a password reset: tokens carrying
   // an older value stop working.
   tokenVersion: number
+  // Saved filters shown as extra tabs in My List (see api/account smart-lists)
+  smartLists: unknown
   comparePassword(candidate: string): Promise<boolean>
 }
 
@@ -27,6 +29,7 @@ const userSchema = new mongoose.Schema<IUser>({
   emailVerified: { type: Boolean, default: false },
   isPublic:      { type: Boolean, default: false },
   tokenVersion:  { type: Number, default: 0 },
+  smartLists:    { type: mongoose.Schema.Types.Mixed, default: () => [] },
 }, { timestamps: true })
 
 // Hashes a newly set password. A sign-up confirmed by email arrives with the

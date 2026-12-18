@@ -53,8 +53,9 @@ export function refreshMangaList(user) {
 }
 
 // Quiet reloads: after the offline outbox is sent (entries made offline
-// get their real ids), and when the connection returns while the list on
-// screen is the offline copy.
+// get their real ids), when the connection returns while the list on
+// screen is the offline copy, and when another part of the app changes the
+// manga list (`ygg:list-changed` with realm 'manga').
 function reloadQuietly() {
   if (!lastUser || userKey(lastUser) !== cache.key) return
   refreshMangaList(lastUser).catch(() => {})
@@ -65,6 +66,11 @@ if (typeof window !== 'undefined') {
     if (!Array.isArray(types) || !types.length || types.includes('manga')) reloadQuietly()
   })
   window.addEventListener('online', () => { if (cache.offline) setTimeout(reloadQuietly, 2500) })
+  // Something outside the realm (For You, the command bar, another realm's
+  // franchise view) added to the manga list
+  window.addEventListener('ygg:list-changed', e => {
+    if (e.detail?.realm === 'manga') reloadQuietly()
+  })
 }
 
 /**

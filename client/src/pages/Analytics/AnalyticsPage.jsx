@@ -548,6 +548,21 @@ export default function AnalyticsPage() {
     return counts
   }, [entries])
 
+  const tagData = useMemo(() => {
+    const m = new Map()
+    entries.forEach(e => (e.customTags || []).forEach(t => {
+      const k = String(t).trim().toLowerCase()
+      if (!k) return
+      const s = m.get(k) || { n: 0, sum: 0, rated: 0 }
+      s.n += 1
+      if (e.rating) { s.sum += e.rating; s.rated += 1 }
+      m.set(k, s)
+    }))
+    return [...m.entries()]
+      .sort((a, b) => b[1].n - a[1].n || a[0].localeCompare(b[0]))
+      .map(([t, s]) => [`#${t}${s.rated ? ` · avg ${(s.sum / s.rated).toFixed(1)}` : ''}`, s.n])
+  }, [entries])
+
   const genreData = useMemo(() => {
     const counts = {}
     entries.forEach(e => (e.genres || []).forEach(g => { counts[g] = (counts[g] || 0) + 1 }))
@@ -755,6 +770,12 @@ export default function AnalyticsPage() {
               <Panel title="Rating Distribution" rune="ᛏ" note="your scores, 1 to 10" className="ya-span-6" i={6}>
                 <RatingCurve data={ratingData} accent={activeRealm.color} />
               </Panel>
+
+              {tagData.length > 0 && (
+                <Panel title="Tags & Moods" rune="ᛚ" note="your own tags · count and your average score" className="ya-span-12" i={7}>
+                  <div className="ya-tagbars"><BarList data={tagData} color={activeRealm.color} emptyText="No tags yet." limit={12} /></div>
+                </Panel>
+              )}
 
               <Panel title="Release Year" rune="ᛇ" note="when your titles first aired" className="ya-span-12" i={7}>
                 <YearColumns data={yearData} accent={activeRealm.color} />

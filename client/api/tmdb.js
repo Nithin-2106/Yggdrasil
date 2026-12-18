@@ -20,13 +20,16 @@ const ALLOWED_PATHS = [
   /^search\/(tv|movie)$/,
   /^discover\/(tv|movie)$/,
   /^trending\/(tv|movie)\/(day|week)$/,
-  /^tv\/\d+(\/(credits|images|videos|keywords|recommendations))?$/,
+  /^tv\/\d+(\/(credits|images|videos|keywords|recommendations|watch\/providers))?$/,
   /^tv\/\d+\/season\/\d+$/,
-  /^movie\/\d+(\/(credits|images|videos|keywords|recommendations))?$/,
+  /^movie\/\d+(\/(credits|images|videos|keywords|recommendations|watch\/providers))?$/,
+  // Film series (Midgard's franchise view) and the genre names for filters
+  /^collection\/\d+$/,
+  /^genre\/(tv|movie)\/list$/,
 ];
 
 // What tv/{id} may bundle into its response.
-const ALLOWED_APPENDS = new Set(["credits", "images", "videos", "keywords", "recommendations"]);
+const ALLOWED_APPENDS = new Set(["credits", "images", "videos", "keywords", "recommendations", "watch/providers"]);
 
 async function handler(req, res) {
   const origin = req.headers.origin;

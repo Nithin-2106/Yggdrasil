@@ -3,6 +3,8 @@ import { BrowserRouter, Routes, Route, useLocation } from 'react-router-dom'
 import { AuthProvider } from './context/AuthContext'
 import ErrorBoundary from './components/ErrorBoundary'
 import StatusBar from './components/StatusBar'
+import CommandBar from './components/CommandBar'
+import PickForMe from './components/PickForMe'
 import Yggdrasil   from './pages/Yggdrasil/Yggdrasil'
 
 // Code-split every realm + Profile — only the visited page's bundle
@@ -15,6 +17,8 @@ const AnalyticsPage = lazy(() => import('./pages/Analytics/AnalyticsPage'))
 const AccountPage = lazy(() => import('./pages/Account/AccountPage'))
 const PublicProfile = lazy(() => import('./pages/Account/PublicProfile'))
 const YearReview = lazy(() => import('./pages/Account/YearReview'))
+const HistoryPage = lazy(() => import('./pages/Account/HistoryPage'))
+const ForYouPage = lazy(() => import('./pages/Account/ForYouPage'))
 
 function RouteLoading() {
   return (
@@ -90,12 +94,16 @@ function App() {
             <Route path="/analytics"  element={<AnalyticsPage />} />
             <Route path="/account"    element={<AccountPage />} />
             <Route path="/review"     element={<YearReview />} />
+            <Route path="/history"    element={<HistoryPage />} />
+            <Route path="/for-you"    element={<ForYouPage />} />
             <Route path="/u/:username" element={<PublicProfile />} />
             <Route path="*"           element={<NotFound />} />
           </Routes>
         </Suspense>
         </RouteErrorBoundary>
         <StatusBar />
+        <CommandBar />
+        <PickForMe />
       </BrowserRouter>
     </AuthProvider>
   )

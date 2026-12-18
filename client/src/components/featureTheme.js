@@ -1,0 +1,52 @@
+// The shared feature panels (tags, smart lists, history, franchise, where to
+// watch, gaps) take a realm's palette `C` and turn it into CSS variables, so
+// one component looks native in Alfheim, Valhalla and Midgard.
+
+// Used on pages outside the realms (gold and jade, like Profile).
+export const WORLD_THEME = {
+  bg: '#05090b', surface: '#0c1416', surfaceHover: '#132024', input: '#081012',
+  primary: '#9ff5dc', primarySoft: 'rgba(159,245,220,0.12)',
+  gold: '#f3c969', goldSoft: 'rgba(243,201,105,0.14)',
+  red: '#ff7a86', redSoft: 'rgba(255,122,134,0.12)',
+  text: '#eef3f1', textMuted: '#a7b8b4', textDim: '#71837f',
+  borderPrimary: 'rgba(159,245,220,0.2)', borderGold: 'rgba(201,168,76,0.32)',
+}
+
+export function themeVars(C = WORLD_THEME) {
+  const t = { ...WORLD_THEME, ...C }
+  return {
+    '--yf-bg': t.bg,
+    '--yf-surface': t.surface,
+    '--yf-surface-2': t.surfaceHover,
+    '--yf-input': t.input,
+    '--yf-accent': t.primary,
+    '--yf-accent-soft': t.primarySoft,
+    '--yf-gold': t.gold,
+    '--yf-gold-soft': t.goldSoft,
+    '--yf-red': t.red,
+    '--yf-red-soft': t.redSoft,
+    '--yf-text': t.text,
+    '--yf-muted': t.textMuted,
+    '--yf-dim': t.textDim,
+    '--yf-line': t.borderPrimary,
+    '--yf-line-gold': t.borderGold,
+  }
+}
+
+// Info page links per realm, shared by the cross-realm pages.
+export const REALM_META = {
+  anime: { name: 'Alfheim', sub: 'Anime', rune: 'ᚨ', accent: '#7DF2C4', path: '/alfheim', idKey: 'anilistId', plan: 'Plan to Watch', active: 'Watching', unit: 'episodes', short: 'eps' },
+  manga: { name: 'Valhalla', sub: 'Manga', rune: 'ᛏ', accent: '#F3C969', path: '/valhalla', idKey: 'anilistId', plan: 'Plan to Read', active: 'Reading', unit: 'chapters', short: 'ch' },
+  drama: { name: 'Midgard', sub: 'Dramas', rune: 'ᛗ', accent: '#5CC8FF', path: '/midgard', idKey: 'tmdbId', plan: 'Plan to Watch', active: 'Watching', unit: 'episodes', short: 'eps' },
+}
+
+/** The Info page for a list entry or a raw id: `/alfheim?page=Info&id=1`. */
+export function infoHref(realm, id, kind) {
+  const m = REALM_META[realm]
+  if (!m || id == null || id === '') return null
+  return `${m.path}?page=Info&id=${encodeURIComponent(id)}${realm === 'drama' && kind === 'movie' ? '&kind=movie' : ''}`
+}
+export function entryHref(realm, entry) {
+  const m = REALM_META[realm]
+  return m ? infoHref(realm, entry?.[m.idKey], entry?.tmdbKind) : null
+}

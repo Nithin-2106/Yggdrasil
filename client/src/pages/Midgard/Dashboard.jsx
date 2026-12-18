@@ -1,6 +1,7 @@
 import { useState, useEffect, useRef, useCallback, useMemo } from 'react'
 import axios from 'axios'
-import { useNavigate, useLocation } from 'react-router-dom'
+import { useNavigate, useLocation, Link } from 'react-router-dom'
+import { openPickForMe } from '../../utils/globalUi'
 import { searchDramas, detectDramaType, BLOCKED_GENRES, safeFetch, fetchTvSlim, fetchRecommendations, mapLimit } from '../../utils/tmdbSearch'
 import { withCache, Uncached } from '../../utils/apiCache'
 import { useAuth }      from '../../context/AuthContext'
@@ -2129,6 +2130,48 @@ function BecauseYouLikedSection({ dramas, isCompact }) {
   )
 }
 
+// ── Shortcuts row (signed in): For You, History, Pick for me ────────────────
+const shortcutIcon = { width: 15, height: 15, viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', strokeWidth: 1.8, strokeLinecap: 'round', strokeLinejoin: 'round', 'aria-hidden': true, style: { flexShrink: 0 } }
+const SHORTCUT_ICONS = {
+  // a four-point star
+  forYou: <svg {...shortcutIcon}><path d="M12 3l2.2 6.8L21 12l-6.8 2.2L12 21l-2.2-6.8L3 12l6.8-2.2z" /></svg>,
+  // a clock with a back-arrow
+  history: <svg {...shortcutIcon}><path d="M4 12a8 8 0 1 0 2.4-5.7M4 4v4.5h4.5" /><path d="M12 8v4.5l3 2" /></svg>,
+  pick: (
+    <svg {...shortcutIcon}>
+      <rect x="4" y="4" width="16" height="16" rx="3.5" />
+      <circle cx="9" cy="9" r="1.1" fill="currentColor" stroke="none" />
+      <circle cx="15" cy="15" r="1.1" fill="currentColor" stroke="none" />
+      <circle cx="15" cy="9" r="1.1" fill="currentColor" stroke="none" />
+      <circle cx="9" cy="15" r="1.1" fill="currentColor" stroke="none" />
+    </svg>
+  ),
+}
+
+function ShortcutsRow({ isCompact }) {
+  const pill = color => ({
+    display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: 8, boxSizing: 'border-box',
+    minHeight: 44, padding: isCompact ? '0 14px' : '0 18px', borderRadius: 999,
+    fontFamily: FONT.display, fontSize: 10.5, fontWeight: 700, letterSpacing: '0.16em', textTransform: 'uppercase',
+    color, background: 'rgba(9,16,21,0.7)', border: `1px solid ${color}55`,
+    textDecoration: 'none', cursor: 'pointer', whiteSpace: 'nowrap',
+    WebkitTapHighlightColor: 'transparent', touchAction: 'manipulation',
+    flex: isCompact ? '1 1 auto' : 'none',
+  })
+  return (
+    <nav aria-label="Shortcuts" className="mid-section mid-dash-shortcuts" style={{ display: 'flex', flexWrap: 'wrap', gap: isCompact ? 8 : 10, margin: isCompact ? '-22px 0 40px' : '-34px 0 56px' }}>
+      <style>{`
+        .mid-dash-shortcuts > * { transition: border-color .2s ease, background .2s ease, transform .2s ease; }
+        .mid-dash-shortcuts > *:hover { background: rgba(21,35,46,0.9) !important; border-color: currentColor !important; transform: translateY(-1px); }
+        @media (prefers-reduced-motion: reduce) { .mid-dash-shortcuts > * { transition: none; } .mid-dash-shortcuts > *:hover { transform: none; } }
+      `}</style>
+      <Link to="/for-you" style={pill(C.primary)}>{SHORTCUT_ICONS.forYou}For You</Link>
+      <Link to="/history" style={pill(C.gold)}>{SHORTCUT_ICONS.history}History</Link>
+      <button type="button" onClick={() => openPickForMe({ realm: 'drama' })} aria-haspopup="dialog" style={pill(C.crystal)}>{SHORTCUT_ICONS.pick}Pick for me</button>
+    </nav>
+  )
+}
+
 // ── Root Dashboard ────────────────────────────────────────────────────────────
 export default function Dashboard({ isCompact = false }) {
   usePageTitle('Midgard')
@@ -2165,6 +2208,7 @@ export default function Dashboard({ isCompact = false }) {
       ) : (
         <StatsRow dramas={dramas} loading={loading || authLoading} isCompact={isCompact} />
       )}
+      {!authLoading && user && <ShortcutsRow isCompact={isCompact} />}
       <TrendingSection isCompact={isCompact} />
       {listReady && <CurrentlyWatchingSection dramas={dramas} airing={airing} onEdit={setEditing} isCompact={isCompact} />}
       {listReady && <ThisWeekSection dramas={dramas} airing={airing} isCompact={isCompact} />}
