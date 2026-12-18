@@ -4,10 +4,42 @@ import mongoose from 'mongoose'
 import jwt from 'jsonwebtoken'
 import { mockReqRes } from '../../_lib/__tests__/testHelpers.js'
 
+// Emailed codes land here instead of being sent.
+const mailbox = vi.hoisted(() => [])
+vi.mock('../../_lib/email.js', () => ({
+  EmailNotConfigured: class EmailNotConfigured extends Error {},
+  sendCodeEmail: async (to, code, purpose) => { mailbox.push({ to, code, purpose }) },
+}))
+// Google ID tokens: the test names the claims a token stands for.
+const googleTokens = vi.hoisted(() => new Map())
+vi.mock('jose', () => ({
+  createRemoteJWKSet: () => ({}),
+  jwtVerify: async (token) => {
+    if (!googleTokens.has(token)) throw new Error('bad signature')
+    return { payload: googleTokens.get(token) }
+  },
+}))
+
 let mongod
 let handler
 let User
 let RateLimitAttempt
+let EmailCode
+
+const lastCode = (email, purpose) =>
+  [...mailbox].reverse().find(m => m.to === email && (!purpose || m.purpose === purpose))?.code
+
+const call = (action, body, headers = {}) => {
+  const { req, res } = mockReqRes({ method: 'POST', query: { action }, body, headers })
+  return handler(req, res).then(() => res)
+}
+
+// Full sign-up: details, then the emailed code.
+async function signUp(body) {
+  const first = await call('register', body)
+  if (first.statusCode !== 200) return first
+  return call('verify-email', { email: body.email, code: lastCode(body.email.toLowerCase(), 'signup') })
+}
 
 beforeAll(async () => {
   mongod = await MongoMemoryServer.create()
@@ -20,6 +52,7 @@ beforeAll(async () => {
   ;({ default: handler } = await import('../[action].js'))
   ;({ default: User } = await import('../../_lib/models/User.js'))
   ;({ default: RateLimitAttempt } = await import('../../_lib/models/RateLimitAttempt.js'))
+  ;({ default: EmailCode } = await import('../../_lib/models/EmailCode.js'))
 
   // Actually establish the connection — the handler calls connectDB()
   // per-request, but beforeEach's deleteMany() runs before any request
@@ -36,32 +69,33 @@ afterAll(async () => {
 beforeEach(async () => {
   await User.deleteMany({})
   await RateLimitAttempt.deleteMany({})
+  await EmailCode.deleteMany({})
+  mailbox.length = 0
 })
 
 describe('POST /api/auth/register', () => {
-  it('creates a user and returns a token', async () => {
-    const { req, res } = mockReqRes({
-      method: 'POST',
-      query: { action: 'register' },
-      body: { username: 'shadow', email: 'shadow@example.com', password: 'hunter22' },
-    })
+  it('emails a code and creates no account until it is entered', async () => {
+    const res = await call('register', { username: 'shadow', email: 'Shadow@Example.com', password: 'hunter22' })
+    expect(res.statusCode).toBe(200)
+    expect(res._json.status).toBe('code_sent')
+    expect(res._json.token).toBeUndefined()
+    expect(lastCode('shadow@example.com', 'signup')).toMatch(/^\d{6}$/)
+    expect(await User.countDocuments()).toBe(0)
+  })
 
-    await handler(req, res)
-
+  it('the emailed code creates a verified account and signs in', async () => {
+    const res = await signUp({ username: 'shadow', email: 'shadow@example.com', password: 'hunter22' })
     expect(res.statusCode).toBe(201)
     expect(res._json.token).toBeTruthy()
     expect(res._json.user.username).toBe('shadow')
     expect(res._json.user.email).toBe('shadow@example.com')
+    const stored = await User.findOne({ email: 'shadow@example.com' })
+    expect(stored.emailVerified).toBe(true)
+    expect((await call('login', { email: 'shadow@example.com', password: 'hunter22' })).statusCode).toBe(200)
   })
 
   it('hashes the password — never stores it in plaintext', async () => {
-    const { req, res } = mockReqRes({
-      method: 'POST',
-      query: { action: 'register' },
-      body: { username: 'shadow', email: 'shadow@example.com', password: 'hunter22' },
-    })
-
-    await handler(req, res)
+    await signUp({ username: 'shadow', email: 'shadow@example.com', password: 'hunter22' })
 
     const stored = await User.findOne({ email: 'shadow@example.com' })
     expect(stored.password).not.toBe('hunter22')
@@ -101,14 +135,7 @@ describe('POST /api/auth/register', () => {
     await User.create({ username: 'axb', email: 'a@example.com', password: 'hunter22' })
 
     // Unescaped, the "." in "a.b" would match the existing "axb"
-    const { req, res } = mockReqRes({
-      method: 'POST',
-      query: { action: 'register' },
-      body: { username: 'a.b', email: 'b@example.com', password: 'hunter22' },
-    })
-
-    await handler(req, res)
-
+    const res = await signUp({ username: 'a.b', email: 'b@example.com', password: 'hunter22' })
     expect(res.statusCode).toBe(201)
   })
 
@@ -372,22 +399,10 @@ describe('Rate limiting', () => {
 
   it('blocks registration after 5 attempts from the same source within the window', async () => {
     for (let i = 0; i < 5; i++) {
-      const { req, res } = mockReqRes({
-        method: 'POST',
-        query: { action: 'register' },
-        body: { username: `spam${i}`, email: `spam${i}@example.com`, password: 'hunter22' },
-      })
-      await handler(req, res)
+      const res = await signUp({ username: `spam${i}`, email: `spam${i}@example.com`, password: 'hunter22' })
       expect(res.statusCode).toBe(201)
     }
-
-    const { req, res } = mockReqRes({
-      method: 'POST',
-      query: { action: 'register' },
-      body: { username: 'spam6', email: 'spam6@example.com', password: 'hunter22' },
-    })
-    await handler(req, res)
-
+    const res = await call('register', { username: 'spam6', email: 'spam6@example.com', password: 'hunter22' })
     expect(res.statusCode).toBe(429)
   })
 
@@ -404,13 +419,7 @@ describe('Rate limiting', () => {
 
     // None of the malformed attempts above should have counted — this
     // should still succeed.
-    const { req, res } = mockReqRes({
-      method: 'POST',
-      query: { action: 'register' },
-      body: { username: 'finally', email: 'finally@example.com', password: 'hunter22' },
-    })
-    await handler(req, res)
-
+    const res = await signUp({ username: 'finally', email: 'finally@example.com', password: 'hunter22' })
     expect(res.statusCode).toBe(201)
   })
 })
@@ -465,8 +474,7 @@ describe('Sessions', () => {
       await handler(req, res)
       expect(res.statusCode).toBe(400)
     }
-    const { req, res } = mockReqRes({ method: 'POST', query: { action: 'register' }, body: { username: 'freeName', email: 'free@example.com', password: 'hunter22' } })
-    await handler(req, res)
+    const res = await signUp({ username: 'freeName', email: 'free@example.com', password: 'hunter22' })
     expect(res.statusCode).toBe(201)
   })
 })
@@ -484,7 +492,7 @@ describe('Usernames and messages', () => {
   })
 
   it('accepts non-English letters and spaces', async () => {
-    const res = await register({ username: 'Ásgeir Óðinn', email: 'asgeir@example.com', password: 'hunter22' })
+    const res = await signUp({ username: 'Ásgeir Óðinn', email: 'asgeir@example.com', password: 'hunter22' })
     expect(res.statusCode).toBe(201)
   })
 
@@ -492,5 +500,167 @@ describe('Usernames and messages', () => {
     const res = await register({ username: 'x', email: 'not-an-email', password: 'hunter22' })
     expect(res.statusCode).toBe(400)
     expect(res._json.message).not.toMatch(/^email:/)
+  })
+})
+
+describe('Email codes', () => {
+  const details = { username: 'runa', email: 'runa@example.com', password: 'hunter22' }
+
+  it('a wrong code says how many tries are left, and 5 wrong codes void it', async () => {
+    await call('register', details)
+    const right = lastCode('runa@example.com', 'signup')
+    const wrong = right === '000000' ? '111111' : '000000'
+    const first = await call('verify-email', { email: details.email, code: wrong })
+    expect(first.statusCode).toBe(400)
+    expect(first._json.message).toMatch(/4 tries left/)
+    for (let i = 0; i < 4; i++) await call('verify-email', { email: details.email, code: wrong })
+    const late = await call('verify-email', { email: details.email, code: right })
+    expect(late.statusCode).toBe(400)
+    expect(late._json.expired).toBe(true)
+    expect(await User.countDocuments()).toBe(0)
+  })
+
+  it('an expired code is refused', async () => {
+    await call('register', details)
+    await EmailCode.updateOne({ email: details.email }, { expiresAt: new Date(Date.now() - 1000) })
+    const res = await call('verify-email', { email: details.email, code: lastCode(details.email, 'signup') })
+    expect(res.statusCode).toBe(400)
+    expect(res._json.expired).toBe(true)
+  })
+
+  it('a code works only once', async () => {
+    await call('register', details)
+    const code = lastCode(details.email, 'signup')
+    expect((await call('verify-email', { email: details.email, code })).statusCode).toBe(201)
+    expect((await call('verify-email', { email: details.email, code })).statusCode).toBe(400)
+  })
+
+  it('codes are not stored in plain text', async () => {
+    await call('register', details)
+    const doc = await EmailCode.findOne({ email: details.email })
+    expect(doc.codeHash).not.toContain(lastCode(details.email, 'signup'))
+    expect(doc.payload.passwordHash).not.toBe('hunter22')
+  })
+
+  it('asking again within a minute is refused, and a resend replaces the code', async () => {
+    await call('register', details)
+    const first = lastCode(details.email, 'signup')
+    const tooSoon = await call('resend-code', { email: details.email, purpose: 'signup' })
+    expect(tooSoon.statusCode).toBe(429)
+    expect(tooSoon._json.retryAfter).toBeGreaterThan(0)
+
+    await EmailCode.updateOne({ email: details.email }, { lastSentAt: new Date(Date.now() - 61_000) })
+    expect((await call('resend-code', { email: details.email, purpose: 'signup' })).statusCode).toBe(200)
+    const second = lastCode(details.email, 'signup')
+    if (second !== first) {
+      expect((await call('verify-email', { email: details.email, code: first })).statusCode).toBe(400)
+    }
+    expect((await call('verify-email', { email: details.email, code: second })).statusCode).toBe(201)
+  })
+
+  it('a duplicate email is refused before any code is sent', async () => {
+    await User.create({ username: 'first', email: 'runa@example.com', password: 'hunter22' })
+    const res = await call('register', details)
+    expect(res.statusCode).toBe(400)
+    expect(mailbox.length).toBe(0)
+  })
+})
+
+describe('Password reset', () => {
+  beforeEach(async () => {
+    await User.create({ username: 'eir', email: 'eir@example.com', password: 'hunter22' })
+  })
+
+  it('answers the same for an unknown email and sends nothing', async () => {
+    const res = await call('forgot-password', { email: 'ghost@example.com' })
+    expect(res.statusCode).toBe(200)
+    expect(mailbox.length).toBe(0)
+  })
+
+  it('the code sets a new password, signs in, and ends other sessions', async () => {
+    const before = (await call('login', { email: 'eir@example.com', password: 'hunter22' }))._json.token
+    expect((await call('forgot-password', { email: 'eir@example.com' })).statusCode).toBe(200)
+    const code = lastCode('eir@example.com', 'reset')
+    expect(code).toMatch(/^\d{6}$/)
+
+    const res = await call('reset-password', { email: 'eir@example.com', code, password: 'newpass99' })
+    expect(res.statusCode).toBe(200)
+    expect(res._json.token).toBeTruthy()
+
+    expect((await call('login', { email: 'eir@example.com', password: 'hunter22' })).statusCode).toBe(401)
+    expect((await call('login', { email: 'eir@example.com', password: 'newpass99' })).statusCode).toBe(200)
+    const { req, res: me } = mockReqRes({ method: 'GET', query: { action: 'me' }, headers: { authorization: `Bearer ${before}` } })
+    await handler(req, me)
+    expect(me.statusCode).toBe(401)
+  })
+
+  it('a wrong reset code changes nothing', async () => {
+    await call('forgot-password', { email: 'eir@example.com' })
+    const code = lastCode('eir@example.com', 'reset')
+    const res = await call('reset-password', { email: 'eir@example.com', code: code === '000000' ? '111111' : '000000', password: 'newpass99' })
+    expect(res.statusCode).toBe(400)
+    expect((await call('login', { email: 'eir@example.com', password: 'hunter22' })).statusCode).toBe(200)
+  })
+})
+
+describe('Google sign-in', () => {
+  beforeEach(() => {
+    process.env.GOOGLE_CLIENT_ID = 'test-client.apps.googleusercontent.com'
+    googleTokens.clear()
+  })
+  const token = (claims) => {
+    const t = `google-token-${googleTokens.size}-${'x'.repeat(20)}`
+    googleTokens.set(t, { sub: 'g-' + claims.email, email_verified: true, ...claims })
+    return t
+  }
+
+  it('creates a verified account on first sign-in', async () => {
+    const res = await call('google', { credential: token({ email: 'Freya@Example.com', name: 'Freya Vanir', picture: 'https://lh3.googleusercontent.com/a/x' }) })
+    expect(res.statusCode).toBe(200)
+    expect(res._json.token).toBeTruthy()
+    expect(res._json.user.username).toBe('Freya Vanir')
+    const stored = await User.findOne({ email: 'freya@example.com' })
+    expect(stored.emailVerified).toBe(true)
+    expect(stored.googleId).toBe('g-Freya@Example.com')
+    expect(stored.profileImage).toMatch(/^https:/)
+  })
+
+  it('signs the same person in again rather than making a second account', async () => {
+    await call('google', { credential: token({ email: 'odin@example.com', name: 'Odin' }) })
+    const again = await call('google', { credential: token({ email: 'odin@example.com', name: 'Odin' }) })
+    expect(again.statusCode).toBe(200)
+    expect(await User.countDocuments()).toBe(1)
+  })
+
+  it('links to an existing account with the same email', async () => {
+    await User.create({ username: 'thor', email: 'thor@example.com', password: 'hunter22' })
+    const res = await call('google', { credential: token({ email: 'thor@example.com', name: 'Thor' }) })
+    expect(res._json.user.username).toBe('thor')
+    expect(await User.countDocuments()).toBe(1)
+    expect((await call('login', { email: 'thor@example.com', password: 'hunter22' })).statusCode).toBe(200)
+  })
+
+  it('picks a free username when the Google name is taken', async () => {
+    await User.create({ username: 'Loki', email: 'loki1@example.com', password: 'hunter22' })
+    const res = await call('google', { credential: token({ email: 'loki2@example.com', name: 'Loki' }) })
+    expect(res.statusCode).toBe(200)
+    expect(res._json.user.username).not.toBe('Loki')
+    expect(res._json.user.username).toMatch(/^Loki\d+$/)
+  })
+
+  it('refuses a forged token or an unverified Google email', async () => {
+    expect((await call('google', { credential: 'forged-token-xxxxxxxxxxxxxxxx' })).statusCode).toBe(401)
+    expect((await call('google', { credential: token({ email: 'baldr@example.com', email_verified: false }) })).statusCode).toBe(401)
+    expect(await User.countDocuments()).toBe(0)
+  })
+
+  it('a Google-only account cannot be entered with a password', async () => {
+    await call('google', { credential: token({ email: 'sif@example.com', name: 'Sif' }) })
+    expect((await call('login', { email: 'sif@example.com', password: 'anything1' })).statusCode).toBe(401)
+  })
+
+  it('says so when Google sign-in is not configured', async () => {
+    delete process.env.GOOGLE_CLIENT_ID
+    expect((await call('google', { credential: token({ email: 'a@example.com' }) })).statusCode).toBe(503)
   })
 })

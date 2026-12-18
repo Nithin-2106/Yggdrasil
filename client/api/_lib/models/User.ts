@@ -4,27 +4,39 @@ import bcrypt from 'bcryptjs'
 export interface IUser extends Document {
   username: string
   email: string
-  password: string
+  // Empty for accounts that only sign in with Google.
+  password?: string
   profileImage: string
-  // Bumped by "sign out everywhere": tokens carrying an older value stop working.
+  // Google's stable account id, once the account has signed in with Google.
+  googleId?: string
+  emailVerified: boolean
+  // Bumped by "sign out everywhere" and by a password reset: tokens carrying
+  // an older value stop working.
   tokenVersion: number
   comparePassword(candidate: string): Promise<boolean>
 }
 
 const userSchema = new mongoose.Schema<IUser>({
-  username:     { type: String, required: true, unique: true, trim: true },
-  email:        { type: String, required: true, unique: true, lowercase: true, trim: true },
-  password:     { type: String, required: true, minlength: 6 },
-  profileImage: { type: String, default: '' },
-  tokenVersion: { type: Number, default: 0 },
+  username:      { type: String, required: true, unique: true, trim: true },
+  email:         { type: String, required: true, unique: true, lowercase: true, trim: true },
+  password:      { type: String, minlength: 6 },
+  profileImage:  { type: String, default: '' },
+  googleId:      { type: String, unique: true, sparse: true },
+  emailVerified: { type: Boolean, default: false },
+  tokenVersion:  { type: Number, default: 0 },
 }, { timestamps: true })
 
+// Hashes a newly set password. A sign-up confirmed by email arrives with the
+// password already hashed (it waited, hashed, for the code), and says so in
+// $locals so it isn't hashed twice.
 userSchema.pre('save', async function (this: IUser) {
-  if (!this.isModified('password')) return
+  if (!this.isModified('password') || !this.password) return
+  if (this.$locals.passwordHashed) return
   this.password = await bcrypt.hash(this.password, 12)
 })
 
 userSchema.methods.comparePassword = async function (this: IUser, candidate: string) {
+  if (!this.password) return false
   return bcrypt.compare(candidate, this.password)
 }
 

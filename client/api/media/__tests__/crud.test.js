@@ -41,10 +41,13 @@ afterAll(async () => {
 })
 
 async function registerAndLogin(username, email) {
+  // Sign-up now needs an emailed code, so the account is made directly and
+  // then signed in through the real login route.
+  await User.create({ username, email, password: 'hunter22', emailVerified: true })
   const { req, res } = mockReqRes({
     method: 'POST',
-    query: { action: 'register' },
-    body: { username, email, password: 'hunter22' },
+    query: { action: 'login' },
+    body: { email, password: 'hunter22' },
   })
   await authHandler(req, res)
   return { token: res._json.token, userId: res._json.user.id }

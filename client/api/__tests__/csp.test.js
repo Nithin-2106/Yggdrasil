@@ -27,4 +27,11 @@ describe('Content-Security-Policy', () => {
   it('allows images from any https host', () => {
     expect(directive('img-src')).toContain('https:')
   })
+
+  it('lets the Google sign-in button load and run', () => {
+    expect(directive('script-src')).toContain('https://accounts.google.com/gsi/client')
+    expect(directive('style-src')).toContain('https://accounts.google.com/gsi/style')
+    expect(directive('frame-src')).toContain('https://accounts.google.com/gsi/')
+    expect(directive('connect-src')).toContain('https://accounts.google.com/gsi/')
+  })
 })

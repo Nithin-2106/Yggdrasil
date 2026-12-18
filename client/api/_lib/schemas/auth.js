@@ -21,3 +21,17 @@ export const loginSchema = z.object({
   email: z.string().trim().min(1, 'Email is required').email('Must be a valid email address'),
   password: z.string().min(1, 'Password is required').max(72, 'Password must be at most 72 characters'),
 })
+const emailField = z.string().trim().min(1, 'Email is required').max(254).email('Must be a valid email address')
+const codeField = z.string().trim().regex(/^\d{6}$/, 'Enter the 6-digit code from the email')
+const newPassword = z.string().min(8, 'Password must be at least 8 characters').max(72, 'Password must be at most 72 characters')
+
+export const verifyEmailSchema = z.object({ email: emailField, code: codeField })
+
+export const resendSchema = z.object({ email: emailField, purpose: z.enum(['signup', 'reset']) })
+
+export const forgotSchema = z.object({ email: emailField })
+
+export const resetSchema = z.object({ email: emailField, code: codeField, password: newPassword })
+
+// The ID token Google's sign-in button hands the page.
+export const googleSchema = z.object({ credential: z.string().min(20).max(4096) })

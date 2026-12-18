@@ -286,3 +286,73 @@
 .yp .yp-everywhere { display: block; margin: 14px auto 0; background: none; border: 0; cursor: pointer; color: var(--dim); }
 .yp .yp-everywhere:hover, .yp .yp-everywhere:focus-visible { color: var(--jade); }
 .yp .yp-everywhere:disabled { opacity: .6; cursor: progress; }
+
+/* ---------------- sign-in extras: Google, codes, strength ---------------- */
+.yp-google { position: relative; display: flex; justify-content: center; min-height: 44px; }
+.yp-google.is-busy { opacity: .55; pointer-events: none; }
+.yp-google-slot { display: flex; justify-content: center; width: 100%; min-height: 44px; color-scheme: normal; }
+.yp-google-ph {
+  position: absolute; inset: 0; margin: 0 auto; max-width: 400px; border-radius: 999px;
+  background: linear-gradient(90deg, rgba(255,255,255,.04), rgba(255,255,255,.09), rgba(255,255,255,.04));
+  border: 1px solid rgba(201, 168, 76, .18);
+}
+.yp-or {
+  display: flex; align-items: center; gap: 14px; margin: -2px 0;
+  font-size: 10px; letter-spacing: .3em; text-transform: uppercase; color: var(--dim);
+}
+.yp-or::before, .yp-or::after { content: ""; flex: 1; height: 1px; background: linear-gradient(90deg, transparent, rgba(201, 168, 76, .35), transparent); }
+
+.yp .yp-forgot {
+  justify-self: end; min-height: 32px; margin-top: -4px; padding: 0 2px;
+  font-family: var(--story); font-style: italic; font-size: 15px; color: var(--jade);
+  text-decoration: underline; text-decoration-color: rgba(159, 245, 220, .3); text-underline-offset: 3px;
+  transition: color .3s;
+}
+.yp .yp-forgot:hover, .yp .yp-forgot:focus-visible { color: var(--gold-hi); }
+
+.yp-lead { margin: 0; text-align: center; font-family: var(--story); font-size: 18px; line-height: 1.5; color: var(--muted); }
+.yp-lead strong { font-weight: 600; color: var(--gold-hi); word-break: break-all; }
+
+.yp-code { position: relative; display: grid; grid-template-columns: repeat(6, 1fr); gap: 10px; max-width: 380px; width: 100%; margin: 0 auto; }
+.yp-code-input {
+  position: absolute; inset: 0; width: 100%; height: 100%; z-index: 2;
+  opacity: 0; font-size: 16px; border: 0; padding: 0; color: transparent; background: transparent; caret-color: transparent;
+}
+.yp-code-box {
+  height: 58px; display: grid; place-items: center; border-radius: 12px;
+  font-family: var(--cinzel); font-size: 26px; font-weight: 600; color: var(--gold-hi);
+  background: rgba(3, 9, 12, .72); border: 1px solid rgba(201, 168, 76, .26);
+  transition: border-color .25s, box-shadow .25s, transform .25s var(--ease);
+}
+.yp-code-box.is-mid { margin-right: 8px; }
+.yp-code-box.is-filled { border-color: rgba(201, 168, 76, .6); }
+.yp-code-box.is-active { border-color: rgba(159, 245, 220, .75); box-shadow: 0 0 0 3px rgba(159, 245, 220, .12); }
+.yp-code-box.is-active:not(.is-filled)::after { content: ""; width: 2px; height: 26px; background: var(--jade); animation: yp-caret 1s steps(1) infinite; }
+@keyframes yp-caret { 50% { opacity: 0; } }
+.yp-code.is-invalid .yp-code-box { border-color: rgba(255, 122, 134, .7); }
+.yp-code.is-disabled .yp-code-box { opacity: .6; }
+
+.yp-resend { margin: 0; text-align: center; font-family: var(--story); font-size: 15px; color: var(--dim); }
+.yp .yp-resend .yp-link { min-height: 32px; font-size: 10px; }
+.yp .yp-link:disabled { color: var(--dim); text-decoration: none; cursor: default; }
+
+.yp-notice.is-ok { background: rgba(159, 245, 220, .08); border-color: rgba(159, 245, 220, .3); }
+.yp-notice.is-ok .yp-i { color: var(--jade); }
+
+.yp-strength { display: flex; align-items: center; gap: 10px; margin-top: 2px; }
+.yp-strength-bars { display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; flex: 1; max-width: 120px; }
+.yp-strength-bars span { height: 4px; border-radius: 2px; background: rgba(214, 228, 222, .14); transition: background .3s; }
+.yp-strength[data-score="1"] .is-on { background: #ff7a86; }
+.yp-strength[data-score="2"] .is-on { background: #e9c46a; }
+.yp-strength[data-score="3"] .is-on { background: #9fd8a0; }
+.yp-strength[data-score="4"] .is-on { background: var(--jade); }
+.yp-strength-label { font-size: 10px; letter-spacing: .14em; color: var(--dim); white-space: nowrap; }
+
+@media (max-width: 420px) {
+  .yp-code { gap: 6px; }
+  .yp-code-box { height: 50px; font-size: 22px; border-radius: 10px; }
+  .yp-code-box.is-mid { margin-right: 4px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .yp-code-box.is-active:not(.is-filled)::after { animation: none; }
+}
