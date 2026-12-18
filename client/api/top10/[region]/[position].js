@@ -1,4 +1,3 @@
-import { connectDB } from "../../_lib/mongodb.js";
 import Top10 from "../../_lib/models/Top10.js";
 import { requireAuth } from "../../_lib/auth.js";
 import { validateBody, ValidationError } from "../../_lib/validate.js";
@@ -6,8 +5,6 @@ import { dramaSlotSchema, positionSchema, isTop10Region } from "../../_lib/schem
 import { withSentry } from "../../_lib/sentry.js";
 
 async function handler(req, res) {
-  await connectDB();
-
   const auth = await requireAuth(req);
   if (auth.error)
     return res.status(auth.status).json({ message: auth.error });

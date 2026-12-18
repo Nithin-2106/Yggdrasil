@@ -67,6 +67,11 @@ describe('normalizeTitle / scoreHit', () => {
     expect(scoreHit(hit(2, 'Solo Leveling', 'Novel', 2016), want)).toBe(-Infinity)
     expect(scoreHit(hit(3, 'Solo Leveling: Ragnarok', 'Manhwa', 2024), want)).toBeLessThan(90)
   })
+
+  it('does not accept a short title that only starts a longer one', () => {
+    const want = { titles: [normalizeTitle('Berserk of Gluttony')], year: 2017, type: 'Manga' }
+    expect(scoreHit(hit(4, 'Berserk', 'Manga', 2017), want)).toBeLessThan(90)
+  })
 })
 
 describe('GET /api/mangaupdates', () => {

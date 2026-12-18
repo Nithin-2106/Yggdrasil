@@ -4,6 +4,7 @@ import { Link } from 'react-router-dom'
 import { useIsCompact } from '../../hooks/useMediaQuery'
 import { usePageTitle } from '../../hooks/usePageTitle'
 import { anilistFetchCached } from '../../utils/anilistClient'
+import { detectMangaType as detectType } from '../../utils/anilistSearch'
 import { C, FONT, TYPE_COLOR } from './theme'
 import { ShieldEmblem, Filigree, RuneStone, KnotRule } from './ornaments'
 import { infoPath } from './links'
@@ -90,13 +91,6 @@ function buildQuery(sortKey, typeKey, page) {
     `,
     variables: { page },
   }
-}
-
-function detectType(item) {
-  const c = item.countryOfOrigin || ''
-  if (c === 'KR') return 'Manhwa'
-  if (c === 'CN') return 'Manhua'
-  return 'Manga'
 }
 
 function typeColor(item) {

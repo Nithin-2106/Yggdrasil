@@ -18,6 +18,7 @@ import { STATUS_CONFIG, myRatingColor } from './entryStatus'
 import { Filigree, RuneStone, ShieldEmblem } from './ornaments'
 import { useFocusTrap } from './a11y'
 import { upsertCachedEntry, removeCachedEntry } from './listCache'
+import { safeHttpUrl } from '../../utils/safeUrl'
 
 const API = '/api/media/manga'
 
@@ -251,7 +252,11 @@ export default function EntryModal({ mangaData = null, existingEntry, onClose, o
     const chapters = { current: stored.current ?? 0, total: stored.total ?? null }
     const fresh = Number(mangaData?.chapters)
     if (fresh > 0 && (chapters.current || 0) <= fresh) chapters.total = fresh
-    return { ...from, chapters }
+    // An empty or AniList cover is refreshed from current data (AniList
+    // sometimes replaces cover files); a custom cover is left alone.
+    const freshCover = mangaData ? getCover(mangaData) : ''
+    const keepCover = !freshCover || (from.coverImage && !/^https:\/\/s4\.anilist\.co\//.test(from.coverImage))
+    return { ...from, chapters, ...(keepCover ? {} : { coverImage: freshCover }) }
   }
 
   // The dirty-check snapshot is taken after the fresh total is applied,
@@ -271,7 +276,11 @@ export default function EntryModal({ mangaData = null, existingEntry, onClose, o
 
   const set   = (k, v) => setForm((f) => ({ ...f, [k]: v }))
   const setCh = (k, v) => setForm((f) => ({ ...f, chapters: { ...f.chapters, [k]: v === '' ? null : Number(v) } }))
-  const coverSrc = coverOverride || form.coverImage
+  // A typed cover must be a web address that actually loads an image.
+  const [coverBroken, setCoverBroken] = useState(false)
+  const coverTyped = coverOverride.trim()
+  const coverClean = coverTyped ? safeHttpUrl(coverTyped) : null
+  const coverSrc = coverTyped ? (coverClean || '') : form.coverImage
 
   const isDirty = () =>
     JSON.stringify(form) !== JSON.stringify(initial) ||
@@ -347,6 +356,8 @@ export default function EntryModal({ mangaData = null, existingEntry, onClose, o
     const platforms = [...(form.platforms || []), ...pendingPlat]
     if (pendingPlat.length) { set('platforms', platforms); setPlatName(''); setPlatUrl('') }
 
+    if (coverTyped && !coverClean) { setError('Cover URL must be a web address, like https://…/cover.jpg'); return }
+    if (coverTyped && coverBroken) { setError('That cover URL doesn’t load an image — fix it or clear it'); return }
     setError(''); setSaving(true)
     try {
       const payload = { ...form, platforms, coverImage: coverSrc, rating: form.rating ? Number(form.rating) : null }
@@ -514,7 +525,7 @@ export default function EntryModal({ mangaData = null, existingEntry, onClose, o
               <div style={{ width: 170, height: 244, background: C.bg, borderRadius: 12, border: `1px solid ${C.borderGold}`, overflow: 'hidden', position: 'relative', flexShrink: 0, boxShadow: '0 14px 40px rgba(0,0,0,0.6)' }}>
                 <Filigree color={C.gold} size={11} opacity={0.6} />
                 {coverSrc
-                  ? <img src={coverSrc} alt="" style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
+                  ? <img src={coverSrc} alt="" onError={() => { if (coverTyped) setCoverBroken(true) }} onLoad={() => setCoverBroken(false)} style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
                   : placeholder(32)
                 }
               </div>
@@ -524,7 +535,7 @@ export default function EntryModal({ mangaData = null, existingEntry, onClose, o
                   id={fid('cover')}
                   placeholder="Paste image URL…"
                   value={coverOverride}
-                  onChange={(e) => setCover(e.target.value)}
+                  onChange={(e) => { setCover(e.target.value); setCoverBroken(false) }}
                   {...focusProps('cover')}
                   style={{ ...inputStyle('cover'), fontSize: 12 }}
                 />

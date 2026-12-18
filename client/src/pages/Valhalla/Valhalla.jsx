@@ -527,7 +527,7 @@ export default function Valhalla() {
         <PageTitle activePage={activePage} searchQuery={searchQuery} />
 
         <ErrorBoundary
-          key={activePage === 'Info' ? `Info-${selectedMangaId}` : activePage}
+          key={activePage === 'Info' ? `Info-${selectedMangaId}` : activePage === 'Search' ? `Search-${searchQuery}` : activePage}
           colors={C}
           realmName="Valhalla"
           onReturnHome={() => handleNavigate('Dashboard')}
@@ -546,6 +546,7 @@ export default function Valhalla() {
           )}
           {activePage === 'Search' && (
             <SearchPage
+              key={searchQuery}
               query={searchQuery}
               onSearch={q => handleNavigate('Search', q)}
             />

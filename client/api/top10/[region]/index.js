@@ -1,4 +1,3 @@
-import { connectDB } from "../../_lib/mongodb.js";
 import Top10 from "../../_lib/models/Top10.js";
 import { requireAuth } from "../../_lib/auth.js";
 import { withSentry } from "../../_lib/sentry.js";
@@ -17,8 +16,6 @@ const emptySlots = () =>
 async function handler(req, res) {
   if (req.method !== "GET")
     return res.status(405).json({ message: "Method not allowed" });
-
-  await connectDB();
 
   const auth = await requireAuth(req);
   if (auth.error)

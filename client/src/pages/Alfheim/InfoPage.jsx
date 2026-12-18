@@ -303,7 +303,7 @@ export default function InfoPage({ anilistId, onBack }) {
   // Resolves to the entry (or null), or undefined when the lookup failed
   const lookUpEntry = useCallback(
     () => axios.get(API, { params: { anilistId: Number(anilistId) } })
-      .then(r => r.data?.[0] ?? null)
+      .then(r => (Array.isArray(r.data) ? (r.data[0] ?? null) : null))
       .catch(() => undefined),
     [anilistId],
   )

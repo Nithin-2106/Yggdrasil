@@ -75,7 +75,13 @@ function dedupeById(items) {
   })
 }
 
-const isoDay = (msAgo = 0) => new Date(Date.now() - msAgo).toISOString().split('T')[0]
+// A date as YYYY-MM-DD in the user's own time zone (toISOString is UTC,
+// which is still yesterday for hours each morning east of Greenwich).
+const isoDay = (msAgo = 0) => {
+  const d = new Date(Date.now() - msAgo)
+  const pad = n => String(n).padStart(2, '0')
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`
+}
 const DAY_MS = 24 * 60 * 60 * 1000
 
 // Each rail's finished list is kept in the browser for a few hours, so a

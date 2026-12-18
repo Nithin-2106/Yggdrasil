@@ -7,23 +7,8 @@ export function infoPath(id) {
   return `/valhalla?page=Info&id=${encodeURIComponent(id)}`
 }
 
-/**
- * A saved platform URL as a safe href, or null. Only http(s) is allowed
- * (no javascript:, data: …); a bare "mangadex.org/…" gets https:// added.
- */
-export function safeHttpUrl(raw) {
-  const text = String(raw || '').trim()
-  if (!text) return null
-  const withScheme = /^[a-z][a-z0-9+.-]*:/i.test(text) ? text : `https://${text}`
-  try {
-    const url = new URL(withScheme)
-    if (url.protocol !== 'http:' && url.protocol !== 'https:') return null
-    if (!url.hostname.includes('.')) return null
-    return url.href
-  } catch {
-    return null
-  }
-}
+/** A saved platform URL as a safe href, or null (http(s) only). */
+export { safeHttpUrl } from '../../utils/safeUrl'
 
 // AniList's CDN keeps each cover size in its own folder:
 // extraLarge → cover/large, large → cover/medium, medium → cover/small.

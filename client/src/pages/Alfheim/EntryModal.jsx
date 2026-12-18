@@ -17,6 +17,7 @@ import { C, FONT } from './theme'
 import { Filigree, RuneStone, ElvenStar } from './ornaments'
 import { STATUS_CONFIG, STATUSES, myRatingColor } from './entryShared'
 import { useDialog } from './useDialog'
+import { safeHttpUrl } from '../../utils/safeUrl'
 
 const API = '/api/media/anime'
 
@@ -226,12 +227,19 @@ export default function EntryModal({ animeData, existingEntry: existingProp, onC
   // and it is written back on the next Update.
   const buildForm = (entry) => {
     if (entry) {
+      let out = entry
       const freshTotal = Number(animeData?.episodes)
       // Skip it if you're already past it, or the form would open failing its own check.
       if (freshTotal > 0 && (entry.episodes?.current ?? 0) <= freshTotal) {
-        return { ...entry, episodes: { ...(entry.episodes || {}), current: entry.episodes?.current ?? 0, total: freshTotal } }
+        out = { ...out, episodes: { ...(entry.episodes || {}), current: entry.episodes?.current ?? 0, total: freshTotal } }
       }
-      return entry
+      // An empty or AniList cover is refreshed from current data (AniList
+      // sometimes replaces cover files); a custom cover is left alone.
+      const freshCover = animeData ? getCover(animeData) : ''
+      if (freshCover && freshCover !== entry.coverImage && (!entry.coverImage || /^https:\/\/s4\.anilist\.co\//.test(entry.coverImage))) {
+        out = { ...out, coverImage: freshCover }
+      }
+      return out
     }
     return {
       anilistId:    animeData?.id ?? null,
@@ -267,7 +275,11 @@ export default function EntryModal({ animeData, existingEntry: existingProp, onC
 
   const set   = (k, v) => setForm((f) => ({ ...f, [k]: v }))
   const setEp = (k, v) => setForm((f) => ({ ...f, episodes: { ...f.episodes, [k]: v === '' ? null : Number(v) } }))
-  const coverSrc = coverOverride || form.coverImage
+  // A typed cover must be a web address that actually loads an image.
+  const [coverBroken, setCoverBroken] = useState(false)
+  const coverTyped = coverOverride.trim()
+  const coverClean = coverTyped ? safeHttpUrl(coverTyped) : null
+  const coverSrc = coverTyped ? (coverClean || '') : form.coverImage
 
   // Unsaved = the form moved away from its snapshot, or there is typed text
   // (cover URL, platform name/url) that hasn't made it into the form yet.
@@ -353,6 +365,8 @@ export default function EntryModal({ animeData, existingEntry: existingProp, onC
     } else if (platUrl.trim()) {
       setError('Give the platform a name, or clear its URL'); return
     }
+    if (coverTyped && !coverClean) { setError('Cover URL must be a web address, like https://…/cover.jpg'); return }
+    if (coverTyped && coverBroken) { setError('That cover URL doesn’t load an image — fix it or clear it'); return }
     setError(''); setSaving(true)
     try {
       const payload = { ...form, platforms, coverImage: coverSrc, rating: form.rating ? Number(form.rating) : null }
@@ -508,7 +522,7 @@ export default function EntryModal({ animeData, existingEntry: existingProp, onC
               <div style={{ width: 170, height: 244, background: C.bg, borderRadius: 12, border: `1px solid ${C.borderGold}`, overflow: 'hidden', position: 'relative', flexShrink: 0, boxShadow: '0 14px 40px rgba(0,0,0,0.6)' }}>
                 <Filigree color={C.gold} size={11} opacity={0.6} />
                 {coverSrc
-                  ? <img src={coverSrc} alt="" style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
+                  ? <img src={coverSrc} alt="" onError={() => { if (coverTyped) setCoverBroken(true) }} onLoad={() => setCoverBroken(false)} style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
                   : placeholder(32)
                 }
               </div>
@@ -518,7 +532,7 @@ export default function EntryModal({ animeData, existingEntry: existingProp, onC
                   id={fid('cover')}
                   placeholder="Paste image URL…"
                   value={coverOverride}
-                  onChange={(e) => setCover(e.target.value)}
+                  onChange={(e) => { setCover(e.target.value); setCoverBroken(false) }}
                   {...focusProps('cover')}
                   style={{ ...inputStyle('cover'), fontSize: isCompact ? 16 : 12 }}
                 />

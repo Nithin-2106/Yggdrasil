@@ -449,7 +449,7 @@ export default function Alfheim() {
         <PageTitle activePage={activePage} searchQuery={searchQuery} />
 
         <ErrorBoundary
-          key={activePage === 'Info' ? `Info-${selectedAnimeId}` : activePage}
+          key={activePage === 'Info' ? `Info-${selectedAnimeId}` : activePage === 'Search' ? `Search-${searchQuery}` : activePage}
           colors={C}
           realmName="Alfheim"
           onReturnHome={() => handleNavigate('Dashboard')}
@@ -468,6 +468,7 @@ export default function Alfheim() {
           )}
           {activePage === 'Search' && (
             <SearchPage
+              key={searchQuery}
               query={searchQuery}
               onSearch={q => handleNavigate('Search', q)}
             />

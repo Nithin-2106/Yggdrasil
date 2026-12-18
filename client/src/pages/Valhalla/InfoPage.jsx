@@ -507,7 +507,7 @@ export default function InfoPage({ anilistId, onBack }) {
   // the page still works without it and the entry form finds a duplicate
   // on save).
   const lookUpEntry = useCallback(
-    () => axios.get(API, { params: { anilistId: numericId } }).then(r => r.data?.[0] ?? null, () => null),
+    () => axios.get(API, { params: { anilistId: numericId } }).then(r => (Array.isArray(r.data) ? (r.data[0] ?? null) : null), () => null),
     [numericId],
   )
   const fetchExisting = () => {

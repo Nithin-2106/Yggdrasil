@@ -2,6 +2,17 @@ import { describe, it, expect, vi } from 'vitest'
 import { withCache, Uncached } from '../apiCache'
 
 describe('withCache', () => {
+  it('refetches for a second caller when the shared request was cancelled', async () => {
+    const abort = Object.assign(new Error('canceled'), { name: 'CanceledError' })
+    const first = vi.fn().mockRejectedValue(abort)
+    const second = vi.fn().mockResolvedValue('fresh')
+    const a = withCache('t:abort', 60_000, first)
+    const b = withCache('t:abort', 60_000, second)
+    await expect(a).rejects.toThrow('canceled')
+    expect(await b).toBe('fresh')
+    expect(second).toHaveBeenCalledTimes(1)
+  })
+
   it('returns the cached value without calling fn again', async () => {
     const fn = vi.fn().mockResolvedValue('first')
     expect(await withCache('t:hit', 60_000, fn)).toBe('first')

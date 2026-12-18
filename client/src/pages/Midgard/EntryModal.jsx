@@ -10,6 +10,7 @@ import { C, FONT, TYPE_COLOR } from './theme'
 import { Filigree, RuneStone, SerpentEmblem } from './ornaments'
 import { API, STATUS_CONFIG, STATUSES, DRAMA_TYPES, FORMATS, detectType, myRatingColor, todayInputDate } from './entryShared'
 import { useDialog } from './useDialog'
+import { safeHttpUrl } from '../../utils/safeUrl'
 
 const IMG_BASE = 'https://image.tmdb.org/t/p'
 
@@ -227,7 +228,11 @@ export default function EntryModal({ tmdbData = null, existingEntry = null, noti
 
   const set   = (k, v) => setForm((f) => ({ ...f, [k]: v }))
   const setEp = (k, v) => setForm((f) => ({ ...f, episodes: { ...f.episodes, [k]: v === '' ? null : Number(v) } }))
-  const coverSrc = coverOverride || form.coverImage
+  // A typed cover must be a web address that actually loads an image.
+  const [coverBroken, setCoverBroken] = useState(false)
+  const coverTyped = coverOverride.trim()
+  const coverClean = coverTyped ? safeHttpUrl(coverTyped) : null
+  const coverSrc = coverTyped ? (coverClean || '') : form.coverImage
   // Offered when the cover isn't TMDB's poster (at any size)
   const canRestorePoster = !!tmdbPoster && !(coverSrc || '').endsWith(tmdb.poster_path)
   const restoreTmdbPoster = () => { setCover(''); set('coverImage', tmdbPoster) }
@@ -317,6 +322,8 @@ export default function EntryModal({ tmdbData = null, existingEntry = null, noti
       setPlatName(''); setPlatUrl('')
     }
 
+    if (coverTyped && !coverClean) { setError('Cover URL must be a web address, like https://…/cover.jpg'); return }
+    if (coverTyped && coverBroken) { setError('That cover URL doesn’t load an image — fix it or clear it'); return }
     setError(''); setSaving(true)
     try {
       const payload = { ...form, platforms, coverImage: coverSrc, rating: form.rating ? Number(form.rating) : null }
@@ -453,7 +460,7 @@ export default function EntryModal({ tmdbData = null, existingEntry = null, noti
               <div style={{ width: 170, height: 244, background: C.bg, borderRadius: 12, border: `1px solid ${C.borderGold}`, overflow: 'hidden', position: 'relative', flexShrink: 0, boxShadow: '0 14px 40px rgba(0,0,0,0.6)' }}>
                 <Filigree color={C.gold} size={11} opacity={0.6} />
                 {coverSrc
-                  ? <img src={coverSrc} alt="" style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
+                  ? <img src={coverSrc} alt="" onError={() => { if (coverTyped) setCoverBroken(true) }} onLoad={() => setCoverBroken(false)} style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
                   : placeholder(32)
                 }
               </div>
@@ -463,7 +470,7 @@ export default function EntryModal({ tmdbData = null, existingEntry = null, noti
                   id={fid('cover')}
                   placeholder="Paste image URL…"
                   value={coverOverride}
-                  onChange={(e) => setCover(e.target.value)}
+                  onChange={(e) => { setCover(e.target.value); setCoverBroken(false) }}
                   {...focusProps('cover')}
                   style={{ ...inputStyle('cover'), fontSize: 12 }}
                 />

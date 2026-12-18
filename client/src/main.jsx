@@ -30,6 +30,36 @@ window.addEventListener('vite:preloadError', (event) => {
   window.location.reload()
 })
 
+// A poster from AniList or TMDB that fails (a brief CDN error, a dropped
+// connection) gets one more try a moment later. If that fails too, the
+// broken-image icon is hidden so the card's own dark box shows instead.
+// Covers' own onError fallbacks run first; this only acts after them.
+const COVER_HOST = /^https:\/\/(s4\.anilist\.co|image\.tmdb\.org)\//
+document.addEventListener('error', (e) => {
+  const img = e.target
+  if (!(img instanceof HTMLImageElement) || !COVER_HOST.test(img.src)) return
+  const base = img.src.replace(/[?&]r=1$/, '')
+  if (img.dataset.coverFor !== base) { delete img.dataset.coverRetry; img.dataset.coverFor = base }
+  if (img.dataset.coverRetry === 'done') { img.style.opacity = '0'; return }
+  if (img.dataset.coverRetry) return
+  img.dataset.coverRetry = 'pending'
+  setTimeout(() => {
+    if (!img.isConnected || (img.complete && img.naturalWidth > 0)) return
+    img.dataset.coverRetry = 'done'
+    const url = new URL(img.src)
+    url.searchParams.set('r', '1')
+    img.src = url.href
+  }, 1500)
+}, true)
+// A new src (React reusing the element for another title) starts fresh.
+document.addEventListener('load', (e) => {
+  const img = e.target
+  if (img instanceof HTMLImageElement && img.dataset.coverRetry) {
+    delete img.dataset.coverRetry
+    img.style.opacity = ''
+  }
+}, true)
+
 const dsn = import.meta.env.VITE_SENTRY_DSN
 if (dsn) {
   Sentry.init({

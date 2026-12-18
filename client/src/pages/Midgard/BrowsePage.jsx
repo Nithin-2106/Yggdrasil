@@ -93,9 +93,10 @@ function getSortParam(sortMode) {
 
 function getExtraParams(sortMode) {
   if (sortMode === 'recent') {
-    const cutoff = new Date(Date.now() - 3 * 365 * 24 * 60 * 60 * 1000)
-      .toISOString().split('T')[0]
-    const today = new Date().toISOString().split('T')[0]
+    // Local dates, not UTC, so today's premieres count from local midnight.
+    const day = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
+    const cutoff = day(new Date(Date.now() - 3 * 365 * 24 * 60 * 60 * 1000))
+    const today = day(new Date())
     // No vote minimum here: new dramas have few votes. Upcoming ones are left out.
     return `&first_air_date.gte=${cutoff}&first_air_date.lte=${today}`
   }

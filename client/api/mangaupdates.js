@@ -45,7 +45,12 @@ export function scoreHit(hit, { titles, year, type }) {
   const hitTitles = [hit.hit_title, record.title].map(normalizeTitle).filter(Boolean);
   let score = 0;
   if (hitTitles.some(t => titles.includes(t))) score += 100;
-  else if (hitTitles.some(t => titles.some(w => w.length >= 4 && (t.startsWith(w) || w.startsWith(t))))) score += 40;
+  // A prefix only counts when both titles are real words and the shorter
+  // covers most of the longer ("Berserk" vs "Berserk of Gluttony" does not).
+  else if (hitTitles.some(t => titles.some(w => {
+    const [s, l] = t.length <= w.length ? [t, w] : [w, t];
+    return s.length >= 4 && l.startsWith(s) && s.length >= l.length * 0.6;
+  }))) score += 40;
 
   const hitYear = Number(record.year);
   if (year && hitYear) {

@@ -507,7 +507,7 @@ export default function Midgard() {
         <PageTitle activePage={activePage} searchQuery={searchQuery} />
 
         <ErrorBoundary
-          key={activePage === 'Info' ? `Info-${selectedDramaId}` : activePage}
+          key={activePage === 'Info' ? `Info-${selectedDramaId}` : activePage === 'Search' ? `Search-${searchQuery}` : activePage}
           colors={C}
           realmName="Midgard"
           onReturnHome={() => handleNavigate('Dashboard')}

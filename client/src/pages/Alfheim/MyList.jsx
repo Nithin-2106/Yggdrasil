@@ -805,7 +805,11 @@ export default function MyList({ onNavigate, onEditingChange }) {
 
   useEffect(() => {
     axios.get(API)
-      .then((r) => { setAnime(r.data); setLoadError(false) })
+      .then((r) => {
+        // Anything but a list (an HTML error page, a proxy reply) is a failed load.
+        if (!Array.isArray(r.data)) { setLoadError(true); return }
+        setAnime(r.data); setLoadError(false)
+      })
       .catch((err) => { console.error(err); setLoadError(true) })
       .finally(() => setLoading(false))
   }, [reloadKey])
@@ -823,7 +827,7 @@ export default function MyList({ onNavigate, onEditingChange }) {
 
   // Quiet refetch: no spinner, the list stays on screen
   const refreshList = useCallback(() => {
-    axios.get(API).then((r) => setAnime(r.data)).catch((err) => console.error(err))
+    axios.get(API).then((r) => { if (Array.isArray(r.data)) setAnime(r.data) }).catch((err) => console.error(err))
   }, [])
 
   // Update in place when the API returns the saved entry, else refetch

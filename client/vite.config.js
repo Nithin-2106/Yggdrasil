@@ -63,11 +63,15 @@ export default defineConfig({
           {
             urlPattern: ({ url }) =>
               /^(s4\.anilist\.co|image\.tmdb\.org)$/.test(url.hostname),
-            handler: 'CacheFirst',
+            // Cross-site <img> loads are opaque (status 0), so the worker can't
+            // tell a good image from a CDN error. StaleWhileRevalidate shows
+            // the saved copy but always refetches it, so a failed download
+            // is replaced on the next view instead of sticking for 30 days.
+            handler: 'StaleWhileRevalidate',
             options: {
-              // v2: renamed so sw.js changes and browsers replace the worker
-              // installed under the old security policy, which blocked covers.
-              cacheName: 'yggdrasil-cover-images-v2',
+              // v3: drops copies saved by the old cache-first rule, which
+              // could hold an error response.
+              cacheName: 'yggdrasil-cover-images-v3',
               // Cross-site images count as several MB each against the
               // browser's storage quota, so keep fewer and clear the cache
               // rather than fail when the quota is hit.

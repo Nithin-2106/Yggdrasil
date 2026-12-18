@@ -906,7 +906,12 @@ export default function MyList({ onModalChange }) {
   useEffect(() => {
     let cancelled = false
     axios.get(API)
-      .then(r => { if (!cancelled) setDramas(r.data) })
+      .then(r => {
+        if (cancelled) return
+        // Anything but a list (an HTML error page, a proxy reply) is a failed load.
+        if (Array.isArray(r.data)) setDramas(r.data)
+        else setLoadError(true)
+      })
       .catch(err => {
         if (cancelled) return
         console.error(err)

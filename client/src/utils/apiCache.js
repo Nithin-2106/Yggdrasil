@@ -115,6 +115,9 @@ export class Uncached {
   constructor(value) { this.value = value }
 }
 
+const isAbort = (err) =>
+  err?.name === 'AbortError' || err?.name === 'CanceledError' || err?.code === 'ERR_CANCELED'
+
 /**
  * Runs `fn()` and caches its resolved value under `key` for `ttlMs`.
  * - A fresh, unexpired hit returns immediately with no network call.
@@ -136,7 +139,16 @@ export async function withCache(key, ttlMs, fn, { persist = false } = {}) {
     }
   }
 
-  if (pending.has(key)) return pending.get(key)
+  if (pending.has(key)) {
+    try {
+      return await pending.get(key)
+    } catch (err) {
+      // The shared request was cancelled by the caller that started it
+      // (it left the page). That cancellation isn't ours: fetch again.
+      if (!isAbort(err)) throw err
+      if (pending.has(key)) return withCache(key, ttlMs, fn, { persist })
+    }
+  }
 
   const promise = (async () => {
     try {

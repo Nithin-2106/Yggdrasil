@@ -1,4 +1,3 @@
-import { connectDB } from '../_lib/mongodb.js'
 import MangaTop10 from '../_lib/models/MangaTop10.js'
 import { requireAuth } from '../_lib/auth.js'
 import { validateBody, ValidationError } from '../_lib/validate.js'
@@ -11,7 +10,6 @@ const emptySlots = () =>
   }))
 
 async function handler(req, res) {
-  await connectDB()
   const { user, error, status } = await requireAuth(req)
   if (error) return res.status(status).json({ message: error })
 

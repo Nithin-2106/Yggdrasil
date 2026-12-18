@@ -733,7 +733,7 @@ export default function InfoPage({ tmdbId, onBack }) {
               {...lift}
             >
               <svg width="12" height="12" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.5v13l11-6.5z" fill="currentColor" /></svg>
-              Trailers <span style={{ fontSize: 10, opacity: 0.75 }}>({trailerCount})</span>
+              Trailers <span style={{ fontSize: 10, opacity: 0.75 }}>({videoList.length})</span>
             </button>
             )}
           </div>
@@ -828,7 +828,7 @@ export default function InfoPage({ tmdbId, onBack }) {
 
       {/* Trailers */}
       {showTrailers && trailerCount > 0 && (
-        <section ref={trailerSectionRef} className="mid-section" style={{ ...sectionStyle, scrollMarginTop: 16 }}>
+        <section ref={trailerSectionRef} className="mid-section" style={{ ...sectionStyle, scrollMarginTop: 'calc(84px + env(safe-area-inset-top, 0px))' }}>
           <SectionDivider title="Trailers" rune="ᛉ" right={`${videoList.length} available`} />
           <TrailerSection videos={videos?.results} isCompact={isCompact} />
         </section>

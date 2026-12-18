@@ -107,12 +107,25 @@ async function handler(req, res) {
         return res.status(400).json({ message: 'We couldn’t create an account with that email. If it’s yours, sign in instead.' })
       }
 
-      const user = await User.create({
-        username: username.trim(),
-        email: email.toLowerCase(),
-        password,
-        profileImage
-      })
+      let user
+      try {
+        user = await User.create({
+          username: username.trim(),
+          email: email.toLowerCase(),
+          password,
+          profileImage
+        })
+      } catch (err) {
+        // Two sign-ups with the same name or email at the same moment: the
+        // checks above both pass and the database's unique index stops one.
+        if (err?.code === 11000) {
+          const field = Object.keys(err.keyPattern || err.keyValue || {})[0]
+          return res.status(400).json({ message: field === 'username'
+            ? 'That username is taken — try another'
+            : 'We couldn’t create an account with that email. If it’s yours, sign in instead.' })
+        }
+        throw err
+      }
       await recordAttempt(key, REGISTER_WINDOW_MS)
       const token = signToken(user)
       return res.status(201).json({
