@@ -6,11 +6,15 @@ import { useIsCompact } from '../../hooks/useMediaQuery'
 import { C, FONT, TYPE_COLOR } from './theme'
 import { SerpentEmblem, Filigree, RuneStone, KnotRule } from './ornaments'
 import InfoLink from './InfoLink'
-import { tmdbImg, itemTitle, itemDate, cardLabel } from './entryShared'
+import { itemTitle, itemDate, cardLabel } from './entryShared'
 import { usePageTitle } from '../../hooks/usePageTitle'
 import { useMyList } from './myListStore'
 import { ListStatusChip, QuickMenu } from './QuickActions'
 import KindToggle from './KindToggle'
+import { RecentMenu } from './RecentSearches'
+import { useRecentMenu } from './useRecentMenu'
+import EmptyHint from './EmptyHint'
+import { tmdbPosterProps } from '../../utils/display'
 
 const FILTERS = [
   { label: 'All',    display: 'All',      color: C.primary },
@@ -200,7 +204,7 @@ function ResultCard({ item, kind, isCompact, index }) {
         }}>
           {item.poster_path ? (
             <img
-              src={tmdbImg(item.poster_path, isCompact ? 'w185' : 'w342')}
+              {...tmdbPosterProps(item.poster_path, '(max-width: 1023px) 31vw, 200px')}
               alt="" loading="lazy" decoding="async"
               style={{
                 width: '100%', height: '100%', objectFit: 'cover', display: 'block',
@@ -274,7 +278,7 @@ function ResultCard({ item, kind, isCompact, index }) {
 }
 
 // ── Empty state ───────────────────────────────────────────────────────────────
-function EmptyResults({ query, filterLabel, film, isCompact }) {
+function EmptyResults({ query, filterLabel, film, isCompact, onShowAll, onSwitchKind }) {
   return (
     <div style={{
       gridColumn: '1 / -1',
@@ -302,9 +306,18 @@ function EmptyResults({ query, filterLabel, film, isCompact }) {
         {filterLabel ? (
           <>No {filterLabel} {film ? 'films' : 'dramas'} among the results for <span style={{ color: C.primary }}>“{query}”</span> — try another filter</>
         ) : (
-          <>No {film ? 'films' : 'dramas'} found for <span style={{ color: C.primary }}>“{query}”</span> — try a different title</>
+          <>No {film ? 'films' : 'dramas'} found for <span style={{ color: C.primary }}>“{query}”</span>. Check the spelling, or look among the {film ? 'series' : 'films'} instead.</>
         )}
       </div>
+      {filterLabel ? (
+        <EmptyHint compact style={{ padding: '18px 0 0' }} action={{ label: 'Show all results', onClick: onShowAll }} />
+      ) : (
+        <EmptyHint
+          compact style={{ padding: '18px 0 0' }}
+          action={{ label: film ? 'Search series' : 'Search films', onClick: onSwitchKind }}
+          secondary={{ label: 'Browse', to: `?page=Browse${film ? '&kind=movie' : ''}` }}
+        />
+      )}
     </div>
   )
 }
@@ -341,7 +354,7 @@ function SearchError({ query, onRetry, isCompact }) {
 // ── Main SearchPage ───────────────────────────────────────────────────────────
 // Midgard keys this component on the URL query (?q=), so a new query remounts
 // it with fresh state; the URL is the source of truth for the active search.
-export default function SearchPage({ query: initialQuery, onSearch }) {
+export default function SearchPage({ query: initialQuery, onSearch, recent }) {
   const initialTerm = (initialQuery || '').trim()
   usePageTitle(initialTerm ? `Search: ${initialTerm} · Midgard` : 'Search · Midgard')
   // Series or films (?kind=movie), kept in the URL so Back restores it
@@ -380,6 +393,7 @@ export default function SearchPage({ query: initialQuery, onSearch }) {
 
   const runSearch = (q, k = kind) => {
     if (!q.trim()) return
+    recent?.remember(q.trim())
     setLoading(true)
     setSearched(q.trim())
     setFailed(false)
@@ -463,14 +477,22 @@ export default function SearchPage({ query: initialQuery, onSearch }) {
 
   // Push the term into the URL (?q=) so Back/refresh and the page header stay
   // in sync; re-submitting the current term just re-runs the search.
-  const submitSearch = () => {
-    const q = query.trim()
+  const submitSearch = (term = query) => {
+    const q = term.trim()
     if (!q) return
     if (onSearch && q !== (initialQuery || '').trim()) onSearch(q)
     else runSearch(q)
   }
 
+  // Recent searches under the field while it's empty (picks keep the kind)
+  const menu = useRecentMenu({
+    recent: recent?.recent || [],
+    query,
+    onPick: q => { setQuery(q); submitSearch(q) },
+  })
+
   const handleKeyDown = (e) => {
+    menu.onInputKeyDown(e)
     if (e.key === 'Enter') submitSearch()
   }
 
@@ -480,7 +502,7 @@ export default function SearchPage({ query: initialQuery, onSearch }) {
     <div style={{ width: '100%', minWidth: 0 }}>
       {/* Search bar row */}
       <div className="mid-section" role="search" style={{ display: 'flex', gap: isCompact ? 8 : 12, marginBottom: isCompact ? 28 : 36, alignItems: 'center' }}>
-        <div style={{ flex: 1, minWidth: 0, position: 'relative' }}>
+        <div {...menu.wrapProps} style={{ flex: 1, minWidth: 0, position: 'relative' }}>
           <span style={{
             position: 'absolute', left: isCompact ? 16 : 18, top: '50%',
             transform: 'translateY(-50%)', display: 'grid', placeItems: 'center',
@@ -495,6 +517,8 @@ export default function SearchPage({ query: initialQuery, onSearch }) {
             value={query}
             onChange={e => setQuery(e.target.value)}
             onKeyDown={handleKeyDown}
+            aria-controls={menu.open ? menu.listId : undefined}
+            autoComplete="off"
             onFocus={() => setFocused(true)}
             onBlur={() => setFocused(false)}
             placeholder={kind === 'movie' ? 'Search films…' : 'Search dramas…'}
@@ -512,10 +536,11 @@ export default function SearchPage({ query: initialQuery, onSearch }) {
               boxSizing: 'border-box',
             }}
           />
+          {recent && <RecentMenu menu={menu} recent={recent.recent} forget={recent.forget} clear={recent.clear} minWidth={0} />}
         </div>
         <button
           type="button"
-          onClick={submitSearch}
+          onClick={() => submitSearch()}
           disabled={loading}
           onMouseEnter={() => setBtnHover(true)}
           onMouseLeave={() => setBtnHover(false)}
@@ -616,6 +641,8 @@ export default function SearchPage({ query: initialQuery, onSearch }) {
             filterLabel={results.length > 0 ? FILTERS.find(f => f.label === activeFilter)?.display : null}
             film={kind === 'movie'}
             isCompact={isCompact}
+            onShowAll={() => setActiveFilter('All')}
+            onSwitchKind={() => setKind(kind === 'movie' ? 'tv' : 'movie')}
           />
         )}
 

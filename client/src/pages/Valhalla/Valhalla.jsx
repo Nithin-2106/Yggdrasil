@@ -15,6 +15,9 @@ import { useAuth } from '../../context/AuthContext'
 import { C, FONT } from './theme'
 import { ShieldEmblem, TreeGlyph, KnotRule } from './ornaments'
 import { pagePath } from './links'
+import { RecentSearchList } from './ui'
+import { useRecentDropdown } from './uiShared'
+import { useRecentSearches } from '../../hooks/useRecentSearches'
 import './valhalla.css'
 
 // Every page the realm knows; anything else in ?page= falls back to Dashboard
@@ -37,50 +40,59 @@ function SearchIcon({ size = 15, color }) {
 }
 
 // ── Navbar search bar (desktop and mobile share one component) ───────────────
-function SearchBar({ onSearch, mobile = false }) {
+// Focused and empty, it offers the last few searches (on phones the list
+// sits in the menu's flow, so it never covers the menu's links).
+function SearchBar({ onSearch, recentSearches, mobile = false }) {
   const [query,   setQuery]   = useState('')
   const [focused, setFocused] = useState(false)
+  const { recent, forget, clear } = recentSearches
+  const rd = useRecentDropdown({ recent, forget, clear, query, onPick: q => onSearch(q) })
 
   const submit = () => {
-    if (query.trim()) { onSearch(query.trim()); setQuery('') }
+    if (query.trim()) { rd.dismiss(); onSearch(query.trim()); setQuery('') }
   }
 
   return (
-    <div style={{ position: 'relative', display: 'flex', alignItems: 'center', width: mobile ? '100%' : 'auto' }}>
-      <button
-        onClick={submit}
-        aria-label="Search"
-        style={{
-          position: 'absolute', left: mobile ? 2 : 4, top: '50%', transform: 'translateY(-50%)',
-          width: mobile ? 44 : 32, height: mobile ? 44 : 32, display: 'grid', placeItems: 'center',
-          background: 'none', border: 'none', cursor: 'pointer', padding: 0, zIndex: 1,
-        }}
-      >
-        <SearchIcon size={mobile ? 17 : 15} color={focused ? C.primary : C.textMuted} />
-      </button>
-      <input
-        type="search"
-        aria-label="Search manga"
-        placeholder="Seek a saga…"
-        value={query}
-        onChange={e => setQuery(e.target.value)}
-        onKeyDown={e => e.key === 'Enter' && submit()}
-        onFocus={() => setFocused(true)}
-        onBlur={() => setFocused(false)}
-        style={{
-          paddingLeft: mobile ? 42 : 36, paddingRight: 14,
-          height: mobile ? 48 : 36,
-          width: mobile ? '100%' : focused ? 240 : 180,
-          boxSizing: 'border-box',
-          background: focused ? 'rgba(26,18,14,0.95)' : 'rgba(18,12,9,0.7)',
-          border: `1px solid ${focused ? C.primary + '88' : C.borderPrimary}`,
-          borderRadius: 999,
-          color: C.text, fontSize: mobile ? 16 : 13, fontFamily: FONT.story, fontStyle: 'italic',
-          outline: 'none',
-          transition: 'width .35s cubic-bezier(.16,1,.3,1), border-color .25s, box-shadow .25s, background .25s',
-          boxShadow: focused ? `0 0 0 3px ${C.primary}1a, 0 0 22px ${C.primary}22` : 'none',
-        }}
-      />
+    <div style={{ width: mobile ? '100%' : 'auto', position: 'relative' }}>
+      <div style={{ position: 'relative', display: 'flex', alignItems: 'center', width: mobile ? '100%' : 'auto' }}>
+        <button
+          onClick={submit}
+          aria-label="Search"
+          style={{
+            position: 'absolute', left: mobile ? 2 : 4, top: '50%', transform: 'translateY(-50%)',
+            width: mobile ? 44 : 32, height: mobile ? 44 : 32, display: 'grid', placeItems: 'center',
+            background: 'none', border: 'none', cursor: 'pointer', padding: 0, zIndex: 1,
+          }}
+        >
+          <SearchIcon size={mobile ? 17 : 15} color={focused ? C.primary : C.textMuted} />
+        </button>
+        <input
+          type="search"
+          aria-label="Search manga"
+          placeholder="Seek a saga…"
+          autoComplete="off"
+          {...rd.inputProps}
+          value={query}
+          onChange={e => setQuery(e.target.value)}
+          onKeyDown={e => { if (!rd.onKeyDown(e) && e.key === 'Enter') submit() }}
+          onFocus={() => { setFocused(true); rd.inputProps.onFocus() }}
+          onBlur={() => { setFocused(false); rd.inputProps.onBlur() }}
+          style={{
+            paddingLeft: mobile ? 42 : 36, paddingRight: 14,
+            height: mobile ? 48 : 36,
+            width: mobile ? '100%' : focused ? 240 : 180,
+            boxSizing: 'border-box',
+            background: focused ? 'rgba(26,18,14,0.95)' : 'rgba(18,12,9,0.7)',
+            border: `1px solid ${focused ? C.primary + '88' : C.borderPrimary}`,
+            borderRadius: 999,
+            color: C.text, fontSize: mobile ? 16 : 13, fontFamily: FONT.story, fontStyle: 'italic',
+            outline: 'none',
+            transition: 'width .35s cubic-bezier(.16,1,.3,1), border-color .25s, box-shadow .25s, background .25s',
+            boxShadow: focused ? `0 0 0 3px ${C.primary}1a, 0 0 22px ${C.primary}22` : 'none',
+          }}
+        />
+      </div>
+      {rd.open && <RecentSearchList {...rd.listProps} inline={mobile} />}
     </div>
   )
 }
@@ -161,7 +173,7 @@ function TreeButton({ onClick, block = false }) {
 }
 
 // ── Navbar ────────────────────────────────────────────────────────────────────
-function Navbar({ activePage, pathFor, onSearch, isCompact }) {
+function Navbar({ activePage, pathFor, onSearch, recentSearches, isCompact }) {
   const navigate = useNavigate()
   const links    = ['Dashboard', 'Browse', 'My List']
   const [menuOpen, setMenuOpen] = useState(false)
@@ -188,7 +200,8 @@ function Navbar({ activePage, pathFor, onSearch, isCompact }) {
     const btn   = menuBtnRef.current
     const panel = panelRef.current
     panel?.focus({ preventScroll: true })
-    const onKey = e => { if (e.key === 'Escape') setMenuOpen(false) }
+    // (Escape inside the search field's recent list closes only that list)
+    const onKey = e => { if (e.key === 'Escape' && !e.defaultPrevented) setMenuOpen(false) }
     window.addEventListener('keydown', onKey)
     return () => {
       window.removeEventListener('keydown', onKey)
@@ -263,7 +276,7 @@ function Navbar({ activePage, pathFor, onSearch, isCompact }) {
 
         {/* Right side */}
         <div style={{ flex: 1, display: 'flex', justifyContent: 'flex-end', alignItems: 'center', gap: isCompact ? 10 : 14 }}>
-          {!isCompact && <SearchBar onSearch={onSearch} />}
+          {!isCompact && <SearchBar onSearch={onSearch} recentSearches={recentSearches} />}
           <ProfileIcon borderColor={C.borderGold} size={34} />
           {!isCompact && <TreeButton onClick={() => navigate('/')} />}
 
@@ -302,7 +315,7 @@ function Navbar({ activePage, pathFor, onSearch, isCompact }) {
             display: 'flex', flexDirection: 'column', gap: 18,
             animation: 'alfheim-mobile-menu-in .22s ease-out',
           }}>
-            <SearchBar mobile onSearch={handleSearchSubmit} />
+            <SearchBar mobile onSearch={handleSearchSubmit} recentSearches={recentSearches} />
 
             <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
               {links.map((link, i) => {
@@ -477,6 +490,12 @@ export default function Valhalla() {
   // reader's edits aren't thrown away; the dialog says how to get back in.
   const [listDialogOpen, setListDialogOpen] = useState(false)
 
+  // Recent searches (this device only), shared by the navbar field and the
+  // Search page's own field; every search that runs is remembered.
+  const recentSearches = useRecentSearches('valhalla')
+  const { remember } = recentSearches
+  const runSearch = q => { remember(q); handleNavigate('Search', q) }
+
   // The realm's one Undo toast (removed entries, cleared Top 10 slots,
   // quick-action messages), kept here so it survives page changes
   const undo = useUndoToast()
@@ -521,7 +540,8 @@ export default function Valhalla() {
       <Navbar
         activePage={activePage}
         pathFor={pathFor}
-        onSearch={q => handleNavigate('Search', q)}
+        onSearch={runSearch}
+        recentSearches={recentSearches}
         isCompact={isCompact}
       />
 
@@ -556,7 +576,8 @@ export default function Valhalla() {
             <SearchPage
               key={searchQuery}
               query={searchQuery}
-              onSearch={q => handleNavigate('Search', q)}
+              onSearch={runSearch}
+              recentSearches={recentSearches}
             />
           )}
           {activePage === 'Info' && (

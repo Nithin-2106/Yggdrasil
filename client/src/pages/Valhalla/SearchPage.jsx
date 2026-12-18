@@ -12,13 +12,16 @@ import {
 import { C, FONT, TYPE_COLOR } from './theme'
 import { ShieldEmblem, Filigree, RuneStone, KnotRule } from './ornaments'
 import { ErrorNotice, AniListBusyNote } from './StatusNotes'
-import { infoPath, cardCover } from './links'
+import { infoPath, cardCover, pagePath } from './links'
 import { readAdultPref, writeAdultPref } from './adultPref'
 import { useUrlParams, pick } from './urlState'
 import { useAuth } from '../../context/AuthContext'
 import { useMangaList } from './listCache'
 import { useListEntry } from './listIndex'
 import { InListChip, QuickMenu } from './quickActions'
+import { RecentSearchList } from './ui'
+import { useRecentDropdown, hintActionStyle } from './uiShared'
+import { anilistPosterProps } from '../../utils/display'
 
 // "Load more" pages kept in the URL (?pages=), capped so a hand-edited link
 // can't fire dozens of requests.
@@ -227,7 +230,10 @@ function ResultCard({ item, isCompact, index }) {
           }}>
             {cover ? (
               <img
-                src={cover} alt="" loading="lazy" decoding="async"
+                {...(item.coverImage?.medium || item.coverImage?.extraLarge
+                  ? anilistPosterProps(item.coverImage, '(max-width: 1023px) 30vw, 180px')
+                  : { src: cover })}
+                alt="" loading="lazy" decoding="async"
                 style={{
                   width: '100%', height: '100%', objectFit: 'cover', display: 'block',
                   transform: hovered ? 'scale(1.06)' : 'none',
@@ -300,7 +306,7 @@ function ResultCard({ item, isCompact, index }) {
 }
 
 // ── Empty state ───────────────────────────────────────────────────────────────
-function EmptyResults({ query, isCompact, filter = 'All', hasMore = false }) {
+function EmptyResults({ query, isCompact, filter = 'All', hasMore = false, onShowAll }) {
   const typed = filter !== 'All'
   return (
     <div style={{
@@ -332,15 +338,22 @@ function EmptyResults({ query, isCompact, filter = 'All', hasMore = false }) {
             {hasMore ? ' — use Load more below to search further' : ''}
           </>
         ) : (
-          <>No titles found for <span style={{ color: C.primary }}>“{query}”</span> — try a different title</>
+          <>No titles found for <span style={{ color: C.primary }}>“{query}”</span> — check the spelling, or try the English or romaji title</>
         )}
       </div>
+      {typed && onShowAll ? (
+        <button type="button" onClick={onShowAll} style={{ ...hintActionStyle, marginTop: 20 }}>Show all types</button>
+      ) : (
+        <Link to={pagePath('Browse')} style={{ ...hintActionStyle, marginTop: 20 }}>Browse instead</Link>
+      )}
     </div>
   )
 }
 
 // ── Main SearchPage ───────────────────────────────────────────────────────────
-export default function SearchPage({ query: initialQuery, onSearch }) {
+const NO_RECENT = { recent: [], remember: () => {}, forget: () => {}, clear: () => {} }
+
+export default function SearchPage({ query: initialQuery, onSearch, recentSearches = NO_RECENT }) {
   // The reader's list, for the "in my list" chips and the ⋯ menus
   const { user, loading: authLoading } = useAuth()
   useMangaList(user, authLoading)
@@ -387,6 +400,7 @@ export default function SearchPage({ query: initialQuery, onSearch }) {
   // come from the search cache); a fresh search starts again at page 1, All.
   const runSearch = async (q, { restore = false } = {}) => {
     if (!q.trim()) return
+    recentSearches.remember(q.trim())
     const id = ++searchId.current
     const saved = restore ? paramsRef.current : null
     const wantPages = saved ? Math.min(MAX_RESTORE_PAGES, Math.max(1, parseInt(saved.get('pages'), 10) || 1)) : 1
@@ -494,7 +508,14 @@ export default function SearchPage({ query: initialQuery, onSearch }) {
     if (searchedTerm) runSearch(searchedTerm)
   }
 
+  // Focused and empty, the field offers the last few searches
+  const rd = useRecentDropdown({
+    recent: recentSearches.recent, forget: recentSearches.forget, clear: recentSearches.clear,
+    query, onPick: q => { setQuery(q); submitSearch(q) },
+  })
+
   const handleKeyDown = (e) => {
+    if (rd.onKeyDown(e)) return
     if (e.key === 'Enter') submitSearch(query)
   }
 
@@ -516,11 +537,13 @@ export default function SearchPage({ query: initialQuery, onSearch }) {
             type="search"
             aria-label="Search manga, manhwa or manhua title"
             enterKeyHint="search"
+            autoComplete="off"
+            {...rd.inputProps}
             value={query}
             onChange={e => setQuery(e.target.value)}
             onKeyDown={handleKeyDown}
-            onFocus={() => setFocused(true)}
-            onBlur={() => setFocused(false)}
+            onFocus={() => { setFocused(true); rd.inputProps.onFocus() }}
+            onBlur={() => { setFocused(false); rd.inputProps.onBlur() }}
             placeholder="Search for a manga, manhwa or manhua title…"
             style={{
               width: '100%', height: fieldH,
@@ -537,6 +560,7 @@ export default function SearchPage({ query: initialQuery, onSearch }) {
               textOverflow: 'ellipsis',
             }}
           />
+          {rd.open && <RecentSearchList {...rd.listProps} style={{ left: 0, right: 'auto', width: 'min(360px, 100%)', maxWidth: '100%', zIndex: 20 }} />}
         </div>
         <button
           type="button"
@@ -649,7 +673,7 @@ export default function SearchPage({ query: initialQuery, onSearch }) {
         )}
 
         {!loading && searched && !failed && filtered.length === 0 && (
-          <EmptyResults query={searchedTerm} isCompact={isCompact} filter={results.length > 0 ? activeFilter : 'All'} hasMore={hasNext} />
+          <EmptyResults query={searchedTerm} isCompact={isCompact} filter={results.length > 0 ? activeFilter : 'All'} hasMore={hasNext} onShowAll={() => chooseFilter('All')} />
         )}
 
         {!loading && filtered.map((item, i) => (

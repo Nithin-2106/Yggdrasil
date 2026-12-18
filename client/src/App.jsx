@@ -2,6 +2,7 @@ import { Suspense, lazy } from 'react'
 import { BrowserRouter, Routes, Route, useLocation } from 'react-router-dom'
 import { AuthProvider } from './context/AuthContext'
 import ErrorBoundary from './components/ErrorBoundary'
+import StatusBar from './components/StatusBar'
 import Yggdrasil   from './pages/Yggdrasil/Yggdrasil'
 
 // Code-split every realm + Profile — only the visited page's bundle
@@ -94,6 +95,7 @@ function App() {
           </Routes>
         </Suspense>
         </RouteErrorBoundary>
+        <StatusBar />
       </BrowserRouter>
     </AuthProvider>
   )

@@ -5,6 +5,7 @@ import { Link, Navigate, useNavigate } from 'react-router-dom'
 import axios from 'axios'
 import { useAuth } from '../../context/AuthContext'
 import { usePageTitle } from '../../hooks/usePageTitle'
+import { ratingColor, ratingLabel } from '../../utils/display'
 import WorldBackdrop, { Knot, NAME_RUNES } from '../../components/WorldBackdrop'
 import '../Profile/Profile.css'
 import './Account.css'
@@ -182,7 +183,7 @@ export default function YearReview() {
                             <>
                               <span className="yr-fav-rank">{i + 1}</span>
                               <span className="yr-fav-cover">{e.coverImage ? <img src={e.coverImage} alt="" loading="lazy" /> : null}</span>
-                              <span className="yr-fav-txt"><span className="yr-fav-t">{e.title}</span><span className="yr-fav-m" style={{ color: e.realm.accent }}>{e.realm.name} · {e.rating}/10</span></span>
+                              <span className="yr-fav-txt"><span className="yr-fav-t">{e.title}</span><span className="yr-fav-m"><span style={{ color: e.realm.accent }}>{e.realm.name}</span> · <span style={{ color: ratingColor(e.rating) }} title={ratingLabel(e.rating)}>{e.rating}/10</span></span></span>
                             </>
                           )
                           return <li key={`${e.realm.id}-${e._id}`}>{href ? <Link to={href}>{inner}</Link> : <div>{inner}</div>}</li>

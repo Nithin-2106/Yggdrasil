@@ -16,6 +16,9 @@ import { MID_NAV } from './entryShared'
 import { usePageTitle } from '../../hooks/usePageTitle'
 import UndoToast from '../../components/UndoToast'
 import { MyListContext, useMyListState } from './myListStore'
+import { useRecentSearches } from '../../hooks/useRecentSearches'
+import { RecentMenu } from './RecentSearches'
+import { useRecentMenu } from './useRecentMenu'
 import './midgard.css'
 
 function SearchIcon({ size = 15, color }) {
@@ -28,15 +31,19 @@ function SearchIcon({ size = 15, color }) {
 }
 
 // ── Navbar search bar (desktop and mobile share one component) ───────────────
-function SearchBar({ onSearch, mobile = false, narrow = false }) {
+// Focused and empty, it lists recent searches (`recent` from useRecentSearches).
+// On phones the list sits in the menu's flow, pushing the realm links down.
+function SearchBar({ onSearch, recent, mobile = false, narrow = false }) {
   const [query,   setQuery]   = useState('')
   const [focused, setFocused] = useState(false)
+  const menu = useRecentMenu({ recent: recent.recent, query, onPick: q => onSearch(q) })
 
   const submit = () => {
-    if (query.trim()) { onSearch(query.trim()); setQuery('') }
+    if (query.trim()) { onSearch(query.trim()); setQuery(''); menu.close() }
   }
 
   return (
+    <div {...menu.wrapProps} style={{ position: 'relative', width: mobile ? '100%' : 'auto' }}>
     <div style={{ position: 'relative', display: 'flex', alignItems: 'center', width: mobile ? '100%' : 'auto' }}>
       <button
         onClick={submit}
@@ -56,7 +63,9 @@ function SearchBar({ onSearch, mobile = false, narrow = false }) {
         placeholder="Seek a drama…"
         value={query}
         onChange={e => setQuery(e.target.value)}
-        onKeyDown={e => e.key === 'Enter' && submit()}
+        onKeyDown={e => { menu.onInputKeyDown(e); if (e.key === 'Enter') submit() }}
+        aria-controls={menu.open ? menu.listId : undefined}
+        autoComplete="off"
         onFocus={() => setFocused(true)}
         onBlur={() => setFocused(false)}
         style={{
@@ -74,6 +83,8 @@ function SearchBar({ onSearch, mobile = false, narrow = false }) {
           boxShadow: focused ? `0 0 0 3px ${C.primary}1a, 0 0 22px ${C.primary}22` : 'none',
         }}
       />
+    </div>
+    <RecentMenu menu={menu} recent={recent.recent} forget={recent.forget} clear={recent.clear} inline={mobile} align="right" />
     </div>
   )
 }
@@ -158,7 +169,7 @@ function TreeButton({ onClick, block = false, iconOnly = false }) {
 const SAFE_TOP = 'env(safe-area-inset-top, 0px)'
 
 // ── Navbar ────────────────────────────────────────────────────────────────────
-function Navbar({ activePage, onNavigate, onSearch, isCompact }) {
+function Navbar({ activePage, onNavigate, onSearch, recent, isCompact }) {
   const navigate = useNavigate()
   const links    = ['Dashboard', 'Browse', 'My List']
   const [menuOpen, setMenuOpen] = useState(false)
@@ -248,7 +259,7 @@ function Navbar({ activePage, onNavigate, onSearch, isCompact }) {
 
         {/* Right side */}
         <div style={{ flex: 1, display: 'flex', justifyContent: 'flex-end', alignItems: 'center', gap: isCompact ? 10 : narrow ? 10 : 14 }}>
-          {!isCompact && <SearchBar onSearch={onSearch} narrow={narrow} />}
+          {!isCompact && <SearchBar onSearch={onSearch} recent={recent} narrow={narrow} />}
           <ProfileIcon borderColor={C.borderGold} size={34} />
           {!isCompact && <TreeButton onClick={() => navigate('/')} iconOnly={narrow} />}
 
@@ -285,7 +296,7 @@ function Navbar({ activePage, onNavigate, onSearch, isCompact }) {
             display: 'flex', flexDirection: 'column', gap: 18,
             animation: 'alfheim-mobile-menu-in .22s ease-out',
           }}>
-            <SearchBar mobile onSearch={handleSearchSubmit} />
+            <SearchBar mobile onSearch={handleSearchSubmit} recent={recent} />
 
             <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
               {links.map((link, i) => {
@@ -457,6 +468,9 @@ export default function Midgard() {
 
   // The user's list, fetched once and shared by every page of the realm
   const myList = useMyListState()
+  // Recent searches (this device only), shared by the navbar and Search page
+  const recentSearches = useRecentSearches('midgard')
+  const { remember } = recentSearches
 
   // Sign-in remembers where to come back to (`from`)
   const signIn = (from = location.pathname + location.search) => navigate('/profile', { state: { from } })
@@ -474,9 +488,9 @@ export default function Midgard() {
     }
     // Start from a clean slate so stale q/id params don't linger on other pages
     const next = new URLSearchParams({ page })
-    if (page === 'Search') next.set('q', payload)
+    if (page === 'Search') { next.set('q', payload); remember(payload) }
     if (page === 'Info')   next.set('id', payload)
-    if (page === 'Info' && kind === 'movie') next.set('kind', 'movie')
+    if ((page === 'Info' || page === 'Search') && kind === 'movie') next.set('kind', 'movie')
     // The flag tells Info's Back that the previous entry is a Midgard page
     setSearchParams(next, { state: MID_NAV })
   }
@@ -502,7 +516,9 @@ export default function Midgard() {
       <Navbar
         activePage={activePage}
         onNavigate={handleNavigate}
-        onSearch={q => handleNavigate('Search', q)}
+        // On the Search page a new search keeps its Series/Films choice
+        onSearch={q => handleNavigate('Search', q, activePage === 'Search' ? selectedKind : 'tv')}
+        recent={recentSearches}
         isCompact={isCompact}
       />
 
@@ -537,7 +553,8 @@ export default function Midgard() {
             <SearchPage
               key={searchQuery}
               query={searchQuery}
-              onSearch={q => handleNavigate('Search', q)}
+              onSearch={q => handleNavigate('Search', q, selectedKind)}
+              recent={recentSearches}
             />
           )}
           {activePage === 'Info' && (

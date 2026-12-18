@@ -2,6 +2,7 @@
 // Kept out of the .jsx files so those only export components (fast refresh).
 import { detectDramaType } from '../../utils/tmdbSearch'
 import { C, STATUS_COLOR } from './theme'
+import { ratingColor } from '../../utils/display'
 
 export const API = '/api/media/drama'
 
@@ -44,12 +45,10 @@ export function detectType(item) {
   return type === 'Drama' ? 'Kdrama' : type
 }
 
+// The user's own score, on the colour scale every realm shares
 export function myRatingColor(r) {
   if (!r) return C.textDim
-  if (r >= 8) return C.gold
-  if (r >= 6) return C.primary
-  if (r >= 4) return C.aurora
-  return C.red
+  return ratingColor(r) || C.textDim
 }
 
 // Episode progress for display. `hasTotal` is false when the total is

@@ -6,7 +6,12 @@ import { C, FONT, STATUS_COLOR, TYPE_COLOR } from './theme'
 import { SerpentEmblem, Filigree, RuneStone, KnotRule } from './ornaments'
 import { clickable } from './a11y'
 import EntryModal from './EntryModal'
-import { episodeProgress, entryMatches, sizedCover, infoPath, MID_NAV, kindOf, progressLabel } from './entryShared'
+import { episodeProgress, entryMatches, infoPath, MID_NAV, kindOf, progressLabel, myRatingColor } from './entryShared'
+import { tmdbPosterProps, ratingLabel } from '../../utils/display'
+import RelTime from './RelTime'
+import EmptyHint from './EmptyHint'
+import { PickOneButton, PickOneCard } from './PickOne'
+import { usePickOne } from './usePickOne'
 import InfoLink from './InfoLink'
 import { usePageTitle } from '../../hooks/usePageTitle'
 import { useDialog } from './useDialog'
@@ -101,11 +106,21 @@ function emptyMessage(status, searchQuery, countryFiltered = false) {
   return `Nothing under "${status}" yet`
 }
 
-function scoreColor(r) {
-  if (r >= 8) return C.gold
-  if (r >= 6) return C.primary
-  if (r >= 4) return C.aurora
-  return C.red
+// The user's own score: the colour scale every realm shares
+const scoreColor = myRatingColor
+
+// Empty status tabs, in plain words ("Nothing On Hold")
+const EMPTY_TAB_TITLE = {
+  'Watching':      'Nothing being watched',
+  'Completed':     'Nothing completed yet',
+  'Plan to Watch': 'Nothing planned yet',
+  'On Hold':       'Nothing On Hold',
+  'Dropped':       'Nothing dropped',
+}
+
+const srOnly = {
+  position: 'absolute', width: 1, height: 1, padding: 0, margin: -1,
+  overflow: 'hidden', clip: 'rect(0 0 0 0)', whiteSpace: 'nowrap', border: 0,
 }
 
 const glass = {
@@ -301,8 +316,9 @@ function ScoreDisplay({ rating }) {
   }
   const color  = scoreColor(rating)
   const filled = Math.round(rating / 2)
+  const label  = ratingLabel(rating)
   return (
-    <div style={{ display: 'flex', alignItems: 'center', gap: 8, justifyContent: 'center' }} aria-label={`${rating} out of 10`}>
+    <div role="img" title={label} style={{ display: 'flex', alignItems: 'center', gap: 8, justifyContent: 'center' }} aria-label={`${rating} out of 10, ${label}`}>
       <div style={{ display: 'flex', gap: 2 }}>
         {Array.from({ length: 5 }, (_, i) => <StarIcon key={i} size={12} color={color} filled={i < filled} />)}
       </div>
@@ -444,7 +460,7 @@ function DramaRow({ drama, index, onOpen, onEdit }) {
             boxShadow: '0 6px 16px rgba(0,0,0,0.45)',
           }}>
             {drama.coverImage
-              ? <img src={sizedCover(drama.coverImage, 'w185')} alt="" loading="lazy" decoding="async" style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }} />
+              ? <img {...tmdbPosterProps(drama.coverImage, '46px')} alt="" loading="lazy" decoding="async" style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }} />
               : placeholder(16)
             }
           </div>
@@ -460,7 +476,10 @@ function DramaRow({ drama, index, onOpen, onEdit }) {
                 Edit only — no TMDB link
               </span>
             )}
-            <StatusChip status={drama.status} />
+            <span style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
+              <StatusChip status={drama.status} />
+              <RelTime date={drama.createdAt} style={{ fontSize: 11.5, color: C.textDim, fontFamily: FONT.display, letterSpacing: '0.03em', whiteSpace: 'nowrap' }} />
+            </span>
           </div>
           </InfoLink>
           <QuickMenu entry={drama} disc={32} hit={36} solid />
@@ -636,7 +655,7 @@ function MobileDramaCard({ drama, onEdit }) {
         border: '1px solid rgba(255,255,255,0.08)',
       }}>
         {drama.coverImage
-          ? <img src={sizedCover(drama.coverImage, 'w185')} alt="" loading="lazy" decoding="async" style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }} />
+          ? <img {...tmdbPosterProps(drama.coverImage, '72px')} alt="" loading="lazy" decoding="async" style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }} />
           : placeholder(22)
         }
         {country && (
@@ -656,8 +675,9 @@ function MobileDramaCard({ drama, onEdit }) {
 
         <div style={{ display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap', fontFamily: FONT.display }}>
           {drama.rating ? (
-            <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4, fontSize: 13, fontWeight: 700, color: rc }}>
+            <span title={ratingLabel(drama.rating)} style={{ display: 'inline-flex', alignItems: 'center', gap: 4, fontSize: 13, fontWeight: 700, color: rc }}>
               <StarIcon size={12} color={rc} />{drama.rating}
+              <span style={srOnly}> out of 10, {ratingLabel(drama.rating)}</span>
             </span>
           ) : (
             <span style={{ fontSize: 12, color: C.textDim }}>—</span>
@@ -689,8 +709,9 @@ function MobileDramaCard({ drama, onEdit }) {
           </span>
         )}
 
-        <div style={{ marginTop: 'auto' }}>
+        <div style={{ marginTop: 'auto', display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
           <StatusChip status={drama.status} small />
+          <RelTime date={drama.createdAt} style={{ fontSize: 10.5, color: C.textDim, fontFamily: FONT.display, letterSpacing: '0.03em', whiteSpace: 'nowrap' }} />
         </div>
       </div>
       </InfoLink>
@@ -834,22 +855,46 @@ function FilterPopup({ sortKey, sortDir, onSort, selectedCountries, onToggleCoun
 }
 
 // ── Empty / error states ─────────────────────────────────────────────────────
-function EmptyNotice({ status, searchQuery, countryFiltered, compact }) {
+// A filter with no match offers to clear it; an empty tab goes back to All;
+// an empty list points to Browse.
+function EmptyNotice({ status, searchQuery, countryFiltered, total, onClearFilter, onShowAll, compact }) {
+  const browse = { label: 'Browse dramas', to: '?page=Browse' }
+  if (searchQuery || countryFiltered) {
+    return (
+      <EmptyHint
+        compact={compact}
+        title="No titles match"
+        text={emptyMessage(status, searchQuery, countryFiltered)}
+        action={{ label: 'Clear filter', onClick: onClearFilter }}
+      />
+    )
+  }
+  if (!total) {
+    return (
+      <EmptyHint
+        compact={compact}
+        title="Your list is empty"
+        text="Browse trending dramas and add the ones that call to you."
+        action={browse}
+      />
+    )
+  }
   return (
-    <div style={{ padding: compact ? '48px 16px' : '64px 24px', textAlign: 'center', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 14 }}>
-      <SerpentEmblem size={compact ? 40 : 48} color={C.gold} strokeWidth={1} style={{ opacity: 0.5 }} />
-      <div style={{ fontFamily: FONT.story, fontStyle: 'italic', fontSize: compact ? 18 : 20, color: C.textMuted, maxWidth: 420, overflowWrap: 'anywhere' }}>
-        {emptyMessage(status, searchQuery, countryFiltered)}
-      </div>
-    </div>
+    <EmptyHint
+      compact={compact}
+      title={EMPTY_TAB_TITLE[status] || 'Nothing here yet'}
+      text={`Titles you mark “${status}” will gather here.`}
+      action={{ label: 'Show all', onClick: onShowAll }}
+      secondary={browse}
+    />
   )
 }
 
-function EmptyState({ status, searchQuery, countryFiltered }) {
+function EmptyState(props) {
   return (
     <tr>
       <td colSpan={TOTAL_COLUMNS}>
-        <EmptyNotice status={status} searchQuery={searchQuery} countryFiltered={countryFiltered} />
+        <EmptyNotice {...props} />
       </td>
     </tr>
   )
@@ -899,6 +944,7 @@ export default function MyList({ onModalChange }) {
   }, [setSearchParams])
   const setActiveTab = tab => updateParams({ status: tab === 'All' ? null : tab })
   const setSearch    = q => updateParams({ find: q })
+  const clearFilter  = () => updateParams({ find: null, countries: null })
   const filterBtnRef = useRef(null)
   const isCompact = useIsCompact()
 
@@ -972,6 +1018,16 @@ export default function MyList({ onModalChange }) {
       return 0
     })
   }, [dramas, activeTab, searchQuery, sortKey, sortDir, selectedCountries, countryFiltered])
+
+  // "Pick one for me" draws from Plan to Watch (on that tab and on All)
+  const planPool = useMemo(() => dramas.filter(d => d.status === 'Plan to Watch'), [dramas])
+  const picker = usePickOne(planPool)
+  const pickBtnRef = useRef(null)
+  const canPick = !loading && !loadError && (activeTab === 'All' || activeTab === 'Plan to Watch') && planPool.length >= 2
+  const emptyProps = {
+    status: activeTab, searchQuery, countryFiltered, total: dramas.length,
+    onClearFilter: clearFilter, onShowAll: () => setActiveTab('All'),
+  }
 
   // The mobile sheet button lights up when the view differs from the default
   const tuned = countryFiltered || sortKey !== 'createdAt'
@@ -1084,8 +1140,9 @@ export default function MyList({ onModalChange }) {
         </div>
       )}
 
-      {/* Count */}
-      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'flex-end', gap: 10, padding: isCompact ? '14px 0 0' : '18px 0 0' }}>
+      {/* Pick one + count */}
+      <div style={{ display: 'flex', alignItems: 'center', justifyContent: canPick ? 'space-between' : 'flex-end', gap: 10, flexWrap: 'wrap', padding: isCompact ? '14px 0 0' : '18px 0 0' }}>
+        {canPick && <PickOneButton ref={pickBtnRef} pool={planPool} open={picker.open} onPick={picker.pickNext} />}
         <span aria-live="polite" style={{ fontSize: 12, color: C.textDim, fontFamily: FONT.display, letterSpacing: '0.16em', textTransform: 'uppercase' }}>
           {loading ? (
             'Counting…'
@@ -1094,6 +1151,7 @@ export default function MyList({ onModalChange }) {
           )}
         </span>
       </div>
+      {canPick && <PickOneCard picker={picker} onEdit={setEditing} onClosed={() => pickBtnRef.current?.focus()} isCompact={isCompact} />}
       <KnotRule color={C.gold} style={{ marginTop: 10 }} />
 
       {/* List / Table */}
@@ -1130,7 +1188,7 @@ export default function MyList({ onModalChange }) {
       ) : isCompact ? (
         <div style={{ display: 'flex', flexDirection: 'column', gap: 8, marginTop: 14 }}>
           {filtered.length === 0 ? (
-            <EmptyNotice status={activeTab} searchQuery={searchQuery} countryFiltered={countryFiltered} compact />
+            <EmptyNotice {...emptyProps} compact />
           ) : (
             filtered.map(drama => (
               <MobileDramaCard key={drama._id} drama={drama} onEdit={setEditing} />
@@ -1151,7 +1209,7 @@ export default function MyList({ onModalChange }) {
               </thead>
               <tbody>
                 {filtered.length === 0
-                  ? <EmptyState status={activeTab} searchQuery={searchQuery} countryFiltered={countryFiltered} />
+                  ? <EmptyState {...emptyProps} />
                   : filtered.map((drama, i) => (
                       <DramaRow key={drama._id} drama={drama} index={i} onOpen={openInfo} onEdit={setEditing} />
                     ))

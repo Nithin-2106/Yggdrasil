@@ -15,6 +15,9 @@ import { C, FONT } from './theme'
 import { ElvenStar, TreeGlyph, KnotRule } from './ornaments'
 import { useScrollMemory } from './useScrollMemory'
 import RealmUndo from './RealmUndo'
+import { RecentMenu } from './RecentSearches'
+import { useRecentMenu } from './useRecentMenu'
+import { useRecentSearches } from '../../hooks/useRecentSearches'
 import './alfheim.css'
 
 // iPhone notch / status bar: the fixed navbar grows by the top safe area
@@ -33,15 +36,19 @@ function SearchIcon({ size = 15, color }) {
 }
 
 // ── Navbar search bar (desktop and mobile share one component) ───────────────
-function SearchBar({ onSearch, mobile = false }) {
+// Focused and empty, it offers recent searches: below the box on desktop,
+// in the menu's flow on phones (pushing the links down, never covering them)
+function SearchBar({ onSearch, recents, mobile = false }) {
   const [query,   setQuery]   = useState('')
   const [focused, setFocused] = useState(false)
 
   const submit = () => {
     if (query.trim()) { onSearch(query.trim()); setQuery('') }
   }
+  const menu = useRecentMenu({ recents, query, onPick: q => { setQuery(''); onSearch(q) } })
 
   return (
+    <div {...menu.wrapProps} style={{ position: 'relative', width: mobile ? '100%' : 'auto' }}>
     <div style={{ position: 'relative', display: 'flex', alignItems: 'center', width: mobile ? '100%' : 'auto' }}>
       <button
         onClick={submit}
@@ -58,10 +65,12 @@ function SearchBar({ onSearch, mobile = false }) {
         type="search"
         aria-label="Search anime"
         placeholder="Seek an anime…"
+        autoComplete="off"
+        {...menu.inputProps}
         value={query}
-        onChange={e => setQuery(e.target.value)}
-        onKeyDown={e => e.key === 'Enter' && submit()}
-        onFocus={() => setFocused(true)}
+        onChange={e => { setQuery(e.target.value); menu.onType() }}
+        onKeyDown={e => { if (!menu.onKeyDown(e) && e.key === 'Enter') submit() }}
+        onFocus={() => { setFocused(true); menu.onFocus() }}
         onBlur={() => setFocused(false)}
         style={{
           paddingLeft: mobile ? 42 : 36, paddingRight: 14,
@@ -77,6 +86,8 @@ function SearchBar({ onSearch, mobile = false }) {
           boxShadow: focused ? `0 0 0 3px ${C.primary}1a, 0 0 22px ${C.primary}22` : 'none',
         }}
       />
+    </div>
+    <RecentMenu menu={menu} inline={mobile} style={mobile ? undefined : { left: 'auto', width: 280 }} />
     </div>
   )
 }
@@ -155,7 +166,7 @@ function TreeButton({ onClick, block = false }) {
 }
 
 // ── Navbar ────────────────────────────────────────────────────────────────────
-function Navbar({ activePage, onNavigate, onSearch, isCompact }) {
+function Navbar({ activePage, onNavigate, onSearch, recents, isCompact }) {
   const navigate = useNavigate()
   const links    = ['Dashboard', 'Browse', 'My List']
   const [menuOpen, setMenuOpen] = useState(false)
@@ -245,7 +256,7 @@ function Navbar({ activePage, onNavigate, onSearch, isCompact }) {
 
         {/* Right side */}
         <div style={{ flex: 1, display: 'flex', justifyContent: 'flex-end', alignItems: 'center', gap: isCompact ? 10 : 14 }}>
-          {!isCompact && <SearchBar onSearch={onSearch} />}
+          {!isCompact && <SearchBar onSearch={onSearch} recents={recents} />}
           <ProfileIcon borderColor={C.borderGold} size={isCompact ? 44 : 34} />
           {!isCompact && <TreeButton onClick={() => navigate('/')} />}
 
@@ -283,7 +294,7 @@ function Navbar({ activePage, onNavigate, onSearch, isCompact }) {
             display: 'flex', flexDirection: 'column', gap: 18,
             animation: 'alfheim-mobile-menu-in .22s ease-out',
           }}>
-            <SearchBar mobile onSearch={handleSearchSubmit} />
+            <SearchBar mobile onSearch={handleSearchSubmit} recents={recents} />
 
             <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
               {links.map((link, i) => {
@@ -388,6 +399,8 @@ export default function Alfheim() {
   const location    = useLocation()
   const isCompact   = useIsCompact()
   const [searchParams, setSearchParams] = useSearchParams()
+  // Recent searches (this device only), shared by the navbar and Search page
+  const recents = useRecentSearches('alfheim')
 
   const pageParam       = searchParams.get('page')
   const activePage      = PAGES.includes(pageParam) ? pageParam : 'Dashboard'
@@ -437,6 +450,7 @@ export default function Alfheim() {
         activePage={activePage}
         onNavigate={handleNavigate}
         onSearch={q => handleNavigate('Search', q)}
+        recents={recents}
         isCompact={isCompact}
       />
 
@@ -472,6 +486,7 @@ export default function Alfheim() {
               key={searchQuery}
               query={searchQuery}
               onSearch={q => handleNavigate('Search', q)}
+              recents={recents}
             />
           )}
           {activePage === 'Info' && (

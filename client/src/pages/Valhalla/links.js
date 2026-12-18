@@ -1,3 +1,5 @@
+import { anilistPosterProps } from '../../utils/display'
+
 // Small helpers shared by Valhalla's cards and lists: real link targets for
 // Info pages, safe outbound URLs, right-sized AniList covers and the
 // forgiving text match used by My List's filter.
@@ -43,4 +45,14 @@ export function foldText(text) {
 /** A top-level Valhalla page (Dashboard, Browse, My List …) as a router path. */
 export function pagePath(page) {
   return `/valhalla?page=${encodeURIComponent(page)}`
+}
+
+/**
+ * <img> props for an AniList API item's poster: a srcset (small file on
+ * ordinary screens, bigger on sharp ones) when the item carries more than
+ * one cover size, else the usual `cardCover` file.
+ */
+export function apiPosterProps(item, sizes) {
+  const p = anilistPosterProps(item?.coverImage, sizes)
+  return p.srcSet ? p : { src: cardCover(item) }
 }

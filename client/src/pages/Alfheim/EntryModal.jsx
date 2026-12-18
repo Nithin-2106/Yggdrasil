@@ -16,6 +16,7 @@ import {
 import { C, FONT } from './theme'
 import { Filigree, RuneStone, ElvenStar } from './ornaments'
 import { STATUS_CONFIG, STATUSES, myRatingColor } from './entryShared'
+import { ratingLabel } from '../../utils/display'
 import { useDialog } from './useDialog'
 import { upsertEntry, reloadList, removeEntryLocal, restoreEntry, showUndo } from './listStore'
 import { safeHttpUrl } from '../../utils/safeUrl'
@@ -57,11 +58,16 @@ function RatingSlider({ value, onChange }) {
 
 function RatingValue({ display }) {
   return (
-    <div style={{ display: 'flex', alignItems: 'baseline', gap: 6 }}>
+    <div style={{ display: 'flex', alignItems: 'baseline', flexWrap: 'wrap', gap: '4px 6px' }}>
       <span style={{ fontFamily: FONT.display, fontSize: 44, fontWeight: 700, color: myRatingColor(display), lineHeight: 1, transition: 'color .15s', textShadow: display ? `0 0 24px ${myRatingColor(display)}55` : 'none' }}>
         {display || '—'}
       </span>
       <span style={{ fontSize: 13, color: C.textDim, fontFamily: FONT.display }}>/10</span>
+      {display ? (
+        <span style={{ marginLeft: 6, fontFamily: FONT.display, fontSize: 10.5, fontWeight: 600, letterSpacing: '0.18em', textTransform: 'uppercase', color: myRatingColor(display) }}>
+          {ratingLabel(display)}
+        </span>
+      ) : null}
     </div>
   )
 }

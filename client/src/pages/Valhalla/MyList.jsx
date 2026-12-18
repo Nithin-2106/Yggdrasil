@@ -10,7 +10,10 @@ import { useDialog } from './a11y'
 import { useUrlParams, pick } from './urlState'
 import EntryModal from './EntryModal'
 import CoverImg from './CoverImg'
-import { infoPath, foldText } from './links'
+import { infoPath, foldText, pagePath } from './links'
+import { RelTime, EmptyHint } from './ui'
+import { myScoreColor, myScoreHint } from './uiShared'
+import PickOne from './PickOne'
 import { useMangaList, refreshMangaList } from './listCache'
 import { useLatestChapters, behindOf } from './chaptersBehind'
 import { BehindChip, QuickMenu } from './quickActions'
@@ -135,19 +138,8 @@ function formatDate(iso) {
   return new Date(iso).toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric', timeZone: 'UTC' })
 }
 
-function emptyMessage(status, searchQuery, typeFiltered = false) {
-  if (searchQuery) return `No results for "${searchQuery}"`
-  if (typeFiltered) return 'No entries match the selected types'
-  if (status === 'All') return 'No entries yet in this realm'
-  return `Nothing under "${status}" yet`
-}
-
-function scoreColor(r) {
-  if (r >= 8) return C.gold
-  if (r >= 6) return C.primary
-  if (r >= 4) return C.aurora
-  return C.red
-}
+// The one shared /10 scale (same colours in every realm)
+const scoreColor = myScoreColor
 
 const glass = {
   position: 'relative', borderRadius: 16,
@@ -339,7 +331,7 @@ function ScoreDisplay({ rating }) {
   const color  = scoreColor(rating)
   const filled = Math.round(rating / 2)
   return (
-    <div style={{ display: 'flex', alignItems: 'center', gap: 8, justifyContent: 'center' }} aria-label={`${rating} out of 10`}>
+    <div role="img" title={myScoreHint(rating)} style={{ display: 'flex', alignItems: 'center', gap: 8, justifyContent: 'center' }} aria-label={myScoreHint(rating)}>
       <div style={{ display: 'flex', gap: 2 }}>
         {Array.from({ length: 5 }, (_, i) => <StarIcon key={i} size={12} color={color} filled={i < filled} />)}
       </div>
@@ -450,7 +442,7 @@ function MangaRow({ manga, index, onNavigate, onEdit, narrow, behind }) {
             boxShadow: '0 6px 16px rgba(0,0,0,0.45)',
           }}>
             {manga.coverImage
-              ? <CoverImg src={manga.coverImage} size="medium" alt="" loading="lazy" style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }} />
+              ? <CoverImg src={manga.coverImage} size="medium" sizes="46px" alt="" loading="lazy" style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }} />
               : placeholder(16)
             }
           </div>
@@ -475,7 +467,10 @@ function MangaRow({ manga, index, onNavigate, onEdit, narrow, behind }) {
                 Edit only — no AniList link
               </span>
             )}
-            <StatusChip status={manga.status} />
+            <span style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
+              <StatusChip status={manga.status} />
+              <RelTime date={manga.createdAt} prefix="Added " style={{ fontSize: 12, color: C.textDim, fontFamily: FONT.story, fontStyle: 'italic' }} />
+            </span>
           </div>
         </div>
       </td>
@@ -666,7 +661,7 @@ function MobileMangaCard({ manga, onEdit, behind }) {
         border: '1px solid rgba(255,255,255,0.08)',
       }}>
         {manga.coverImage
-          ? <CoverImg src={manga.coverImage} alt="" loading="lazy" style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }} />
+          ? <CoverImg src={manga.coverImage} sizes="72px" alt="" loading="lazy" style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }} />
           : placeholder(22)
         }
         {manga.type && (
@@ -686,8 +681,8 @@ function MobileMangaCard({ manga, onEdit, behind }) {
 
         <div style={{ display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap', fontFamily: FONT.display }}>
           {manga.rating ? (
-            <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4, fontSize: 13, fontWeight: 700, color: rc }}>
-              <StarIcon size={12} color={rc} />{manga.rating}
+            <span title={myScoreHint(manga.rating)} style={{ display: 'inline-flex', alignItems: 'center', gap: 4, fontSize: 13, fontWeight: 700, color: rc }}>
+              <StarIcon size={12} color={rc} /><span aria-hidden="true">{manga.rating}</span><span className="val-sr">My score: {myScoreHint(manga.rating)}</span>
             </span>
           ) : (
             <span style={{ fontSize: 12, color: C.textDim }}>—</span>
@@ -726,8 +721,9 @@ function MobileMangaCard({ manga, onEdit, behind }) {
           </span>
         )}
 
-        <div style={{ marginTop: 'auto' }}>
+        <div style={{ marginTop: 'auto', display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap', minWidth: 0 }}>
           <StatusChip status={manga.status} small />
+          <RelTime date={manga.createdAt} prefix="Added " style={{ fontSize: 11.5, color: C.textDim, fontFamily: FONT.story, fontStyle: 'italic' }} />
         </div>
       </div>
 
@@ -927,22 +923,31 @@ function DateAddedSort({ active, dir, onClick }) {
 }
 
 // ── Empty / error states ─────────────────────────────────────────────────────
-function EmptyNotice({ status, searchQuery, typeFiltered, compact }) {
-  return (
-    <div style={{ padding: compact ? '48px 16px' : '64px 24px', textAlign: 'center', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 14 }}>
-      <ShieldEmblem size={compact ? 40 : 48} color={C.gold} strokeWidth={1} style={{ opacity: 0.5 }} />
-      <div style={{ fontFamily: FONT.story, fontStyle: 'italic', fontSize: compact ? 18 : 20, color: C.textMuted, maxWidth: 420, overflowWrap: 'anywhere' }}>
-        {emptyMessage(status, searchQuery, typeFiltered)}
-      </div>
-    </div>
-  )
+// A short hint and one way forward: a filter that matches nothing can be
+// cleared, an empty tab leads back to All, an empty list leads to Browse.
+function EmptyNotice({ status, searchQuery, typeFiltered, listEmpty, onClearFilter, onShowAllTypes, onShowAll, compact }) {
+  let message, action
+  if (listEmpty) {
+    message = 'Your list is empty — browse trending manhwa'
+    action  = { label: 'Browse', to: pagePath('Browse') }
+  } else if (searchQuery) {
+    message = <>No titles match “{searchQuery}”{status !== 'All' ? ` in ${status}` : ''}</>
+    action  = { label: 'Clear filter', onClick: onClearFilter }
+  } else if (typeFiltered) {
+    message = 'No titles match the selected types'
+    action  = { label: 'Show all types', onClick: onShowAllTypes }
+  } else {
+    message = status === 'Reading' ? 'Nothing being read right now' : `Nothing ${status === 'Plan to Read' ? 'planned to read' : status} yet`
+    action  = { label: 'Back to All', onClick: onShowAll }
+  }
+  return <EmptyHint message={message} action={action} compact={compact} />
 }
 
-function EmptyState({ status, searchQuery, typeFiltered, colSpan }) {
+function EmptyState({ colSpan, ...props }) {
   return (
     <tr>
       <td colSpan={colSpan}>
-        <EmptyNotice status={status} searchQuery={searchQuery} typeFiltered={typeFiltered} />
+        <EmptyNotice {...props} />
       </td>
     </tr>
   )
@@ -1065,6 +1070,17 @@ export default function MyList({ onNavigate, onDialogChange }) {
   }, [manga, activeTab, searchQuery, sortKey, sortDir, selectedTypes, typeFilterActive, latest])
 
   const typeFilteredEmpty = typeFilterActive && manga.length > 0
+  const emptyProps = {
+    status: activeTab, searchQuery, typeFiltered: typeFilteredEmpty,
+    listEmpty: manga.length === 0,
+    onClearFilter:  () => setSearch(''),
+    onShowAllTypes: () => updateParams({ types: null }),
+    onShowAll:      () => setActiveTab('All'),
+  }
+
+  // "Pick one for me": from the Plan to Read entries, on that tab or All
+  const planned = useMemo(() => manga.filter(m => m.status === 'Plan to Read' && m.anilistId), [manga])
+  const showPick = !loading && !loadError && (activeTab === 'All' || activeTab === 'Plan to Read') && planned.length >= 2
   const filterLit = typesNarrowed || sortKey !== 'createdAt'
 
   const tabs = STATUS_TABS.map(tab => (
@@ -1156,13 +1172,14 @@ export default function MyList({ onNavigate, onDialogChange }) {
 
       {/* Count (and, on desktop, the way back to Date Added order — the
           table has no column for it) */}
-      <div style={{ display: 'flex', alignItems: 'center', justifyContent: isCompact ? 'flex-end' : 'space-between', flexWrap: 'wrap', gap: 10, padding: isCompact ? '14px 0 0' : '18px 0 0' }}>
-        {!isCompact && (
+      <div style={{ display: 'flex', alignItems: 'center', justifyContent: isCompact && !showPick ? 'flex-end' : 'space-between', flexWrap: 'wrap', gap: 10, padding: isCompact ? '14px 0 0' : '18px 0 0' }}>
+        {!isCompact ? (
           <span style={{ display: 'inline-flex', gap: 8, flexWrap: 'wrap' }}>
             <DateAddedSort active={sortKey === 'createdAt'} dir={sortDir} onClick={() => handleSort('createdAt')} />
             <BehindSort active={sortKey === 'behind'} dir={sortDir} onClick={() => handleSort('behind')} />
+            {showPick && <PickOne entries={planned} />}
           </span>
-        )}
+        ) : showPick && <PickOne entries={planned} compact />}
         <span aria-live="polite" style={{ fontSize: 12, color: C.textDim, fontFamily: FONT.display, letterSpacing: '0.16em', textTransform: 'uppercase' }}>
           {loading ? (
             <span style={{ fontFamily: FONT.story, fontStyle: 'italic', fontSize: 15, letterSpacing: 0, textTransform: 'none', color: C.textMuted }}>Counting entries…</span>
@@ -1207,7 +1224,7 @@ export default function MyList({ onNavigate, onDialogChange }) {
       ) : isCompact ? (
         <div style={{ display: 'flex', flexDirection: 'column', gap: 8, marginTop: 14 }}>
           {filtered.length === 0 ? (
-            <EmptyNotice status={activeTab} searchQuery={searchQuery} typeFiltered={typeFilteredEmpty} compact />
+            <EmptyNotice {...emptyProps} compact />
           ) : (
             filtered.map(m => (
               <MobileMangaCard key={m._id} manga={m} onEdit={openEdit} behind={behindOf(m, latest)} />
@@ -1228,7 +1245,7 @@ export default function MyList({ onNavigate, onDialogChange }) {
               </thead>
               <tbody>
                 {filtered.length === 0
-                  ? <EmptyState status={activeTab} searchQuery={searchQuery} typeFiltered={typeFilteredEmpty} colSpan={columns.length} />
+                  ? <EmptyState {...emptyProps} colSpan={columns.length} />
                   : filtered.map((m, i) => (
                       <MangaRow key={m._id} manga={m} index={i} onNavigate={onNavigate} onEdit={openEdit} narrow={narrow} behind={behindOf(m, latest)} />
                     ))

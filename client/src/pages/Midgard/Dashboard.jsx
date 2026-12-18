@@ -9,15 +9,17 @@ import { C, FONT, TYPE_COLOR, STATUS_COLOR, RANK_COLOR } from './theme'
 import { Filigree, RuneStone, SerpentEmblem, KnotRule } from './ornaments'
 import { clickable } from './a11y'
 import EntryModal from './EntryModal'
-import { episodeProgress, sizedCover, tmdbImg, typeLabel, kindOf, normKind, itemTitle, itemDate, progressLabel, localDay, dayDiff, airDayLabel, cardLabel } from './entryShared'
+import { episodeProgress, myRatingColor, tmdbImg, typeLabel, kindOf, normKind, itemTitle, itemDate, progressLabel, localDay, dayDiff, airDayLabel, cardLabel } from './entryShared'
 import InfoLink from './InfoLink'
 import { usePageTitle } from '../../hooks/usePageTitle'
 import { useDialog } from './useDialog'
 import { useMyList } from './myListStore'
 import { ListStatusChip, QuickMenu } from './QuickActions'
+import { tmdbPosterProps, ratingLabel } from '../../utils/display'
+import RelTime from './RelTime'
+import EmptyHint from './EmptyHint'
 
 const TMDB_BASE  = '/api/tmdb'
-const IMG_BASE   = 'https://image.tmdb.org/t/p'
 const TOP10_API  = '/api/top10'
 
 // Read by screen readers only (live announcements)
@@ -297,7 +299,7 @@ function DramaCard({ item, kind = 'tv', because, isCompact }) {
         transition: 'border-color .3s ease, box-shadow .3s ease',
       }}>
         {item.poster_path
-          ? <img src={tmdbImg(item.poster_path, isCompact ? 'w185' : 'w342')} alt="" loading="lazy" decoding="async" style={{ width: '100%', height: '100%', objectFit: 'cover', transform: hovered ? 'scale(1.06)' : 'none', transition: 'transform .6s cubic-bezier(.16,1,.3,1)' }} />
+          ? <img {...tmdbPosterProps(item.poster_path, `${w}px`)} alt="" loading="lazy" decoding="async" style={{ width: '100%', height: '100%', objectFit: 'cover', transform: hovered ? 'scale(1.06)' : 'none', transition: 'transform .6s cubic-bezier(.16,1,.3,1)' }} />
           : placeholder(isCompact ? 26 : 34)
         }
         {/* soft shade so badges read on bright art */}
@@ -448,7 +450,7 @@ function StatsRow({ dramas, loading, isCompact }) {
       <StatCard label="Plan to Watch" value={dramas.filter(d => d.status === 'Plan to Watch').length} color={STATUS_COLOR['Plan to Watch']} rune="ᚱ" loading={loading} isCompact={isCompact} />
       <StatCard label="On Hold"       value={dramas.filter(d => d.status === 'On Hold').length}       color={STATUS_COLOR['On Hold']}       rune="ᛁ" loading={loading} isCompact={isCompact} />
       <StatCard label="Dropped"       value={dramas.filter(d => d.status === 'Dropped').length}       color={STATUS_COLOR.Dropped}          rune="ᚺ" loading={loading} isCompact={isCompact} />
-      <StatCard label="Avg Rating"    value={avgRating}                                               color={C.gold}                        rune="★" loading={loading} isCompact={isCompact} wide={isCompact} />
+      <StatCard label="Avg Rating"    value={avgRating}                                               color={rated.length ? myRatingColor(avgRating) : C.gold}                        rune="★" loading={loading} isCompact={isCompact} wide={isCompact} />
     </div>
   )
 }
@@ -613,7 +615,7 @@ function WatchingCard({ drama, next, onEdit, isCompact }) {
         transition: 'border-color .3s ease, box-shadow .3s ease',
       }}>
         {drama.coverImage
-          ? <img src={sizedCover(drama.coverImage, isCompact ? 'w185' : 'w342')} alt="" loading="lazy" decoding="async" style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
+          ? <img {...tmdbPosterProps(drama.coverImage, `${w}px`)} alt="" loading="lazy" decoding="async" style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
           : placeholder(isCompact ? 26 : 34)
         }
         <div style={{ position: 'absolute', inset: 0, background: 'linear-gradient(180deg, rgba(6,12,16,0.45), transparent 30%, transparent 55%, rgba(6,12,16,0.85))' }} />
@@ -670,7 +672,26 @@ function CurrentlyWatchingSection({ dramas, airing, onEdit, isCompact }) {
   const watching = dramas
     .filter(d => d.status === 'Watching')
     .sort((a, b) => touchedAt(b) - touchedAt(a))
-  if (!watching.length) return null
+  if (!watching.length) {
+    return (
+      <section className="mid-section" style={sectionGap(isCompact)}>
+        <SectionHeader title="Currently Watching" rune="ᚹ" isCompact={isCompact} />
+        <EmptyHint
+          compact
+          title="Start a new voyage"
+          text={dramas.some(d => d.status === 'Plan to Watch')
+            ? 'Nothing underway. Set sail with one from your Plan to Watch, or find something new.'
+            : 'Nothing underway. Find a drama to set sail with.'}
+          action={{ label: 'Browse', to: '?page=Browse' }}
+          secondary={dramas.some(d => d.status === 'Plan to Watch') ? { label: 'Plan to Watch', to: '?page=My+List&status=Plan+to+Watch' } : undefined}
+          style={{
+            borderRadius: 16, border: `1px dashed ${C.borderGold}`,
+            background: 'linear-gradient(180deg, rgba(21,35,46,0.45), rgba(14,24,32,0.35))',
+          }}
+        />
+      </section>
+    )
+  }
   return (
     <section className="mid-section" style={sectionGap(isCompact)}>
       <SectionHeader title="Currently Watching" rune="ᚹ" count={watching.length} isCompact={isCompact} />
@@ -882,7 +903,7 @@ function Top10SearchModal({ position, region, existingIds, onClose, onSaved, isC
                   onMouseLeave={e => { e.currentTarget.style.borderColor = C.borderPrimary }}
                 >
                   {item.poster_path
-                    ? <img src={`${IMG_BASE}/w185${item.poster_path}`} alt="" draggable={false} style={{ width: '100%', height: '100%', objectFit: 'cover', WebkitTouchCallout: 'none' }} />
+                    ? <img {...tmdbPosterProps(item.poster_path, isCompact ? '100px' : '120px')} alt="" draggable={false} style={{ width: '100%', height: '100%', objectFit: 'cover', WebkitTouchCallout: 'none' }} />
                     : placeholder(24)
                   }
                   {dup && (
@@ -1079,7 +1100,7 @@ function Top10Card({ entry, index, onEdit, onClear, isCompact, drag }) {
         ) : (
           <>
             {entry.coverImage
-              ? <img src={sizedCover(entry.coverImage, isCompact ? 'w185' : 'w342')} alt="" loading="lazy" decoding="async" draggable={false} style={{ width: '100%', height: '100%', objectFit: 'cover', WebkitTouchCallout: 'none', userSelect: 'none' }} />
+              ? <img {...tmdbPosterProps(entry.coverImage, `${posterW}px`)} alt="" loading="lazy" decoding="async" draggable={false} style={{ width: '100%', height: '100%', objectFit: 'cover', WebkitTouchCallout: 'none', userSelect: 'none' }} />
               : placeholder(28)
             }
             <div style={{ position: 'absolute', inset: 0, background: 'linear-gradient(180deg, rgba(6,12,16,0.45), transparent 28%)' }} />
@@ -1861,7 +1882,7 @@ function RecentlyAddedCard({ drama, onEdit, isCompact }) {
         overflow: 'hidden', transition: 'border-color .25s',
       }}>
         {drama.coverImage
-          ? <img src={sizedCover(drama.coverImage, 'w185')} alt="" loading="lazy" decoding="async" style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
+          ? <img {...tmdbPosterProps(drama.coverImage, isCompact ? '36px' : '44px')} alt="" loading="lazy" decoding="async" style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
           : placeholder(16)
         }
       </div>
@@ -1877,19 +1898,22 @@ function RecentlyAddedCard({ drama, onEdit, isCompact }) {
           <span style={{ color: tColor, opacity: .8, fontFamily: FONT.display, letterSpacing: '0.1em' }}>{typeLabel(type, isCompact)}</span>
           {drama.year && <span>{drama.year}</span>}
           {!isCompact && drama.genres?.[0] && <span>{drama.genres[0]}</span>}
+          <RelTime date={drama.createdAt} short={isCompact} style={{ whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', minWidth: 0 }} />
         </div>
       </div>
 
       {/* Rating comes before status, fixed width so ratings line up in a
           straight column regardless of the status label's length */}
       {drama.rating > 0 && (
-        <div style={{
-          fontSize: isCompact ? 13 : 16, fontWeight: 700, color: C.gold,
+        <div title={ratingLabel(drama.rating)} style={{
+          fontSize: isCompact ? 13 : 16, fontWeight: 700, color: myRatingColor(drama.rating),
           minWidth: isCompact ? 28 : 44, textAlign: 'right',
-          textShadow: `0 0 12px ${C.gold}66`, fontFamily: FONT.display, flexShrink: 0,
+          textShadow: `0 0 12px ${myRatingColor(drama.rating)}66`, fontFamily: FONT.display, flexShrink: 0,
         }}>
+          <span style={srOnly}>My rating </span>
           {drama.rating}
           <span style={{ fontSize: 9, color: C.textDim, fontWeight: 400 }}>/10</span>
+          <span style={srOnly}>, {ratingLabel(drama.rating)}</span>
         </div>
       )}
       <div style={{
@@ -1989,7 +2013,7 @@ function ThisWeekDay({ day, items, isCompact }) {
               >
                 <span style={{ width: 34, height: 50, flexShrink: 0, borderRadius: 6, overflow: 'hidden', background: C.surface, border: '1px solid rgba(255,255,255,0.08)' }}>
                   {drama.coverImage
-                    ? <img src={sizedCover(drama.coverImage, 'w185')} alt="" loading="lazy" decoding="async" style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }} />
+                    ? <img {...tmdbPosterProps(drama.coverImage, '34px')} alt="" loading="lazy" decoding="async" style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }} />
                     : placeholder(14)}
                 </span>
                 <span style={{ minWidth: 0, display: 'flex', flexDirection: 'column', gap: 3 }}>

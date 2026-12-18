@@ -12,7 +12,6 @@ import {
   getYear,
   getCover,
   getCardCover,
-  storedCoverProps,
   formatScore,
 } from '../../utils/anilistAnimeSearch'
 import { C, FONT, FORMAT_COLOR, STATUS_COLOR, RANK_COLOR } from './theme'
@@ -25,6 +24,8 @@ import { infoTo, linkReset } from './infoLink'
 import { useAnimeList, useListStatus, showUndo } from './listStore'
 import QuickMenu, { InListChip, DotsIcon } from './QuickMenu'
 import { fetchAiring, fetchRecommendations } from './alfheimQueries'
+import RelativeDate from './RelativeDate'
+import { anilistPosterProps, storedAnilistPosterProps, ratingColor, ratingLabel } from '../../utils/display'
 
 const TOP10_LIST = '/api/animetop10/list'
 const TOP10_SLOT = '/api/animetop10'
@@ -217,7 +218,7 @@ function AnimeCard({ item, isCompact, note }) {
         transition: 'border-color .3s ease, box-shadow .3s ease',
       }}>
         {cover
-          ? <img src={cover} alt="" loading="lazy" style={{ width: '100%', height: '100%', objectFit: 'cover', transform: hovered ? 'scale(1.06)' : 'none', transition: 'transform .6s cubic-bezier(.16,1,.3,1)' }} />
+          ? <img {...anilistPosterProps(item.coverImage, `${w}px`)} alt="" loading="lazy" style={{ width: '100%', height: '100%', objectFit: 'cover', transform: hovered ? 'scale(1.06)' : 'none', transition: 'transform .6s cubic-bezier(.16,1,.3,1)' }} />
           : placeholder(isCompact ? 26 : 34)
         }
         {/* soft shade so badges read on bright art */}
@@ -364,7 +365,7 @@ function StatsRow({ anime, isCompact, loading }) {
       <StatCard label="Plan to Watch" value={anime.filter(a => a.status === 'Plan to Watch').length} color={STATUS_COLOR['Plan to Watch']} rune="ᛈ" isCompact={isCompact} loading={loading} />
       <StatCard label="On Hold"       value={anime.filter(a => a.status === 'On Hold').length}       color={STATUS_COLOR['On Hold']}    rune="ᚺ" isCompact={isCompact} loading={loading} />
       <StatCard label="Dropped"       value={anime.filter(a => a.status === 'Dropped').length}       color={STATUS_COLOR.Dropped}       rune="ᛞ" isCompact={isCompact} loading={loading} />
-      <StatCard label="Avg Rating"    value={avgRating}                                              color={C.gold}                    rune="★" isCompact={isCompact} wide={isCompact} loading={loading} />
+      <StatCard label="Avg Rating"    value={avgRating}                                              color={ratingColor(rated.length ? avgRating : null) || C.gold}                    rune="★" isCompact={isCompact} wide={isCompact} loading={loading} />
     </div>
   )
 }
@@ -485,7 +486,7 @@ function WatchingCard({ anime, isCompact, airing, now }) {
         transition: 'border-color .3s ease, box-shadow .3s ease',
       }}>
         {anime.coverImage
-          ? <img {...storedCoverProps(anime.coverImage)} alt="" loading="lazy" style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
+          ? <img {...storedAnilistPosterProps(anime.coverImage, `${w}px`)} alt="" loading="lazy" style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
           : placeholder(isCompact ? 26 : 34)
         }
         <div style={{ position: 'absolute', inset: 0, background: 'linear-gradient(180deg, rgba(7,11,22,0.45), transparent 30%, transparent 55%, rgba(7,11,22,0.85))' }} />
@@ -538,11 +539,39 @@ function WatchingCard({ anime, isCompact, airing, now }) {
 // Most recently touched first: updatedAt, falling back to createdAt
 const lastTouched = a => new Date(a.updatedAt || a.createdAt || 0).getTime() || 0
 
-function CurrentlyWatchingSection({ anime, isCompact, airingMap, now }) {
+function CurrentlyWatchingSection({ anime, isCompact, airingMap, now, signedIn }) {
   const watching = anime
     .filter(a => a.status === 'Watching')
     .sort((a, b) => lastTouched(b) - lastTouched(a))
-  if (!watching.length) return null
+  if (!watching.length) {
+    if (!signedIn) return null
+    // Signed in but nothing on the go: a short hint, not a missing section
+    return (
+      <section className="alf-section" style={sectionGap(isCompact)}>
+        <SectionHeader title="Currently Watching" rune="ᚹ" isCompact={isCompact} />
+        <div style={{
+          display: 'flex', alignItems: 'center', gap: isCompact ? 12 : 18, flexWrap: 'wrap',
+          padding: isCompact ? '16px 14px' : '20px 24px', borderRadius: 16,
+          background: `linear-gradient(90deg, ${C.primary}10, rgba(14,21,38,0.45) 50%)`,
+          border: '1px solid rgba(255,255,255,0.06)',
+        }}>
+          <ElvenStar size={isCompact ? 26 : 30} color={C.primary} strokeWidth={1.2} style={{ opacity: 0.7 }} />
+          <div style={{ flex: '1 1 180px', minWidth: 0, fontFamily: FONT.story, fontStyle: 'italic', fontSize: isCompact ? 17 : 19, color: C.textMuted, lineHeight: 1.35 }}>
+            Nothing on the go. Start something new.
+          </div>
+          <Link to="/alfheim?page=Browse" style={{
+            ...linkReset,
+            display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: 8,
+            fontFamily: FONT.display, fontSize: 11, fontWeight: 600, letterSpacing: '0.2em', textTransform: 'uppercase',
+            color: C.primary, background: C.primarySoft, border: `1px solid ${C.primary}55`, borderRadius: 999,
+            padding: '0 22px', minHeight: 44, boxSizing: 'border-box', whiteSpace: 'nowrap',
+          }}>
+            Browse anime
+          </Link>
+        </div>
+      </section>
+    )
+  }
   return (
     <section className="alf-section" style={sectionGap(isCompact)}>
       <SectionHeader title="Currently Watching" rune="ᚹ" count={watching.length} isCompact={isCompact} />
@@ -886,7 +915,7 @@ function Top10SearchModal({ position, existingIds, onClose, onSaved, isCompact }
                   onMouseLeave={e => { e.currentTarget.style.borderColor = C.borderPrimary }}
                 >
                   {getCardCover(item)
-                    ? <img src={getCardCover(item)} alt="" style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
+                    ? <img {...anilistPosterProps(item.coverImage, isCompact ? '(max-width: 560px) 30vw, 120px' : '140px')} alt="" style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
                     : placeholder(24)
                   }
                   {dup && (
@@ -1096,7 +1125,7 @@ function Top10Card({ entry, index, onEdit, onClear, onMove, onDragStart, dragSty
           style={{ ...linkReset, display: 'block', ...posterStyle }}
         >
           {entry.coverImage
-            ? <img {...storedCoverProps(entry.coverImage)} alt="" loading="lazy" draggable={false} style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
+            ? <img {...storedAnilistPosterProps(entry.coverImage, `${posterW}px`)} alt="" loading="lazy" draggable={false} style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
             : placeholder(28)
           }
           <div style={{ position: 'absolute', inset: 0, background: 'linear-gradient(180deg, rgba(7,11,22,0.45), transparent 28%)' }} />
@@ -1748,7 +1777,7 @@ function RecentlyAddedCard({ anime, isCompact }) {
         overflow: 'hidden', transition: 'border-color .25s',
       }}>
         {anime.coverImage
-          ? <img {...storedCoverProps(anime.coverImage, 'thumb')} alt="" loading="lazy" style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
+          ? <img {...storedAnilistPosterProps(anime.coverImage, isCompact ? '36px' : '44px')} alt="" loading="lazy" style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
           : placeholder(16)
         }
       </div>
@@ -1759,21 +1788,23 @@ function RecentlyAddedCard({ anime, isCompact }) {
           transition: 'color .25s', whiteSpace: 'nowrap',
           overflow: 'hidden', textOverflow: 'ellipsis',
         }}>{anime.title}</div>
-        <div style={{ fontSize: 11, color: C.textDim, marginTop: 5, display: 'flex', gap: 10, letterSpacing: '0.04em', alignItems: 'center' }}>
+        <div style={{ fontSize: 11, color: C.textDim, marginTop: 5, display: 'flex', gap: 10, letterSpacing: '0.04em', alignItems: 'center', minWidth: 0, overflow: 'hidden', whiteSpace: 'nowrap' }}>
           {anime.format && <span style={{ color: C.primary, opacity: .8, fontFamily: FONT.display, letterSpacing: '0.1em' }}>{anime.format}</span>}
           {anime.year && <span>{anime.year}</span>}
           {!isCompact && anime.genres?.[0] && <span>{anime.genres[0]}</span>}
+          <RelativeDate at={anime.createdAt} prefix="" style={{ color: C.textDim, overflow: 'hidden', textOverflow: 'ellipsis', minWidth: 0 }} />
         </div>
       </div>
 
       {anime.rating > 0 && (
-        <div style={{
-          fontSize: isCompact ? 13 : 16, fontWeight: 700, color: C.gold,
+        <div title={ratingLabel(anime.rating)} style={{
+          fontSize: isCompact ? 13 : 16, fontWeight: 700, color: ratingColor(anime.rating),
           minWidth: isCompact ? 28 : 44, textAlign: 'right',
-          textShadow: `0 0 12px ${C.gold}66`, fontFamily: FONT.display, flexShrink: 0,
+          textShadow: `0 0 12px ${ratingColor(anime.rating)}66`, fontFamily: FONT.display, flexShrink: 0,
         }}>
           {anime.rating}
           <span style={{ fontSize: 9, color: C.textDim, fontWeight: 400 }}>/10</span>
+          <span style={visuallyHidden}>, {ratingLabel(anime.rating)}</span>
         </div>
       )}
       <div style={{
@@ -1893,7 +1924,7 @@ export default function Dashboard({ isCompact = false }) {
         <StatsRow anime={anime} isCompact={isCompact} loading={loading} />
       )}
       <TrendingSection rails={rails} isCompact={isCompact} />
-      {!loading && !error && <CurrentlyWatchingSection anime={anime} isCompact={isCompact} airingMap={airing.map} now={now} />}
+      {!loading && !error && <CurrentlyWatchingSection anime={anime} isCompact={isCompact} airingMap={airing.map} now={now} signedIn={ready} />}
       {ready && <ThisWeekSection anime={anime} airing={airing} isCompact={isCompact} now={now} />}
       <Top10Section isCompact={isCompact} />
       <RecommendationsSection anime={anime} enabled={ready} isCompact={isCompact} />

@@ -70,28 +70,6 @@ export function getCardCover(item) {
   return item?.coverImage?.large || item?.coverImage?.extraLarge || item?.coverImage?.medium || ''
 }
 
-// Covers saved with list / Top 10 entries are AniList's extraLarge. On
-// AniList's CDN the sizes differ only by folder (extraLarge lives in
-// /cover/large/, large in /cover/medium/, medium in /cover/small/), so a card
-// can ask for a smaller file. Anything else (a custom cover) is left as is.
-const ANILIST_COVER = /^(https:\/\/s4\.anilist\.co\/file\/anilistcdn\/media\/(?:anime|manga)\/cover\/)large\//
-function smallStoredCover(url, size = 'card') {
-  if (!url || !ANILIST_COVER.test(url)) return url || ''
-  return url.replace(ANILIST_COVER, `$1${size === 'thumb' ? 'small' : 'medium'}/`)
-}
-
-// <img> props for a stored cover: the smaller file, falling back to the
-// stored one if the smaller file can't be loaded.
-export function storedCoverProps(url, size = 'card') {
-  const src = smallStoredCover(url, size)
-  return {
-    src,
-    onError: src !== url
-      ? e => { if (e.currentTarget.src !== url) e.currentTarget.src = url }
-      : undefined,
-  }
-}
-
 // Human-readable publication status
 export function formatStatus(status) {
   if (!status) return ''

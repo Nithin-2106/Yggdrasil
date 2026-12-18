@@ -22,6 +22,8 @@ import EntryModal from './EntryModal'
 import { RetryButton, BusyNote } from './feedback'
 import { STATUS_CONFIG, myRatingColor, episodeProgress } from './entryShared'
 import { subscribeEntryChanges } from './listStore'
+import RelativeDate from './RelativeDate'
+import { anilistPosterProps, ratingLabel } from '../../utils/display'
 
 const API = '/api/media/anime'
 
@@ -206,7 +208,7 @@ function RelationCard({ edge }) {
       style={{ ...linkReset, display: 'block', width: 122, flexShrink: 0, borderRadius: 12, transform: hov ? 'translateY(-5px)' : 'none', transition: 'transform .4s cubic-bezier(.16,1,.3,1)', cursor: canOpen ? 'pointer' : 'default' }}
     >
       <div style={{ width: 122, height: 172, background: C.surface, borderRadius: 12, border: `1px solid ${hov ? relColor + '99' : 'rgba(255,255,255,0.06)'}`, overflow: 'hidden', position: 'relative', transition: 'border-color .25s' }}>
-        {cover ? <img src={cover} alt="" loading="lazy" style={{ width: '100%', height: '100%', objectFit: 'cover' }} /> : placeholder(24)}
+        {cover ? <img {...anilistPosterProps(rel.coverImage, '122px')} alt="" loading="lazy" style={{ width: '100%', height: '100%', objectFit: 'cover' }} /> : placeholder(24)}
         <div style={{ position: 'absolute', top: 7, left: 7, padding: '2px 8px', borderRadius: 999, background: C.veil, border: `1px solid ${relColor}66`, fontSize: 8.5, color: relColor, fontFamily: FONT.display, fontWeight: 600, letterSpacing: '0.08em' }}>
           {relType?.replace(/_/g, ' ')}
         </div>
@@ -511,7 +513,7 @@ export default function InfoPage({ anilistId, onBack }) {
               {/* glow halo behind the poster */}
               <div aria-hidden="true" style={{ position: 'absolute', inset: -24, borderRadius: 30, background: `radial-gradient(closest-side, ${fColor}40, transparent)` }} />
               <div style={{ position: 'relative', width: posterW, height: posterH, background: C.surface, borderRadius: 16, border: `1px solid ${fColor}77`, overflow: 'hidden', boxShadow: `0 26px 70px rgba(0,0,0,0.8), 0 0 0 4px rgba(7,11,22,0.6), 0 0 0 5px ${fColor}33` }}>
-                {cover ? <img src={cover} alt={title} style={{ width: '100%', height: '100%', objectFit: 'cover' }} /> : placeholder(44)}
+                {cover ? <img {...anilistPosterProps(data.coverImage, `${posterW}px`)} alt={title} style={{ width: '100%', height: '100%', objectFit: 'cover' }} /> : placeholder(44)}
                 <Filigree color={C.gold} size={14} opacity={0.8} />
               </div>
             </div>
@@ -591,9 +593,19 @@ export default function InfoPage({ anilistId, onBack }) {
                     <span style={{ color: C.red }}>Couldn’t check your list</span>
                     <RetryButton small onClick={retryLookup} />
                   </span>
-                ) : existingReady && !existing ? 'Not in list' : null
+                ) : existingReady && !existing ? 'Not in list'
+                  : existing ? (
+                    // When it joined the list (and when it last changed)
+                    <span style={{ display: 'flex', flexDirection: 'column', gap: 2, alignItems: isCompact ? 'center' : 'flex-start' }}>
+                      {existing.rating ? <span style={{ color: myRatingColor(existing.rating), letterSpacing: '0.14em', textTransform: 'uppercase', fontFamily: FONT.display, fontSize: 10 }}>{ratingLabel(existing.rating)}</span> : null}
+                      <RelativeDate at={existing.createdAt} />
+                      {existing.updatedAt && existing.createdAt && new Date(existing.updatedAt) - new Date(existing.createdAt) > 60_000 && (
+                        <RelativeDate at={existing.updatedAt} prefix="Updated" />
+                      )}
+                    </span>
+                  ) : null
               }>
-                <div style={{ display: 'flex', alignItems: 'baseline', gap: 4, justifyContent: isCompact ? 'center' : 'flex-start' }}>
+                <div title={existing?.rating ? ratingLabel(existing.rating) : undefined} style={{ display: 'flex', alignItems: 'baseline', gap: 4, justifyContent: isCompact ? 'center' : 'flex-start' }}>
                   <span style={{ fontFamily: FONT.display, fontSize: isCompact ? 34 : 42, fontWeight: 700, color: myRatingColor(existing?.rating), lineHeight: 1, transition: 'color .3s' }}>
                     {existing?.rating || '—'}
                   </span>

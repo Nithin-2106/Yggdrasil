@@ -21,6 +21,9 @@ import { STATUS_CONFIG, myRatingColor } from './entryStatus'
 import { AniListBusyNote, RetryIcon } from './StatusNotes'
 import { infoPath, safeHttpUrl } from './links'
 import { useCachedList } from './listCache'
+import { RelTime } from './ui'
+import { myScoreHint } from './uiShared'
+import { anilistPosterProps } from '../../utils/display'
 
 const API = '/api/media/manga'
 
@@ -693,7 +696,7 @@ export default function InfoPage({ anilistId, onBack }) {
               {/* glow halo behind the poster */}
               <div aria-hidden="true" style={{ position: 'absolute', inset: -24, borderRadius: 30, background: `radial-gradient(closest-side, ${tColor}40, transparent)` }} />
               <div style={{ position: 'relative', width: posterW, height: posterH, background: C.surface, borderRadius: 16, border: `1px solid ${tColor}77`, overflow: 'hidden', boxShadow: `0 26px 70px rgba(0,0,0,0.8), 0 0 0 4px rgba(12,8,6,0.6), 0 0 0 5px ${tColor}33` }}>
-                {cover ? <img src={cover} alt={title} style={{ width: '100%', height: '100%', objectFit: 'cover' }} /> : placeholder(44)}
+                {cover ? <img {...(data.coverImage?.extraLarge && data.coverImage?.large ? anilistPosterProps(data.coverImage, `${posterW}px`) : { src: cover })} alt={title} style={{ width: '100%', height: '100%', objectFit: 'cover' }} /> : placeholder(44)}
                 <Filigree color={C.gold} size={14} opacity={0.8} />
               </div>
             </div>
@@ -766,9 +769,16 @@ export default function InfoPage({ anilistId, onBack }) {
                   </div>
                 </HeroStat>
               )}
-              <HeroStat label="Mine" rune="★" sub={entryChecked && !existing ? 'Not in list' : null}>
-                <div style={{ display: 'flex', alignItems: 'baseline', gap: 4, justifyContent: isCompact ? 'center' : 'flex-start' }}>
-                  <span style={{ fontFamily: FONT.display, fontSize: isCompact ? 34 : 42, fontWeight: 700, color: myRatingColor(existing?.rating), lineHeight: 1, transition: 'color .3s' }}>
+              <HeroStat
+                label="Mine" rune="★"
+                sub={entryChecked && !existing ? 'Not in list'
+                  : existing?.updatedAt && existing.updatedAt !== existing.createdAt ? <RelTime date={existing.updatedAt} prefix="Updated " />
+                  : existing?.createdAt ? <RelTime date={existing.createdAt} prefix="Added " />
+                  : null}
+              >
+                <div title={myScoreHint(existing?.rating)} style={{ display: 'flex', alignItems: 'baseline', gap: 4, justifyContent: isCompact ? 'center' : 'flex-start' }}>
+                  {existing?.rating ? <span className="val-sr">My rating: {myScoreHint(existing.rating)}</span> : null}
+                  <span aria-hidden={existing?.rating ? true : undefined} style={{ fontFamily: FONT.display, fontSize: isCompact ? 34 : 42, fontWeight: 700, color: myRatingColor(existing?.rating), lineHeight: 1, transition: 'color .3s' }}>
                     {existing?.rating || '—'}
                   </span>
                   <span style={{ fontSize: 12, color: C.textDim }}>/10</span>

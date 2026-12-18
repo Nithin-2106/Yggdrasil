@@ -7,7 +7,7 @@ import { anilistFetchCached } from '../../utils/anilistClient'
 import { detectMangaType as detectType } from '../../utils/anilistSearch'
 import { C, FONT, TYPE_COLOR } from './theme'
 import { ShieldEmblem, Filigree, RuneStone, KnotRule } from './ornaments'
-import { infoPath } from './links'
+import { infoPath, apiPosterProps } from './links'
 import { useUrlParams, pick } from './urlState'
 import { ErrorNotice, AniListBusyNote } from './StatusNotes'
 import { useAuth } from '../../context/AuthContext'
@@ -54,7 +54,7 @@ const TYPE_FILTERS = [
 const MEDIA_FIELDS = `
   id
   title { english romaji native }
-  coverImage { large }
+  coverImage { medium large extraLarge }
   format
   status
   countryOfOrigin
@@ -106,7 +106,7 @@ function getTitle(item) {
 }
 
 // Grid posters are 100–200px wide, so AniList's `large` cover (~230px) is
-// plenty; extraLarge is kept for the Info page.
+// the default; the srcset only fetches extraLarge on high-density screens.
 function getCover(item) {
   return item.coverImage?.large || item.coverImage?.extraLarge || ''
 }
@@ -213,7 +213,7 @@ function MangaCard({ item, isCompact }) {
             boxShadow: '0 8px 22px rgba(0,0,0,0.45)',
           }}>
             {cover
-              ? <img src={cover} alt="" loading="lazy" style={{
+              ? <img {...apiPosterProps(item, '(max-width: 1023px) 30vw, 200px')} alt="" loading="lazy" style={{
                   width: '100%', height: '100%', objectFit: 'cover', display: 'block',
                   transform: hovered ? 'scale(1.06)' : 'none', transition: `transform .6s ${EASE}`,
                 }} />

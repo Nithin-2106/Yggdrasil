@@ -123,8 +123,13 @@
 .mid-qa-item { transition: background .15s ease, border-color .15s ease; }
 .mid-qa-item:focus-visible { outline-offset: -2px; background: rgba(238,199,114,.10) !important; }
 
+/* Recent searches dropdown */
+.mid-recent-item:focus-visible, .mid-recent-x:focus-visible, .mid-recent-clear:focus-visible { outline-offset: -2px; background: rgba(238,199,114,.10) !important; }
+
 /* hover-only feedback stays off touch screens (no sticky hover states) */
 @media (hover: hover) {
+  .mid-recent-item:hover { background: rgba(255,255,255,.05) !important; }
+  .mid-recent-x:hover, .mid-recent-clear:hover { color: #EEF4F7 !important; background: rgba(255,255,255,.05) !important; }
   .mid-rating-clear:hover { color: #FF5D73 !important; }
   .mid-qa-item:hover { background: rgba(255,255,255,.05) !important; }
   .mid-qa-btn:hover > span { border-color: var(--mid-gold) !important; }

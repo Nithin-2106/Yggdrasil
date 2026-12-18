@@ -17,6 +17,9 @@ import { ErrorNotice, InlineError, BusyNote } from './feedback'
 import { infoTo, linkReset } from './infoLink'
 import QuickMenu, { InListChip } from './QuickMenu'
 import { useListStatus } from './listStore'
+import { RecentMenu } from './RecentSearches'
+import { useRecentMenu } from './useRecentMenu'
+import { anilistPosterProps } from '../../utils/display'
 
 const FILTERS = [
   { label: 'All',     display: 'All',     color: C.primary },
@@ -202,7 +205,8 @@ function ResultCard({ item, isCompact, index }) {
         }}>
           {cover ? (
             <img
-              src={cover} alt="" loading="lazy" decoding="async"
+              {...anilistPosterProps(item.coverImage, isCompact ? '(max-width: 560px) 30vw, 140px' : '(max-width: 1100px) 22vw, 200px')}
+              alt="" loading="lazy" decoding="async"
               style={{
                 width: '100%', height: '100%', objectFit: 'cover', display: 'block',
                 transform: hovered ? 'scale(1.06)' : 'none',
@@ -274,7 +278,15 @@ function ResultCard({ item, isCompact, index }) {
 // ── Empty state ───────────────────────────────────────────────────────────────
 // query:  the search that ran (not whatever is in the box now)
 // format: the active format filter, when the results exist but none match it
-function EmptyResults({ query, format, hasNext, isCompact }) {
+const hintBtn = {
+  display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: 8,
+  fontFamily: FONT.display, fontSize: 11, fontWeight: 600, letterSpacing: '0.2em', textTransform: 'uppercase',
+  color: C.gold, background: 'rgba(242,207,126,0.06)', textDecoration: 'none',
+  border: `1px solid ${C.borderGold}`, borderRadius: 999,
+  padding: '0 22px', minHeight: 44, cursor: 'pointer', boxSizing: 'border-box',
+}
+
+function EmptyResults({ query, format, hasNext, isCompact, onShowAll }) {
   return (
     <div style={{
       gridColumn: '1 / -1',
@@ -302,7 +314,17 @@ function EmptyResults({ query, format, hasNext, isCompact }) {
         {format ? (
           <>No {format} results in what’s loaded{hasNext ? ' — Load more to look further' : ''}</>
         ) : (
-          <>No anime found for <span style={{ color: C.primary }}>“{query}”</span> — try a different title</>
+          <>No anime found for <span style={{ color: C.primary }}>“{query}”</span>. Check the spelling, or try its English or Japanese title.</>
+        )}
+      </div>
+      <div style={{ marginTop: 20, display: 'flex', justifyContent: 'center' }}>
+        {format ? (
+          <button type="button" onClick={onShowAll} style={hintBtn}>Show all formats</button>
+        ) : (
+          <Link to="/alfheim?page=Browse" style={hintBtn}>
+            <ElvenStar size={13} color={C.gold} strokeWidth={1.8} />
+            Browse anime
+          </Link>
         )}
       </div>
     </div>
@@ -310,7 +332,7 @@ function EmptyResults({ query, format, hasNext, isCompact }) {
 }
 
 // ── Main SearchPage ───────────────────────────────────────────────────────────
-export default function SearchPage({ query: initialQuery, onSearch }) {
+export default function SearchPage({ query: initialQuery, onSearch, recents }) {
   usePageTitle(initialQuery ? `Search: ${initialQuery} · Alfheim` : 'Search · Alfheim')
   // Back/Forward to a search seen earlier picks up where it was left
   const navType = useNavigationType()
@@ -335,6 +357,7 @@ export default function SearchPage({ query: initialQuery, onSearch }) {
 
   const runSearch = async (q) => {
     if (!q.trim()) return
+    recents?.remember(q.trim())
     const id = ++requestId.current
     setLoading(true)
     setSearched(true)
@@ -414,14 +437,19 @@ export default function SearchPage({ query: initialQuery, onSearch }) {
 
   // Push the query into the URL; the effect above runs the actual search.
   // Re-submitting the same query won't change the URL, so search directly.
-  const submitSearch = () => {
-    const q = query.trim()
+  const submitSearch = (typed = query) => {
+    const q = typed.trim()
     if (!q) return
     if (q === initialQuery || !onSearch) runSearch(q)
     else onSearch(q)
   }
 
+  // Recent searches under the box while it's focused and empty
+  const noRecents = { recent: [], remember() {}, forget() {}, clear() {} }
+  const menu = useRecentMenu({ recents: recents || noRecents, query, onPick: q => { setQuery(q); submitSearch(q) } })
+
   const handleKeyDown = (e) => {
+    if (menu.onKeyDown(e)) return
     if (e.key === 'Enter') submitSearch()
   }
 
@@ -430,8 +458,8 @@ export default function SearchPage({ query: initialQuery, onSearch }) {
   return (
     <div style={{ width: '100%', minWidth: 0 }}>
       {/* Search bar row */}
-      <div className="alf-section" role="search" style={{ display: 'flex', gap: isCompact ? 8 : 12, marginBottom: isCompact ? 28 : 36, alignItems: 'center' }}>
-        <div style={{ flex: 1, minWidth: 0, position: 'relative' }}>
+      <div className="alf-section" role="search" style={{ position: 'relative', zIndex: 5, display: 'flex', gap: isCompact ? 8 : 12, marginBottom: isCompact ? 28 : 36, alignItems: 'center' }}>
+        <div {...menu.wrapProps} style={{ flex: 1, minWidth: 0, position: 'relative' }}>
           <span style={{
             position: 'absolute', left: isCompact ? 16 : 18, top: '50%',
             transform: 'translateY(-50%)', display: 'grid', placeItems: 'center',
@@ -443,10 +471,12 @@ export default function SearchPage({ query: initialQuery, onSearch }) {
             type="search"
             aria-label="Search anime title"
             enterKeyHint="search"
+            autoComplete="off"
+            {...menu.inputProps}
             value={query}
-            onChange={e => setQuery(e.target.value)}
+            onChange={e => { setQuery(e.target.value); menu.onType() }}
             onKeyDown={handleKeyDown}
-            onFocus={() => setFocused(true)}
+            onFocus={() => { setFocused(true); menu.onFocus() }}
             onBlur={() => setFocused(false)}
             placeholder="Seek an anime title…"
             style={{
@@ -463,10 +493,11 @@ export default function SearchPage({ query: initialQuery, onSearch }) {
               boxSizing: 'border-box',
             }}
           />
+          <RecentMenu menu={menu} />
         </div>
         <button
           type="button"
-          onClick={submitSearch}
+          onClick={() => submitSearch()}
           disabled={loading}
           onMouseEnter={() => setBtnHover(true)}
           onMouseLeave={() => setBtnHover(false)}
@@ -569,6 +600,7 @@ export default function SearchPage({ query: initialQuery, onSearch }) {
             format={activeFilter !== 'All' && results.length > 0 ? (FILTERS.find(f => f.label === activeFilter)?.display || activeFilter) : null}
             hasNext={more.hasNext}
             isCompact={isCompact}
+            onShowAll={() => setActiveFilter('All')}
           />
         )}
 

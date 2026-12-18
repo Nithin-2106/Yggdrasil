@@ -13,6 +13,7 @@ import { API, STATUS_CONFIG, detectType, myRatingColor, episodeProgress, typeLab
 import { useDialog } from './useDialog'
 import { useMyList } from './myListStore'
 import { usePageTitle } from '../../hooks/usePageTitle'
+import { tmdbPosterProps, ratingLabel } from '../../utils/display'
 
 const TMDB_BASE = '/api/tmdb'
 const IMG_BASE  = 'https://image.tmdb.org/t/p'
@@ -741,7 +742,7 @@ export default function InfoPage({ tmdbId, kind = 'tv', onBack }) {
               {/* glow halo behind the poster */}
               <div aria-hidden="true" style={{ position: 'absolute', inset: -24, borderRadius: 30, background: `radial-gradient(closest-side, ${tColor}40, transparent)` }} />
               <div style={{ position: 'relative', width: '100%', height: '100%', background: C.surface, borderRadius: 16, border: `1px solid ${tColor}77`, overflow: 'hidden', boxShadow: `0 26px 70px rgba(0,0,0,0.8), 0 0 0 4px rgba(6,12,16,0.6), 0 0 0 5px ${tColor}33` }}>
-                {poster ? <img src={poster} alt={title} style={{ width: '100%', height: '100%', objectFit: 'cover' }} /> : placeholder(44)}
+                {poster ? <img {...tmdbPosterProps(data.poster_path, `${posterW}px`)} alt={title} style={{ width: '100%', height: '100%', objectFit: 'cover' }} /> : placeholder(44)}
                 <Filigree color={C.gold} size={14} opacity={0.8} />
               </div>
             </div>
@@ -826,8 +827,11 @@ export default function InfoPage({ tmdbId, kind = 'tv', onBack }) {
                   </div>
                 </HeroStat>
               )}
-              <HeroStat label="Mine" rune="★" sub={!myEntry && entryKnown ? 'Not in list' : null}>
-                <div style={{ display: 'flex', alignItems: 'baseline', gap: 4, justifyContent: isCompact ? 'center' : 'flex-start' }}>
+              <HeroStat label="Mine" rune="★" sub={myEntry?.rating
+                ? <span style={{ color: myRatingColor(myEntry.rating), fontFamily: FONT.display, letterSpacing: '0.1em' }}>{ratingLabel(myEntry.rating)}</span>
+                : !myEntry && entryKnown ? 'Not in list' : null}
+              >
+                <div title={myEntry?.rating ? ratingLabel(myEntry.rating) : undefined} style={{ display: 'flex', alignItems: 'baseline', gap: 4, justifyContent: isCompact ? 'center' : 'flex-start' }}>
                   <span style={{ fontFamily: FONT.display, fontSize: isCompact ? 34 : 42, fontWeight: 700, color: myRatingColor(myEntry?.rating), lineHeight: 1, transition: 'color .3s' }}>
                     {myEntry?.rating || '—'}
                   </span>

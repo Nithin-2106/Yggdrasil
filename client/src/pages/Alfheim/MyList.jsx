@@ -10,9 +10,11 @@ import EntryModal from './EntryModal'
 import { episodeProgress } from './entryShared'
 import { useDialog } from './useDialog'
 import { infoTo, linkReset } from './infoLink'
-import { storedCoverProps } from '../../utils/anilistAnimeSearch'
+import { storedAnilistPosterProps, ratingColor, ratingLabel } from '../../utils/display'
 import { useAnimeList } from './listStore'
 import QuickMenu from './QuickMenu'
+import RelativeDate from './RelativeDate'
+import PickOne from './PickOne'
 
 const STATUS_TABS = ['All', 'Watching', 'Completed', 'Plan to Watch', 'On Hold', 'Dropped']
 
@@ -75,18 +77,8 @@ function formatDate(iso) {
   return new Date(iso).toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric', timeZone: 'UTC' })
 }
 
-function emptyMessage(status, searchQuery) {
-  if (searchQuery) return `No results for "${searchQuery}"`
-  if (status === 'All') return 'No entries yet in this realm'
-  return `Nothing under "${status}" yet`
-}
-
-function scoreColor(r) {
-  if (r >= 8) return C.gold
-  if (r >= 6) return C.primary
-  if (r >= 4) return C.aurora
-  return C.red
-}
+// The app-wide rating scale (utils/display)
+const scoreColor = r => ratingColor(r) || C.textDim
 
 const glass = {
   position: 'relative', borderRadius: 16,
@@ -256,8 +248,9 @@ function ScoreDisplay({ rating }) {
   }
   const color  = scoreColor(rating)
   const filled = Math.round(rating / 2)
+  const label  = ratingLabel(rating)
   return (
-    <div style={{ display: 'flex', alignItems: 'center', gap: 8, justifyContent: 'center' }} aria-label={`${rating} out of 10`}>
+    <div role="img" title={label} style={{ display: 'flex', alignItems: 'center', gap: 8, justifyContent: 'center' }} aria-label={`${rating} out of 10, ${label}`}>
       <div style={{ display: 'flex', gap: 2 }}>
         {Array.from({ length: 5 }, (_, i) => <StarIcon key={i} size={12} color={color} filled={i < filled} />)}
       </div>
@@ -393,7 +386,7 @@ function AnimeRow({ anime, index, onNavigate, onEdit }) {
             boxShadow: '0 6px 16px rgba(0,0,0,0.45)',
           }}>
             {anime.coverImage
-              ? <img {...storedCoverProps(anime.coverImage, 'thumb')} alt="" loading="lazy" style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }} />
+              ? <img {...storedAnilistPosterProps(anime.coverImage, '46px')} alt="" loading="lazy" style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }} />
               : placeholder(16)
             }
           </div>
@@ -409,7 +402,10 @@ function AnimeRow({ anime, index, onNavigate, onEdit }) {
                 Edit only — no AniList link
               </span>
             )}
-            <StatusChip status={anime.status} />
+            <span style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
+              <StatusChip status={anime.status} />
+              <RelativeDate at={anime.createdAt} style={{ fontSize: 11, color: C.textDim, fontFamily: FONT.display, letterSpacing: '0.04em' }} />
+            </span>
           </div>
         </TitleWrap>
       </td>
@@ -589,7 +585,7 @@ function MobileAnimeCard({ anime, onEdit }) {
         border: '1px solid rgba(255,255,255,0.08)',
       }}>
         {anime.coverImage
-          ? <img {...storedCoverProps(anime.coverImage)} alt="" loading="lazy" style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }} />
+          ? <img {...storedAnilistPosterProps(anime.coverImage, '72px')} alt="" loading="lazy" style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }} />
           : placeholder(22)
         }
         {anime.format && (
@@ -609,8 +605,9 @@ function MobileAnimeCard({ anime, onEdit }) {
 
         <div style={{ display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap', fontFamily: FONT.display }}>
           {anime.rating ? (
-            <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4, fontSize: 13, fontWeight: 700, color: rc }}>
+            <span title={ratingLabel(anime.rating)} style={{ display: 'inline-flex', alignItems: 'center', gap: 4, fontSize: 13, fontWeight: 700, color: rc }}>
               <StarIcon size={12} color={rc} />{anime.rating}
+              <span style={{ position: 'absolute', width: 1, height: 1, overflow: 'hidden', clip: 'rect(0 0 0 0)' }}> out of 10, {ratingLabel(anime.rating)}</span>
             </span>
           ) : (
             <span style={{ fontSize: 12, color: C.textDim }}>—</span>
@@ -641,8 +638,9 @@ function MobileAnimeCard({ anime, onEdit }) {
           </span>
         )}
 
-        <div style={{ marginTop: 'auto' }}>
+        <div style={{ marginTop: 'auto', display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
           <StatusChip status={anime.status} small />
+          <RelativeDate at={anime.createdAt} style={{ fontSize: 10.5, color: C.textDim, fontFamily: FONT.display, letterSpacing: '0.03em' }} />
         </div>
       </div>
 
@@ -744,22 +742,55 @@ function SortPopup({ sortKey, sortDir, onSort, onClose }) {
 }
 
 // ── Empty / error states ─────────────────────────────────────────────────────
-function EmptyNotice({ status, searchQuery, compact }) {
+const EMPTY_TAB = {
+  'Watching':      'Nothing being watched right now',
+  'Completed':     'Nothing completed yet',
+  'Plan to Watch': 'Nothing planned yet',
+  'On Hold':       'Nothing On Hold',
+  'Dropped':       'Nothing dropped',
+}
+
+// What to say, and the one thing to do about it:
+// an empty list → Browse; a filter with no match → clear it;
+// an empty status tab → back to All
+function emptyHint({ total, status, searchQuery, onBrowse, onClearFilter, onShowAll }) {
+  if (!total) return { rune: 'ᚨ', text: 'Your list is empty — browse trending anime to begin your chronicle', action: 'Browse anime', onAction: onBrowse }
+  if (searchQuery.trim()) return { rune: 'ᚲ', text: <>No titles match <span style={{ color: C.primary }}>“{searchQuery.trim()}”</span>{status !== 'All' ? ` in ${status}` : ''}</>, action: 'Clear filter', onAction: onClearFilter }
+  return { rune: STATUS_CONFIG[status]?.rune || 'ᚨ', color: STATUS_CONFIG[status]?.color, text: EMPTY_TAB[status] || 'Nothing here yet', action: 'Show all', onAction: onShowAll }
+}
+
+function EmptyNotice({ hint, compact }) {
+  const color = hint.color || C.gold
   return (
-    <div style={{ padding: compact ? '48px 16px' : '64px 24px', textAlign: 'center', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 14 }}>
-      <ElvenStar size={compact ? 40 : 48} color={C.gold} strokeWidth={1} style={{ opacity: 0.5 }} />
-      <div style={{ fontFamily: FONT.story, fontStyle: 'italic', fontSize: compact ? 18 : 20, color: C.textMuted, maxWidth: 420, overflowWrap: 'anywhere' }}>
-        {emptyMessage(status, searchQuery)}
+    <div style={{ padding: compact ? '44px 16px' : '60px 24px', textAlign: 'center', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 14 }}>
+      <RuneStone rune={hint.rune} color={color} size={compact ? 38 : 44} />
+      <div style={{ fontFamily: FONT.story, fontStyle: 'italic', fontSize: compact ? 18 : 20, color: C.textMuted, maxWidth: 420, overflowWrap: 'anywhere', lineHeight: 1.4 }}>
+        {hint.text}
       </div>
+      <button
+        type="button"
+        onClick={hint.onAction}
+        style={{
+          display: 'inline-flex', alignItems: 'center', gap: 8, marginTop: 2,
+          fontFamily: FONT.display, fontSize: 11, fontWeight: 600, letterSpacing: '0.2em', textTransform: 'uppercase',
+          color: C.gold, background: 'rgba(242,207,126,0.06)',
+          border: `1px solid ${C.borderGold}`, borderRadius: 999,
+          padding: '0 22px', minHeight: 44, cursor: 'pointer',
+          WebkitTapHighlightColor: 'transparent', touchAction: 'manipulation',
+        }}
+      >
+        <ElvenStar size={13} color={C.gold} strokeWidth={1.8} />
+        {hint.action}
+      </button>
     </div>
   )
 }
 
-function EmptyState({ status, searchQuery }) {
+function EmptyState({ hint }) {
   return (
     <tr>
       <td colSpan={TOTAL_COLUMNS}>
-        <EmptyNotice status={status} searchQuery={searchQuery} />
+        <EmptyNotice hint={hint} />
       </td>
     </tr>
   )
@@ -884,6 +915,19 @@ export default function MyList({ onNavigate, onEditingChange }) {
 
   const sorted = sortKey !== 'createdAt'
 
+  const emptyHintNow = filtered.length === 0
+    ? emptyHint({
+        total: anime.length, status: activeTab, searchQuery,
+        onBrowse: () => onNavigate('Browse'),
+        onClearFilter: () => { setSearch(''); setParams({ filter: null }) },
+        onShowAll: () => setActiveTab('All'),
+      })
+    : null
+
+  // "Pick one for me": from Plan to Watch, on its tab or on All
+  const planPool = useMemo(() => anime.filter(a => a.status === 'Plan to Watch'), [anime])
+  const canPick  = (activeTab === 'All' || activeTab === 'Plan to Watch') && planPool.length >= 2
+
   const tabs = STATUS_TABS.map((tab) => (
     <StatusTab
       key={tab} label={tab}
@@ -971,7 +1015,8 @@ export default function MyList({ onNavigate, onEditingChange }) {
 
       {/* Count (and, on desktop, the way back to "date added" order: the
           table's columns sort everything else) */}
-      <div style={{ display: 'flex', alignItems: 'center', justifyContent: isCompact ? 'flex-end' : 'space-between', gap: 10, flexWrap: 'wrap', padding: isCompact ? '14px 0 0' : '18px 0 0' }}>
+      <div style={{ display: 'flex', alignItems: 'center', justifyContent: isCompact && !canPick ? 'flex-end' : 'space-between', gap: 10, flexWrap: 'wrap', padding: isCompact ? '14px 0 0' : '18px 0 0', position: 'relative', zIndex: 4 }}>
+        {isCompact && canPick && !loading && <PickOne pool={planPool} onEdit={setEditing} isCompact />}
         {!isCompact && (
           <button
             type="button"
@@ -996,6 +1041,8 @@ export default function MyList({ onNavigate, onEditingChange }) {
             {sortKey === 'createdAt' ? <ArrowIcon dir={sortDir} size={12} /> : <span style={{ opacity: 0.4, display: 'inline-flex' }}><SortBothIcon size={12} /></span>}
           </button>
         )}
+        <span style={{ display: 'inline-flex', alignItems: 'center', gap: 14, marginLeft: 'auto' }}>
+        {!isCompact && canPick && !loading && <PickOne pool={planPool} onEdit={setEditing} isCompact={false} />}
         <span aria-live="polite" style={{ fontSize: 12, color: C.textDim, fontFamily: FONT.display, letterSpacing: '0.16em', textTransform: 'uppercase', display: 'inline-flex', alignItems: 'center', gap: 6 }}>
           {loading ? (
             // Not "0 entries" while the list is still on its way
@@ -1009,6 +1056,7 @@ export default function MyList({ onNavigate, onEditingChange }) {
               <span style={{ color: C.gold, fontWeight: 700 }}>{filtered.length}</span> entr{filtered.length !== 1 ? 'ies' : 'y'}
             </>
           )}
+        </span>
         </span>
       </div>
       <KnotRule color={C.gold} style={{ marginTop: 10 }} />
@@ -1047,7 +1095,7 @@ export default function MyList({ onNavigate, onEditingChange }) {
       ) : isCompact ? (
         <div style={{ display: 'flex', flexDirection: 'column', gap: 8, marginTop: 14 }}>
           {filtered.length === 0 ? (
-            <EmptyNotice status={activeTab} searchQuery={searchQuery} compact />
+            <EmptyNotice hint={emptyHintNow} compact />
           ) : (
             filtered.map((a) => (
               <MobileAnimeCard key={a._id} anime={a} onEdit={() => setEditing(a)} />
@@ -1068,7 +1116,7 @@ export default function MyList({ onNavigate, onEditingChange }) {
               </thead>
               <tbody>
                 {filtered.length === 0
-                  ? <EmptyState status={activeTab} searchQuery={searchQuery} />
+                  ? <EmptyState hint={emptyHintNow} />
                   : filtered.map((a, i) => (
                       <AnimeRow key={a._id} anime={a} index={i} onNavigate={onNavigate} onEdit={() => setEditing(a)} />
                     ))

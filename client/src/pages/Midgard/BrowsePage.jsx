@@ -7,7 +7,8 @@ import { detectDramaType, BLOCKED_GENRES } from '../../utils/tmdbSearch'
 import { C, FONT, TYPE_COLOR } from './theme'
 import { SerpentEmblem, Filigree, RuneStone, KnotRule } from './ornaments'
 import InfoLink from './InfoLink'
-import { tmdbImg, itemTitle, itemDate, cardLabel } from './entryShared'
+import { itemTitle, itemDate, cardLabel } from './entryShared'
+import { tmdbPosterProps } from '../../utils/display'
 import { usePageTitle } from '../../hooks/usePageTitle'
 import { useMyList } from './myListStore'
 import { ListStatusChip, QuickMenu } from './QuickActions'
@@ -262,7 +263,7 @@ function DramaCard({ item, kind, isCompact }) {
           boxShadow: '0 8px 22px rgba(0,0,0,0.45)',
         }}>
           <img
-            src={tmdbImg(item.poster_path, isCompact ? 'w185' : 'w342')}
+            {...tmdbPosterProps(item.poster_path, '(max-width: 1023px) 31vw, 210px')}
             alt="" loading="lazy" decoding="async"
             style={{
               width: '100%', height: '100%', objectFit: 'cover', display: 'block',

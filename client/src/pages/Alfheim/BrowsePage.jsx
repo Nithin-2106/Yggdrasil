@@ -5,6 +5,7 @@ import { useIsCompact } from '../../hooks/useMediaQuery'
 import { usePageTitle } from '../../hooks/usePageTitle'
 import { anilistFetchCached } from '../../utils/anilistClient'
 import { detectAnimeFormat, getCardCover } from '../../utils/anilistAnimeSearch'
+import { anilistPosterProps } from '../../utils/display'
 import { C, FONT, FORMAT_COLOR } from './theme'
 import { ElvenStar, Filigree, RuneStone, KnotRule } from './ornaments'
 import { ErrorNotice, InlineError, BusyNote } from './feedback'
@@ -183,7 +184,7 @@ function AnimeCard({ item, isCompact }) {
           boxShadow: '0 8px 22px rgba(0,0,0,0.45)',
         }}>
           {cover
-            ? <img src={cover} alt="" loading="lazy" style={{
+            ? <img {...anilistPosterProps(item.coverImage, isCompact ? '(max-width: 560px) 30vw, 140px' : '(max-width: 1100px) 22vw, 200px')} alt="" loading="lazy" style={{
                 width: '100%', height: '100%', objectFit: 'cover', display: 'block',
                 transform: hovered ? 'scale(1.06)' : 'none', transition: `transform .6s ${EASE}`,
               }} />

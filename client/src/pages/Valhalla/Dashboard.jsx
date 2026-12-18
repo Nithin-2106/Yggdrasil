@@ -18,7 +18,9 @@ import { C, FONT, TYPE_COLOR, STATUS_COLOR, RANK_COLOR } from './theme'
 import { Filigree, RuneStone, ShieldEmblem, KnotRule } from './ornaments'
 import { clickable, useDialog } from './a11y'
 import { ErrorNotice, AniListBusyNote } from './StatusNotes'
-import { infoPath, cardCover } from './links'
+import { infoPath, cardCover, apiPosterProps, pagePath } from './links'
+import { RelTime, EmptyHint } from './ui'
+import { myScoreColor, myScoreHint } from './uiShared'
 import CoverImg from './CoverImg'
 import { readAdultPref } from './adultPref'
 import { anilistFetch } from '../../utils/anilistClient'
@@ -254,7 +256,7 @@ function MangaCard({ item, isCompact, because }) {
           transition: 'border-color .3s ease, box-shadow .3s ease',
         }}>
           {cover
-            ? <img src={cover} alt="" loading="lazy" style={{ width: '100%', height: '100%', objectFit: 'cover', transform: hovered ? 'scale(1.06)' : 'none', transition: 'transform .6s cubic-bezier(.16,1,.3,1)' }} />
+            ? <img {...apiPosterProps(item, `${w}px`)} alt="" loading="lazy" style={{ width: '100%', height: '100%', objectFit: 'cover', transform: hovered ? 'scale(1.06)' : 'none', transition: 'transform .6s cubic-bezier(.16,1,.3,1)' }} />
             : placeholder(isCompact ? 26 : 34)
           }
           {/* soft shade so badges read on bright art */}
@@ -521,7 +523,7 @@ function ReadingCard({ manga, isCompact, behind }) {
           transition: 'border-color .3s ease, box-shadow .3s ease',
         }}>
           {manga.coverImage
-            ? <CoverImg src={manga.coverImage} alt="" loading="lazy" style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
+            ? <CoverImg src={manga.coverImage} sizes={`${w}px`} alt="" loading="lazy" style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
             : placeholder(isCompact ? 26 : 34)
           }
           <div style={{ position: 'absolute', inset: 0, background: 'linear-gradient(180deg, rgba(12,8,6,0.45), transparent 30%, transparent 55%, rgba(12,8,6,0.85))' }} />
@@ -565,7 +567,7 @@ function ReadingCard({ manga, isCompact, behind }) {
   )
 }
 
-function CurrentlyReadingSection({ manga, isCompact }) {
+function CurrentlyReadingSection({ manga, isCompact, signedIn }) {
   // Most recently updated first (falls back to when it was added)
   const touched = m => new Date(m.updatedAt || m.createdAt || 0).getTime() || 0
   const reading = manga
@@ -573,7 +575,22 @@ function CurrentlyReadingSection({ manga, isCompact }) {
     .sort((a, b) => touched(b) - touched(a))
   // Latest released chapters (MangaUpdates / AniList), cached for hours
   const latest = useLatestChapters(reading)
-  if (!reading.length) return null
+  if (!reading.length) {
+    // Signed in with nothing on the go: a nudge towards Browse
+    if (!signedIn) return null
+    return (
+      <section className="val-section" style={sectionGap(isCompact)}>
+        <SectionHeader title="Currently Reading" rune="ᚹ" isCompact={isCompact} />
+        <EmptyHint
+          compact
+          message="Start a new saga"
+          sub="Nothing marked as Reading yet — find your next one."
+          action={{ label: 'Browse', to: pagePath('Browse') }}
+          style={{ padding: isCompact ? '20px 12px' : '24px 16px', borderRadius: 16, background: 'rgba(26,18,14,0.35)', border: '1px solid rgba(255,255,255,0.05)' }}
+        />
+      </section>
+    )
+  }
   return (
     <section className="val-section" style={sectionGap(isCompact)}>
       <SectionHeader title="Currently Reading" rune="ᚹ" count={reading.length} isCompact={isCompact} />
@@ -771,7 +788,7 @@ function Top10SearchModal({ position, existingIds, onClose, onSaved, isCompact }
                   onMouseLeave={e => { e.currentTarget.style.borderColor = C.borderPrimary }}
                 >
                   {cardCover(item)
-                    ? <img src={cardCover(item)} alt="" style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
+                    ? <img {...apiPosterProps(item, isCompact ? '30vw' : '120px')} alt="" style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
                     : placeholder(24)
                   }
                   {dup && (
@@ -930,7 +947,7 @@ function Top10Card({ entry, index, onEdit, onClear, isCompact, cardRef, drag, ta
         ) : (
           <>
             {entry.coverImage
-              ? <CoverImg src={entry.coverImage} alt="" loading="lazy" draggable={false} style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
+              ? <CoverImg src={entry.coverImage} sizes={`${isCompact ? CARD_W.compact : CARD_W.full}px`} alt="" loading="lazy" draggable={false} style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
               : placeholder(28)
             }
             <div style={{ position: 'absolute', inset: 0, background: 'linear-gradient(180deg, rgba(12,8,6,0.45), transparent 28%)' }} />
@@ -1611,7 +1628,7 @@ function RecentlyAddedCard({ manga, isCompact }) {
         overflow: 'hidden', transition: 'border-color .25s',
       }}>
         {manga.coverImage
-          ? <CoverImg src={manga.coverImage} size="medium" alt="" loading="lazy" style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
+          ? <CoverImg src={manga.coverImage} size="medium" sizes={isCompact ? '36px' : '44px'} alt="" loading="lazy" style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
           : placeholder(16)
         }
       </div>
@@ -1622,21 +1639,22 @@ function RecentlyAddedCard({ manga, isCompact }) {
           transition: 'color .25s', whiteSpace: 'nowrap',
           overflow: 'hidden', textOverflow: 'ellipsis',
         }}>{manga.title}</div>
-        <div style={{ fontSize: 11, color: C.textDim, marginTop: 5, display: 'flex', gap: 10, letterSpacing: '0.04em', alignItems: 'center' }}>
+        <div style={{ fontSize: 11, color: C.textDim, marginTop: 5, display: 'flex', gap: 10, letterSpacing: '0.04em', alignItems: 'center', minWidth: 0, overflow: 'hidden', whiteSpace: 'nowrap' }}>
           <span style={{ color: tColor, opacity: .8, fontFamily: FONT.display, letterSpacing: '0.1em' }}>{type}</span>
-          {manga.year && <span>{manga.year}</span>}
+          {manga.year && !isCompact && <span>{manga.year}</span>}
           {!isCompact && manga.genres?.[0] && <span>{manga.genres[0]}</span>}
+          <RelTime date={manga.createdAt} prefix="Added " style={{ fontFamily: FONT.story, fontStyle: 'italic', fontSize: 12.5, letterSpacing: 0, overflow: 'hidden', textOverflow: 'ellipsis' }} />
         </div>
       </div>
 
       {manga.rating > 0 && (
-        <div style={{
-          fontSize: isCompact ? 13 : 16, fontWeight: 700, color: C.gold,
+        <div title={myScoreHint(manga.rating)} style={{
+          fontSize: isCompact ? 13 : 16, fontWeight: 700, color: myScoreColor(manga.rating),
           minWidth: isCompact ? 28 : 44, textAlign: 'right',
-          textShadow: `0 0 12px ${C.gold}66`, fontFamily: FONT.display, flexShrink: 0,
+          textShadow: `0 0 12px ${myScoreColor(manga.rating)}66`, fontFamily: FONT.display, flexShrink: 0,
         }}>
-          {manga.rating}
-          <span style={{ fontSize: 9, color: C.textDim, fontWeight: 400 }}>/10</span>
+          <span aria-hidden="true">{manga.rating}<span style={{ fontSize: 9, color: C.textDim, fontWeight: 400 }}>/10</span></span>
+          <span className="val-sr">My rating: {myScoreHint(manga.rating)}</span>
         </div>
       )}
       <div style={{
@@ -1692,7 +1710,7 @@ export default function Dashboard({ isCompact = false }) {
         <StatsRow manga={manga} loading={loading} isCompact={isCompact} />
       )}
       <TrendingSection dash={dash} isCompact={isCompact} />
-      {!loading && !error && <CurrentlyReadingSection manga={manga} isCompact={isCompact} />}
+      {!loading && !error && <CurrentlyReadingSection manga={manga} isCompact={isCompact} signedIn={!!user} />}
       <Top10Section isCompact={isCompact} />
       <RecentlyReleasedSection dash={dash} isCompact={isCompact} />
       <ExploreSection dash={dash} isCompact={isCompact} />
