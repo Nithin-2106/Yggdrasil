@@ -8,6 +8,7 @@ import axios from 'axios'
 import { useAuth } from '../../context/AuthContext'
 import { useUndoToast } from '../../components/UndoToast'
 import { API, kindOf, listKey, quickAddPayload, restorable, statusPatch } from './entryShared'
+import { isOfflineId } from '../../utils/offline'
 
 export const MyListContext = createContext(null)
 
@@ -15,8 +16,8 @@ const noop = () => {}
 const rejectSignedOut = () => Promise.reject(new Error('Not signed in'))
 // Outside the provider (never in practice): an empty, signed-out list
 const FALLBACK = {
-  entries: [], status: 'signedOut', signedIn: false, ready: false, loading: false, error: false,
-  find: () => null, retry: noop, reload: () => Promise.resolve(), upsert: noop, removeLocal: noop,
+  entries: [], status: 'signedOut', signedIn: false, ready: false, loading: false, error: false, offlineCopy: false,
+  find: () => null, resolve: e => e, retry: noop, reload: () => Promise.resolve(), upsert: noop, removeLocal: noop,
   setStatus: rejectSignedOut, add: rejectSignedOut, announceRemoval: noop, showMessage: noop, showUndo: noop,
   undoProps: { toast: null, onClose: noop, duration: 0 },
 }
@@ -33,7 +34,8 @@ export function useMyListState() {
   // The last load: whose list, which attempt, and how it went. The status
   // shown is derived: 'pending' (auth resolving) | 'signedOut' | 'loading'
   // (no load for this user + attempt yet) | 'ready' | 'error'.
-  const [state, setState] = useState({ entries: [], status: 'idle', user: null, attempt: -1 })
+  // `offline`: the list came from this device's offline copy, not the server
+  const [state, setState] = useState({ entries: [], status: 'idle', user: null, attempt: -1, offline: false })
   const [attempt, setAttempt] = useState(0)
   const undo = useUndoToast(7000)
   const { show: showToast } = undo
@@ -47,17 +49,16 @@ export function useMyListState() {
       .then(r => {
         if (gen !== generation.current) return
         // Anything but a list (an HTML error page, a proxy reply) is a failed load
-        if (isList(r.data)) setState({ entries: r.data, status: 'ready', user, attempt })
-        else setState({ entries: [], status: 'error', user, attempt })
+        if (isList(r.data)) setState({ entries: r.data, status: 'ready', user, attempt, offline: !!r.fromOfflineCopy })
+        else setState({ entries: [], status: 'error', user, attempt, offline: false })
       })
       .catch(err => {
         if (gen !== generation.current) return
         console.error('Midgard list load error:', err)
-        setState({ entries: [], status: 'error', user, attempt })
+        setState({ entries: [], status: 'error', user, attempt, offline: false })
       })
   }, [user, authLoading, attempt])
 
-  const current = !authLoading && !!user && state.user === user && state.attempt === attempt
 
   const retry = useCallback(() => setAttempt(a => a + 1), [])
 
@@ -66,11 +67,38 @@ export function useMyListState() {
     const gen = generation.current
     try {
       const r = await axios.get(API)
-      if (gen === generation.current && isList(r.data)) setState(s => ({ ...s, entries: r.data, status: 'ready' }))
+      if (gen === generation.current && isList(r.data)) setState(s => ({ ...s, entries: r.data, status: 'ready', offline: !!r.fromOfflineCopy }))
     } catch (err) {
       console.error('Midgard list reload error:', err)
     }
   }, [])
+
+  // Changes made offline have just been sent: reload quietly so entries
+  // added offline get their real ids (and anything the server refused goes).
+  // Back online with a list read from the device copy: refresh it too.
+  const isCurrent = !authLoading && !!user && state.user === user && state.attempt === attempt
+  const showingOfflineCopy = isCurrent && state.offline
+  useEffect(() => {
+    if (authLoading || !user) return undefined
+    const onSynced = e => {
+      const types = e?.detail?.types
+      if (!Array.isArray(types) || !types.length || types.includes('drama')) reload()
+    }
+    let timer = 0
+    const onOnline = () => {
+      if (!showingOfflineCopy) return
+      clearTimeout(timer)
+      // A moment for the outbox to go first (it reloads again when done)
+      timer = setTimeout(reload, 2500)
+    }
+    window.addEventListener('ygg:offline-synced', onSynced)
+    window.addEventListener('online', onOnline)
+    return () => {
+      clearTimeout(timer)
+      window.removeEventListener('ygg:offline-synced', onSynced)
+      window.removeEventListener('online', onOnline)
+    }
+  }, [user, authLoading, reload, showingOfflineCopy])
 
   const upsert = useCallback(saved => {
     if (!saved?._id) return
@@ -84,8 +112,8 @@ export function useMyListState() {
     setState(s => ({ ...s, entries: s.entries.filter(e => e._id !== id) }))
   }, [])
 
-  const entries = current ? state.entries : EMPTY
-  const status = authLoading ? 'pending' : !user ? 'signedOut' : current ? state.status : 'loading'
+  const entries = isCurrent ? state.entries : EMPTY
+  const status = authLoading ? 'pending' : !user ? 'signedOut' : isCurrent ? state.status : 'loading'
 
   const byKey = useMemo(() => {
     const map = new Map()
@@ -93,6 +121,17 @@ export function useMyListState() {
     return map
   }, [entries])
   const find = useCallback((kind, id) => (id == null ? null : byKey.get(listKey(kind, id)) || null), [byKey])
+
+  // The list's current copy of an entry a page is holding on to (an editor
+  // left open). An entry added offline is matched by its TMDB id once the
+  // sync has given it its real id, so saving it doesn't hit the old one.
+  const resolve = useCallback(entry => {
+    if (!entry?._id) return entry
+    const same = entries.find(e => e._id === entry._id)
+    if (same) return same
+    if (isOfflineId(entry._id) && entry.tmdbId != null) return byKey.get(listKey(kindOf(entry), entry.tmdbId)) || entry
+    return entry
+  }, [entries, byKey])
 
   // Immediate status change with an optimistic update; reverts and rejects
   // when the server refuses.
@@ -152,8 +191,9 @@ export function useMyListState() {
     ready: status === 'ready',
     loading: status === 'loading' || status === 'pending',
     error: status === 'error',
-    find, retry, reload, upsert, removeLocal, setStatus, add, announceRemoval, showMessage,
+    offlineCopy: showingOfflineCopy,
+    find, resolve, retry, reload, upsert, removeLocal, setStatus, add, announceRemoval, showMessage,
     showUndo: showToast,
     undoProps,
-  }), [entries, status, user, find, retry, reload, upsert, removeLocal, setStatus, add, announceRemoval, showMessage, showToast, undoProps])
+  }), [entries, status, user, showingOfflineCopy, find, resolve, retry, reload, upsert, removeLocal, setStatus, add, announceRemoval, showMessage, showToast, undoProps])
 }

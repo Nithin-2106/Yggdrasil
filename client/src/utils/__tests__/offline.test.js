@@ -1,0 +1,149 @@
+import { describe, it, expect, beforeAll, beforeEach } from 'vitest'
+import axios from 'axios'
+import { installOffline, flushOutbox, getOfflineStatus, clearOfflineData } from '../offline'
+
+// A fake server: `online` decides whether requests reach it.
+let online = true
+let server = []
+const calls = []
+let nextId = 1
+
+function reply(config, status, data) {
+  const res = { data, status, statusText: '', headers: {}, config }
+  if (status >= 400) {
+    const err = new Error(`Request failed ${status}`)
+    err.response = res
+    err.config = config
+    return Promise.reject(err)
+  }
+  return Promise.resolve(res)
+}
+
+axios.defaults.adapter = config => {
+  calls.push(`${config.method} ${config.url}`)
+  if (!online) {
+    const err = new Error('Network Error')
+    err.code = 'ERR_NETWORK'
+    err.config = config
+    return Promise.reject(err)
+  }
+  const body = typeof config.data === 'string' ? JSON.parse(config.data) : config.data
+  const [, , , , id] = config.url.split('/')
+  if (config.method === 'get') return reply(config, 200, server)
+  if (config.method === 'post') {
+    if (server.some(e => e.anilistId === body.anilistId)) return reply(config, 409, { message: 'This title is already in your list' })
+    const e = { ...body, _id: `real${nextId++}` }
+    server = [e, ...server]
+    return reply(config, 201, e)
+  }
+  if (config.method === 'put') {
+    server = server.map(e => (e._id === id ? { ...e, ...body } : e))
+    return reply(config, 200, server.find(e => e._id === id))
+  }
+  if (config.method === 'delete') {
+    server = server.filter(e => e._id !== id)
+    return reply(config, 200, { message: 'Deleted' })
+  }
+  return reply(config, 405, {})
+}
+
+beforeAll(() => {
+  // Just enough of a browser for the offline layer (no IndexedDB: it keeps
+  // its copy in memory, which is what the fallback does in private modes)
+  const store = new Map()
+  globalThis.localStorage = {
+    getItem: k => (store.has(k) ? store.get(k) : null),
+    setItem: (k, v) => store.set(k, String(v)),
+    removeItem: k => store.delete(k),
+  }
+  if (!globalThis.window) {
+    const target = new EventTarget()
+    globalThis.window = {
+      addEventListener: target.addEventListener.bind(target),
+      removeEventListener: target.removeEventListener.bind(target),
+      dispatchEvent: target.dispatchEvent.bind(target),
+    }
+  }
+  localStorage.setItem('mimir_token', 't')
+  localStorage.setItem('ygg:user', JSON.stringify({ id: 'u1' }))
+  installOffline()
+})
+
+beforeEach(async () => {
+  online = true
+  server = [{ _id: 'real0', anilistId: 1, title: 'Old', status: 'Watching' }]
+  calls.length = 0
+  await clearOfflineData('u1')
+})
+
+describe('offline lists', () => {
+  it('answers list reads from the device copy when offline', async () => {
+    await axios.get('/api/media/anime')
+    online = false
+    const res = await axios.get('/api/media/anime')
+    expect(res.fromOfflineCopy).toBe(true)
+    expect(res.data.map(e => e.title)).toEqual(['Old'])
+    const one = await axios.get('/api/media/anime', { params: { anilistId: 1 } })
+    expect(one.data).toHaveLength(1)
+  })
+
+  it('queues offline changes and sends them in order when back online', async () => {
+    await axios.get('/api/media/anime')
+    online = false
+    const added = await axios.post('/api/media/anime', { anilistId: 2, title: 'New', status: 'Watching' })
+    expect(added.offlineQueued).toBe(true)
+    expect(added.data._id).toMatch(/^offline-/)
+    // Editing the offline entry folds into its pending add
+    await axios.put(`/api/media/anime/${added.data._id}`, { status: 'Completed' })
+    await axios.put('/api/media/anime/real0', { status: 'Dropped' })
+    expect(getOfflineStatus().pending).toBe(2)
+
+    // The offline list already shows the changes
+    const offlineList = (await axios.get('/api/media/anime')).data
+    expect(offlineList.find(e => e.anilistId === 2).status).toBe('Completed')
+    expect(offlineList.find(e => e._id === 'real0').status).toBe('Dropped')
+
+    // A second add of the same title is refused straight away
+    await expect(axios.post('/api/media/anime', { anilistId: 2, title: 'New' })).rejects.toMatchObject({ response: { status: 409 } })
+
+    online = true
+    await flushOutbox()
+    expect(getOfflineStatus().pending).toBe(0)
+    expect(server.find(e => e.anilistId === 2).status).toBe('Completed')
+    expect(server.find(e => e._id === 'real0').status).toBe('Dropped')
+  })
+
+  it('cancels an offline add that is deleted before syncing', async () => {
+    await axios.get('/api/media/anime')
+    online = false
+    const added = await axios.post('/api/media/anime', { anilistId: 3, title: 'Gone' })
+    await axios.delete(`/api/media/anime/${added.data._id}`)
+    expect(getOfflineStatus().pending).toBe(0)
+    online = true
+    calls.length = 0
+    await flushOutbox()
+    expect(calls).toEqual([])
+  })
+
+  it('drops a change the server refuses and reports it', async () => {
+    await axios.get('/api/media/anime')
+    online = false
+    await axios.post('/api/media/anime', { anilistId: 9, title: 'Elsewhere' })
+    // Meanwhile it was added from another device
+    server = [{ _id: 'realX', anilistId: 9, title: 'Elsewhere' }, ...server]
+    online = true
+    let detail
+    window.addEventListener('ygg:offline-synced', e => { detail = e.detail }, { once: true })
+    await flushOutbox()
+    expect(getOfflineStatus().pending).toBe(0)
+    expect(detail.failed[0].message).toMatch(/already in your list/)
+  })
+
+  it('keeps the device copy in step with online changes', async () => {
+    await axios.get('/api/media/anime')
+    await axios.put('/api/media/anime/real0', { status: 'Completed' })
+    online = false
+    const res = await axios.get('/api/media/anime')
+    expect(res.data[0].status).toBe('Completed')
+  })
+})

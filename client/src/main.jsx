@@ -11,6 +11,10 @@ import '@fontsource/cinzel-decorative/900.css'
 import '@fontsource/cormorant-garamond/400-italic.css'
 import './index.css'
 import App from './App.jsx'
+import { installOffline } from './utils/offline'
+
+// Your lists stay readable offline, and changes made offline sync later.
+installOffline()
 
 // Older builds cached personal /api responses for offline use. Drop that
 // cache so no one's list data lingers on a shared device.

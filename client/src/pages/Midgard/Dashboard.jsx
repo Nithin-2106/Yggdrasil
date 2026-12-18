@@ -18,6 +18,7 @@ import { ListStatusChip, QuickMenu } from './QuickActions'
 import { tmdbPosterProps, ratingLabel } from '../../utils/display'
 import RelTime from './RelTime'
 import EmptyHint from './EmptyHint'
+import PendingSyncMark from './PendingSync'
 
 const TMDB_BASE  = '/api/tmdb'
 const TOP10_API  = '/api/top10'
@@ -1898,7 +1899,9 @@ function RecentlyAddedCard({ drama, onEdit, isCompact }) {
           <span style={{ color: tColor, opacity: .8, fontFamily: FONT.display, letterSpacing: '0.1em' }}>{typeLabel(type, isCompact)}</span>
           {drama.year && <span>{drama.year}</span>}
           {!isCompact && drama.genres?.[0] && <span>{drama.genres[0]}</span>}
-          <RelTime date={drama.createdAt} short={isCompact} style={{ whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', minWidth: 0 }} />
+          {drama.pendingSync
+            ? <PendingSyncMark compact={isCompact} style={{ minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis' }} />
+            : <RelTime date={drama.createdAt} short={isCompact} style={{ whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', minWidth: 0 }} />}
         </div>
       </div>
 
@@ -2175,7 +2178,7 @@ export default function Dashboard({ isCompact = false }) {
         <EntryModal
           key={editing._id}
           tmdbData={null}
-          existingEntry={editing}
+          existingEntry={myList.resolve(editing)}
           onClose={closeEdit}
           onSaved={handleSaved}
           onDeleted={handleDeleted}

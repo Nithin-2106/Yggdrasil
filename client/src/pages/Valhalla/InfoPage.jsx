@@ -312,6 +312,20 @@ function ReleaseLedger({ media, isCompact, sectionStyle }) {
   const unhide = () => { setLedgerHidden(media.id, false); setState(s => ({ ...s, loading: true })); setHidden(false) }
   const retry = () => { setState(s => ({ ...s, loading: true })); setAttempt(a => a + 1) }
 
+  // Offline the ledger stays out of the way, and comes back by itself
+  // when the connection returns
+  const [offline, setOffline] = useState(() => typeof navigator !== 'undefined' && navigator.onLine === false)
+  useEffect(() => {
+    const goOffline = () => setOffline(true)
+    const goOnline = () => { setOffline(false); setAttempt(a => a + 1) }
+    window.addEventListener('offline', goOffline)
+    window.addEventListener('online', goOnline)
+    return () => {
+      window.removeEventListener('offline', goOffline)
+      window.removeEventListener('online', goOnline)
+    }
+  }, [])
+
   const smallBtn = {
     fontFamily: FONT.display, fontSize: 10, fontWeight: 600, letterSpacing: '0.16em',
     color: C.textMuted, background: 'transparent', border: '1px solid rgba(255,255,255,0.12)',
@@ -333,6 +347,7 @@ function ReleaseLedger({ media, isCompact, sectionStyle }) {
   const m = loading ? null : state.match
 
   if (m === MU_UNAVAILABLE) {
+    if (offline) return null
     return (
       <div className="val-section" role="status" style={{ ...noteLine, ...sectionStyle }}>
         <span>MangaUpdates unavailable</span>

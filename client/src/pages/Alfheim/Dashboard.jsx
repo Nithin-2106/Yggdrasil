@@ -25,6 +25,7 @@ import { useAnimeList, useListStatus, showUndo } from './listStore'
 import QuickMenu, { InListChip, DotsIcon } from './QuickMenu'
 import { fetchAiring, fetchRecommendations } from './alfheimQueries'
 import RelativeDate from './RelativeDate'
+import { SyncMarker } from './SyncMarker'
 import { anilistPosterProps, storedAnilistPosterProps, ratingColor, ratingLabel } from '../../utils/display'
 
 const TOP10_LIST = '/api/animetop10/list'
@@ -1792,7 +1793,9 @@ function RecentlyAddedCard({ anime, isCompact }) {
           {anime.format && <span style={{ color: C.primary, opacity: .8, fontFamily: FONT.display, letterSpacing: '0.1em' }}>{anime.format}</span>}
           {anime.year && <span>{anime.year}</span>}
           {!isCompact && anime.genres?.[0] && <span>{anime.genres[0]}</span>}
-          <RelativeDate at={anime.createdAt} prefix="" style={{ color: C.textDim, overflow: 'hidden', textOverflow: 'ellipsis', minWidth: 0 }} />
+          {anime.pendingSync
+            ? <SyncMarker entry={anime} compact={isCompact} />
+            : <RelativeDate at={anime.createdAt} prefix="" style={{ color: C.textDim, overflow: 'hidden', textOverflow: 'ellipsis', minWidth: 0 }} />}
         </div>
       </div>
 

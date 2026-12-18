@@ -9,7 +9,8 @@
   transition: transform .35s cubic-bezier(.16, 1, .3, 1), opacity .25s;
 }
 .ygg-net.is-off, .ygg-net.is-back { transform: translate(-50%, 0); opacity: 1; }
-.ygg-net.is-back { color: #dff9ee; background: rgba(12, 48, 38, .94); border-color: rgba(110, 231, 168, .55); }
+.ygg-net.is-warn { color: #fff1d6; background: rgba(60, 40, 10, .95); border-color: rgba(243, 201, 105, .6); }
+.ygg-net.is-back:not(.is-warn) { color: #dff9ee; background: rgba(12, 48, 38, .94); border-color: rgba(110, 231, 168, .55); }
 .ygg-net svg { width: 18px; height: 18px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; }
 
 .ygg-saved {

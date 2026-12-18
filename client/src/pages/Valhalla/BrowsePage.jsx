@@ -1,6 +1,14 @@
 // client/src/pages/Valhalla/BrowsePage.jsx
-import { useState, useEffect, useRef, useCallback } from 'react'
-import { Link } from 'react-router-dom'
+//
+// Browse AniList's manga by Trending / Top Rated / Popular / Recent, with
+// type (country), genre and year filters. One page loads at first and
+// "Show more" adds the next, so AniList's shared ~30-a-minute budget is
+// never spent in a burst. Everything the reader picks lives in the URL,
+// and what's been loaded is kept for the tab (sessionStorage, public
+// AniList data only), so Back and reloads come back to the same cards
+// and the same spot.
+import { useState, useEffect, useRef, useId } from 'react'
+import { Link, useLocation, useNavigationType } from 'react-router-dom'
 import { useIsCompact } from '../../hooks/useMediaQuery'
 import { usePageTitle } from '../../hooks/usePageTitle'
 import { anilistFetchCached } from '../../utils/anilistClient'
@@ -15,24 +23,22 @@ import { useMangaList } from './listCache'
 import { useListEntry } from './listIndex'
 import { InListChip, QuickMenu } from './quickActions'
 
-// Browse pages are kept in memory for 15 minutes, so flipping between sort
-// tabs and formats doesn't spend AniList's ~30-a-minute budget again.
+// Pages are kept in memory for 15 minutes (page 1 also on this device,
+// so Browse still shows something offline), so flipping between tabs
+// doesn't spend AniList's budget again.
 const BROWSE_TTL = 15 * 60 * 1000
 
-// A tab not opened yet this visit waits this long before asking AniList, so
-// flicking through tabs doesn't queue requests for ones the reader skips.
+// A view not opened yet this visit waits this long before asking AniList,
+// so flicking through tabs doesn't queue requests for ones the reader
+// skips (and React's dev-mode double mount sends nothing twice).
 const SETTLE_MS = 250
-const loadedTabs = new Set()
+const openedViews = new Set()
 
 const PER_PAGE  = 25
-const PAGE_SIZE = 24
-
-// How far down each sort + realm the reader had revealed, for the tab's
-// lifetime, so Back from an Info page renders that many cards again and the
-// scroll restore can reach the spot. More pages are fetched on return when
-// the first two don't cover it (up to MAX_RESTORE_PAGES).
-const visibleMemory = new Map()
-const MAX_RESTORE_PAGES = 12
+// A page whose titles all drop out (no cover, already shown) is followed
+// by at most one more, one after the other — never a burst.
+const MIN_NEW   = 10
+const MAX_CHAIN = 2
 const RADIUS    = 12
 
 // Runes: Thurisaz (the force of the crowd), Tiwaz (glory), Fehu (wealth of
@@ -51,6 +57,18 @@ const TYPE_FILTERS = [
   { key: 'manhua', label: 'Manhua', color: TYPE_COLOR.Manhua, country: 'CN' },
 ]
 
+// AniList's genres (the adult-only one left out: Browse is all-ages)
+const GENRES = [
+  'Action', 'Adventure', 'Comedy', 'Drama', 'Ecchi', 'Fantasy', 'Horror', 'Mahou Shoujo', 'Mecha',
+  'Music', 'Mystery', 'Psychological', 'Romance', 'Sci-Fi', 'Slice of Life', 'Sports', 'Supernatural', 'Thriller',
+]
+const YEAR_MIN = 1950
+const YEAR_MAX = new Date().getFullYear() + 1
+const YEARS = Array.from({ length: YEAR_MAX - YEAR_MIN + 1 }, (_, i) => YEAR_MAX - i)
+
+const SORT_KEYS = SORT_MODES.map(m => m.key)
+const TYPE_KEYS = TYPE_FILTERS.map(f => f.key)
+
 const MEDIA_FIELDS = `
   id
   title { english romaji native }
@@ -65,36 +83,149 @@ const MEDIA_FIELDS = `
   startDate { year }
 `
 
-function buildQuery(sortKey, typeKey, page) {
-  const mode    = SORT_MODES.find(m => m.key === sortKey)
-  const filter  = TYPE_FILTERS.find(f => f.key === typeKey)
-  const sort    = mode?.sort || 'TRENDING_DESC'
-  const country = filter?.country || null
-  const countryFilter = country ? `countryOfOrigin: "${country}"` : ''
-  // Recently Released relies on startDate for both sorting and meaning — titles with
-  // no recorded start date must be excluded server-side, otherwise they sort to the
-  // top of the list ahead of anything that actually has a date.
-  const dateFilter = sortKey === 'recent' ? 'startDate_greater: 10000101' : ''
-
-  return {
-    query: `
-      query ($page: Int) {
-        Page(page: $page, perPage: ${PER_PAGE}) {
-          pageInfo { hasNextPage }
-          media(
-            type: MANGA
-            format_not_in: [NOVEL, MUSIC]
-            sort: [${sort}]
-            status_not: NOT_YET_RELEASED
-            isAdult: false
-            ${countryFilter}
-            ${dateFilter}
-          ) { ${MEDIA_FIELDS} }
-        }
-      }
-    `,
-    variables: { page },
+// One query for every view; filters that aren't set are left out of the
+// variables, and AniList then doesn't apply them. ID breaks ties, so a
+// title can't slip between pages (or show on two) when scores are equal.
+const BROWSE_QUERY = `
+  query ($page: Int, $sort: [MediaSort], $country: CountryCode, $genres: [String], $after: FuzzyDateInt, $before: FuzzyDateInt) {
+    Page(page: $page, perPage: ${PER_PAGE}) {
+      pageInfo { hasNextPage }
+      media(
+        type: MANGA
+        format_not_in: [NOVEL]
+        sort: $sort
+        status_not: NOT_YET_RELEASED
+        isAdult: false
+        countryOfOrigin: $country
+        genre_in: $genres
+        startDate_greater: $after
+        startDate_lesser: $before
+      ) { ${MEDIA_FIELDS} }
+    }
   }
+`
+
+const clampYear = v => {
+  const n = parseInt(v, 10)
+  return Number.isInteger(n) && n >= YEAR_MIN && n <= YEAR_MAX ? n : null
+}
+
+/** The view the URL asks for. */
+function readFilters(params) {
+  const genres = (params.get('genres') || '').split(',').filter(g => GENRES.includes(g))
+  let from = clampYear(params.get('from'))
+  let to   = clampYear(params.get('to'))
+  if (from && to && from > to) [from, to] = [to, from]
+  return {
+    sort:   pick(params, 'sort', SORT_KEYS, 'trending'),
+    type:   pick(params, 'type', TYPE_KEYS, 'all'),
+    genres: [...new Set(genres)].sort(),
+    from, to,
+  }
+}
+const viewKey = f => JSON.stringify([f.sort, f.type, f.genres, f.from, f.to])
+const keyToFilters = key => {
+  const [sort, type, genres, from, to] = JSON.parse(key)
+  return { sort, type, genres, from, to }
+}
+
+function variablesFor(f, page) {
+  const mode    = SORT_MODES.find(m => m.key === f.sort) || SORT_MODES[0]
+  const country = TYPE_FILTERS.find(t => t.key === f.type)?.country
+  // Recently Released only makes sense for titles with a start date
+  // (undated ones would otherwise sort first), so it always has a floor.
+  let after = f.from ? (f.from - 1) * 10000 + 1231 : null
+  if (!after && f.sort === 'recent') after = 10000101
+  const vars = { page, sort: [mode.sort, 'ID_DESC'] }
+  if (country) vars.country = country
+  if (f.genres.length) vars.genres = f.genres
+  if (after) vars.after = after
+  if (f.to) vars.before = (f.to + 1) * 10000
+  return vars
+}
+
+function fetchBrowsePage(filters, page) {
+  return anilistFetchCached(BROWSE_QUERY, variablesFor(filters, page), { ttl: BROWSE_TTL, persist: page === 1 })
+}
+
+// ── Kept for the tab: loaded cards per view, and scroll per history entry ──
+const SAVE_KEY   = 'val:browse:v2'
+const SAVE_VIEWS = 4
+const SAVE_MAX   = 300
+
+function readSaved() {
+  try { return JSON.parse(window.sessionStorage.getItem(SAVE_KEY) || '{}') || {} } catch { return {} }
+}
+function writeSaved(data) {
+  try { window.sessionStorage.setItem(SAVE_KEY, JSON.stringify(data)) } catch { /* full or blocked */ }
+}
+function savedView(key) {
+  const v = readSaved().views?.[key]
+  if (!v || !Array.isArray(v.items) || !v.items.length || Date.now() - v.at > BROWSE_TTL) return null
+  return v
+}
+function saveView(key, view) {
+  const data = readSaved()
+  const views = { ...(data.views || {}) }
+  delete views[key]
+  views[key] = { items: view.items.slice(0, SAVE_MAX), nextPage: view.nextPage, ended: view.ended, at: Date.now() }
+  const keys = Object.keys(views)
+  keys.slice(0, Math.max(0, keys.length - SAVE_VIEWS)).forEach(k => delete views[k])
+  writeSaved({ ...data, views })
+}
+function saveScroll(locKey, y) {
+  const data = readSaved()
+  const scroll = { ...(data.scroll || {}), [locKey]: y }
+  const keys = Object.keys(scroll)
+  keys.slice(0, Math.max(0, keys.length - 20)).forEach(k => delete scroll[k])
+  writeSaved({ ...data, scroll })
+}
+
+/** A view's starting state: what was loaded before, or nothing yet. */
+function startView(key) {
+  const saved = savedView(key)
+  return saved
+    ? { key, items: saved.items, nextPage: saved.nextPage, ended: saved.ended, status: 'idle', restored: true }
+    : { key, items: [], nextPage: 1, ended: false, status: 'loading', restored: false }
+}
+
+// Keeps titles worth a card: with a cover, not shown already, and dated
+// when the view is Recently Released.
+function keepNew(media, seen, sortKey) {
+  const out = []
+  for (const i of media) {
+    if (!i?.id || seen.has(i.id)) continue
+    if (!getCover(i)) continue
+    if (sortKey === 'recent' && !i.startDate?.year) continue
+    seen.add(i.id)
+    out.push(i)
+  }
+  return out
+}
+
+/**
+ * Loads the next page of a view (and, if it brought fewer than MIN_NEW new
+ * cards, one more after it). Resolves `{ items, nextPage, ended, error }`,
+ * or null when `isCancelled()` turns true meanwhile.
+ */
+async function loadMore(key, base, isCancelled) {
+  const filters = keyToFilters(key)
+  const seen = new Set(base.items.map(i => i.id))
+  let items = base.items
+  let page = base.nextPage
+  let added = 0
+  for (let n = 0; n < MAX_CHAIN; n++) {
+    const data = await fetchBrowsePage(filters, page)
+    if (isCancelled()) return null
+    if (!data?.Page) return { items, nextPage: page, ended: false, error: added === 0 }
+    const fresh = keepNew(data.Page.media || [], seen, filters.sort)
+    items = fresh.length ? [...items, ...fresh] : items
+    added += fresh.length
+    page += 1
+    if (!data.Page.pageInfo?.hasNextPage) return { items, nextPage: page, ended: true, error: false }
+    if (added >= MIN_NEW) break
+  }
+  return { items, nextPage: page, ended: false, error: false }
 }
 
 function typeColor(item) {
@@ -114,13 +245,6 @@ function getCover(item) {
 function formatScore(score) {
   if (!score) return null
   return (score / 10).toFixed(1)
-}
-
-// A title only belongs in "Recently Released" if it actually has a start date —
-// this is the client-side backstop for the server-side dateFilter above.
-function isValidForSort(item, sortKey) {
-  if (sortKey !== 'recent') return true
-  return Boolean(item.startDate?.year)
 }
 
 // ── UI atoms ──────────────────────────────────────────────────────────────────
@@ -346,197 +470,340 @@ function TypePill({ filter, active, onClick, isCompact }) {
   )
 }
 
-function ScrollSentinel({ onVisible }) {
-  const ref = useRef(null)
-  useEffect(() => {
-    const el = ref.current
-    if (!el) return
-    const observer = new IntersectionObserver(
-      entries => { if (entries[0].isIntersecting) onVisible() },
-      { rootMargin: '600px' }
-    )
-    observer.observe(el)
-    return () => observer.disconnect()
-  }, [onVisible])
-  return <div ref={ref} style={{ height: '1px' }} />
-}
-
 const tinyLabel = {
   fontSize: 9.5, letterSpacing: '0.28em', color: C.textMuted, fontFamily: FONT.display,
   fontWeight: 600, textTransform: 'uppercase', flexShrink: 0,
 }
 
-// ── Main ──────────────────────────────────────────────────────────────────────
+const svgBase = { fill: 'none', stroke: 'currentColor', strokeLinecap: 'round', strokeLinejoin: 'round', 'aria-hidden': true }
 
-const SORT_KEYS = SORT_MODES.map(m => m.key)
-const TYPE_KEYS = TYPE_FILTERS.map(f => f.key)
+function FilterIcon({ size = 15 }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 24 24" {...svgBase} strokeWidth="1.9">
+      <path d="M4 6h16M7 12h10M10 18h4" />
+    </svg>
+  )
+}
+function XIcon({ size = 11 }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 24 24" {...svgBase} strokeWidth="2.4">
+      <path d="M6 6l12 12M18 6L6 18" />
+    </svg>
+  )
+}
+function ChevronIcon({ size = 12, up = false }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 24 24" {...svgBase} strokeWidth="2.2" style={{ transform: up ? 'rotate(180deg)' : 'none', transition: 'transform .25s' }}>
+      <path d="M6 9l6 6 6-6" />
+    </svg>
+  )
+}
+function ArrowUpIcon({ size = 18 }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 24 24" {...svgBase} strokeWidth="2">
+      <path d="M12 19V5M6 11l6-6 6 6" />
+    </svg>
+  )
+}
+
+// A filter that's on, shown as a removable chip under the filter row
+function ActiveChip({ label, onRemove }) {
+  return (
+    <button
+      type="button"
+      onClick={onRemove}
+      aria-label={`Remove filter: ${label}`}
+      className="val-br-chip"
+      style={{
+        display: 'inline-flex', alignItems: 'center', gap: 7, minHeight: 36, padding: '0 12px 0 14px',
+        borderRadius: 999, cursor: 'pointer', whiteSpace: 'nowrap', maxWidth: '100%',
+        fontFamily: FONT.display, fontSize: 10.5, fontWeight: 600, letterSpacing: '0.12em',
+        color: C.gold, background: C.goldSoft, border: `1px solid ${C.gold}55`,
+      }}
+    >
+      <span style={{ overflow: 'hidden', textOverflow: 'ellipsis' }}>{label}</span>
+      <XIcon />
+    </button>
+  )
+}
+
+const selectStyle = {
+  minHeight: 44, padding: '0 34px 0 14px', borderRadius: 12, boxSizing: 'border-box', width: '100%',
+  fontFamily: FONT.display, fontSize: 13, letterSpacing: '0.06em', color: C.text,
+  background: `${C.input} url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%23F5CF78' stroke-width='2.2' stroke-linecap='round'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E") no-repeat right 12px center`,
+  border: `1px solid ${C.borderGold}`, appearance: 'none', WebkitAppearance: 'none', cursor: 'pointer',
+}
+
+// Genres and years: AniList filters these itself, so every page is full
+function FilterPanel({ id, filters, onToggleGenre, onYear, onClear, hasFilters, isCompact }) {
+  const genreLabel = useId()
+  const fromId = useId()
+  const toId = useId()
+  return (
+    <div id={id} role="group" aria-label="Genre and year filters" style={{
+      position: 'relative', borderRadius: 16, padding: isCompact ? '16px 14px' : '18px 20px', marginBottom: isCompact ? 18 : 22,
+      background: 'linear-gradient(180deg, rgba(38,26,19,0.66), rgba(26,18,14,0.5))',
+      border: '1px solid rgba(255,255,255,0.07)', boxShadow: 'inset 0 1px 0 rgba(255,255,255,0.05)',
+      animation: 'val-rise .35s cubic-bezier(.16,1,.3,1)',
+    }}>
+      <div id={genreLabel} style={{ ...tinyLabel, marginBottom: 10 }}>Genres</div>
+      <div role="group" aria-labelledby={genreLabel} style={{ display: 'flex', flexWrap: 'wrap', gap: 6, marginBottom: 18 }}>
+        {GENRES.map(g => {
+          const on = filters.genres.includes(g)
+          return (
+            <button
+              key={g}
+              type="button"
+              aria-pressed={on}
+              onClick={() => onToggleGenre(g)}
+              className="val-br-genre"
+              style={{
+                minHeight: isCompact ? 44 : 34, padding: '0 13px', borderRadius: 999, cursor: 'pointer',
+                fontFamily: FONT.story, fontSize: isCompact ? 15 : 14.5, fontWeight: 600, whiteSpace: 'nowrap',
+                color: on ? C.bg : C.textMuted,
+                background: on ? C.gold : 'rgba(255,255,255,0.03)',
+                border: `1px solid ${on ? C.gold : 'rgba(255,255,255,0.1)'}`,
+                boxShadow: on ? `0 0 14px ${C.gold}44` : 'none',
+              }}
+            >{g}</button>
+          )
+        })}
+      </div>
+
+      <div style={{ ...tinyLabel, marginBottom: 10 }} aria-hidden="true">First published</div>
+      <div style={{ display: 'grid', gridTemplateColumns: isCompact ? '1fr 1fr' : 'repeat(2, minmax(0, 160px)) 1fr', gap: 10, alignItems: 'end' }}>
+        <label htmlFor={fromId} style={{ display: 'flex', flexDirection: 'column', gap: 6, minWidth: 0 }}>
+          <span style={{ fontFamily: FONT.story, fontStyle: 'italic', fontSize: 14, color: C.textDim }}>From</span>
+          <select id={fromId} value={filters.from ?? ''} onChange={e => onYear('from', e.target.value)} style={selectStyle}>
+            <option value="">Any year</option>
+            {YEARS.map(y => <option key={y} value={y}>{y}</option>)}
+          </select>
+        </label>
+        <label htmlFor={toId} style={{ display: 'flex', flexDirection: 'column', gap: 6, minWidth: 0 }}>
+          <span style={{ fontFamily: FONT.story, fontStyle: 'italic', fontSize: 14, color: C.textDim }}>To</span>
+          <select id={toId} value={filters.to ?? ''} onChange={e => onYear('to', e.target.value)} style={selectStyle}>
+            <option value="">Any year</option>
+            {YEARS.map(y => <option key={y} value={y}>{y}</option>)}
+          </select>
+        </label>
+        {hasFilters && (
+          <button type="button" onClick={onClear} style={{
+            gridColumn: isCompact ? '1 / -1' : 'auto', justifySelf: isCompact ? 'stretch' : 'end',
+            minHeight: 44, padding: '0 18px', borderRadius: 999, cursor: 'pointer',
+            fontFamily: FONT.display, fontSize: 10.5, fontWeight: 600, letterSpacing: '0.18em', textTransform: 'uppercase',
+            color: C.textMuted, background: 'transparent', border: '1px solid rgba(255,255,255,0.14)',
+          }}>Clear filters</button>
+        )}
+      </div>
+    </div>
+  )
+}
+
+function ShowMoreButton({ onClick, busy, isCompact }) {
+  return (
+    <button
+      type="button"
+      // aria-disabled (not disabled) keeps keyboard focus here while it loads
+      onClick={busy ? undefined : onClick}
+      aria-disabled={busy}
+      aria-busy={busy}
+      className="val-br-more"
+      style={{
+        display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: 10,
+        width: isCompact ? '100%' : 'auto', maxWidth: 360, minHeight: 50, padding: '0 34px',
+        borderRadius: 999, cursor: busy ? 'progress' : 'pointer',
+        fontFamily: FONT.display, fontSize: 11.5, fontWeight: 700, letterSpacing: '0.24em', textTransform: 'uppercase',
+        color: C.gold,
+        background: `radial-gradient(120% 140% at 50% 120%, ${C.gold}22, transparent 65%), linear-gradient(180deg, rgba(38,26,19,0.85), rgba(26,18,14,0.75))`,
+        border: `1px solid ${C.gold}66`, boxShadow: `0 0 22px ${C.gold}1a, inset 0 1px 0 rgba(255,255,255,0.06)`,
+        opacity: busy ? 0.8 : 1,
+      }}
+    >
+      {busy
+        ? <span className="val-br-spin" aria-hidden="true" style={{ display: 'inline-flex' }}><ShieldEmblem size={16} color={C.gold} strokeWidth={1.6} /></span>
+        : <ChevronIcon size={14} />}
+      {busy ? 'Summoning more…' : 'Show more'}
+    </button>
+  )
+}
+
+function BackToTop({ onClick, isCompact }) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      aria-label="Back to top"
+      title="Back to top"
+      className="val-br-top"
+      style={{
+        position: 'fixed', zIndex: 80,
+        right: 'max(16px, env(safe-area-inset-right, 0px))',
+        bottom: isCompact ? 'calc(max(16px, env(safe-area-inset-bottom, 0px)) + 60px)' : 'calc(max(16px, env(safe-area-inset-bottom, 0px)) + 64px)',
+        width: 48, height: 48, borderRadius: '50%', padding: 0, display: 'grid', placeItems: 'center',
+        color: C.gold, background: 'rgba(16,11,8,0.88)', border: `1px solid ${C.gold}66`,
+        boxShadow: `0 10px 28px rgba(0,0,0,0.5), 0 0 16px ${C.gold}22`, cursor: 'pointer',
+        backdropFilter: 'blur(8px)', WebkitBackdropFilter: 'blur(8px)',
+        animation: 'val-rise .3s cubic-bezier(.16,1,.3,1)',
+        WebkitTapHighlightColor: 'transparent', touchAction: 'manipulation',
+      }}
+    >
+      <ArrowUpIcon />
+    </button>
+  )
+}
+
+// ── Main ──────────────────────────────────────────────────────────────────────
 
 export default function BrowsePage() {
   usePageTitle('Browse · Valhalla')
   // The reader's list, for the "in my list" chips and the ⋯ menus
   const { user, loading: authLoading } = useAuth()
   useMangaList(user, authLoading)
-  // Sort and realm live in the URL (?sort=&type=), so Back returns to them
+  // Sort, type, genres and years live in the URL
+  // (?sort=&type=&genres=&from=&to=), so Back and links restore them
   const [params, updateParams] = useUrlParams()
-  const sortMode   = pick(params, 'sort', SORT_KEYS, 'trending')
-  const typeFilter = pick(params, 'type', TYPE_KEYS, 'all')
-  const setSortMode   = key => updateParams({ sort: key === 'trending' ? null : key })
-  const setTypeFilter = key => updateParams({ type: key === 'all' ? null : key })
+  const filters = readFilters(params)
+  const key = viewKey(filters)
   const isCompact = useIsCompact()
+  const location = useLocation()
+  const navType  = useNavigationType()
+  const panelId  = useId()
+  const headingRef = useRef(null)
+  const gridRef    = useRef(null)
+  const focusFrom  = useRef(null)
 
-  const pool       = useRef([])
-  const nextPage   = useRef(1)
-  const exhausted  = useRef(false)
-  const currentKey = useRef('')
-  const fetching   = useRef(false)
+  // The loaded cards for the view on screen. A new view starts from what
+  // this tab loaded for it before (Back, reload), or from nothing.
+  const [view, setView] = useState(() => startView(key))
+  if (view.key !== key) setView(startView(key))
+  const current = view.key === key ? view : null
 
-  const [visibleCount, setVisibleCount] = useState(PAGE_SIZE)
-  const [loading,      setLoading]      = useState(true)
-  const [poolReady,    setPoolReady]    = useState(false)
-  const [expanding,    setExpanding]    = useState(false)
-  const [items,        setItems]        = useState([])   // render copy of pool.current
-  const [ended,        setEnded]        = useState(false) // render copy of exhausted.current
-  const poolSize = items.length
-  // A failed first load, and a failed "load more", are kept apart from an
-  // empty result or the real end of the list.
-  const [loadError,    setLoadError]    = useState(false)
-  const [moreError,    setMoreError]    = useState(false)
-  const [reloadKey,    setReloadKey]    = useState(0)
+  const genreYearCount = filters.genres.length + (filters.from || filters.to ? 1 : 0)
+  const hasFilters = filters.type !== 'all' || genreYearCount > 0
+  const [panelOpen, setPanelOpen] = useState(false)
 
+  // ── First page of a view ──
+  const needsFirst = !!current && current.status === 'loading'
   useEffect(() => {
-    const key = `${sortMode}__${typeFilter}`
-    currentKey.current = key
-
-    pool.current      = []
-    nextPage.current  = 1
-    exhausted.current = false
-    fetching.current  = false
-    setEnded(false)
-    const want = visibleMemory.get(key) || PAGE_SIZE
-    setVisibleCount(want)
-    setPoolReady(false)
-    setItems([])
-    setLoading(true)
-    setLoadError(false)
-    setMoreError(false)
-
-    // Set when the reader moves to another tab: this run's answers are
-    // dropped and it asks AniList for nothing more.
+    if (!needsFirst) return
     let cancelled = false
-    let settleTimer = 0
-    const stale = () => cancelled || currentKey.current !== key
-
-    const run = async () => {
-      if (!loadedTabs.has(key)) {
-        await new Promise(resolve => { settleTimer = setTimeout(resolve, SETTLE_MS) })
-        if (stale()) return
-      }
-      const results = []
-      let failed = false
-      // Two pages, or as many as it takes to refill the cards shown last time
-      for (let p = 1; p <= 2 || (results.length < want && p <= MAX_RESTORE_PAGES); p++) {
-        if (stale()) return
-        const { query, variables } = buildQuery(sortMode, typeFilter, p)
-        const data = await anilistFetchCached(query, variables, { ttl: BROWSE_TTL })
-        // Page 2 failing still leaves page 1 to show; the next scroll retries it
-        if (!data) { failed = p === 1; break }
-        const media   = data.Page?.media || []
-        const hasNext = data.Page?.pageInfo?.hasNextPage ?? false
-        results.push(...media)
-        nextPage.current = p + 1
-        if (!hasNext) { exhausted.current = true; setEnded(true); break }
-      }
-
-      if (stale()) return
-
-      if (failed) {
-        setLoadError(true)
-        setLoading(false)
-        return
-      }
-
-      const seen = new Set()
-      pool.current = results.filter(i => {
-        if (seen.has(i.id)) return false
-        if (getCover(i) === '') return false
-        if (!isValidForSort(i, sortMode)) return false
-        seen.add(i.id)
-        return true
+    const timer = setTimeout(() => {
+      openedViews.add(key)
+      loadMore(key, { items: [], nextPage: 1 }, () => cancelled).then(res => {
+        if (!res) return
+        setView(v => (v.key !== key || v.status !== 'loading' || v.items.length) ? v : {
+          ...v, items: res.items, nextPage: res.nextPage, ended: res.ended,
+          status: res.error ? 'error' : 'idle',
+        })
       })
+    }, openedViews.has(key) ? 0 : SETTLE_MS)
+    return () => { cancelled = true; clearTimeout(timer) }
+  }, [key, needsFirst])
 
-      loadedTabs.add(key)
-      setItems(pool.current)
-      setPoolReady(true)
-      setLoading(false)
-    }
+  // ── "Show more": the next page, appended. Only one at a time; an answer
+  // for a view that's no longer on screen is dropped. ──
+  const showMore = () => {
+    if (!current || (current.status !== 'idle' && current.status !== 'moreError') || current.ended) return
+    const snap = current
+    setView(v => (v === snap ? { ...v, status: 'more' } : v))
+    loadMore(snap.key, snap, () => false).then(res => {
+      setView(v => (v.key !== snap.key || v.status !== 'more' || v.items !== snap.items) ? v : {
+        ...v, items: res.items, nextPage: res.nextPage, ended: res.ended,
+        status: res.error ? 'moreError' : 'idle',
+      })
+      if (!res.error && res.items.length > snap.items.length) focusFrom.current = { key: snap.key, index: snap.items.length }
+    })
+  }
+  const retryFirst = () => setView(v => (v.key === key && v.status === 'error' ? { ...v, status: 'loading' } : v))
 
-    run()
-    return () => {
-      cancelled = true
-      clearTimeout(settleTimer)
-    }
-  }, [sortMode, typeFilter, reloadKey])
-
-  const expandPool = useCallback(async () => {
-    if (fetching.current || exhausted.current) return
-    const key = currentKey.current
-    fetching.current = true
-    setExpanding(true)
-
-    const { query, variables } = buildQuery(sortMode, typeFilter, nextPage.current)
-    const data = await anilistFetchCached(query, variables, { ttl: BROWSE_TTL })
-
-    if (currentKey.current !== key) { fetching.current = false; setExpanding(false); return }
-
-    if (!data) {
-      // Not the end of the list: keep what's loaded and offer a retry
-      setMoreError(true)
-    } else {
-      const media   = data.Page?.media || []
-      const hasNext = data.Page?.pageInfo?.hasNextPage ?? false
-      const existingIds = new Set(pool.current.map(i => i.id))
-      const fresh = media.filter(i =>
-        !existingIds.has(i.id) && getCover(i) !== '' && isValidForSort(i, sortMode)
-      )
-      // Advance even if every item was a duplicate, or the same page is refetched forever
-      nextPage.current += 1
-      if (fresh.length > 0) {
-        pool.current = [...pool.current, ...fresh]
-        setItems(pool.current)
-      }
-      if (!hasNext) { exhausted.current = true; setEnded(true) }
-    }
-
-    fetching.current = false
-    setExpanding(false)
-  }, [sortMode, typeFilter])
-
-  const onSentinelVisible = useCallback(() => {
-    if (!poolReady || loading) return
-    // Side effect kept out of the state updater (updaters must be pure)
-    if (!moreError && !exhausted.current && pool.current.length - visibleCount < 48) expandPool()
-    setVisibleCount(prev => Math.min(prev + PAGE_SIZE, pool.current.length))
-  }, [poolReady, loading, expandPool, visibleCount, moreError])
-
-  // Remember how many cards are revealed for this sort + realm
+  // Keyboard and screen-reader users land on the first new card
   useEffect(() => {
-    if (poolReady) visibleMemory.set(currentKey.current, visibleCount)
-  }, [poolReady, visibleCount])
+    const f = focusFrom.current
+    if (!f || !current || f.key !== current.key || current.status !== 'idle') return
+    focusFrom.current = null
+    gridRef.current?.querySelectorAll('a.val-card')[f.index]?.focus({ preventScroll: true })
+  }, [current])
 
-  const retryInitial = () => setReloadKey(k => k + 1)
-  const retryMore = () => { setMoreError(false); expandPool() }
+  // Remember what's loaded, for Back and reloads
+  useEffect(() => {
+    if (current && current.status === 'idle' && current.items.length) saveView(current.key, current)
+  }, [current])
 
-  const displayed    = items.slice(0, visibleCount)
-  const activeType   = TYPE_FILTERS.find(f => f.key === typeFilter)
-  const activeColor  = activeType?.color || C.primary
-  const activeMode   = SORT_MODES.find(m => m.key === sortMode) || SORT_MODES[0]
-  const hasMore      = poolReady && (visibleCount < poolSize || !ended)
-  // Everything loaded is on screen and the next page failed: stop the
-  // sentinel and show Retry instead
-  const moreStalled  = moreError && visibleCount >= poolSize
+  // ── Scroll: remembered per history entry (so a reload comes back to the
+  // same spot), and the Back to top button once far down ──
+  const [farDown, setFarDown] = useState(false)
+  useEffect(() => {
+    let timer = 0
+    const onScroll = () => {
+      setFarDown(window.scrollY > 1400)
+      if (!timer) timer = setTimeout(() => { timer = 0; saveScroll(location.key, window.scrollY) }, 300)
+    }
+    onScroll()
+    window.addEventListener('scroll', onScroll, { passive: true })
+    return () => { window.removeEventListener('scroll', onScroll); clearTimeout(timer) }
+  }, [location.key])
+
+  const restoredOnce = useRef(false)
+  const restoredView = !!view.restored
+  useEffect(() => {
+    if (restoredOnce.current) return
+    restoredOnce.current = true
+    if (navType !== 'POP' || !restoredView) return
+    const y = readSaved().scroll?.[location.key]
+    if (!(y > 0)) return
+    let r2 = 0
+    const r1 = requestAnimationFrame(() => {
+      r2 = requestAnimationFrame(() => {
+        if (Math.abs(window.scrollY - y) > 4) window.scrollTo({ top: y, behavior: 'instant' })
+      })
+    })
+    return () => { cancelAnimationFrame(r1); cancelAnimationFrame(r2) }
+  }, [navType, restoredView, location.key])
+
+  const backToTop = () => {
+    const reduce = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
+    window.scrollTo({ top: 0, behavior: reduce ? 'instant' : 'smooth' })
+    headingRef.current?.focus({ preventScroll: true })
+  }
+
+  // ── Filter changes (each replaces the URL entry, so Back leaves Browse) ──
+  const setSortMode   = k => updateParams({ sort: k === 'trending' ? null : k })
+  const setTypeFilter = k => updateParams({ type: k === 'all' ? null : k })
+  const toggleGenre = g => {
+    const next = filters.genres.includes(g) ? filters.genres.filter(x => x !== g) : [...filters.genres, g].sort()
+    updateParams({ genres: next.join(',') || null })
+  }
+  const setYear = (which, value) => {
+    const y = clampYear(value)
+    let from = which === 'from' ? y : filters.from
+    let to   = which === 'to'   ? y : filters.to
+    if (from && to && from > to) [from, to] = [to, from]
+    updateParams({ from, to })
+  }
+  const clearFilters = () => updateParams({ type: null, genres: null, from: null, to: null })
+
+  const items      = current?.items || []
+  const status     = current?.status || 'loading'
+  const ended      = !!current?.ended
+  const firstLoad  = status === 'loading'
+  const loadingMore = status === 'more'
+  const activeType  = TYPE_FILTERS.find(f => f.key === filters.type)
+  const activeColor = activeType?.color || C.primary
+  const activeMode  = SORT_MODES.find(m => m.key === filters.sort) || SORT_MODES[0]
+  const yearLabel = filters.from && filters.to
+    ? (filters.from === filters.to ? String(filters.from) : `${filters.from}–${filters.to}`)
+    : filters.from ? `From ${filters.from}` : filters.to ? `Up to ${filters.to}` : null
 
   return (
     <div className="val-section" style={{ width: '100%', minWidth: 0 }}>
+      <style>{`
+        .val-br-spin { animation: val-br-turn 2.4s linear infinite; }
+        @keyframes val-br-turn { to { transform: rotate(360deg); } }
+        .val-br-more:not([aria-disabled="true"]):hover { background: ${C.goldSoft} !important; border-color: ${C.gold}aa !important; }
+        .val-br-chip:hover, .val-br-genre:hover { filter: brightness(1.15); }
+        .val-br-top:hover { background: rgba(38,26,19,0.95) !important; }
+        @media (prefers-reduced-motion: reduce) { .val-br-spin { animation: none; } }
+      `}</style>
 
       {/* ── Sort tabs: segmented, rune-marked ── */}
       <div
@@ -560,15 +827,15 @@ export default function BrowsePage() {
         {SORT_MODES.map(mode => (
           <SortTab
             key={mode.key} mode={mode}
-            active={sortMode === mode.key}
+            active={filters.sort === mode.key}
             onClick={() => setSortMode(mode.key)}
             isCompact={isCompact}
           />
         ))}
       </div>
 
-      {/* ── Realm (type) filter row — single scrollable line on mobile ── */}
-      <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginBottom: isCompact ? 18 : 22, minWidth: 0 }}>
+      {/* ── Realm (type) filter row, plus the genre & year toggle ── */}
+      <div style={{ display: 'flex', alignItems: 'center', gap: isCompact ? 8 : 12, marginBottom: isCompact ? 14 : 18, minWidth: 0 }}>
         {!isCompact && (
           <>
             <span aria-hidden="true" style={tinyLabel}>Realm</span>
@@ -588,19 +855,68 @@ export default function BrowsePage() {
           }}
         >
           {TYPE_FILTERS.map(f => (
-            <TypePill key={f.key} filter={f} active={typeFilter === f.key} onClick={() => setTypeFilter(f.key)} isCompact={isCompact} />
+            <TypePill key={f.key} filter={f} active={filters.type === f.key} onClick={() => setTypeFilter(f.key)} isCompact={isCompact} />
           ))}
         </div>
+        <button
+          type="button"
+          onClick={() => setPanelOpen(o => !o)}
+          aria-expanded={panelOpen}
+          aria-controls={panelOpen ? panelId : undefined}
+          aria-label={`Genre and year filters${genreYearCount ? ` (${genreYearCount} on)` : ''}`}
+          style={{
+            flexShrink: 0, display: 'inline-flex', alignItems: 'center', gap: 8, whiteSpace: 'nowrap',
+            minHeight: isCompact ? 44 : 36, padding: isCompact ? '0 14px' : '0 16px', borderRadius: 999, cursor: 'pointer',
+            fontFamily: FONT.display, fontSize: 10.5, fontWeight: 600, letterSpacing: '0.16em', textTransform: 'uppercase',
+            color: panelOpen || genreYearCount ? C.gold : C.textMuted,
+            background: panelOpen || genreYearCount ? C.goldSoft : 'rgba(16,11,8,0.6)',
+            border: `1px solid ${panelOpen || genreYearCount ? C.gold + '66' : C.borderGold}`,
+          }}
+        >
+          <FilterIcon size={14} />
+          {isCompact ? null : 'Genre & year'}
+          {genreYearCount > 0 && (
+            <span aria-hidden="true" style={{
+              display: 'inline-grid', placeItems: 'center', minWidth: 18, height: 18, borderRadius: 999, padding: '0 4px', boxSizing: 'border-box',
+              fontSize: 10, fontWeight: 700, letterSpacing: 0, color: C.bg, background: C.gold,
+            }}>{genreYearCount}</span>
+          )}
+          <ChevronIcon up={panelOpen} />
+        </button>
       </div>
 
-      {/* ── Heading + counts, over a knot rule ── */}
+      {panelOpen && (
+        <FilterPanel
+          id={panelId}
+          filters={filters}
+          onToggleGenre={toggleGenre}
+          onYear={setYear}
+          onClear={clearFilters}
+          hasFilters={hasFilters}
+          isCompact={isCompact}
+        />
+      )}
+
+      {/* Filters that are on, each removable, and Clear filters */}
+      {!panelOpen && genreYearCount > 0 && (
+        <div role="group" aria-label="Filters on" style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 6, marginBottom: isCompact ? 16 : 20 }}>
+          {filters.genres.map(g => <ActiveChip key={g} label={g} onRemove={() => toggleGenre(g)} />)}
+          {yearLabel && <ActiveChip label={yearLabel} onRemove={() => updateParams({ from: null, to: null })} />}
+          <button type="button" onClick={clearFilters} style={{
+            minHeight: 36, padding: '0 12px', borderRadius: 999, cursor: 'pointer', background: 'transparent', border: 'none',
+            fontFamily: FONT.story, fontStyle: 'italic', fontSize: 15, color: C.textMuted, textDecoration: 'underline', textUnderlineOffset: 3,
+          }}>Clear filters</button>
+        </div>
+      )}
+
+      {/* ── Heading + count, over a knot rule ── */}
       <div style={{ marginBottom: isCompact ? 22 : 30 }}>
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: isCompact ? 8 : 14 }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: isCompact ? 10 : 14, minWidth: 0 }}>
             <RuneStone rune={activeMode.rune} color={C.gold} size={isCompact ? 26 : 30} />
-            <h2 style={{
+            <h2 ref={headingRef} tabIndex={-1} style={{
               fontFamily: FONT.display, fontSize: isCompact ? 13 : 15, fontWeight: 700,
-              letterSpacing: isCompact ? '0.16em' : '0.26em', color: C.text, margin: 0,
+              letterSpacing: isCompact ? '0.16em' : '0.26em', color: C.text, margin: 0, outline: 'none',
               textTransform: 'uppercase', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis',
             }}>{activeMode.label}</h2>
           </div>
@@ -608,47 +924,39 @@ export default function BrowsePage() {
             display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap',
             fontSize: 11, color: C.textDim, fontFamily: FONT.display, letterSpacing: '0.1em',
           }}>
-            {loading ? (
+            {firstLoad ? (
               <span style={{ fontFamily: FONT.story, fontStyle: 'italic', fontSize: 15, letterSpacing: 0, color: C.textMuted }}>Consulting the runes…</span>
-            ) : loadError ? null : (
-              <>
-                <span><span style={{ color: activeColor, fontWeight: 700 }}>{displayed.length}</span> shown</span>
-                <span aria-hidden="true" style={{ width: 3, height: 3, borderRadius: '50%', background: C.textDim }} />
-                <span><span style={{ color: C.textMuted, fontWeight: 700 }}>{poolSize.toLocaleString()}</span> loaded</span>
-                {expanding && (
-                  <>
-                    <span aria-hidden="true" style={{ width: 3, height: 3, borderRadius: '50%', background: C.textDim }} />
-                    <span style={{ color: C.gold, opacity: 0.75 }}>expanding…</span>
-                  </>
-                )}
-              </>
+            ) : status === 'error' ? null : (
+              <span>Showing <span style={{ color: activeColor, fontWeight: 700 }}>{items.length.toLocaleString()}</span>{ended && items.length ? ' · all' : ''}</span>
             )}
           </div>
         </div>
         <KnotRule color={C.gold} style={{ marginTop: 12 }} />
-        {(loading || expanding) && <AniListBusyNote style={{ marginTop: 14 }} />}
+        {(firstLoad || loadingMore) && <AniListBusyNote style={{ marginTop: 14 }} />}
       </div>
 
       {/* ── First load failed ── */}
-      {!loading && loadError && (
-        <ErrorNotice message="Couldn't load these titles from AniList." onRetry={retryInitial} />
+      {status === 'error' && (
+        <ErrorNotice message="Couldn't load these titles from AniList." onRetry={retryFirst} />
       )}
 
       {/* ── Grid ── */}
-      <div style={{
-        display: 'grid',
-        gridTemplateColumns: `repeat(auto-fill, minmax(${isCompact ? '100px' : '160px'}, 1fr))`,
-        gap: isCompact ? '18px 10px' : '28px 18px',
-        marginBottom: 32,
-      }}>
-        {loading
-          ? Array.from({ length: PAGE_SIZE }).map((_, i) => <SkeletonCard key={i} />)
-          : displayed.map(item => <MangaCard key={item.id} item={item} isCompact={isCompact} />)
-        }
-      </div>
+      {(firstLoad || items.length > 0) && (
+        <div ref={gridRef} aria-busy={firstLoad || loadingMore} style={{
+          display: 'grid',
+          gridTemplateColumns: `repeat(auto-fill, minmax(${isCompact ? '100px' : '160px'}, 1fr))`,
+          gap: isCompact ? '18px 10px' : '28px 18px',
+          marginBottom: 32,
+        }}>
+          {firstLoad && !items.length
+            ? Array.from({ length: isCompact ? 12 : 24 }).map((_, i) => <SkeletonCard key={i} />)
+            : items.map(item => <MangaCard key={item.id} item={item} isCompact={isCompact} />)
+          }
+        </div>
+      )}
 
-      {/* ── Empty state ── */}
-      {!loading && !loadError && poolSize === 0 && (
+      {/* ── Nothing for this combination ── */}
+      {status === 'idle' && ended && items.length === 0 && (
         <div style={{
           position: 'relative', borderRadius: 16,
           padding: isCompact ? '48px 20px' : '64px 24px', textAlign: 'center',
@@ -664,19 +972,31 @@ export default function BrowsePage() {
           <div style={{ ...tinyLabel, color: C.textDim, letterSpacing: '0.22em' }}>
             No titles found for this combination
           </div>
+          {hasFilters && (
+            <button type="button" onClick={clearFilters} style={{
+              minHeight: 44, padding: '0 22px', borderRadius: 999, cursor: 'pointer',
+              fontFamily: FONT.display, fontSize: 11, fontWeight: 600, letterSpacing: '0.18em', textTransform: 'uppercase',
+              color: C.gold, background: C.goldSoft, border: `1px solid ${C.gold}55`,
+            }}>Clear filters</button>
+          )}
         </div>
       )}
 
-      {/* ── Infinite scroll sentinel ── */}
-      {!loading && hasMore && !moreStalled && <ScrollSentinel key={`${poolSize}-${expanding}`} onVisible={onSentinelVisible} />}
-
-      {/* ── Loading more failed: keep what's shown, offer a retry ── */}
-      {!loading && moreStalled && (
-        <ErrorNotice compact message="Couldn't load more titles." onRetry={retryMore} style={{ margin: '0 0 48px' }} />
+      {/* ── Show more / its error / the end ── */}
+      {(status === 'idle' || loadingMore) && !ended && (
+        <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 10, padding: '4px 0 56px' }}>
+          {items.length === 0 && (
+            <div style={{ fontFamily: FONT.story, fontStyle: 'italic', fontSize: 16, color: C.textMuted, textAlign: 'center' }}>
+              Nothing with a cover on the first pages yet.
+            </div>
+          )}
+          <ShowMoreButton onClick={showMore} busy={loadingMore} isCompact={isCompact} />
+        </div>
       )}
-
-      {/* ── End of results ── */}
-      {!loading && poolReady && !hasMore && poolSize > 0 && (
+      {status === 'moreError' && (
+        <ErrorNotice compact message="Couldn't load more titles." onRetry={showMore} style={{ margin: '0 0 56px' }} />
+      )}
+      {status === 'idle' && ended && items.length > 0 && (
         <div style={{
           display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 10,
           padding: '28px 0 64px', textAlign: 'center',
@@ -691,6 +1011,8 @@ export default function BrowsePage() {
           </div>
         </div>
       )}
+
+      {farDown && <BackToTop onClick={backToTop} isCompact={isCompact} />}
     </div>
   )
 }

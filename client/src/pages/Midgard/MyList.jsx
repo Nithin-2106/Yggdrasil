@@ -17,6 +17,9 @@ import { usePageTitle } from '../../hooks/usePageTitle'
 import { useDialog } from './useDialog'
 import { useMyList } from './myListStore'
 import { QuickMenu } from './QuickActions'
+import PendingSyncMark from './PendingSync'
+import { useSortChain, compareByChain } from '../../hooks/useSortChain'
+import SortChainBar from '../../components/SortChainBar'
 
 const STATUS_TABS = ['All', 'Watching', 'Completed', 'Plan to Watch', 'On Hold', 'Dropped']
 
@@ -39,14 +42,21 @@ const COUNTRY_FILTERS = [
 ]
 const ALL_COUNTRY_TYPES = COUNTRY_FILTERS.map(c => c.type)
 
+// Everything the list can be sorted by (the phone sheet lists them all;
+// on desktop they're the column headers plus "Date added").
 const SORT_OPTIONS = [
   { key: 'createdAt',     label: 'Date Added' },
   { key: 'title',         label: 'Title' },
+  { key: 'country',       label: 'Country' },
+  { key: 'rating',        label: 'My Score' },
   { key: 'year',          label: 'Year' },
   { key: 'dateCompleted', label: 'Date Completed' },
-  { key: 'rating',        label: 'My Score' },
+  { key: 'format',        label: 'Format' },
+  { key: 'progress',      label: 'Progress' },
   { key: 'rewatchCount',  label: 'Times Watched' },
+  { key: 'updatedAt',     label: 'Last Updated' },
 ]
+const SORT_LABELS = Object.fromEntries(SORT_OPTIONS.map(o => [o.key, o.label]))
 
 // The poster thumbnail sits inside the Title cell.
 const COLUMNS = [
@@ -56,7 +66,7 @@ const COLUMNS = [
   { key: 'year',          label: 'Year',          sortable: true,  width: '84px',  align: 'center' },
   { key: 'dateCompleted', label: 'Completed',     sortable: true,  width: '136px', align: 'left'   },
   { key: 'format',        label: 'Format',        sortable: true,  width: '108px', align: 'center' },
-  { key: 'progress',      label: 'Progress',      sortable: false, width: '124px', align: 'center' },
+  { key: 'progress',      label: 'Progress',      sortable: true,  width: '124px', align: 'center' },
   { key: 'rewatchCount',  label: 'Times Watched', sortable: true,  width: '150px', align: 'center' },
   { key: 'rating',        label: 'My Score',      sortable: true,  width: '150px', align: 'center' },
 ]
@@ -67,23 +77,48 @@ const SORT_KEYS = new Set([...SORT_OPTIONS.map(o => o.key), ...COLUMNS.filter(c 
 // the newest / highest.
 const ASC_FIRST = new Set(['title', 'country', 'format'])
 const defaultDir = key => (ASC_FIRST.has(key) ? 'asc' : 'desc')
+const DEFAULT_CHAIN = [{ key: 'createdAt', dir: 'desc' }]
+
+// How each direction reads in the "Sorted by" strip and the phone sheet
+function dirLabel(key, dir) {
+  const asc = dir === 'asc'
+  switch (key) {
+    case 'title': case 'country': case 'format': return asc ? 'A → Z' : 'Z → A'
+    case 'rating':        return asc ? 'low → high' : 'high → low'
+    case 'rewatchCount':  return asc ? 'fewest first' : 'most first'
+    case 'progress':      return asc ? 'least first' : 'furthest first'
+    default:              return asc ? 'oldest first' : 'newest first' // years and dates
+  }
+}
 
 // The value a column sorts by; null when the entry has none (those always
 // sink to the bottom, whichever way the column is sorted).
+const time = v => (v ? new Date(v).getTime() || null : null)
 function sortValue(d, key) {
-  const time = v => (v ? new Date(v).getTime() || null : null)
   switch (key) {
+    case 'title':         return (d.title || '').trim() || null
     case 'country':       return TYPE_COUNTRY[d.type] || null
-    case 'rating':        return d.rating || null
-    case 'rewatchCount':  return d.rewatchCount ?? null
+    case 'rating':        return Number(d.rating) || null
+    case 'rewatchCount':  return d.rewatchCount == null ? null : Number(d.rewatchCount) || 0
     case 'dateCompleted': return time(d.dateCompleted)
-    case 'year':          return d.year || null
+    case 'year':          return Number(d.year) || null
     case 'createdAt':     return time(d.createdAt)
-    default: {
-      const v = (d[key] || '').toString().toLowerCase()
-      return v || null
+    case 'updatedAt':     return time(d.updatedAt || d.createdAt)
+    case 'format':        return d.format || (kindOf(d) === 'movie' ? 'Movie' : null)
+    case 'progress': {
+      // Share of the episodes watched (films and unknown totals have none)
+      if (kindOf(d) === 'movie') return null
+      const ep = episodeProgress(d.episodes)
+      return ep.hasTotal ? ep.current / ep.total : null
     }
+    default:              return null
   }
+}
+
+// Ties at every level: title A→Z, then the most recently added
+const titleCollator = new Intl.Collator(undefined, { sensitivity: 'base', numeric: true })
+function tieBreak(a, b) {
+  return titleCollator.compare(a.title || '', b.title || '') || (time(b.createdAt) || 0) - (time(a.createdAt) || 0)
 }
 
 function getCountry(drama) {
@@ -368,9 +403,29 @@ function ProgressDisplay({ drama }) {
 }
 
 // ── Table header cell ─────────────────────────────────────────────────────────
-function HeaderCell({ col, sortKey, sortDir, onSort }) {
-  const isActive = col.sortable && sortKey === col.key
-  const ariaSort = col.sortable ? (isActive ? (sortDir === 'asc' ? 'ascending' : 'descending') : 'none') : undefined
+// A sortable column in the sort chain shows its arrow and, when the list
+// is sorted by more than one column, its level (1 = primary). aria-sort
+// goes on the primary column only.
+function LevelBadge({ n }) {
+  return (
+    <span aria-hidden="true" style={{
+      display: 'inline-grid', placeItems: 'center', width: 16, height: 16, borderRadius: '50%',
+      fontSize: 9.5, fontWeight: 700, letterSpacing: 0, color: C.bg, background: C.gold,
+    }}>{n}</span>
+  )
+}
+
+function HeaderCell({ col, chain, onSort }) {
+  const level = col.sortable ? chain.findIndex(s => s.key === col.key) : -1
+  const isActive = level >= 0
+  const sortDir = isActive ? chain[level].dir : null
+  const multi = chain.length > 1
+  const ariaSort = col.sortable
+    ? (level === 0 ? (sortDir === 'asc' ? 'ascending' : 'descending') : isActive ? undefined : 'none')
+    : undefined
+  const buttonLabel = isActive
+    ? `${col.label}: ${multi ? `sort level ${level + 1}, ` : ''}${dirLabel(col.key, sortDir)}. Click to reverse.`
+    : `Sort by ${col.label}${chain.length && !(chain.length === 1 && chain[0].key === 'createdAt') ? ' as the next level' : ''}`
   const labelStyle = {
     fontFamily: FONT.display, fontSize: 10.5, letterSpacing: '0.24em', fontWeight: 700, textTransform: 'uppercase',
     whiteSpace: 'nowrap',
@@ -391,6 +446,8 @@ function HeaderCell({ col, sortKey, sortDir, onSort }) {
           type="button"
           className="mid-ml-th"
           onClick={() => onSort(col.key)}
+          aria-label={buttonLabel}
+          title={isActive ? `${dirLabel(col.key, sortDir)} (click to reverse)` : 'Click to sort; click another column to sort within it'}
           style={{
             ...labelStyle,
             width: '100%', minHeight: 50, padding: '0 16px',
@@ -401,6 +458,7 @@ function HeaderCell({ col, sortKey, sortDir, onSort }) {
           }}
         >
           {col.label}
+          {isActive && multi && <LevelBadge n={level + 1} />}
           <span className={isActive ? undefined : 'mid-ml-th-hint'} style={{ display: 'inline-flex', color: isActive ? C.gold : C.textDim }}>
             {isActive ? <ArrowIcon dir={sortDir} size={12} /> : <SortBothIcon size={12} />}
           </span>
@@ -479,6 +537,7 @@ function DramaRow({ drama, index, onOpen, onEdit }) {
             <span style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
               <StatusChip status={drama.status} />
               <RelTime date={drama.createdAt} style={{ fontSize: 11.5, color: C.textDim, fontFamily: FONT.display, letterSpacing: '0.03em', whiteSpace: 'nowrap' }} />
+              {drama.pendingSync && <PendingSyncMark />}
             </span>
           </div>
           </InfoLink>
@@ -711,7 +770,9 @@ function MobileDramaCard({ drama, onEdit }) {
 
         <div style={{ marginTop: 'auto', display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
           <StatusChip status={drama.status} small />
-          <RelTime date={drama.createdAt} style={{ fontSize: 10.5, color: C.textDim, fontFamily: FONT.display, letterSpacing: '0.03em', whiteSpace: 'nowrap' }} />
+          {drama.pendingSync
+            ? <PendingSyncMark compact />
+            : <RelTime date={drama.createdAt} style={{ fontSize: 10.5, color: C.textDim, fontFamily: FONT.display, letterSpacing: '0.03em', whiteSpace: 'nowrap' }} />}
         </div>
       </div>
       </InfoLink>
@@ -730,7 +791,7 @@ const sheetLabel = {
   color: C.textDim, marginBottom: 10,
 }
 
-function FilterPopup({ sortKey, sortDir, onSort, selectedCountries, onToggleCountry, onClose }) {
+function FilterPopup({ chain, isDefault, onSort, onReset, selectedCountries, onToggleCountry, onClose }) {
   const headingId = useId()
   // Focus moves into the sheet on open and back to the opener on close;
   // Escape closes; the page behind doesn't scroll.
@@ -786,17 +847,41 @@ function FilterPopup({ sortKey, sortDir, onSort, selectedCountries, onToggleCoun
 
         <KnotRule color={C.gold} style={{ marginBottom: 16 }} />
 
-        <div style={sheetLabel}>SORT BY</div>
+        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10, marginBottom: 10 }}>
+          <div style={{ ...sheetLabel, marginBottom: 0 }}>SORT BY</div>
+          {!isDefault && (
+            <button
+              type="button"
+              onClick={onReset}
+              style={{
+                fontFamily: FONT.display, fontSize: 10.5, fontWeight: 600, letterSpacing: '0.16em',
+                color: C.textMuted, background: 'transparent', border: '1px solid rgba(255,255,255,0.12)',
+                borderRadius: 999, padding: '0 16px', minHeight: 44, cursor: 'pointer',
+                WebkitTapHighlightColor: 'transparent', touchAction: 'manipulation',
+              }}
+            >RESET</button>
+          )}
+        </div>
+        <p style={{ margin: '0 0 12px', fontFamily: FONT.story, fontStyle: 'italic', fontSize: 15, color: C.textMuted, lineHeight: 1.4 }}>
+          {isDefault
+            ? 'Tap one to sort by it, then another to sort within it (e.g. Country, then My Score).'
+            : 'Tap another to add it as the next level; tap a numbered one to reverse it.'}
+        </p>
         <div role="group" aria-label="Sort by" style={{ display: 'flex', flexWrap: 'wrap', gap: 8, marginBottom: 22 }}>
           {SORT_OPTIONS.map(opt => {
-            const active = sortKey === opt.key
+            const level = chain.findIndex(s => s.key === opt.key)
+            const active = level >= 0
+            const dir = active ? chain[level].dir : null
+            const multi = chain.length > 1
             return (
               <button
                 key={opt.key}
                 type="button"
                 onClick={() => onSort(opt.key)}
                 aria-pressed={active}
-                aria-label={active ? `${opt.label}, ${sortDir === 'asc' ? 'ascending' : 'descending'}` : opt.label}
+                aria-label={active
+                  ? `${opt.label}, ${multi ? `level ${level + 1}, ` : ''}${dirLabel(opt.key, dir)}. Tap to reverse.`
+                  : opt.label}
                 style={{
                   fontFamily: FONT.display, fontSize: 11, fontWeight: 600, letterSpacing: '0.1em',
                   color: active ? C.bg : C.textMuted,
@@ -808,8 +893,14 @@ function FilterPopup({ sortKey, sortDir, onSort, selectedCountries, onToggleCoun
                   WebkitTapHighlightColor: 'transparent', touchAction: 'manipulation',
                 }}
               >
+                {active && multi && (
+                  <span aria-hidden="true" style={{
+                    display: 'inline-grid', placeItems: 'center', width: 18, height: 18, borderRadius: '50%',
+                    fontSize: 10, fontWeight: 700, letterSpacing: 0, color: C.primary, background: C.bg,
+                  }}>{level + 1}</span>
+                )}
                 {opt.label}
-                {active && <ArrowIcon dir={sortDir} size={12} />}
+                {active && <ArrowIcon dir={dir} size={12} />}
               </button>
             )
           })}
@@ -921,10 +1012,9 @@ export default function MyList({ onModalChange }) {
   const statusParam = searchParams.get('status')
   const activeTab   = STATUS_TABS.includes(statusParam) ? statusParam : 'All'
   const searchQuery = searchParams.get('find') || ''
-  const sortParam   = searchParams.get('sort')
-  const sortKey     = SORT_KEYS.has(sortParam) ? sortParam : 'createdAt'
-  const dirParam    = searchParams.get('dir')
-  const sortDir     = dirParam === 'asc' || dirParam === 'desc' ? dirParam : defaultDir(sortKey)
+  // Multi-level sort (?sort=country.asc,rating.desc), remembered per realm
+  const sort = useSortChain('midgard', { validKeys: SORT_KEYS, defaultChain: DEFAULT_CHAIN, defaultDir })
+  const { chain: sortChain, isDefault: sortIsDefault } = sort
   const countriesParam = searchParams.get('countries')
   const selectedCountries = useMemo(() => (
     countriesParam == null
@@ -970,14 +1060,9 @@ export default function MyList({ onModalChange }) {
     return map
   }, [dramas])
 
-  const handleSort = (key) => {
-    if (sortKey === key) {
-      updateParams({ dir: sortDir === 'asc' ? 'desc' : 'asc' })
-    } else {
-      // Each column starts in its natural direction (see defaultDir)
-      updateParams({ sort: key === 'createdAt' ? null : key, dir: null })
-    }
-  }
+  // A column already in the chain flips; a new one becomes the next level
+  // (the first click replaces the default "newest added" order)
+  const handleSort = sort.toggle
 
   const toggleCountry = (type) => {
     const next = selectedCountries.includes(type)
@@ -1009,15 +1094,9 @@ export default function MyList({ onModalChange }) {
       list = list.filter(d => entryMatches(d, searchQuery))
     }
 
-    return [...list].sort((a, b) => {
-      const aVal = sortValue(a, sortKey), bVal = sortValue(b, sortKey)
-      // Entries without a value go last in either direction
-      if (aVal == null || bVal == null) return aVal == null ? (bVal == null ? 0 : 1) : -1
-      if (aVal < bVal) return sortDir === 'asc' ? -1 : 1
-      if (aVal > bVal) return sortDir === 'asc' ? 1 : -1
-      return 0
-    })
-  }, [dramas, activeTab, searchQuery, sortKey, sortDir, selectedCountries, countryFiltered])
+    // Level by level; entries without a value go last at that level
+    return [...list].sort(compareByChain(sortChain, sortValue, tieBreak))
+  }, [dramas, activeTab, searchQuery, sortChain, selectedCountries, countryFiltered])
 
   // "Pick one for me" draws from Plan to Watch (on that tab and on All)
   const planPool = useMemo(() => dramas.filter(d => d.status === 'Plan to Watch'), [dramas])
@@ -1030,7 +1109,9 @@ export default function MyList({ onModalChange }) {
   }
 
   // The mobile sheet button lights up when the view differs from the default
-  const tuned = countryFiltered || sortKey !== 'createdAt'
+  const tuned = countryFiltered || !sortIsDefault
+  const dateAddedLevel = sortChain.findIndex(s => s.key === 'createdAt')
+  const dateAddedDir = dateAddedLevel >= 0 ? sortChain[dateAddedLevel].dir : null
 
   const tabs = STATUS_TABS.map(tab => (
     <StatusTab
@@ -1068,6 +1149,10 @@ export default function MyList({ onModalChange }) {
         .mid-ml-edit:hover { background: ${C.goldSoft} !important; border-color: ${C.gold} !important; }
         .mid-ml-spin { animation: mid-ml-turn 6s linear infinite; }
         @keyframes mid-ml-turn { to { transform: rotate(360deg); } }
+        @media (max-width: 1023px) {
+          .mid-ml-chain .ysc-flip, .mid-ml-chain .ysc-x, .mid-ml-chain .ysc-reset { min-height: 44px; }
+          .mid-ml-chain .ysc-x { width: 44px; }
+        }
         @media (prefers-reduced-motion: reduce) {
           .mid-ml-tab, .mid-ml-card, .mid-ml-thumb img { transition: none; }
           .mid-ml-spin { animation: none; }
@@ -1118,22 +1203,23 @@ export default function MyList({ onModalChange }) {
               type="button"
               className="mid-ml-dateadded"
               onClick={() => handleSort('createdAt')}
-              aria-pressed={sortKey === 'createdAt'}
-              aria-label={sortKey === 'createdAt'
-                ? `Sorted by date added, ${sortDir === 'asc' ? 'oldest' : 'newest'} first`
+              aria-pressed={dateAddedLevel >= 0}
+              aria-label={dateAddedLevel >= 0
+                ? `Sorted by date added${sortChain.length > 1 ? ` (level ${dateAddedLevel + 1})` : ''}, ${dateAddedDir === 'asc' ? 'oldest' : 'newest'} first. Click to reverse.`
                 : 'Sort by date added'}
               style={{
                 display: 'inline-flex', alignItems: 'center', gap: 7, minHeight: 38, padding: '0 14px',
                 borderRadius: 999, cursor: 'pointer', whiteSpace: 'nowrap',
                 fontFamily: FONT.display, fontSize: 10.5, fontWeight: 600, letterSpacing: '0.16em', textTransform: 'uppercase',
-                color: sortKey === 'createdAt' ? C.gold : C.textMuted,
-                background: sortKey === 'createdAt' ? C.goldSoft : 'rgba(9,16,21,0.7)',
-                border: `1px solid ${sortKey === 'createdAt' ? C.gold + '77' : C.borderGold}`,
+                color: dateAddedLevel >= 0 ? C.gold : C.textMuted,
+                background: dateAddedLevel >= 0 ? C.goldSoft : 'rgba(9,16,21,0.7)',
+                border: `1px solid ${dateAddedLevel >= 0 ? C.gold + '77' : C.borderGold}`,
               }}
             >
               <CalendarIcon size={13} />
               Date added
-              {sortKey === 'createdAt' && <ArrowIcon dir={sortDir} size={12} />}
+              {dateAddedLevel >= 0 && sortChain.length > 1 && <LevelBadge n={dateAddedLevel + 1} />}
+              {dateAddedLevel >= 0 && <ArrowIcon dir={dateAddedDir} size={12} />}
             </button>
             <FilterField value={searchQuery} onChange={setSearch} isCompact={false} />
           </div>
@@ -1143,16 +1229,47 @@ export default function MyList({ onModalChange }) {
       {/* Pick one + count */}
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: canPick ? 'space-between' : 'flex-end', gap: 10, flexWrap: 'wrap', padding: isCompact ? '14px 0 0' : '18px 0 0' }}>
         {canPick && <PickOneButton ref={pickBtnRef} pool={planPool} open={picker.open} onPick={picker.pickNext} />}
-        <span aria-live="polite" style={{ fontSize: 12, color: C.textDim, fontFamily: FONT.display, letterSpacing: '0.16em', textTransform: 'uppercase' }}>
-          {loading ? (
-            'Counting…'
-          ) : loadError ? null : (
-            <><span style={{ color: C.gold, fontWeight: 700 }}>{filtered.length}</span> entr{filtered.length !== 1 ? 'ies' : 'y'}</>
+        <span style={{ display: 'inline-flex', alignItems: 'center', gap: 12, flexWrap: 'wrap', justifyContent: 'flex-end' }}>
+          {myList.offlineCopy && !loading && !loadError && (
+            <span
+              title="You’re seeing the copy kept on this device. Changes you make are saved here and sync when you’re back online."
+              style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontFamily: FONT.story, fontStyle: 'italic', fontSize: 14, color: C.textMuted }}
+            >
+              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke={C.silver} strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                <path d="M7 18a4.5 4.5 0 0 1-.6-8.96A6 6 0 0 1 18 8.5a4 4 0 0 1 .5 7.97H7z" /><path d="M4 4l16 16" />
+              </svg>
+              Offline copy — changes will sync
+            </span>
           )}
+          <span aria-live="polite" style={{ fontSize: 12, color: C.textDim, fontFamily: FONT.display, letterSpacing: '0.16em', textTransform: 'uppercase' }}>
+            {loading ? (
+              'Counting…'
+            ) : loadError ? null : (
+              <><span style={{ color: C.gold, fontWeight: 700 }}>{filtered.length}</span> entr{filtered.length !== 1 ? 'ies' : 'y'}</>
+            )}
+          </span>
         </span>
       </div>
       {canPick && <PickOneCard picker={picker} onEdit={setEditing} onClosed={() => pickBtnRef.current?.focus()} isCompact={isCompact} />}
       <KnotRule color={C.gold} style={{ marginTop: 10 }} />
+
+      {/* "Sorted by ① Country ↑ then ② My Score ↓" */}
+      {!loading && !loadError && dramas.length > 0 && (
+        <div className="mid-ml-chain" style={{ marginTop: isCompact ? 12 : 14 }}>
+          <SortChainBar
+            chain={sortChain}
+            labels={SORT_LABELS}
+            dirLabel={dirLabel}
+            onFlip={sort.toggle}
+            onRemove={sort.remove}
+            onReset={sort.reset}
+            isDefault={sortIsDefault}
+            accent={C.gold}
+            ink={C.textMuted}
+            hint={!isCompact}
+          />
+        </div>
+      )}
 
       {/* List / Table */}
       {loading ? (
@@ -1203,7 +1320,7 @@ export default function MyList({ onModalChange }) {
               <thead>
                 <tr>
                   {COLUMNS.map(col => (
-                    <HeaderCell key={col.key} col={col} sortKey={sortKey} sortDir={sortDir} onSort={handleSort} />
+                    <HeaderCell key={col.key} col={col} chain={sortChain} onSort={handleSort} />
                   ))}
                 </tr>
               </thead>
@@ -1222,9 +1339,10 @@ export default function MyList({ onModalChange }) {
 
       {filterOpen && (
         <FilterPopup
-          sortKey={sortKey}
-          sortDir={sortDir}
+          chain={sortChain}
+          isDefault={sortIsDefault}
           onSort={handleSort}
+          onReset={sort.reset}
           selectedCountries={selectedCountries}
           onToggleCountry={toggleCountry}
           onClose={closeFilter}
@@ -1235,7 +1353,7 @@ export default function MyList({ onModalChange }) {
         <EntryModal
           key={editing._id}
           tmdbData={null}
-          existingEntry={editing}
+          existingEntry={myList.resolve(editing)}
           onClose={closeEdit}
           onSaved={handleSaved}
           onDeleted={handleDeleted}

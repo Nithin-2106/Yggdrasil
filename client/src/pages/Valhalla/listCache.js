@@ -3,13 +3,20 @@
 // last copy straight away and refreshes it in the background; adds, edits
 // and deletes made through the entry form update it in place. Keyed by
 // user, so a different sign-in never sees someone else's list.
+//
+// Offline: when the server can't be reached the app answers from the copy
+// kept on this device (`offline` is then true). Entries added or changed
+// offline carry `pendingSync` (and new ones an `offline-…` id) until the
+// outbox is sent; then the list reloads quietly so they get their real ids.
 import { useEffect, useState, useSyncExternalStore } from 'react'
 import axios from 'axios'
+import { isOfflineId, flushOutbox } from '../../utils/offline'
 
 const API = '/api/media/manga'
 
-let cache    = { key: null, entries: null }
+let cache    = { key: null, entries: null, offline: false }
 let inflight = null
+let lastUser = null
 const listeners = new Set()
 
 function userKey(user) {
@@ -17,8 +24,8 @@ function userKey(user) {
   return String(user._id ?? user.id ?? user.email ?? user.username ?? 'me')
 }
 
-function store(key, entries) {
-  cache = { key, entries }
+function store(key, entries, offline = cache.key === key ? cache.offline : false) {
+  cache = { key, entries, offline }
   listeners.forEach(fn => fn())
 }
 
@@ -32,16 +39,54 @@ const getSnapshot = () => cache
 export function refreshMangaList(user) {
   const key = userKey(user)
   if (!key) return Promise.resolve([])
+  lastUser = user
   if (inflight?.key === key) return inflight.promise
   const promise = axios.get(API)
     .then(r => {
       const list = Array.isArray(r.data) ? r.data : []
-      store(key, list)
+      store(key, list, !!r.fromOfflineCopy)
       return list
     })
     .finally(() => { if (inflight?.promise === promise) inflight = null })
   inflight = { key, promise }
   return promise
+}
+
+// Quiet reloads: after the offline outbox is sent (entries made offline
+// get their real ids), and when the connection returns while the list on
+// screen is the offline copy.
+function reloadQuietly() {
+  if (!lastUser || userKey(lastUser) !== cache.key) return
+  refreshMangaList(lastUser).catch(() => {})
+}
+if (typeof window !== 'undefined') {
+  window.addEventListener('ygg:offline-synced', e => {
+    const types = e.detail?.types
+    if (!Array.isArray(types) || !types.length || types.includes('manga')) reloadQuietly()
+  })
+  window.addEventListener('online', () => { if (cache.offline) setTimeout(reloadQuietly, 2500) })
+}
+
+/**
+ * The id to send a change to. An entry added offline has a stand-in id
+ * until the outbox is sent: offline, changes to it are queued under that
+ * id (which works); back online, the outbox is sent first and the entry's
+ * real id is looked up, so the change reaches the right entry.
+ */
+export async function resolveEntryId(entry) {
+  const id = entry?._id
+  if (!isOfflineId(id)) return id
+  if (typeof navigator !== 'undefined' && navigator.onLine === false) return id
+  try {
+    await flushOutbox()
+    if (lastUser) await refreshMangaList(lastUser)
+  } catch { /* fall back to the stand-in id */ }
+  const list = cache.entries || []
+  const real = list.find(m => !isOfflineId(m._id) && (
+    (entry.anilistId != null && String(m.anilistId) === String(entry.anilistId))
+    || (entry.anilistId == null && m.title === entry.title)
+  ))
+  return real?._id || id
 }
 
 /** A saved entry (add or edit) replaces its old copy, or joins the list. */
@@ -63,6 +108,13 @@ export function useCachedList(user) {
   const snap = useSyncExternalStore(subscribe, getSnapshot)
   const key = userKey(user)
   return key && snap.key === key ? snap.entries : null
+}
+
+/** True when the list on screen came from this device's offline copy. */
+export function useListIsOfflineCopy(user) {
+  const snap = useSyncExternalStore(subscribe, getSnapshot)
+  const key = userKey(user)
+  return !!(key && snap.key === key && snap.entries && snap.offline)
 }
 
 /**

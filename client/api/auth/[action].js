@@ -21,13 +21,14 @@ import * as Sentry from '@sentry/node'
 const escapeRegex = (str) => str.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
 
 const signToken = (user) =>
-  jwt.sign({ id: user._id, tv: user.tokenVersion ?? 0 }, process.env.JWT_SECRET, { expiresIn: '30d' })
+  jwt.sign({ id: user._id, tv: user.tokenVersion ?? 0 }, process.env.JWT_SECRET, { expiresIn: '365d' })
 
 const publicUser = (user) =>
   ({ id: user._id, username: user.username, email: user.email, profileImage: user.profileImage })
 
-// /me hands back a fresh 30-day token once the current one is a day old, so
-// someone who uses the app regularly is never logged out by expiry.
+// A login lasts a year, and /me hands back a fresh year-long token once the
+// current one is a day old: anyone who opens the app at least once a year
+// stays signed in until they sign out (or sign out everywhere).
 const RENEW_AFTER_S = 24 * 60 * 60
 
 // Login: capped on FAILED attempts only — this targets credential

@@ -1,9 +1,17 @@
 // client/src/pages/Midgard/BrowsePage.jsx
-import { useState, useEffect, useRef, useCallback } from 'react'
-import { useSearchParams } from 'react-router-dom'
+//
+// Browse TMDB's Asian dramas and films by sort, realm (country), genre and
+// year. The first load is light: page 1 for each country of the realm, two
+// requests at a time. More titles come only when the user asks for them
+// ("Show more"), never from a scroll listener. Everything that defines the
+// view lives in the URL, so Back and shared links restore it; the loaded
+// titles and scroll position are kept for this tab (sessionStorage), so Back
+// from a drama lands where the user was without refetching.
+import { useState, useEffect, useLayoutEffect, useRef, useCallback, useMemo, useId } from 'react'
+import { useSearchParams, useNavigationType } from 'react-router-dom'
 import { useIsCompact } from '../../hooks/useMediaQuery'
 import { withCache } from '../../utils/apiCache'
-import { detectDramaType, BLOCKED_GENRES } from '../../utils/tmdbSearch'
+import { detectDramaType, BLOCKED_GENRES, mapLimit } from '../../utils/tmdbSearch'
 import { C, FONT, TYPE_COLOR } from './theme'
 import { SerpentEmblem, Filigree, RuneStone, KnotRule } from './ornaments'
 import InfoLink from './InfoLink'
@@ -16,23 +24,24 @@ import KindToggle from './KindToggle'
 
 const TMDB_BASE = '/api/tmdb'
 
-
-// Shared with search: Animation, Reality, Talk Show, News. Soap (10766) is
-// allowed — TMDB tags many long-running dramas with it.
-// Pages are loaded per origin country: a couple up front, more on scroll.
-const INITIAL_PAGES   = 2
-const EXPAND_PAGES    = 2
-const PAGE_SIZE       = 24
 const MAX_TMDB_PAGES  = 500
 const RADIUS          = 12
 const PAGE_TTL        = 15 * 60 * 1000 // discover pages, in memory only
-const SNAPSHOT_TTL    = 15 * 60 * 1000 // what Back restores
-// A tab switch waits this long before fetching, so flicking through tabs
-// doesn't fire requests for tabs the user has already left
-const SWITCH_DELAY    = 180
-// Expansions in a row that add no new cards before the list counts as ended
-// (TMDB's tail can be pages of titles that are all filtered out)
-const MAX_EMPTY_EXPANSIONS = 3
+const SNAPSHOT_TTL    = 30 * 60 * 1000 // what Back restores
+const REQUEST_TIMEOUT = 10000
+// Requests in flight at once (a realm has up to three countries)
+const CONCURRENCY     = 2
+// One "Show more" keeps fetching (one page per country per round) until it
+// has this many new cards, or MAX_ROUNDS rounds — TMDB pages can be mostly
+// filtered out (no poster, too few votes, animation…).
+const BATCH_TARGET    = 18
+const MAX_ROUNDS      = 3
+// A filter change waits this long before fetching, so flicking through
+// tabs doesn't fire requests for tabs the user has already left
+const SWITCH_DELAY    = 160
+// "Back to top" shows after this much scrolling
+const TOP_BUTTON_AFTER = 1400
+const SNAPSHOT_KEY    = 'mid:browse:v2'
 
 // Runes: Thurisaz (force of the crowd), Tiwaz (glory), Sowilo (the sun that
 // everyone turns toward), Jera (the turning year, the new harvest).
@@ -48,6 +57,43 @@ const TYPE_FILTERS = [
   { key: 'Cdrama', label: 'Chinese',  color: TYPE_COLOR.Cdrama, countries: ['CN', 'TW', 'HK'] },
   { key: 'Jdrama', label: 'Japanese', color: TYPE_COLOR.Jdrama, countries: ['JP'] },
 ]
+
+// TMDB's genre lists differ between series and films (series have no
+// "Romance"; films have no "Sci-Fi & Fantasy"). Animation, Reality, Talk
+// and News are left out: Browse never shows them.
+const GENRES = {
+  tv: [
+    { id: 10759, label: 'Action & Adventure' },
+    { id: 35,    label: 'Comedy' },
+    { id: 80,    label: 'Crime' },
+    { id: 18,    label: 'Drama' },
+    { id: 10751, label: 'Family' },
+    { id: 9648,  label: 'Mystery' },
+    { id: 10765, label: 'Sci-Fi & Fantasy' },
+    { id: 10766, label: 'Soap' },
+    { id: 10768, label: 'War & Politics' },
+  ],
+  movie: [
+    { id: 28,    label: 'Action' },
+    { id: 12,    label: 'Adventure' },
+    { id: 35,    label: 'Comedy' },
+    { id: 80,    label: 'Crime' },
+    { id: 18,    label: 'Drama' },
+    { id: 10751, label: 'Family' },
+    { id: 14,    label: 'Fantasy' },
+    { id: 36,    label: 'History' },
+    { id: 27,    label: 'Horror' },
+    { id: 10402, label: 'Music' },
+    { id: 9648,  label: 'Mystery' },
+    { id: 10749, label: 'Romance' },
+    { id: 878,   label: 'Science Fiction' },
+    { id: 53,    label: 'Thriller' },
+    { id: 10752, label: 'War' },
+  ],
+}
+
+const MIN_YEAR = 1960
+const thisYear = () => new Date().getFullYear()
 
 // ── Helpers ───────────────────────────────────────────────────────────────────
 // Original language first, origin country as the fallback (co-productions)
@@ -70,7 +116,7 @@ function typeLabel(type) {
 // "Recently Released" keeps brand-new dramas that have few votes yet; the
 // other sorts still skip barely-voted titles.
 function isValidItem(item, typeKey, sortMode) {
-  if (!item.poster_path) return false
+  if (!item || item.id == null || !item.poster_path) return false
   const type = getDramaType(item)
   if (!type) return false
   if (typeKey && type !== typeKey) return false
@@ -79,82 +125,108 @@ function isValidItem(item, typeKey, sortMode) {
   return true
 }
 
-function dedupeById(items) {
-  const seen = new Set()
-  return items.filter(item => {
-    if (seen.has(item.id)) return false
-    seen.add(item.id)
-    return true
-  })
-}
-
 // Films are matched on origin country AND original language (TMDB tags many
 // foreign co-productions with an Asian origin country).
 const FILM_LANGUAGE = { KR: 'ko', CN: 'zh', TW: 'zh', HK: 'cn', JP: 'ja' }
 
-function getSortParam(sortMode, kind = 'tv') {
+function getSortParam(sortMode, kind) {
   if (sortMode === 'toprated')    return 'vote_average.desc'
   if (sortMode === 'recent')      return kind === 'movie' ? 'primary_release_date.desc' : 'first_air_date.desc'
   if (sortMode === 'mostwatched') return 'vote_count.desc'
   return 'popularity.desc'
 }
 
-function getExtraParams(sortMode, kind = 'tv') {
+// Local dates, not UTC, so today's premieres count from local midnight
+const isoDay = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
+
+function getExtraParams(sortMode, kind, year) {
   const dateField = kind === 'movie' ? 'primary_release_date' : 'first_air_date'
+  const out = {}
   if (sortMode === 'recent') {
-    // Local dates, not UTC, so today's premieres count from local midnight.
-    const day = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
-    const cutoff = day(new Date(Date.now() - 3 * 365 * 24 * 60 * 60 * 1000))
-    const today = day(new Date())
-    // No vote minimum here: new dramas have few votes. Upcoming ones are left out.
-    return `&${dateField}.gte=${cutoff}&${dateField}.lte=${today}`
+    // No vote minimum here: new dramas have few votes. Upcoming ones are
+    // left out. With a year chosen, that year replaces the last-3-years window.
+    if (!year) out[`${dateField}.gte`] = isoDay(new Date(Date.now() - 3 * 365 * 24 * 60 * 60 * 1000))
+    out[`${dateField}.lte`] = isoDay(new Date())
+  } else {
+    // Skip barely-voted titles that isValidItem would drop anyway, so TMDB's
+    // page count ends where the usable titles do
+    out['vote_count.gte'] = sortMode === 'toprated' ? 50 : 10
   }
-  // Skip barely-voted titles that isValidItem would drop anyway, so TMDB's
-  // page count ends where the usable titles do
-  if (sortMode === 'toprated') return '&vote_count.gte=50'
-  return '&vote_count.gte=10'
+  return out
+}
+
+function discoverUrl({ country, sortMode, page, kind, genre, year }) {
+  const film = kind === 'movie'
+  const p = new URLSearchParams({ path: `discover/${film ? 'movie' : 'tv'}`, with_origin_country: country })
+  if (film && FILM_LANGUAGE[country]) p.set('with_original_language', FILM_LANGUAGE[country])
+  p.set('sort_by', getSortParam(sortMode, kind))
+  for (const [k, v] of Object.entries(getExtraParams(sortMode, kind, year))) p.set(k, String(v))
+  if (genre) p.set('with_genres', String(genre))
+  if (year) p.set(film ? 'primary_release_year' : 'first_air_date_year', String(year))
+  p.set('page', String(page))
+  return `${TMDB_BASE}?${p}`
+}
+
+const abortError = () => {
+  const e = new Error('Aborted')
+  e.name = 'AbortError'
+  return e
+}
+const isAbort = err => err?.name === 'AbortError'
+const wait = (ms, signal) => new Promise((resolve, reject) => {
+  const t = setTimeout(resolve, ms)
+  signal?.addEventListener('abort', () => { clearTimeout(t); reject(abortError()) }, { once: true })
+})
+
+// One request with a timeout. The caller's `signal` cancels it (rejects
+// with an AbortError, which is never shown as an error); a stalled proxy
+// rejects with "Request timed out" instead of hanging the page.
+async function fetchJson(url, signal) {
+  if (signal?.aborted) throw abortError()
+  const ctrl = new AbortController()
+  let timedOut = false
+  const timer = setTimeout(() => { timedOut = true; ctrl.abort() }, REQUEST_TIMEOUT)
+  const onAbort = () => ctrl.abort()
+  signal?.addEventListener('abort', onAbort, { once: true })
+  try {
+    const r = await fetch(url, { signal: ctrl.signal })
+    if (!r.ok) {
+      const e = new Error(`HTTP ${r.status}`)
+      e.status = r.status
+      throw e
+    }
+    return await r.json()
+  } catch (err) {
+    if (timedOut) throw new Error('Request timed out', { cause: err })
+    if (signal?.aborted) throw abortError()
+    throw err
+  } finally {
+    clearTimeout(timer)
+    signal?.removeEventListener('abort', onAbort)
+  }
 }
 
 // One discover page, cached in memory for a while (never persisted).
-// Rejects on failure so callers can tell an error from an empty page.
-// `signal` aborts the request when the user leaves that tab (an aborted
-// request rejects and is never cached).
-function fetchDiscoverPage(country, sortMode, page, signal, kind = 'tv') {
-  const film = kind === 'movie'
-  const url =
-    `${TMDB_BASE}?path=discover/${film ? 'movie' : 'tv'}` +
-    `&with_origin_country=${country}` +
-    (film && FILM_LANGUAGE[country] ? `&with_original_language=${FILM_LANGUAGE[country]}` : '') +
-    `&sort_by=${getSortParam(sortMode, kind)}` +
-    `${getExtraParams(sortMode, kind)}` +
-    `&page=${page}`
+// A failed request gets one more try a moment later (a cold proxy or a
+// brief TMDB hiccup), unless the device is offline. Rejects on failure so
+// callers can tell an error from an empty page.
+function fetchDiscoverPage(params, signal) {
+  const url = discoverUrl(params)
   return withCache(`tmdb:browse:${url}`, PAGE_TTL, async () => {
-    const r = await fetch(url, { signal })
-    if (!r.ok) throw new Error(`HTTP ${r.status}`)
-    const d = await r.json()
-    return { results: d.results || [], totalPages: d.total_pages || 0 }
+    let d
+    try {
+      d = await fetchJson(url, signal)
+    } catch (err) {
+      const offline = typeof navigator !== 'undefined' && navigator.onLine === false
+      if (isAbort(err) || offline || err.status === 400 || err.status === 404) throw err
+      await wait(700, signal)
+      d = await fetchJson(url, signal)
+    }
+    return {
+      results: Array.isArray(d?.results) ? d.results : [],
+      totalPages: Math.min(Number(d?.total_pages) || 0, MAX_TMDB_PAGES),
+    }
   })
-}
-
-// Loads `count` pages for one country starting at `startPage`. Stops at the
-// first failed page (so a retry resumes there) or at the last page TMDB has.
-async function fetchCountryPages(country, sortMode, startPage, count, signal, kind) {
-  const last = Math.min(startPage + count - 1, MAX_TMDB_PAGES)
-  if (startPage > last) return { items: [], nextPage: startPage, exhausted: true, failed: false }
-  const pages = Array.from({ length: last - startPage + 1 }, (_, i) => startPage + i)
-  const settled = await Promise.allSettled(pages.map(p => fetchDiscoverPage(country, sortMode, p, signal, kind)))
-
-  const items = []
-  let nextPage = startPage, exhausted = false, failed = false
-  for (let i = 0; i < settled.length; i++) {
-    const res = settled[i]
-    if (res.status === 'rejected') { failed = true; break }
-    items.push(...res.value.results)
-    nextPage = pages[i] + 1
-    const lastPage = Math.min(res.value.totalPages || MAX_TMDB_PAGES, MAX_TMDB_PAGES)
-    if (!res.value.results.length || pages[i] >= lastPage) { exhausted = true; break }
-  }
-  return { items, nextPage, exhausted, failed }
 }
 
 function sortPool(items, sortMode) {
@@ -180,9 +252,81 @@ function sortPool(items, sortMode) {
   })
 }
 
-// The last Browse state, so Back from a drama restores the same list (and
-// the scroll position, which needs the same rows) without refetching.
-let browseSnapshot = null
+/**
+ * Loads the next batch for a view. `cursors` is { [country]: { next, done } }.
+ * Each round fetches the next page of every country that has more (at most
+ * CONCURRENCY at once); rounds repeat until BATCH_TARGET new titles or
+ * MAX_ROUNDS. New titles are deduplicated against what's already shown
+ * (a co-production appears under several countries) and ranked among
+ * themselves, then go below the cards already on screen, which keep their
+ * places. Resolves { items, cursors, failed }; rejects only when aborted.
+ */
+async function loadBatch(view, prev, signal) {
+  const countries = TYPE_FILTERS.find(f => f.key === view.realm)?.countries || []
+  const cursors = { ...prev.cursors }
+  const seen = new Set(prev.items.map(i => i.id))
+  const added = []
+  let failed = false
+
+  for (let round = 0; round < MAX_ROUNDS && added.length < BATCH_TARGET; round++) {
+    const active = countries.filter(c => !cursors[c]?.done)
+    if (!active.length) break
+    const settled = await mapLimit(active, CONCURRENCY, c =>
+      fetchDiscoverPage({ ...view, country: c, sortMode: view.sort, page: cursors[c]?.next || 1 }, signal))
+    if (signal.aborted) throw abortError()
+
+    const raw = []
+    settled.forEach((res, i) => {
+      const c = active[i]
+      if (res.status === 'rejected') {
+        if (isAbort(res.reason)) return
+        failed = true
+        return
+      }
+      const page = cursors[c]?.next || 1
+      const { results, totalPages } = res.value
+      cursors[c] = { next: page + 1, done: !results.length || page >= totalPages }
+      raw.push(...results)
+    })
+    for (const item of raw) {
+      if (seen.has(item.id) || !isValidItem(item, view.realm, view.sort)) continue
+      seen.add(item.id)
+      added.push(item)
+    }
+    // Stop at the first failure: what loaded is kept, Retry resumes from
+    // the page that failed
+    if (failed) break
+  }
+
+  // A whole batch of pages with nothing usable: TMDB's tail is all
+  // filtered-out titles, so call it the end
+  if (!failed && !added.length) for (const c of countries) cursors[c] = { ...(cursors[c] || { next: 1 }), done: true }
+
+  return { items: [...prev.items, ...sortPool(added, view.sort)], cursors, failed, added: added.length }
+}
+
+// ── Back restore (this tab only; public TMDB data, nothing personal) ──────────
+const SLIM_FIELDS = [
+  'id', 'name', 'title', 'original_name', 'original_title', 'poster_path', 'first_air_date', 'release_date',
+  'vote_average', 'vote_count', 'popularity', 'genre_ids', 'origin_country', 'original_language',
+]
+const slim = item => Object.fromEntries(SLIM_FIELDS.filter(k => item[k] !== undefined).map(k => [k, item[k]]))
+
+let memorySnapshot = null
+function readSnapshot(key) {
+  let snap = memorySnapshot
+  if (!snap) {
+    try { snap = JSON.parse(sessionStorage.getItem(SNAPSHOT_KEY) || 'null') } catch { snap = null }
+  }
+  if (!snap || snap.key !== key || Date.now() - snap.at > SNAPSHOT_TTL || !Array.isArray(snap.items) || !snap.items.length) return null
+  return snap
+}
+function writeSnapshot(snap) {
+  memorySnapshot = snap
+  try {
+    sessionStorage.setItem(SNAPSHOT_KEY, JSON.stringify({ ...snap, items: snap.items.map(slim) }))
+  } catch { /* storage full or blocked: the in-memory copy still works */ }
+}
 
 // ── UI atoms ──────────────────────────────────────────────────────────────────
 
@@ -397,51 +541,138 @@ function TypePill({ filter, active, onClick, isCompact }) {
   )
 }
 
+// Genre / year picker: a native <select> (keyboard and screen-reader
+// friendly, the phone's own picker) dressed in the realm's glass.
+function FilterSelect({ label, value, onChange, options, anyLabel, isCompact }) {
+  const id = useId()
+  const on = value != null && value !== ''
+  return (
+    <div style={{ position: 'relative', display: 'flex', alignItems: 'center', minWidth: 0 }}>
+      <label htmlFor={id} style={srOnly}>{label}</label>
+      <select
+        id={id}
+        className="mid-br-select"
+        value={on ? String(value) : ''}
+        onChange={e => onChange(e.target.value || null)}
+        style={{
+          appearance: 'none', WebkitAppearance: 'none', MozAppearance: 'none',
+          width: '100%', minWidth: 0, boxSizing: 'border-box',
+          height: isCompact ? 44 : 38, padding: '0 38px 0 16px', borderRadius: 999, cursor: 'pointer',
+          fontFamily: FONT.display, fontSize: isCompact ? 12 : 11.5, fontWeight: 600, letterSpacing: '0.08em',
+          color: on ? C.gold : C.textMuted,
+          background: on ? `radial-gradient(120% 140% at 50% 120%, ${C.gold}1f, transparent 65%), rgba(9,16,21,0.78)` : 'rgba(9,16,21,0.7)',
+          border: `1px solid ${on ? C.gold + '77' : C.borderGold}`,
+          boxShadow: on ? `0 0 14px ${C.gold}1c` : 'none',
+          textOverflow: 'ellipsis', whiteSpace: 'nowrap',
+        }}
+      >
+        <option value="">{anyLabel}</option>
+        {options.map(o => <option key={o.value} value={String(o.value)}>{o.label}</option>)}
+      </select>
+      <svg aria-hidden="true" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke={on ? C.gold : C.textMuted} strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"
+        style={{ position: 'absolute', right: 15, top: '50%', transform: 'translateY(-50%)', pointerEvents: 'none' }}>
+        <path d="M6 9l6 6 6-6" />
+      </svg>
+    </div>
+  )
+}
+
 // ── Load failure with Retry ───────────────────────────────────────────────────
-function BrowseError({ text, onRetry, isCompact, compact = false }) {
+function BrowseError({ text, detail, onRetry, isCompact, compact = false, busy = false }) {
   return (
     <div role="alert" style={{
       position: 'relative', borderRadius: 16,
-      padding: compact ? '22px 20px 40px' : isCompact ? '40px 20px' : '56px 24px', textAlign: 'center',
+      padding: compact ? '18px 20px 8px' : isCompact ? '40px 20px' : '56px 24px', textAlign: 'center',
       background: compact ? 'transparent' : 'linear-gradient(180deg, rgba(21,35,46,0.5), rgba(14,24,32,0.4))',
       border: compact ? 'none' : `1px solid ${C.red}33`,
-      display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 14,
+      display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 12,
     }}>
       {!compact && <Filigree color={C.red} size={12} opacity={0.4} />}
       {!compact && <RuneStone rune="ᚺ" color={C.red} size={isCompact ? 34 : 40} />}
       <div style={{ fontFamily: FONT.story, fontStyle: 'italic', fontSize: isCompact ? 17 : 19, color: C.textMuted, lineHeight: 1.4 }}>
         {text}
       </div>
-      <button type="button" onClick={onRetry} style={{
+      {detail && (
+        <div style={{ fontSize: 12.5, color: C.textDim, maxWidth: 420, lineHeight: 1.5 }}>{detail}</div>
+      )}
+      <button type="button" onClick={onRetry} disabled={busy} style={{
         fontFamily: FONT.display, fontSize: 11, fontWeight: 700, letterSpacing: '0.2em', textTransform: 'uppercase',
         color: C.bg, background: `linear-gradient(135deg, ${C.gold}, #D39A55)`, border: 'none', borderRadius: 999,
-        padding: '0 28px', minHeight: 44, cursor: 'pointer', boxShadow: `0 0 18px ${C.gold}2e`,
-      }}>Retry</button>
+        padding: '0 28px', minHeight: 44, cursor: busy ? 'wait' : 'pointer', boxShadow: `0 0 18px ${C.gold}2e`,
+        opacity: busy ? 0.7 : 1,
+      }}>{busy ? 'Retrying…' : 'Retry'}</button>
     </div>
   )
 }
 
-// ── Infinite scroll sentinel ──────────────────────────────────────────────────
-function ScrollSentinel({ onVisible }) {
-  const ref = useRef(null)
+function Spinner({ size = 14 }) {
+  return (
+    <svg className="mid-br-spin" width={size} height={size} viewBox="0 0 24 24" fill="none" aria-hidden="true">
+      <circle cx="12" cy="12" r="9" stroke="currentColor" strokeOpacity=".25" strokeWidth="2.4" />
+      <path d="M21 12a9 9 0 0 0-9-9" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" />
+    </svg>
+  )
+}
 
+// "Back to top", once the page has scrolled well down (phones too). Focus
+// goes to the top of the page so keyboard users land there as well.
+function BackToTop({ targetRef, isCompact }) {
+  const [show, setShow] = useState(false)
   useEffect(() => {
-    const el = ref.current
-    if (!el) return
-    const observer = new IntersectionObserver(
-      entries => { if (entries[0].isIntersecting) onVisible() },
-      { rootMargin: '600px' }
-    )
-    observer.observe(el)
-    return () => observer.disconnect()
-  }, [onVisible])
-
-  return <div ref={ref} style={{ height: '1px' }} />
+    let frame = 0
+    const check = () => {
+      if (frame) return
+      frame = requestAnimationFrame(() => { frame = 0; setShow(window.scrollY > TOP_BUTTON_AFTER) })
+    }
+    check()
+    window.addEventListener('scroll', check, { passive: true })
+    return () => { window.removeEventListener('scroll', check); cancelAnimationFrame(frame) }
+  }, [])
+  const goTop = () => {
+    const reduce = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
+    window.scrollTo({ top: 0, behavior: reduce ? 'auto' : 'smooth' })
+    targetRef.current?.focus({ preventScroll: true })
+  }
+  const size = isCompact ? 48 : 46
+  return (
+    <button
+      type="button"
+      onClick={goTop}
+      aria-label="Back to top"
+      title="Back to top"
+      tabIndex={show ? 0 : -1}
+      aria-hidden={!show}
+      className="mid-br-top"
+      style={{
+        position: 'fixed', zIndex: 600,
+        left: 'max(16px, env(safe-area-inset-left, 0px))',
+        bottom: 'max(16px, calc(env(safe-area-inset-bottom, 0px) + 12px))',
+        width: size, height: size, borderRadius: '50%', padding: 0,
+        display: 'grid', placeItems: 'center', cursor: 'pointer',
+        color: C.gold, background: 'rgba(9,16,21,0.88)',
+        border: `1px solid ${C.gold}66`,
+        boxShadow: `0 10px 28px rgba(0,0,0,0.5), 0 0 18px ${C.gold}22`,
+        opacity: show ? 1 : 0, transform: show ? 'none' : 'translateY(12px)',
+        pointerEvents: show ? 'auto' : 'none',
+        transition: 'opacity .25s ease, transform .3s cubic-bezier(.16,1,.3,1)',
+        WebkitTapHighlightColor: 'transparent', touchAction: 'manipulation',
+      }}
+    >
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+        <path d="M12 19V5M5.5 11.5 12 5l6.5 6.5" />
+      </svg>
+    </button>
+  )
 }
 
 const tinyLabel = {
   fontSize: 9.5, letterSpacing: '0.28em', color: C.textMuted, fontFamily: FONT.display,
   fontWeight: 600, textTransform: 'uppercase', flexShrink: 0,
+}
+
+const srOnly = {
+  position: 'absolute', width: 1, height: 1, padding: 0, margin: -1,
+  overflow: 'hidden', clip: 'rect(0 0 0 0)', whiteSpace: 'nowrap', border: 0,
 }
 
 const dot = { width: 3, height: 3, borderRadius: '50%', background: C.textDim }
@@ -450,9 +681,12 @@ const dot = { width: 3, height: 3, borderRadius: '50%', background: C.textDim }
 const SORT_KEYS = new Set(SORT_MODES.map(m => m.key))
 const TYPE_KEYS = new Set(TYPE_FILTERS.map(f => f.key))
 
+const EMPTY_VIEW = { key: '', attempt: -1, items: [], cursors: {}, status: 'loading', more: 'idle' }
+
 export default function BrowsePage() {
   usePageTitle('Browse · Midgard')
-  // Sort and realm live in the URL (?sort=&realm=) so Back restores them
+  const navType = useNavigationType()
+  // Sort, realm, kind, genre and year live in the URL so Back restores them
   const [searchParams, setSearchParams] = useSearchParams()
   const sortParam  = searchParams.get('sort')
   const realmParam = searchParams.get('realm')
@@ -460,231 +694,202 @@ export default function BrowsePage() {
   const typeFilter = TYPE_KEYS.has(realmParam) ? realmParam : 'Kdrama'
   // Series (default) or films (?kind=movie)
   const kind       = searchParams.get('kind') === 'movie' ? 'movie' : 'tv'
-  const setParam = useCallback((name, value) => {
+  const genreList  = GENRES[kind]
+  const genreParam = Number(searchParams.get('genre'))
+  // A genre that doesn't exist for this kind (a series genre on films) is ignored
+  const genre      = genreList.some(g => g.id === genreParam) ? genreParam : null
+  const yearParam  = Number(searchParams.get('year'))
+  const year       = Number.isInteger(yearParam) && yearParam >= MIN_YEAR && yearParam <= thisYear() + 1 ? yearParam : null
+
+  const setParams = useCallback(changes => {
     setSearchParams(prev => {
       const next = new URLSearchParams(prev)
-      if (value == null) next.delete(name)
-      else next.set(name, value)
+      for (const [k, v] of Object.entries(changes)) {
+        if (v == null || v === '') next.delete(k)
+        else next.set(k, String(v))
+      }
       return next
     }, { replace: true })
   }, [setSearchParams])
-  const setSortMode   = mode => setParam('sort', mode)
-  const setTypeFilter = type => setParam('realm', type)
-  const setKind       = k => setParam('kind', k === 'movie' ? 'movie' : null)
+  const setSortMode   = mode => setParams({ sort: mode === 'popularity' ? null : mode })
+  const setTypeFilter = type => setParams({ realm: type === 'Kdrama' ? null : type })
+  // Switching kind drops a genre the other kind doesn't have
+  const setKind = k => {
+    const nextKind = k === 'movie' ? 'movie' : 'tv'
+    const keepGenre = genre != null && GENRES[nextKind].some(g => g.id === genre)
+    setParams({ kind: nextKind === 'movie' ? 'movie' : null, genre: keepGenre ? genre : null })
+  }
+  const setGenre = v => setParams({ genre: v })
+  const setYear  = v => setParams({ year: v })
+  const clearFilters = () => setParams({ genre: null, year: null })
+  const filtersOn = genre != null || year != null
   const isCompact = useIsCompact()
 
-  const pool         = useRef([])
-  const nextPageMap   = useRef({})
-  const exhaustedMap  = useRef({})
-  const currentKey    = useRef('')
-  const visibleCountRef = useRef(PAGE_SIZE)
-  // Aborts the in-flight requests of a tab the user has left
-  const abortRef      = useRef(null)
-  const firstLoad     = useRef(true)
-  // Expansions in a row that brought no new cards (see MAX_EMPTY_EXPANSIONS)
-  const emptyStreak   = useRef(0)
+  const view = useMemo(() => ({ kind, realm: typeFilter, sort: sortMode, genre, year }), [kind, typeFilter, sortMode, genre, year])
+  const viewKey = `${kind}|${typeFilter}|${sortMode}|${genre ?? ''}|${year ?? ''}`
 
-  const [visibleCount, setVisibleCount] = useState(PAGE_SIZE)
-  const [loading,      setLoading]      = useState(true)
-  const [poolReady,    setPoolReady]    = useState(false)
-  const [expanding,    setExpanding]    = useState(false)
-  const [poolSize,     setPoolSize]     = useState(0)
-  // Errors are tracked apart from "no titles": a failed first load shows an
-  // error + Retry; a failed later page keeps what's loaded and offers Retry
-  // without marking the list as ended.
-  const [loadError,    setLoadError]    = useState(false)
-  const [moreError,    setMoreError]    = useState(false)
-  const [attempt,      setAttempt]      = useState(0)
+  // A first load that failed is retried by bumping `attempt`
+  const [attempt, setAttempt] = useState(0)
+  // What's loaded, for one view (key + attempt). A view that doesn't match
+  // the current one renders as loading, so a filter change never shows the
+  // previous view's titles under the new heading.
+  const [state, setState] = useState(() => {
+    const snap = readSnapshot(viewKey)
+    return snap
+      ? { key: viewKey, attempt: 0, items: snap.items, cursors: snap.cursors || {}, status: 'ready', more: 'idle', scrollY: snap.scrollY }
+      : EMPTY_VIEW
+  })
+  const current = state.key === viewKey && state.attempt === attempt ? state : EMPTY_VIEW
+  const { items, status, more } = current
 
-  useEffect(() => { visibleCountRef.current = visibleCount }, [visibleCount])
+  // Bumped whenever a load starts or the view changes: a response that
+  // arrives for an older run is dropped instead of landing in the new view
+  const runRef = useRef(0)
+  const abortRef = useRef(null)
+  const stateRef = useRef(state)
+  const scrollRef = useRef(0)
+  const startedRef = useRef(false)
+  const topRef = useRef(null)
+  const [announce, setAnnounce] = useState('')
+  useLayoutEffect(() => { stateRef.current = state }, [state])
 
-  // Fetches the next `pagesPerCountry` pages for every country that still has
-  // some, merges the new titles into the pool. Resolves { failed, added }.
-  const loadMore = useCallback(async (pagesPerCountry) => {
-    const key = currentKey.current
-    const signal = abortRef.current?.signal
-    // Capture this filter's maps so late writes can't land in a newer filter's maps
-    const exhausted = exhaustedMap.current
-    const nextPages = nextPageMap.current
-    const filterDef = TYPE_FILTERS.find(f => f.key === typeFilter)
-    if (!filterDef) return { failed: false, added: 0 }
-    const countries = filterDef.countries.filter(c => !exhausted[c])
-    if (!countries.length) return { failed: false, added: 0 }
-
-    const outcomes = await Promise.all(countries.map(country =>
-      fetchCountryPages(country, sortMode, nextPages[country] || 1, pagesPerCountry, signal, kind)
-    ))
-    if (currentKey.current !== key || signal?.aborted) return { failed: false, added: 0 }
-
-    let anyFailed = false
-    const newRaw = []
-    outcomes.forEach((o, i) => {
-      const country = countries[i]
-      nextPages[country] = o.nextPage
-      if (o.exhausted) exhausted[country] = true
-      if (o.failed) anyFailed = true
-      newRaw.push(...o.items)
-    })
-
-    const existingIds = new Set(pool.current.map(i => i.id))
-    const fresh = dedupeById(newRaw.filter(item => isValidItem(item, typeFilter, sortMode)))
-      .filter(item => !existingIds.has(item.id))
-    if (fresh.length > 0) {
-      // Cards already on screen keep their places; the new batch is ranked
-      // with the not-yet-shown rest and goes below them. (Re-sorting the
-      // whole pool made multi-country realms like Chinese jump around.)
-      const shown = Math.min(visibleCountRef.current, pool.current.length)
-      pool.current = [
-        ...pool.current.slice(0, shown),
-        ...sortPool([...pool.current.slice(shown), ...fresh], sortMode),
-      ]
-      setPoolSize(pool.current.length)
-    }
-    return { failed: anyFailed, added: fresh.length }
-  }, [typeFilter, sortMode, kind])
-
-  // ── Build initial pool (or restore the one Back returns to) ───────────────
+  // ── First page(s) of a view ────────────────────────────────────────────────
   useEffect(() => {
-    const key = `${kind}__${typeFilter}__${sortMode}`
-    currentKey.current = key
+    const s = stateRef.current
+    // "Show more" for this view uses this controller; leaving the view or
+    // the page cancels whatever it has in flight
     const controller = new AbortController()
     abortRef.current = controller
-    const isFirst = firstLoad.current
-    firstLoad.current = false
-    emptyStreak.current = 0
-
-    const snap = browseSnapshot
-    if (snap && snap.key === key && Date.now() - snap.at < SNAPSHOT_TTL && attempt === 0) {
-      pool.current         = snap.pool
-      nextPageMap.current  = { ...snap.nextPages }
-      exhaustedMap.current = { ...snap.exhausted }
-      setVisibleCount(snap.visibleCount)
-      setPoolSize(snap.pool.length)
-      setPoolReady(true)
-      setExpanding(false)
-      setLoadError(false)
-      setMoreError(false)
-      setLoading(false)
-      return () => controller.abort()
-    }
-
-    pool.current         = []
-    nextPageMap.current  = {}
-    exhaustedMap.current = {}
-    setVisibleCount(PAGE_SIZE)
-    setPoolReady(false)
-    setPoolSize(0)
-    setExpanding(false)
-    setLoadError(false)
-    setMoreError(false)
-    setLoading(true)
-
-    const start = () => loadMore(INITIAL_PAGES)
-      .then(({ failed }) => {
-        if (currentKey.current !== key || controller.signal.aborted) return
-        if (failed && pool.current.length === 0) setLoadError(true)
-        else if (failed) setMoreError(true)
-        setPoolReady(true)
-      })
-      .catch(err => {
-        if (controller.signal.aborted) return
+    // Already loaded (restored for Back, or flicked away and back before
+    // the other view loaded): nothing to fetch
+    if (s.key === viewKey && s.attempt === attempt && s.status !== 'loading') return () => controller.abort()
+    const run = ++runRef.current
+    let cancelled = false
+    const start = async () => {
+      startedRef.current = true
+      try {
+        const res = await loadBatch(view, { items: [], cursors: {} }, controller.signal)
+        if (cancelled || run !== runRef.current) return
+        const failedEmpty = res.failed && !res.items.length
+        setState({
+          key: viewKey, attempt, items: res.items, cursors: res.cursors,
+          status: failedEmpty ? 'error' : 'ready', more: res.failed && !failedEmpty ? 'error' : 'idle',
+        })
+      } catch (err) {
+        if (isAbort(err) || cancelled || run !== runRef.current) return
         console.error('Browse load error:', err)
-        if (currentKey.current === key) setLoadError(true)
-      })
-      .finally(() => {
-        if (currentKey.current === key && !controller.signal.aborted) setLoading(false)
-      })
-
-    // The first load starts at once; a tab switch waits a moment, and both
-    // the wait and any requests already sent are cancelled if the user moves
-    // on to another tab (or leaves Browse) before they finish.
-    let timer = 0
-    if (isFirst) start()
-    else timer = setTimeout(start, SWITCH_DELAY)
-    return () => { clearTimeout(timer); controller.abort() }
-  }, [sortMode, typeFilter, kind, attempt, loadMore])
-
-  // Remember the list for Back (only once something has loaded)
-  useEffect(() => {
-    const refs = { pool, nextPageMap, exhaustedMap, currentKey, visibleCountRef }
+        setState({ key: viewKey, attempt, items: [], cursors: {}, status: 'error', more: 'idle' })
+      }
+    }
+    // The first load waits only a tick (React's dev double-mount cancels the
+    // throwaway one before it sends anything); a filter change waits a
+    // moment so tabs flicked past never fetch.
+    const timer = setTimeout(start, startedRef.current ? SWITCH_DELAY : 0)
     return () => {
-      if (!refs.pool.current.length) return
-      browseSnapshot = {
-        key: refs.currentKey.current,
-        at: Date.now(),
-        pool: refs.pool.current,
-        nextPages: { ...refs.nextPageMap.current },
-        exhausted: { ...refs.exhaustedMap.current },
-        visibleCount: refs.visibleCountRef.current,
-      }
+      cancelled = true
+      clearTimeout(timer)
+      controller.abort()
     }
-  }, [])
+  }, [view, viewKey, attempt])
 
-  // ── Expand pool in background ─────────────────────────────────────────────
-  const expandPool = useCallback(async () => {
-    if (expanding || moreError) return
-    const key = currentKey.current
-    setExpanding(true)
+  // ── Show more ──────────────────────────────────────────────────────────────
+  const busyRef = useRef(false)
+  const showMore = useCallback(async () => {
+    const s = stateRef.current
+    if (busyRef.current || s.key !== viewKey || s.status !== 'ready') return
+    busyRef.current = true
+    const signal = abortRef.current?.signal || new AbortController().signal
+    // Results only land on the exact list they extend: never on another
+    // view, a retried load or a list that has changed meanwhile
+    const update = fn => setState(p => (p.key === s.key && p.attempt === s.attempt && p.items === s.items ? fn(p) : p))
+    update(p => ({ ...p, more: 'loading' }))
     try {
-      const { failed, added } = await loadMore(EXPAND_PAGES)
-      if (currentKey.current === key) {
-        if (failed) setMoreError(true)
-        // Paging through nothing but filtered-out titles: call it the end
-        emptyStreak.current = added > 0 || failed ? 0 : emptyStreak.current + 1
-        if (emptyStreak.current >= MAX_EMPTY_EXPANSIONS) {
-          for (const c of TYPE_FILTERS.find(f => f.key === typeFilter)?.countries || []) exhaustedMap.current[c] = true
-        }
-      }
+      const res = await loadBatch(view, s, signal)
+      update(p => ({ ...p, items: res.items, cursors: res.cursors, more: res.failed ? 'error' : 'idle' }))
+      if (!signal.aborted) setAnnounce(res.added ? `Loaded ${res.added} more. Showing ${res.items.length}.` : res.failed ? '' : 'No more titles.')
     } catch (err) {
-      console.error('Pool expansion error:', err)
-      if (currentKey.current === key) setMoreError(true)
+      if (!isAbort(err)) console.error('Browse show-more error:', err)
+      update(p => ({ ...p, more: isAbort(err) ? 'idle' : 'error' }))
     } finally {
-      if (currentKey.current === key) setExpanding(false)
+      busyRef.current = false
     }
-  }, [expanding, moreError, loadMore, typeFilter])
+  }, [view, viewKey])
 
-  const retryMore = () => { setMoreError(false) }
-  const retryLoad = () => { browseSnapshot = null; setAttempt(a => a + 1) }
+  const retryLoad = () => {
+    memorySnapshot = null
+    try { sessionStorage.removeItem(SNAPSHOT_KEY) } catch { /* ignore */ }
+    setAttempt(a => a + 1)
+  }
 
-  // ── Infinite scroll ───────────────────────────────────────────────────────
-  // Re-created when an expansion finishes, which re-arms the observer: if the
-  // sentinel is still on screen it fires again straight away.
-  const onSentinelVisible = useCallback(() => {
-    if (!poolReady || loading) return
-    const total = pool.current.length
-    setVisibleCount(prev => Math.min(prev + PAGE_SIZE, total))
-    const next = Math.min(visibleCountRef.current + PAGE_SIZE, total)
-    if (next >= total - PAGE_SIZE * 2) {
-      expandPool()
-    }
-  }, [poolReady, loading, expandPool])
+  // ── Back restore: remember the list and where the page was scrolled ───────
+  useEffect(() => {
+    const onScroll = () => { scrollRef.current = window.scrollY }
+    onScroll()
+    window.addEventListener('scroll', onScroll, { passive: true })
+    return () => window.removeEventListener('scroll', onScroll)
+  }, [])
+  useLayoutEffect(() => () => {
+    const s = stateRef.current
+    if (s.status !== 'ready' || !s.items.length) return
+    writeSnapshot({ key: s.key, at: Date.now(), items: s.items, cursors: s.cursors, scrollY: scrollRef.current })
+  }, [])
+  // Back to a restored list: put the scroll where it was (the realm's own
+  // scroll memory does this too while it remembers the entry; this covers a
+  // reload in between)
+  const restoredScroll = useRef(state.status === 'ready' ? state.scrollY : null)
+  useLayoutEffect(() => {
+    const y = restoredScroll.current
+    restoredScroll.current = null
+    if (navType === 'POP' && y > 0) window.scrollTo({ top: y, behavior: 'instant' })
+  }, [navType])
 
-  const filterDef    = TYPE_FILTERS.find(f => f.key === typeFilter)
-  const tColor       = filterDef?.color || C.primary
-  const activeMode   = SORT_MODES.find(m => m.key === sortMode) || SORT_MODES[0]
-  const displayed    = pool.current.slice(0, visibleCount)
-  const allExhausted = filterDef
-    ? filterDef.countries.every(c => exhaustedMap.current[c])
-    : true
-  const hasMore = poolReady && !loadError && (visibleCount < poolSize || !allExhausted)
+  const filterDef  = TYPE_FILTERS.find(f => f.key === typeFilter)
+  const tColor     = filterDef?.color || C.primary
+  const activeMode = SORT_MODES.find(m => m.key === sortMode) || SORT_MODES[0]
+  const loading    = status === 'loading'
+  const allDone    = (filterDef?.countries || []).every(c => current.cursors[c]?.done)
+  const canShowMore = status === 'ready' && !allDone
+  const noun       = kind === 'movie' ? 'films' : 'dramas'
+  const offline    = typeof navigator !== 'undefined' && navigator.onLine === false
+  const genreLabel = genre != null ? genreList.find(g => g.id === genre)?.label : null
+  const yearOptions = useMemo(() => {
+    const out = []
+    for (let y = thisYear(); y >= MIN_YEAR; y--) out.push({ value: y, label: String(y) })
+    return out
+  }, [])
 
   return (
     <div className="mid-section" style={{ width: '100%', minWidth: 0 }}>
+      <style>{`
+        .mid-br-select option { background: ${C.surface}; color: ${C.text}; }
+        .mid-br-select:hover { border-color: ${C.gold}99 !important; }
+        .mid-br-spin { animation: mid-br-turn .9s linear infinite; }
+        @keyframes mid-br-turn { to { transform: rotate(360deg); } }
+        .mid-br-more { transition: transform .25s cubic-bezier(.16,1,.3,1), box-shadow .25s, background .25s; }
+        .mid-br-more:not(:disabled):hover { transform: translateY(-2px); box-shadow: 0 0 26px ${C.gold}33 !important; }
+        .mid-br-top:hover { background: rgba(21,35,46,0.95) !important; }
+        @media (prefers-reduced-motion: reduce) {
+          .mid-br-spin { animation-duration: 2.4s; }
+          .mid-br-more, .mid-br-top { transition: none !important; }
+        }
+      `}</style>
 
       {/* ── Sort tabs: segmented, rune-marked ── */}
       <div
+        ref={topRef}
+        tabIndex={-1}
         role="group"
         aria-label="Sort dramas"
         className={isCompact ? undefined : 'hide-scroll'}
         style={isCompact ? {
           display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(140px, 1fr))', gap: 6,
-          padding: 5, marginBottom: 18, borderRadius: 26,
+          padding: 5, marginBottom: 18, borderRadius: 26, outline: 'none',
           background: 'linear-gradient(180deg, rgba(21,35,46,0.7), rgba(14,24,32,0.55))',
           border: '1px solid rgba(255,255,255,0.07)',
           boxShadow: 'inset 0 1px 0 rgba(255,255,255,0.05)',
         } : {
           display: 'flex', width: 'fit-content', maxWidth: '100%', overflowX: 'auto', gap: 4,
-          padding: 5, marginBottom: 22, borderRadius: 999, boxSizing: 'border-box',
+          padding: 5, marginBottom: 22, borderRadius: 999, boxSizing: 'border-box', outline: 'none',
           background: 'linear-gradient(180deg, rgba(21,35,46,0.7), rgba(14,24,32,0.55))',
           border: '1px solid rgba(255,255,255,0.07)',
           boxShadow: 'inset 0 1px 0 rgba(255,255,255,0.05), 0 10px 30px rgba(0,0,0,0.25)',
@@ -708,7 +913,7 @@ export default function BrowsePage() {
       )}
 
       {/* ── Realm (country) filter row — single scrollable line on mobile ── */}
-      <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginBottom: isCompact ? 18 : 22, minWidth: 0 }}>
+      <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginBottom: isCompact ? 14 : 16, minWidth: 0 }}>
         {!isCompact && (
           <>
             <span aria-hidden="true" style={tinyLabel}>Realm</span>
@@ -734,67 +939,123 @@ export default function BrowsePage() {
         {!isCompact && <KindToggle kind={kind} onChange={setKind} label="Browse series or films" />}
       </div>
 
+      {/* ── Genre + year ── */}
+      <div role="group" aria-label="More filters" style={isCompact ? {
+        display: 'grid', gridTemplateColumns: 'minmax(0, 1.4fr) minmax(0, 1fr)', gap: 8, marginBottom: 18,
+      } : {
+        display: 'flex', alignItems: 'center', gap: 10, marginBottom: 22, flexWrap: 'wrap',
+      }}>
+        {!isCompact && (
+          <>
+            <span aria-hidden="true" style={tinyLabel}>Refine</span>
+            <span aria-hidden="true" style={{ width: 1, height: 18, background: C.borderGold, flexShrink: 0 }} />
+          </>
+        )}
+        <div style={isCompact ? { minWidth: 0 } : { width: 210 }}>
+          <FilterSelect
+            label="Genre" anyLabel="All genres" isCompact={isCompact}
+            value={genre} onChange={setGenre}
+            options={genreList.map(g => ({ value: g.id, label: g.label }))}
+          />
+        </div>
+        <div style={isCompact ? { minWidth: 0 } : { width: 140 }}>
+          <FilterSelect
+            label="Year" anyLabel="Any year" isCompact={isCompact}
+            value={year} onChange={setYear}
+            options={yearOptions}
+          />
+        </div>
+        {filtersOn && (
+          <button
+            type="button"
+            onClick={clearFilters}
+            style={{
+              gridColumn: isCompact ? '1 / -1' : undefined, justifySelf: isCompact ? 'start' : undefined,
+              display: 'inline-flex', alignItems: 'center', gap: 7,
+              minHeight: isCompact ? 44 : 38, padding: '0 14px', borderRadius: 999, cursor: 'pointer',
+              fontFamily: FONT.display, fontSize: 10.5, fontWeight: 600, letterSpacing: '0.16em', textTransform: 'uppercase',
+              color: C.textMuted, background: 'transparent', border: '1px solid rgba(255,255,255,0.12)',
+              WebkitTapHighlightColor: 'transparent', touchAction: 'manipulation',
+            }}
+          >
+            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" /></svg>
+            Clear filters
+          </button>
+        )}
+      </div>
+
       {/* ── Heading + counts, over a knot rule ── */}
       <div style={{ marginBottom: isCompact ? 22 : 30 }}>
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: isCompact ? 8 : 14 }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: isCompact ? 10 : 14, minWidth: 0 }}>
             <RuneStone rune={activeMode.rune} color={C.gold} size={isCompact ? 26 : 30} />
-            <h2 style={{
-              fontFamily: FONT.display, fontSize: isCompact ? 13 : 15, fontWeight: 700,
-              letterSpacing: isCompact ? '0.16em' : '0.26em', color: C.text, margin: 0,
-              textTransform: 'uppercase', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis',
-            }}>{activeMode.label}</h2>
+            <div style={{ minWidth: 0 }}>
+              <h2 style={{
+                fontFamily: FONT.display, fontSize: isCompact ? 13 : 15, fontWeight: 700,
+                letterSpacing: isCompact ? '0.16em' : '0.26em', color: C.text, margin: 0,
+                textTransform: 'uppercase', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis',
+              }}>{activeMode.label}</h2>
+              <div style={{ marginTop: 4, fontFamily: FONT.story, fontStyle: 'italic', fontSize: isCompact ? 14 : 15, color: C.textMuted, overflowWrap: 'anywhere' }}>
+                {filterDef?.label} {kind === 'movie' ? 'films' : 'series'}
+                {genreLabel ? ` · ${genreLabel}` : ''}
+                {year ? ` · ${year}` : ''}
+              </div>
+            </div>
           </div>
-          <div aria-live="polite" style={{
+          <div style={{
             display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap',
             fontSize: 11, color: C.textDim, fontFamily: FONT.display, letterSpacing: '0.1em',
           }}>
             {loading ? (
-              <span style={{ fontFamily: FONT.story, fontStyle: 'italic', fontSize: 15, letterSpacing: 0, color: C.textMuted }}>Fetching realm…</span>
-            ) : (
+              <span role="status" style={{ fontFamily: FONT.story, fontStyle: 'italic', fontSize: 15, letterSpacing: 0, color: C.textMuted }}>Fetching realm…</span>
+            ) : status === 'ready' && items.length > 0 ? (
               <>
-                <span><span style={{ color: tColor, fontWeight: 700 }}>{displayed.length}</span> shown</span>
-                <span aria-hidden="true" style={dot} />
-                <span><span style={{ color: C.textMuted, fontWeight: 700 }}>{poolSize.toLocaleString()}</span> loaded</span>
-                {expanding && (
+                <span>Showing <span style={{ color: tColor, fontWeight: 700 }}>{items.length.toLocaleString()}</span></span>
+                {allDone && (
                   <>
                     <span aria-hidden="true" style={dot} />
-                    <span style={{ color: C.gold, opacity: 0.75 }}>expanding…</span>
+                    <span>all loaded</span>
                   </>
                 )}
               </>
-            )}
+            ) : null}
           </div>
         </div>
         <KnotRule color={C.gold} style={{ marginTop: 12 }} />
       </div>
 
       {/* ── Grid ── */}
-      <div style={{
-        display: 'grid',
-        gridTemplateColumns: `repeat(auto-fill, minmax(${isCompact ? '100px' : '160px'}, 1fr))`,
-        gap: isCompact ? '18px 10px' : '28px 18px',
-        marginBottom: 32,
-      }}>
-        {loading
-          ? Array.from({ length: PAGE_SIZE }).map((_, i) => <SkeletonCard key={i} />)
-          : displayed.map(item => (
-              <DramaCard key={item.id} item={item} kind={kind} isCompact={isCompact} />
-            ))
-        }
-      </div>
+      {(loading || items.length > 0) && (
+        <div style={{
+          display: 'grid',
+          gridTemplateColumns: `repeat(auto-fill, minmax(${isCompact ? '100px' : '160px'}, 1fr))`,
+          gap: isCompact ? '18px 10px' : '28px 18px',
+          marginBottom: 32,
+        }}>
+          {loading
+            ? Array.from({ length: isCompact ? 9 : 18 }).map((_, i) => <SkeletonCard key={i} />)
+            : items.map(item => (
+                <DramaCard key={item.id} item={item} kind={kind} isCompact={isCompact} />
+              ))
+          }
+        </div>
+      )}
+
+      {/* Screen readers hear how many a "Show more" added */}
+      <div aria-live="polite" style={srOnly}>{announce}</div>
 
       {/* ── First load failed ── */}
-      {!loading && loadError && (
+      {status === 'error' && (
         <BrowseError
-          text={`Couldn’t reach TMDB to load these ${kind === 'movie' ? 'films' : 'dramas'}.`}
+          text={offline ? 'You’re offline.' : `Couldn’t reach TMDB to load these ${noun}.`}
+          detail={offline ? 'Lists you’ve already browsed on this device still open. Try again once you’re back online.' : null}
           onRetry={retryLoad}
           isCompact={isCompact}
         />
       )}
 
       {/* ── Empty state ── */}
-      {!loading && !loadError && !moreError && !hasMore && poolSize === 0 && (
+      {status === 'ready' && items.length === 0 && more !== 'error' && (
         <div style={{
           position: 'relative', borderRadius: 16,
           padding: isCompact ? '48px 20px' : '64px 24px', textAlign: 'center',
@@ -808,26 +1069,59 @@ export default function BrowsePage() {
             No sagas wash ashore from these waters.
           </div>
           <div style={{ ...tinyLabel, color: C.textDim, letterSpacing: '0.22em', flexShrink: 1 }}>
-            No results found for this combination
+            No {noun} match these filters
           </div>
+          {filtersOn && (
+            <button type="button" onClick={clearFilters} style={{
+              fontFamily: FONT.display, fontSize: 11, fontWeight: 700, letterSpacing: '0.2em', textTransform: 'uppercase',
+              color: C.gold, background: C.goldSoft, border: `1px solid ${C.gold}66`, borderRadius: 999,
+              padding: '0 24px', minHeight: 44, cursor: 'pointer',
+            }}>Clear filters</button>
+          )}
         </div>
       )}
 
-      {/* ── Infinite scroll sentinel (paused while a page has failed) ── */}
-      {!loading && hasMore && !moreError && <ScrollSentinel onVisible={onSentinelVisible} />}
-
       {/* ── A later page failed: keep what's shown, offer Retry ── */}
-      {!loading && moreError && (
+      {status === 'ready' && items.length > 0 && more === 'error' && (
         <BrowseError
-          text={poolSize > 0 ? 'Couldn’t load more dramas.' : 'Couldn’t reach TMDB to load these dramas.'}
-          onRetry={retryMore}
+          text={offline ? 'You’re offline — couldn’t load more.' : `Couldn’t load more ${noun}.`}
+          onRetry={showMore}
           isCompact={isCompact}
-          compact={poolSize > 0}
+          compact
         />
       )}
 
+      {/* ── Show more ── */}
+      {canShowMore && items.length > 0 && more !== 'error' && (
+        <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 10, padding: '4px 0 56px' }}>
+          <button
+            type="button"
+            className="mid-br-more"
+            onClick={showMore}
+            disabled={more === 'loading'}
+            aria-busy={more === 'loading'}
+            style={{
+              display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: 10,
+              minHeight: 48, minWidth: isCompact ? '100%' : 260, padding: '0 28px', boxSizing: 'border-box',
+              borderRadius: 999, cursor: more === 'loading' ? 'wait' : 'pointer',
+              fontFamily: FONT.display, fontSize: 11.5, fontWeight: 700, letterSpacing: '0.2em', textTransform: 'uppercase',
+              color: C.gold,
+              background: `radial-gradient(120% 140% at 50% 120%, ${C.gold}24, transparent 65%), rgba(9,16,21,0.75)`,
+              border: `1px solid ${C.gold}66`,
+              boxShadow: `0 0 18px ${C.gold}1c, inset 0 1px 0 rgba(255,255,255,0.05)`,
+              WebkitTapHighlightColor: 'transparent', touchAction: 'manipulation',
+            }}
+          >
+            {more === 'loading' ? <><Spinner /> Loading…</> : <>Show more {noun}</>}
+          </button>
+          <span style={{ fontSize: 11, color: C.textDim, fontFamily: FONT.display, letterSpacing: '0.1em' }}>
+            Showing {items.length.toLocaleString()}
+          </span>
+        </div>
+      )}
+
       {/* ── End of results ── */}
-      {!loading && poolReady && !hasMore && !moreError && poolSize > 0 && (
+      {status === 'ready' && allDone && items.length > 0 && more !== 'error' && (
         <div style={{
           display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 10,
           padding: '28px 0 64px', textAlign: 'center',
@@ -842,6 +1136,8 @@ export default function BrowsePage() {
           </div>
         </div>
       )}
+
+      <BackToTop targetRef={topRef} isCompact={isCompact} />
     </div>
   )
 }

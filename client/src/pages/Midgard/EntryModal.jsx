@@ -379,6 +379,8 @@ export default function EntryModal({ tmdbData = null, existingEntry = null, kind
     setError(''); setSaving(true)
     try {
       const payload = { ...form, platforms, coverImage: coverSrc, rating: form.rating ? Number(form.rating) : null }
+      // The offline outbox's own marker isn't part of the entry
+      delete payload.pendingSync
       const res = existingEntry?._id
         ? await axios.put(`${API}/${existingEntry._id}`, payload)
         : await axios.post(API, payload)

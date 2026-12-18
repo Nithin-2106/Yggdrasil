@@ -11,10 +11,12 @@ import { useUrlParams, pick } from './urlState'
 import EntryModal from './EntryModal'
 import CoverImg from './CoverImg'
 import { infoPath, foldText, pagePath } from './links'
-import { RelTime, EmptyHint } from './ui'
+import { RelTime, EmptyHint, PendingSyncMark, OfflineCopyNote } from './ui'
 import { myScoreColor, myScoreHint } from './uiShared'
 import PickOne from './PickOne'
-import { useMangaList, refreshMangaList } from './listCache'
+import { useMangaList, refreshMangaList, useListIsOfflineCopy } from './listCache'
+import { useSortChain, compareByChain } from '../../hooks/useSortChain'
+import SortChainBar from '../../components/SortChainBar'
 import { useLatestChapters, behindOf } from './chaptersBehind'
 import { BehindChip, QuickMenu } from './quickActions'
 
@@ -37,21 +39,28 @@ const TYPE_FILTERS = [
 ]
 const ALL_TYPE_VALUES = TYPE_FILTERS.map(t => t.type)
 
+// Every order the list can be put in. On phones the sort sheet offers them
+// all; on desktop most are table columns, plus Date added and Most behind
+// above the table.
 const SORT_OPTIONS = [
   { key: 'createdAt',     label: 'Date Added' },
   { key: 'title',         label: 'Title' },
-  { key: 'year',          label: 'Year' },
-  { key: 'dateCompleted', label: 'Date Completed' },
   { key: 'rating',        label: 'My Score' },
-  { key: 'rereadCount',   label: 'Times Read' },
+  { key: 'type',          label: 'Type' },
+  { key: 'year',          label: 'Year' },
+  { key: 'progress',      label: 'Chapters Read' },
   { key: 'behind',        label: 'Most behind' },
+  { key: 'dateCompleted', label: 'Date Completed' },
+  { key: 'updatedAt',     label: 'Last Updated' },
+  { key: 'format',        label: 'Format' },
+  { key: 'rereadCount',   label: 'Times Read' },
 ]
 
 // The cover thumbnail now sits inside the Title cell.
 const COLUMNS = [
   { key: 'index',         label: '#',         sortable: false, width: '56px',  align: 'center' },
   { key: 'title',         label: 'Title',     sortable: true,  width: 'auto',  align: 'left'   },
-  { key: 'progress',      label: 'Progress',  sortable: false, width: '132px', align: 'center' },
+  { key: 'progress',      label: 'Progress',  sortable: true,  width: '132px', align: 'center' },
   { key: 'type',          label: 'Type',      sortable: true,  width: '118px', align: 'center' },
   { key: 'year',          label: 'Year',      sortable: true,  width: '84px',  align: 'center' },
   { key: 'dateCompleted', label: 'Completed', sortable: true,  width: '136px', align: 'left'   },
@@ -65,28 +74,61 @@ const COLUMNS = [
 // table fits and Edit stays in view without sideways scrolling.
 const NARROW_HIDDEN = ['format', 'rereadCount']
 const NARROW_COLUMNS = COLUMNS.filter(c => !NARROW_HIDDEN.includes(c.key))
-const SORT_KEYS = [...new Set([...SORT_OPTIONS.map(o => o.key), ...COLUMNS.filter(c => c.sortable).map(c => c.key)])]
+const SORT_KEYS = new Set([...SORT_OPTIONS.map(o => o.key), ...COLUMNS.filter(c => c.sortable).map(c => c.key)])
+const DEFAULT_CHAIN = [{ key: 'createdAt', dir: 'desc' }]
 
 // Text sorts start A→Z; numbers and dates start with the biggest / newest
 // (Date Added newest first, My Score highest first, and so on).
 const ASC_FIRST = ['title', 'type', 'format']
 const defaultDir = key => (ASC_FIRST.includes(key) ? 'asc' : 'desc')
 
+// Names in the "Sorted by" strip, and what each direction means there
+const SORT_LABELS = {
+  createdAt: 'Date added', title: 'Title', rating: 'My score', type: 'Type', year: 'Year',
+  progress: 'Chapters read', behind: 'Chapters behind', dateCompleted: 'Completed',
+  updatedAt: 'Last updated', format: 'Format', rereadCount: 'Rereads',
+}
+function sortDirLabel(key, dir) {
+  const asc = dir === 'asc'
+  switch (key) {
+    case 'title': case 'type': case 'format': return asc ? 'A → Z' : 'Z → A'
+    case 'rating':        return asc ? 'low → high' : 'high → low'
+    case 'year':          return asc ? 'oldest first' : 'newest first'
+    case 'createdAt': case 'dateCompleted': case 'updatedAt':
+      return asc ? 'oldest first' : 'newest first'
+    case 'progress':      return asc ? 'fewest first' : 'most first'
+    case 'behind': case 'rereadCount': return asc ? 'fewest first' : 'most first'
+    default:              return asc ? 'ascending' : 'descending'
+  }
+}
+
 // The value an entry sorts by, or null when it has none (no score, no year,
 // never re-read, not completed…). Those always go last, in either direction.
-function sortValue(m, key) {
+// Text compares ignoring case and accents (compareByChain's collator).
+function sortValue(m, key, latest) {
   const time = iso => (iso ? new Date(iso).getTime() || null : null)
   switch (key) {
-    case 'rating':        return m.rating ? m.rating : null
+    case 'rating':        return Number(m.rating) > 0 ? Number(m.rating) : null
     case 'rereadCount':   return m.rereadCount > 0 ? m.rereadCount : null
-    case 'year':          return m.year || null
+    case 'year':          return Number(m.year) || null
+    case 'progress':      return Number(m.chapters?.current) > 0 ? Number(m.chapters.current) : null
+    case 'behind':        return behindOf(m, latest)
     case 'dateCompleted': return time(m.dateCompleted)
     case 'createdAt':     return time(m.createdAt)
+    case 'updatedAt':     return time(m.updatedAt || m.createdAt)
+    case 'title':         return (m.title || '').trim() || null
     default: {
-      const text = (m[key] || '').toString().toLowerCase()
+      const text = (m[key] ?? '').toString().trim()
       return text || null
     }
   }
+}
+
+// Last resort when every level ties: title, then newest added
+const titleCollator = new Intl.Collator(undefined, { sensitivity: 'base', numeric: true })
+function tieBreak(a, b) {
+  return titleCollator.compare(a.title || '', b.title || '')
+    || (new Date(b.createdAt).getTime() || 0) - (new Date(a.createdAt).getTime() || 0)
 }
 
 // Chapters read, with a total when one is known: "CH 45 / 120", "45 / ?" or —.
@@ -359,9 +401,31 @@ function ReadCountDisplay({ count }) {
 }
 
 // ── Table header cell ─────────────────────────────────────────────────────────
-function HeaderCell({ col, sortKey, sortDir, onSort }) {
-  const isActive = col.sortable && sortKey === col.key
-  const ariaSort = col.sortable ? (isActive ? (sortDir === 'asc' ? 'ascending' : 'descending') : 'none') : undefined
+// The small numbered disc that shows a column's place in a multi-column sort
+function LevelBadge({ n, size = 16 }) {
+  return (
+    <span aria-hidden="true" style={{
+      display: 'inline-grid', placeItems: 'center', width: size, height: size, borderRadius: '50%', flexShrink: 0,
+      fontFamily: FONT.display, fontSize: size * 0.62, fontWeight: 700, letterSpacing: 0, lineHeight: 1,
+      color: C.bg, background: C.gold,
+    }}>{n}</span>
+  )
+}
+
+// What a sort button says to screen readers
+function sortAria(label, key, chain) {
+  const i = chain.findIndex(s => s.key === key)
+  if (i < 0) return `Sort by ${label}`
+  const how = sortDirLabel(key, chain[i].dir)
+  return `${label}: sorted ${how}${chain.length > 1 ? `, level ${i + 1} of ${chain.length}` : ''}. Activate to reverse.`
+}
+
+function HeaderCell({ col, chain, onSort }) {
+  const level    = col.sortable ? chain.findIndex(s => s.key === col.key) : -1
+  const isActive = level >= 0
+  const sortDir  = isActive ? chain[level].dir : null
+  // aria-sort belongs on the column the table is primarily sorted by
+  const ariaSort = col.sortable ? (level === 0 ? (sortDir === 'asc' ? 'ascending' : 'descending') : 'none') : undefined
   const labelStyle = {
     fontFamily: FONT.display, fontSize: 10.5, letterSpacing: '0.24em', fontWeight: 700, textTransform: 'uppercase',
     whiteSpace: 'nowrap',
@@ -382,6 +446,8 @@ function HeaderCell({ col, sortKey, sortDir, onSort }) {
           type="button"
           className="val-ml-th"
           onClick={() => onSort(col.key)}
+          aria-label={sortAria(col.label, col.key, chain)}
+          title={isActive ? `${sortDirLabel(col.key, sortDir)} (click to reverse)` : chain.length < 3 ? 'Click to sort by this too' : 'Click to sort by this'}
           style={{
             ...labelStyle,
             width: '100%', minHeight: 50, padding: '0 16px',
@@ -392,8 +458,9 @@ function HeaderCell({ col, sortKey, sortDir, onSort }) {
           }}
         >
           {col.label}
-          <span className={isActive ? undefined : 'val-ml-th-hint'} style={{ display: 'inline-flex', color: isActive ? C.gold : C.textDim }}>
+          <span className={isActive ? undefined : 'val-ml-th-hint'} style={{ display: 'inline-flex', alignItems: 'center', gap: 4, color: isActive ? C.gold : C.textDim }}>
             {isActive ? <ArrowIcon dir={sortDir} size={12} /> : <SortBothIcon size={12} />}
+            {isActive && chain.length > 1 && <LevelBadge n={level + 1} />}
           </span>
         </button>
       ) : (
@@ -470,6 +537,7 @@ function MangaRow({ manga, index, onNavigate, onEdit, narrow, behind }) {
             <span style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
               <StatusChip status={manga.status} />
               <RelTime date={manga.createdAt} prefix="Added " style={{ fontSize: 12, color: C.textDim, fontFamily: FONT.story, fontStyle: 'italic' }} />
+              <PendingSyncMark entry={manga} small />
             </span>
           </div>
         </div>
@@ -723,7 +791,9 @@ function MobileMangaCard({ manga, onEdit, behind }) {
 
         <div style={{ marginTop: 'auto', display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap', minWidth: 0 }}>
           <StatusChip status={manga.status} small />
-          <RelTime date={manga.createdAt} prefix="Added " style={{ fontSize: 11.5, color: C.textDim, fontFamily: FONT.story, fontStyle: 'italic' }} />
+          {manga.pendingSync
+            ? <PendingSyncMark entry={manga} small />
+            : <RelTime date={manga.createdAt} prefix="Added " style={{ fontSize: 11.5, color: C.textDim, fontFamily: FONT.story, fontStyle: 'italic' }} />}
         </div>
       </div>
 
@@ -741,7 +811,8 @@ const sheetLabel = {
   color: C.textDim, marginBottom: 10,
 }
 
-function FilterPopup({ sortKey, sortDir, onSort, selectedTypes, onToggleType, onClose }) {
+function FilterPopup({ sort, selectedTypes, onToggleType, onClose }) {
+  const { chain, isDefault, toggle, remove, reset } = sort
   const headingId = useId()
   const sortLabelId = useId()
   const typeLabelId = useId()
@@ -806,31 +877,65 @@ function FilterPopup({ sortKey, sortDir, onSort, selectedTypes, onToggleType, on
 
         <KnotRule color={C.gold} style={{ marginBottom: 16 }} />
 
-        <div id={sortLabelId} style={sheetLabel}>SORT BY</div>
-        <div role="group" aria-labelledby={sortLabelId} style={{ display: 'flex', flexWrap: 'wrap', gap: 8, marginBottom: 22 }}>
+        <div id={sortLabelId} style={{ ...sheetLabel, marginBottom: 6 }}>SORT BY</div>
+        <p style={{ margin: '0 0 12px', fontFamily: FONT.story, fontStyle: 'italic', fontSize: 14.5, color: C.textDim, lineHeight: 1.35 }}>
+          {isDefault
+            ? 'Tap one to sort by it. Tap more to sort within it (up to 3).'
+            : chain.length < 3
+              ? 'Tap another to sort within this order. Tap a numbered one to reverse it.'
+              : 'Tap a numbered one to reverse it.'}
+        </p>
+        <div role="group" aria-labelledby={sortLabelId} style={{ display: 'flex', flexWrap: 'wrap', gap: 8, marginBottom: 14 }}>
           {SORT_OPTIONS.map(opt => {
-            const active = sortKey === opt.key
+            const level  = chain.findIndex(s => s.key === opt.key)
+            const active = level >= 0
+            const dir    = active ? chain[level].dir : null
             return (
               <button
                 key={opt.key}
                 type="button"
                 data-sort=""
-                onClick={() => onSort(opt.key)}
+                onClick={() => toggle(opt.key)}
                 aria-pressed={active}
-                aria-label={active ? `${opt.label}, ${sortDir === 'asc' ? 'ascending' : 'descending'}` : opt.label}
+                aria-label={sortAria(opt.label, opt.key, chain)}
                 style={{
                   ...pill,
                   color: active ? C.bg : C.textMuted,
                   background: active ? C.primary : 'rgba(255,255,255,0.03)',
                   border: `1px solid ${active ? C.primary : 'rgba(255,255,255,0.1)'}`,
                   boxShadow: active ? `0 0 16px ${C.primary}44` : 'none',
+                  paddingLeft: active && chain.length > 1 ? 10 : 16,
                 }}
               >
+                {active && chain.length > 1 && (
+                  <span aria-hidden="true" style={{
+                    display: 'inline-grid', placeItems: 'center', width: 18, height: 18, borderRadius: '50%',
+                    fontSize: 10, fontWeight: 700, color: C.primary, background: C.bg,
+                  }}>{level + 1}</span>
+                )}
                 {opt.label}
-                {active && <ArrowIcon dir={sortDir} size={12} />}
+                {active && <ArrowIcon dir={dir} size={12} />}
+                {active && <span style={{ fontFamily: FONT.story, fontStyle: 'italic', fontSize: 13, letterSpacing: 0, fontWeight: 600 }}>{sortDirLabel(opt.key, dir)}</span>}
               </button>
             )
           })}
+        </div>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap', marginBottom: 22 }}>
+          {!isDefault && chain.length > 1 && (
+            <button type="button" onClick={() => remove(chain[chain.length - 1].key)} style={{
+              ...pill, color: C.textMuted, background: 'transparent', border: '1px solid rgba(255,255,255,0.12)',
+            }}>
+              Drop level {chain.length}
+            </button>
+          )}
+          {!isDefault && (
+            <button type="button" onClick={reset} style={{
+              ...pill, color: C.gold, background: C.goldSoft, border: `1px solid ${C.gold}55`,
+            }}>
+              <RereadIcon size={13} />
+              Reset to Date Added
+            </button>
+          )}
         </div>
 
         <div id={typeLabelId} style={sheetLabel}>TYPE</div>
@@ -868,14 +973,18 @@ function FilterPopup({ sortKey, sortDir, onSort, selectedTypes, onToggleType, on
   )
 }
 
-// ── Desktop "Most behind" sort (Reading entries, by chapters still to read) ──
-function BehindSort({ active, dir, onClick }) {
+// ── Desktop sorts with no table column: Date added and Most behind ────────
+function ChainSortPill({ sortKey, label, icon, chain, onClick }) {
+  const level  = chain.findIndex(s => s.key === sortKey)
+  const active = level >= 0
+  const dir    = active ? chain[level].dir : null
   return (
     <button
       type="button"
       onClick={onClick}
       aria-pressed={active}
-      aria-label={active ? `Sorted by chapters behind, ${dir === 'asc' ? 'fewest' : 'most'} first` : 'Sort by most chapters behind'}
+      aria-label={sortAria(label, sortKey, chain)}
+      title={active ? `${sortDirLabel(sortKey, dir)} (click to reverse)` : undefined}
       className="val-ml-th"
       style={{
         display: 'inline-flex', alignItems: 'center', gap: 8,
@@ -886,37 +995,11 @@ function BehindSort({ active, dir, onClick }) {
         borderRadius: 999, padding: '0 16px', minHeight: 38, cursor: 'pointer',
       }}
     >
-      <svg width="13" height="13" viewBox="0 0 24 24" {...svgBase} strokeWidth="2"><path d="M12 4v12M6 11l6 6 6-6M5 20h14" /></svg>
-      Most behind
-      <span className={active ? undefined : 'val-ml-th-hint'} style={{ display: 'inline-flex', color: active ? C.gold : C.textDim }}>
+      {icon}
+      {label}
+      <span className={active ? undefined : 'val-ml-th-hint'} style={{ display: 'inline-flex', alignItems: 'center', gap: 4, color: active ? C.gold : C.textDim }}>
         {active ? <ArrowIcon dir={dir} size={12} /> : <SortBothIcon size={12} />}
-      </span>
-    </button>
-  )
-}
-
-// ── Desktop "Date added" sort ────────────────────────────────────────────────
-function DateAddedSort({ active, dir, onClick }) {
-  return (
-    <button
-      type="button"
-      onClick={onClick}
-      aria-pressed={active}
-      aria-label={active ? `Sorted by date added, ${dir === 'asc' ? 'oldest' : 'newest'} first` : 'Sort by date added'}
-      className="val-ml-th"
-      style={{
-        display: 'inline-flex', alignItems: 'center', gap: 8,
-        fontFamily: FONT.display, fontSize: 10.5, fontWeight: 700, letterSpacing: '0.22em', textTransform: 'uppercase',
-        color: active ? C.gold : C.textMuted,
-        background: active ? C.goldSoft : 'rgba(16,11,8,0.6)',
-        border: `1px solid ${active ? C.gold + '66' : C.borderGold}`,
-        borderRadius: 999, padding: '0 16px', minHeight: 38, cursor: 'pointer',
-      }}
-    >
-      <CalendarIcon size={13} />
-      Date added
-      <span className={active ? undefined : 'val-ml-th-hint'} style={{ display: 'inline-flex', color: active ? C.gold : C.textDim }}>
-        {active ? <ArrowIcon dir={dir} size={12} /> : <SortBothIcon size={12} />}
+        {active && chain.length > 1 && <LevelBadge n={level + 1} />}
       </span>
     </button>
   )
@@ -963,7 +1046,7 @@ export default function MyList({ onNavigate, onDialogChange }) {
   // Latest released chapters for Reading entries ("N behind"), cached
   const latest = useLatestChapters(manga)
   // Tab, title filter, sort and type filter live in the URL
-  // (?tab=&find=&sort=&dir=&types=), so Back comes back to the same view.
+  // (?tab=&find=&sort=&types=), so Back comes back to the same view.
   const [params, updateParams] = useUrlParams()
   const activeTab   = pick(params, 'tab', STATUS_TABS, 'All')
   // The text field keeps its own state (a URL update can land a frame
@@ -979,8 +1062,11 @@ export default function MyList({ onNavigate, onDialogChange }) {
     const urlFind = params.get('find') || ''
     if (navType !== 'REPLACE' && urlFind !== searchQuery) setSearchText(urlFind)
   }
-  const sortKey     = pick(params, 'sort', SORT_KEYS, 'createdAt')
-  const sortDir     = pick(params, 'dir', ['asc', 'desc'], defaultDir(sortKey))
+  // Multi-column sort: ?sort=type.asc,rating.desc (old ?sort=&dir= links
+  // still work). The first column picked groups, the next sorts within it.
+  const sort = useSortChain('valhalla', { validKeys: SORT_KEYS, defaultChain: DEFAULT_CHAIN, defaultDir })
+  const { chain: sortChain, isDefault: sortIsDefault, toggle: toggleSort } = sort
+  const offlineCopy = useListIsOfflineCopy(user)
   const typesParam  = params.get('types')
   const selectedTypes = useMemo(
     () => (typesParam == null ? ALL_TYPE_VALUES : typesParam.split(',').filter(t => ALL_TYPE_VALUES.includes(t))),
@@ -1012,16 +1098,6 @@ export default function MyList({ onNavigate, onDialogChange }) {
     STATUS_TABS.slice(1).forEach(s => { map[s] = manga.filter(m => m.status === s).length })
     return map
   }, [manga])
-
-  const handleSort = (key) => {
-    // Date Added is the default view: newest first
-    const nextKey = key
-    const nextDir = sortKey === key ? (sortDir === 'asc' ? 'desc' : 'asc') : defaultDir(key)
-    updateParams({
-      sort: nextKey === 'createdAt' ? null : nextKey,
-      dir:  nextDir === defaultDir(nextKey) ? null : nextDir,
-    })
-  }
 
   const toggleType = (type) => {
     const next = selectedTypes.includes(type)
@@ -1055,19 +1131,10 @@ export default function MyList({ onNavigate, onDialogChange }) {
     const q = foldText(searchQuery)
     if (q) list = list.filter(m => matchesQuery(m, q))
 
-    // "Most behind": Reading entries by chapters still to read; entries
-    // that aren't Reading, or whose latest chapter isn't known, go last
-    const valueOf = m => (sortKey === 'behind' ? behindOf(m, latest) : sortValue(m, sortKey))
-    return [...list].sort((a, b) => {
-      const aVal = valueOf(a)
-      const bVal = valueOf(b)
-      // Missing values last, whichever way the sort runs
-      if (aVal == null || bVal == null) return aVal == null ? (bVal == null ? 0 : 1) : -1
-      if (aVal < bVal) return sortDir === 'asc' ? -1 : 1
-      if (aVal > bVal) return sortDir === 'asc' ? 1 : -1
-      return 0
-    })
-  }, [manga, activeTab, searchQuery, sortKey, sortDir, selectedTypes, typeFilterActive, latest])
+    // Each level in turn; missing values (no score, not Reading for "Most
+    // behind"…) go last at every level, whichever way it runs
+    return [...list].sort(compareByChain(sortChain, (m, key) => sortValue(m, key, latest), tieBreak))
+  }, [manga, activeTab, searchQuery, sortChain, selectedTypes, typeFilterActive, latest])
 
   const typeFilteredEmpty = typeFilterActive && manga.length > 0
   const emptyProps = {
@@ -1081,7 +1148,7 @@ export default function MyList({ onNavigate, onDialogChange }) {
   // "Pick one for me": from the Plan to Read entries, on that tab or All
   const planned = useMemo(() => manga.filter(m => m.status === 'Plan to Read' && m.anilistId), [manga])
   const showPick = !loading && !loadError && (activeTab === 'All' || activeTab === 'Plan to Read') && planned.length >= 2
-  const filterLit = typesNarrowed || sortKey !== 'createdAt'
+  const filterLit = typesNarrowed || !sortIsDefault
 
   const tabs = STATUS_TABS.map(tab => (
     <StatusTab
@@ -1145,7 +1212,7 @@ export default function MyList({ onNavigate, onDialogChange }) {
               ref={filterBtnRef}
               type="button"
               onClick={() => setFilterOpen(true)}
-              aria-label="Sort and filter"
+              aria-label={`Sort and filter${filterLit ? ' (changed)' : ''}`}
               aria-haspopup="dialog"
               aria-expanded={filterOpen}
               style={{
@@ -1175,8 +1242,9 @@ export default function MyList({ onNavigate, onDialogChange }) {
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: isCompact && !showPick ? 'flex-end' : 'space-between', flexWrap: 'wrap', gap: 10, padding: isCompact ? '14px 0 0' : '18px 0 0' }}>
         {!isCompact ? (
           <span style={{ display: 'inline-flex', gap: 8, flexWrap: 'wrap' }}>
-            <DateAddedSort active={sortKey === 'createdAt'} dir={sortDir} onClick={() => handleSort('createdAt')} />
-            <BehindSort active={sortKey === 'behind'} dir={sortDir} onClick={() => handleSort('behind')} />
+            <ChainSortPill sortKey="createdAt" label="Date added" icon={<CalendarIcon size={13} />} chain={sortChain} onClick={() => toggleSort('createdAt')} />
+            <ChainSortPill sortKey="behind" label="Most behind" chain={sortChain} onClick={() => toggleSort('behind')}
+              icon={<svg width="13" height="13" viewBox="0 0 24 24" {...svgBase} strokeWidth="2"><path d="M12 4v12M6 11l6 6 6-6M5 20h14" /></svg>} />
             {showPick && <PickOne entries={planned} />}
           </span>
         ) : showPick && <PickOne entries={planned} compact />}
@@ -1184,11 +1252,32 @@ export default function MyList({ onNavigate, onDialogChange }) {
           {loading ? (
             <span style={{ fontFamily: FONT.story, fontStyle: 'italic', fontSize: 15, letterSpacing: 0, textTransform: 'none', color: C.textMuted }}>Counting entries…</span>
           ) : loadError ? null : (
-            <><span style={{ color: C.gold, fontWeight: 700 }}>{filtered.length}</span> entr{filtered.length !== 1 ? 'ies' : 'y'}</>
+            <span style={{ display: 'inline-flex', alignItems: 'center', gap: 12, flexWrap: 'wrap', justifyContent: 'flex-end' }}>
+              {offlineCopy && <OfflineCopyNote />}
+              <span><span style={{ color: C.gold, fontWeight: 700 }}>{filtered.length}</span> entr{filtered.length !== 1 ? 'ies' : 'y'}</span>
+            </span>
           )}
         </span>
       </div>
       <KnotRule color={C.gold} style={{ marginTop: 10 }} />
+
+      {/* Sorted by ① Type then ② My score — flip, drop or reset each level */}
+      {!loading && !loadError && manga.length > 1 && (
+        <div style={{ marginTop: 12 }}>
+          <SortChainBar
+            chain={sortChain}
+            labels={SORT_LABELS}
+            dirLabel={sortDirLabel}
+            onFlip={sort.toggle}
+            onRemove={sort.remove}
+            onReset={sort.reset}
+            isDefault={sortIsDefault}
+            accent={C.gold}
+            ink={C.textMuted}
+            hint={!isCompact}
+          />
+        </div>
+      )}
 
       {/* List / Table */}
       {loading ? (
@@ -1239,7 +1328,7 @@ export default function MyList({ onNavigate, onDialogChange }) {
               <thead>
                 <tr>
                   {columns.map(col => (
-                    <HeaderCell key={col.key} col={col} sortKey={sortKey} sortDir={sortDir} onSort={handleSort} />
+                    <HeaderCell key={col.key} col={col} chain={sortChain} onSort={toggleSort} />
                   ))}
                 </tr>
               </thead>
@@ -1258,9 +1347,7 @@ export default function MyList({ onNavigate, onDialogChange }) {
 
       {filterOpen && (
         <FilterPopup
-          sortKey={sortKey}
-          sortDir={sortDir}
-          onSort={handleSort}
+          sort={sort}
           selectedTypes={selectedTypes}
           onToggleType={toggleType}
           onClose={closeFilter}

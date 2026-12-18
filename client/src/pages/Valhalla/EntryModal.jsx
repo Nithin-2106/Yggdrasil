@@ -17,7 +17,7 @@ import { C, FONT } from './theme'
 import { STATUS_CONFIG, myRatingColor } from './entryStatus'
 import { Filigree, RuneStone, ShieldEmblem } from './ornaments'
 import { useFocusTrap } from './a11y'
-import { upsertCachedEntry, removeCachedEntry } from './listCache'
+import { upsertCachedEntry, removeCachedEntry, resolveEntryId } from './listCache'
 import { announceRemoved } from './listActions'
 import { safeHttpUrl } from '../../utils/safeUrl'
 
@@ -362,8 +362,11 @@ export default function EntryModal({ mangaData = null, existingEntry, onClose, o
     setError(''); setSaving(true)
     try {
       const payload = { ...form, platforms, coverImage: coverSrc, rating: form.rating ? Number(form.rating) : null }
-      const res = entry?._id
-        ? await axios.put(`${API}/${entry._id}`, payload)
+      // An entry added offline may have its real id by now
+      const id = entry?._id ? await resolveEntryId(entry) : null
+      delete payload.pendingSync
+      const res = id
+        ? await axios.put(`${API}/${id}`, payload)
         : await axios.post(API, payload)
       upsertCachedEntry(res?.data)
       onSaved(res?.data)
@@ -404,8 +407,10 @@ export default function EntryModal({ mangaData = null, existingEntry, onClose, o
     if (!confirmDelete) { setConfirm(true); return }
     setDeleting(true)
     try {
-      await axios.delete(`${API}/${entry._id}`)
-      removeCachedEntry(entry._id)
+      const id = await resolveEntryId(entry)
+      await axios.delete(`${API}/${id}`)
+      removeCachedEntry(id)
+      if (id !== entry._id) removeCachedEntry(entry._id)
       // "Removed “X” — Undo": Undo posts the old entry back
       announceRemoved(entry)
       onDeleted(entry._id)

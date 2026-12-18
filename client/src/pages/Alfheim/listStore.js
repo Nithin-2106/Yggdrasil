@@ -9,11 +9,13 @@ import { useEffect, useSyncExternalStore } from 'react'
 import axios from 'axios'
 import { useAuth } from '../../context/AuthContext'
 import { detectAnimeFormat, getCover, getTitle, getYear } from '../../utils/anilistAnimeSearch'
+import { isOfflineId } from '../../utils/offline'
 
 const API = '/api/media/anime'
 
 // status: 'idle' (signed out) | 'loading' | 'ready' | 'error'
-let state = { key: null, entries: [], status: 'idle', loadedAt: 0 }
+// offline: the list on screen is this device's copy (no connection)
+let state = { key: null, entries: [], status: 'idle', loadedAt: 0, offline: false }
 const listeners = new Set()
 let loadSeq = 0       // the newest load wins
 let mutationSeq = 0   // a load that started before a change is not applied
@@ -48,7 +50,15 @@ function load(key, { quiet = false } = {}) {
       if (!Array.isArray(r.data)) throw new Error('Not a list')
       // A quick change made while this was in flight is newer than this answer
       if (quiet && startedAt !== mutationSeq) return
-      setState({ entries: r.data, status: 'ready', loadedAt: Date.now() })
+      const offline = !!r.fromOfflineCopy
+      let entries = r.data
+      // The device's copy doesn't mark entries edited offline: keep the
+      // "waiting to sync" marks this page already knows about
+      if (offline) {
+        const pending = new Set(state.entries.filter(e => e.pendingSync).map(e => e._id))
+        if (pending.size) entries = entries.map(e => (pending.has(e._id) && !e.pendingSync ? { ...e, pendingSync: true } : e))
+      }
+      setState({ entries, status: 'ready', loadedAt: Date.now(), offline })
       // Changed while the first load was out: ask again, quietly
       if (startedAt !== mutationSeq) load(key, { quiet: true })
     })
@@ -59,10 +69,37 @@ function load(key, { quiet = false } = {}) {
     })
 }
 
+// Changes saved on this device while offline have been sent: reload quietly
+// so entries added offline get their real ids (and lose "waiting to sync").
+// Coming back online after showing the device's copy also refreshes it.
+if (typeof window !== 'undefined') {
+  window.addEventListener('ygg:offline-synced', e => {
+    const types = e?.detail?.types
+    if (!Array.isArray(types) || types.length === 0 || types.includes('anime')) reloadList({ quiet: true })
+  })
+  window.addEventListener('online', () => {
+    if (state.offline) reloadList({ quiet: true })
+  })
+}
+
 /** Refetch the list. Quiet keeps what's shown while it loads. */
 export function reloadList({ quiet = false } = {}) {
   if (!state.key) return Promise.resolve()
   return load(state.key, { quiet })
+}
+
+/**
+ * The id to send for an entry. An entry added offline has a temporary
+ * "offline-…" id until it syncs; if the list has since reloaded with its
+ * real id (a form opened before the sync), that one is used instead.
+ */
+export function resolveId(entry) {
+  const id = entry?._id
+  if (!isOfflineId(id) || state.entries.some(e => e._id === id)) return id
+  const real = entry.anilistId != null
+    ? state.entries.find(e => Number(e.anilistId) === Number(entry.anilistId) && !isOfflineId(e._id))
+    : null
+  return real?._id || id
 }
 
 /** Add or replace an entry (matched by _id). */
@@ -118,7 +155,7 @@ export async function setEntryStatus(entry, status) {
   const before = state.entries.find(e => e._id === entry._id) || entry
   upsertEntry({ ...before, ...patch })
   try {
-    const res = await axios.put(`${API}/${entry._id}`, patch)
+    const res = await axios.put(`${API}/${resolveId(entry)}`, patch)
     if (res?.data?._id) upsertEntry(res.data)
     return res?.data
   } catch (err) {
@@ -153,7 +190,8 @@ export async function addEntry(fields, status) {
 }
 
 // Server-owned fields are left out when an entry is put back
-const SERVER_FIELDS = ['_id', 'userId', 'createdAt', 'updatedAt', '__v']
+// (and the device-only "waiting to sync" mark)
+const SERVER_FIELDS = ['_id', 'userId', 'createdAt', 'updatedAt', '__v', 'pendingSync']
 export function restorableFields(entry) {
   const out = { ...entry }
   SERVER_FIELDS.forEach(k => delete out[k])
@@ -186,7 +224,7 @@ export function useAnimeList({ fresh = false } = {}) {
   useEffect(() => {
     if (authLoading) return
     if (!key) {
-      if (state.key) { loadSeq++; setState({ key: null, entries: [], status: 'idle', loadedAt: 0 }) }
+      if (state.key) { loadSeq++; setState({ key: null, entries: [], status: 'idle', loadedAt: 0, offline: false }) }
       return
     }
     if (state.key !== key || state.status === 'idle') { load(key); return }
@@ -201,6 +239,8 @@ export function useAnimeList({ fresh = false } = {}) {
     signedIn: !!key,
     authLoading,
     status: !key ? (authLoading ? 'loading' : 'idle') : current ? snap.status : 'loading',
+    // Showing this device's copy of the list (no connection)
+    offline: current && snap.offline,
     entries,
     byAnilistId,
     reload: () => reloadList(),

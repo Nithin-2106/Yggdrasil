@@ -1,5 +1,6 @@
 import { createContext, useContext, useState, useEffect, useCallback } from 'react'
 import axios from 'axios'
+import { clearOfflineData, flushOutbox } from '../utils/offline'
 
 const AuthContext = createContext(null)
 const TOKEN_KEY = 'mimir_token'
@@ -82,7 +83,7 @@ export function AuthProvider({ children }) {
 
   // A tab or installed app left open for days never restarts, so check the
   // login again when it comes back into view after a day — that also hands
-  // back a renewed token, so it isn't signed out at the 30-day mark.
+  // back a renewed token, so it isn't signed out at the one-year mark.
   useEffect(() => {
     let lastCheck = Date.now()
     const onVisible = async () => {
@@ -116,6 +117,20 @@ export function AuthProvider({ children }) {
     let cancelled = false
 
     const check = async () => {
+      // Offline: carry on as the last known profile straight away (the
+      // offline copy of your lists needs it), and check once back online.
+      if (typeof navigator !== 'undefined' && navigator.onLine === false && readCachedUser()) {
+        setUser(readCachedUser())
+        window.addEventListener('online', () => {
+          axios.get('/api/auth/me').then(({ data }) => {
+            const { token, ...profile } = data
+            if (token) localStorage.setItem(TOKEN_KEY, token)
+            rememberUser(profile)
+            setUser(profile)
+          }).catch(() => { /* a 401 is handled by the interceptor */ })
+        }, { once: true })
+        return
+      }
       // A network blip or a cold-start 5xx is retried, then falls back to
       // the last known profile; only a rejected token signs you out.
       for (const delay of [0, 1500, 4000]) {
@@ -151,6 +166,8 @@ export function AuthProvider({ children }) {
     rememberUser(userData)
     setUser(userData)
     setSessionExpired(false)
+    // Changes saved offline before the login lapsed can go now
+    setTimeout(flushOutbox, 500)
   }
 
   // Account settings changed the name, email or picture.
@@ -159,7 +176,9 @@ export function AuthProvider({ children }) {
     setUser(userData)
   }
 
+  // Signing out also wipes the offline copy of your lists from this device.
   const logout = () => {
+    clearOfflineData()
     forgetLogin()
     setUser(null)
   }

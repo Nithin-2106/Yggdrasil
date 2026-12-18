@@ -3,7 +3,7 @@
 // so every page that shows the entry updates at once.
 import axios from 'axios'
 import { getTitle, getYear, getCover, detectMangaType, detectMangaFormat } from '../../utils/anilistSearch'
-import { upsertCachedEntry, refreshMangaList } from './listCache'
+import { upsertCachedEntry, refreshMangaList, resolveEntryId } from './listCache'
 import { announce } from './realmToast'
 
 const API = '/api/media/manga'
@@ -41,13 +41,16 @@ export async function setEntryStatus(entry, status) {
   if (!entry?._id || entry.status === status) return true
   const changes = statusChanges(entry, status)
   upsertCachedEntry({ ...entry, ...changes })
+  // An entry added offline may have its real id by now
+  let id = entry._id
   try {
-    const res = await axios.put(`${API}/${entry._id}`, changes)
+    id = await resolveEntryId(entry)
+    const res = await axios.put(`${API}/${id}`, changes)
     if (res?.data?._id) upsertCachedEntry(res.data)
     return true
   } catch (err) {
     console.error('Quick status error:', err)
-    upsertCachedEntry(entry)
+    upsertCachedEntry(id === entry._id ? entry : { ...entry, _id: id })
     announce(err.response?.data?.message || `Couldn’t change “${entry.title}” to ${status}. Try again.`)
     return false
   }
@@ -94,7 +97,7 @@ export async function addFromMedia(media, status, user) {
 }
 
 // Server-owned fields never go back in a POST
-const SERVER_FIELDS = ['_id', 'id', 'userId', 'createdAt', 'updatedAt', '__v']
+const SERVER_FIELDS = ['_id', 'id', 'userId', 'createdAt', 'updatedAt', '__v', 'pendingSync']
 
 /** Re-creates a deleted entry from its old data (Undo). Throws on failure. */
 export async function restoreEntry(entry) {

@@ -19,7 +19,7 @@ import { Filigree, RuneStone, ShieldEmblem, KnotRule } from './ornaments'
 import { clickable, useDialog } from './a11y'
 import { ErrorNotice, AniListBusyNote } from './StatusNotes'
 import { infoPath, cardCover, apiPosterProps, pagePath } from './links'
-import { RelTime, EmptyHint } from './ui'
+import { RelTime, EmptyHint, PendingSyncMark } from './ui'
 import { myScoreColor, myScoreHint } from './uiShared'
 import CoverImg from './CoverImg'
 import { readAdultPref } from './adultPref'
@@ -1643,7 +1643,9 @@ function RecentlyAddedCard({ manga, isCompact }) {
           <span style={{ color: tColor, opacity: .8, fontFamily: FONT.display, letterSpacing: '0.1em' }}>{type}</span>
           {manga.year && !isCompact && <span>{manga.year}</span>}
           {!isCompact && manga.genres?.[0] && <span>{manga.genres[0]}</span>}
-          <RelTime date={manga.createdAt} prefix="Added " style={{ fontFamily: FONT.story, fontStyle: 'italic', fontSize: 12.5, letterSpacing: 0, overflow: 'hidden', textOverflow: 'ellipsis' }} />
+          {manga.pendingSync
+            ? <PendingSyncMark entry={manga} small style={{ letterSpacing: 0 }} />
+            : <RelTime date={manga.createdAt} prefix="Added " style={{ fontFamily: FONT.story, fontStyle: 'italic', fontSize: 12.5, letterSpacing: 0, overflow: 'hidden', textOverflow: 'ellipsis' }} />}
         </div>
       </div>
 

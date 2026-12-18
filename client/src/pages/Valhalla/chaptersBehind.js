@@ -46,6 +46,9 @@ function publish(updates) {
   listeners.forEach(fn => fn())
 }
 
+// No connection: lookups wait for it instead of being filed as failures
+const isOffline = () => typeof navigator !== 'undefined' && navigator.onLine === false
+
 function fresh(id) {
   const r = results[id]
   if (!r) return false
@@ -99,7 +102,7 @@ async function lookUp(ids) {
   const needMu = []
   for (const id of ids) {
     const m = media.get(id)
-    if (!m) { done[id] = { latest: null, at: now, failed: true }; continue }
+    if (!m) { if (!isOffline()) done[id] = { latest: null, at: now, failed: true }; continue }
     const aniCount = toNumber(m.chapters)
     if (m.status === 'FINISHED' && aniCount) done[id] = { latest: aniCount, at: now }
     else needMu.push(m)
@@ -114,6 +117,7 @@ async function lookUp(ids) {
     try { match = await fetchMangaUpdates(m) } catch { failed = true }
     if (match === MU_UNAVAILABLE) { match = null; failed = true }
     const latest = toNumber(match?.latestChapter) ?? toNumber(m.chapters)
+    if (failed && latest == null && isOffline()) return
     publish({ [m.id]: failed && latest == null ? { latest: null, at: Date.now(), failed: true } : { latest, at: Date.now() } })
   })
 }
@@ -123,9 +127,15 @@ async function pump() {
   pumping = true
   try {
     while (queued.size) {
+      // Offline: keep the queue for when the connection returns
+      if (isOffline()) break
       const ids = [...queued].filter(id => !fresh(id))
       if (!ids.length) { queued.clear(); break }
       try { await lookUp(ids) } catch (err) { console.error('Latest chapter lookup failed:', err) }
+      if (isOffline()) {
+        ids.forEach(id => { if (fresh(id)) queued.delete(id) })
+        break
+      }
       ids.forEach(id => {
         queued.delete(id)
         if (!results[id]) results[id] = { latest: null, at: Date.now(), failed: true }
@@ -134,6 +144,14 @@ async function pump() {
   } finally {
     pumping = false
   }
+}
+
+// Back online: retry what failed or waited while offline
+if (typeof window !== 'undefined') {
+  window.addEventListener('online', () => {
+    for (const [id, r] of Object.entries(results)) if (r.failed) queued.add(Number(id))
+    if (queued.size) setTimeout(pump, 2000)
+  })
 }
 
 function want(ids) {

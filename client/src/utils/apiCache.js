@@ -29,6 +29,10 @@ function setCached(key, value, ttlMs) {
 // ignored instead of breaking a page.
 const STORE_PREFIX = 'ygg:cache:v1:'
 const MAX_PERSISTED = 40
+// An expired list is kept a while longer as a stale copy: shown only when
+// the fresh fetch fails (offline, AniList down), never in place of it.
+const STALE_KEEP_MS = 7 * 24 * 60 * 60 * 1000
+const staleUntil = entry => entry.expiresAt + STALE_KEEP_MS
 
 function getStore() {
   try {
@@ -62,7 +66,7 @@ function prune(store, keep = MAX_PERSISTED) {
   const live = []
   for (const k of persistedKeys(store)) {
     const entry = readEntry(store, k)
-    if (!entry || entry.expiresAt <= Date.now()) store.removeItem(k)
+    if (!entry || staleUntil(entry) <= Date.now()) store.removeItem(k)
     else live.push({ k, expiresAt: entry.expiresAt })
   }
   live.sort((a, b) => a.expiresAt - b.expiresAt)
@@ -75,12 +79,15 @@ function readPersisted(key) {
   const storeKey = STORE_PREFIX + key
   const entry = readEntry(store, storeKey)
   if (!entry) return undefined
-  if (entry.expiresAt <= Date.now()) {
+  if (staleUntil(entry) <= Date.now()) {
     store.removeItem(storeKey)
     return undefined
   }
   return entry
 }
+
+/** Whether a stored entry is still fresh (not just kept as a stale copy). */
+const isFresh = entry => entry.expiresAt > Date.now()
 
 function writePersisted(key, value, expiresAt) {
   const store = getStore()
@@ -133,11 +140,13 @@ export async function withCache(key, ttlMs, fn, { persist = false } = {}) {
 
   if (persist) {
     const stored = readPersisted(key)
-    if (stored) {
+    if (stored && isFresh(stored)) {
       cache.set(key, { value: stored.value, expiresAt: stored.expiresAt })
       return stored.value
     }
   }
+  // A stale copy to fall back on if this fetch fails
+  const stale = persist ? readPersisted(key) : undefined
 
   if (pending.has(key)) {
     try {
@@ -157,6 +166,8 @@ export async function withCache(key, ttlMs, fn, { persist = false } = {}) {
       if (persist) writePersisted(key, value, Date.now() + ttlMs)
       return value
     } catch (err) {
+      // Offline or the source is down: an older copy beats an empty page.
+      if (stale && !isAbort(err)) return stale.value
       if (err instanceof Uncached) return err.value
       throw err
     } finally {

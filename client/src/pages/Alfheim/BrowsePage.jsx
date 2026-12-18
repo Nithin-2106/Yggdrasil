@@ -1,5 +1,12 @@
 // client/src/pages/Alfheim/BrowsePage.jsx
-import { useState, useEffect, useRef, useCallback } from 'react'
+//
+// Browse AniList by sort (Airing / Top Rated / Popular / Upcoming) with
+// format, genre and year filters, all kept in the URL so Back and shared
+// links restore them. One page is loaded at first; "Show more" loads the
+// next (no automatic infinite scroll: it fired several AniList requests at
+// once on load and ran into the rate limit). What's loaded is kept in
+// sessionStorage, so Back from a title finds the same items and scroll spot.
+import { useState, useEffect, useRef, useMemo, useId } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { useIsCompact } from '../../hooks/useMediaQuery'
 import { usePageTitle } from '../../hooks/usePageTitle'
@@ -14,15 +21,18 @@ import QuickMenu, { InListChip } from './QuickMenu'
 import { useListStatus } from './listStore'
 
 // Browse pages are kept in memory for 15 minutes, so flipping between sort
-// tabs and formats doesn't spend AniList's ~30-a-minute budget again.
+// tabs and filters doesn't spend AniList's ~30-a-minute budget again. Page 1
+// of each view is also kept on the device, so Browse shows something offline.
 const BROWSE_TTL = 15 * 60 * 1000
 
-const PER_PAGE  = 25
-const PAGE_SIZE = 24
+const PER_PAGE  = 30
 const RADIUS    = 12
-// Flicking through tabs: a tab only starts loading once it has been open
+// Flicking through tabs: a view only starts loading once it has been open
 // this long, so tabs passed on the way don't spend requests
 const TAB_SETTLE_MS = 220
+// A page can come back with nothing new (all duplicates or no covers):
+// look at most this many pages ahead for something to show
+const MAX_SKIP = 3
 
 // Runes: Wunjo (joy, now showing), Tiwaz (glory), Thurisaz (force of the
 // crowd), Naudiz (the waiting need).
@@ -41,6 +51,28 @@ const FORMAT_FILTERS = [
   { key: 'special', label: 'Special', color: FORMAT_COLOR.Special,   formats: ['SPECIAL'] },
 ]
 
+// AniList's genre list (adult-only genres left out)
+const GENRES = [
+  'Action', 'Adventure', 'Comedy', 'Drama', 'Ecchi', 'Fantasy', 'Horror', 'Mahou Shoujo', 'Mecha',
+  'Music', 'Mystery', 'Psychological', 'Romance', 'Sci-Fi', 'Slice of Life', 'Sports', 'Supernatural', 'Thriller',
+]
+
+// Year filter: a single year ("2024") or a decade ("1990s"), by start date
+const THIS_YEAR = new Date().getFullYear()
+const FIRST_YEAR = 1960
+const DECADES = []
+for (let d = Math.floor(THIS_YEAR / 10) * 10; d >= FIRST_YEAR; d -= 10) DECADES.push(`${d}s`)
+const YEARS = []
+for (let y = THIS_YEAR + 1; y >= FIRST_YEAR; y--) YEARS.push(String(y))
+
+function yearRange(value) {
+  if (!value) return null
+  const decade = /^(\d{4})s$/.exec(value)
+  if (decade) return [Number(decade[1]), Number(decade[1]) + 9]
+  if (/^\d{4}$/.test(value)) return [Number(value), Number(value)]
+  return null
+}
+
 const MEDIA_FIELDS = `
   id
   title { english romaji native }
@@ -54,35 +86,51 @@ const MEDIA_FIELDS = `
   startDate { year }
 `
 
-function buildQuery(sortKey, formatKey, page) {
+function buildQuery({ sort: sortKey, format: formatKey, genre, year }, page) {
   const mode    = SORT_MODES.find(m => m.key === sortKey)
   const filter  = FORMAT_FILTERS.find(f => f.key === formatKey)
   const sort    = mode?.sort || 'POPULARITY_DESC'
   const formats = filter?.formats || null
-  const formatClause = formats ? `format_in: [${formats.join(',')}]` : ''
-  const statusClause = mode?.status
-    ? `status: ${mode.status}`
-    : mode?.statusNot
-      ? `status_not: ${mode.statusNot}`
-      : ''
+  const decl = ['$page: Int']
+  const args = []
+  const variables = { page }
+  if (mode?.status)         args.push(`status: ${mode.status}`)
+  else if (mode?.statusNot) args.push(`status_not: ${mode.statusNot}`)
+  if (formats) args.push(`format_in: [${formats.join(',')}]`)
+  if (genre) {
+    decl.push('$genre: String')
+    args.push('genre: $genre')
+    variables.genre = genre
+  }
+  const range = yearRange(year)
+  if (range) {
+    // FuzzyDate ints (YYYYMMDD); a year-only date is YYYY0000, so the range
+    // runs from just after the previous year to just before the next one
+    decl.push('$from: FuzzyDateInt', '$to: FuzzyDateInt')
+    args.push('startDate_greater: $from', 'startDate_lesser: $to')
+    variables.from = (range[0] - 1) * 10000 + 9999
+    variables.to   = (range[1] + 1) * 10000
+  }
 
+  // ID as the last sort key keeps the order stable between pages, so ties
+  // (same score / popularity) can't move across a page boundary and repeat
+  // or vanish
   return {
     query: `
-      query ($page: Int) {
+      query (${decl.join(', ')}) {
         Page(page: $page, perPage: ${PER_PAGE}) {
           pageInfo { hasNextPage }
           media(
             type: ANIME
             format_not_in: [MUSIC]
-            sort: [${sort}]
+            sort: [${sort}, ID]
             isAdult: false
-            ${statusClause}
-            ${formatClause}
+            ${args.join('\n            ')}
           ) { ${MEDIA_FIELDS} }
         }
       }
     `,
-    variables: { page },
+    variables,
   }
 }
 
@@ -314,183 +362,316 @@ function FormatPill({ filter, active, onClick, isCompact }) {
   )
 }
 
-function ScrollSentinel({ onVisible }) {
-  const ref = useRef(null)
-  useEffect(() => {
-    const el = ref.current
-    if (!el) return
-    const observer = new IntersectionObserver(
-      entries => { if (entries[0].isIntersecting) onVisible() },
-      { rootMargin: '600px' }
-    )
-    observer.observe(el)
-    return () => observer.disconnect()
-  }, [onVisible])
-  return <div ref={ref} style={{ height: '1px' }} />
+// Genre / year picker: a native select dressed as one of the realm's pills
+function FilterSelect({ label, value, onChange, children, isCompact }) {
+  const id = useId()
+  const active = !!value
+  return (
+    <div style={{ position: 'relative', display: 'flex', alignItems: 'center', minWidth: 0, flex: isCompact ? '1 1 0' : '0 0 auto' }}>
+      <label htmlFor={id} style={visuallyHidden}>{label}</label>
+      <select
+        id={id}
+        className="alf-br-select"
+        value={value}
+        onChange={e => onChange(e.target.value)}
+        style={{
+          appearance: 'none', WebkitAppearance: 'none', MozAppearance: 'none',
+          width: '100%', minWidth: isCompact ? 0 : 150, boxSizing: 'border-box',
+          minHeight: 44, padding: isCompact ? '0 34px 0 16px' : '0 40px 0 18px', borderRadius: 999, cursor: 'pointer',
+          // Phones: 16px or iOS zooms the page when the picker opens
+          ...(isCompact
+            ? { fontFamily: FONT.story, fontStyle: 'italic', fontSize: 16, fontWeight: 600 }
+            : { fontFamily: FONT.display, fontSize: 10.5, fontWeight: 600, letterSpacing: '0.14em', textTransform: 'uppercase' }),
+          color: active ? C.gold : C.textMuted,
+          background: active ? C.goldSoft : 'rgba(10,17,32,0.7)',
+          border: `1px solid ${active ? C.gold + '88' : C.borderGold}`,
+          textOverflow: 'ellipsis', whiteSpace: 'nowrap', overflow: 'hidden',
+        }}
+      >
+        {children}
+      </select>
+      <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke={active ? C.gold : C.textMuted} strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"
+        style={{ position: 'absolute', right: isCompact ? 14 : 16, pointerEvents: 'none' }}>
+        <path d="M6 9l6 6 6-6" />
+      </svg>
+    </div>
+  )
 }
+
+const visuallyHidden = { position: 'absolute', width: 1, height: 1, overflow: 'hidden', clip: 'rect(0 0 0 0)', whiteSpace: 'nowrap' }
 
 const tinyLabel = {
   fontSize: 9.5, letterSpacing: '0.28em', color: C.textMuted, fontFamily: FONT.display,
   fontWeight: 600, textTransform: 'uppercase', flexShrink: 0,
 }
 
+function ArrowUpIcon({ size = 18 }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <path d="M12 19V5M6 11l6-6 6 6" />
+    </svg>
+  )
+}
+
+function Spinner({ size = 14 }) {
+  return (
+    <span className="alf-busy-spin" style={{ display: 'inline-flex' }}>
+      <ElvenStar size={size} color="currentColor" strokeWidth={1.8} />
+    </span>
+  )
+}
+
 // ── Loading ───────────────────────────────────────────────────────────────────
 
-// Fetches up to `count` pages from `startPage`. Stops at the last page or at
-// a failure; anything that arrived before a failure is kept. `isStale` says
-// the user has moved to another tab: no further page is requested then.
-async function fetchPages(sortKey, formatKey, startPage, count, isStale = () => false) {
-  const items = []
+const isOffline = () => typeof navigator !== 'undefined' && navigator.onLine === false
+
+/**
+ * Loads from `startPage` until something new turns up (at most MAX_SKIP
+ * pages, one request at a time). Items already in `pool` and items without
+ * a cover are skipped. `isStale()` stops before the next request once the
+ * user has moved to another view.
+ */
+async function loadPages(filters, startPage, pool, isStale = () => false) {
+  const seen = new Set(pool.map(i => i.id))
+  const fresh = []
   let page = startPage
   let exhausted = false
   let failed = false
-  for (let i = 0; i < count; i++) {
+  for (let i = 0; i < MAX_SKIP; i++) {
     if (isStale()) break
-    const { query, variables } = buildQuery(sortKey, formatKey, page)
-    const data = await anilistFetchCached(query, variables, { ttl: BROWSE_TTL })
+    const { query, variables } = buildQuery(filters, page)
+    // Page 1 is kept on the device as well (public data), for offline use
+    const data = await anilistFetchCached(query, variables, { ttl: BROWSE_TTL, persist: page === 1 })
     if (!data) { failed = true; break }
-    items.push(...(data.Page?.media || []))
-    // Advance even if every item turns out to be a duplicate, or the same
-    // page is refetched forever
+    for (const m of data.Page?.media || []) {
+      if (!m || seen.has(m.id) || getCardCover(m) === '') continue
+      seen.add(m.id)
+      fresh.push(m)
+    }
+    // Advance even if every item was a duplicate, or the same page would be
+    // asked for again and again
     page += 1
     if (!(data.Page?.pageInfo?.hasNextPage ?? false)) { exhausted = true; break }
+    if (fresh.length) break
   }
-  return { items, nextPage: page, exhausted, failed }
+  return { fresh, nextPage: page, exhausted, failed }
 }
 
-// Appends new items with a cover, skipping ids already in the pool.
-function mergeItems(pool, items) {
-  const seen = new Set(pool.map(i => i.id))
-  const fresh = items.filter(i => {
-    if (seen.has(i.id) || getCardCover(i) === '') return false
-    seen.add(i.id)
-    return true
-  })
-  return fresh.length ? [...pool, ...fresh] : pool
+// ── What's loaded, kept for this tab (sessionStorage) ────────────────────────
+// Public AniList data only (nothing about the user's own list). The last few
+// views are kept for half an hour, so Back from a title or a reload finds
+// the same items straight away.
+const SESSION_KEY = 'ygg:alfheim:browse:v2'
+const SESSION_TTL = 30 * 60 * 1000
+const SESSION_VIEWS = 4
+
+function readSession() {
+  try {
+    const all = JSON.parse(sessionStorage.getItem(SESSION_KEY) || '[]')
+    return Array.isArray(all) ? all.filter(v => v && Date.now() - v.at < SESSION_TTL) : []
+  } catch {
+    return []
+  }
+}
+function loadSaved(key) {
+  const hit = readSession().find(v => v.key === key)
+  return hit && Array.isArray(hit.items) && hit.items.length ? hit : null
+}
+function saveView(view) {
+  let all = [{ ...view, at: Date.now() }, ...readSession().filter(v => v.key !== view.key)].slice(0, SESSION_VIEWS)
+  // Storage full: keep fewer views
+  while (all.length) {
+    try { sessionStorage.setItem(SESSION_KEY, JSON.stringify(all)); return } catch { all = all.slice(0, -1) }
+  }
 }
 
-// The last few lists browsed stay in memory for the tab's lifetime, so Back
-// from a title finds the same items (and page height) straight away.
-const memory = new Map()
-const MEMORY_LIMIT = 6
-
-function initialState(key) {
-  const saved = memory.get(key)
-  if (saved) return { ...saved, loading: false, expanding: false, error: false }
-  return { key, pool: [], nextPage: 1, exhausted: false, visibleCount: PAGE_SIZE, loading: true, expanding: false, error: false }
-}
-
-function remember(st) {
-  memory.delete(st.key)
-  memory.set(st.key, { key: st.key, pool: st.pool, nextPage: st.nextPage, exhausted: st.exhausted, visibleCount: st.visibleCount })
-  if (memory.size > MEMORY_LIMIT) memory.delete(memory.keys().next().value)
+// status: 'loading' (first page) | 'ready' | 'error'; more: 'idle' | 'loading' | 'error'
+function initialState(key, settle) {
+  const saved = loadSaved(key)
+  if (saved) return { key, items: saved.items, nextPage: saved.nextPage, exhausted: !!saved.exhausted, status: 'ready', more: 'idle', settle: false }
+  return { key, items: [], nextPage: 1, exhausted: false, status: 'loading', more: 'idle', settle }
 }
 
 const validSort   = v => (SORT_MODES.some(m => m.key === v) ? v : 'airing')
 const validFormat = v => (FORMAT_FILTERS.some(f => f.key === v) ? v : 'all')
+const validGenre  = v => (GENRES.includes(v) ? v : '')
+const validYear   = v => (yearRange(v) ? v : '')
+
+// ── Back to top ───────────────────────────────────────────────────────────────
+function BackToTop({ onTop }) {
+  const [shown, setShown] = useState(false)
+  useEffect(() => {
+    let frame = 0
+    const check = () => {
+      frame = 0
+      setShown(window.scrollY > Math.max(1200, window.innerHeight * 1.5))
+    }
+    const onScroll = () => { if (!frame) frame = requestAnimationFrame(check) }
+    window.addEventListener('scroll', onScroll, { passive: true })
+    check()
+    return () => { window.removeEventListener('scroll', onScroll); cancelAnimationFrame(frame) }
+  }, [])
+  return (
+    <button
+      type="button"
+      className="alf-br-top"
+      onClick={onTop}
+      aria-label="Back to top"
+      title="Back to top"
+      tabIndex={shown ? 0 : -1}
+      aria-hidden={!shown}
+      style={{
+        position: 'fixed', zIndex: 60,
+        right: 'max(16px, env(safe-area-inset-right))',
+        bottom: 'calc(max(20px, env(safe-area-inset-bottom) + 12px) + 64px)',
+        width: 48, height: 48, borderRadius: '50%', padding: 0,
+        display: 'grid', placeItems: 'center', cursor: 'pointer',
+        color: C.gold, background: 'rgba(10,17,32,0.9)',
+        border: `1px solid ${C.gold}77`,
+        boxShadow: `0 10px 28px rgba(0,0,0,0.5), 0 0 18px ${C.gold}22`,
+        opacity: shown ? 1 : 0, transform: shown ? 'none' : 'translateY(12px)',
+        pointerEvents: shown ? 'auto' : 'none',
+        transition: 'opacity .25s ease, transform .35s cubic-bezier(.16,1,.3,1)',
+        WebkitTapHighlightColor: 'transparent', touchAction: 'manipulation',
+      }}
+    >
+      <ArrowUpIcon />
+    </button>
+  )
+}
 
 // ── Main ──────────────────────────────────────────────────────────────────────
 
 export default function BrowsePage() {
   usePageTitle('Browse · Alfheim')
-  // Sort and format live in the URL (?browse=…&format=…), so Back restores them
+  // Sort and filters live in the URL (?browse=…&format=…&genre=…&year=…),
+  // so Back and shared links restore them
   const [searchParams, setSearchParams] = useSearchParams()
   const sortMode     = validSort(searchParams.get('browse'))
   const formatFilter = validFormat(searchParams.get('format'))
+  const genre        = validGenre(searchParams.get('genre'))
+  const year         = validYear(searchParams.get('year'))
   const isCompact = useIsCompact()
+  const tabsRef = useRef(null)
 
-  const setParam = (name, value) => setSearchParams(prev => {
+  const filters = useMemo(
+    () => ({ sort: sortMode, format: formatFilter, genre, year }),
+    [sortMode, formatFilter, genre, year],
+  )
+
+  // Default values are left out of the URL
+  const setParams = patch => setSearchParams(prev => {
     const next = new URLSearchParams(prev)
-    next.set(name, value)
+    for (const [k, v] of Object.entries(patch)) {
+      if (!v || (k === 'format' && v === 'all')) next.delete(k)
+      else next.set(k, v)
+    }
     return next
   }, { replace: true })
-  const setSortMode     = mode => setParam('browse', mode)
-  const setFormatFilter = f    => setParam('format', f)
+  const filtered = formatFilter !== 'all' || !!genre || !!year
+  const clearFilters = () => setParams({ format: null, genre: null, year: null })
 
-  const key = `${sortMode}__${formatFilter}`
-  const [st, setSt] = useState(() => initialState(key))
-  // A new sort/format starts from its own (possibly remembered) state
-  if (st.key !== key) setSt(initialState(key))
+  const key = `${sortMode}__${formatFilter}__${genre || '-'}__${year || '-'}`
+  const [st, setSt] = useState(() => initialState(key, false))
+  // A new view starts from its own (possibly saved) state; switching waits a
+  // moment before loading so views only passed through cost nothing
+  if (st.key !== key) setSt(initialState(key, true))
 
-  // Which sort/format is on screen (for requests that outlive their tab),
-  // and which one is loading more right now
-  const activeKey  = useRef(key)
-  const fetching   = useRef(null)
-  const firstLoad  = useRef(true)
+  // The view on screen, for replies that arrive after the user moved on
+  const activeKey = useRef(key)
+  const moreSeq   = useRef(0)
   useEffect(() => { activeKey.current = key }, [key])
 
+  // Keep what's loaded for Back / reload
   useEffect(() => {
-    if (!st.loading && st.pool.length) remember(st)
-  }, [st])
+    if (st.status === 'ready' && st.items.length) {
+      saveView({ key: st.key, items: st.items, nextPage: st.nextPage, exhausted: st.exhausted })
+    }
+  }, [st.status, st.items, st.nextPage, st.exhausted, st.key])
 
-  // First two pages for this sort/format (also re-run by Retry). After the
-  // first load it waits a moment, so a tab the user only passes through
-  // never sends a request; leaving mid-load stops before the next page.
+  // First page of this view (also re-run by Retry). Under StrictMode the
+  // effect runs twice: the first timer is cleared before it fires, so only
+  // one request is sent.
   useEffect(() => {
-    if (!st.loading || st.key !== key) return
+    if (st.status !== 'loading' || st.key !== key) return
     let cancelled = false
-    const delay = firstLoad.current ? 0 : TAB_SETTLE_MS
-    firstLoad.current = false
     const timer = setTimeout(() => {
-      fetchPages(sortMode, formatFilter, 1, 2, () => cancelled).then(res => {
+      loadPages(filters, 1, [], () => cancelled).then(res => {
         if (cancelled) return
-        setSt(s => (s.key !== key ? s : {
+        setSt(s => (s.key !== key || s.status !== 'loading' ? s : {
           ...s,
-          pool:      mergeItems([], res.items),
+          items:     res.fresh,
           nextPage:  res.nextPage,
           exhausted: res.exhausted,
-          loading:   false,
-          // Page 1 arrived but page 2 failed: no error yet, the scroll retries it
-          error:     res.failed && res.items.length === 0,
+          status:    res.failed && !res.fresh.length ? 'error' : 'ready',
+          more:      'idle',
         }))
       })
-    }, delay)
+    }, st.settle ? TAB_SETTLE_MS : 0)
     return () => { cancelled = true; clearTimeout(timer) }
-  }, [st.loading, st.key, key, sortMode, formatFilter])
+  }, [st.status, st.key, st.settle, key, filters])
 
-  const expandPool = useCallback(async (fromPage) => {
-    if (fetching.current === key) return
-    fetching.current = key
-    setSt(s => (s.key !== key ? s : { ...s, expanding: true, error: false }))
-    const res = await fetchPages(sortMode, formatFilter, fromPage, 1, () => activeKey.current !== key)
-    if (fetching.current === key) fetching.current = null
-    // A reply for a tab the user has left is dropped
-    setSt(s => (s.key !== key ? s : {
-      ...s,
-      expanding: false,
-      pool:      mergeItems(s.pool, res.items),
-      nextPage:  res.failed ? s.nextPage : res.nextPage,
-      exhausted: res.exhausted,
-      // A failure keeps what's loaded and offers Retry; it never ends the list
-      error:     res.failed,
-    }))
-  }, [sortMode, formatFilter, key])
-
-  const onSentinelVisible = useCallback(() => {
-    if (st.loading) return
-    if (!st.exhausted && !st.error && st.pool.length - st.visibleCount < 48) expandPool(st.nextPage)
-    setSt(s => {
-      const v = Math.min(s.visibleCount + PAGE_SIZE, s.pool.length)
-      return v === s.visibleCount ? s : { ...s, visibleCount: v }
+  const loadMore = () => {
+    if (st.status !== 'ready' || st.more === 'loading' || st.exhausted) return
+    const reqKey = key
+    const seq = ++moreSeq.current
+    const { nextPage, items } = st
+    setSt(s => (s.key !== reqKey ? s : { ...s, more: 'loading' }))
+    loadPages(filters, nextPage, items, () => activeKey.current !== reqKey).then(res => {
+      // A reply for a view the user has left, or for an older click, is dropped
+      setSt(s => {
+        if (s.key !== reqKey || seq !== moreSeq.current) return s
+        // The view was put back from storage meanwhile: this page may be stale
+        if (s.nextPage !== nextPage) return { ...s, more: 'idle' }
+        const seen = new Set(s.items.map(i => i.id))
+        const add = res.fresh.filter(i => !seen.has(i.id))
+        return {
+          ...s,
+          items:     add.length ? [...s.items, ...add] : s.items,
+          nextPage:  res.nextPage,
+          exhausted: res.exhausted,
+          // A failure keeps what's loaded and offers Retry; it never ends the list
+          more:      res.failed && !add.length ? 'error' : 'idle',
+        }
+      })
     })
-  }, [st, expandPool])
+  }
 
-  const retryFirst = () => setSt(s => ({ ...s, loading: true, error: false }))
-  const retryMore  = () => expandPool(st.nextPage)
+  const retryFirst = () => setSt(s => ({ ...s, status: 'loading', settle: false }))
 
-  const { loading, expanding, error, pool } = st
-  const poolSize     = pool.length
-  const displayed    = pool.slice(0, st.visibleCount)
+  const backToTop = () => {
+    const reduced = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
+    window.scrollTo({ top: 0, behavior: reduced ? 'auto' : 'smooth' })
+    // Keyboard users land on the sort tabs, not wherever focus was
+    tabsRef.current?.querySelector('[aria-pressed="true"]')?.focus({ preventScroll: true })
+  }
+
+  const { items, status, more, exhausted } = st
+  const loading      = status === 'loading'
+  const error        = status === 'error'
+  const count        = items.length
   const activeFilter = FORMAT_FILTERS.find(f => f.key === formatFilter)
   const activeColor  = activeFilter?.color || C.primary
   const activeMode   = SORT_MODES.find(m => m.key === sortMode) || SORT_MODES[0]
-  const hasMore      = !loading && (st.visibleCount < poolSize || (!st.exhausted && !error))
+  const canLoadMore  = status === 'ready' && !exhausted
 
   return (
     <div className="alf-section" style={{ width: '100%', minWidth: 0 }}>
+      <style>{`
+        .alf-br-select option, .alf-br-select optgroup { color: ${C.text}; background: ${C.surface}; text-transform: none; letter-spacing: 0; font-family: system-ui, sans-serif; }
+        .alf-br-select:hover { border-color: ${C.gold}aa !important; }
+        .alf-br-more { transition: border-color .2s, background .2s, box-shadow .2s, transform .2s; }
+        .alf-br-more:not(:disabled):hover { border-color: ${C.gold} !important; background: ${C.goldSoft} !important; box-shadow: 0 0 22px ${C.gold}33; }
+        .alf-br-more:not(:disabled):active { transform: scale(.98); }
+        .alf-br-top:hover { border-color: ${C.gold} !important; background: rgba(21,32,57,0.95) !important; }
+        @media (prefers-reduced-motion: reduce) {
+          .alf-br-more, .alf-br-top { transition: none !important; }
+        }
+      `}</style>
 
       {/* ── Sort tabs: segmented, rune-marked ── */}
       <div
+        ref={tabsRef}
         role="group"
         aria-label="Sort anime"
         className={isCompact ? undefined : 'hide-scroll'}
@@ -512,14 +693,14 @@ export default function BrowsePage() {
           <SortTab
             key={mode.key} mode={mode}
             active={sortMode === mode.key}
-            onClick={() => setSortMode(mode.key)}
+            onClick={() => setParams({ browse: mode.key })}
             isCompact={isCompact}
           />
         ))}
       </div>
 
       {/* ── Format filter row — single scrollable line on mobile ── */}
-      <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginBottom: isCompact ? 18 : 22, minWidth: 0 }}>
+      <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginBottom: 12, minWidth: 0 }}>
         {!isCompact && (
           <>
             <span aria-hidden="true" style={tinyLabel}>Format</span>
@@ -539,12 +720,53 @@ export default function BrowsePage() {
           }}
         >
           {FORMAT_FILTERS.map(f => (
-            <FormatPill key={f.key} filter={f} active={formatFilter === f.key} onClick={() => setFormatFilter(f.key)} isCompact={isCompact} />
+            <FormatPill key={f.key} filter={f} active={formatFilter === f.key} onClick={() => setParams({ format: f.key })} isCompact={isCompact} />
           ))}
         </div>
       </div>
 
-      {/* ── Heading + counts, over a knot rule ── */}
+      {/* ── Genre + year, and the way back to everything ── */}
+      <div style={{ display: 'flex', alignItems: 'center', gap: isCompact ? 8 : 12, flexWrap: 'wrap', marginBottom: isCompact ? 18 : 22, minWidth: 0 }}>
+        {!isCompact && (
+          <>
+            <span aria-hidden="true" style={tinyLabel}>Refine</span>
+            <span aria-hidden="true" style={{ width: 1, height: 18, background: C.borderGold, flexShrink: 0 }} />
+          </>
+        )}
+        <div style={{ display: 'flex', gap: 8, minWidth: 0, flex: isCompact ? '1 1 100%' : '0 1 auto' }}>
+          <FilterSelect label="Genre" value={genre} onChange={v => setParams({ genre: v })} isCompact={isCompact}>
+            <option value="">All genres</option>
+            {GENRES.map(g => <option key={g} value={g}>{g}</option>)}
+          </FilterSelect>
+          <FilterSelect label="Year" value={year} onChange={v => setParams({ year: v })} isCompact={isCompact}>
+            <option value="">Any year</option>
+            <optgroup label="Decades">
+              {DECADES.map(d => <option key={d} value={d}>{d}</option>)}
+            </optgroup>
+            <optgroup label="Years">
+              {YEARS.map(y => <option key={y} value={y}>{y}</option>)}
+            </optgroup>
+          </FilterSelect>
+        </div>
+        {filtered && (
+          <button
+            type="button"
+            onClick={clearFilters}
+            style={{
+              display: 'inline-flex', alignItems: 'center', gap: 7, flexShrink: 0,
+              minHeight: 44, padding: '0 16px', borderRadius: 999, cursor: 'pointer',
+              fontFamily: FONT.display, fontSize: 10.5, fontWeight: 600, letterSpacing: '0.16em', textTransform: 'uppercase',
+              color: C.textMuted, background: 'transparent', border: '1px solid rgba(255,255,255,0.14)',
+              WebkitTapHighlightColor: 'transparent', touchAction: 'manipulation',
+            }}
+          >
+            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" /></svg>
+            Clear filters
+          </button>
+        )}
+      </div>
+
+      {/* ── Heading + count, over a knot rule ── */}
       <div style={{ marginBottom: isCompact ? 22 : 30 }}>
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: isCompact ? 8 : 14 }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: isCompact ? 10 : 14, minWidth: 0 }}>
@@ -561,15 +783,13 @@ export default function BrowsePage() {
           }}>
             {loading ? (
               <span style={{ fontFamily: FONT.story, fontStyle: 'italic', fontSize: 15, letterSpacing: 0, color: C.textMuted }}>Fetching realm…</span>
-            ) : (
+            ) : !error && (
               <>
-                <span><span style={{ color: activeColor, fontWeight: 700 }}>{displayed.length}</span> shown</span>
-                <span aria-hidden="true" style={{ width: 3, height: 3, borderRadius: '50%', background: C.textDim }} />
-                <span><span style={{ color: C.textMuted, fontWeight: 700 }}>{poolSize.toLocaleString()}</span> loaded</span>
-                {expanding && (
+                <span>Showing <span style={{ color: activeColor, fontWeight: 700 }}>{count.toLocaleString()}</span></span>
+                {exhausted && count > 0 && (
                   <>
                     <span aria-hidden="true" style={{ width: 3, height: 3, borderRadius: '50%', background: C.textDim }} />
-                    <span style={{ color: C.gold, opacity: 0.75 }}>expanding…</span>
+                    <span>all loaded</span>
                   </>
                 )}
               </>
@@ -577,7 +797,7 @@ export default function BrowsePage() {
           </div>
         </div>
         <KnotRule color={C.gold} style={{ marginTop: 12 }} />
-        <BusyNote active={loading || expanding} style={{ marginTop: 14 }} />
+        <BusyNote active={loading || more === 'loading'} style={{ marginTop: 14 }} />
       </div>
 
       {/* ── Grid ── */}
@@ -588,22 +808,24 @@ export default function BrowsePage() {
         marginBottom: 32,
       }}>
         {loading
-          ? Array.from({ length: PAGE_SIZE }).map((_, i) => <SkeletonCard key={i} />)
-          : displayed.map(item => <AnimeCard key={item.id} item={item} isCompact={isCompact} />)
+          ? Array.from({ length: isCompact ? 12 : 18 }).map((_, i) => <SkeletonCard key={i} />)
+          : items.map(item => <AnimeCard key={item.id} item={item} isCompact={isCompact} />)
         }
       </div>
 
       {/* ── Failed before anything loaded ── */}
-      {!loading && error && poolSize === 0 && (
+      {error && (
         <ErrorNotice
-          message="AniList could not be reached. These titles did not load."
+          message={isOffline()
+            ? 'You’re offline, and these titles haven’t been saved on this device yet.'
+            : 'AniList could not be reached. These titles did not load.'}
           onRetry={retryFirst}
           compact={isCompact}
         />
       )}
 
       {/* ── Empty state ── */}
-      {!loading && !error && poolSize === 0 && (
+      {status === 'ready' && count === 0 && exhausted && (
         <div style={{
           position: 'relative', borderRadius: 16,
           padding: isCompact ? '48px 20px' : '64px 24px', textAlign: 'center',
@@ -619,33 +841,80 @@ export default function BrowsePage() {
           <div style={{ ...tinyLabel, color: C.textDim, letterSpacing: '0.22em' }}>
             No titles found for this combination
           </div>
+          {filtered && (
+            <button
+              type="button"
+              onClick={clearFilters}
+              style={{
+                display: 'inline-flex', alignItems: 'center', gap: 8, marginTop: 4,
+                fontFamily: FONT.display, fontSize: 11, fontWeight: 600, letterSpacing: '0.2em', textTransform: 'uppercase',
+                color: C.gold, background: 'rgba(242,207,126,0.06)',
+                border: `1px solid ${C.borderGold}`, borderRadius: 999,
+                padding: '0 22px', minHeight: 44, cursor: 'pointer',
+              }}
+            >
+              <ElvenStar size={13} color={C.gold} strokeWidth={1.8} />
+              Clear filters
+            </button>
+          )}
         </div>
       )}
 
-      {/* ── Infinite scroll sentinel ── */}
-      {!loading && hasMore && <ScrollSentinel key={`${poolSize}-${expanding}`} onVisible={onSentinelVisible} />}
+      {/* ── Show more / its failure / the end. overflow-anchor: none keeps
+          the browser from scrolling to follow this button as cards are
+          added above it ── */}
+      <div style={{ overflowAnchor: 'none' }}>
+        {canLoadMore && more === 'error' && (
+          <InlineError
+            message={isOffline() ? 'You’re offline. Connect to load more titles.' : 'Couldn’t load more titles from AniList.'}
+            onRetry={loadMore}
+            style={{ margin: '0 0 64px' }}
+          />
+        )}
 
-      {/* ── Loading more failed: keep what's shown, offer Retry ── */}
-      {!loading && error && !hasMore && poolSize > 0 && (
-        <InlineError message="Couldn’t load more titles from AniList." onRetry={retryMore} style={{ margin: '0 0 64px' }} />
-      )}
+        {canLoadMore && more !== 'error' && (
+          <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 10, padding: '8px 0 64px' }}>
+            <button
+              type="button"
+              className="alf-br-more"
+              onClick={loadMore}
+              disabled={more === 'loading'}
+              aria-busy={more === 'loading'}
+              style={{
+                display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: 10,
+                minHeight: 48, minWidth: isCompact ? '100%' : 240, padding: '0 28px', boxSizing: 'border-box',
+                borderRadius: 999, cursor: more === 'loading' ? 'progress' : 'pointer',
+                fontFamily: FONT.display, fontSize: 11.5, fontWeight: 700, letterSpacing: '0.22em', textTransform: 'uppercase',
+                color: C.gold, background: 'linear-gradient(180deg, rgba(21,32,57,0.8), rgba(14,21,38,0.7))',
+                border: `1px solid ${C.gold}66`,
+                boxShadow: '0 10px 28px rgba(0,0,0,0.35)',
+                WebkitTapHighlightColor: 'transparent', touchAction: 'manipulation',
+              }}
+            >
+              {more === 'loading' ? <Spinner /> : <ElvenStar size={14} color={C.gold} strokeWidth={1.8} />}
+              {more === 'loading' ? 'Loading…' : count === 0 ? 'Look further' : 'Show more'}
+            </button>
+          </div>
+        )}
 
-      {/* ── End of results ── */}
-      {!loading && !error && !hasMore && poolSize > 0 && (
-        <div style={{
-          display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 10,
-          padding: '28px 0 64px', textAlign: 'center',
-        }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 14, width: '100%', maxWidth: 360 }}>
-            <span aria-hidden="true" style={{ flex: 1, height: 1, background: `linear-gradient(90deg, transparent, ${C.gold}66)` }} />
-            <ElvenStar size={22} color={C.gold} strokeWidth={1.3} style={{ opacity: 0.8 }} />
-            <span aria-hidden="true" style={{ flex: 1, height: 1, background: `linear-gradient(270deg, transparent, ${C.gold}66)` }} />
+        {status === 'ready' && exhausted && count > 0 && (
+          <div style={{
+            display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 10,
+            padding: '28px 0 64px', textAlign: 'center',
+          }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 14, width: '100%', maxWidth: 360 }}>
+              <span aria-hidden="true" style={{ flex: 1, height: 1, background: `linear-gradient(90deg, transparent, ${C.gold}66)` }} />
+              <ElvenStar size={22} color={C.gold} strokeWidth={1.3} style={{ opacity: 0.8 }} />
+              <span aria-hidden="true" style={{ flex: 1, height: 1, background: `linear-gradient(270deg, transparent, ${C.gold}66)` }} />
+            </div>
+            <div style={{ fontFamily: FONT.story, fontStyle: 'italic', fontSize: 17, color: C.textMuted }}>
+              Here ends the realm.
+            </div>
           </div>
-          <div style={{ fontFamily: FONT.story, fontStyle: 'italic', fontSize: 17, color: C.textMuted }}>
-            Here ends the realm.
-          </div>
-        </div>
-      )}
+        )}
+      </div>
+
+      <BackToTop onTop={backToTop} />
     </div>
   )
 }

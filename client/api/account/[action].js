@@ -19,7 +19,7 @@ import jwt from 'jsonwebtoken'
 
 const escapeRegex = (str) => str.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
 const signToken = (user) =>
-  jwt.sign({ id: user._id, tv: user.tokenVersion ?? 0 }, process.env.JWT_SECRET, { expiresIn: '30d' })
+  jwt.sign({ id: user._id, tv: user.tokenVersion ?? 0 }, process.env.JWT_SECRET, { expiresIn: '365d' })
 const publicUser = (user) =>
   ({ id: user._id, username: user.username, email: user.email, profileImage: user.profileImage })
 

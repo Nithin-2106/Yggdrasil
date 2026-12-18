@@ -211,6 +211,17 @@ describe('POST /api/auth/login', () => {
     expect(res._json.user.username).toBe('shadow')
   })
 
+  it('gives a login that lasts a year', async () => {
+    const { req, res } = mockReqRes({
+      method: 'POST',
+      query: { action: 'login' },
+      body: { email: 'shadow@example.com', password: 'hunter22' },
+    })
+    await handler(req, res)
+    const { iat, exp } = jwt.decode(res._json.token)
+    expect(exp - iat).toBe(365 * 24 * 60 * 60)
+  })
+
   it('is case-insensitive on email', async () => {
     const { req, res } = mockReqRes({
       method: 'POST',
