@@ -50,10 +50,10 @@ export async function runDramaGaps(entries, { onProgress, signal } = {}) {
   const inList = new Set(list.filter(e => kindOf(e) === 'movie' && e.tmdbId != null).map(e => Number(e.tmdbId)))
 
   // The most recently touched titles first, capped so a long list stays quick
-  const jobs = list
+  const eligible = list
     .filter(e => e.tmdbId != null && (kindOf(e) === 'movie' ? e.status === 'Completed' : SERIES_STATUSES.has(e.status)))
     .sort((a, b) => time(b.updatedAt || b.createdAt) - time(a.updatedAt || a.createdAt))
-    .slice(0, MAX_ENTRIES)
+  const jobs = eligible.slice(0, MAX_ENTRIES)
 
   const totals = []
   const filmsByCollection = new Map() // collection id -> [{ entry, releaseDate }]
@@ -90,7 +90,9 @@ export async function runDramaGaps(entries, { onProgress, signal } = {}) {
     aborted(signal)
     const col = await fetchCollection(colId)
     const ordered = [...finished].sort((a, b) => (a.releaseDate || '9999').localeCompare(b.releaseDate || '9999'))
-    const latest = ordered[ordered.length - 1]
+    // The last dated film you finished (an undated one only if none have dates)
+    const dated = ordered.filter(f => f.releaseDate)
+    const latest = dated.length ? dated[dated.length - 1] : ordered[ordered.length - 1]
     for (const part of sortParts(col.parts)) {
       if (inList.has(Number(part.id))) continue
       const date = itemDate(part)
@@ -117,7 +119,7 @@ export async function runDramaGaps(entries, { onProgress, signal } = {}) {
   aborted(signal)
   failed += colResults.filter(r => r?.status === 'rejected').length
 
-  return { nextUp, skipped, totals, checked: jobs.length, failed }
+  return { nextUp, skipped, totals, checked: jobs.length, skippedForCap: eligible.length - jobs.length, failed }
 }
 
 // A series whose episode count on TMDB differs from the saved one, or with

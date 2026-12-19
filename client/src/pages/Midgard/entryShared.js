@@ -99,12 +99,6 @@ export const itemYear  = item => {
 const TMDB_IMG = 'https://image.tmdb.org/t/p'
 export const tmdbImg = (path, size = 'w342') => (path ? `${TMDB_IMG}/${size}${path}` : '')
 
-// Stored covers are often full w500 TMDB URLs: rewrite them to a smaller size
-// for thumbnails. Custom (non-TMDB) covers are returned unchanged.
-export function sizedCover(url, size = 'w342') {
-  if (typeof url !== 'string' || !url.includes('image.tmdb.org/t/p/')) return url
-  return url.replace(/\/t\/p\/[^/]+\//, `/t/p/${size}/`)
-}
 
 // ── Text matching ─────────────────────────────────────────────────────────────
 // Lowercase, strip diacritics, turn punctuation into spaces and collapse them:

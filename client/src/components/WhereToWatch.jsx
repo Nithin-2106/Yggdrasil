@@ -68,7 +68,7 @@ export default function WhereToWatch({ theme, tmdb, anime, links = [], verb = 'W
                 <div className="yf-ww-list">
                   {g.items.map(p => (
                     link
-                      ? <a key={p.id} className="yf-ww-item" href={link} target="_blank" rel="noopener noreferrer" title={`${p.name}: see the offer on TMDB`}>{p.logo && <img src={p.logo} alt="" loading="lazy" />}<span>{p.name}</span></a>
+                      ? <a key={p.id} className="yf-ww-item" href={safeHttpUrl(link)} target="_blank" rel="noopener noreferrer" title={`${p.name}: see the offer on TMDB`}>{p.logo && <img src={p.logo} alt="" loading="lazy" />}<span>{p.name}</span></a>
                       : <span key={p.id} className="yf-ww-item">{p.logo && <img src={p.logo} alt="" loading="lazy" />}<span>{p.name}</span></span>
                   ))}
                 </div>

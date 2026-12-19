@@ -390,7 +390,6 @@ export default function EntryModal({ animeData, existingEntry: existingProp, onC
       // Every card, badge and count in the realm follows the saved entry
       if (res?.data?._id) upsertEntry(res.data)
       else reloadList({ quiet: true })
-      window.dispatchEvent(new CustomEvent('ygg:saved'))
       onSaved(res?.data)
     } catch (err) {
       if (!existingEntry?._id && err.response?.status === 409 && await switchToStored()) return
@@ -439,7 +438,6 @@ export default function EntryModal({ animeData, existingEntry: existingProp, onC
       const removed = removeEntryLocal(id) || existingEntry
       const name = removed.title || title
       showUndo(`Removed “${name}”`, () => restoreEntry(removed))
-      window.dispatchEvent(new CustomEvent('ygg:saved'))
       onDeleted(existingEntry._id)
     } catch {
       setError('Delete failed')

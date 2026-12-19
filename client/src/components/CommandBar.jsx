@@ -7,7 +7,7 @@ import axios from 'axios'
 import { useAuth } from '../context/AuthContext'
 import { themeVars, WORLD_THEME, REALM_META, entryHref } from './featureTheme'
 import { useFeatureDialog } from './useFeatureDialog'
-import { openPickForMe } from '../utils/globalUi'
+import { openPickForMe, commandShortcutLabel } from '../utils/globalUi'
 import { I } from './FeatureIcons'
 import './Features.css'
 
@@ -53,7 +53,8 @@ function loadLists() {
   return listCache
 }
 if (typeof window !== 'undefined') {
-  window.addEventListener('ygg:list-changed', () => { listCache = null })
+  const forget = () => { listCache = null }
+  for (const ev of ['ygg:list-changed', 'ygg:saved', 'ygg:account-changed']) window.addEventListener(ev, forget)
 }
 
 export default function CommandBar() {
@@ -61,7 +62,7 @@ export default function CommandBar() {
 
   useEffect(() => {
     const onKey = e => {
-      if ((e.ctrlKey || e.metaKey) && !e.altKey && e.key.toLowerCase() === 'k') {
+      if ((e.ctrlKey || e.metaKey) && !e.altKey && String(e.key || '').toLowerCase() === 'k') {
         e.preventDefault()
         setOpen(o => !o)
       }
@@ -215,7 +216,7 @@ function Palette({ onClose }) {
         <div className="yf-cmd-foot" aria-hidden="true">
           <span><span className="yf-kbd">↑</span><span className="yf-kbd">↓</span> move</span>
           <span><span className="yf-kbd">Enter</span> open</span>
-          <span><span className="yf-kbd">Ctrl K</span> toggle</span>
+          <span><span className="yf-kbd">{commandShortcutLabel()}</span> toggle</span>
         </div>
       </div>
     </div>,

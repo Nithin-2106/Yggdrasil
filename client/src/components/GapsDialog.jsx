@@ -10,7 +10,11 @@ import { I } from './FeatureIcons'
 import './Features.css'
 
 // The last result per realm survives closing the dialog (until reload).
+// The last check per realm, with what you already acted on, so reopening the
+// dialog is instant and doesn't offer the same "Add" twice.
 const lastResult = new Map()
+const lastDone = new Map()
+if (typeof window !== 'undefined') window.addEventListener('ygg:account-changed', () => { lastResult.clear(); lastDone.clear() })
 
 /**
  * realm: key for remembering results; entries: the realm's list
@@ -27,14 +31,15 @@ export default function GapsDialog({ realm, theme, entries, run, nodeHref, entry
   const [res, setRes] = useState(() => lastResult.get(realm) || null)
   const [progress, setProgress] = useState(null)
   const [error, setError] = useState('')
-  const [done, setDone] = useState({}) // key -> 'added' | 'fixed' | 'error'
+  const [done, setDoneState] = useState(() => lastDone.get(realm) || {}) // key -> 'busy' | 'ok' | 'error'
+  const setDone = fn => setDoneState(d => { const next = fn(d); lastDone.set(realm, next); return next })
   const ctrl = useRef(null)
 
   const start = async () => {
     ctrl.current?.abort()
     const c = new AbortController()
     ctrl.current = c
-    setError(''); setRes(null); setDone({}); setProgress({ done: 0, total: 0 })
+    setError(''); setRes(null); setDone(() => ({})); setProgress({ done: 0, total: 0 })
     try {
       const onProgress = (d, t) => setProgress({ done: d, total: t })
       const r = run ? await run({ onProgress, signal: c.signal }) : await findGaps(entries, { onProgress, signal: c.signal })
@@ -87,6 +92,7 @@ export default function GapsDialog({ realm, theme, entries, run, nodeHref, entry
             <p className="yf-note" role="status">
               {total === 0 ? 'No gaps found. Your list is in order.' : `${total} ${total === 1 ? 'thing' : 'things'} to look at.`}
               {res.failed > 0 && ` ${res.failed} titles couldn’t be checked.`}
+              {res.skippedForCap > 0 && ` Only your ${res.checked} most recently updated titles were checked.`}
             </p>
             {res.nextUp.length > 0 && (
               <Section title="Next up" count={res.nextUp.length} hint="Sequels of things you finished">

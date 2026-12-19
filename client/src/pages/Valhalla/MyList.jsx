@@ -14,7 +14,7 @@ import CoverImg from './CoverImg'
 import { infoPath, foldText, pagePath } from './links'
 import { RelTime, EmptyHint, PendingSyncMark, OfflineCopyNote } from './ui'
 import { myScoreColor, myScoreHint } from './uiShared'
-import { useMangaList, refreshMangaList, useListIsOfflineCopy, upsertCachedEntry, resolveEntryId } from './listCache'
+import { useMangaList, refreshMangaList, useListIsOfflineCopy, upsertCachedEntry, resolveEntryId, liveCachedEntry } from './listCache'
 import { TagLine } from '../../components/Tags'
 import { SmartListBar } from '../../components/SmartLists'
 import GapsDialog from '../../components/GapsDialog'
@@ -1279,10 +1279,13 @@ export default function MyList({ onNavigate, onDialogChange }) {
     }
   }, [user])
   const fixGapTotal = useCallback(async (entry, total) => {
-    const id = await resolveEntryId(entry)
-    const res = await axios.put(`/api/media/manga/${id}`, { chapters: { ...(entry.chapters || {}), total } })
+    // The gap result may be older than your latest progress: use the live copy.
+    const live = liveCachedEntry(entry)
+    const id = await resolveEntryId(live)
+    const chapters = { ...(live.chapters || {}), total, current: live.status === 'Completed' ? total : Math.min(live.chapters?.current ?? 0, total) }
+    const res = await axios.put(`/api/media/manga/${id}`, { chapters })
     if (res?.data?._id) upsertCachedEntry(res.data)
-    else upsertCachedEntry({ ...entry, chapters: { ...(entry.chapters || {}), total } })
+    else upsertCachedEntry({ ...live, chapters })
   }, [])
   const gapNodeHref  = useCallback(node => infoHref('manga', node.id), [])
   const gapEntryHref = useCallback(entry => entryHref('manga', entry), [])

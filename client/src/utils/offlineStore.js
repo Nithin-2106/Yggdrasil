@@ -54,12 +54,6 @@ export async function idbSet(key, value) {
   await run('readwrite', s => s.put(value, key))
 }
 
-export async function idbDelete(key) {
-  const db = await openDb()
-  if (!db) { memory.delete(key); return }
-  await run('readwrite', s => s.delete(key))
-}
-
 /** Remove every key that starts with `prefix`. */
 export async function idbClearPrefix(prefix) {
   const db = await openDb()

@@ -1,13 +1,13 @@
 // Your own tags and moods on list entries (stored as `customTags`).
 
 // Offered as one-tap suggestions in every realm.
-export const MOOD_PRESETS = [
+const MOOD_PRESETS = [
   'cosy', 'cried', 'hype', 'rewatch-worthy', 'mind-bending', 'comfort',
   'dark', 'funny', 'slow burn', 'wholesome', 'tense', 'romantic',
 ]
 
 export const MAX_TAGS = 30
-export const MAX_TAG_LENGTH = 50
+const MAX_TAG_LENGTH = 50
 
 /** Trims, collapses spaces and lowercases a tag; '' if nothing is left. */
 export function normaliseTag(raw) {

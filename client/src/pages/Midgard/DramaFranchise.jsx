@@ -71,13 +71,20 @@ function SeriesSeasons({ data, entry, signedIn }) {
   if (seasons.length < 2) return null
 
   const finished = entry?.status === 'Completed'
-  const current = Number(entry?.season?.current) || 0
+  const lastSeason = seasons[seasons.length - 1].season_number
+  const current = Math.min(Number(entry?.season?.current) || 0, lastSeason)
+  // When you finished, the seasons out at that point (as far as you tracked).
+  const finishedUpTo = Math.max(current, Number(entry?.season?.total) || 0) || lastSeason
+  const today = new Date().toISOString().slice(0, 10)
   const ep = episodeProgress(entry?.episodes)
   const items = seasons.map(s => {
     const n = s.season_number
+    const aired = s.air_date ? s.air_date <= today : s.episode_count > 0 // undated: only if it has episodes
     let mine = signedIn ? null : undefined
     if (signedIn && entry) {
-      if (finished || (current && n < current)) mine = { label: 'Watched', done: true }
+      if (!aired) mine = { label: 'Not out yet', done: false }
+      else if (finished) mine = n <= finishedUpTo ? { label: 'Watched', done: true } : { label: 'New since', done: false }
+      else if (current && n < current) mine = { label: 'Watched', done: true }
       else if (current && n === current) {
         mine = { label: entry.status === 'Watching' ? (ep.hasTotal ? `EPS ${ep.current}/${ep.total}` : `EPS ${ep.current}`) : entry.status, done: false }
       } else if (current && n > current) mine = { label: 'Still ahead', done: false }

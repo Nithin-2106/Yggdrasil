@@ -2,7 +2,7 @@
 // (GET /api/account/history). Helpers to fetch, describe and summarise it.
 import axios from 'axios'
 
-export const REALM_UNIT = {
+const REALM_UNIT = {
   anime: { one: 'episode', many: 'episodes', verb: 'Watched', short: 'ep' },
   manga: { one: 'chapter', many: 'chapters', verb: 'Read', short: 'ch' },
   drama: { one: 'episode', many: 'episodes', verb: 'Watched', short: 'ep' },

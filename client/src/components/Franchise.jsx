@@ -75,6 +75,9 @@ function Rail({ items }) {
 
 // Lists are fetched once per page view (the offline layer keeps a copy).
 const listCache = new Map()
+if (typeof window !== 'undefined') {
+  for (const ev of ['ygg:list-changed', 'ygg:saved', 'ygg:account-changed']) window.addEventListener(ev, () => listCache.clear())
+}
 function loadList(realm) {
   if (!listCache.has(realm)) {
     listCache.set(realm, axios.get(`/api/media/${realm}`).then(r => (Array.isArray(r.data) ? r.data : [])).catch(() => { listCache.delete(realm); return [] }))

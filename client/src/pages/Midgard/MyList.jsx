@@ -1196,7 +1196,8 @@ export default function MyList({ onModalChange }) {
   const addGap = useCallback(node => addToList(node.item || { id: node.id, title: node.title }, node.kind, 'Plan to Watch'), [addToList])
   const fixTotal = useCallback(async (entry, total) => {
     const cur = resolveEntry(entry)
-    const current = Math.min(Number(cur.episodes?.current) || 0, total)
+    // A finished title is finished at the new total too
+    const current = cur.status === 'Completed' ? total : Math.min(Number(cur.episodes?.current) || 0, total)
     const episodes = { ...(cur.episodes || {}), total, current }
     const { data } = await axios.put(`${API}/${cur._id}`, { episodes })
     upsertEntry(data?._id ? data : { ...cur, episodes })
@@ -1250,7 +1251,7 @@ export default function MyList({ onModalChange }) {
         .mid-ml-tags .yf-tagline > button:focus-visible { outline: 2px solid ${C.gold}; outline-offset: 2px; }
         @media (max-width: 1023px) {
           .mid-ml-tags .yf-tagline { gap: 6px; }
-          .mid-ml-tags .yf-tagline > button { min-height: 30px; padding: 0 11px; }
+          .mid-ml-tags .yf-tagline > button { min-height: 44px; padding: 0 12px; }
         }
         @keyframes mid-ml-turn { to { transform: rotate(360deg); } }
         @media (max-width: 1023px) {
@@ -1332,7 +1333,7 @@ export default function MyList({ onModalChange }) {
 
       {/* Smart lists (saved filters), signed in only */}
       {myList.signedIn && listShown && (
-        <div className="mid-ml-smart" style={{ marginTop: isCompact ? 12 : 16, minWidth: 0 }}>
+        <div style={{ marginTop: isCompact ? 12 : 16, minWidth: 0 }}>
           <SmartListBar
             realm="drama"
             theme={C}

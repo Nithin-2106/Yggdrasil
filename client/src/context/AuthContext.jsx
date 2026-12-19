@@ -1,4 +1,4 @@
-import { createContext, useContext, useState, useEffect, useCallback } from 'react'
+import { createContext, useContext, useState, useEffect, useCallback, useRef } from 'react'
 import axios from 'axios'
 import { clearOfflineData, flushOutbox } from '../utils/offline'
 import { resetSmartLists } from '../utils/smartLists'
@@ -103,6 +103,19 @@ export function AuthProvider({ children }) {
     return () => document.removeEventListener('visibilitychange', onVisible)
   }, [])
 
+  // Whenever the signed-in account changes (sign-out, expired login, a
+  // sign-out in another tab, someone else signing in), drop the per-account
+  // caches so nothing from the last account shows or gets saved into this one.
+  const lastUserId = useRef(undefined)
+  const userId = user ? (user.id ?? user._id ?? null) : null
+  useEffect(() => {
+    if (lastUserId.current !== undefined && lastUserId.current !== userId) {
+      resetSmartLists()
+      window.dispatchEvent(new CustomEvent('ygg:account-changed'))
+    }
+    lastUserId.current = userId
+  }, [userId])
+
   // Signing out in one tab signs out the others too.
   useEffect(() => {
     const onStorage = e => {
@@ -180,7 +193,6 @@ export function AuthProvider({ children }) {
   // Signing out also wipes the offline copy of your lists from this device.
   const logout = () => {
     clearOfflineData()
-    resetSmartLists()
     forgetLogin()
     setUser(null)
   }

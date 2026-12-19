@@ -28,7 +28,7 @@ function base(realm: Realm, d: Doc) {
 }
 
 /** Events for one change. `before` is null for a newly added entry. */
-export function historyEventsFor(realm: Realm, beforeIn: object | null, afterIn: object, at = new Date()) {
+function historyEventsFor(realm: Realm, beforeIn: object | null, afterIn: object, at: Date) {
   const before = beforeIn as Doc | null
   const after = afterIn as Doc
   const b = base(realm, after)
@@ -40,7 +40,10 @@ export function historyEventsFor(realm: Realm, beforeIn: object | null, afterIn:
     if (typeof after.rating === 'number') events.push({ ...b, kind: 'rating', from: null, to: after.rating, at })
     return events
   }
-  const p0 = progressOf(realm, before)
+  // A new Midgard season restarts episode counts: count it from 0, not as a step back.
+  const seasonOf = (d: Doc) => (d.season as { current?: number } | undefined)?.current ?? null
+  const newSeason = realm === 'drama' && seasonOf(before) !== seasonOf(after)
+  const p0 = newSeason ? 0 : progressOf(realm, before)
   const p1 = progressOf(realm, after)
   if (p1 !== p0) events.push({ ...b, kind: 'progress', from: p0, to: p1, at })
   if (before.status !== after.status) events.push({ ...b, kind: 'status', from: before.status ?? null, to: after.status ?? null, at })
@@ -52,7 +55,10 @@ export function historyEventsFor(realm: Realm, beforeIn: object | null, afterIn:
 
 export async function recordHistory(realm: Realm, before: object | null, after: object) {
   try {
-    const events = historyEventsFor(realm, before, after)
+    // One save can make several events: a millisecond apart, so paging by time
+    // never splits them and they keep their order (newest last).
+    const t = Date.now()
+    const events = historyEventsFor(realm, before, after, new Date(t)).map((e, i) => ({ ...e, at: new Date(t + i) }))
     if (events.length) await HistoryEvent.insertMany(events, { ordered: false })
   } catch (err) {
     console.error('History write failed:', err)

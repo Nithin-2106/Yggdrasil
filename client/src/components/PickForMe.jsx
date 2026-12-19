@@ -98,7 +98,10 @@ function Picker({ preset, onClose }) {
     setStartState('')
   }
   // A fresh pick whenever the filters change the pool.
-  useEffect(() => { if (lists) draw() }, [lists, realms, source, length, moods, genre]) // eslint-disable-line react-hooks/exhaustive-deps
+  // Not on every list change: starting a title updates the list, and the
+  // pick should stay put to show it worked.
+  const loaded = lists !== null
+  useEffect(() => { if (loaded) draw() }, [loaded, realms, source, length, moods, genre]) // eslint-disable-line react-hooks/exhaustive-deps
 
   const start = async () => {
     if (!pick) return

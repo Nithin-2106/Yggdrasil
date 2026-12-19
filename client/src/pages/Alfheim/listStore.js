@@ -103,6 +103,11 @@ export function resolveId(entry) {
 }
 
 /** Add or replace an entry (matched by _id). */
+/** The current copy of an entry (an older snapshot may be out of date). */
+export function liveEntry(entry) {
+  return state.entries.find(e => e._id === entry?._id) || entry
+}
+
 export function upsertEntry(entry) {
   if (!entry?._id) return
   // (With no list loaded, e.g. a title page opened directly, only the
@@ -157,7 +162,6 @@ export async function setEntryStatus(entry, status) {
   try {
     const res = await axios.put(`${API}/${resolveId(entry)}`, patch)
     if (res?.data?._id) upsertEntry(res.data)
-    window.dispatchEvent(new CustomEvent('ygg:saved'))
     return res?.data
   } catch (err) {
     upsertEntry(before)
@@ -176,7 +180,6 @@ export async function updateEntry(entry, patch) {
   try {
     const res = await axios.put(`${API}/${resolveId(entry)}`, patch)
     if (res?.data?._id) upsertEntry(res.data)
-    window.dispatchEvent(new CustomEvent('ygg:saved'))
     return res?.data
   } catch (err) {
     upsertEntry(before)

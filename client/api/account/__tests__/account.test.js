@@ -220,6 +220,35 @@ describe('watch history', () => {
     expect((await act('history-delete', 'POST', { id: String(ev._id) })).statusCode).toBe(200)
     expect((await act('history-delete', 'POST', { id: String(ev._id) })).statusCode).toBe(404)
   })
+
+  it('cannot remove another user’s line', async () => {
+    const { default: HistoryEvent } = await import('../../_lib/models/HistoryEvent.js')
+    const other = await HistoryEvent.create({ userId: new mongoose.Types.ObjectId(), realm: 'anime', entryId: new mongoose.Types.ObjectId(), title: 'X', kind: 'added', to: 'Watching', at: new Date() })
+    expect((await act('history-delete', 'POST', { id: String(other._id) })).statusCode).toBe(404)
+    expect(await HistoryEvent.countDocuments({ _id: other._id })).toBe(1)
+  })
+
+  it('pages back without skipping events from one save, newest first', async () => {
+    // One add makes three events (added, progress, rating) in the same save.
+    await add({ title: 'Frieren', status: 'Watching', format: 'Series', rating: 9, episodes: { current: 3, total: 28 } })
+    const first = await run(account, { query: { action: 'history', limit: '2' } })
+    expect(first._json.events.map(e => e.kind)).toEqual(['rating', 'progress'])
+    expect(first._json.more).toBe(true)
+    const rest = await run(account, { query: { action: 'history', limit: '2', before: new Date(first._json.events[1].at).toISOString() } })
+    expect(rest._json.events.map(e => e.kind)).toEqual(['added'])
+  })
+
+  it('counts a new drama season from zero, not as a step back', async () => {
+    const d = await run(listHandler, { method: 'POST', query: { type: 'drama' }, body: { title: 'Kingdom', tmdbId: 70593, type: 'Kdrama', status: 'Watching', format: 'Series', season: { current: 1, total: 2 }, episodes: { current: 6, total: 6 } } })
+    expect(d.statusCode).toBe(201)
+    await run(itemHandler, { method: 'PUT', query: { type: 'drama', id: d._json._id }, body: { season: { current: 2, total: 2 }, episodes: { current: 1, total: 6 } } })
+    const { events } = (await run(account, { query: { action: 'history', realm: 'drama' } }))._json
+    expect(events.filter(e => e.kind === 'progress').map(e => `${e.from}->${e.to}`)).toEqual(['0->1', '0->6'])
+  })
+
+  it('refuses a bad paging date', async () => {
+    expect((await run(account, { query: { action: 'history', before: 'not-a-date' } })).statusCode).toBe(400)
+  })
 })
 
 describe('smart lists', () => {
@@ -236,6 +265,8 @@ describe('smart lists', () => {
     expect((await act('smart-lists', 'PUT', { lists: [{ ...list, name: '' }] })).statusCode).toBe(400)
     expect((await act('smart-lists', 'PUT', { lists: [list, list] })).statusCode).toBe(400)
     expect((await act('smart-lists', 'PUT', { lists: [{ ...list, realm: 'books' }] })).statusCode).toBe(400)
+    expect((await act('smart-lists', 'PUT', { lists: [{ ...list, rules: { minRating: 9, maxRating: 5 } }] })).statusCode).toBe(400)
+    expect((await act('smart-lists', 'PUT', { lists: [{ ...list, rules: { statuses: [''] } }] })).statusCode).toBe(400)
   })
 })
 

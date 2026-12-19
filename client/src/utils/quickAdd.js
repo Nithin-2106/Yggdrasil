@@ -5,7 +5,7 @@ import { detectAnimeFormat } from './anilistAnimeSearch'
 import { detectMangaType, detectMangaFormat } from './anilistSearch'
 import { quickAddPayload } from '../pages/Midgard/entryShared'
 
-export const PLAN_STATUS = { anime: 'Plan to Watch', manga: 'Plan to Read', drama: 'Plan to Watch' }
+const PLAN_STATUS = { anime: 'Plan to Watch', manga: 'Plan to Read', drama: 'Plan to Watch' }
 
 /**
  * AniList-shaped item: { id, title, cover, format, episodes, chapters, year,
@@ -34,7 +34,6 @@ export function anilistPayload(realm, item, status = PLAN_STATUS[realm]) {
 /** Notifies realm pages that a list changed elsewhere. */
 export function announceListChange(realm) {
   window.dispatchEvent(new CustomEvent('ygg:list-changed', { detail: { realm } }))
-  window.dispatchEvent(new CustomEvent('ygg:saved'))
 }
 
 /**

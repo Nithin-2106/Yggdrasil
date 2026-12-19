@@ -21,6 +21,7 @@ export default function EntryHistory({ realm, entryId, theme, title = 'Your hist
   useEffect(() => {
     if (!usable) return undefined
     let live = true
+    setState(s => (s.loading ? s : { ...s, loading: true, error: '' }))
     fetchHistory({ realm, entryId, limit: 200 })
       .then(r => { if (live) setState({ loading: false, events: r.events, error: '' }) })
       .catch(() => { if (live) setState(s => ({ ...s, loading: false, error: 'Couldn’t load your history.' })) })
@@ -29,9 +30,10 @@ export default function EntryHistory({ realm, entryId, theme, title = 'Your hist
 
   // Refresh after a save on this page.
   useEffect(() => {
-    const fn = () => setTimeout(() => setTick(t => t + 1), 400)
+    let timer
+    const fn = () => { clearTimeout(timer); timer = setTimeout(() => setTick(t => t + 1), 400) }
     window.addEventListener('ygg:saved', fn)
-    return () => window.removeEventListener('ygg:saved', fn)
+    return () => { clearTimeout(timer); window.removeEventListener('ygg:saved', fn) }
   }, [])
 
   const events = useMemo(() => mergeRuns(state.events), [state.events])

@@ -1,6 +1,7 @@
 // App-wide status: an "offline" bar while the device has no connection, and
 // a brief "Saved" tick after any change the server accepted. Mounted once in
 // App; the tick listens to axios, so pages don't need to call anything.
+// It also sends the app-wide `ygg:saved` event.
 import { useEffect, useRef, useState } from 'react'
 import axios from 'axios'
 import { getOfflineStatus, subscribeOffline } from '../utils/offline'
@@ -47,6 +48,9 @@ export default function StatusBar() {
       if (WRITE.has(method) && SAVE_URL.test(url) && !NOT_A_SAVE.test(url) && !res.config?._ygReplay) {
         setSavedOffline(!!res.offlineQueued)
         setSaved(n => n + 1)
+        // The one place that announces saves: per-title history and the
+        // Ctrl+K and franchise caches refresh on it.
+        window.dispatchEvent(new CustomEvent('ygg:saved', { detail: { url, method } }))
       }
       return res
     })

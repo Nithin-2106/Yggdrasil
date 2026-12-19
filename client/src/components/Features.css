@@ -117,7 +117,14 @@ button.yf-chip:hover { color: var(--yf-text); border-color: color-mix(in srgb, v
   font-size: 11px; color: var(--yf-accent); background: var(--yf-accent-soft); white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
 }
 .yf-tagline > button:hover { background: color-mix(in srgb, var(--yf-accent) 24%, transparent); }
-@media (pointer: coarse) { .yf-tagline > button { min-height: 32px; padding-inline: 10px; } }
+/* On touch screens: 44px hit areas without changing how the chips look */
+@media (pointer: coarse) {
+  .yf-tagline > button, .yf-tag button { position: relative; }
+  .yf-tagline > button::after { content: ''; position: absolute; inset: -6px -2px; }
+  .yf-tag button::after { content: ''; position: absolute; inset: -9px; border-radius: 50%; }
+  .yf-tags-sugg button { min-height: 36px; }
+  .yf-tagline > button { min-height: 32px; padding-inline: 10px; }
+}
 .yf-tagline > .is-more { color: var(--yf-dim); background: transparent; padding: 0 4px; }
 
 /* ── Smart lists bar ─────────────────────────────────────────────────────── */

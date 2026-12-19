@@ -69,7 +69,8 @@ export function fetchProviders(kind, tmdbId) {
   const k = kind === 'movie' ? 'movie' : 'tv'
   return withCache(`tmdb:providers:${k}:${tmdbId}`, 6 * 60 * 60 * 1000, async () => {
     const d = await safeFetch(`/api/tmdb?path=${k}/${encodeURIComponent(tmdbId)}/watch/providers`, 8000)
-    return d?.results || {}
+    if (!d) throw new Error('TMDB didn’t answer') // don't keep a failure for hours
+    return d.results || {}
   }, { persist: true })
 }
 
@@ -82,13 +83,21 @@ export function findAnimeOnTmdb({ titles, year, isMovie }) {
   if (!names.length) return Promise.resolve(null)
   const kind = isMovie ? 'movie' : 'tv'
   return withCache(`tmdb:anime-match:${kind}:${names.join('|')}:${year || ''}`, 24 * 60 * 60 * 1000, async () => {
-    for (const name of names) {
-      const yearParam = year ? `&${kind === 'movie' ? 'year' : 'first_air_date_year'}=${year}` : ''
-      const d = await safeFetch(`/api/tmdb?path=search/${kind}&query=${encodeURIComponent(name)}${yearParam}&include_adult=false`, 8000).catch(() => null)
-      const hit = (d?.results || []).find(r => r.original_language === 'ja' && (r.genre_ids || []).includes(16))
-        || (d?.results || []).find(r => r.original_language === 'ja')
-      if (hit) return { kind, id: hit.id }
+    let answered = 0
+    // With the year first; then without it, because TMDB files every season
+    // of a show under the first season's year (a 2018 Season 3 is a 2013 show).
+    const years = year ? [year, null] : [null]
+    for (const y of years) {
+      for (const name of names) {
+        const yearParam = y ? `&${kind === 'movie' ? 'year' : 'first_air_date_year'}=${y}` : ''
+        const d = await safeFetch(`/api/tmdb?path=search/${kind}&query=${encodeURIComponent(name)}${yearParam}&include_adult=false`, 8000).catch(() => null)
+        if (d) answered++
+        const hit = (d?.results || []).find(r => r.original_language === 'ja' && (r.genre_ids || []).includes(16))
+          || (d?.results || []).find(r => r.original_language === 'ja' && y)
+        if (hit) return { kind, id: hit.id }
+      }
     }
+    if (!answered) throw new Error('TMDB didn’t answer') // a real "no match" is kept; a failure isn't
     return null
   }, { persist: true })
 }

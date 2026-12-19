@@ -95,6 +95,11 @@ export async function resolveEntryId(entry) {
   return real?._id || id
 }
 
+/** The current copy of an entry (an older snapshot may be out of date). */
+export function liveCachedEntry(entry) {
+  return (cache.entries || []).find(m => m._id === entry?._id) || entry
+}
+
 /** A saved entry (add or edit) replaces its old copy, or joins the list. */
 export function upsertCachedEntry(entry) {
   if (!entry?._id || !cache.entries) return

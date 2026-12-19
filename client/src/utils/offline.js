@@ -266,7 +266,9 @@ export function installOffline() {
         if (method === 'get' && (m || READ_ONLY.test(path))) {
           const params = paramsOf(res.config)
           // Only the whole list is worth keeping: lookups are answered from it
-          if (!m || (!m[2] && !Object.keys(params).length) || READ_ONLY.test(path)) {
+          // Only the newest page of history (no `before`): older pages would pile up
+          const olderPage = path === '/api/account/history' && params.before
+          if (!olderPage && (!m || (!m[2] && !Object.keys(params).length) || READ_ONLY.test(path))) {
             await idbSet(prefix(uid) + cacheKey(path, params), { data: res.data, at: Date.now() })
           }
         } else if (m && !res.config._ygReplay) {

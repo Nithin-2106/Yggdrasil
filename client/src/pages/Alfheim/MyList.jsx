@@ -11,7 +11,7 @@ import { episodeProgress } from './entryShared'
 import { useDialog } from './useDialog'
 import { infoTo, linkReset } from './infoLink'
 import { storedAnilistPosterProps, ratingColor, ratingLabel } from '../../utils/display'
-import { useAnimeList, addEntry, updateEntry } from './listStore'
+import { useAnimeList, addEntry, updateEntry, liveEntry } from './listStore'
 import QuickMenu from './QuickMenu'
 import RelativeDate from './RelativeDate'
 import { SyncMarker, OfflineNote } from './SyncMarker'
@@ -1013,18 +1013,15 @@ export default function MyList({ onNavigate, onEditingChange }) {
 
   // ── Gap check ──
   const [gapsOpen, setGapsOpen] = useState(false)
-  const gapsBtnRef = useRef(null)
-  const closeGaps = useCallback(() => {
-    setGapsOpen(false)
-    requestAnimationFrame(() => gapsBtnRef.current?.focus())
-  }, [])
+  const closeGaps = useCallback(() => setGapsOpen(false), [])
   const addGap = useCallback(async node => {
     await addEntry(anilistPayload('anime', node), 'Plan to Watch')
-    window.dispatchEvent(new CustomEvent('ygg:saved'))
   }, [])
   const fixGapTotal = useCallback(async (entry, total) => {
-    const current = entry.episodes?.current ?? 0
-    await updateEntry(entry, { episodes: { ...(entry.episodes || {}), current, total } })
+    // The gap result may be older than your latest progress: use the live copy.
+    const live = liveEntry(entry)
+    const current = live.status === 'Completed' ? total : Math.min(live.episodes?.current ?? 0, total)
+    await updateEntry(live, { episodes: { ...(live.episodes || {}), current, total } })
   }, [])
 
   // The typed filter reaches the URL after a short pause, not every keystroke
@@ -1127,7 +1124,6 @@ export default function MyList({ onNavigate, onEditingChange }) {
   )
   const gapsBtn = canGaps && (
     <button
-      ref={gapsBtnRef}
       type="button"
       className="alf-ml-tool"
       onClick={() => setGapsOpen(true)}

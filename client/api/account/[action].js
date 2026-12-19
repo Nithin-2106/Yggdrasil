@@ -50,11 +50,11 @@ const smartListSchema = z.object({
   realm: z.enum(['anime', 'manga', 'drama']),
   name: z.string().trim().min(1, 'Give the list a name').max(40, 'Names can be at most 40 characters'),
   rules: z.object({
-    statuses: z.array(z.string().max(30)).max(5).optional().default([]),
-    tags: z.array(z.string().trim().max(50)).max(15).optional().default([]),
+    statuses: z.array(z.string().trim().min(1).max(30)).max(5).optional().default([]),
+    tags: z.array(z.string().trim().min(1).max(50)).max(15).optional().default([]),
     tagMode: z.enum(['any', 'all']).optional().default('any'),
-    genres: z.array(z.string().max(50)).max(15).optional().default([]),
-    formats: z.array(z.string().max(30)).max(10).optional().default([]),
+    genres: z.array(z.string().trim().min(1).max(50)).max(15).optional().default([]),
+    formats: z.array(z.string().trim().min(1).max(30)).max(10).optional().default([]),
     minRating: num(0, 10),
     maxRating: num(0, 10),
     unrated: z.boolean().optional().default(false),
@@ -64,15 +64,23 @@ const smartListSchema = z.object({
     maxLength: num(0, 100000),
     unfinished: z.boolean().optional().default(false),
     addedWithinDays: num(1, 3650),
-  }).strip(),
+  }).strip().superRefine((r, ctx) => {
+    const backwards = (lo, hi) => lo != null && hi != null && lo > hi
+    if (backwards(r.minRating, r.maxRating)) ctx.addIssue({ code: 'custom', message: 'The lowest rating is above the highest' })
+    if (backwards(r.yearFrom, r.yearTo)) ctx.addIssue({ code: 'custom', message: 'The start year is after the end year' })
+    if (backwards(r.minLength, r.maxLength)) ctx.addIssue({ code: 'custom', message: 'The shortest length is above the longest' })
+  }),
   sort: z.string().max(80).optional().default(''),
 }).strip()
 const smartListsSchema = z.object({ lists: z.array(smartListSchema).max(30, 'You can keep up to 30 smart lists') })
 
+// Keeps the export under Vercel's response size limit (about 150 bytes each).
+const HISTORY_EXPORT_CAP = 8000
+
 const historyQuery = z.object({
   realm: z.enum(['anime', 'manga', 'drama']).optional(),
   entryId: z.string().regex(/^[a-f\d]{24}$/i).optional(),
-  before: z.string().optional(),
+  before: z.string().refine(v => !Number.isNaN(Date.parse(v)), 'Invalid date').optional(),
   limit: z.coerce.number().int().min(1).max(500).optional().default(100),
 })
 
@@ -210,8 +218,8 @@ async function handler(req, res) {
       const filter = { userId: user._id }
       if (q.realm) filter.realm = q.realm
       if (q.entryId) filter.entryId = q.entryId
-      if (q.before && !Number.isNaN(Date.parse(q.before))) filter.at = { $lt: new Date(q.before) }
-      const events = await HistoryEvent.find(filter).sort({ at: -1 }).limit(q.limit).lean()
+      if (q.before) filter.at = { $lt: new Date(q.before) }
+      const events = await HistoryEvent.find(filter).sort({ at: -1, _id: -1 }).limit(q.limit).lean()
       res.setHeader('Cache-Control', 'no-store')
       return res.json({ events, more: events.length === q.limit })
     }
@@ -247,7 +255,8 @@ async function handler(req, res) {
         AnimeTop10.findOne({ userId: user._id }).lean(),
         MangaTop10.findOne({ userId: user._id }).lean(),
         Top10.find({ userId: user._id }).lean(),
-        HistoryEvent.find({ userId: user._id }).sort({ at: -1 }).limit(20000).lean(),
+        HistoryEvent.find({ userId: user._id }, { _id: 0, realm: 1, externalId: 1, tmdbKind: 1, title: 1, kind: 1, from: 1, to: 1, at: 1 })
+          .sort({ at: -1 }).limit(HISTORY_EXPORT_CAP + 1).lean(),
       ])
       res.setHeader('Cache-Control', 'no-store')
       return res.json({
@@ -264,7 +273,8 @@ async function handler(req, res) {
           drama: Object.fromEntries(dramaTop10.map(d => [d.region, d.entries])),
         },
         smartLists: user.smartLists || [],
-        history: history.map(({ _id, userId, entryId, ...h }) => h), // eslint-disable-line no-unused-vars
+        history: history.slice(0, HISTORY_EXPORT_CAP),
+        ...(history.length > HISTORY_EXPORT_CAP ? { historyTruncated: true } : {}),
       })
     }
 

@@ -94,7 +94,7 @@ function NumberInput({ value, onChange, min, max, step = 1, label, placeholder }
   )
 }
 
-export function SmartListEditor({ realm, theme, entries, statuses, formats, unit, initial, onSave, onDelete, onClose }) {
+function SmartListEditor({ realm, theme, entries, statuses, formats, unit, initial, onSave, onDelete, onClose }) {
   const id = useId()
   const [name, setName] = useState(initial?.name || '')
   const [rules, setRules] = useState({ ...EMPTY_RULES, ...(initial?.rules || {}) })
@@ -104,7 +104,8 @@ export function SmartListEditor({ realm, theme, entries, statuses, formats, unit
   const ref = useFeatureDialog(true, onClose)
 
   const set = patch => setRules(r => ({ ...r, ...patch }))
-  const toggleIn = (key, v) => set({ [key]: rules[key].includes(v) ? rules[key].filter(x => x !== v) : [...rules[key], v] })
+  // The server keeps at most 15 tags or genres per list.
+  const toggleIn = (key, v) => set({ [key]: rules[key].includes(v) ? rules[key].filter(x => x !== v) : rules[key].length >= 15 ? rules[key] : [...rules[key], v] })
 
   const genres = useMemo(() => {
     const m = new Map()

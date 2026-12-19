@@ -84,18 +84,20 @@ let loading = null
 const listeners = new Set()
 const emit = () => listeners.forEach(fn => fn(lists))
 
-export function loadSmartLists(force = false) {
+function loadSmartLists(force = false) {
   if (lists && !force) return Promise.resolve(lists)
   if (loading) return loading
   loading = axios.get('/api/account/smart-lists')
     .then(res => { lists = Array.isArray(res.data?.lists) ? res.data.lists : []; emit(); return lists })
-    .catch(err => { if (!lists) { lists = []; emit() } throw err })
+    // A failed load must not look like "no smart lists": saving would then
+    // replace the whole set on the server.
+    .catch(err => { throw err })
     .finally(() => { loading = null })
   return loading
 }
 
 /** Saves the whole set. Rejects with a readable message. */
-export async function saveSmartLists(next) {
+async function saveSmartLists(next) {
   const before = lists
   lists = next
   emit()
@@ -103,7 +105,6 @@ export async function saveSmartLists(next) {
     const res = await axios.put('/api/account/smart-lists', { lists: next })
     lists = res.data?.lists || next
     emit()
-    window.dispatchEvent(new CustomEvent('ygg:saved'))
     return lists
   } catch (err) {
     lists = before
@@ -111,6 +112,16 @@ export async function saveSmartLists(next) {
     const offline = !err?.response
     throw new Error(offline ? 'You’re offline. Smart lists need a connection to save.' : (err.response?.data?.message || 'Couldn’t save the smart list.'), { cause: err })
   }
+}
+
+/** Applies a change to the real, loaded set (loading it first if needed). */
+async function changeSmartLists(fn) {
+  if (lists === null) {
+    try { await loadSmartLists(true) } catch (err) {
+      throw new Error('Couldn’t load your smart lists, so nothing was changed. Please try again.', { cause: err })
+    }
+  }
+  return saveSmartLists(fn(lists))
 }
 
 /** Forget the cached set (sign-out). */
@@ -122,16 +133,14 @@ export function useSmartLists(realm, enabled = true) {
   useEffect(() => {
     const fn = v => setAll(v)
     listeners.add(fn)
+    setAll(lists) // in case a load finished between render and now
     if (enabled) loadSmartLists().catch(() => {})
     return () => { listeners.delete(fn) }
   }, [enabled])
   const mine = (all || []).filter(l => l.realm === realm)
-  const upsert = list => {
-    const rest = (all || []).filter(l => l.id !== list.id)
-    const idx = (all || []).findIndex(l => l.id === list.id)
-    const next = idx >= 0 ? (all || []).map(l => (l.id === list.id ? list : l)) : [...rest, list]
-    return saveSmartLists(next)
-  }
-  const remove = id => saveSmartLists((all || []).filter(l => l.id !== id))
+  const upsert = list => changeSmartLists(cur => (cur.some(l => l.id === list.id)
+    ? cur.map(l => (l.id === list.id ? list : l))
+    : [...cur, list]))
+  const remove = id => changeSmartLists(cur => cur.filter(l => l.id !== id))
   return { lists: mine, ready: all !== null, upsert, remove }
 }
