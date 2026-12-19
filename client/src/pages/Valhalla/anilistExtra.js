@@ -1,12 +1,14 @@
 // AniList requests for Valhalla's newer pages and panels: characters,
 // people, rankings, the Dashboard spotlight and Coming soon, community
-// recommendations, Browse shelves and the Search page's people results.
+// recommendations and the Search page's people results.
 //
 // Every call goes through the shared, throttled `anilistFetchCached`
 // (AniList allows ~30 requests a minute for the whole app), so a page
 // visited twice costs nothing. Public lists are also kept on this device
 // (`persist`) so they show at once next time.
 import { anilistFetchCached } from '../../utils/anilistClient'
+import { searchMangaPage } from '../../utils/anilistSearch'
+import { rankResults, cleanSearchTerm, PERSON_RANK } from '../../utils/searchRank'
 
 const MIN = 60 * 1000
 const HOUR = 60 * MIN
@@ -160,43 +162,13 @@ export function fetchRecommendations(id) {
     .then(d => d?.Media?.recommendations?.nodes || [])
 }
 
-// ── Browse: ready-made shelves, one aliased request ─────────────────────────
-const SHELF_N = 16
-const shelfBase = `type: MANGA, format_not_in: [NOVEL], isAdult: false`
-const SHELVES_QUERY = `
-  query {
-    topManhwa: Page(perPage: ${SHELF_N}) {
-      media(${shelfBase}, countryOfOrigin: "KR", popularity_greater: 5000, sort: [SCORE_DESC]) { ${CARD_FIELDS} }
-    }
-    completed: Page(perPage: ${SHELF_N}) {
-      media(${shelfBase}, status: FINISHED, sort: [POPULARITY_DESC]) { ${CARD_FIELDS} }
-    }
-    shortReads: Page(perPage: ${SHELF_N}) {
-      media(${shelfBase}, chapters_greater: 0, chapters_lesser: 51, popularity_greater: 8000, sort: [SCORE_DESC]) { ${CARD_FIELDS} }
-    }
-    popular: Page(perPage: ${SHELF_N}) {
-      media(${shelfBase}, sort: [POPULARITY_DESC]) { ${CARD_FIELDS} }
-    }
-  }
-`
-
-export function fetchShelves() {
-  return anilistFetchCached(SHELVES_QUERY, {}, { ttl: 6 * HOUR, persist: true })
-    .then(d => ({
-      topManhwa:  d?.topManhwa?.media || [],
-      completed:  d?.completed?.media || [],
-      shortReads: d?.shortReads?.media || [],
-      popular:    d?.popular?.media || [],
-    }))
-}
-
 // ── Search: characters and people, one aliased request ──────────────────────
 const PEOPLE_QUERY = `
   query ($q: String) {
     characters: Page(perPage: 20) {
       characters(search: $q, sort: [SEARCH_MATCH, FAVOURITES_DESC]) {
         id
-        name { full native }
+        name { full native alternative }
         image { medium large }
         favourites
         media(type: MANGA, sort: [POPULARITY_DESC], perPage: 1) { nodes { id title { english romaji } isAdult } }
@@ -205,7 +177,7 @@ const PEOPLE_QUERY = `
     staff: Page(perPage: 20) {
       staff(search: $q, sort: [SEARCH_MATCH, FAVOURITES_DESC]) {
         id
-        name { full native }
+        name { full native alternative }
         image { medium large }
         primaryOccupations
         favourites
@@ -218,14 +190,20 @@ const PEOPLE_QUERY = `
 /**
  * Characters and people matching a search, keeping only those with at
  * least one manga to their name (an anime-only voice actor has no works
- * here): `{ characters, staff }`.
+ * here), best name match first: `{ characters, staff }`. Rejects when
+ * AniList couldn't be reached, so the page can offer Retry.
  */
-export function searchPeople(q) {
+export function searchPeople(query) {
+  const q = cleanSearchTerm(query)
+  if (!q) return Promise.resolve({ characters: [], staff: [] })
   return anilistFetchCached(PEOPLE_QUERY, { q }, { ttl: 10 * MIN })
-    .then(d => ({
-      characters: (d?.characters?.characters || []).filter(c => c.media?.nodes?.length).slice(0, 12),
-      staff:      (d?.staff?.staff || []).filter(s => s.staffMedia?.nodes?.length).slice(0, 12),
-    }))
+    .then(d => {
+      if (!d) throw new Error('AniList could not be reached')
+      return {
+        characters: rankResults(q, (d.characters?.characters || []).filter(c => c?.media?.nodes?.length), PERSON_RANK).slice(0, 12),
+        staff:      rankResults(q, (d.staff?.staff || []).filter(s => s?.staffMedia?.nodes?.length), PERSON_RANK).slice(0, 12),
+      }
+    })
 }
 
 // ── Search: trending titles for the empty page ──────────────────────────────
@@ -243,17 +221,10 @@ export function fetchTrendingNow(includeAdult) {
 }
 
 // ── Compare: title search for the picker ────────────────────────────────────
-const COMPARE_SEARCH = `
-  query ($q: String, $adult: Boolean) {
-    Page(perPage: 8) {
-      media(search: $q, type: MANGA, format_not_in: [NOVEL], isAdult: $adult, sort: [SEARCH_MATCH, POPULARITY_DESC]) {
-        id title { english romaji } coverImage { medium } format countryOfOrigin startDate { year }
-      }
-    }
-  }
-`
-
-export function searchForCompare(q, includeAdult) {
-  return anilistFetchCached(COMPARE_SEARCH, includeAdult ? { q } : { q, adult: false }, { ttl: 10 * MIN })
-    .then(d => d?.Page?.media || [])
+// The same search as the Search page (ranked, with looser retries), first
+// eight. Rejects when AniList couldn't be reached.
+export async function searchForCompare(q, includeAdult) {
+  const res = await searchMangaPage(q, { includeAdult: !!includeAdult, page: 1 })
+  if (!res) throw new Error('AniList could not be reached')
+  return res.media.slice(0, 8)
 }

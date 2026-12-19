@@ -12,6 +12,7 @@ import { useSearchParams, useNavigationType } from 'react-router-dom'
 import { useIsCompact } from '../../hooks/useMediaQuery'
 import { withCache } from '../../utils/apiCache'
 import { detectDramaType, BLOCKED_GENRES, mapLimit } from '../../utils/tmdbSearch'
+import { WITHOUT_BLOCKED } from './midgardData'
 import { C, FONT, TYPE_COLOR } from './theme'
 import { SerpentEmblem, Filigree, RuneStone, KnotRule } from './ornaments'
 import InfoLink from './InfoLink'
@@ -21,7 +22,6 @@ import { usePageTitle } from '../../hooks/usePageTitle'
 import { useMyList } from './myListStore'
 import { ListStatusChip, QuickMenu } from './QuickActions'
 import KindToggle from './KindToggle'
-import BrowseShelves from './BrowseShelves'
 
 const TMDB_BASE = '/api/tmdb'
 
@@ -161,6 +161,10 @@ function discoverUrl({ country, sortMode, page, kind, genre, year }) {
   const p = new URLSearchParams({ path: `discover/${film ? 'movie' : 'tv'}`, with_origin_country: country })
   if (film && FILM_LANGUAGE[country]) p.set('with_original_language', FILM_LANGUAGE[country])
   p.set('sort_by', getSortParam(sortMode, kind))
+  // Animation, reality, talk and news are left out on TMDB's side (as
+  // Search does), so pages aren't spent on titles the grid would drop
+  p.set('without_genres', WITHOUT_BLOCKED)
+  p.set('include_adult', 'false')
   for (const [k, v] of Object.entries(getExtraParams(sortMode, kind, year))) p.set(k, String(v))
   if (genre) p.set('with_genres', String(genre))
   if (year) p.set(film ? 'primary_release_year' : 'first_air_date_year', String(year))
@@ -724,15 +728,6 @@ export default function BrowsePage() {
   const setYear  = v => setParams({ year: v })
   const clearFilters = () => setParams({ genre: null, year: null })
   const filtersOn = genre != null || year != null
-  // A shelf's "See all": the matching view in the grid below, scrolled to
-  const seeAll = changes => {
-    setParams({ ...changes, genre: null, year: null })
-    requestAnimationFrame(() => {
-      const reduce = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
-      gridHeadRef.current?.scrollIntoView({ behavior: reduce ? 'auto' : 'smooth', block: 'start' })
-      gridHeadRef.current?.focus({ preventScroll: true })
-    })
-  }
   const isCompact = useIsCompact()
 
   const view = useMemo(() => ({ kind, realm: typeFilter, sort: sortMode, genre, year }), [kind, typeFilter, sortMode, genre, year])
@@ -994,9 +989,6 @@ export default function BrowsePage() {
           </button>
         )}
       </div>
-
-      {/* ── Ready-made shelves (no genre / year chosen) ── */}
-      {!filtersOn && <BrowseShelves realm={typeFilter} onSeeAll={seeAll} isCompact={isCompact} />}
 
       {/* ── Heading + counts, over a knot rule ── */}
       <div ref={gridHeadRef} tabIndex={-1} style={{ marginBottom: isCompact ? 22 : 30, outline: 'none', scrollMarginTop: 'calc(84px + env(safe-area-inset-top, 0px))' }}>

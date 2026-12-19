@@ -1,11 +1,12 @@
 // AniList lookups for Alfheim's newer pages. Every call is ONE request
 // through the shared, rate-limited client (several blocks under aliases
 // where a page needs more than one list), cached in memory, and public lists
-// (rankings, shelves, the Dashboard spotlight) are also kept on the device
+// (rankings, the Dashboard spotlight) are also kept on the device
 // so they show again after a reload. Per-title / per-person lookups stay in
 // memory only, so no browsing history is left behind.
 // Adult titles are always left out.
 import { anilistFetchCached } from '../../utils/anilistClient'
+import { rankResults, cleanSearchTerm, PERSON_RANK } from '../../utils/searchRank'
 import { currentSeason } from './extrasUtil'
 
 const HOUR = 60 * 60 * 1000
@@ -288,58 +289,36 @@ export async function fetchInfoExtras(id) {
   }
 }
 
-// ── Browse: ready-made shelves (one request) ───────────────────────────────
-export async function fetchShelves() {
-  const { season, year } = currentSeason()
-  const data = await run(`
-    query ($season: MediaSeason, $year: Int) {
-      season: Page(page: 1, perPage: 20) {
-        media(type: ANIME, season: $season, seasonYear: $year, sort: [SCORE_DESC, POPULARITY_DESC], isAdult: false, format_not_in: [MUSIC], status_not: NOT_YET_RELEASED) { ${CARD} }
-      }
-      short: Page(page: 1, perPage: 20) {
-        media(type: ANIME, episodes_lesser: 14, format_in: [TV, ONA], status: FINISHED, sort: [SCORE_DESC, ID], isAdult: false, popularity_greater: 20000) { ${CARD} }
-      }
-      completed: Page(page: 1, perPage: 20) {
-        media(type: ANIME, format_in: [TV], status: FINISHED, sort: [SCORE_DESC, ID], isAdult: false) { ${CARD} }
-      }
-      popular: Page(page: 1, perPage: 20) {
-        media(type: ANIME, sort: [POPULARITY_DESC, ID], isAdult: false, format_not_in: [MUSIC]) { ${CARD} }
-      }
-    }`, { season, year }, { ttl: 6 * HOUR, persist: true })
-  return {
-    season: clean(data.season?.media),
-    short: clean(data.short?.media),
-    completed: clean(data.completed?.media),
-    popular: clean(data.popular?.media),
-  }
-}
-
 // ── Search: characters and people (one request) ────────────────────────────
+// Best name match first (full, native and alternative names), then the most
+// favourited. Rejects when AniList couldn't be reached.
 export async function searchPeople(query) {
-  const q = String(query || '').trim().replace(/\s+/g, ' ').toLowerCase()
+  const q = cleanSearchTerm(query)
   if (!q) return { characters: [], staff: [] }
   const data = await run(`
     query ($q: String) {
       characters: Page(page: 1, perPage: 12) {
         characters(search: $q, sort: [SEARCH_MATCH, FAVOURITES_DESC]) {
           id
-          name { full native }
+          name { full native alternative }
           image { medium large }
+          favourites
           media(type: ANIME, sort: [POPULARITY_DESC], perPage: 1) { nodes { id title { english romaji } isAdult } }
         }
       }
       staff: Page(page: 1, perPage: 12) {
         staff(search: $q, sort: [SEARCH_MATCH, FAVOURITES_DESC]) {
           id
-          name { full native }
+          name { full native alternative }
           image { medium large }
           primaryOccupations
+          favourites
         }
       }
     }`, { q }, { ttl: DAY / 4 })
   return {
     // A character known only from adult titles is left out
-    characters: (data.characters?.characters || []).filter(c => c && !c.media?.nodes?.[0]?.isAdult),
-    staff: (data.staff?.staff || []).filter(Boolean),
+    characters: rankResults(q, (data.characters?.characters || []).filter(c => c && !c.media?.nodes?.[0]?.isAdult), PERSON_RANK),
+    staff: rankResults(q, (data.staff?.staff || []).filter(Boolean), PERSON_RANK),
   }
 }

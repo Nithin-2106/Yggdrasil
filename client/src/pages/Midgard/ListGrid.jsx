@@ -1,39 +1,16 @@
 // My List as a cover grid (the other layout beside the table): poster, title,
 // origin and format, status, season/episode progress and score. A card opens
 // the title's Info page, like a table row; an entry with no TMDB link opens
-// the editor instead. The ⋯ quick menu and Edit sit beside the link.
+// the editor instead. Edit sits beside the link. (The List / Covers switch
+// is in the shared My List toolbar.)
 import { C, FONT, STATUS_COLOR, TYPE_COLOR } from './theme'
 import { SerpentEmblem } from './ornaments'
 import InfoLink from './InfoLink'
 import { STATUS_CONFIG, episodeProgress, kindOf, progressLabel, myRatingColor, typeLabel } from './entryShared'
 import { tmdbPosterProps, ratingLabel } from '../../utils/display'
-import { QuickMenu } from './QuickActions'
 import PendingSyncMark from './PendingSync'
 import { TagLine } from '../../components/Tags'
 import { themeVars } from '../../components/featureTheme'
-import { segGroup, segStyle } from './midStyles'
-
-export function ListViewToggle({ view, onChange, isCompact }) {
-  const opts = [
-    {
-      key: 'table', label: isCompact ? 'List' : 'Table',
-      icon: <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16" /></svg>,
-    },
-    {
-      key: 'grid', label: 'Covers',
-      icon: <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinejoin="round" aria-hidden="true"><rect x="3" y="3" width="7.5" height="10" rx="1.5" /><rect x="13.5" y="3" width="7.5" height="10" rx="1.5" /><rect x="3" y="15.5" width="7.5" height="5.5" rx="1.5" /><rect x="13.5" y="15.5" width="7.5" height="5.5" rx="1.5" /></svg>,
-    },
-  ]
-  return (
-    <div role="group" aria-label="Layout" style={segGroup}>
-      {opts.map(o => (
-        <button key={o.key} type="button" className="mid-tap" aria-pressed={view === o.key} onClick={() => onChange(o.key)} style={{ ...segStyle(view === o.key), minHeight: isCompact ? 44 : 34, padding: '0 12px' }}>
-          {o.icon}{o.label}
-        </button>
-      ))}
-    </div>
-  )
-}
 
 export default function ListGrid({ entries, onEdit, onTag, isCompact }) {
   return (
@@ -109,7 +86,6 @@ function GridCard({ drama, onEdit, onTag, isCompact }) {
         </span>
       )}
       <div style={{ position: 'absolute', top: 0, right: 0, display: 'flex', flexDirection: 'column', alignItems: 'flex-end' }}>
-        <QuickMenu entry={drama} disc={isCompact ? 30 : 28} />
         <button
           type="button"
           className="mid-ml-edit"

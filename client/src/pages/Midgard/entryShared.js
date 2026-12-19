@@ -100,35 +100,6 @@ const TMDB_IMG = 'https://image.tmdb.org/t/p'
 export const tmdbImg = (path, size = 'w342') => (path ? `${TMDB_IMG}/${size}${path}` : '')
 
 
-// ── Text matching ─────────────────────────────────────────────────────────────
-// Lowercase, strip diacritics, turn punctuation into spaces and collapse them:
-// "Hotel Del Luna!" and "hotel del-luna" both fold to "hotel del luna".
-export function foldText(text) {
-  return String(text ?? '')
-    .normalize('NFKD')
-    .replace(/\p{M}/gu, '')
-    .toLowerCase()
-    .replace(/[^\p{L}\p{N}]+/gu, ' ')
-    .trim()
-}
-
-// Does a list entry match a typed filter? Checks the stored title and any
-// original-language names the entry carries, ignoring case, accents and
-// punctuation (spaces too, so "hoteldelluna" still finds it).
-export function entryMatches(entry, query) {
-  const q = foldText(query)
-  if (!q) return true
-  const qTight = q.replace(/ /g, '')
-  const names = [
-    entry?.title, entry?.originalTitle, entry?.original_name, entry?.nativeTitle,
-    ...(Array.isArray(entry?.altTitles) ? entry.altTitles : []),
-  ].filter(Boolean)
-  return names.some(name => {
-    const f = foldText(name)
-    return f.includes(q) || f.replace(/ /g, '').includes(qTight)
-  })
-}
-
 // ── Quick add from a poster card ─────────────────────────────────────────────
 // TMDB genre ids (series and films share most of them)
 const GENRE_NAMES = {

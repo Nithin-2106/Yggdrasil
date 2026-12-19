@@ -1,15 +1,6 @@
 // Inline style helpers shared by Midgard's newer sections
 import { C, FONT } from './theme'
 
-// A pill-shaped link/button ("See all", "Show more", tabs)
-export const pillStyle = (color = C.gold) => ({
-  display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: 7, boxSizing: 'border-box',
-  minHeight: 36, padding: '0 16px', borderRadius: 999, cursor: 'pointer', whiteSpace: 'nowrap',
-  fontFamily: FONT.display, fontSize: 10.5, fontWeight: 700, letterSpacing: '0.16em', textTransform: 'uppercase',
-  color, background: 'rgba(9,16,21,0.7)', border: `1px solid ${color}55`, textDecoration: 'none',
-  WebkitTapHighlightColor: 'transparent', touchAction: 'manipulation',
-})
-
 // A segmented-control option (Rankings tabs, season switcher, view toggle)
 export const segStyle = (on, color = C.gold) => ({
   display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: 7, boxSizing: 'border-box',

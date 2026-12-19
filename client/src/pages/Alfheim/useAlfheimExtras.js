@@ -1,7 +1,7 @@
 // Loading hooks for Alfheim's newer sections. Each keeps { data, status }
 // with a retry, and ignores answers that arrive after the page has gone.
 import { useState, useEffect, useCallback } from 'react'
-import { fetchDashboardExtras, fetchInfoExtras, fetchShelves } from './alfheimExtraQueries'
+import { fetchDashboardExtras, fetchInfoExtras } from './alfheimExtraQueries'
 
 function useLoad(fetcher, key, enabled = true) {
   const [st, setSt] = useState({ key: null, data: null, status: 'loading' })
@@ -29,7 +29,3 @@ export const useDashboardExtras = () => useLoad(dash, 'dashboard')
 
 /** Info page extras (episodes, recommendations, voice actor ids) for an AniList id. */
 export const useInfoExtras = id => useLoad(fetchInfoExtras, id || null)
-
-const shelves = () => fetchShelves()
-/** Browse shelves; pass enabled=false until they should load. */
-export const useShelves = enabled => useLoad(shelves, 'shelves', enabled)

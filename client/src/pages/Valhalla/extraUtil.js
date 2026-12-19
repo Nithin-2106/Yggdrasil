@@ -100,11 +100,6 @@ export function compactNumber(n) {
   return String(n)
 }
 
-/** The reader's motion preference, read when needed. */
-export function prefersReducedMotion() {
-  return typeof window !== 'undefined' && !!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
-}
-
 /** `[ref, visible]`: visible turns true once the element is near the screen. */
 export function useWhenVisible(margin = '300px') {
   const ref = useRef(null)

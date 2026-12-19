@@ -1,31 +1,15 @@
 // My List's cover grid: the same entries (after every filter, tag, smart
 // list and sort) as poster cards. A card opens the title like a row does,
 // or the editor when the entry has no AniList link. The choice between the
-// list and the grid is remembered on this device.
+// list and the grid is remembered on this device (the switch itself is in
+// the shared My List toolbar).
 import { Link } from 'react-router-dom'
 import { C, FONT, STATUS_COLOR } from './theme'
 import { clickable } from './a11y'
 import { infoTo } from './infoLink'
 import { episodeProgress, STATUS_CONFIG } from './entryShared'
-import QuickMenu from './QuickMenu'
 import { storedAnilistPosterProps, ratingColor, ratingLabel } from '../../utils/display'
 import { ImageFallback } from './extrasUi'
-
-function ListIcon() {
-  return <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" aria-hidden="true"><path d="M8 6h12M8 12h12M8 18h12" /><circle cx="4" cy="6" r="1" fill="currentColor" /><circle cx="4" cy="12" r="1" fill="currentColor" /><circle cx="4" cy="18" r="1" fill="currentColor" /></svg>
-}
-function GridIcon() {
-  return <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinejoin="round" aria-hidden="true"><rect x="4" y="4" width="7" height="7" rx="1.5" /><rect x="13" y="4" width="7" height="7" rx="1.5" /><rect x="4" y="13" width="7" height="7" rx="1.5" /><rect x="13" y="13" width="7" height="7" rx="1.5" /></svg>
-}
-
-export function ListViewSwitch({ view, onChange }) {
-  return (
-    <div className="alf-x-seg" role="group" aria-label="View" style={{ padding: 3 }}>
-      <button type="button" aria-pressed={view === 'list'} onClick={() => onChange('list')} aria-label="List view" title="List view" style={{ padding: '0 12px' }}><ListIcon /></button>
-      <button type="button" aria-pressed={view === 'grid'} onClick={() => onChange('grid')} aria-label="Cover grid view" title="Cover grid view" style={{ padding: '0 12px' }}><GridIcon /></button>
-    </div>
-  )
-}
 
 function PencilIcon() {
   return <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16v4z" /><path d="M13.5 6.5l4 4" /></svg>
@@ -78,7 +62,6 @@ function GridCard({ anime, onEdit }) {
           aria-label={`Edit ${anime.title}`}
           style={{ width: 36, height: 36, borderRadius: '50%', display: 'grid', placeItems: 'center', padding: 0, cursor: 'pointer', color: C.gold, background: C.veil, border: `1px solid ${C.borderGold}` }}
         ><PencilIcon /></button>
-        <QuickMenu entry={anime} visual={36} />
       </div>
     </div>
   )

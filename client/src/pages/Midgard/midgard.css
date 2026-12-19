@@ -113,10 +113,11 @@
 }
 @keyframes mid-title-sheen { from { background-position: 100% 0; } to { background-position: 0% 0; } }
 
-/* Top 10: keep the edit/clear actions reachable from the keyboard */
-.mid-top10:focus-within .mid-top10-actions { display: flex !important; }
-/* no long-press image callout / drag ghost on the Top 10 posters */
-.mid-top10, .mid-top10 img { -webkit-touch-callout: none; }
+/* Top 10: the edit/clear actions (opened from the ⋯ button) stay up while
+   the keyboard is inside them */
+.mid-top10 .mid-top10-actions:focus-within { display: flex !important; }
+/* no "save image" sheet or drag ghost on a long press over the posters */
+.mid-top10, .mid-top10 img { -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }
 
 /* Quick menu (poster cards, My List): option highlight */
 .mid-qa-menu { scrollbar-width: thin; }

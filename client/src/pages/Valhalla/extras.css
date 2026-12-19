@@ -1,4 +1,4 @@
-/* Valhalla: cards, rails, portraits, spotlight, rankings and the list grid
+/* Valhalla: cards, rails, portraits, rankings and the list grid
    for the newer pages. Palette values mirror theme.js. */
 
 @keyframes val-x-turn { to { transform: rotate(360deg); } }
@@ -102,66 +102,6 @@
   .val-x-portrait:hover .val-x-portrait-name { color: #F6EFE8; }
 }
 
-/* ── spotlight (Dashboard hero) ── */
-.val-x-hero {
-  position: relative; overflow: hidden; border-radius: 24px; border: 1px solid rgba(245,207,120,0.28);
-  box-shadow: 0 30px 80px rgba(0,0,0,0.5); background: #120C09; min-height: 340px; isolation: isolate; touch-action: pan-y;
-}
-.val-x-hero-art { position: absolute; inset: 0; z-index: -2; }
-.val-x-hero-art img { width: 100%; height: 100%; object-fit: cover; object-position: center 30%; display: block; transition: opacity .7s ease; }
-.val-x-hero-art.is-cover img { filter: blur(18px) saturate(1.1); transform: scale(1.15); opacity: .55; }
-.val-x-hero-wash {
-  position: absolute; inset: 0; z-index: -1;
-  background: linear-gradient(90deg, rgba(12,8,6,0.95) 0%, rgba(12,8,6,0.82) 42%, rgba(12,8,6,0.35) 100%), linear-gradient(0deg, rgba(12,8,6,0.85), transparent 45%);
-}
-.val-x-hero-body { display: flex; gap: 32px; align-items: flex-end; padding: 44px 48px 64px; min-height: 340px; box-sizing: border-box; }
-.val-x-hero-cover { width: 150px; flex-shrink: 0; aspect-ratio: 2 / 3; border-radius: 14px; overflow: hidden; border: 1px solid rgba(245,207,120,0.4); box-shadow: 0 24px 60px rgba(0,0,0,0.75); background: #1A120E; }
-.val-x-hero-cover img { width: 100%; height: 100%; object-fit: cover; display: block; }
-.val-x-hero-text { flex: 1; min-width: 0; max-width: 720px; display: flex; flex-direction: column; gap: 12px; }
-.val-x-hero-title {
-  margin: 0; font-family: "Cinzel", Georgia, serif; font-weight: 700; color: #F6EFE8; line-height: 1.12; font-size: clamp(22px, 3vw, 40px);
-  letter-spacing: .03em; text-shadow: 0 2px 30px rgba(0,0,0,0.7); overflow-wrap: anywhere;
-  overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical;
-}
-.val-x-hero-syn {
-  margin: 0; font-family: "Cormorant Garamond", Georgia, serif; font-size: 17px; line-height: 1.55; color: #C2B3A6;
-  overflow: hidden; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow-wrap: anywhere;
-}
-.val-x-hero-controls { position: absolute; left: 48px; right: 24px; bottom: 16px; display: flex; align-items: center; gap: 10px; }
-.val-x-hero-dots { display: flex; align-items: center; gap: 2px; }
-.val-x-hero-dot { width: 28px; height: 28px; padding: 0; border: none; background: none; cursor: pointer; display: grid; place-items: center; }
-.val-x-hero-dot > span { display: block; width: 8px; height: 8px; border-radius: 50%; background: rgba(246,239,232,0.28); transition: width .3s, background .3s; }
-.val-x-hero-dot[aria-current="true"] > span { width: 22px; border-radius: 4px; background: #F5CF78; box-shadow: 0 0 10px rgba(245,207,120,.6); }
-.val-x-hero-arrow {
-  width: 36px; height: 36px; border-radius: 50%; display: grid; place-items: center; cursor: pointer; color: #F5CF78;
-  background: rgba(16,11,8,0.7); border: 1px solid rgba(245,207,120,0.28); transition: border-color .2s;
-}
-.val-x-hero-arrow:hover { border-color: #F5CF78; }
-.val-x-hero-slide { animation: val-x-fade .6s ease both; }
-@keyframes val-x-fade { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
-.val-x-hero-primary {
-  display: inline-flex; align-items: center; gap: 8px; min-height: 42px; padding: 0 22px; border-radius: 999px; box-sizing: border-box;
-  font-family: "Cinzel", Georgia, serif; font-size: 11px; font-weight: 700; letter-spacing: .2em; text-transform: uppercase; text-decoration: none;
-  color: #0C0806; background: linear-gradient(135deg, #F5CF78, #D9A84E); border: none; box-shadow: 0 0 24px rgba(245,207,120,.3); cursor: pointer;
-}
-.val-x-hero-secondary {
-  display: inline-flex; align-items: center; gap: 8px; min-height: 42px; padding: 0 18px; border-radius: 999px; box-sizing: border-box;
-  font-family: "Cinzel", Georgia, serif; font-size: 10.5px; font-weight: 700; letter-spacing: .16em; text-transform: uppercase; text-decoration: none;
-  color: #F6EFE8; background: rgba(16,11,8,0.6); border: 1px solid rgba(245,207,120,0.35); cursor: pointer;
-}
-.val-x-hero-secondary:disabled { opacity: .6; cursor: wait; }
-@media (max-width: 760px) {
-  .val-x-hero { border-radius: 18px; min-height: 0; }
-  .val-x-hero-body { padding: 22px 18px 64px; gap: 16px; min-height: 380px; align-items: flex-end; }
-  .val-x-hero-cover { width: 92px; border-radius: 10px; }
-  .val-x-hero-syn { font-size: 15.5px; -webkit-line-clamp: 3; }
-  .val-x-hero-wash { background: linear-gradient(0deg, rgba(12,8,6,0.97) 15%, rgba(12,8,6,0.7) 60%, rgba(12,8,6,0.35)); }
-  .val-x-hero-controls { left: 12px; right: 12px; bottom: 8px; }
-}
-@media (max-width: 480px) {
-  .val-x-hero-body { flex-direction: column; align-items: flex-start; }
-}
-
 /* ── rankings ── */
 .val-x-rank-row {
   position: relative; display: grid; grid-template-columns: 56px 64px minmax(0, 1fr) auto; gap: 18px; align-items: center;
@@ -210,21 +150,12 @@
 /* Touch screens: every control at least 44px */
 @media (pointer: coarse) {
   .val-x-more, .val-x-chip, .val-x-back { min-height: 44px; }
-  .val-x-hero-dot { width: 44px; height: 44px; }
-  .val-x-hero-arrow { width: 44px; height: 44px; }
-  .val-x-hero-primary, .val-x-hero-secondary { min-height: 44px; }
   .val-x-seg button { width: 44px; height: 40px; }
   .val-x-textbtn { min-height: 44px; }
   .val-x-spoiler { min-height: 44px; }
 }
 
-@media (pointer: coarse) and (max-width: 420px) {
-  .val-x-hero-dot { width: 34px; }
-  .val-x-hero-controls { gap: 4px; justify-content: space-between; }
-}
-
 @media (prefers-reduced-motion: reduce) {
-  .val-x-card-link, .val-x-poster, .val-x-poster > img, .val-x-portrait-img, .val-x-hero-art img { transition: none !important; }
-  .val-x-hero-slide { animation: none; }
+  .val-x-card-link, .val-x-poster, .val-x-poster > img, .val-x-portrait-img { transition: none !important; }
   .val-x-shimmer { animation: none; }
 }

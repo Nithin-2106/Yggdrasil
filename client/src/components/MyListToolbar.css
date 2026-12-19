@@ -1,0 +1,190 @@
+/* My List controls (MyListToolbar.jsx). One layout for every realm; the
+   colours come from --ymt-* (the realm's palette) and --tc (a tab's status
+   colour). Desktop controls are 40px tall, touch layouts 44px. */
+
+.ymt {
+  --ymt-h: 40px;
+  --ymt-r: 12px;
+  --ymt-glass: color-mix(in srgb, var(--ymt-surface) 86%, transparent);
+  --ymt-edge: rgba(255, 255, 255, 0.09);
+  --ymt-ease: cubic-bezier(.22, 1, .36, 1);
+  display: grid;
+  gap: 14px;
+  min-width: 0;
+  color: var(--ymt-text);
+}
+.ymt *, .ymt *::before, .ymt *::after { box-sizing: border-box; }
+.ymt button { font: inherit; color: inherit; -webkit-tap-highlight-color: transparent; touch-action: manipulation; cursor: pointer; }
+.ymt :focus-visible { outline: 2px solid var(--ymt-gold); outline-offset: 2px; }
+.ymt svg { flex: none; }
+.ymt-sr { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
+
+/* ── 1. Status tabs: one segmented strip ─────────────────────────────────── */
+.ymt-tabs {
+  display: flex; gap: 4px; padding: 4px;
+  width: max-content; max-width: 100%;
+  overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: none; -ms-overflow-style: none;
+  border-radius: calc(var(--ymt-r) + 4px);
+  background: var(--ymt-glass);
+  border: 1px solid var(--ymt-edge);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.04);
+}
+.ymt-tabs::-webkit-scrollbar { display: none; }
+.ymt-tab {
+  flex: none; display: inline-flex; align-items: center; gap: 8px;
+  height: var(--ymt-h); padding: 0 12px 0 14px; border-radius: var(--ymt-r);
+  border: 1px solid transparent; background: transparent;
+  font-family: "Cinzel", Georgia, serif; font-size: 11.5px; font-weight: 600; letter-spacing: .07em;
+  white-space: nowrap;
+  /* Inactive labels in the realm's full text colour: ≥ 11:1 on the strip */
+  color: var(--ymt-text);
+  transition: background-color .2s, border-color .2s, color .2s, box-shadow .2s;
+}
+.ymt .ymt-tab:focus-visible { outline-offset: -2px; }
+.ymt-tab-rune { font-size: 13px; line-height: 1; color: var(--tc); }
+.ymt-tab-count {
+  min-width: 24px; padding: 3px 7px; border-radius: 999px; text-align: center;
+  font-size: 10.5px; font-weight: 700; letter-spacing: .02em; line-height: 1.1; font-variant-numeric: tabular-nums;
+  color: var(--ymt-muted);
+  background: rgba(255, 255, 255, 0.07);
+}
+.ymt-tab[aria-pressed="false"]:hover { background: rgba(255, 255, 255, 0.05); border-color: color-mix(in srgb, var(--tc) 35%, transparent); }
+.ymt-tab[aria-pressed="true"] {
+  color: var(--ymt-bg);
+  background: var(--tc);
+  border-color: var(--tc);
+  box-shadow: 0 0 18px color-mix(in srgb, var(--tc) 35%, transparent);
+}
+.ymt-tab[aria-pressed="true"] .ymt-tab-rune { color: var(--ymt-bg); }
+.ymt-tab[aria-pressed="true"] .ymt-tab-count { color: var(--tc); background: var(--ymt-bg); }
+
+/* ── 2. Filter + tools ───────────────────────────────────────────────────── */
+.ymt-bar { display: flex; align-items: center; gap: 10px 12px; min-width: 0; }
+.ymt-search { position: relative; flex: 1 1 260px; max-width: 420px; min-width: 0; }
+.ymt-search-icon { position: absolute; left: 13px; top: 50%; transform: translateY(-50%); display: flex; color: var(--ymt-muted); pointer-events: none; transition: color .2s; }
+.ymt-search:focus-within .ymt-search-icon { color: var(--ymt-accent); }
+.ymt-search input {
+  width: 100%; height: var(--ymt-h); padding: 0 40px 0 38px; margin: 0;
+  border-radius: var(--ymt-r); border: 1px solid var(--ymt-edge);
+  background: var(--ymt-glass); color: var(--ymt-text);
+  font-family: "Cormorant Garamond", Georgia, serif; font-style: italic; font-size: 16px;
+  outline: none; -webkit-appearance: none; appearance: none;
+  transition: border-color .2s, box-shadow .2s;
+}
+.ymt-search input::placeholder { color: var(--ymt-muted); opacity: 1; }
+.ymt-search input::-webkit-search-cancel-button { -webkit-appearance: none; display: none; }
+.ymt-search input:focus { border-color: color-mix(in srgb, var(--ymt-accent) 60%, transparent); box-shadow: 0 0 0 3px color-mix(in srgb, var(--ymt-accent) 14%, transparent); }
+.ymt-search-clear {
+  position: absolute; right: 4px; top: 50%; transform: translateY(-50%);
+  width: 32px; height: 32px; border-radius: 9px; padding: 0; border: 0; background: none;
+  display: grid; place-items: center; color: var(--ymt-muted);
+}
+.ymt-search-clear:hover { color: var(--ymt-text); background: rgba(255, 255, 255, 0.06); }
+
+.ymt-tools { display: flex; align-items: center; gap: 8px; margin-left: auto; min-width: 0; }
+.ymt-actions { display: flex; align-items: center; gap: 8px; }
+.ymt-btn {
+  position: relative; display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+  height: var(--ymt-h); padding: 0 14px; border-radius: var(--ymt-r);
+  border: 1px solid var(--ymt-edge); background: var(--ymt-glass); color: var(--ymt-text);
+  font-family: "Cinzel", Georgia, serif; font-size: 11.5px; font-weight: 600; letter-spacing: .06em; white-space: nowrap;
+  transition: border-color .2s, background-color .2s, color .2s, transform .2s var(--ymt-ease);
+}
+.ymt-btn:hover { border-color: color-mix(in srgb, var(--ymt-gold) 55%, transparent); }
+.ymt-btn:active { transform: scale(.97); }
+.ymt-sort svg { color: var(--ymt-gold); }
+.ymt-pick svg { color: var(--ymt-aurora); }
+.ymt-pick:hover { border-color: color-mix(in srgb, var(--ymt-aurora) 60%, transparent); }
+.ymt-gaps svg { color: var(--ymt-accent); }
+.ymt-gaps:hover { border-color: color-mix(in srgb, var(--ymt-accent) 60%, transparent); }
+.ymt-sort.is-lit { color: var(--ymt-accent); border-color: color-mix(in srgb, var(--ymt-accent) 50%, transparent); background: color-mix(in srgb, var(--ymt-accent) 10%, var(--ymt-glass)); }
+.ymt-sort.is-lit svg { color: var(--ymt-accent); }
+.ymt-dot { position: absolute; top: 6px; right: 6px; width: 6px; height: 6px; border-radius: 50%; background: var(--ymt-accent); }
+
+.ymt-seg {
+  display: inline-flex; align-items: center; gap: 2px; padding: 3px; flex: none;
+  height: var(--ymt-h); border-radius: var(--ymt-r);
+  border: 1px solid var(--ymt-edge); background: var(--ymt-glass);
+}
+.ymt-seg button {
+  width: 38px; height: 100%; padding: 0; border: 0; border-radius: calc(var(--ymt-r) - 3px);
+  display: grid; place-items: center; background: transparent; color: var(--ymt-muted);
+  transition: background-color .2s, color .2s;
+}
+.ymt-seg button:hover { color: var(--ymt-text); }
+.ymt-seg button[aria-pressed="true"] { color: var(--ymt-bg); background: var(--ymt-gold); }
+.ymt .ymt-seg button:focus-visible { outline-offset: -2px; }
+
+/* ── 3. Smart lists and the #tag ─────────────────────────────────────────── */
+.ymt-sub { display: flex; align-items: center; gap: 10px 14px; flex-wrap: wrap; min-width: 0; }
+.ymt-sub:empty { display: none; }
+.ymt-smart { flex: 1 1 320px; min-width: 0; }
+/* Quieter chips than elsewhere: outlined until chosen */
+.ymt-smart .yf-slbar-scroll .yf-chip:not([aria-pressed="true"]) {
+  min-height: 32px; background: transparent; color: var(--ymt-muted); border-color: var(--ymt-edge); font-size: 13px;
+}
+.ymt-smart .yf-slbar-scroll .yf-chip:not([aria-pressed="true"]):hover { color: var(--ymt-text); border-color: color-mix(in srgb, var(--ymt-gold) 50%, transparent); }
+.ymt-smart .yf-slbar-scroll .yf-chip[aria-pressed="true"] { min-height: 32px; font-size: 13px; }
+.ymt-tag {
+  flex: none; display: inline-flex; align-items: center; gap: 8px; max-width: 100%; min-width: 0;
+  min-height: 32px; padding: 0 6px 0 12px; border-radius: 999px;
+  color: var(--ymt-accent); border: 1px solid color-mix(in srgb, var(--ymt-accent) 45%, transparent);
+  background: color-mix(in srgb, var(--ymt-accent) 10%, transparent);
+  transition: border-color .2s, background-color .2s;
+}
+.ymt-tag:hover { border-color: var(--ymt-accent); }
+.ymt-tag-k { font-family: "Cinzel", Georgia, serif; font-size: 9.5px; letter-spacing: .2em; text-transform: uppercase; color: var(--ymt-muted); }
+.ymt-tag-v { font-size: 14px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+.ymt-tag-x { display: inline-grid; place-items: center; width: 20px; height: 20px; border-radius: 50%; background: color-mix(in srgb, var(--ymt-accent) 20%, transparent); flex: none; }
+
+/* ── 4. Sorted by … · count ──────────────────────────────────────────────── */
+.ymt-meta {
+  display: flex; align-items: center; justify-content: space-between; gap: 8px 16px; flex-wrap: wrap;
+  min-width: 0; padding-top: 12px; border-top: 1px solid color-mix(in srgb, var(--ymt-gold) 16%, transparent);
+}
+.ymt-chain { flex: 1 1 auto; min-width: 0; }
+.ymt-chain:empty { display: none; }
+.ymt-meta-end { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; justify-content: flex-end; margin-left: auto; min-width: 0; }
+.ymt-count {
+  display: inline-flex; align-items: center; gap: 6px; white-space: nowrap;
+  font-family: "Cinzel", Georgia, serif; font-size: 11px; font-weight: 600; letter-spacing: .14em; text-transform: uppercase;
+  color: var(--ymt-muted);
+}
+.ymt-count b { color: var(--ymt-gold); font-weight: 700; }
+.ymt-shimmer {
+  display: inline-block; width: 22px; height: 12px; border-radius: 4px;
+  background: linear-gradient(110deg, var(--ymt-surface) 30%, var(--ymt-surface-2) 50%, var(--ymt-surface) 70%);
+  background-size: 200% 100%; animation: ymt-shimmer 1.6s linear infinite;
+}
+@keyframes ymt-shimmer { to { background-position: -200% 0; } }
+
+/* ── Phones and tablets ──────────────────────────────────────────────────── */
+@media (max-width: 1023px) {
+  .ymt { --ymt-h: 44px; gap: 12px; }
+  .ymt-tabs { width: 100%; }
+  .ymt-tab { padding: 0 12px; }
+  /* Filter | Sort | List/Covers on one line, Pick / Gaps on the next */
+  .ymt-bar { flex-wrap: wrap; gap: 8px; }
+  .ymt-search { flex: 1 1 0; max-width: none; }
+  .ymt-search-clear { width: 40px; height: 40px; right: 2px; }
+  .ymt-tools { display: contents; }
+  .ymt-sort { width: var(--ymt-h); padding: 0; }
+  .ymt-sort .ymt-btn-text { display: none; }
+  .ymt-seg button { width: 40px; }
+  .ymt-actions { flex: 1 1 100%; display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 8px; }
+  .ymt-actions .ymt-btn { min-width: 0; }
+  .ymt-actions .ymt-btn span { overflow: hidden; text-overflow: ellipsis; }
+  .ymt-smart .yf-slbar-scroll .yf-chip:not([aria-pressed="true"]),
+  .ymt-smart .yf-slbar-scroll .yf-chip[aria-pressed="true"],
+  .ymt-smart .yf-btn,
+  .ymt-tag { min-height: 44px; }
+  .ymt .ysc-flip, .ymt .ysc-x, .ymt .ysc-reset { min-height: 44px; }
+  .ymt .ysc-x { width: 44px; }
+  .ymt-meta { padding-top: 10px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ymt-tab, .ymt-btn, .ymt-seg button, .ymt-tag, .ymt-search input, .ymt-search-icon { transition: none; }
+  .ymt-btn:active { transform: none; }
+  .ymt-shimmer { animation: none; }
+}

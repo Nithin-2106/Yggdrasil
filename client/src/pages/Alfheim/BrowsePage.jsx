@@ -19,7 +19,6 @@ import { ErrorNotice, InlineError, BusyNote } from './feedback'
 import { infoTo, linkReset } from './infoLink'
 import QuickMenu, { InListChip } from './QuickMenu'
 import { useListStatus } from './listStore'
-import BrowseShelves from './BrowseShelves'
 
 // Browse pages are kept in memory for 15 minutes, so flipping between sort
 // tabs and filters doesn't spend AniList's ~30-a-minute budget again. Page 1
@@ -444,7 +443,8 @@ async function loadPages(filters, startPage, pool, isStale = () => false) {
     // Page 1 is kept on the device as well (public data), for offline use
     const data = await anilistFetchCached(query, variables, { ttl: BROWSE_TTL, persist: page === 1 })
     if (!data) { failed = true; break }
-    for (const m of data.Page?.media || []) {
+    const media = data.Page?.media || []
+    for (const m of media) {
       if (!m || seen.has(m.id) || getCardCover(m) === '') continue
       seen.add(m.id)
       fresh.push(m)
@@ -452,7 +452,9 @@ async function loadPages(filters, startPage, pool, isStale = () => false) {
     // Advance even if every item was a duplicate, or the same page would be
     // asked for again and again
     page += 1
-    if (!(data.Page?.pageInfo?.hasNextPage ?? false)) { exhausted = true; break }
+    // AniList can say there's a next page and then send an empty one: an
+    // empty page is the end, not a reason to keep asking
+    if (!media.length || !(data.Page?.pageInfo?.hasNextPage ?? false)) { exhausted = true; break }
     if (fresh.length) break
   }
   return { fresh, nextPage: page, exhausted, failed }
@@ -669,9 +671,6 @@ export default function BrowsePage() {
           .alf-br-more, .alf-br-top { transition: none !important; }
         }
       `}</style>
-
-      {/* ── Ready-made shelves, while no filter is on ── */}
-      {!filtered && <BrowseShelves isCompact={isCompact} />}
 
       {/* ── Sort tabs: segmented, rune-marked ── */}
       <div

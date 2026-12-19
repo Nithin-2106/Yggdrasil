@@ -32,16 +32,6 @@ export function cardCover(item, size = 'large') {
   return c.large || c.medium || smallerCoverUrl(c.extraLarge, 'large')
 }
 
-/** Lowercase, accents stripped, punctuation and extra spaces removed. */
-export function foldText(text) {
-  return String(text || '')
-    .normalize('NFKD')
-    .replace(/\p{M}+/gu, '')
-    .toLowerCase()
-    .replace(/[^\p{L}\p{N}]+/gu, ' ')
-    .trim()
-}
-
 /** A top-level Valhalla page (Dashboard, Browse, My List …) as a router path. */
 export function pagePath(page) {
   return `/valhalla?page=${encodeURIComponent(page)}`

@@ -7,6 +7,7 @@ import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { withCache, Uncached } from '../../utils/apiCache'
 import { normalizeSearchQuery } from '../../utils/tmdbSearch'
+import { rankResults, matchScore, MATCH_MIN } from '../../utils/searchRank'
 import { C, FONT } from './theme'
 import { SerpentEmblem } from './ornaments'
 import { MID_NAV, tmdbImg, itemTitle } from './entryShared'
@@ -16,15 +17,20 @@ import { shimmerBg } from './midStyles'
 
 // ── People ────────────────────────────────────────────────────────────────────
 const PREFERRED = new Set(['Acting', 'Directing', 'Writing'])
+const PERSON_TMDB_RANK = {
+  titles: p => [p.name, p.original_name].filter(Boolean),
+  popularity: p => p.popularity || 0,
+}
 
 const searchPeople = q =>
   withCache(`tmdb:search:person:${q}`, 10 * MINUTE, async () => {
     const d = await tmdbGet('search/person', { query: q, include_adult: 'false', page: 1 })
-    return (d.results || [])
-      .filter(p => !p.adult && p.id != null)
-      .map((p, i) => ({ p, i }))
-      // Actors and directors first, then TMDB's own order (relevance)
-      .sort((a, b) => (PREFERRED.has(b.p.known_for_department) ? 1 : 0) - (PREFERRED.has(a.p.known_for_department) ? 1 : 0) || a.i - b.i)
+    const people = (d.results || []).filter(p => p && !p.adult && p.id != null)
+    // Best name match first (shared ranking: accents, word order, typos),
+    // then, among people whose name matches, actors and directors first
+    return rankResults(q, people, PERSON_TMDB_RANK)
+      .map((p, i) => ({ p, i, strong: matchScore(q, PERSON_TMDB_RANK.titles(p)) >= MATCH_MIN }))
+      .sort((a, b) => (b.strong - a.strong) || (PREFERRED.has(b.p.known_for_department) ? 1 : 0) - (PREFERRED.has(a.p.known_for_department) ? 1 : 0) || a.i - b.i)
       .map(x => x.p)
       .slice(0, 14)
   })

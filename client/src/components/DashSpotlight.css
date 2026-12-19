@@ -1,0 +1,139 @@
+/* The Dashboard spotlight, one layout for all three realms (DashSpotlight.jsx).
+   Colours come in as custom properties from the realm's theme:
+   --hero-gold / --hero-primary / --hero-bg (r, g, b), --hero-gold-deep,
+   --hero-text, --hero-muted, --hero-surface.
+
+   The banner has a fixed height (440px, both on desktop and on phones), and
+   every line in it is clamped, so a long title never changes its size: the
+   text is anchored to the bottom, so the buttons and the slide controls
+   stay in exactly the same place from one slide to the next. */
+
+.ygg-hero {
+  position: relative; height: 440px; margin-bottom: 40px; box-sizing: border-box;
+  border-radius: 24px; overflow: hidden; isolation: isolate;
+  border: 1px solid rgba(var(--hero-gold), .28); background: var(--hero-surface);
+  box-shadow: 0 30px 80px rgba(0, 0, 0, .5);
+}
+.ygg-hero-skeleton {
+  background: linear-gradient(110deg, var(--hero-surface) 30%, rgba(var(--hero-gold), .06) 50%, var(--hero-surface) 70%);
+  background-size: 200% 100%; animation: ygg-hero-shimmer 1.6s infinite;
+}
+
+.ygg-hero-bg { position: absolute; inset: 0; z-index: -2; animation: ygg-hero-fade .6s ease both; }
+.ygg-hero-bg img { width: 100%; height: 100%; object-fit: cover; object-position: center 25%; display: block; }
+.ygg-hero-bg.cover img { filter: blur(18px) saturate(1.1); transform: scale(1.15); opacity: .55; }
+.ygg-hero-shade {
+  position: absolute; inset: 0; z-index: -1;
+  background:
+    linear-gradient(90deg, rgba(var(--hero-bg), .96) 0%, rgba(var(--hero-bg), .82) 38%, rgba(var(--hero-bg), .25) 75%, rgba(var(--hero-bg), .35) 100%),
+    linear-gradient(0deg, rgba(var(--hero-bg), .85), transparent 45%);
+}
+
+.ygg-hero-body {
+  position: absolute; inset: 0; box-sizing: border-box;
+  display: flex; align-items: flex-end; gap: 30px; padding: 40px 52px 64px;
+}
+.ygg-hero-poster {
+  width: 170px; aspect-ratio: 2 / 3; flex-shrink: 0; display: block; overflow: hidden;
+  border-radius: 14px; background: var(--hero-surface);
+  border: 1px solid rgba(var(--hero-gold), .45); box-shadow: 0 24px 60px rgba(0, 0, 0, .7);
+}
+.ygg-hero-poster img { width: 100%; height: 100%; object-fit: cover; display: block; }
+
+.ygg-hero-text { flex: 1; min-width: 0; max-width: 640px; display: flex; flex-direction: column; animation: ygg-hero-rise .6s ease both; }
+.ygg-hero-eyebrow {
+  font-family: "Cinzel", Georgia, serif; font-size: 10px; font-weight: 700; letter-spacing: .26em; text-transform: uppercase;
+  color: rgb(var(--hero-gold)); white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.ygg-hero-title {
+  font-family: "Cinzel", Georgia, serif; font-size: clamp(24px, 2.8vw, 38px); font-weight: 700; letter-spacing: .03em; line-height: 1.15;
+  margin: 8px 0 10px; color: var(--hero-text); text-shadow: 0 2px 30px rgba(0, 0, 0, .6);
+  overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; line-clamp: 2; -webkit-box-orient: vertical; overflow-wrap: anywhere;
+}
+.ygg-hero-title a { color: inherit; text-decoration: none; }
+.ygg-hero-meta {
+  display: flex; align-items: center; gap: 8px; height: 20px; overflow: hidden; white-space: nowrap;
+  font-family: "Cinzel", Georgia, serif; font-size: 11px; letter-spacing: .08em; color: var(--hero-muted);
+}
+.ygg-hero-meta > span { flex-shrink: 0; }
+.ygg-hero-score { color: rgb(var(--hero-gold)); font-weight: 700; font-size: 14px; }
+/* One line of genre chips; the ones that don't fit are cut, never wrapped */
+.ygg-hero-genres { display: flex; gap: 6px; flex-wrap: nowrap; overflow: hidden; height: 26px; margin-top: 12px; }
+.ygg-hero-genre {
+  flex-shrink: 0; box-sizing: border-box; height: 26px; line-height: 24px; padding: 0 11px; border-radius: 999px; white-space: nowrap;
+  font-family: "Cinzel", Georgia, serif; font-size: 10.5px; letter-spacing: .08em; color: var(--hero-text);
+  border: 1px solid rgba(255, 255, 255, .14); background: rgba(var(--hero-bg), .5);
+}
+/* Always three lines tall, so a short synopsis doesn't move anything */
+.ygg-hero-syn {
+  font-size: 15px; line-height: 1.7; height: 5.1em; margin: 12px 0 20px; color: var(--hero-muted);
+  overflow: hidden; display: -webkit-box; -webkit-line-clamp: 3; line-clamp: 3; -webkit-box-orient: vertical; overflow-wrap: anywhere;
+}
+.ygg-hero-actions { display: flex; align-items: center; gap: 10px; min-width: 0; }
+
+.ygg-hero-btn {
+  display: inline-flex; align-items: center; justify-content: center; gap: 8px; box-sizing: border-box;
+  min-height: 40px; padding: 0 18px; border-radius: 999px; min-width: 0; cursor: pointer; text-decoration: none;
+  font-family: "Cinzel", Georgia, serif; font-size: 10.5px; font-weight: 700; letter-spacing: .18em; text-transform: uppercase;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  color: rgb(var(--hero-gold)); background: rgba(var(--hero-gold), .06); border: 1px solid rgba(var(--hero-gold), .28);
+  -webkit-tap-highlight-color: transparent; touch-action: manipulation;
+  transition: border-color .2s, background .2s, box-shadow .2s;
+}
+.ygg-hero-btn > span { overflow: hidden; text-overflow: ellipsis; }
+.ygg-hero-btn > svg, .ygg-hero-btn > .ygg-hero-rune { flex-shrink: 0; }
+.ygg-hero-btn.solid {
+  flex-shrink: 0; color: rgb(var(--hero-bg)); border-color: rgb(var(--hero-gold));
+  background: linear-gradient(135deg, rgb(var(--hero-gold)), var(--hero-gold-deep)); box-shadow: 0 0 24px rgba(var(--hero-gold), .25);
+}
+.ygg-hero-btn.alt { color: rgb(var(--hero-primary)); background: rgba(var(--hero-primary), .08); border-color: rgba(var(--hero-primary), .3); }
+.ygg-hero-btn.status { cursor: default; }
+.ygg-hero-btn:disabled { opacity: .6; cursor: progress; }
+@media (hover: hover) {
+  .ygg-hero-btn:not(.status):not(.solid):hover { border-color: currentColor; box-shadow: 0 0 18px rgba(var(--hero-gold), .2); }
+  .ygg-hero-btn.solid:hover { box-shadow: 0 0 30px rgba(var(--hero-gold), .4); }
+}
+
+/* Prev / dots / next / pause: pinned to the banner's corner */
+.ygg-hero-ctrl { position: absolute; right: 22px; bottom: 18px; z-index: 2; display: flex; align-items: center; gap: 8px; }
+.ygg-hero-ctrl > button {
+  width: 36px; height: 36px; padding: 0; border-radius: 50%; display: grid; place-items: center; cursor: pointer;
+  color: rgb(var(--hero-gold)); background: rgba(var(--hero-bg), .85); border: 1px solid rgba(var(--hero-gold), .35);
+  -webkit-tap-highlight-color: transparent; touch-action: manipulation;
+}
+.ygg-hero-ctrl > button:hover { border-color: rgb(var(--hero-gold)); }
+.ygg-hero-dots { display: flex; align-items: center; }
+.ygg-hero-dot { width: 28px; height: 36px; padding: 0; display: grid; place-items: center; background: none; border: none; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.ygg-hero-dot span { width: 8px; height: 8px; border-radius: 50%; background: rgba(255, 255, 255, .3); transition: width .3s, background .3s; }
+.ygg-hero-dot[aria-current="true"] span { width: 20px; border-radius: 4px; background: rgb(var(--hero-gold)); }
+
+@keyframes ygg-hero-fade { from { opacity: 0; } to { opacity: 1; } }
+@keyframes ygg-hero-rise { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+@keyframes ygg-hero-shimmer { 0% { background-position: 200% 0; } 100% { background-position: -200% 0; } }
+
+/* Phones and tablets: no poster, the art above the text, controls in a row
+   along the bottom edge. Same fixed height. */
+@media (max-width: 1023px) {
+  .ygg-hero { border-radius: 18px; margin-bottom: 32px; }
+  .ygg-hero-shade { background: linear-gradient(0deg, rgba(var(--hero-bg), .97) 0%, rgba(var(--hero-bg), .88) 55%, rgba(var(--hero-bg), .3) 100%); }
+  .ygg-hero-body { padding: 0 18px 66px; }
+  .ygg-hero-poster { display: none; }
+  .ygg-hero-title { font-size: 24px; margin: 6px 0 8px; }
+  .ygg-hero-genres { margin-top: 10px; }
+  .ygg-hero-syn { font-size: 14px; line-height: 1.6; height: 4.8em; margin: 10px 0 14px; }
+  .ygg-hero-ctrl { left: 12px; right: 12px; bottom: 10px; justify-content: space-between; gap: 4px; }
+}
+@media (pointer: coarse) {
+  .ygg-hero-ctrl > button { width: 44px; height: 44px; }
+  .ygg-hero-dot { width: 32px; height: 44px; }
+  .ygg-hero-btn { min-height: 44px; }
+}
+@media (max-width: 360px) {
+  .ygg-hero-dot { width: 26px; }
+  .ygg-hero-btn { padding: 0 14px; letter-spacing: .12em; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ygg-hero-bg, .ygg-hero-text, .ygg-hero-skeleton { animation: none; }
+  .ygg-hero-dot span, .ygg-hero-btn { transition: none; }
+}

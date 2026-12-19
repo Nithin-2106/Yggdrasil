@@ -1,183 +1,105 @@
-// The Dashboard's spotlight (a rotating banner of trending titles) and
-// Coming soon (the most-anticipated titles not out yet). Both come from one
-// AniList request, kept on this device for a few hours.
-import { useEffect, useRef, useState } from 'react'
-import { Link } from 'react-router-dom'
+// The Dashboard's spotlight (a rotating banner of trending titles, laid out
+// by the shared DashSpotlight, the same as in the other realms) and Coming
+// soon (the most-anticipated titles not out yet). Both come from one AniList
+// request, kept on this device for a few hours.
+import { useState } from 'react'
 import { detectMangaType, getTitle, getCover, formatScore } from '../../utils/anilistSearch'
 import { plainText } from '../../utils/preview'
-import { C, FONT, TYPE_COLOR } from './theme'
+import { C, FONT } from './theme'
 import { ErrorNotice } from './StatusNotes'
-import { infoPath, pagePath, cardCover } from './links'
+import { infoPath, cardCover } from './links'
 import { useListEntry } from './listIndex'
 import { STATUS_CONFIG } from './entryStatus'
 import { addFromMedia } from './listActions'
-import { visibleMedia, startsText, fuzzyDateText, prefersReducedMotion } from './extraUtil'
-import { SectionHead, CoverCard, Rail, RailSkeleton, MoreLink } from './extras'
+import { visibleMedia, startsText, fuzzyDateText } from './extraUtil'
+import { CoverCard, Rail, RailSkeleton } from './extras'
+import DashSpotlight, { SpotlightSkeleton, PlusIcon } from '../../components/DashSpotlight'
 
 const SLIDES = 5
-const ROTATE_MS = 8000
 
-// ── Spotlight ────────────────────────────────────────────────────────────────
-function Chevron({ dir }) {
-  return (
-    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-      <path d={dir < 0 ? 'M15 5l-7 7 7 7' : 'M9 5l7 7-7 7'} />
-    </svg>
-  )
-}
+const FORMAT_LABEL = { MANGA: 'Manga', ONE_SHOT: 'One-shot', NOVEL: 'Novel' }
 
-function HeroAction({ item }) {
-  const { signedIn, ready, entry, user } = useListEntry(item.id)
+// "+ Plan to read", or the title's status when it's already in the list
+function HeroListButton({ slide }) {
+  const { signedIn, ready, entry, user } = useListEntry(slide.id)
   const [busy, setBusy] = useState(false)
   if (!signedIn || !ready) return null
   if (entry) {
-    const cfg = STATUS_CONFIG[entry.status]
+    const cfg = STATUS_CONFIG[entry.status] || { color: C.primary, rune: 'ᚨ' }
     return (
-      <span className="val-x-hero-secondary" style={{ color: cfg?.color || C.gold, borderColor: `${cfg?.color || C.gold}66`, cursor: 'default' }}>
-        <span aria-hidden="true">{cfg?.rune}</span>In your list · {entry.status}
+      <span className="ygg-hero-btn status" style={{ color: cfg.color, borderColor: `${cfg.color}66`, background: `${cfg.color}14` }}>
+        <span className="ygg-hero-rune" aria-hidden="true">{cfg.rune}</span><span>In your list · {entry.status}</span>
       </span>
     )
   }
+  const add = async () => {
+    if (busy) return
+    setBusy(true)
+    try { await addFromMedia(slide.media, 'Plan to Read', user) } finally { setBusy(false) }
+  }
   return (
-    <button
-      type="button" className="val-x-hero-secondary" disabled={busy}
-      onClick={async () => { setBusy(true); await addFromMedia(item, 'Plan to Read', user); setBusy(false) }}
-      aria-label={`Add ${getTitle(item)} to Plan to Read`}
-    >
-      <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14" /></svg>
-      {busy ? 'Adding…' : 'Plan to Read'}
+    <button type="button" className="ygg-hero-btn alt" onClick={add} disabled={busy} aria-busy={busy || undefined} aria-label={`Add ${slide.title} as Plan to Read`}>
+      <PlusIcon /><span>{busy ? 'Adding…' : 'Plan to read'}</span>
     </button>
   )
 }
 
-function Slide({ item, isCompact }) {
-  const type = detectMangaType(item)
-  const tColor = TYPE_COLOR[type] || C.primary
-  const title = getTitle(item)
-  const score = formatScore(item.averageScore)
-  const synopsis = plainText(item.description)
-  const art = item.bannerImage || getCover(item)
-  return (
-    <>
-      <div className={`val-x-hero-art${item.bannerImage ? '' : ' is-cover'}`} aria-hidden="true">
-        {art && <img key={art} src={art} alt="" />}
-      </div>
-      <div className="val-x-hero-wash" aria-hidden="true" />
-      <div className="val-x-hero-body val-x-hero-slide" key={item.id}>
-        <Link to={infoPath(item.id)} className="val-x-hero-cover val-card" tabIndex={-1} aria-hidden="true">
-          {cardCover(item) && <img src={cardCover(item)} alt="" />}
-        </Link>
-        <div className="val-x-hero-text">
-          <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap', fontFamily: FONT.display, fontSize: 10.5, letterSpacing: '0.2em', fontWeight: 700, textTransform: 'uppercase' }}>
-            <span style={{ color: C.primary }}>Spotlight · Trending</span>
-            <span style={{ color: tColor }}>{type}</span>
-            {score && parseFloat(score) > 0 && <span style={{ color: C.gold, letterSpacing: '0.06em', fontSize: 13 }}>★ {score}</span>}
-          </div>
-          <h2 className="val-x-hero-title">{title}</h2>
-          {item.genres?.length > 0 && (
-            <div style={{ fontFamily: FONT.display, fontSize: 11, letterSpacing: '0.12em', color: C.textMuted }}>
-              {item.genres.slice(0, isCompact ? 3 : 4).join(' · ')}
-            </div>
-          )}
-          {synopsis && <p className="val-x-hero-syn">{synopsis}</p>}
-          <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', marginTop: 4 }}>
-            <Link to={infoPath(item.id)} className="val-x-hero-primary">View<span className="val-sr"> {title}</span></Link>
-            <HeroAction item={item} />
-          </div>
-        </div>
-      </div>
-    </>
-  )
-}
-
+/** The rotating spotlight at the top of the Dashboard. */
 export function HeroBanner({ extras, isCompact }) {
-  const slides = visibleMedia(extras.data?.spotlight || [])
-    .sort((a, b) => (b.bannerImage ? 1 : 0) - (a.bannerImage ? 1 : 0))
-    .slice(0, SLIDES)
-  const [index, setIndex] = useState(0)
-  const [paused, setPaused] = useState(false)  // hover or focus inside
-  const [hidden, setHidden] = useState(typeof document !== 'undefined' && document.hidden)
-  const [reduced] = useState(prefersReducedMotion)
-  const touch = useRef(null)
-  const count = slides.length
-  const current = count ? index % count : 0
-
-  useEffect(() => {
-    const onVis = () => setHidden(document.hidden)
-    document.addEventListener('visibilitychange', onVis)
-    return () => document.removeEventListener('visibilitychange', onVis)
-  }, [])
-
-  useEffect(() => {
-    if (count < 2 || paused || hidden || reduced) return undefined
-    const t = setTimeout(() => setIndex(i => (i + 1) % count), ROTATE_MS)
-    return () => clearTimeout(t)
-  }, [count, paused, hidden, reduced, current])
-
-  const go = n => setIndex(((n % count) + count) % count)
-
-  if (extras.status === 'loading') {
-    return <div className="val-x-shimmer val-section" aria-hidden="true" style={{ height: isCompact ? 380 : 340, borderRadius: isCompact ? 18 : 24, marginBottom: isCompact ? 32 : 48 }} />
-  }
   if (extras.status === 'error') {
-    return <ErrorNotice compact message="Couldn't load the spotlight from AniList." onRetry={extras.retry} style={{ marginBottom: isCompact ? 32 : 48 }} />
+    return <ErrorNotice compact message="Couldn't load the spotlight from AniList." onRetry={extras.retry} style={{ marginBottom: isCompact ? 32 : 40 }} />
   }
-  if (!count) return null
-  const item = slides[current]
+  if (extras.status === 'loading') return <SpotlightSkeleton theme={C} />
+
+  // Titles with real banner art first, then the rest
+  const all = visibleMedia(extras.data?.spotlight || [])
+  const slides = [...all.filter(m => m.bannerImage), ...all.filter(m => !m.bannerImage)]
+    .slice(0, SLIDES)
+    .map(m => ({
+      id: m.id,
+      media: m,
+      title: getTitle(m),
+      to: infoPath(m.id),
+      art: m.bannerImage || getCover(m),
+      artIsCover: !m.bannerImage,
+      poster: cardCover(m),
+      score: m.averageScore > 0 ? formatScore(m.averageScore) : null,
+      meta: [detectMangaType(m), m.format === 'ONE_SHOT' ? FORMAT_LABEL.ONE_SHOT : null, m.startDate?.year, m.chapters ? `${m.chapters} ch` : null].filter(Boolean),
+      genres: (m.genres || []).slice(0, 4),
+      synopsis: plainText(m.description),
+    }))
 
   return (
-    <section
-      className="val-x-hero val-section"
-      aria-roledescription="carousel"
-      aria-label="Spotlight: trending manga"
-      onMouseEnter={() => setPaused(true)}
-      onMouseLeave={() => setPaused(false)}
-      onFocus={() => setPaused(true)}
-      onBlur={e => { if (!e.currentTarget.contains(e.relatedTarget)) setPaused(false) }}
-      onTouchStart={e => { touch.current = { x: e.touches[0].clientX, y: e.touches[0].clientY } }}
-      onTouchEnd={e => {
-        const s = touch.current
-        touch.current = null
-        if (!s || count < 2) return
-        const dx = e.changedTouches[0].clientX - s.x
-        const dy = e.changedTouches[0].clientY - s.y
-        if (Math.abs(dx) > 50 && Math.abs(dx) > Math.abs(dy) * 1.5) go(current + (dx < 0 ? 1 : -1))
-      }}
-      style={{ marginBottom: isCompact ? 32 : 48 }}
-    >
-      <div aria-live={paused ? 'polite' : 'off'} aria-atomic="true" role="group" aria-roledescription="slide" aria-label={`${current + 1} of ${count}: ${getTitle(item)}`}>
-        <Slide item={item} isCompact={isCompact} />
-      </div>
-      {count > 1 && (
-        <div className="val-x-hero-controls">
-          <button type="button" className="val-x-hero-arrow" onClick={() => go(current - 1)} aria-label="Previous title"><Chevron dir={-1} /></button>
-          <div className="val-x-hero-dots">
-            {slides.map((s, i) => (
-              <button key={s.id} type="button" className="val-x-hero-dot" aria-current={i === current ? 'true' : undefined}
-                aria-label={`Show ${getTitle(s)} (${i + 1} of ${count})`} onClick={() => go(i)}>
-                <span />
-              </button>
-            ))}
-          </div>
-          <button type="button" className="val-x-hero-arrow" onClick={() => go(current + 1)} aria-label="Next title"><Chevron dir={1} /></button>
-        </div>
-      )}
-    </section>
+    <DashSpotlight
+      theme={C}
+      slides={slides}
+      label="Spotlight: trending manga"
+      renderAction={slide => <HeroListButton slide={slide} />}
+    />
   )
 }
 
-// ── Coming soon ──────────────────────────────────────────────────────────────
-export function ComingSoon({ extras, isCompact }) {
-  const width = isCompact ? 116 : 156
-  const items = visibleMedia(extras.data?.upcoming || []).slice(0, 18)
+/**
+ * The most anticipated titles not out yet, with a countdown. `Header` is
+ * the Dashboard's section header, so this row looks like every other one.
+ */
+export function ComingSoon({ extras, isCompact, Header }) {
+  const width = isCompact ? 112 : 150
+  const items = visibleMedia(extras.data?.upcoming || [])
+  if (extras.status === 'error') {
+    return (
+      <section className="val-section" style={{ marginBottom: isCompact ? 44 : 64 }}>
+        <Header title="Coming Soon" rune="ᚾ" isCompact={isCompact} />
+        <ErrorNotice compact message="Couldn't load upcoming titles from AniList." onRetry={extras.retry} />
+      </section>
+    )
+  }
   if (extras.status === 'idle' && !items.length) return null
   return (
-    <section className="val-section" style={{ marginBottom: isCompact ? 44 : 64 }}>
-      <SectionHead title="Coming soon" rune="ᛃ" count={items.length} isCompact={isCompact} />
-      {extras.status === 'loading' ? <RailSkeleton width={width} count={isCompact ? 3 : 7} /> : extras.status === 'error' ? (
-        <ErrorNotice compact message="Couldn't load upcoming titles." onRetry={extras.retry} />
-      ) : (
-        <Rail label="Coming soon" gap={isCompact ? 10 : 16}>
+    <section className="val-section" style={{ marginBottom: isCompact ? 44 : 64 }} aria-label="Coming soon">
+      <Header title="Coming Soon" rune="ᚾ" count={items.length} isCompact={isCompact} />
+      {extras.status === 'loading' ? <RailSkeleton width={width} count={isCompact ? 4 : 7} gap={isCompact ? 10 : 14} /> : (
+        <Rail label="Coming soon" gap={isCompact ? 10 : 14}>
           {items.map(m => {
             const when = startsText(m.startDate)
             const exact = fuzzyDateText(m.startDate)
@@ -185,32 +107,13 @@ export function ComingSoon({ extras, isCompact }) {
               <CoverCard
                 key={m.id} item={m} width={width} isCompact={isCompact}
                 label={`starts ${when}`}
-                corner={<span style={{ position: 'absolute', bottom: 8, left: 8, right: 8, textAlign: 'center', padding: '3px 6px', borderRadius: 999, background: C.veil, border: `1px solid ${C.aurora}66`, color: C.aurora, fontFamily: FONT.display, fontSize: 9.5, fontWeight: 700, letterSpacing: '0.08em', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{when}</span>}
-                sub={exact && exact !== when ? exact : m.popularity ? `${m.popularity.toLocaleString()} waiting` : null}
+                corner={<span aria-hidden="true" style={{ position: 'absolute', bottom: 7, right: 7, maxWidth: 'calc(100% - 14px)', boxSizing: 'border-box', padding: '2px 8px', borderRadius: 999, background: C.veil, border: `1px solid ${C.gold}66`, color: C.gold, fontFamily: FONT.display, fontSize: 9, fontWeight: 700, letterSpacing: '0.1em', lineHeight: 1.4, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{when}</span>}
+                sub={[detectMangaType(m), exact && exact !== when ? exact : m.popularity ? `${m.popularity.toLocaleString()} waiting` : null].filter(Boolean).join(' · ')}
               />
             )
           })}
         </Rail>
       )}
     </section>
-  )
-}
-
-// ── Links to Rankings and Compare ────────────────────────────────────────────
-const icon = { width: 14, height: 14, viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', strokeWidth: 1.8, strokeLinecap: 'round', strokeLinejoin: 'round', 'aria-hidden': true }
-
-export function RealmLinks({ isCompact }) {
-  return (
-    <nav aria-label="More of Valhalla" className="val-section" style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginBottom: isCompact ? 26 : 34 }}>
-      <Link to={pagePath('Rankings')} className="val-x-chip">
-        <svg {...icon} style={{ color: C.gold }}><path d="M8 21h8M12 17v4M7 4h10v5a5 5 0 0 1-10 0V4zM7 6H4a3 3 0 0 0 3 4M17 6h3a3 3 0 0 1-3 4" /></svg>
-        Rankings
-      </Link>
-      <Link to={pagePath('Compare')} className="val-x-chip">
-        <svg {...icon} style={{ color: C.aurora }}><rect x="3" y="5" width="7" height="14" rx="1.5" /><rect x="14" y="5" width="7" height="14" rx="1.5" /></svg>
-        Compare
-      </Link>
-      <MoreLink to={`${pagePath('Rankings')}&tab=trending`}>Trending now</MoreLink>
-    </nav>
   )
 }

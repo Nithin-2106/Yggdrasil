@@ -22,7 +22,6 @@ import { useAuth } from '../../context/AuthContext'
 import { useMangaList } from './listCache'
 import { useListEntry } from './listIndex'
 import { InListChip, QuickMenu } from './quickActions'
-import BrowseShelves from './BrowseShelves'
 
 // Pages are kept in memory for 15 minutes (page 1 also on this device,
 // so Browse still shows something offline), so flipping between tabs
@@ -219,11 +218,13 @@ async function loadMore(key, base, isCancelled) {
     const data = await fetchBrowsePage(filters, page)
     if (isCancelled()) return null
     if (!data?.Page) return { items, nextPage: page, ended: false, error: added === 0 }
-    const fresh = keepNew(data.Page.media || [], seen, filters.sort)
+    const media = data.Page.media || []
+    const fresh = keepNew(media, seen, filters.sort)
     items = fresh.length ? [...items, ...fresh] : items
     added += fresh.length
     page += 1
-    if (!data.Page.pageInfo?.hasNextPage) return { items, nextPage: page, ended: true, error: false }
+    // AniList can promise a next page and then send an empty one: that's the end
+    if (!media.length || !data.Page.pageInfo?.hasNextPage) return { items, nextPage: page, ended: true, error: false }
     if (added >= MIN_NEW) break
   }
   return { items, nextPage: page, ended: false, error: false }
@@ -805,9 +806,6 @@ export default function BrowsePage() {
         .val-br-top:hover { background: rgba(38,26,19,0.95) !important; }
         @media (prefers-reduced-motion: reduce) { .val-br-spin { animation: none; } }
       `}</style>
-
-      {/* ── Ready-made shelves (only while no filter is on) ── */}
-      {!hasFilters && <BrowseShelves isCompact={isCompact} />}
 
       {/* ── Sort tabs: segmented, rune-marked ── */}
       <div

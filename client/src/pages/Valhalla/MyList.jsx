@@ -11,7 +11,7 @@ import { useDialog } from './a11y'
 import { useUrlParams, pick } from './urlState'
 import EntryModal from './EntryModal'
 import CoverImg from './CoverImg'
-import { infoPath, foldText, pagePath } from './links'
+import { infoPath, pagePath } from './links'
 import { RelTime, EmptyHint, PendingSyncMark, OfflineCopyNote } from './ui'
 import { myScoreColor, myScoreHint } from './uiShared'
 import { useMangaList, refreshMangaList, useListIsOfflineCopy, upsertCachedEntry, resolveEntryId, liveCachedEntry } from './listCache'
@@ -23,10 +23,12 @@ import { normaliseTag, hasTag } from '../../utils/tags'
 import { matchesRules, useSmartLists } from '../../utils/smartLists'
 import { anilistPayload } from '../../utils/quickAdd'
 import { openPickForMe } from '../../utils/globalUi'
+import { entryMatchesQuery } from '../../utils/entryTitles'
+import MyListToolbar from '../../components/MyListToolbar'
 import { useSortChain, compareByChain } from '../../hooks/useSortChain'
 import SortChainBar from '../../components/SortChainBar'
 import { useLatestChapters, behindOf } from './chaptersBehind'
-import { BehindChip, QuickMenu } from './quickActions'
+import { BehindChip } from './quickActions'
 import './extras.css'
 
 const STATUS_TABS = ['All', 'Reading', 'Completed', 'Plan to Read', 'On Hold', 'Dropped']
@@ -54,12 +56,12 @@ const SMART_FORMATS  = ['Manga', 'Manhwa', 'Manhua', 'Series', 'Special']
 // The shared feature styles (tag lines) read the realm palette from these
 const FEATURE_VARS = themeVars(C)
 
-// Every order the list can be put in. On phones the sort sheet offers them
-// all; on desktop most are table columns, plus Date added and Most behind
-// above the table.
+// Every order the list can be put in. The Sort & filter sheet offers them
+// all; on desktop most are also table columns.
 const SORT_OPTIONS = [
   { key: 'createdAt',     label: 'Date Added' },
   { key: 'title',         label: 'Title' },
+  { key: 'status',        label: 'Status' },
   { key: 'rating',        label: 'My Score' },
   { key: 'type',          label: 'Type' },
   { key: 'year',          label: 'Year' },
@@ -71,35 +73,41 @@ const SORT_OPTIONS = [
   { key: 'rereadCount',   label: 'Times Read' },
 ]
 
-// The cover thumbnail now sits inside the Title cell.
+// The cover thumbnail sits inside the Title cell. Every realm's table has
+// the same order: #, Title, Progress, (realm column), Year, Added,
+// Completed, Format, Rereads, My Score, Actions.
 const COLUMNS = [
-  { key: 'index',         label: '#',         sortable: false, width: '56px',  align: 'center' },
-  { key: 'title',         label: 'Title',     sortable: true,  width: 'auto',  align: 'left'   },
-  { key: 'progress',      label: 'Progress',  sortable: true,  width: '132px', align: 'center' },
-  { key: 'type',          label: 'Type',      sortable: true,  width: '118px', align: 'center' },
-  { key: 'year',          label: 'Year',      sortable: true,  width: '84px',  align: 'center' },
-  { key: 'dateCompleted', label: 'Completed', sortable: true,  width: '136px', align: 'left'   },
-  { key: 'format',        label: 'Format',    sortable: true,  width: '108px', align: 'center' },
-  { key: 'rereadCount',   label: 'Rereads',   sortable: true,  width: '108px', align: 'center' },
-  { key: 'rating',        label: 'My Score',  sortable: true,  width: '150px', align: 'center' },
-  { key: 'edit',          label: 'Edit',      sortable: false, width: '124px', align: 'center' },
+  { key: 'index',         label: '#',         sortable: false, width: 48,     align: 'center' },
+  { key: 'title',         label: 'Title',     sortable: true,  width: 'auto', align: 'left'   },
+  { key: 'progress',      label: 'Progress',  sortable: true,  width: 124,    align: 'center' },
+  { key: 'type',          label: 'Type',      sortable: true,  width: 104,    align: 'center' },
+  { key: 'year',          label: 'Year',      sortable: true,  width: 72,     align: 'center' },
+  { key: 'createdAt',     label: 'Added',     sortable: true,  width: 124,    align: 'left'   },
+  { key: 'dateCompleted', label: 'Completed', sortable: true,  width: 124,    align: 'left'   },
+  { key: 'format',        label: 'Format',    sortable: true,  width: 104,    align: 'center' },
+  { key: 'rereadCount',   label: 'Rereads',   sortable: true,  width: 108,    align: 'center' },
+  { key: 'rating',        label: 'My Score',  sortable: true,  width: 136,    align: 'center' },
+  { key: 'edit',          label: 'Actions',   sortable: false, width: 72,     align: 'center' },
 ]
 
-// Low-value columns dropped on narrower laptops (below ~1200px), so the
-// table fits and Edit stays in view without sideways scrolling.
-const NARROW_HIDDEN = ['format', 'rereadCount']
-const NARROW_COLUMNS = COLUMNS.filter(c => !NARROW_HIDDEN.includes(c.key))
+// Narrower desktops (below 1340px) drop the lowest-value columns so the
+// table fits without sideways scrolling; their sorts stay in the sheet.
+const NARROW_HIDDEN = new Set(['dateCompleted', 'format', 'rereadCount'])
+const NARROW_QUERY  = '(max-width: 1339px)'
+const NARROW_COLUMNS = COLUMNS.filter(c => !NARROW_HIDDEN.has(c.key))
+// The table never squeezes the title below 230px
+const tableMinWidth = cols => cols.reduce((sum, c) => sum + (typeof c.width === 'number' ? c.width : 230), 0)
 const SORT_KEYS = new Set([...SORT_OPTIONS.map(o => o.key), ...COLUMNS.filter(c => c.sortable).map(c => c.key)])
 const DEFAULT_CHAIN = [{ key: 'createdAt', dir: 'desc' }]
 
-// Text sorts start A→Z; numbers and dates start with the biggest / newest
-// (Date Added newest first, My Score highest first, and so on).
-const ASC_FIRST = ['title', 'type', 'format']
+// Text sorts start A→Z (status in tab order); numbers and dates start with
+// the biggest / newest (Date Added newest first, My Score highest first…).
+const ASC_FIRST = ['title', 'type', 'format', 'status']
 const defaultDir = key => (ASC_FIRST.includes(key) ? 'asc' : 'desc')
 
 // Names in the "Sorted by" strip, and what each direction means there
 const SORT_LABELS = {
-  createdAt: 'Date added', title: 'Title', rating: 'My score', type: 'Type', year: 'Year',
+  createdAt: 'Date added', title: 'Title', status: 'Status', rating: 'My score', type: 'Type', year: 'Year',
   progress: 'Chapters read', behind: 'Chapters behind', dateCompleted: 'Completed',
   updatedAt: 'Last updated', format: 'Format', rereadCount: 'Rereads',
 }
@@ -107,6 +115,7 @@ function sortDirLabel(key, dir) {
   const asc = dir === 'asc'
   switch (key) {
     case 'title': case 'type': case 'format': return asc ? 'A → Z' : 'Z → A'
+    case 'status':        return asc ? 'Reading first' : 'Dropped first'
     case 'rating':        return asc ? 'low → high' : 'high → low'
     case 'year':          return asc ? 'oldest first' : 'newest first'
     case 'createdAt': case 'dateCompleted': case 'updatedAt':
@@ -132,6 +141,10 @@ function sortValue(m, key, latest) {
     case 'createdAt':     return time(m.createdAt)
     case 'updatedAt':     return time(m.updatedAt || m.createdAt)
     case 'title':         return (m.title || '').trim() || null
+    case 'status': {
+      const i = STATUS_TABS.indexOf(m.status)
+      return i < 0 ? null : i
+    }
     default: {
       const text = (m[key] ?? '').toString().trim()
       return text || null
@@ -174,22 +187,6 @@ function ProgressDisplay({ manga, align = 'center' }) {
   )
 }
 
-// The title filter ignores case, accents and punctuation ("Re:Zero" matches
-// "rezero", "Pokémon" matches "pokemon"), and also checks any alternative
-// names an entry carries.
-function entryNames(m) {
-  const extra = [m.altTitles, m.alternativeTitles, m.synonyms].flat().filter(v => typeof v === 'string')
-  return [m.title, m.romajiTitle, m.englishTitle, m.nativeTitle, ...extra].filter(Boolean)
-}
-
-function matchesQuery(m, folded) {
-  const tight = folded.replace(/ /g, '')
-  return entryNames(m).some(name => {
-    const f = foldText(name)
-    return f.includes(folded) || (tight && f.replace(/ /g, '').includes(tight))
-  })
-}
-
 function formatDate(iso) {
   if (!iso) return '—'
   return new Date(iso).toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric', timeZone: 'UTC' })
@@ -217,26 +214,10 @@ const placeholder = (size = 18) => (
 // ── Icons ─────────────────────────────────────────────────────────────────────
 const svgBase = { fill: 'none', stroke: 'currentColor', strokeLinecap: 'round', strokeLinejoin: 'round', 'aria-hidden': true }
 
-function SearchIcon({ size = 15, color }) {
-  return (
-    <svg width={size} height={size} viewBox="0 0 24 24" {...svgBase} stroke={color} strokeWidth="1.8">
-      <circle cx="10.5" cy="10.5" r="6.5" /><path d="M15.5 15.5L21 21" />
-    </svg>
-  )
-}
-
 function CloseIcon({ size = 14 }) {
   return (
     <svg width={size} height={size} viewBox="0 0 24 24" {...svgBase} strokeWidth="2">
       <path d="M6 6l12 12M18 6L6 18" />
-    </svg>
-  )
-}
-
-function SortIcon({ size = 18 }) {
-  return (
-    <svg width={size} height={size} viewBox="0 0 24 24" {...svgBase} strokeWidth="1.8">
-      <path d="M4 7h16M7 12h10M10 17h4" />
     </svg>
   )
 }
@@ -442,7 +423,7 @@ function HeaderCell({ col, chain, onSort }) {
   // aria-sort belongs on the column the table is primarily sorted by
   const ariaSort = col.sortable ? (level === 0 ? (sortDir === 'asc' ? 'ascending' : 'descending') : 'none') : undefined
   const labelStyle = {
-    fontFamily: FONT.display, fontSize: 10.5, letterSpacing: '0.24em', fontWeight: 700, textTransform: 'uppercase',
+    fontFamily: FONT.display, fontSize: 10, letterSpacing: '0.12em', fontWeight: 700, textTransform: 'uppercase',
     whiteSpace: 'nowrap',
   }
 
@@ -465,8 +446,8 @@ function HeaderCell({ col, chain, onSort }) {
           title={isActive ? `${sortDirLabel(col.key, sortDir)} (click to reverse)` : chain.length < 3 ? 'Click to sort by this too' : 'Click to sort by this'}
           style={{
             ...labelStyle,
-            width: '100%', minHeight: 50, padding: '0 16px',
-            display: 'flex', alignItems: 'center', gap: 7,
+            width: '100%', minHeight: 50, padding: '0 12px',
+            display: 'flex', alignItems: 'center', gap: 6,
             justifyContent: col.align === 'center' ? 'center' : 'flex-start',
             color: isActive ? C.gold : C.textMuted,
             background: 'transparent', border: 'none', cursor: 'pointer',
@@ -479,9 +460,18 @@ function HeaderCell({ col, chain, onSort }) {
           </span>
         </button>
       ) : (
-        <span style={{ ...labelStyle, display: 'block', padding: '0 16px', lineHeight: '50px', color: C.textDim }}>{col.label}</span>
+        <span style={{ ...labelStyle, display: 'block', padding: '0 12px', lineHeight: '50px', color: C.textMuted }}>{col.label}</span>
       )}
     </th>
+  )
+}
+
+// "3 days ago", the full date on hover and for screen readers
+function AddedCell({ at }) {
+  const ok = at && !Number.isNaN(new Date(at).getTime())
+  if (!ok) return <span style={{ color: C.textDim, fontSize: 14, fontFamily: FONT.display }}>—</span>
+  return (
+    <RelTime date={at} style={{ position: 'relative', whiteSpace: 'nowrap', fontSize: 13, color: C.textMuted, fontFamily: FONT.display, letterSpacing: '0.03em' }} />
   )
 }
 
@@ -492,7 +482,7 @@ function MangaRow({ manga, index, onNavigate, onEdit, narrow, behind, onTag }) {
   // Entries without an AniList link have no Info page: clicking edits them
   const activate = () => (canNavigate ? onNavigate('Info', manga.anilistId) : onEdit(manga))
 
-  const td = { padding: '12px 16px', borderBottom: '1px solid rgba(255,255,255,0.05)', verticalAlign: 'middle' }
+  const td = { padding: '12px', borderBottom: '1px solid rgba(255,255,255,0.05)', verticalAlign: 'middle' }
 
   // With an Info page, the title is a real link stretched over its own cell
   // (cover + title), so middle-click and "open in new tab" work there; each
@@ -551,7 +541,6 @@ function MangaRow({ manga, index, onNavigate, onEdit, narrow, behind, onTag }) {
             )}
             <span style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
               <StatusChip status={manga.status} />
-              <RelTime date={manga.createdAt} prefix="Added " style={{ fontSize: 12, color: C.textDim, fontFamily: FONT.story, fontStyle: 'italic' }} />
               <PendingSyncMark entry={manga} small />
             </span>
             {manga.customTags?.length > 0 && (
@@ -579,10 +568,16 @@ function MangaRow({ manga, index, onNavigate, onEdit, narrow, behind, onTag }) {
       </td>
 
       <td style={td}>
-        <span style={{ fontSize: 13, color: manga.dateCompleted ? C.textMuted : C.textDim, fontFamily: FONT.display, letterSpacing: '0.03em', whiteSpace: 'nowrap' }}>
-          {formatDate(manga.dateCompleted)}
-        </span>
+        <AddedCell at={manga.createdAt} />
       </td>
+
+      {!narrow && (
+        <td style={td}>
+          <span style={{ fontSize: 13, color: manga.dateCompleted ? C.textMuted : C.textDim, fontFamily: FONT.display, letterSpacing: '0.03em', whiteSpace: 'nowrap' }}>
+            {formatDate(manga.dateCompleted)}
+          </span>
+        </td>
+      )}
 
       {!narrow && (
         <td style={{ ...td, textAlign: 'center' }}>
@@ -601,106 +596,11 @@ function MangaRow({ manga, index, onNavigate, onEdit, narrow, behind, onTag }) {
       </td>
 
       <td style={{ ...td, textAlign: 'center' }}>
-        <span style={{ position: 'relative', zIndex: 1, display: 'inline-flex', alignItems: 'center', gap: 2 }}>
+        <span style={{ position: 'relative', zIndex: 1, display: 'inline-flex', alignItems: 'center' }}>
           <EditButton title={manga.title} onEdit={() => onEdit(manga)} size={40} />
-          <QuickMenu entry={manga} title={manga.title} ring={34} style={{ position: 'relative' }} />
         </span>
       </td>
     </tr>
-  )
-}
-
-// ── Status tab (rune chip) ────────────────────────────────────────────────────
-function StatusTab({ label, count, active, onClick, isCompact }) {
-  const { color, rune } = STATUS_CONFIG[label] || STATUS_CONFIG.All
-  return (
-    <button
-      type="button"
-      className="val-ml-tab"
-      onClick={onClick}
-      aria-pressed={active}
-      style={{
-        display: 'inline-flex', alignItems: 'center', gap: 8, flexShrink: 0,
-        minHeight: isCompact ? 44 : 40, padding: isCompact ? '0 14px' : '0 16px', borderRadius: 999,
-        fontFamily: FONT.display, fontSize: 11, fontWeight: 600, letterSpacing: '0.1em', whiteSpace: 'nowrap',
-        color: active ? C.bg : color,
-        background: active ? color : `${color}10`,
-        border: `1px solid ${active ? color : color + '40'}`,
-        boxShadow: active ? `0 0 18px ${color}55` : 'none',
-        cursor: 'pointer',
-        WebkitTapHighlightColor: 'transparent', touchAction: 'manipulation',
-      }}
-    >
-      <span aria-hidden="true" style={{ fontSize: 13, lineHeight: 1 }}>{rune}</span>
-      {label}
-      {count > 0 && (
-        <span style={{
-          fontSize: 10, fontWeight: 700, letterSpacing: '0.04em', lineHeight: 1,
-          padding: '3px 7px', borderRadius: 999, minWidth: 12, textAlign: 'center',
-          color,
-          background: active ? C.bg : `${color}1c`,
-          border: `1px solid ${active ? C.bg : color + '33'}`,
-        }}>
-          {count}
-        </span>
-      )}
-    </button>
-  )
-}
-
-// ── Search field (navbar pill style) ─────────────────────────────────────────
-function FilterField({ value, onChange, isCompact }) {
-  const [focused, setFocused] = useState(false)
-  return (
-    <div style={{ position: 'relative', display: 'flex', alignItems: 'center', flex: isCompact ? 1 : 'none', minWidth: 0 }}>
-      <span style={{ position: 'absolute', left: isCompact ? 15 : 13, top: '50%', transform: 'translateY(-50%)', display: 'flex', pointerEvents: 'none' }}>
-        <SearchIcon size={isCompact ? 17 : 15} color={focused ? C.primary : C.textMuted} />
-      </span>
-      <input
-        type="search"
-        className="val-ml-search"
-        aria-label="Filter your list by title"
-        placeholder="Filter by title…"
-        value={value}
-        onChange={(e) => onChange(e.target.value)}
-        onFocus={() => setFocused(true)}
-        onBlur={() => setFocused(false)}
-        inputMode="search"
-        enterKeyHint="search"
-        autoComplete="off"
-        autoCorrect="off"
-        spellCheck="false"
-        style={{
-          paddingLeft: isCompact ? 42 : 36, paddingRight: value ? 44 : 16,
-          height: isCompact ? 46 : 38,
-          width: isCompact ? '100%' : 230,
-          boxSizing: 'border-box',
-          background: focused ? 'rgba(26,18,14,0.95)' : 'rgba(16,11,8,0.7)',
-          border: `1px solid ${focused ? C.primary + '88' : C.borderPrimary}`,
-          borderRadius: 999,
-          color: C.text, fontSize: isCompact ? 16 : 15, fontFamily: FONT.story, fontStyle: 'italic',
-          outline: 'none',
-          boxShadow: focused ? `0 0 0 3px ${C.primary}1a, 0 0 22px ${C.primary}22` : 'none',
-          WebkitAppearance: 'none',
-        }}
-      />
-      {value && (
-        <button
-          type="button"
-          onClick={() => onChange('')}
-          aria-label="Clear filter"
-          style={{
-            position: 'absolute', right: isCompact ? 1 : 3, top: '50%', transform: 'translateY(-50%)',
-            width: isCompact ? 44 : 32, height: isCompact ? 44 : 32, borderRadius: '50%',
-            display: 'grid', placeItems: 'center',
-            background: 'none', border: 'none', color: C.textMuted, cursor: 'pointer', padding: 0,
-            WebkitTapHighlightColor: 'transparent',
-          }}
-        >
-          <CloseIcon size={isCompact ? 15 : 13} />
-        </button>
-      )}
-    </div>
   )
 }
 
@@ -825,7 +725,6 @@ function MobileMangaCard({ manga, onEdit, behind, onTag }) {
 
       <div style={{ alignSelf: 'center', flexShrink: 0, position: 'relative', zIndex: 2, display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 6 }}>
         <EditButton title={manga.title} onEdit={() => onEdit(manga)} size={44} />
-        <QuickMenu entry={manga} title={manga.title} ring={36} style={{ position: 'relative' }} />
       </div>
     </div>
   )
@@ -838,27 +737,6 @@ function readListView() {
 }
 function writeListView(v) {
   try { window.localStorage.setItem(VIEW_KEY, v) } catch { /* storage blocked */ }
-}
-
-// Sorts the table offers as column headers: shown as pills in the grid
-const GRID_SORTS = [
-  { key: 'title', label: 'Title' }, { key: 'rating', label: 'My score' }, { key: 'progress', label: 'Progress' },
-  { key: 'type', label: 'Type' }, { key: 'year', label: 'Year' }, { key: 'dateCompleted', label: 'Completed' },
-  { key: 'format', label: 'Format' }, { key: 'rereadCount', label: 'Rereads' },
-]
-
-function ViewSwitch({ view, onChange }) {
-  const icon = { width: 16, height: 16, viewBox: '0 0 24 24', ...svgBase, strokeWidth: 1.8 }
-  return (
-    <span className="val-x-seg" role="group" aria-label="List layout">
-      <button type="button" aria-pressed={view === 'table'} aria-label="Show as a list" title="List" onClick={() => onChange('table')}>
-        <svg {...icon}><path d="M8 6h12M8 12h12M8 18h12M4 6h.01M4 12h.01M4 18h.01" /></svg>
-      </button>
-      <button type="button" aria-pressed={view === 'grid'} aria-label="Show as covers" title="Covers" onClick={() => onChange('grid')}>
-        <svg {...icon}><rect x="4" y="4" width="6.5" height="7" rx="1.2" /><rect x="13.5" y="4" width="6.5" height="7" rx="1.2" /><rect x="4" y="13" width="6.5" height="7" rx="1.2" /><rect x="13.5" y="13" width="6.5" height="7" rx="1.2" /></svg>
-      </button>
-    </span>
-  )
 }
 
 function GridCard({ manga, onEdit, behind, isCompact }) {
@@ -913,7 +791,6 @@ function GridCard({ manga, onEdit, behind, isCompact }) {
       </div>
       <span style={{ position: 'absolute', top: 6, right: 6, zIndex: 2, display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 4 }}>
         <EditButton title={manga.title} onEdit={() => onEdit(manga)} size={isCompact ? 44 : 36} />
-        <QuickMenu entry={manga} title={manga.title} ring={isCompact ? 32 : 30} style={{ position: 'relative' }} />
       </span>
     </div>
   )
@@ -925,7 +802,7 @@ const sheetLabel = {
   color: C.textDim, marginBottom: 10,
 }
 
-function FilterPopup({ sort, selectedTypes, onToggleType, onClose }) {
+function FilterPopup({ sort, selectedTypes, onToggleType, onClose, isCompact }) {
   const { chain, isDefault, toggle, remove, reset } = sort
   const headingId = useId()
   const sortLabelId = useId()
@@ -949,7 +826,9 @@ function FilterPopup({ sort, selectedTypes, onToggleType, onClose }) {
       style={{
         position: 'fixed', inset: 0, zIndex: 9999,
         background: 'rgba(7,4,3,0.86)',
-        display: 'flex', alignItems: 'flex-end', justifyContent: 'center',
+        // A sheet from the bottom on phones, a centred panel on desktop
+        display: 'flex', alignItems: isCompact ? 'flex-end' : 'center', justifyContent: 'center',
+        padding: isCompact ? 0 : 24,
       }}
     >
       <div
@@ -960,9 +839,9 @@ function FilterPopup({ sort, selectedTypes, onToggleType, onClose }) {
           position: 'relative', boxSizing: 'border-box',
           width: '100%', maxWidth: 480,
           background: `linear-gradient(180deg, ${C.surfaceHover}, ${C.surface} 45%)`,
-          border: `1px solid ${C.borderGold}`, borderBottom: 'none',
-          borderRadius: '20px 20px 0 0',
-          padding: '18px 20px calc(96px + env(safe-area-inset-bottom, 0px))',
+          border: `1px solid ${C.borderGold}`, ...(isCompact ? { borderBottom: 'none' } : {}),
+          borderRadius: isCompact ? '20px 20px 0 0' : 20,
+          padding: isCompact ? '18px 20px calc(96px + env(safe-area-inset-bottom, 0px))' : '20px 22px 22px',
           boxShadow: `0 -24px 70px rgba(0,0,0,0.7), 0 0 50px ${C.gold}10`,
           maxHeight: '80vh', overflowY: 'auto',
           animation: 'val-rise .35s cubic-bezier(.16,1,.3,1)',
@@ -1087,103 +966,6 @@ function FilterPopup({ sort, selectedTypes, onToggleType, onClose }) {
   )
 }
 
-// ── Desktop sorts with no table column: Date added and Most behind ────────
-function ChainSortPill({ sortKey, label, icon, chain, onClick }) {
-  const level  = chain.findIndex(s => s.key === sortKey)
-  const active = level >= 0
-  const dir    = active ? chain[level].dir : null
-  return (
-    <button
-      type="button"
-      onClick={onClick}
-      aria-pressed={active}
-      aria-label={sortAria(label, sortKey, chain)}
-      title={active ? `${sortDirLabel(sortKey, dir)} (click to reverse)` : undefined}
-      className="val-ml-th"
-      style={{
-        display: 'inline-flex', alignItems: 'center', gap: 8,
-        fontFamily: FONT.display, fontSize: 10.5, fontWeight: 700, letterSpacing: '0.22em', textTransform: 'uppercase',
-        color: active ? C.gold : C.textMuted,
-        background: active ? C.goldSoft : 'rgba(16,11,8,0.6)',
-        border: `1px solid ${active ? C.gold + '66' : C.borderGold}`,
-        borderRadius: 999, padding: '0 16px', minHeight: 38, cursor: 'pointer',
-      }}
-    >
-      {icon}
-      {label}
-      <span className={active ? undefined : 'val-ml-th-hint'} style={{ display: 'inline-flex', alignItems: 'center', gap: 4, color: active ? C.gold : C.textDim }}>
-        {active ? <ArrowIcon dir={dir} size={12} /> : <SortBothIcon size={12} />}
-        {active && chain.length > 1 && <LevelBadge n={level + 1} />}
-      </span>
-    </button>
-  )
-}
-
-// ── Toolbar buttons: Pick for me and Find gaps ──────────────────────────────
-function DiceIcon({ size = 14 }) {
-  return (
-    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinejoin="round" aria-hidden="true" style={{ flexShrink: 0 }}>
-      <rect x="4" y="4" width="16" height="16" rx="3.5" />
-      <circle cx="9" cy="9" r="1.2" fill="currentColor" stroke="none" />
-      <circle cx="15" cy="15" r="1.2" fill="currentColor" stroke="none" />
-      <circle cx="15" cy="9" r="1.2" fill="currentColor" stroke="none" />
-      <circle cx="9" cy="15" r="1.2" fill="currentColor" stroke="none" />
-    </svg>
-  )
-}
-
-function GapIcon({ size = 14 }) {
-  return (
-    <svg width={size} height={size} viewBox="0 0 24 24" {...svgBase} strokeWidth="1.8" style={{ flexShrink: 0 }}>
-      <path d="M4 7h6M14 7h6M4 12h16M4 17h4M12 17h8" />
-    </svg>
-  )
-}
-
-function ToolbarButton({ icon, label, onClick, compact, tone = C.aurora, border = C.borderAurora, ...rest }) {
-  return (
-    <button
-      type="button"
-      onClick={onClick}
-      className="val-ml-th"
-      style={{
-        display: 'inline-flex', alignItems: 'center', gap: 8,
-        fontFamily: FONT.display, fontSize: 10.5, fontWeight: 700, letterSpacing: '0.2em', textTransform: 'uppercase',
-        color: C.textMuted, background: 'rgba(16,11,8,0.6)', border: `1px solid ${border}`,
-        borderRadius: 999, padding: compact ? '0 14px' : '0 16px', minHeight: compact ? 44 : 38, cursor: 'pointer',
-        whiteSpace: 'nowrap', WebkitTapHighlightColor: 'transparent', touchAction: 'manipulation',
-      }}
-      {...rest}
-    >
-      <span style={{ display: 'inline-flex', color: tone }}>{icon}</span>
-      {label}
-    </button>
-  )
-}
-
-// The active #tag filter, with a way to clear it
-function TagFilterChip({ tag, onClear }) {
-  return (
-    <span style={{
-      display: 'inline-flex', alignItems: 'center', gap: 2, maxWidth: '100%', minWidth: 0,
-      padding: '0 2px 0 14px', minHeight: 40, borderRadius: 999,
-      fontFamily: FONT.display, fontSize: 12, fontWeight: 600, letterSpacing: '0.04em',
-      color: C.gold, background: C.goldSoft, border: `1px solid ${C.gold}55`,
-    }}>
-      <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', minWidth: 0 }}>#{tag}</span>
-      <button
-        type="button"
-        onClick={onClear}
-        aria-label={`Stop filtering by tag ${tag}`}
-        style={{
-          width: 36, height: 36, flexShrink: 0, borderRadius: '50%', display: 'grid', placeItems: 'center',
-          background: 'none', border: 'none', color: C.gold, cursor: 'pointer', padding: 0,
-        }}
-      ><CloseIcon size={13} /></button>
-    </span>
-  )
-}
-
 // ── Empty / error states ─────────────────────────────────────────────────────
 // A short hint and one way forward: a filter that matches nothing can be
 // cleared, an empty tab leads back to All, an empty list leads to Browse.
@@ -1276,7 +1058,7 @@ export default function MyList({ onNavigate, onDialogChange }) {
   const setListView = v => { setListViewState(v); writeListView(v) }
   const filterBtnRef = useRef(null)
   const isCompact = useIsCompact()
-  const narrow    = useMediaQuery('(max-width: 1199px)')
+  const narrow    = useMediaQuery(NARROW_QUERY)
   const columns   = narrow ? NARROW_COLUMNS : COLUMNS
 
   // The shell keeps this page mounted while the edit form is open, even if
@@ -1286,10 +1068,9 @@ export default function MyList({ onNavigate, onDialogChange }) {
   useEffect(() => { dialogChangeRef.current?.(!!editing) }, [editing])
   useEffect(() => () => dialogChangeRef.current?.(false), [])
 
-  // The type filter can only be changed from the mobile sheet, so it only
-  // applies in the compact layout.
+  // The type filter lives in the Sort & filter sheet, open at every width
   const typesNarrowed = selectedTypes.length < ALL_TYPE_VALUES.length
-  const typeFilterActive = isCompact && typesNarrowed
+  const typeFilterActive = typesNarrowed
 
   const counts = useMemo(() => {
     const map = { All: manga.length }
@@ -1329,8 +1110,10 @@ export default function MyList({ onNavigate, onDialogChange }) {
 
     if (typeFilterActive) list = list.filter(m => selectedTypes.includes(m.type))
 
-    const q = foldText(searchQuery)
-    if (q) list = list.filter(m => matchesQuery(m, q))
+    // The app-wide matcher: accents, punctuation and word order don't
+    // matter, small typos are forgiven, initials work; every title the
+    // entry stores counts
+    if (searchQuery.trim()) list = list.filter(m => entryMatchesQuery(m, searchQuery))
 
     // Each level in turn; missing values (no score, not Reading for "Most
     // behind"…) go last at every level, whichever way it runs
@@ -1355,7 +1138,6 @@ export default function MyList({ onNavigate, onDialogChange }) {
   const showPick = !loading && !loadError && (activeTab === 'All' || activeTab === 'Plan to Read') && hasPlanned
   // "Find gaps": sequels not added, skipped parts, totals that changed
   const showGaps = !!user && !loading && !loadError && manga.length > 0
-  const showTools = showPick || showGaps
 
   // Gap check actions keep the shared list in step, so My List updates at once
   const addGap = useCallback(async node => {
@@ -1382,39 +1164,17 @@ export default function MyList({ onNavigate, onDialogChange }) {
   const gapEntryHref = useCallback(entry => entryHref('manga', entry), [])
   const closeGaps    = useCallback(() => setGapsOpen(false), [])
 
-  const toolButtons = (
-    <>
-      {showPick && (
-        <ToolbarButton icon={<DiceIcon size={14} />} label="Pick for me" compact={isCompact}
-          aria-haspopup="dialog" onClick={() => openPickForMe({ realm: 'manga' })} />
-      )}
-      {showGaps && (
-        <ToolbarButton icon={<GapIcon size={14} />} label="Find gaps" compact={isCompact}
-          tone={C.gold} border={C.borderGold}
-          aria-haspopup="dialog" aria-expanded={gapsOpen} onClick={() => setGapsOpen(true)} />
-      )}
-    </>
-  )
   const filterLit = typesNarrowed || !sortIsDefault
 
-  const tabs = STATUS_TABS.map(tab => (
-    <StatusTab
-      key={tab} label={tab}
-      count={counts[tab] || 0}
-      active={activeTab === tab}
-      onClick={() => setActiveTab(tab)}
-      isCompact={isCompact}
-    />
-  ))
+  const tabs = STATUS_TABS.map(tab => ({
+    key: tab, label: tab, count: counts[tab] || 0,
+    color: STATUS_CONFIG[tab].color, rune: STATUS_CONFIG[tab].rune,
+  }))
+  const listReady = !loading && !loadError && manga.length > 0
 
   return (
     <div style={{ minWidth: 0 }}>
       <style>{`
-        .val-ml-search::placeholder { color: ${C.textDim}; font-style: italic; opacity: 1; }
-        .val-ml-search::-webkit-search-cancel-button { -webkit-appearance: none; display: none; }
-        .val-ml-tab { transition: transform .25s cubic-bezier(.16,1,.3,1); }
-        .val-ml-tab[aria-pressed="false"]:hover { transform: translateY(-2px); }
-        .val-ml-tab:active { transform: scale(.97); }
         .val-ml-th:hover { color: ${C.text} !important; }
         .val-ml-th-hint { opacity: .35; transition: opacity .2s; }
         .val-ml-th:hover .val-ml-th-hint, .val-ml-th:focus-visible .val-ml-th-hint { opacity: 1; }
@@ -1431,133 +1191,65 @@ export default function MyList({ onNavigate, onDialogChange }) {
         .val-ml-edit:hover { background: ${C.goldSoft} !important; border-color: ${C.gold}aa !important; box-shadow: 0 0 14px ${C.gold}33; }
         .val-root .val-ml-row:focus-visible { outline-offset: -2px; }
         .val-ml-card { transition: transform .2s ease; }
-        .val-ml-card:active:not(:has(.val-ml-edit:active, .val-qm-btn:active)) { transform: scale(.985); }
+        .val-ml-card:active:not(:has(.val-ml-edit:active)) { transform: scale(.985); }
         .val-root .val-ml-card:has(.val-ml-card-link:focus-visible) { outline: 2px solid var(--val-gold); outline-offset: 3px; }
         .val-root .val-ml-card-link:focus-visible { outline: none; }
         .val-ml-spin { animation: val-ml-turn 6s linear infinite; }
         @keyframes val-ml-turn { to { transform: rotate(360deg); } }
         @media (prefers-reduced-motion: reduce) {
-          .val-ml-tab, .val-ml-card, .val-ml-thumb img { transition: none; }
+          .val-ml-card, .val-ml-thumb img { transition: none; }
           .val-ml-spin { animation: none; }
         }
       `}</style>
 
-      {/* ── Controls ── */}
-      {isCompact ? (
-        <div className="val-section" style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-          <div
-            className="hide-scroll"
-            role="group" aria-label="Filter by status"
-            style={{ display: 'flex', gap: 6, overflowX: 'auto', padding: '4px 2px 6px', margin: '0 -2px' }}
-          >
-            {tabs}
-          </div>
-
-          <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
-            <FilterField value={searchQuery} onChange={setSearch} isCompact />
-            <button
-              ref={filterBtnRef}
-              type="button"
-              onClick={() => setFilterOpen(true)}
-              aria-label={`Sort and filter${filterLit ? ' (changed)' : ''}`}
-              aria-haspopup="dialog"
-              aria-expanded={filterOpen}
-              style={{
-                width: 46, height: 46, flexShrink: 0, borderRadius: '50%',
-                display: 'grid', placeItems: 'center', padding: 0,
-                background: filterLit ? C.primarySoft : 'rgba(16,11,8,0.7)',
-                border: `1px solid ${filterLit ? C.primary + '77' : C.borderGold}`,
-                color: filterLit ? C.primary : C.gold,
-                boxShadow: filterLit ? `0 0 16px ${C.primary}33` : 'none',
-                cursor: 'pointer',
-                WebkitTapHighlightColor: 'transparent', touchAction: 'manipulation',
-              }}
-            ><SortIcon size={18} /></button>
-          </div>
-        </div>
-      ) : (
-        <div className="val-section" style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 14 }}>
-          <div role="group" aria-label="Filter by status" style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-            {tabs}
-          </div>
-          <FilterField value={searchQuery} onChange={setSearch} isCompact={false} />
-        </div>
-      )}
-
-      {/* Smart lists (saved filters) and the active #tag filter */}
-      {user && (
-        <div style={{ marginTop: isCompact ? 12 : 14, minWidth: 0 }}>
-          <SmartListBar
-            realm="manga"
-            theme={C}
-            entries={manga}
-            statuses={SMART_STATUSES}
-            formats={SMART_FORMATS}
-            unit="ch"
-            activeId={activeSmart ? activeSmart.id : null}
-            onSelect={setSmart}
-            enabled={!!user}
-          />
-        </div>
-      )}
-      {tagFilter && (
-        <div role="group" aria-label="Tag filter" style={{ marginTop: 10, display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap', minWidth: 0 }}>
-          <span style={{ fontFamily: FONT.story, fontStyle: 'italic', fontSize: 15, color: C.textMuted }}>Tagged</span>
-          <TagFilterChip tag={tagFilter} onClear={() => setTagFilter(null)} />
-        </div>
-      )}
-
-      {/* Count (and, on desktop, the way back to Date Added order — the
-          table has no column for it) */}
-      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 10, padding: isCompact ? '14px 0 0' : '18px 0 0' }}>
-        {!isCompact ? (
-          <span style={{ display: 'inline-flex', gap: 8, flexWrap: 'wrap' }}>
-            <ChainSortPill sortKey="createdAt" label="Date added" icon={<CalendarIcon size={13} />} chain={sortChain} onClick={() => toggleSort('createdAt')} />
-            <ChainSortPill sortKey="behind" label="Most behind" chain={sortChain} onClick={() => toggleSort('behind')}
-              icon={<svg width="13" height="13" viewBox="0 0 24 24" {...svgBase} strokeWidth="2"><path d="M12 4v12M6 11l6 6 6-6M5 20h14" /></svg>} />
-            {toolButtons}
-            <ViewSwitch view={listView} onChange={setListView} />
-          </span>
-        ) : <span style={{ display: 'inline-flex', gap: 8, flexWrap: 'wrap', minWidth: 0, alignItems: 'center' }}>{showTools && toolButtons}<ViewSwitch view={listView} onChange={setListView} /></span>}
-        <span aria-live="polite" style={{ fontSize: 12, color: C.textDim, fontFamily: FONT.display, letterSpacing: '0.16em', textTransform: 'uppercase' }}>
-          {loading ? (
-            <span style={{ fontFamily: FONT.story, fontStyle: 'italic', fontSize: 15, letterSpacing: 0, textTransform: 'none', color: C.textMuted }}>Counting entries…</span>
-          ) : loadError ? null : (
-            <span style={{ display: 'inline-flex', alignItems: 'center', gap: 12, flexWrap: 'wrap', justifyContent: 'flex-end' }}>
-              {offlineCopy && <OfflineCopyNote />}
-              <span><span style={{ color: C.gold, fontWeight: 700 }}>{filtered.length}</span> entr{filtered.length !== 1 ? 'ies' : 'y'}</span>
-            </span>
-          )}
-        </span>
+      {/* ── Controls: tabs · filter + tools · smart lists · sort order ── */}
+      <div className="val-section">
+        <MyListToolbar
+          theme={C}
+          tabs={tabs}
+          activeTab={activeTab}
+          onTab={setActiveTab}
+          search={searchQuery}
+          onSearch={setSearch}
+          sort={{ onOpen: () => setFilterOpen(true), open: filterOpen, lit: filterLit, label: 'Sort & filter' }}
+          sortRef={filterBtnRef}
+          view={listView === 'grid' ? 'grid' : 'list'}
+          onView={v => setListView(v === 'grid' ? 'grid' : 'table')}
+          pick={showPick ? { onClick: () => openPickForMe({ realm: 'manga' }), label: 'Pick for me' } : null}
+          gaps={showGaps ? { onClick: () => setGapsOpen(true), open: gapsOpen, title: 'Sequels you haven’t added, parts you skipped and chapter totals that changed' } : null}
+          smart={user ? (
+            <SmartListBar
+              realm="manga"
+              theme={C}
+              entries={manga}
+              statuses={SMART_STATUSES}
+              formats={SMART_FORMATS}
+              unit="ch"
+              activeId={activeSmart ? activeSmart.id : null}
+              onSelect={setSmart}
+              enabled={!!user}
+            />
+          ) : null}
+          tag={tagFilter || null}
+          onClearTag={() => setTagFilter(null)}
+          chain={listReady ? (
+            <SortChainBar
+              chain={sortChain}
+              labels={SORT_LABELS}
+              dirLabel={sortDirLabel}
+              onFlip={sort.toggle}
+              onRemove={sort.remove}
+              onReset={sort.reset}
+              isDefault={sortIsDefault}
+              accent={C.gold}
+              ink={C.textMuted}
+              hint={!isCompact}
+            />
+          ) : null}
+          note={offlineCopy && !loading ? <OfflineCopyNote /> : null}
+          count={loadError ? null : { loading, n: filtered.length }}
+        />
       </div>
-      <KnotRule color={C.gold} style={{ marginTop: 10 }} />
-
-      {/* Sorted by ① Type then ② My score — flip, drop or reset each level */}
-      {!loading && !loadError && manga.length > 1 && (
-        <div style={{ marginTop: 12 }}>
-          <SortChainBar
-            chain={sortChain}
-            labels={SORT_LABELS}
-            dirLabel={sortDirLabel}
-            onFlip={sort.toggle}
-            onRemove={sort.remove}
-            onReset={sort.reset}
-            isDefault={sortIsDefault}
-            accent={C.gold}
-            ink={C.textMuted}
-            hint={!isCompact}
-          />
-        </div>
-      )}
-
-      {/* The grid has no column headers: its sorts sit here (desktop) */}
-      {!isCompact && listView === 'grid' && !loading && !loadError && manga.length > 1 && (
-        <div role="group" aria-label="Sort by" style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginTop: 12 }}>
-          {GRID_SORTS.map(o => (
-            <ChainSortPill key={o.key} sortKey={o.key} label={o.label} chain={sortChain} onClick={() => toggleSort(o.key)} />
-          ))}
-        </div>
-      )}
 
       {/* List / Table / Covers */}
       {loading ? (
@@ -1614,7 +1306,7 @@ export default function MyList({ onNavigate, onDialogChange }) {
         <div className="val-section" style={{ ...glass, marginTop: 18 }}>
           <Filigree color={C.gold} size={12} opacity={0.45} />
           <div style={{ overflowX: 'auto', borderRadius: 16 }}>
-            <table style={{ width: '100%', minWidth: narrow ? 868 : 1108, borderCollapse: 'separate', borderSpacing: 0 }}>
+            <table style={{ width: '100%', minWidth: tableMinWidth(columns), borderCollapse: 'separate', borderSpacing: 0 }}>
               <thead>
                 <tr>
                   {columns.map(col => (
@@ -1641,6 +1333,7 @@ export default function MyList({ onNavigate, onDialogChange }) {
           selectedTypes={selectedTypes}
           onToggleType={toggleType}
           onClose={closeFilter}
+          isCompact={isCompact}
         />
       )}
 

@@ -5,8 +5,9 @@
 import { useEffect, useState } from 'react'
 import { withCache, Uncached } from '../../utils/apiCache'
 import { C } from './theme'
-import { RailHeader, Rail, PosterCard, RailSkeleton, Notice } from './MidRail'
-import { tmdbGet, isRealmItem, isoDay, countdownText, formatDay, WITHOUT_BLOCKED, HOUR } from './midgardData'
+import { Rail, PosterCard, CardSkeleton, Notice } from './MidRail'
+import { tmdbGet, isRealmItem, isoDay, countdownText, formatDay, realmType, WITHOUT_BLOCKED, HOUR } from './midgardData'
+import { typeLabel } from './entryShared'
 import { useInView } from './useInView'
 
 const LANGS = ['ko', 'zh', 'ja']
@@ -37,10 +38,15 @@ function loadComingSoon() {
   }, { persist: true })
 }
 
-export default function ComingSoon({ isCompact }) {
+/**
+ * The most anticipated dramas not out yet, with a countdown. `Header` is
+ * the Dashboard's section header, so this row looks like every other one.
+ */
+export default function ComingSoon({ isCompact, Header }) {
   const [ref, inView] = useInView('400px')
   const [state, setState] = useState({ status: 'idle', items: [] })
   const [attempt, setAttempt] = useState(0)
+  const width = isCompact ? 112 : 150
 
   useEffect(() => {
     if (!inView) return undefined
@@ -56,12 +62,14 @@ export default function ComingSoon({ isCompact }) {
 
   if (state.status === 'ready' && !state.items.length) return null
   return (
-    <section ref={ref} className="mid-section" aria-labelledby="mid-coming-h" style={{ marginBottom: isCompact ? 44 : 64, minWidth: 0 }}>
-      <RailHeader id="mid-coming-h" title="Coming Soon" rune="ᛃ" count={state.items.length} sub="Premieres on the horizon" isCompact={isCompact} />
+    <section ref={ref} className="mid-section" aria-label="Coming soon" style={{ marginBottom: isCompact ? 44 : 64, minWidth: 0 }}>
+      <Header title="Coming Soon" rune="ᚾ" count={state.items.length} isCompact={isCompact} />
       {state.status === 'error' ? (
         <Notice text="Couldn’t load upcoming dramas." onRetry={() => { setState({ status: 'idle', items: [] }); setAttempt(a => a + 1) }} />
       ) : state.status !== 'ready' ? (
-        <RailSkeleton isCompact={isCompact} />
+        <div role="status" aria-label="Loading" style={{ display: 'flex', gap: isCompact ? 10 : 16, overflow: 'hidden' }}>
+          {Array.from({ length: isCompact ? 4 : 7 }).map((_, i) => <CardSkeleton key={i} isCompact={isCompact} width={width} />)}
+        </div>
       ) : (
         <Rail isCompact={isCompact} label="Upcoming dramas">
           {state.items.map(item => (
@@ -70,9 +78,10 @@ export default function ComingSoon({ isCompact }) {
               item={item}
               kind="tv"
               isCompact={isCompact}
+              width={width}
               badge={countdownText(item.first_air_date)}
-              badgeColor={C.crystal}
-              sub={`Premieres ${formatDay(item.first_air_date)}`}
+              badgeColor={C.gold}
+              sub={[realmType(item) ? typeLabel(realmType(item), true) : null, formatDay(item.first_air_date)].filter(Boolean).join(' · ')}
               note={`premieres ${countdownText(item.first_air_date)}, ${formatDay(item.first_air_date)}`}
             />
           ))}

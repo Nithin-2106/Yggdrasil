@@ -1,12 +1,12 @@
 // client/src/pages/Midgard/MyList.jsx
 import { useState, useEffect, useMemo, useRef, useCallback, useId } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
-import { useIsCompact } from '../../hooks/useMediaQuery'
+import { useIsCompact, useMediaQuery } from '../../hooks/useMediaQuery'
 import { C, FONT, STATUS_COLOR, TYPE_COLOR } from './theme'
 import { SerpentEmblem, Filigree, RuneStone, KnotRule } from './ornaments'
 import { clickable } from './a11y'
 import EntryModal from './EntryModal'
-import { API, STATUSES, episodeProgress, entryMatches, infoPath, MID_NAV, kindOf, progressLabel, myRatingColor } from './entryShared'
+import { API, STATUSES, episodeProgress, infoPath, MID_NAV, kindOf, progressLabel, myRatingColor } from './entryShared'
 import { tmdbPosterProps, ratingLabel } from '../../utils/display'
 import RelTime from './RelTime'
 import EmptyHint from './EmptyHint'
@@ -14,7 +14,6 @@ import InfoLink from './InfoLink'
 import { usePageTitle } from '../../hooks/usePageTitle'
 import { useDialog } from './useDialog'
 import { useMyList } from './myListStore'
-import { QuickMenu } from './QuickActions'
 import PendingSyncMark from './PendingSync'
 import { useSortChain, compareByChain } from '../../hooks/useSortChain'
 import SortChainBar from '../../components/SortChainBar'
@@ -25,9 +24,11 @@ import { themeVars, infoHref, entryHref } from '../../components/featureTheme'
 import { normaliseTag, hasTag } from '../../utils/tags'
 import { matchesRules, useSmartLists } from '../../utils/smartLists'
 import { openPickForMe } from '../../utils/globalUi'
+import { entryMatchesQuery } from '../../utils/entryTitles'
+import MyListToolbar from '../../components/MyListToolbar'
 import axios from 'axios'
 import { runDramaGaps } from './dramaGaps'
-import ListGrid, { ListViewToggle } from './ListGrid'
+import ListGrid from './ListGrid'
 import { useListView } from './listView'
 
 // Smart-list rules match either the origin (type) or the format
@@ -59,35 +60,46 @@ const ALL_COUNTRY_TYPES = COUNTRY_FILTERS.map(c => c.type)
 const SORT_OPTIONS = [
   { key: 'createdAt',     label: 'Date Added' },
   { key: 'title',         label: 'Title' },
+  { key: 'status',        label: 'Status' },
   { key: 'country',       label: 'Country' },
   { key: 'rating',        label: 'My Score' },
   { key: 'year',          label: 'Year' },
   { key: 'dateCompleted', label: 'Date Completed' },
   { key: 'format',        label: 'Format' },
   { key: 'progress',      label: 'Progress' },
-  { key: 'rewatchCount',  label: 'Times Watched' },
+  { key: 'rewatchCount',  label: 'Rewatches' },
   { key: 'updatedAt',     label: 'Last Updated' },
 ]
 const SORT_LABELS = Object.fromEntries(SORT_OPTIONS.map(o => [o.key, o.label]))
 
-// The poster thumbnail sits inside the Title cell.
+// The poster thumbnail sits inside the Title cell. Every realm's table has
+// the same order: #, Title, Progress, (realm column), Year, Added,
+// Completed, Format, Rewatches, My Score, Actions.
 const COLUMNS = [
-  { key: 'index',         label: '#',             sortable: false, width: '56px',  align: 'center' },
-  { key: 'title',         label: 'Title',         sortable: true,  width: 'auto',  align: 'left'   },
-  { key: 'country',       label: 'Country',       sortable: true,  width: '128px', align: 'center' },
-  { key: 'year',          label: 'Year',          sortable: true,  width: '84px',  align: 'center' },
-  { key: 'dateCompleted', label: 'Completed',     sortable: true,  width: '136px', align: 'left'   },
-  { key: 'format',        label: 'Format',        sortable: true,  width: '108px', align: 'center' },
-  { key: 'progress',      label: 'Progress',      sortable: true,  width: '124px', align: 'center' },
-  { key: 'rewatchCount',  label: 'Times Watched', sortable: true,  width: '150px', align: 'center' },
-  { key: 'rating',        label: 'My Score',      sortable: true,  width: '150px', align: 'center' },
+  { key: 'index',         label: '#',         sortable: false, width: 48,     align: 'center' },
+  { key: 'title',         label: 'Title',     sortable: true,  width: 'auto', align: 'left'   },
+  { key: 'progress',      label: 'Progress',  sortable: true,  width: 124,    align: 'center' },
+  { key: 'country',       label: 'Country',   sortable: true,  width: 104,    align: 'center' },
+  { key: 'year',          label: 'Year',      sortable: true,  width: 72,     align: 'center' },
+  { key: 'createdAt',     label: 'Added',     sortable: true,  width: 124,    align: 'left'   },
+  { key: 'dateCompleted', label: 'Completed', sortable: true,  width: 124,    align: 'left'   },
+  { key: 'format',        label: 'Format',    sortable: true,  width: 104,    align: 'center' },
+  { key: 'rewatchCount',  label: 'Rewatches', sortable: true,  width: 108,    align: 'center' },
+  { key: 'rating',        label: 'My Score',  sortable: true,  width: 136,    align: 'center' },
+  { key: 'edit',          label: 'Actions',   sortable: false, width: 72,     align: 'center' },
 ]
+// Narrower desktops (below 1340px) drop the lowest-value columns so the
+// table fits without sideways scrolling; their sorts stay in the Sort sheet.
+const NARROW_HIDDEN = new Set(['dateCompleted', 'format', 'rewatchCount'])
+const NARROW_QUERY  = '(max-width: 1339px)'
+const NARROW_COLUMNS = COLUMNS.filter(c => !NARROW_HIDDEN.has(c.key))
+// The table never squeezes the title below 230px
+const tableMinWidth = cols => cols.reduce((sum, c) => sum + (typeof c.width === 'number' ? c.width : 230), 0)
 
-const TOTAL_COLUMNS = COLUMNS.length
 const SORT_KEYS = new Set([...SORT_OPTIONS.map(o => o.key), ...COLUMNS.filter(c => c.sortable).map(c => c.key)])
-// Text columns read A→Z first; dates, scores, counts and years start with
+// Text columns read A→Z first (status in tab order); dates, scores, counts and years start with
 // the newest / highest.
-const ASC_FIRST = new Set(['title', 'country', 'format'])
+const ASC_FIRST = new Set(['title', 'status', 'country', 'format'])
 const defaultDir = key => (ASC_FIRST.has(key) ? 'asc' : 'desc')
 const DEFAULT_CHAIN = [{ key: 'createdAt', dir: 'desc' }]
 
@@ -96,6 +108,7 @@ function dirLabel(key, dir) {
   const asc = dir === 'asc'
   switch (key) {
     case 'title': case 'country': case 'format': return asc ? 'A → Z' : 'Z → A'
+    case 'status':        return asc ? 'Watching first' : 'Dropped first'
     case 'rating':        return asc ? 'low → high' : 'high → low'
     case 'rewatchCount':  return asc ? 'fewest first' : 'most first'
     case 'progress':      return asc ? 'least first' : 'furthest first'
@@ -110,6 +123,10 @@ function sortValue(d, key) {
   switch (key) {
     case 'title':         return (d.title || '').trim() || null
     case 'country':       return TYPE_COUNTRY[d.type] || null
+    case 'status': {
+      const i = STATUS_TABS.indexOf(d.status)
+      return i < 0 ? null : i
+    }
     case 'rating':        return Number(d.rating) || null
     case 'rewatchCount':  return d.rewatchCount == null ? null : Number(d.rewatchCount) || 0
     case 'dateCompleted': return time(d.dateCompleted)
@@ -177,15 +194,6 @@ const glass = {
   boxShadow: 'inset 0 1px 0 rgba(255,255,255,0.05), 0 18px 50px rgba(0,0,0,0.35)',
 }
 
-// Pill buttons in the toolbar under the tabs (Pick one for me, Find gaps)
-const toolBtn = {
-  display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: 8,
-  minHeight: 44, padding: '0 16px', borderRadius: 999, boxSizing: 'border-box',
-  fontFamily: FONT.display, fontSize: 10.5, fontWeight: 700, letterSpacing: '0.16em', textTransform: 'uppercase',
-  cursor: 'pointer', whiteSpace: 'nowrap',
-  WebkitTapHighlightColor: 'transparent', touchAction: 'manipulation',
-}
-
 const placeholder = (size = 18) => (
   <div style={{
     width: '100%', height: '100%', display: 'grid', placeItems: 'center',
@@ -198,26 +206,10 @@ const placeholder = (size = 18) => (
 // ── Icons ─────────────────────────────────────────────────────────────────────
 const svgBase = { fill: 'none', stroke: 'currentColor', strokeLinecap: 'round', strokeLinejoin: 'round', 'aria-hidden': true }
 
-function SearchIcon({ size = 15, color }) {
-  return (
-    <svg width={size} height={size} viewBox="0 0 24 24" {...svgBase} stroke={color} strokeWidth="1.8">
-      <circle cx="10.5" cy="10.5" r="6.5" /><path d="M15.5 15.5L21 21" />
-    </svg>
-  )
-}
-
 function CloseIcon({ size = 14 }) {
   return (
     <svg width={size} height={size} viewBox="0 0 24 24" {...svgBase} strokeWidth="2">
       <path d="M6 6l12 12M18 6L6 18" />
-    </svg>
-  )
-}
-
-function SortIcon({ size = 18 }) {
-  return (
-    <svg width={size} height={size} viewBox="0 0 24 24" {...svgBase} strokeWidth="1.8">
-      <path d="M4 7h16M7 12h10M10 17h4" />
     </svg>
   )
 }
@@ -295,29 +287,6 @@ function EditButton({ drama, onEdit, size }) {
     >
       <PencilIcon size={size >= 44 ? 17 : 15} />
     </button>
-  )
-}
-
-function DiceIcon({ size = 15 }) {
-  return (
-    <svg width={size} height={size} viewBox="0 0 24 24" {...svgBase} strokeWidth="1.8" style={{ flexShrink: 0 }}>
-      <rect x="4" y="4" width="16" height="16" rx="3.5" />
-      <circle cx="9" cy="9" r="1.1" fill="currentColor" stroke="none" />
-      <circle cx="15" cy="15" r="1.1" fill="currentColor" stroke="none" />
-      <circle cx="15" cy="9" r="1.1" fill="currentColor" stroke="none" />
-      <circle cx="9" cy="15" r="1.1" fill="currentColor" stroke="none" />
-    </svg>
-  )
-}
-
-// A chain with a missing link: the gap check
-function GapIcon({ size = 15 }) {
-  return (
-    <svg width={size} height={size} viewBox="0 0 24 24" {...svgBase} strokeWidth="1.8" style={{ flexShrink: 0 }}>
-      <path d="M9.5 14.5l-2 2a3.2 3.2 0 0 1-4.5-4.5l2-2a3.2 3.2 0 0 1 4.5 0" />
-      <path d="M14.5 9.5l2-2a3.2 3.2 0 0 1 4.5 4.5l-2 2a3.2 3.2 0 0 1-4.5 0" />
-      <path d="M12 4v2M12 18v2M4 12h1.5M18.5 12H20" opacity=".55" />
-    </svg>
   )
 }
 
@@ -471,7 +440,7 @@ function HeaderCell({ col, chain, onSort }) {
     ? `${col.label}: ${multi ? `sort level ${level + 1}, ` : ''}${dirLabel(col.key, sortDir)}. Click to reverse.`
     : `Sort by ${col.label}${chain.length && !(chain.length === 1 && chain[0].key === 'createdAt') ? ' as the next level' : ''}`
   const labelStyle = {
-    fontFamily: FONT.display, fontSize: 10.5, letterSpacing: '0.24em', fontWeight: 700, textTransform: 'uppercase',
+    fontFamily: FONT.display, fontSize: 10, letterSpacing: '0.12em', fontWeight: 700, textTransform: 'uppercase',
     whiteSpace: 'nowrap',
   }
 
@@ -494,8 +463,8 @@ function HeaderCell({ col, chain, onSort }) {
           title={isActive ? `${dirLabel(col.key, sortDir)} (click to reverse)` : 'Click to sort; click another column to sort within it'}
           style={{
             ...labelStyle,
-            width: '100%', minHeight: 50, padding: '0 16px',
-            display: 'flex', alignItems: 'center', gap: 7,
+            width: '100%', minHeight: 50, padding: '0 12px',
+            display: 'flex', alignItems: 'center', gap: 6,
             justifyContent: col.align === 'center' ? 'center' : 'flex-start',
             color: isActive ? C.gold : C.textMuted,
             background: 'transparent', border: 'none', cursor: 'pointer',
@@ -508,19 +477,33 @@ function HeaderCell({ col, chain, onSort }) {
           </span>
         </button>
       ) : (
-        <span style={{ ...labelStyle, display: 'block', padding: '0 16px', lineHeight: '50px', color: C.textDim }}>{col.label}</span>
+        <span style={{ ...labelStyle, display: 'block', padding: '0 12px', lineHeight: '50px', color: C.textMuted }}>{col.label}</span>
       )}
     </th>
   )
 }
 
+// "3 days ago", the full date on hover and for screen readers
+function AddedCell({ date }) {
+  if (!date || Number.isNaN(new Date(date).getTime())) {
+    return <span style={{ color: C.textDim, fontSize: 14, fontFamily: FONT.display }}>—</span>
+  }
+  return (
+    <RelTime
+      date={date}
+      short
+      style={{ fontSize: 13, color: C.textMuted, fontFamily: FONT.display, letterSpacing: '0.03em', whiteSpace: 'nowrap' }}
+    />
+  )
+}
+
 // ── Drama row (desktop table) ─────────────────────────────────────────────────
-function DramaRow({ drama, index, onOpen, onEdit, onTag }) {
+function DramaRow({ drama, index, onOpen, onEdit, onTag, narrow }) {
   const kind = kindOf(drama)
   const sc = STATUS_COLOR[drama.status] || C.textMuted
   const canNavigate = !!drama.tmdbId
 
-  const td = { padding: '12px 16px', borderBottom: '1px solid rgba(255,255,255,0.05)', verticalAlign: 'middle' }
+  const td = { padding: '12px', borderBottom: '1px solid rgba(255,255,255,0.05)', verticalAlign: 'middle' }
 
   // Linked rows: the poster + title is a real link (middle-click, new tab,
   // keyboard focus); a plain click anywhere else on the row opens it too.
@@ -581,7 +564,6 @@ function DramaRow({ drama, index, onOpen, onEdit, onTag }) {
             )}
             <span style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
               <StatusChip status={drama.status} />
-              <RelTime date={drama.createdAt} style={{ fontSize: 11.5, color: C.textDim, fontFamily: FONT.display, letterSpacing: '0.03em', whiteSpace: 'nowrap' }} />
               {drama.pendingSync && <PendingSyncMark />}
             </span>
           </div>
@@ -592,9 +574,11 @@ function DramaRow({ drama, index, onOpen, onEdit, onTag }) {
             </span>
           )}
           </div>
-          <QuickMenu entry={drama} disc={32} hit={36} solid />
-          <EditButton drama={drama} onEdit={onEdit} size={36} />
         </div>
+      </td>
+
+      <td style={{ ...td, textAlign: 'center' }}>
+        <ProgressDisplay drama={drama} />
       </td>
 
       <td style={{ ...td, textAlign: 'center' }}>
@@ -606,121 +590,39 @@ function DramaRow({ drama, index, onOpen, onEdit, onTag }) {
       </td>
 
       <td style={td}>
-        <span style={{ fontSize: 13, color: drama.dateCompleted ? C.textMuted : C.textDim, fontFamily: FONT.display, letterSpacing: '0.03em', whiteSpace: 'nowrap' }}>
-          {formatDate(drama.dateCompleted)}
-        </span>
+        <AddedCell date={drama.createdAt} />
       </td>
 
-      <td style={{ ...td, textAlign: 'center' }}>
-        <FormatBadge format={drama.format} type={drama.type} />
-      </td>
+      {!narrow && (
+        <td style={td}>
+          <span style={{ fontSize: 13, color: drama.dateCompleted ? C.textMuted : C.textDim, fontFamily: FONT.display, letterSpacing: '0.03em', whiteSpace: 'nowrap' }}>
+            {formatDate(drama.dateCompleted)}
+          </span>
+        </td>
+      )}
 
-      <td style={{ ...td, textAlign: 'center' }}>
-        <ProgressDisplay drama={drama} />
-      </td>
+      {!narrow && (
+        <td style={{ ...td, textAlign: 'center' }}>
+          <FormatBadge format={drama.format} type={drama.type} />
+        </td>
+      )}
 
-      <td style={{ ...td, textAlign: 'center' }}>
-        <RewatchDisplay count={drama.rewatchCount} />
-      </td>
+      {!narrow && (
+        <td style={{ ...td, textAlign: 'center' }}>
+          <RewatchDisplay count={drama.rewatchCount} />
+        </td>
+      )}
 
       <td style={{ ...td, textAlign: 'center' }}>
         <ScoreDisplay rating={drama.rating} />
       </td>
+
+      <td style={{ ...td, textAlign: 'center' }}>
+        <div style={{ display: 'flex', justifyContent: 'center', alignItems: 'center' }}>
+          <EditButton drama={drama} onEdit={onEdit} size={36} />
+        </div>
+      </td>
     </tr>
-  )
-}
-
-// ── Status tab (rune chip) ────────────────────────────────────────────────────
-function StatusTab({ label, count, active, onClick, isCompact }) {
-  const { color, rune } = STATUS_CONFIG[label] || STATUS_CONFIG.All
-  return (
-    <button
-      type="button"
-      className="mid-ml-tab"
-      onClick={onClick}
-      aria-pressed={active}
-      style={{
-        display: 'inline-flex', alignItems: 'center', gap: 8, flexShrink: 0,
-        minHeight: isCompact ? 44 : 40, padding: isCompact ? '0 14px' : '0 16px', borderRadius: 999,
-        fontFamily: FONT.display, fontSize: 11, fontWeight: 600, letterSpacing: '0.1em', whiteSpace: 'nowrap',
-        color: active ? C.bg : color,
-        background: active ? color : `${color}10`,
-        border: `1px solid ${active ? color : color + '40'}`,
-        boxShadow: active ? `0 0 18px ${color}55` : 'none',
-        cursor: 'pointer',
-        WebkitTapHighlightColor: 'transparent', touchAction: 'manipulation',
-      }}
-    >
-      <span aria-hidden="true" style={{ fontSize: 13, lineHeight: 1 }}>{rune}</span>
-      {label}
-      {count > 0 && (
-        <span style={{
-          fontSize: 10, fontWeight: 700, letterSpacing: '0.04em', lineHeight: 1,
-          padding: '3px 7px', borderRadius: 999, minWidth: 12, textAlign: 'center',
-          color,
-          background: active ? C.bg : `${color}1c`,
-          border: `1px solid ${active ? C.bg : color + '33'}`,
-        }}>
-          {count}
-        </span>
-      )}
-    </button>
-  )
-}
-
-// ── Search field (navbar pill style) ─────────────────────────────────────────
-function FilterField({ value, onChange, isCompact }) {
-  const [focused, setFocused] = useState(false)
-  return (
-    <div style={{ position: 'relative', display: 'flex', alignItems: 'center', flex: isCompact ? 1 : 'none', minWidth: 0 }}>
-      <span style={{ position: 'absolute', left: isCompact ? 15 : 13, top: '50%', transform: 'translateY(-50%)', display: 'flex', pointerEvents: 'none' }}>
-        <SearchIcon size={isCompact ? 17 : 15} color={focused ? C.primary : C.textMuted} />
-      </span>
-      <input
-        type="search"
-        className="mid-ml-search"
-        aria-label="Filter your list by title"
-        placeholder="Filter by title…"
-        value={value}
-        onChange={(e) => onChange(e.target.value)}
-        onFocus={() => setFocused(true)}
-        onBlur={() => setFocused(false)}
-        inputMode="search"
-        enterKeyHint="search"
-        autoComplete="off"
-        autoCorrect="off"
-        spellCheck="false"
-        style={{
-          paddingLeft: isCompact ? 42 : 36, paddingRight: value ? 44 : 16,
-          height: isCompact ? 46 : 38,
-          width: isCompact ? '100%' : 230,
-          boxSizing: 'border-box',
-          background: focused ? 'rgba(14,24,32,0.95)' : 'rgba(9,16,21,0.7)',
-          border: `1px solid ${focused ? C.primary + '88' : C.borderPrimary}`,
-          borderRadius: 999,
-          color: C.text, fontSize: isCompact ? 16 : 15, fontFamily: FONT.story, fontStyle: 'italic',
-          outline: 'none',
-          boxShadow: focused ? `0 0 0 3px ${C.primary}1a, 0 0 22px ${C.primary}22` : 'none',
-          WebkitAppearance: 'none',
-        }}
-      />
-      {value && (
-        <button
-          type="button"
-          onClick={() => onChange('')}
-          aria-label="Clear filter"
-          style={{
-            position: 'absolute', right: isCompact ? 1 : 3, top: '50%', transform: 'translateY(-50%)',
-            width: isCompact ? 44 : 32, height: isCompact ? 44 : 32, borderRadius: '50%',
-            display: 'grid', placeItems: 'center',
-            background: 'none', border: 'none', color: C.textMuted, cursor: 'pointer', padding: 0,
-            WebkitTapHighlightColor: 'transparent',
-          }}
-        >
-          <CloseIcon size={isCompact ? 15 : 13} />
-        </button>
-      )}
-    </div>
   )
 }
 
@@ -837,7 +739,6 @@ function MobileDramaCard({ drama, onEdit, onTag }) {
 
       <div style={{ alignSelf: 'flex-start', display: 'flex', flexDirection: 'column', gap: 4 }}>
         <EditButton drama={drama} onEdit={onEdit} size={44} />
-        <QuickMenu entry={drama} disc={44} hit={44} solid />
       </div>
     </div>
   )
@@ -849,7 +750,7 @@ const sheetLabel = {
   color: C.textDim, marginBottom: 10,
 }
 
-function FilterPopup({ chain, isDefault, onSort, onReset, selectedCountries, onToggleCountry, onClose }) {
+function FilterPopup({ chain, isDefault, onSort, onReset, selectedCountries, onToggleCountry, onClose, isCompact }) {
   const headingId = useId()
   // Focus moves into the sheet on open and back to the opener on close;
   // Escape closes; the page behind doesn't scroll.
@@ -864,7 +765,9 @@ function FilterPopup({ chain, isDefault, onSort, onReset, selectedCountries, onT
       style={{
         position: 'fixed', inset: 0, zIndex: 9999,
         background: 'rgba(3,7,10,0.86)',
-        display: 'flex', alignItems: 'flex-end', justifyContent: 'center',
+        // A sheet from the bottom on phones, a centred panel on desktop
+        display: 'flex', alignItems: isCompact ? 'flex-end' : 'center', justifyContent: 'center',
+        padding: isCompact ? 0 : 24,
       }}
     >
       <div
@@ -874,9 +777,9 @@ function FilterPopup({ chain, isDefault, onSort, onReset, selectedCountries, onT
           position: 'relative', boxSizing: 'border-box', outline: 'none',
           width: '100%', maxWidth: 480,
           background: `linear-gradient(180deg, ${C.surfaceHover}, ${C.surface} 45%)`,
-          border: `1px solid ${C.borderGold}`, borderBottom: 'none',
-          borderRadius: '20px 20px 0 0',
-          padding: '18px 20px calc(96px + env(safe-area-inset-bottom, 0px))',
+          border: `1px solid ${C.borderGold}`, ...(isCompact ? { borderBottom: 'none' } : {}),
+          borderRadius: isCompact ? '20px 20px 0 0' : 20,
+          padding: isCompact ? '18px 20px calc(96px + env(safe-area-inset-bottom, 0px))' : '20px 22px 22px',
           boxShadow: `0 -24px 70px rgba(0,0,0,0.7), 0 0 50px ${C.gold}10`,
           maxHeight: '80vh', overflowY: 'auto',
           animation: 'mid-rise .35s cubic-bezier(.16,1,.3,1)',
@@ -1039,10 +942,10 @@ function EmptyNotice({ status, searchQuery, countryFiltered, narrowed, total, on
   )
 }
 
-function EmptyState(props) {
+function EmptyState({ colSpan, ...props }) {
   return (
     <tr>
-      <td colSpan={TOTAL_COLUMNS}>
+      <td colSpan={colSpan}>
         <EmptyNotice {...props} />
       </td>
     </tr>
@@ -1109,12 +1012,13 @@ export default function MyList({ onModalChange }) {
   }, [slParam, smartReady, activeSmart, updateParams])
   const filterBtnRef = useRef(null)
   const isCompact = useIsCompact()
+  const narrow    = useMediaQuery(NARROW_QUERY)
+  const columns   = narrow ? NARROW_COLUMNS : COLUMNS
   // Table (cards on phones) or cover grid, remembered on this device
   const [listView, setListView] = useListView()
 
-  // The country filter can only be changed from the mobile Sort & Filter popup,
-  // so only apply it while that control is available.
-  const countryFiltered = isCompact && selectedCountries.length < ALL_COUNTRY_TYPES.length
+  // The country filter (in the Sort & filter sheet, every screen size)
+  const countryFiltered = selectedCountries.length < ALL_COUNTRY_TYPES.length
 
   // Entry being edited in the modal (opened from a row's Edit button, or by
   // clicking a row that has no TMDB link). The modal updates the shared list
@@ -1168,10 +1072,11 @@ export default function MyList({ onModalChange }) {
       list = list.filter(d => selectedCountries.includes(d.type))
     }
 
-    // Case-, accent- and punctuation-insensitive; original-language names
-    // count too when the entry stores them
+    // The app-wide matcher: accents, punctuation and word order don't
+    // matter, small typos are forgiven, initials work; original-language
+    // and alternative names count too when the entry stores them
     if (searchQuery.trim()) {
-      list = list.filter(d => entryMatches(d, searchQuery))
+      list = list.filter(d => entryMatchesQuery(d, searchQuery))
     }
 
     // Level by level; entries without a value go last at that level
@@ -1211,28 +1116,16 @@ export default function MyList({ onModalChange }) {
 
   // The mobile sheet button lights up when the view differs from the default
   const tuned = countryFiltered || !sortIsDefault
-  const dateAddedLevel = sortChain.findIndex(s => s.key === 'createdAt')
-  const dateAddedDir = dateAddedLevel >= 0 ? sortChain[dateAddedLevel].dir : null
 
-  const tabs = STATUS_TABS.map(tab => (
-    <StatusTab
-      key={tab} label={tab}
-      count={counts[tab] || 0}
-      active={effectiveTab === tab}
-      onClick={() => setActiveTab(tab)}
-      isCompact={isCompact}
-    />
-  ))
+  const tabs = STATUS_TABS.map(tab => ({
+    key: tab, label: tab, count: counts[tab] || 0,
+    color: STATUS_CONFIG[tab].color, rune: STATUS_CONFIG[tab].rune,
+  }))
 
   return (
     <div style={{ minWidth: 0 }}>
       <style>{`
-        .mid-ml-search::placeholder { color: ${C.textDim}; font-style: italic; opacity: 1; }
-        .mid-ml-search::-webkit-search-cancel-button { -webkit-appearance: none; display: none; }
-        .mid-ml-tab { transition: transform .25s cubic-bezier(.16,1,.3,1); }
-        .mid-ml-tab[aria-pressed="false"]:hover { transform: translateY(-2px); }
-        .mid-ml-tab:active { transform: scale(.97); }
-        .mid-ml-th:hover, .mid-ml-dateadded[aria-pressed="false"]:hover { color: ${C.text} !important; }
+        .mid-ml-th:hover { color: ${C.text} !important; }
         .mid-ml-th-hint { opacity: .35; transition: opacity .2s; }
         .mid-ml-th:hover .mid-ml-th-hint, .mid-ml-th:focus-visible .mid-ml-th-hint { opacity: 1; }
         .mid-ml-row:hover td, .mid-ml-row:focus-visible td { background: rgba(21,35,46,0.55); }
@@ -1249,8 +1142,6 @@ export default function MyList({ onModalChange }) {
         .mid-ml-edit { transition: background .2s, border-color .2s; }
         .mid-ml-edit:hover { background: ${C.goldSoft} !important; border-color: ${C.gold} !important; }
         .mid-ml-spin { animation: mid-ml-turn 6s linear infinite; }
-        .mid-ml-tool { transition: transform .2s ease, box-shadow .2s ease; }
-        .mid-ml-tool:hover { transform: translateY(-1px); box-shadow: 0 0 16px rgba(238,199,114,0.18); }
         .mid-ml-tags .yf-tagline > button { cursor: pointer; border: none; font-family: inherit; }
         .mid-ml-tags .yf-tagline > button:focus-visible { outline: 2px solid ${C.gold}; outline-offset: 2px; }
         @media (max-width: 1023px) {
@@ -1258,149 +1149,60 @@ export default function MyList({ onModalChange }) {
           .mid-ml-tags .yf-tagline > button { min-height: 44px; padding: 0 12px; }
         }
         @keyframes mid-ml-turn { to { transform: rotate(360deg); } }
-        @media (max-width: 1023px) {
-          .mid-ml-chain .ysc-flip, .mid-ml-chain .ysc-x, .mid-ml-chain .ysc-reset { min-height: 44px; }
-          .mid-ml-chain .ysc-x { width: 44px; }
-        }
         @media (prefers-reduced-motion: reduce) {
-          .mid-ml-tab, .mid-ml-card, .mid-ml-thumb img, .mid-ml-tool { transition: none; }
+          .mid-ml-card, .mid-ml-thumb img { transition: none; }
           .mid-ml-spin { animation: none; }
         }
       `}</style>
 
-      {/* ── Controls ── */}
-      {isCompact ? (
-        <div className="mid-section" style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-          <div
-            className="hide-scroll"
-            role="group" aria-label="Filter by status"
-            style={{ display: 'flex', gap: 6, overflowX: 'auto', padding: '4px 2px 6px', margin: '0 -2px' }}
-          >
-            {tabs}
-          </div>
-
-          <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
-            <FilterField value={searchQuery} onChange={setSearch} isCompact />
-            <button
-              ref={filterBtnRef}
-              type="button"
-              onClick={() => setFilterOpen(true)}
-              aria-label="Sort and filter"
-              aria-haspopup="dialog"
-              aria-expanded={filterOpen}
-              style={{
-                width: 46, height: 46, flexShrink: 0, borderRadius: '50%',
-                display: 'grid', placeItems: 'center', padding: 0,
-                background: tuned ? C.primarySoft : 'rgba(9,16,21,0.7)',
-                border: `1px solid ${tuned ? C.primary + '77' : C.borderGold}`,
-                color: tuned ? C.primary : C.gold,
-                boxShadow: tuned ? `0 0 16px ${C.primary}33` : 'none',
-                cursor: 'pointer',
-                WebkitTapHighlightColor: 'transparent', touchAction: 'manipulation',
-              }}
-            ><SortIcon size={18} /></button>
-          </div>
-        </div>
-      ) : (
-        <div className="mid-section" style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 14 }}>
-          <div role="group" aria-label="Filter by status" style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-            {tabs}
-          </div>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
-            {/* The table has no Date Added column, so its sort lives here */}
-            <button
-              type="button"
-              className="mid-ml-dateadded"
-              onClick={() => handleSort('createdAt')}
-              aria-pressed={dateAddedLevel >= 0}
-              aria-label={dateAddedLevel >= 0
-                ? `Sorted by date added${sortChain.length > 1 ? ` (level ${dateAddedLevel + 1})` : ''}, ${dateAddedDir === 'asc' ? 'oldest' : 'newest'} first. Click to reverse.`
-                : 'Sort by date added'}
-              style={{
-                display: 'inline-flex', alignItems: 'center', gap: 7, minHeight: 38, padding: '0 14px',
-                borderRadius: 999, cursor: 'pointer', whiteSpace: 'nowrap',
-                fontFamily: FONT.display, fontSize: 10.5, fontWeight: 600, letterSpacing: '0.16em', textTransform: 'uppercase',
-                color: dateAddedLevel >= 0 ? C.gold : C.textMuted,
-                background: dateAddedLevel >= 0 ? C.goldSoft : 'rgba(9,16,21,0.7)',
-                border: `1px solid ${dateAddedLevel >= 0 ? C.gold + '77' : C.borderGold}`,
-              }}
-            >
-              <CalendarIcon size={13} />
-              Date added
-              {dateAddedLevel >= 0 && sortChain.length > 1 && <LevelBadge n={dateAddedLevel + 1} />}
-              {dateAddedLevel >= 0 && <ArrowIcon dir={dateAddedDir} size={12} />}
-            </button>
-            <FilterField value={searchQuery} onChange={setSearch} isCompact={false} />
-          </div>
-        </div>
-      )}
-
-      {/* Smart lists (saved filters), signed in only */}
-      {myList.signedIn && listShown && (
-        <div style={{ marginTop: isCompact ? 12 : 16, minWidth: 0 }}>
-          <SmartListBar
-            realm="drama"
-            theme={C}
-            entries={dramas}
-            statuses={STATUSES}
-            formats={SMART_FORMATS}
-            unit="eps"
-            activeId={activeSmart ? activeSmart.id : null}
-            onSelect={selectSmart}
-            enabled={myList.signedIn}
-          />
-        </div>
-      )}
-
-      {/* Toolbar: Pick for me, Find gaps, the tag filter and the count */}
-      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10, flexWrap: 'wrap', padding: isCompact ? '14px 0 0' : '18px 0 0' }}>
-        <span style={{ display: 'inline-flex', alignItems: 'center', gap: 8, flexWrap: 'wrap', minWidth: 0 }}>
-          {canPick && (
-            <button
-              type="button"
-              className="mid-ml-tool"
-              onClick={() => openPickForMe({ realm: 'drama' })}
-              aria-haspopup="dialog"
-              style={{ ...toolBtn, color: C.crystal, background: 'rgba(143,227,208,0.08)', border: `1px solid ${C.crystal}55` }}
-            >
-              <DiceIcon size={15} />
-              Pick one for me
-            </button>
-          )}
-          {listShown && dramas.length > 0 && (
-            <button
-              ref={gapsBtnRef}
-              type="button"
-              className="mid-ml-tool"
-              onClick={() => setGapsOpen(true)}
-              aria-haspopup="dialog"
-              aria-expanded={gapsOpen}
-              title="Sequels you haven’t added, films you skipped and episode counts that changed"
-              style={{ ...toolBtn, color: C.gold, background: C.goldSoft, border: `1px solid ${C.gold}55` }}
-            >
-              <GapIcon size={15} />
-              Find gaps
-            </button>
-          )}
-          {tagFilter && (
-            <button
-              type="button"
-              className="mid-ml-tool"
-              onClick={() => setTagFilter(null)}
-              aria-label={`Showing titles tagged ${tagFilter}. Clear the tag filter`}
-              title="Clear the tag filter"
-              style={{ ...toolBtn, textTransform: 'none', letterSpacing: '0.02em', fontFamily: 'inherit', fontSize: 13, fontWeight: 600, maxWidth: '100%', color: C.primary, background: C.primarySoft, border: `1px solid ${C.primary}66` }}
-            >
-              <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', minWidth: 0, maxWidth: isCompact ? 200 : 320 }}>#{tagFilter}</span>
-              <CloseIcon size={13} />
-            </button>
-          )}
-        </span>
-        <span style={{ display: 'inline-flex', alignItems: 'center', gap: 12, flexWrap: 'wrap', justifyContent: 'flex-end' }}>
-          {!loading && !loadError && dramas.length > 0 && (
-            <ListViewToggle view={listView} onChange={setListView} isCompact={isCompact} />
-          )}
-          {myList.offlineCopy && !loading && !loadError && (
+      {/* ── Controls: tabs · filter + tools · smart lists · sort order ── */}
+      <div className="mid-section">
+        <MyListToolbar
+          theme={C}
+          tabs={tabs}
+          activeTab={effectiveTab}
+          onTab={setActiveTab}
+          search={searchQuery}
+          onSearch={setSearch}
+          sort={{ onOpen: () => setFilterOpen(true), open: filterOpen, lit: tuned, label: 'Sort & filter' }}
+          sortRef={filterBtnRef}
+          view={listView === 'grid' ? 'grid' : 'list'}
+          onView={v => setListView(v === 'grid' ? 'grid' : 'table')}
+          pick={canPick ? { onClick: () => openPickForMe({ realm: 'drama' }), label: 'Pick for me' } : null}
+          gaps={listShown && dramas.length > 0
+            ? { onClick: () => setGapsOpen(true), open: gapsOpen, title: 'Sequels you haven’t added, films you skipped and episode counts that changed' }
+            : null}
+          gapsRef={gapsBtnRef}
+          smart={myList.signedIn && listShown ? (
+            <SmartListBar
+              realm="drama"
+              theme={C}
+              entries={dramas}
+              statuses={STATUSES}
+              formats={SMART_FORMATS}
+              unit="eps"
+              activeId={activeSmart ? activeSmart.id : null}
+              onSelect={selectSmart}
+              enabled={myList.signedIn}
+            />
+          ) : null}
+          tag={tagFilter || null}
+          onClearTag={() => setTagFilter(null)}
+          chain={listShown && dramas.length > 0 ? (
+            <SortChainBar
+              chain={sortChain}
+              labels={SORT_LABELS}
+              dirLabel={dirLabel}
+              onFlip={sort.toggle}
+              onRemove={sort.remove}
+              onReset={sort.reset}
+              isDefault={sortIsDefault}
+              accent={C.gold}
+              ink={C.textMuted}
+              hint={!isCompact}
+            />
+          ) : null}
+          note={myList.offlineCopy && !loading && !loadError ? (
             <span
               title="You’re seeing the copy kept on this device. Changes you make are saved here and sync when you’re back online."
               style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontFamily: FONT.story, fontStyle: 'italic', fontSize: 14, color: C.textMuted }}
@@ -1410,35 +1212,10 @@ export default function MyList({ onModalChange }) {
               </svg>
               Offline copy — changes will sync
             </span>
-          )}
-          <span aria-live="polite" style={{ fontSize: 12, color: C.textDim, fontFamily: FONT.display, letterSpacing: '0.16em', textTransform: 'uppercase' }}>
-            {loading ? (
-              'Counting…'
-            ) : loadError ? null : (
-              <><span style={{ color: C.gold, fontWeight: 700 }}>{filtered.length}</span> entr{filtered.length !== 1 ? 'ies' : 'y'}</>
-            )}
-          </span>
-        </span>
+          ) : null}
+          count={loadError ? null : { loading, n: filtered.length }}
+        />
       </div>
-      <KnotRule color={C.gold} style={{ marginTop: 10 }} />
-
-      {/* "Sorted by ① Country ↑ then ② My Score ↓" */}
-      {!loading && !loadError && dramas.length > 0 && (
-        <div className="mid-ml-chain" style={{ marginTop: isCompact ? 12 : 14 }}>
-          <SortChainBar
-            chain={sortChain}
-            labels={SORT_LABELS}
-            dirLabel={dirLabel}
-            onFlip={sort.toggle}
-            onRemove={sort.remove}
-            onReset={sort.reset}
-            isDefault={sortIsDefault}
-            accent={C.gold}
-            ink={C.textMuted}
-            hint={!isCompact}
-          />
-        </div>
-      )}
 
       {/* List / Table */}
       {loading ? (
@@ -1491,19 +1268,19 @@ export default function MyList({ onModalChange }) {
         <div className="mid-section" style={{ ...glass, marginTop: 18 }}>
           <Filigree color={C.gold} size={12} opacity={0.45} />
           <div style={{ overflowX: 'auto', borderRadius: 16 }}>
-            <table style={{ width: '100%', minWidth: 1020, borderCollapse: 'separate', borderSpacing: 0 }}>
+            <table style={{ width: '100%', minWidth: tableMinWidth(columns), borderCollapse: 'separate', borderSpacing: 0 }}>
               <thead>
                 <tr>
-                  {COLUMNS.map(col => (
+                  {columns.map(col => (
                     <HeaderCell key={col.key} col={col} chain={sortChain} onSort={handleSort} />
                   ))}
                 </tr>
               </thead>
               <tbody>
                 {filtered.length === 0
-                  ? <EmptyState {...emptyProps} />
+                  ? <EmptyState {...emptyProps} colSpan={columns.length} />
                   : filtered.map((drama, i) => (
-                      <DramaRow key={drama._id} drama={drama} index={i} onOpen={openInfo} onEdit={setEditing} onTag={setTagFilter} />
+                      <DramaRow key={drama._id} drama={drama} index={i} onOpen={openInfo} onEdit={setEditing} onTag={setTagFilter} narrow={narrow} />
                     ))
                 }
               </tbody>
@@ -1521,6 +1298,7 @@ export default function MyList({ onModalChange }) {
           selectedCountries={selectedCountries}
           onToggleCountry={toggleCountry}
           onClose={closeFilter}
+          isCompact={isCompact}
         />
       )}
 

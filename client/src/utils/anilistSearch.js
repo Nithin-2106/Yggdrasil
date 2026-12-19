@@ -1,5 +1,6 @@
 import { withCache, Uncached } from './apiCache'
 import { anilistFetch } from './anilistClient'
+import { rankResults, fallbackTerms, anilistTitles, keepRelevant, cleanSearchTerm, ANILIST_RANK } from './searchRank'
 
 const TTL_SEARCH = 5 * 60 * 1000
 const TTL_DETAIL = 10 * 60 * 1000
@@ -88,40 +89,83 @@ const SEARCH_PER_PAGE = 24
 // "Solo", " solo " and "SOLO  leveling" are one search as far as AniList is
 // concerned, so they share one cache entry (and one request).
 export function normaliseSearchQuery(query) {
-  return String(query || '').trim().replace(/\s+/g, ' ').toLowerCase()
+  return cleanSearchTerm(query)
 }
 
 // One page of results: `{ media, hasNextPage }`, or `null` when AniList
 // couldn't be reached (so callers can tell "no results" from "search
 // failed"). Adult titles are left out unless `includeAdult` is set.
+//
+// Results are re-ranked by how well every title (English, romaji, native,
+// synonyms) matches what was typed. When page 1 finds nothing, it retries
+// once or twice with looser forms of the query ("solo levling" → "solo"):
+// at most three requests. Novels are left out.
+const mangaSearchGql = includeAdult => `
+  query ($search: String, $page: Int) {
+    Page(page: $page, perPage: ${SEARCH_PER_PAGE}) {
+      pageInfo { hasNextPage }
+      media(
+        search: $search
+        type: MANGA
+        format_not_in: [NOVEL, MUSIC]
+        sort: [SEARCH_MATCH, POPULARITY_DESC]
+        ${includeAdult ? '' : 'isAdult: false'}
+      ) {
+        ${MEDIA_FIELDS}
+        synonyms
+        isAdult
+      }
+    }
+  }
+`
+
+// One AniList request for `term`; null when AniList couldn't be reached.
+async function fetchMangaSearch(term, page, includeAdult) {
+  const data = await anilistFetch(mangaSearchGql(includeAdult), { search: term, page })
+  if (!data) return null
+  return {
+    media: (data.Page?.media || []).filter(m => m && (includeAdult || !m.isAdult)),
+    hasNextPage: !!data.Page?.pageInfo?.hasNextPage,
+  }
+}
+
+// The term that actually found something for a typed query, so "Load
+// more" pages through the same list.
+const mangaTermFor = new Map()
+
 export async function searchMangaPage(query, { includeAdult = false, page = 1 } = {}) {
   const q = normaliseSearchQuery(query)
-  if (!q) return { media: [], hasNextPage: false }
-  const adultFilter = includeAdult ? '' : 'isAdult: false'
+  if (!q) return { media: [], hasNextPage: false, term: '' }
+  const adultKey = includeAdult ? 'adult:' : ''
+  const ranked = (term, res) => {
+    const media = rankResults(q, res.media, ANILIST_RANK)
+    return { media: term === q ? media : keepRelevant(q, media, anilistTitles), hasNextPage: res.hasNextPage, term }
+  }
 
-  return withCache(`anilist:search:${includeAdult ? 'adult:' : ''}p${page}:${q}`, TTL_SEARCH, async () => {
-    const qGql = `
-      query ($search: String, $page: Int) {
-        Page(page: $page, perPage: ${SEARCH_PER_PAGE}) {
-          pageInfo { hasNextPage }
-          media(
-            search: $search
-            type: MANGA
-            format_not_in: [NOVEL, MUSIC]
-            sort: [SEARCH_MATCH, POPULARITY_DESC]
-            ${adultFilter}
-          ) {
-            ${MEDIA_FIELDS}
-          }
-        }
-      }
-    `
-    const data = await anilistFetch(qGql, { search: q, page })
-    if (!data) throw new Uncached(null)
-    return {
-      media: data?.Page?.media || [],
-      hasNextPage: !!data?.Page?.pageInfo?.hasNextPage,
+  if (page > 1) {
+    let term = mangaTermFor.get(adultKey + q)
+    if (!term) {
+      const first = await searchMangaPage(q, { includeAdult, page: 1 })
+      if (!first) return null
+      term = first.term || q
     }
+    return withCache(`anilist:search:${adultKey}p${page}:${q}`, TTL_SEARCH, async () => {
+      const res = await fetchMangaSearch(term, page, includeAdult)
+      if (!res) throw new Uncached(null)
+      return ranked(term, res)
+    })
+  }
+
+  return withCache(`anilist:search:${adultKey}p1:${q}`, TTL_SEARCH, async () => {
+    for (const term of [q, ...fallbackTerms(q)]) {
+      const res = await fetchMangaSearch(term, 1, includeAdult)
+      if (!res) throw new Uncached(null)
+      if (!res.media.length) continue
+      mangaTermFor.set(adultKey + q, term)
+      return ranked(term, res)
+    }
+    mangaTermFor.set(adultKey + q, q)
+    return { media: [], hasNextPage: false, term: q }
   })
 }
 
@@ -140,20 +184,42 @@ export async function searchManga(query, opts = {}) {
 // Kept in the browser for a few hours, so a reload costs nothing.
 const TTL_DASHBOARD = 3 * 60 * 60 * 1000
 const RAIL_COUNT    = 45
-const EXPLORE_SORTS = ['POPULARITY_DESC', 'SCORE_DESC', 'TRENDING_DESC', 'FAVOURITES_DESC']
 
+// Explore draws from five differently made slices, so the pool is broad but
+// every title in it is a decent pick: well-known, critically liked, fan
+// favourites, one random genre and one random country (manga, manhwa or
+// manhua). A random page of each is read, and the choice is fixed for as
+// long as the bundle is cached. Every slice: no adult titles, no novels,
+// nothing unreleased and nothing rated below 62.
+export const EXPLORE_SLICES = [
+  { sort: 'POPULARITY_DESC', pages: 10 },
+  { sort: 'SCORE_DESC',      pages: 5, extra: 'popularity_greater: 8000' },
+  { sort: 'FAVOURITES_DESC', pages: 6 },
+  { sort: 'SCORE_DESC',      pages: 3, extra: 'genre: $genre, popularity_greater: 4000' },
+  { sort: 'POPULARITY_DESC', pages: 4, extra: 'countryOfOrigin: $country' },
+]
+const EXPLORE_PER_PAGE = 40
+const EXPLORE_GENRES = [
+  'Action', 'Adventure', 'Comedy', 'Drama', 'Fantasy', 'Horror', 'Mystery', 'Psychological',
+  'Romance', 'Sci-Fi', 'Slice of Life', 'Sports', 'Supernatural', 'Thriller',
+]
+const EXPLORE_COUNTRIES = ['JP', 'KR', 'CN']
+const EXPLORE_BASE = 'type: MANGA, isAdult: false, format_in: [MANGA, ONE_SHOT], status_not: NOT_YET_RELEASED, genre_not_in: ["Hentai"], averageScore_greater: 62'
+
+const randomOf = list => list[Math.floor(Math.random() * list.length)]
 const withCover = list => (list || []).filter(item => getCover(item) !== '')
 
 export async function fetchMangaDashboard() {
-  return withCache('anilist:manga:dashboard', TTL_DASHBOARD, async () => {
-    const pages = EXPLORE_SORTS.map(() => Math.floor(Math.random() * 5) + 1)
+  return withCache('anilist:manga:dashboard:v2', TTL_DASHBOARD, async () => {
+    const vars = { genre: randomOf(EXPLORE_GENRES), country: randomOf(EXPLORE_COUNTRIES) }
+    EXPLORE_SLICES.forEach((s, i) => { vars[`p${i}`] = Math.floor(Math.random() * s.pages) + 1 })
     const rail = `type: MANGA, format_not_in: [NOVEL, MUSIC], status_not: NOT_YET_RELEASED, isAdult: false`
-    const explore = EXPLORE_SORTS.map((sort, i) => `
-        explore${i}: Page(page: $p${i}, perPage: 50) {
-          media(type: MANGA, format_not_in: [NOVEL], sort: [${sort}], isAdult: false) { ${MEDIA_FIELDS} }
+    const explore = EXPLORE_SLICES.map((s, i) => `
+        explore${i}: Page(page: $p${i}, perPage: ${EXPLORE_PER_PAGE}) {
+          media(${EXPLORE_BASE}${s.extra ? `, ${s.extra}` : ''}, sort: [${s.sort}]) { ${MEDIA_FIELDS} isAdult }
         }`).join('')
     const q = `
-      query ($p0: Int, $p1: Int, $p2: Int, $p3: Int) {
+      query ($genre: String, $country: CountryCode, ${EXPLORE_SLICES.map((_, i) => `$p${i}: Int`).join(', ')}) {
         trendingKR: Page(page: 1, perPage: 50) {
           media(${rail}, countryOfOrigin: "KR", sort: [TRENDING_DESC]) { ${MEDIA_FIELDS} }
         }
@@ -165,7 +231,7 @@ export async function fetchMangaDashboard() {
         }${explore}
       }
     `
-    const data = await anilistFetch(q, { p0: pages[0], p1: pages[1], p2: pages[2], p3: pages[3] })
+    const data = await anilistFetch(q, vars)
     if (!data) throw new Uncached(null)
 
     // Manhwa and manhua merged back into one trending order.
@@ -176,10 +242,11 @@ export async function fetchMangaDashboard() {
       .filter(item => item.startDate?.year)
       .slice(0, RAIL_COUNT)
 
-    const seen = new Set()
-    const explorePool = EXPLORE_SORTS
+    // Explore leaves out what the rails above it already show
+    const seen = new Set([...trending, ...recent].map(item => item.id))
+    const explorePool = EXPLORE_SLICES
       .flatMap((_, i) => withCover(data[`explore${i}`]?.media))
-      .filter(item => !seen.has(item.id) && seen.add(item.id))
+      .filter(item => !item.isAdult && !seen.has(item.id) && seen.add(item.id))
 
     return { trending, recent, explore: explorePool }
   }, { persist: true })

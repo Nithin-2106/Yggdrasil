@@ -27,9 +27,10 @@ import { fetchAiring, fetchRecommendations } from './alfheimQueries'
 import RelativeDate from './RelativeDate'
 import { SyncMarker } from './SyncMarker'
 import { anilistPosterProps, storedAnilistPosterProps, ratingColor, ratingLabel } from '../../utils/display'
-import { openPickForMe } from '../../utils/globalUi'
-import { DashboardSpotlight, ComingSoonSection, RealmLinks } from './DashboardHero'
+import { DashboardSpotlight, ComingSoonSection } from './DashboardHero'
 import { useDashboardExtras } from './useAlfheimExtras'
+import { useExplorePicks } from '../../hooks/useExplorePicks'
+import { EXPLORE_COUNT, franchiseKeys, scoreWeight } from '../../utils/explorePick'
 
 const TOP10_LIST = '/api/animetop10/list'
 const TOP10_SLOT = '/api/animetop10'
@@ -375,51 +376,6 @@ function StatsRow({ anime, isCompact, loading }) {
 }
 
 const sectionGap = isCompact => ({ marginBottom: isCompact ? 44 : 64 })
-
-// ── Shortcuts: For You, History, Pick for me (signed in) ─────────────────────
-const shortcutIcons = {
-  // a leaf: suggestions grown from your list
-  forYou: <path d="M5 19c0-8 5-13 14-14-1 9-6 14-14 14zM5 19l7-7" />,
-  // an hourglass: your history
-  history: <path d="M7 3h10M7 21h10M8 3c0 5 8 5 8 9s-8 4-8 9M16 3c0 5-8 5-8 9s8 4 8 9" />,
-  // a die: pick something for me
-  pick: <><rect x="4" y="4" width="16" height="16" rx="3.5" /><circle cx="9" cy="9" r="1.1" fill="currentColor" stroke="none" /><circle cx="15" cy="15" r="1.1" fill="currentColor" stroke="none" /><circle cx="15" cy="9" r="1.1" fill="currentColor" stroke="none" /><circle cx="9" cy="15" r="1.1" fill="currentColor" stroke="none" /></>,
-}
-
-function ShortcutsRow({ isCompact }) {
-  const item = color => ({
-    display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: 9, boxSizing: 'border-box',
-    minHeight: 44, padding: '0 18px', borderRadius: 999, minWidth: 0,
-    fontFamily: FONT.display, fontSize: 10.5, fontWeight: 700, letterSpacing: '0.18em', textTransform: 'uppercase',
-    color, background: 'rgba(10,17,32,0.6)', border: `1px solid ${color}44`,
-    textDecoration: 'none', cursor: 'pointer', whiteSpace: 'nowrap',
-    WebkitTapHighlightColor: 'transparent', touchAction: 'manipulation',
-  })
-  const icon = d => (
-    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" style={{ flexShrink: 0 }}>{d}</svg>
-  )
-  return (
-    <nav aria-label="Shortcuts" className="alf-section alf-dash-shortcuts" style={{
-      display: isCompact ? 'grid' : 'flex', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))',
-      flexWrap: 'wrap', gap: isCompact ? 8 : 10, marginBottom: isCompact ? 18 : 24,
-    }}>
-      <style>{`
-        .alf-dash-shortcuts > * { transition: border-color .2s, box-shadow .2s, transform .2s; }
-        .alf-dash-shortcuts > *:hover { border-color: currentColor !important; box-shadow: 0 0 18px -6px currentColor; transform: translateY(-1px); }
-        @media (max-width: 430px) {
-          .alf-dash-shortcuts > * { padding: 0 8px !important; letter-spacing: 0.1em !important; gap: 6px !important; }
-          .alf-dash-long { display: none; }
-        }
-        @media (prefers-reduced-motion: reduce) { .alf-dash-shortcuts > * { transition: none; } .alf-dash-shortcuts > *:hover { transform: none; } }
-      `}</style>
-      <Link to="/for-you" style={item(C.primary)}>{icon(shortcutIcons.forYou)}<span style={{ overflow: 'hidden', textOverflow: 'ellipsis' }}>For You</span></Link>
-      <Link to="/history" style={item(C.crystal)}>{icon(shortcutIcons.history)}<span style={{ overflow: 'hidden', textOverflow: 'ellipsis' }}>History</span></Link>
-      <button type="button" onClick={() => openPickForMe({ realm: 'anime' })} aria-haspopup="dialog" aria-label="Pick for me" style={item(C.aurora)}>
-        {icon(shortcutIcons.pick)}<span style={{ overflow: 'hidden', textOverflow: 'ellipsis' }}>Pick<span className="alf-dash-long"> for me</span></span>
-      </button>
-    </nav>
-  )
-}
 
 // ── 2. TRENDING ───────────────────────────────────────────────────────────────
 // Loading and failure states shared by the AniList rails. A failed rail
@@ -1691,65 +1647,37 @@ function RecentlyReleasedSection({ rails, isCompact }) {
 }
 
 // ── 6. EXPLORE ────────────────────────────────────────────────────────────────
-// Shows 10 random picks per refresh, pooled across 4 sort orders on random pages.
-function pick10(arr, excludeIds) {
-  const available = arr.filter(i => !excludeIds.has(i.id))
-  const source    = available.length >= 10 ? available : arr
-  // Fisher–Yates; sort(() => random) is biased
-  const out = [...source]
-  for (let i = out.length - 1; i > 0; i--) {
-    const j = Math.floor(Math.random() * (i + 1));
-    [out[i], out[j]] = [out[j], out[i]]
-  }
-  return out.slice(0, 10)
-}
+// Eight titles drawn from the bundle's broad Explore pool (see
+// utils/explorePick): no duplicates or adult titles, one per franchise,
+// nothing already in your list (or a sequel of it), and no repeats on
+// "Cast the Runes" until the whole pool has been shown. The draw is kept
+// for the tab, so coming back to the Dashboard shows the same eight.
+const exploreKeys   = m => franchiseKeys(m.title?.english, m.title?.romaji)
+const exploreWeight = m => scoreWeight(m.averageScore)
 
-// The picks on show, kept for the tab's lifetime so coming back to the
-// Dashboard shows the same ten. Only "Cast the Runes" or a different pool
-// (the cached AniList answer expired) picks again.
-const exploreMemory = { pool: '', ids: [] }
-const poolSignature = pool => pool.map(i => i.id).join(',')
-
-function explorePicks(pool) {
-  const sig = poolSignature(pool)
-  if (sig === exploreMemory.pool) {
-    const byId = new Map(pool.map(i => [i.id, i]))
-    const kept = exploreMemory.ids.map(id => byId.get(id)).filter(Boolean)
-    if (kept.length) return kept
-  }
-  const picks = pick10(pool, new Set())
-  exploreMemory.pool = sig
-  exploreMemory.ids  = picks.map(i => i.id)
-  return picks
-}
-
-function ExploreSection({ rails, isCompact }) {
+function ExploreSection({ rails, list, isCompact }) {
   // Shares the Dashboard's single AniList request with Trending and
   // Recently Released.
-  const pool    = rails.data?.explore || []
-  const loading = rails.loading
-  const [shown,    setShown]    = useState([])
+  const avoidKeys = useMemo(() => new Set(list.entries.flatMap(e => franchiseKeys(e.title))), [list.entries])
+  const explore = useExplorePicks({
+    pool: rails.data?.explore || null,
+    // Waits for your list, so the first draw already leaves it out
+    ready: list.status !== 'loading',
+    memoryKey: 'alf:explore',
+    exclude: list.byAnilistId,
+    avoidKeys,
+    keysOf: exploreKeys,
+    weightOf: exploreWeight,
+  })
+  const loading = rails.loading || (!!rails.data && !explore.ready)
   const [spinning, setSpinning] = useState(false)
-  const [prevPool, setPrevPool] = useState(null)
-  const shownIds  = useRef(new Set())
   const spinTimer = useRef(null)
-
-  // A newly arrived pool shows the remembered picks, or its first 10
-  if (rails.data && pool !== prevPool) {
-    setPrevPool(pool)
-    setShown(explorePicks(pool))
-  }
-  useEffect(() => { shownIds.current = new Set(shown.map(i => i.id)) }, [shown])
   useEffect(() => () => clearTimeout(spinTimer.current), [])
 
   const refresh = () => {
-    if (!pool.length) return
+    if (!explore.items.length) return
     setSpinning(true)
-    const next = pick10(pool, shownIds.current)
-    shownIds.current = new Set(next.map(i => i.id))
-    exploreMemory.pool = poolSignature(pool)
-    exploreMemory.ids  = next.map(i => i.id)
-    setShown(next)
+    explore.refresh()
     clearTimeout(spinTimer.current)
     spinTimer.current = setTimeout(() => setSpinning(false), 450)
   }
@@ -1757,7 +1685,7 @@ function ExploreSection({ rails, isCompact }) {
   const RefreshButton = (
     <button
       onClick={refresh}
-      disabled={loading}
+      disabled={loading || !explore.items.length}
       style={{
         display: 'flex', alignItems: 'center', gap: 8,
         fontFamily: FONT.display, fontSize: 10.5, fontWeight: 600, letterSpacing: '0.2em',
@@ -1777,6 +1705,7 @@ function ExploreSection({ rails, isCompact }) {
   )
 
   if (rails.error) return <RailFallback title="Explore" rune="ᚱ" rails={rails} isCompact={isCompact} />
+  if (!loading && !explore.items.length) return null
 
   return (
     <section className="alf-section" style={sectionGap(isCompact)}>
@@ -1784,8 +1713,8 @@ function ExploreSection({ rails, isCompact }) {
       <div style={{ opacity: spinning ? 0.4 : 1, transition: 'opacity .2s' }}>
         <HorizontalScroll isCompact={isCompact} gap={isCompact ? '10px' : '16px'}>
           {loading
-            ? Array.from({ length: 10 }).map((_, i) => <SkeletonCard key={i} isCompact={isCompact} />)
-            : shown.map(item => <AnimeCard key={item.id} item={item} isCompact={isCompact} />)
+            ? Array.from({ length: EXPLORE_COUNT }).map((_, i) => <SkeletonCard key={i} isCompact={isCompact} />)
+            : explore.items.map(item => <AnimeCard key={item.id} item={item} isCompact={isCompact} />)
           }
         </HorizontalScroll>
       </div>
@@ -1966,8 +1895,6 @@ export default function Dashboard({ isCompact = false }) {
   return (
     <div style={{ width: '100%', minWidth: 0 }}>
       <DashboardSpotlight extras={extras} />
-      <RealmLinks isCompact={isCompact} />
-      {list.signedIn && <ShortcutsRow isCompact={isCompact} />}
       {/* A failed list load must not read as an empty list (all zeros) */}
       {error ? (
         <ErrorNotice
@@ -1985,8 +1912,8 @@ export default function Dashboard({ isCompact = false }) {
       <Top10Section isCompact={isCompact} />
       <RecommendationsSection anime={anime} enabled={ready} isCompact={isCompact} />
       <RecentlyReleasedSection rails={rails} isCompact={isCompact} />
-      <ComingSoonSection extras={extras} isCompact={isCompact} />
-      <ExploreSection rails={rails} isCompact={isCompact} />
+      <ComingSoonSection extras={extras} isCompact={isCompact} Header={SectionHeader} />
+      <ExploreSection rails={rails} list={list} isCompact={isCompact} />
       {!loading && !error && <RecentlyAddedSection anime={anime} isCompact={isCompact} />}
     </div>
   )

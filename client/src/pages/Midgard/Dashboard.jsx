@@ -1,7 +1,6 @@
 import { useState, useEffect, useRef, useCallback, useMemo } from 'react'
 import axios from 'axios'
-import { useNavigate, useLocation, Link } from 'react-router-dom'
-import { openPickForMe } from '../../utils/globalUi'
+import { useNavigate, useLocation } from 'react-router-dom'
 import { searchDramas, detectDramaType, BLOCKED_GENRES, safeFetch, fetchTvSlim, fetchRecommendations, mapLimit } from '../../utils/tmdbSearch'
 import { withCache, Uncached } from '../../utils/apiCache'
 import { useAuth }      from '../../context/AuthContext'
@@ -20,8 +19,11 @@ import { tmdbPosterProps, ratingLabel } from '../../utils/display'
 import RelTime from './RelTime'
 import EmptyHint from './EmptyHint'
 import PendingSyncMark from './PendingSync'
-import DashHero, { RealmLinks } from './DashHero'
+import DashHero from './DashHero'
 import ComingSoon from './ComingSoon'
+import { loadExplorePool } from './midgardData'
+import { useExplorePicks } from '../../hooks/useExplorePicks'
+import { EXPLORE_COUNT, franchiseKeys, scoreWeight } from '../../utils/explorePick'
 
 const TMDB_BASE  = '/api/tmdb'
 const TOP10_API  = '/api/top10'
@@ -549,14 +551,14 @@ const loadTrending = () => {
 function TrendingSection({ isCompact }) {
   const { items, loading, error, retry } = useRail(loadTrending)
 
-  if (loading) return <RailSkeleton title="Trending This Week" rune="ᛚ" isCompact={isCompact} />
-  if (error) return <RailError title="Trending This Week" rune="ᛚ" onRetry={retry} isCompact={isCompact} />
+  if (loading) return <RailSkeleton title="Trending This Week" rune="ᚦ" isCompact={isCompact} />
+  if (error) return <RailError title="Trending This Week" rune="ᚦ" onRetry={retry} isCompact={isCompact} />
 
   if (!items.length) return null
 
   return (
     <section className="mid-section" style={sectionGap(isCompact)}>
-      <SectionHeader title="Trending This Week" rune="ᛚ" count={items.length} isCompact={isCompact} />
+      <SectionHeader title="Trending This Week" rune="ᚦ" count={items.length} isCompact={isCompact} />
       <HorizontalScroll isCompact={isCompact} gap={isCompact ? '10px' : '16px'}>
         {items.map(item => <DramaCard key={item.id} item={item} isCompact={isCompact} />)}
       </HorizontalScroll>
@@ -931,38 +933,38 @@ function Top10SearchModal({ position, region, existingIds, onClose, onSaved, isC
   )
 }
 
-function MoreIcon({ color }) {
+function MoreIcon({ size = 16 }) {
   return (
-    <svg width="16" height="16" viewBox="0 0 24 24" fill={color} aria-hidden="true">
-      <circle cx="5" cy="12" r="2" /><circle cx="12" cy="12" r="2" /><circle cx="19" cy="12" r="2" />
+    <svg width={size} height={size} viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+      <circle cx="5" cy="12" r="1.9" /><circle cx="12" cy="12" r="1.9" /><circle cx="19" cy="12" r="1.9" />
     </svg>
   )
 }
 
-function GripIcon({ color }) {
+// Six-dot grip: "this can be dragged"
+function GripIcon({ size = 16 }) {
   return (
-    <svg width="14" height="14" viewBox="0 0 24 24" fill={color} aria-hidden="true">
-      <circle cx="8" cy="5" r="1.7" /><circle cx="16" cy="5" r="1.7" />
-      <circle cx="8" cy="12" r="1.7" /><circle cx="16" cy="12" r="1.7" />
-      <circle cx="8" cy="19" r="1.7" /><circle cx="16" cy="19" r="1.7" />
+    <svg width={size} height={size} viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+      <circle cx="9" cy="6" r="1.7" /><circle cx="15" cy="6" r="1.7" />
+      <circle cx="9" cy="12" r="1.7" /><circle cx="15" cy="12" r="1.7" />
+      <circle cx="9" cy="18" r="1.7" /><circle cx="15" cy="18" r="1.7" />
     </svg>
   )
 }
 
-// `drag` (from Top10Section): { dragging, dx, dropSide, grabbed, onPointerDown,
-// onPointerMove, onPointerUp, onPointerCancel, onKeyDown, label }. Filled slots
-// get a grip handle at the poster's lower-left corner; dragging starts only
-// there, so swiping the rail elsewhere still scrolls on phones.
-function Top10Card({ entry, index, onEdit, onClear, isCompact, drag }) {
-  const [hovered,      setHovered]      = useState(false)
-  const [showActions,  setShowActionsRaw] = useState(false)
-  // Clear asks twice: the first tap arms it, the second clears.
-  const [confirmClear, setConfirmClear] = useState(false)
-  const [clearing,     setClearing]     = useState(false)
-  const setShowActions = useCallback(v => {
-    setShowActionsRaw(v)
-    if (!v) setConfirmClear(false)
-  }, [])
+// The same card, with the same controls in the same places, as Alfheim's
+// Top 10: ⋯ at the top right; on hover (or after ⋯ / a long press) move
+// left and right arrows over the poster, the drag grip at the poster's
+// bottom centre, and Edit / Clear under it. A mouse can drag the poster
+// itself; on touch screens only the grip starts a drag, so the rail still
+// scrolls. The grip also takes the arrow keys.
+function Top10Card({ entry, index, onEdit, onClear, onMove, onDragStart, dragStyle, dragActive, slotRef, canMove, isCompact }) {
+  const [hovered,     setHovered]     = useState(false)
+  const [showActions, setActions]     = useState(false)
+  const [confirming,  setConfirming]  = useState(false)
+  const menuBtnRef = useRef(null)
+  // Closing the actions also backs out of a half-done Clear
+  const setShowActions = open => { setActions(open); if (!open) setConfirming(false) }
   const isEmpty   = !entry.tmdbId
   const tColor    = entry.type ? typeColor(entry.type) : C.textDim
   const rankColor = index < 3 ? RANK_COLOR[index] : index <= 5 ? C.primary : C.aurora
@@ -970,17 +972,20 @@ function Top10Card({ entry, index, onEdit, onClear, isCompact, drag }) {
   const wrapperRef     = useRef(null)
   const longPressTimer = useRef(null)
   const longPressFired = useRef(false)
-  const lastTouch      = useRef(0)
+  const touching       = useRef(false)
+  // The kind of pointer that last pressed here. Touch browsers fire a
+  // made-up mouseenter after a tap, so hover only counts for a real mouse.
+  const pointerType    = useRef('mouse')
 
   const posterW      = isCompact ? CARD_W.compact : CARD_W.full
   const posterH      = isCompact ? CARD_H.compact : CARD_H.full
   const rankFontSize = isCompact ? 112 : 160
-  const actionsGap   = isCompact ? 48 : 44
+  const actionsGap   = isCompact ? 50 : 44
 
-  // Long press (mobile) — reveals the action buttons without triggering navigation.
+  // Long press (touch) reveals the action buttons without opening the title
   const startLongPress = () => {
-    lastTouch.current = Date.now()
     if (isEmpty) return
+    touching.current = true
     longPressFired.current = false
     longPressTimer.current = setTimeout(() => {
       longPressFired.current = true
@@ -993,68 +998,101 @@ function Top10Card({ entry, index, onEdit, onClear, isCompact, drag }) {
       longPressTimer.current = null
     }
   }
-  // The poster is a real link; a click that ends a long press doesn't follow it
+  const endTouch = () => { touching.current = false; cancelLongPress() }
+  // The tap that ends a long press only opens the actions, not the title
   const handlePosterClick = e => {
     if (longPressFired.current) { longPressFired.current = false; e.preventDefault() }
   }
 
-  // Clear a pending long-press timer on unmount
   useEffect(() => () => clearTimeout(longPressTimer.current), [])
 
-  // Tap/click outside closes the buttons once they're shown via ⋯ or long-press.
+  // A tap or click elsewhere closes the actions; Escape closes them and
+  // returns focus to the ⋯ button
   useEffect(() => {
     if (!showActions) return
     const handleOutside = (e) => {
       if (wrapperRef.current && !wrapperRef.current.contains(e.target)) {
-        setShowActions(false)
+        setActions(false); setConfirming(false)
       }
     }
+    const onKey = (e) => {
+      if (e.key !== 'Escape') return
+      setActions(false); setConfirming(false)
+      menuBtnRef.current?.focus()
+    }
     document.addEventListener('pointerdown', handleOutside)
-    return () => document.removeEventListener('pointerdown', handleOutside)
-  }, [showActions, setShowActions])
+    document.addEventListener('keydown', onKey)
+    return () => {
+      document.removeEventListener('pointerdown', handleOutside)
+      document.removeEventListener('keydown', onKey)
+    }
+  }, [showActions])
 
-  const handleClear = async (e) => {
-    e.stopPropagation()
-    if (!confirmClear) { setConfirmClear(true); return }
-    setClearing(true)
-    const ok = await onClear()
-    setClearing(false)
-    setConfirmClear(false)
-    if (ok) setShowActions(false)
+  const moveBtn = pos => ({
+    position: 'absolute', width: 44, height: 44, padding: 0, border: 'none', background: 'none',
+    display: 'grid', placeItems: 'center', cursor: 'pointer', pointerEvents: 'auto',
+    WebkitTapHighlightColor: 'transparent', touchAction: 'manipulation',
+    ...pos,
+  })
+  const moveDisc = {
+    width: 30, height: 30, borderRadius: '50%', display: 'grid', placeItems: 'center',
+    background: C.veil, border: `1px solid ${C.borderGold}`, color: C.text,
+    boxShadow: '0 4px 12px rgba(0,0,0,0.5)',
   }
 
-  const actionBtn = (color, solid = false) => ({
+  const actionBtn = (color, solid) => ({
     fontFamily: FONT.display, fontSize: 9.5, fontWeight: 600, letterSpacing: '0.12em',
     color: solid ? C.bg : color, background: solid ? color : 'rgba(9,16,21,0.96)',
-    border: `1px solid ${solid ? color : color + '55'}`, borderRadius: 999, padding: '0 12px', minHeight: isCompact ? 44 : 32, cursor: 'pointer',
+    border: `1px solid ${solid ? color : color + '55'}`, borderRadius: 999,
+    padding: '0 14px', minHeight: isCompact ? 44 : 30, cursor: 'pointer',
+    WebkitTapHighlightColor: 'transparent', touchAction: 'manipulation',
   })
 
-  // Hover opens the actions for a real mouse only: a tap's emulated
-  // mouseenter must not open them, or the ⋯ tap that follows would shut them.
-  const lastPointer = useRef('')
-  const dragging = !!drag?.dragging
-  const lifted = (hovered && !dragging) || dragging
+  const posterStyle = {
+    width: posterW, height: posterH, flexShrink: 0,
+    position: 'relative', zIndex: 2, borderRadius: RADIUS,
+    background: isEmpty ? 'rgba(14,24,32,0.6)' : C.bg,
+    border: isEmpty
+      ? `1px dashed ${hovered ? C.gold + 'aa' : C.borderGold}`
+      : `1px solid ${hovered ? tColor + 'aa' : 'rgba(255,255,255,0.06)'}`,
+    overflow: 'hidden', cursor: 'pointer',
+    transform: hovered ? 'translateY(-10px)' : 'none',
+    transformOrigin: 'bottom center', transition: 'transform .45s cubic-bezier(.16,1,.3,1), border-color .3s, box-shadow .3s',
+    boxShadow: hovered && !isEmpty
+      ? `0 24px 54px rgba(0,0,0,0.75), 0 0 30px ${rankColor}33`
+      : '0 8px 22px rgba(0,0,0,0.45)',
+  }
+
+  // Edit from the menu: focus parks on ⋯ first, so it comes back there when
+  // the picker closes (the menu itself disappears)
+  const editFromMenu = () => { menuBtnRef.current?.focus(); setShowActions(false); onEdit() }
+  // Clear takes two presses: the first asks, the second clears
+  const clearFromMenu = () => {
+    if (!confirming) { setConfirming(true); return }
+    menuBtnRef.current?.focus()
+    setShowActions(false)
+    onClear()
+  }
 
   return (
     <div
-      ref={wrapperRef}
+      ref={el => { wrapperRef.current = el; slotRef?.(el) }}
       className="mid-top10"
-      data-top10-index={index}
-      style={{
-        position: 'relative', flexShrink: 0, display: 'flex', alignItems: 'flex-end', paddingBottom: actionsGap, scrollSnapAlign: 'start',
-        ...(dragging ? {
-          zIndex: 30, transform: `translateX(${drag.dx || 0}px)`, opacity: 0.92,
-          filter: 'drop-shadow(0 18px 30px rgba(0,0,0,0.6))', transition: 'none',
-        } : drag?.grabbed ? { zIndex: 30 } : {}),
+      style={{ position: 'relative', flexShrink: 0, display: 'flex', alignItems: 'flex-end', paddingBottom: actionsGap, scrollSnapAlign: 'start', ...dragStyle }}
+      onPointerDown={e => {
+        pointerType.current = e.pointerType
+        // With a mouse, the poster itself can be dragged to a new place
+        if (!isEmpty && canMove && e.pointerType === 'mouse' && e.button === 0 && !e.target.closest('button')) onDragStart(e, false)
       }}
-      onPointerEnter={e => { if (e.pointerType !== 'mouse') return; setHovered(true); if (!isEmpty) setShowActions(true) }}
-      onPointerLeave={e => { if (e.pointerType !== 'mouse') return; setHovered(false); setShowActions(false) }}
+      onPointerEnter={e => { if (e.pointerType === 'mouse' && !dragActive) { setHovered(true); setActions(true) } }}
+      onPointerLeave={e => { if (e.pointerType === 'mouse' && !dragActive) { setHovered(false); setShowActions(false) } }}
+      // A long press opens the actions, not the browser's menu; a mouse
+      // right-click still gets the menu (with "Open in new tab")
+      onContextMenu={isEmpty ? undefined : e => { if (touching.current) e.preventDefault() }}
       onTouchStart={startLongPress}
-      onTouchEnd={cancelLongPress}
+      onTouchEnd={endTouch}
+      onTouchCancel={endTouch}
       onTouchMove={cancelLongPress}
-      // Touch long-press opens the actions, not the system menu; a mouse
-      // right-click keeps the browser menu ("Open in new tab")
-      onContextMenu={e => { if (!isEmpty && Date.now() - lastTouch.current < 1500) e.preventDefault() }}
     >
       {/* the rank numeral, carved in outline behind the poster */}
       <div aria-hidden="true" style={{
@@ -1064,154 +1102,140 @@ function Top10Card({ entry, index, onEdit, onClear, isCompact, drag }) {
         <div style={{
           fontFamily: FONT.deco,
           fontSize: rankFontSize, fontWeight: 900, lineHeight: 0.86,
-          color: isEmpty ? 'transparent' : `${rankColor}${lifted ? '22' : '10'}`,
-          WebkitTextStroke: `2.5px ${isEmpty ? rankColor + '26' : rankColor + (lifted ? 'ee' : '88')}`,
-          textShadow: lifted && !isEmpty ? `0 0 26px ${rankColor}55` : 'none',
+          color: isEmpty ? 'transparent' : `${rankColor}${hovered ? '22' : '10'}`,
+          WebkitTextStroke: `2.5px ${isEmpty ? rankColor + '26' : rankColor + (hovered ? 'ee' : '88')}`,
+          textShadow: hovered && !isEmpty ? `0 0 26px ${rankColor}55` : 'none',
           userSelect: 'none', transition: 'all .35s ease', letterSpacing: '-0.06em',
         }}>{index + 1}</div>
       </div>
 
-      <InfoLink
-        id={isEmpty ? null : entry.tmdbId}
-        onActivate={isEmpty ? onEdit : undefined}
-        onClick={handlePosterClick}
-        draggable={false}
-        aria-label={isEmpty ? `Add drama to Top 10 slot ${index + 1}` : `${index + 1}. ${entry.title}`}
-        style={{
-          width: posterW, height: posterH, flexShrink: 0,
-          position: 'relative', zIndex: 2, borderRadius: RADIUS,
-          background: isEmpty ? 'rgba(14,24,32,0.6)' : C.bg,
-          border: isEmpty
-            ? `1px dashed ${hovered || drag?.dropSide ? C.gold + 'aa' : C.borderGold}`
-            : `1px solid ${drag?.grabbed ? C.gold : lifted ? tColor + 'aa' : 'rgba(255,255,255,0.06)'}`,
-          overflow: 'hidden', cursor: 'pointer',
-          transform: lifted ? 'translateY(-10px)' : 'none',
-          transformOrigin: 'bottom center', transition: 'transform .45s cubic-bezier(.16,1,.3,1), border-color .3s, box-shadow .3s',
-          boxShadow: drag?.grabbed
-            ? `0 0 0 2px ${C.gold}, 0 24px 54px rgba(0,0,0,0.75)`
-            : lifted && !isEmpty
-            ? `0 24px 54px rgba(0,0,0,0.75), 0 0 30px ${rankColor}33`
-            : '0 8px 22px rgba(0,0,0,0.45)',
-        }}
-      >
-        {isEmpty ? (
+      {isEmpty ? (
+        <div
+          {...clickable(onEdit, true, { role: 'button' })}
+          aria-label={`Add drama to Top 10 slot ${index + 1}`}
+          style={posterStyle}
+        >
           <div style={{ width: '100%', height: '100%', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 12 }}>
             <div style={{ width: 40, height: 40, borderRadius: '50%', border: `1px solid ${C.borderGold}`, display: 'grid', placeItems: 'center', color: C.gold, fontSize: 22, opacity: hovered ? 1 : .6, transition: 'opacity .3s' }}>+</div>
             <div style={{ fontSize: 9, letterSpacing: '0.2em', fontFamily: FONT.display, color: C.textDim, textAlign: 'center', padding: '0 12px' }}>
               {isCompact ? 'TAP' : 'CLICK'} TO ADD
             </div>
           </div>
-        ) : (
-          <>
-            {entry.coverImage
-              ? <img {...tmdbPosterProps(entry.coverImage, `${posterW}px`)} alt="" loading="lazy" decoding="async" draggable={false} style={{ width: '100%', height: '100%', objectFit: 'cover', WebkitTouchCallout: 'none', userSelect: 'none' }} />
-              : placeholder(28)
-            }
-            <div style={{ position: 'absolute', inset: 0, background: 'linear-gradient(180deg, rgba(6,12,16,0.45), transparent 28%)' }} />
-            {entry.type && <PosterBadge color={tColor} style={{ top: 8, left: 8, fontSize: isCompact ? 8 : 9 }}>{typeLabel(entry.type, isCompact)}</PosterBadge>}
-            <div style={{
-              position: 'absolute', inset: 0,
-              background: `linear-gradient(to top, ${rankColor}40, transparent 60%)`,
-              opacity: hovered ? 1 : 0, transition: 'opacity .3s',
-            }} />
-            {index < 3 && (
-              <div style={{ opacity: hovered ? 1 : .55, transition: 'opacity .3s' }}>
-                <Filigree color={rankColor} size={isCompact ? 10 : 13} opacity={1} />
-              </div>
-            )}
-          </>
-        )}
-      </InfoLink>
-
-      {/* Where the dragged slot will land */}
-      {drag?.dropSide && (
-        <span aria-hidden="true" style={{
-          position: 'absolute', top: 6, bottom: actionsGap - 6, width: 3, borderRadius: 3, zIndex: 25,
-          [drag.dropSide === 'before' ? 'left' : 'right']: -5,
-          background: `linear-gradient(180deg, transparent, ${C.gold}, transparent)`,
-          boxShadow: `0 0 14px ${C.gold}`,
-        }} />
-      )}
-
-      {/* Drag handle: pointer drag, or Space to pick up + arrows to move */}
-      {!isEmpty && drag && (
-        <button
-          type="button"
-          data-top10-handle={index}
-          aria-label={drag.label}
-          aria-pressed={drag.grabbed}
-          onPointerDown={drag.onPointerDown}
-          onPointerMove={drag.onPointerMove}
-          onPointerUp={drag.onPointerUp}
-          onPointerCancel={drag.onPointerCancel}
-          onLostPointerCapture={drag.onPointerCancel}
-          onKeyDown={drag.onKeyDown}
-          onTouchStart={e => e.stopPropagation()}
-          onContextMenu={e => e.preventDefault()}
-          style={{
-            position: 'absolute', right: posterW - 44, bottom: actionsGap, zIndex: 11,
-            width: 44, height: 44, padding: 0, display: 'grid', placeItems: 'center',
-            background: 'none', border: 'none', cursor: dragging ? 'grabbing' : 'grab',
-            touchAction: 'none', userSelect: 'none', WebkitUserSelect: 'none', WebkitTouchCallout: 'none',
-            transform: lifted ? 'translateY(-10px)' : 'none',
-            transition: 'transform .45s cubic-bezier(.16,1,.3,1)',
-          }}
+        </div>
+      ) : (
+        // A real link to the title; the ⋯ button below is its sibling
+        <InfoLink
+          id={entry.tmdbId}
+          onClick={handlePosterClick}
+          draggable={false}
+          aria-label={`${index + 1}. ${entry.title}`}
+          style={posterStyle}
         >
-          <span style={{
-            width: 28, height: 28, borderRadius: '50%', display: 'grid', placeItems: 'center',
-            background: C.veil, border: `1px solid ${dragging || drag.grabbed ? C.gold : C.borderGold}`,
-            boxShadow: dragging || drag.grabbed ? `0 0 12px ${C.gold}66` : 'none',
-          }}>
-            <GripIcon color={dragging || drag.grabbed ? C.gold : C.text} />
-          </span>
-        </button>
+          {entry.coverImage
+            ? <img {...tmdbPosterProps(entry.coverImage, `${posterW}px`)} alt="" loading="lazy" decoding="async" draggable={false} style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
+            : placeholder(28)
+          }
+          <div style={{ position: 'absolute', inset: 0, background: 'linear-gradient(180deg, rgba(6,12,16,0.45), transparent 28%)' }} />
+          {entry.type && <PosterBadge color={tColor} style={{ top: 8, left: 8, fontSize: isCompact ? 8 : 9 }}>{typeLabel(entry.type, isCompact)}</PosterBadge>}
+          <div style={{
+            position: 'absolute', inset: 0,
+            background: `linear-gradient(to top, ${rankColor}40, transparent 60%)`,
+            opacity: hovered ? 1 : 0, transition: 'opacity .3s',
+          }} />
+          {index < 3 && (
+            <div style={{ opacity: hovered ? 1 : .55, transition: 'opacity .3s' }}>
+              <Filigree color={rankColor} size={isCompact ? 10 : 13} opacity={1} />
+            </div>
+          )}
+        </InfoLink>
       )}
 
-      {/* Visible "more" button on every filled slot (touch users no longer
-          need to discover the long-press). 44px hit area, small glass disc. */}
+      {/* Visible ⋯ on every filled slot: Edit / Clear without a long press */}
       {!isEmpty && (
         <button
+          ref={menuBtnRef}
           type="button"
           aria-label={`Options for ${entry.title}`}
           aria-expanded={showActions}
           // With a mouse, hovering already opened the actions — a click must
-          // keep them open, not toggle them shut again. Touch and keyboard toggle.
-          onPointerDown={e => { lastPointer.current = e.pointerType }}
-          onClick={e => {
-            e.stopPropagation()
-            const mouse = lastPointer.current === 'mouse'
-            lastPointer.current = ''
-            setShowActions(mouse && hovered ? true : !showActions)
-          }}
+          // keep them open, not toggle them shut again. A tap toggles.
+          onClick={e => { e.stopPropagation(); setShowActions(hovered && pointerType.current === 'mouse' ? true : !showActions) }}
           style={{
             position: 'absolute', top: 0, right: 0, zIndex: 11,
-            width: 44, height: 44, padding: 0, display: 'grid', placeItems: 'center',
-            background: 'none', border: 'none', cursor: 'pointer',
-            transform: lifted ? 'translateY(-10px)' : 'none',
+            width: 44, height: 44, padding: 0, border: 'none', background: 'none',
+            display: 'grid', placeItems: 'center', cursor: 'pointer', color: C.text,
+            transform: hovered ? 'translateY(-10px)' : 'none',
             transition: 'transform .45s cubic-bezier(.16,1,.3,1)',
+            WebkitTapHighlightColor: 'transparent', touchAction: 'manipulation',
           }}
         >
           <span style={{
             width: 28, height: 28, borderRadius: '50%', display: 'grid', placeItems: 'center',
             background: C.veil, border: `1px solid ${showActions ? C.gold : C.borderGold}`,
+            color: showActions ? C.gold : C.text, boxShadow: '0 4px 12px rgba(0,0,0,0.5)',
           }}>
-            <MoreIcon color={showActions ? C.gold : C.text} />
+            <MoreIcon size={15} />
           </span>
         </button>
       )}
 
-      {/* Action buttons sit inside the padded hoverable area, so the mouse
-          never exits the wrapper on the way down to them. */}
+      {/* Reorder controls over the poster: move left / right a place, and a
+          grip to drag from (on phones the drag starts only here, so the
+          rail still scrolls normally). The grip also takes arrow keys. */}
+      {!isEmpty && canMove && (
+        <div className="mid-top10-actions" style={{
+          position: 'absolute', right: 0, bottom: actionsGap, width: posterW, height: posterH,
+          display: showActions ? 'block' : 'none', zIndex: 9, pointerEvents: 'none',
+          transform: hovered ? 'translateY(-10px)' : 'none',
+          transition: 'transform .45s cubic-bezier(.16,1,.3,1)',
+        }}>
+          {index > 0 && (
+            <button
+              type="button"
+              data-t10={`${entry.tmdbId}-up`}
+              aria-label={`Move ${entry.title} up to number ${index}`}
+              onClick={e => { e.stopPropagation(); onMove(-1, 'up') }}
+              style={moveBtn({ left: 0, top: '50%', marginTop: -22 })}
+            ><span style={moveDisc}><ChevronIcon dir={-1} /></span></button>
+          )}
+          {index < 9 && (
+            <button
+              type="button"
+              data-t10={`${entry.tmdbId}-down`}
+              aria-label={`Move ${entry.title} down to number ${index + 2}`}
+              onClick={e => { e.stopPropagation(); onMove(1, 'down') }}
+              style={moveBtn({ right: 0, top: '50%', marginTop: -22 })}
+            ><span style={moveDisc}><ChevronIcon dir={1} /></span></button>
+          )}
+          <button
+            type="button"
+            data-t10={`${entry.tmdbId}-grip`}
+            aria-label={`Reorder ${entry.title}, number ${index + 1} of 10. Drag, or use the arrow keys.`}
+            onPointerDown={e => { e.stopPropagation(); pointerType.current = e.pointerType; onDragStart(e, true) }}
+            onTouchStart={e => e.stopPropagation()}
+            onContextMenu={e => e.preventDefault()}
+            onClick={e => e.stopPropagation()}
+            onKeyDown={e => {
+              if (e.key === 'ArrowLeft' || e.key === 'ArrowUp')    { e.preventDefault(); e.stopPropagation(); onMove(-1, 'grip') }
+              if (e.key === 'ArrowRight' || e.key === 'ArrowDown') { e.preventDefault(); e.stopPropagation(); onMove(1, 'grip') }
+            }}
+            style={moveBtn({ left: '50%', bottom: 4, marginLeft: -22, cursor: dragActive ? 'grabbing' : 'grab', touchAction: 'none' })}
+          ><span style={{ ...moveDisc, color: C.gold }}><GripIcon size={16} /></span></button>
+        </div>
+      )}
+
       {!isEmpty && (
         <div className="mid-top10-actions" style={{
-          position: 'absolute', bottom: 0, right: 0, left: 0,
-          justifyContent: 'flex-end',
-          display: showActions && !dragging ? 'flex' : 'none', gap: 4, zIndex: 10, whiteSpace: 'nowrap',
+          position: 'absolute', bottom: 0, left: '50%',
+          transform: 'translateX(-50%)', display: showActions ? 'flex' : 'none', gap: 6, zIndex: 10, whiteSpace: 'nowrap',
         }}>
-          <button type="button" onClick={e => { e.stopPropagation(); onEdit(); setShowActions(false) }} style={actionBtn(C.primary)}>Edit</button>
-          <button type="button" onClick={handleClear} disabled={clearing} aria-label={confirmClear ? `Confirm clearing ${entry.title} from slot ${index + 1}` : `Clear ${entry.title} from slot ${index + 1}`} style={{ ...actionBtn(C.red, confirmClear), cursor: clearing ? 'wait' : 'pointer' }}>
-            {clearing ? 'Clearing…' : confirmClear ? 'Confirm' : 'Clear'}
-          </button>
+          <button type="button" onClick={e => { e.stopPropagation(); editFromMenu() }} style={actionBtn(C.primary)}>Edit</button>
+          <button
+            type="button"
+            onClick={e => { e.stopPropagation(); clearFromMenu() }}
+            aria-label={confirming ? `Confirm: clear slot ${index + 1}` : `Clear slot ${index + 1}`}
+            style={actionBtn(C.red, confirming)}
+          >{confirming ? 'Confirm' : 'Clear'}</button>
         </div>
       )}
     </div>
@@ -1328,10 +1352,6 @@ function movedOrder(entries, from, to) {
   return order
 }
 
-// Drag scrolls the rail when the pointer nears its edges
-const EDGE = 56
-const EDGE_SPEED = 14
-
 function Top10Section({ isCompact }) {
   const [region,    setRegionRaw] = useState(storedRegion)
   const [entries,   setEntries]   = useState(EMPTY_ENTRIES)
@@ -1339,16 +1359,18 @@ function Top10Section({ isCompact }) {
   const [loadError, setLoadError] = useState(false)
   const [actionError, setActionError] = useState('')
   const [modalSlot, setModalSlot] = useState(null)
-  // Pointer drag on screen: { from, over, dx }
-  const [drag, setDrag] = useState(null)
-  // Keyboard move: { from, over }
-  const [kbd, setKbd] = useState(null)
-  const [announce, setAnnounce] = useState('')
+  // Drag to reorder: { from, to, dx, w } while a poster is being dragged
+  const [drag,       setDrag]       = useState(null)
   const [reordering, setReordering] = useState(false)
+  const [liveMsg,    setLiveMsg]    = useState('')
+  const slotEls    = useRef([])
+  const dragRef    = useRef(null)
+  const sectionRef = useRef(null)
   const { user, loading: authLoading } = useAuth()
   const signIn = useSignIn()
   const myList = useMyList()
   const setRegion = useCallback(r => {
+    dragRef.current?.abort()
     setRegionRaw(r)
     try { sessionStorage.setItem(REGION_KEY, r) } catch { /* storage unavailable */ }
   }, [])
@@ -1359,9 +1381,8 @@ function Top10Section({ isCompact }) {
   useEffect(() => { regionRef.current = region }, [region])
   useEffect(() => { entriesRef.current = entries }, [entries])
 
-  // load() accepts an explicit region string so it's always correct even
-  // when called right after a region switch.
-  // loadReq guards against out-of-order responses when switching regions fast.
+  // load() takes the region, so it's right even just after a region switch;
+  // loadReq drops answers that arrive out of order.
   const loadReq = useRef(0)
   const load = useCallback(async (r) => {
     const reqId = ++loadReq.current
@@ -1382,11 +1403,10 @@ function Top10Section({ isCompact }) {
   }, [])
 
   // The Top 10 is personal: signed out there is nothing to fetch (it would
-  // only 401). A change of user drops the previous user's picks and reloads.
+  // only 401), and the empty slots lead to sign-in. A change of user drops
+  // the previous user's picks and reloads.
   useEffect(() => {
     if (authLoading) return
-    setDrag(null)
-    setKbd(null)
     if (!user) {
       ++loadReq.current // ignore any response still on its way
       setEntries(EMPTY_ENTRIES())
@@ -1400,13 +1420,15 @@ function Top10Section({ isCompact }) {
     load(region)
   }, [region, load, user, authLoading])
 
-  // Resolves true when the slot was cleared (the card then closes its menu).
-  // The toast offers Undo, which puts the same pick back in that slot.
+  // A drag in progress is dropped if the section goes away
+  useEffect(() => () => dragRef.current?.abort(), [])
+
+  // The toast offers Undo, which puts the same pick back in that slot
   const clearSlot = async (pos) => {
-    if (!user) { signIn(); return false }
-    if (loading || loadError || reordering) return false
+    if (!user) { signIn(); return }
+    if (loading || loadError || reordering) return
     setActionError('')
-    const removed = entries.find(e => e.position === pos)
+    const removed = entriesRef.current.find(e => e.position === pos)
     const r = region
     try {
       const { data } = await axios.delete(`${TOP10_API}/${r}/${pos}`)
@@ -1425,17 +1447,16 @@ function Top10Section({ isCompact }) {
           if (regionRef.current === r && Array.isArray(put?.entries)) setEntries(normaliseEntries(put.entries))
         })
       }
-      return true
     } catch (err) {
       console.error('Top10 clear error:', err)
       setActionError(err.response?.data?.message || `Couldn’t clear slot ${pos}. Try again.`)
-      return false
     }
   }
 
   const openEdit = (pos) => {
     if (!user) { signIn(); return }
     if (loading || loadError || reordering) return
+    setActionError('')
     setModalSlot(pos)
   }
 
@@ -1446,18 +1467,33 @@ function Top10Section({ isCompact }) {
   const existingIdsForSlot = (pos) =>
     entries.filter(e => e.position !== pos && e.tmdbId).map(e => e.tmdbId)
 
-  // ── Reorder ────────────────────────────────────────────────────────────────
-  // Optimistic: the new order shows at once; the server's reply replaces it,
-  // and a failure puts the old order back with a message.
-  const focusAfter = useRef(null)
-  const commitMove = async (from, to) => {
-    if (from === to || reordering) return
-    const prev = entries
+  // ── Reorder ── (the same as Alfheim's Top 10)
+  // Moves slot `from` to `to` at once, then saves; a failed save puts the
+  // old order back and says so. `focusKey` (keyboard moves) names the
+  // control that keeps focus on the moved poster. While a new order saves,
+  // further moves wait for it.
+  const canMove = !!user && !loading && !loadError
+  const reorder = async (from, to, focusKey) => {
+    if (from === to || to < 0 || to > 9 || !canMove || reordering) return
+    const prev  = entriesRef.current
     const order = movedOrder(prev, from, to)
     const byPos = new Map(prev.map(e => [e.position, e]))
-    setEntries(order.map((pos, i) => ({ ...byPos.get(pos), position: i + 1 })))
+    const next  = order.map((p, i) => ({ ...byPos.get(p), position: i + 1 }))
+    const movedEntry = prev[from]
+    entriesRef.current = next
+    setEntries(next)
     setActionError('')
     setReordering(true)
+    setLiveMsg(`${movedEntry?.title || 'Slot'} moved to number ${to + 1}`)
+    if (focusKey) {
+      requestAnimationFrame(() => {
+        const root = sectionRef.current
+        const el = root?.querySelector(`[data-t10="${movedEntry.tmdbId}-${focusKey}"]`)
+          || root?.querySelector(`[data-t10="${movedEntry.tmdbId}-grip"]`)
+        el?.focus({ preventScroll: true })
+        el?.scrollIntoView?.({ block: 'nearest', inline: 'nearest' })
+      })
+    }
     const r = region
     try {
       const { data } = await axios.put(`${TOP10_API}/${r}`, { order })
@@ -1465,175 +1501,121 @@ function Top10Section({ isCompact }) {
     } catch (err) {
       console.error('Top10 reorder error:', err)
       if (regionRef.current === r) {
+        entriesRef.current = prev
         setEntries(prev)
+        setLiveMsg('')
         setActionError(err.response?.data?.message || 'Couldn’t save the new order, so it was put back. Try again.')
-        setAnnounce('The new order couldn’t be saved and was put back.')
       }
     } finally {
       setReordering(false)
     }
   }
 
-  // Keep the keyboard user's focus on the moved slot's handle
-  useEffect(() => {
-    if (focusAfter.current == null) return
-    const i = focusAfter.current
-    focusAfter.current = null
-    document.querySelector(`[data-top10-handle="${i}"]`)?.focus({ preventScroll: false })
-  }, [entries])
+  // Pointer drag (mouse from anywhere on the poster, touch from the grip).
+  // `immediate` starts at once (the grip); otherwise only after the pointer
+  // has moved a few pixels, so a plain click still opens the title.
+  const startDrag = (index, e, immediate) => {
+    if (!canMove || reordering || dragRef.current) return
+    const el = slotEls.current[index]
+    const scroller = el?.parentElement
+    if (!scroller) return
+    const sRect = scroller.getBoundingClientRect()
+    const mids = slotEls.current.slice(0, 10).map(n => {
+      const r = n.getBoundingClientRect()
+      return r.left - sRect.left + scroller.scrollLeft + r.width / 2
+    })
+    const w = el.getBoundingClientRect().width + 6
+    const d = { index, pointerId: e.pointerId, startX: e.clientX, x: e.clientX, startScroll: scroller.scrollLeft, started: false, to: index, raf: 0 }
 
-  // Pointer drag: from the handle only. Positions are measured once, in the
-  // rail's scroll coordinates, so the rail can scroll during the drag.
-  const dragRef = useRef(null)
-  const stopAuto = () => {
-    if (dragRef.current?.raf) cancelAnimationFrame(dragRef.current.raf)
-  }
-  const updateDrag = (clientX) => {
-    const d = dragRef.current
-    if (!d) return
-    d.lastX = clientX
-    const sc = d.scroller
-    const x = clientX - d.sLeft + sc.scrollLeft
-    let over = 0, best = Infinity
-    d.centers.forEach((c, i) => { const dist = Math.abs(c - x); if (dist < best) { best = dist; over = i } })
-    if (Math.abs(clientX - d.startX) > 4) d.moved = true
-    d.over = over
-    setDrag({ from: d.from, over, dx: clientX - d.startX + (sc.scrollLeft - d.startScroll) })
-  }
-  const autoScroll = () => {
-    const d = dragRef.current
-    if (!d) return
-    const { left, right } = d.scroller.getBoundingClientRect()
-    let step = 0
-    if (d.lastX < left + EDGE) step = -EDGE_SPEED
-    else if (d.lastX > right - EDGE) step = EDGE_SPEED
-    if (step) {
-      const before = d.scroller.scrollLeft
-      d.scroller.scrollLeft += step
-      if (d.scroller.scrollLeft !== before) updateDrag(d.lastX)
+    const compute = () => {
+      const dx  = d.x - d.startX + (scroller.scrollLeft - d.startScroll)
+      const mid = mids[index] + dx
+      let to = index, best = Infinity
+      mids.forEach((m, i) => { const dist = Math.abs(m - mid); if (dist < best) { best = dist; to = i } })
+      d.to = to
+      setDrag({ from: index, to, dx, w })
     }
-    d.raf = requestAnimationFrame(autoScroll)
-  }
-  const endDrag = (commit) => {
-    const d = dragRef.current
-    if (!d) return
-    stopAuto()
-    d.scroller.style.scrollSnapType = d.snap
-    dragRef.current = null
-    setDrag(null)
-    if (commit && d.moved && d.over !== d.from) {
-      const title = entries[d.from]?.title
-      setAnnounce(`Moved ${title} to position ${d.over + 1}.`)
-      commitMove(d.from, d.over)
+    // Near either end of the rail, it scrolls along
+    const tick = () => {
+      const r = scroller.getBoundingClientRect()
+      const edge = 56
+      let v = 0
+      if (d.x < r.left + edge) v = -Math.ceil((r.left + edge - d.x) / 5)
+      else if (d.x > r.right - edge) v = Math.ceil((d.x - (r.right - edge)) / 5)
+      if (v) { scroller.scrollLeft += v; compute() }
+      d.raf = requestAnimationFrame(tick)
     }
-  }
-  useEffect(() => () => stopAuto(), [])
+    const begin = () => { d.started = true; compute(); d.raf = requestAnimationFrame(tick) }
 
-  const dragHandlers = (index) => ({
-    onPointerDown: e => {
-      if (e.pointerType === 'mouse' && e.button !== 0) return
-      if (reordering || kbd || dragRef.current) return
-      e.preventDefault()
-      e.stopPropagation()
-      const handle = e.currentTarget
-      const card = handle.closest('.mid-top10')
-      const scroller = card?.parentElement
-      if (!scroller) return
-      try { handle.setPointerCapture(e.pointerId) } catch { /* not capturable */ }
-      const cards = [...scroller.children].filter(el => el.classList.contains('mid-top10'))
-      const sRect = scroller.getBoundingClientRect()
-      const centers = cards.map(el => {
-        const r = el.getBoundingClientRect()
-        return r.left - sRect.left + scroller.scrollLeft + r.width / 2
-      })
-      dragRef.current = {
-        from: index, over: index, startX: e.clientX, lastX: e.clientX, moved: false,
-        scroller, sLeft: sRect.left, startScroll: scroller.scrollLeft, centers, raf: 0,
-        snap: scroller.style.scrollSnapType,
+    const move = ev => {
+      if (ev.pointerId !== d.pointerId) return
+      d.x = ev.clientX
+      if (!d.started) {
+        if (Math.abs(d.x - d.startX) < 6) return
+        begin()
       }
-      // Snapping would fight the edge auto-scroll
-      scroller.style.scrollSnapType = 'none'
-      setDrag({ from: index, over: index, dx: 0 })
-      dragRef.current.raf = requestAnimationFrame(autoScroll)
-    },
-    onPointerMove: e => { if (dragRef.current) { e.preventDefault(); updateDrag(e.clientX) } },
-    onPointerUp: () => endDrag(true),
-    onPointerCancel: () => endDrag(false),
-    onKeyDown: e => {
-      const title = entries[index]?.title
-      if (!kbd) {
-        if (e.key === ' ' || e.key === 'Enter') {
-          e.preventDefault()
-          if (reordering) return
-          setKbd({ from: index, over: index })
-          setAnnounce(`Picked up ${title}, position ${index + 1} of 10. Use the arrow keys to move it, Space to drop it, Escape to cancel.`)
-        }
-        return
-      }
-      if (kbd.from !== index) return
-      const move = to => {
-        const over = Math.max(0, Math.min(entries.length - 1, to))
-        setKbd({ from: kbd.from, over })
-        setAnnounce(`${title}: position ${over + 1} of 10.`)
-        e.currentTarget.closest('.mid-top10')?.parentElement
-          ?.querySelector(`[data-top10-index="${over}"]`)
-          ?.scrollIntoView({ block: 'nearest', inline: 'nearest' })
-      }
-      if (e.key === 'ArrowLeft' || e.key === 'ArrowUp') { e.preventDefault(); move(kbd.over - 1) }
-      else if (e.key === 'ArrowRight' || e.key === 'ArrowDown') { e.preventDefault(); move(kbd.over + 1) }
-      else if (e.key === 'Home') { e.preventDefault(); move(0) }
-      else if (e.key === 'End') { e.preventDefault(); move(entries.length - 1) }
-      else if (e.key === 'Escape') {
-        e.preventDefault(); e.stopPropagation()
-        setKbd(null)
-        setAnnounce(`Move cancelled. ${title} stays at position ${kbd.from + 1}.`)
-      } else if (e.key === ' ' || e.key === 'Enter') {
-        e.preventDefault()
-        const { from, over } = kbd
-        setKbd(null)
-        if (over === from) { setAnnounce(`${title} stays at position ${from + 1}.`); return }
-        setAnnounce(`Moved ${title} to position ${over + 1}.`)
-        focusAfter.current = over
-        commitMove(from, over)
-      } else if (e.key === 'Tab') {
-        setKbd(null)
-      }
-    },
-  })
+      if (ev.cancelable) ev.preventDefault()
+      compute()
+    }
+    const finish = (cancelled) => {
+      window.removeEventListener('pointermove', move)
+      window.removeEventListener('pointerup', up)
+      window.removeEventListener('pointercancel', cancel)
+      window.removeEventListener('keydown', onKey, true)
+      cancelAnimationFrame(d.raf)
+      dragRef.current = null
+      setDrag(null)
+      if (!d.started) return
+      // The click that ends a drag doesn't open the title
+      const swallow = c => { c.preventDefault(); c.stopPropagation() }
+      window.addEventListener('click', swallow, { capture: true, once: true })
+      setTimeout(() => window.removeEventListener('click', swallow, { capture: true }), 250)
+      if (!cancelled) reorder(index, d.to)
+    }
+    const up     = ev => { if (ev.pointerId === d.pointerId) finish(false) }
+    const cancel = ev => { if (ev.pointerId === d.pointerId) finish(true) }
+    const onKey  = ev => { if (ev.key === 'Escape' && d.started) { ev.preventDefault(); ev.stopPropagation(); finish(true) } }
 
-  // What each card shows of a drag in progress
-  const moving = drag || kbd
-  const dragFor = (entry, i) => {
-    if (entry.tmdbId == null) {
-      return moving && moving.over === i && moving.over !== moving.from
-        ? { dropSide: moving.over < moving.from ? 'before' : 'after' }
-        : undefined
-    }
-    return {
-      ...dragHandlers(i),
-      dragging: drag?.from === i,
-      dx: drag?.from === i ? drag.dx : 0,
-      grabbed: kbd?.from === i,
-      dropSide: moving && moving.over === i && moving.over !== moving.from ? (moving.over < moving.from ? 'before' : 'after') : null,
-      label: kbd?.from === i
-        ? `Moving ${entry.title}: now at position ${kbd.over + 1} of 10. Arrow keys move, Space drops, Escape cancels.`
-        : `Reorder ${entry.title}, position ${i + 1} of 10. Drag, or press Space to pick up and use the arrow keys.`,
-    }
+    d.abort = () => finish(true)
+    dragRef.current = d
+    window.addEventListener('pointermove', move, { passive: false })
+    window.addEventListener('pointerup', up)
+    window.addEventListener('pointercancel', cancel)
+    window.addEventListener('keydown', onKey, true)
+    if (immediate) begin()
   }
 
+  // Where each poster sits while one is dragged: the dragged one follows
+  // the pointer, the ones it passes step aside
+  const dragStyleFor = (i) => {
+    if (!drag) return undefined
+    const { from, to, dx, w } = drag
+    if (i === from) {
+      return { transform: `translateX(${dx}px)`, zIndex: 30, transition: 'none', filter: `drop-shadow(0 18px 30px rgba(0,0,0,0.6)) drop-shadow(0 0 18px ${C.gold}33)` }
+    }
+    let shift = 0
+    if (from < to && i > from && i <= to) shift = -w
+    if (from > to && i >= to && i < from) shift = w
+    return { transform: shift ? `translateX(${shift}px)` : 'none', transition: 'transform .25s cubic-bezier(.16,1,.3,1)' }
+  }
+
+  const busy = loading || authLoading
   return (
-    <section className="mid-section" style={sectionGap(isCompact)}>
+    <section ref={sectionRef} className="mid-section" style={sectionGap(isCompact)}>
+      {/* Midgard keeps a Top 10 per region: the tabs take the header's
+          right side, where the other realms show the reorder hint */}
       <SectionHeader
-        title="Top 10"
-        rune="ᛏ"
-        isCompact={isCompact}
+        title="Top 10 Dramas" rune="ᛏ" isCompact={isCompact}
         right={<RegionTabs region={region} onChange={setRegion} isCompact={isCompact} />}
       />
-      <div aria-live="polite" style={srOnly}>{announce}</div>
-      {loading || authLoading ? (
+      <div aria-live="polite" style={srOnly}>{liveMsg}</div>
+      {actionError && !busy && !loadError && (
+        <div role="alert" style={{ marginBottom: 6, color: C.red, fontSize: 13, display: 'flex', alignItems: 'center', gap: 8 }}>
+          <span aria-hidden="true" style={{ fontFamily: FONT.display }}>ᚾ</span>{actionError}
+        </div>
+      )}
+      {busy ? (
         <Top10Skeleton isCompact={isCompact} />
-      ) : !user ? (
-        <SignInNote text={`Sign in to keep your own ${region} Top 10.`} isCompact={isCompact} />
       ) : loadError ? (
         <InlineError text={`Couldn’t load your ${region} Top 10.`} onRetry={() => load(region)} isCompact={isCompact} />
       ) : (
@@ -1644,16 +1626,20 @@ function Top10Section({ isCompact }) {
         >
           {entries.map((entry, i) => (
             <Top10Card
-              key={entry.position} entry={entry} index={i} isCompact={isCompact}
+              // Keyed by title, so a moved poster keeps its open menu and focus
+              key={entry.tmdbId ? `t${entry.tmdbId}` : `e${entry.position}`}
+              entry={entry} index={i} isCompact={isCompact}
               onEdit={() => openEdit(entry.position)}
               onClear={() => clearSlot(entry.position)}
-              drag={dragFor(entry, i)}
+              onMove={(dir, focusKey) => reorder(i, i + dir, focusKey)}
+              onDragStart={(e, immediate) => startDrag(i, e, immediate)}
+              dragStyle={dragStyleFor(i)}
+              dragActive={!!drag}
+              canMove={canMove}
+              slotRef={el => { slotEls.current[i] = el }}
             />
           ))}
         </HorizontalScroll>
-      )}
-      {actionError && !loading && !loadError && (
-        <div role="alert" style={{ marginTop: 8, fontSize: 13, color: C.red }}>{actionError}</div>
       )}
       {modalSlot !== null && (
         <Top10SearchModal
@@ -1695,14 +1681,14 @@ const loadRecentlyReleased = () => {
 function RecentlyReleasedSection({ isCompact }) {
   const { items, loading, error, retry } = useRail(loadRecentlyReleased)
 
-  if (loading) return <RailSkeleton title="Recently Released" rune="ᛞ" isCompact={isCompact} />
-  if (error) return <RailError title="Recently Released" rune="ᛞ" onRetry={retry} isCompact={isCompact} />
+  if (loading) return <RailSkeleton title="Recently Released" rune="ᚾ" isCompact={isCompact} />
+  if (error) return <RailError title="Recently Released" rune="ᚾ" onRetry={retry} isCompact={isCompact} />
 
   if (!items.length) return null
 
   return (
     <section className="mid-section" style={sectionGap(isCompact)}>
-      <SectionHeader title="Recently Released" rune="ᛞ" count={items.length} isCompact={isCompact} />
+      <SectionHeader title="Recently Released" rune="ᚾ" count={items.length} isCompact={isCompact} />
       <HorizontalScroll isCompact={isCompact} gap={isCompact ? '10px' : '16px'}>
         {items.map(item => <DramaCard key={item.id} item={item} isCompact={isCompact} />)}
       </HorizontalScroll>
@@ -1710,98 +1696,51 @@ function RecentlyReleasedSection({ isCompact }) {
   )
 }
 
-// ── 6. EXPLORE (random picks with shuffle) ────────────────────────────────────
-const EXPLORE_COUNT = 10
-
-function pickN(arr, excludeIds, n) {
-  const available = arr.filter(i => !excludeIds.has(i.id))
-  const source    = available.length >= n ? available : arr
-  // Fisher–Yates; sort(() => random) is biased
-  const out = [...source]
-  for (let i = out.length - 1; i > 0; i--) {
-    const j = Math.floor(Math.random() * (i + 1));
-    [out[i], out[j]] = [out[j], out[i]]
-  }
-  return out.slice(0, n)
+// ── 6. EXPLORE ────────────────────────────────────────────────────────────────
+// Eight dramas drawn from a broad pool (midgardData.loadExplorePool: Korean,
+// Chinese and Japanese dramas by popularity, top rated, a random genre and a
+// random era, on random pages, cached for a few hours), minus what Trending
+// and Recently Released already show. The draw itself (utils/explorePick):
+// no duplicates, one per franchise, nothing already in your list (or a new
+// season of it), and no repeats on "Cast the Nets" until the whole pool has
+// been shown. It's kept for the tab, so coming back shows the same eight.
+const loadExplore = async () => {
+  const [pool, trending, recent] = await Promise.all([
+    loadExplorePool(),
+    loadTrending().catch(() => []),
+    loadRecentlyReleased().catch(() => []),
+  ])
+  const valid = pool.filter(isValidDrama)
+  const onRails = new Set([...trending, ...recent].map(i => i.id))
+  const fresh = valid.filter(i => !onRails.has(i.id))
+  return fresh.length >= EXPLORE_COUNT * 2 ? fresh : valid
 }
+const exploreKeys   = m => franchiseKeys(m.name, m.original_name)
+const exploreWeight = m => scoreWeight(m.vote_count >= 20 ? m.vote_average * 10 : null)
 
-// The picks on show are remembered for this tab session, so coming back to
-// the Dashboard shows the same rail; only "Cast the Nets" draws new ones.
-const EXPLORE_KEY = 'mid-explore-shown'
-function rememberExplore(items) {
-  try { sessionStorage.setItem(EXPLORE_KEY, JSON.stringify(items.map(i => i.id))) } catch { /* storage unavailable */ }
-}
-function recallExplore(pool) {
-  try {
-    const ids = JSON.parse(sessionStorage.getItem(EXPLORE_KEY) || 'null')
-    if (!Array.isArray(ids) || !ids.length) return null
-    const byId = new Map(pool.map(i => [i.id, i]))
-    const items = ids.map(id => byId.get(id)).filter(Boolean)
-    // The pool was rebuilt without them (cache expired): draw afresh
-    return items.length === ids.length ? items : null
-  } catch { return null }
-}
-
-function ExploreSection({ isCompact }) {
-  const [pool,     setPool]     = useState([])
-  const [shown,    setShown]    = useState([])
-  const [loading,  setLoading]  = useState(true)
-  const [failed,   setFailed]   = useState(false)
-  const [attempt,  setAttempt]  = useState(0)
+function ExploreSection({ dramas, listReady, isCompact }) {
+  const rail = useRail(loadExplore)
+  const exclude = useMemo(() => new Set(dramas.filter(d => kindOf(d) === 'tv' && d.tmdbId != null).map(d => Number(d.tmdbId))), [dramas])
+  const avoidKeys = useMemo(() => new Set(dramas.flatMap(d => franchiseKeys(d.title))), [dramas])
+  const explore = useExplorePicks({
+    pool: rail.loading || rail.error ? null : rail.items,
+    // Waits for your list, so the first draw already leaves it out
+    ready: listReady,
+    memoryKey: 'mid:explore',
+    exclude,
+    avoidKeys,
+    keysOf: exploreKeys,
+    weightOf: exploreWeight,
+  })
+  const loading = rail.loading || (!rail.error && !explore.ready)
   const [spinning, setSpinning] = useState(false)
-  const shownIds  = useRef(new Set())
   const spinTimer = useRef(null)
-
   useEffect(() => () => clearTimeout(spinTimer.current), [])
 
-  useEffect(() => {
-    let cancelled = false
-
-    const countries = ['KR', 'CN', 'TW', 'JP']
-    const sorts = [
-      'popularity.desc',
-      'vote_average.desc&vote_count.gte=100',
-      'first_air_date.desc',
-    ]
-
-    // Cross product of country × sort — each combo hits a random page (1–8)
-    // instead of always the same top-of-catalog pages, so the pool varies.
-    // The pool is cached like the rails; Shuffle still draws fresh picks.
-    cachedRail('tmdb:dash:explore', async () => {
-      const results = await settledResults(countries.flatMap(country =>
-        sorts.map(sort => {
-          const randomPage = Math.floor(Math.random() * 8) + 1
-          return discover(`with_origin_country=${country}&sort_by=${sort}&page=${randomPage}`)
-        })
-      ))
-      return dedupeById(results).filter(isValidDrama)
-    }).then(all => {
-      if (cancelled) return
-      setPool(all)
-      let initial = recallExplore(all)
-      if (!initial) {
-        initial = pickN(all, new Set(), EXPLORE_COUNT)
-        rememberExplore(initial)
-      }
-      shownIds.current = new Set(initial.map(i => i.id))
-      setShown(initial)
-    }).catch(err => {
-      console.error(err)
-      if (!cancelled) setFailed(true)
-    }).finally(() => { if (!cancelled) setLoading(false) })
-
-    return () => { cancelled = true }
-  }, [attempt])
-
-  const retry = () => { setFailed(false); setLoading(true); setAttempt(a => a + 1) }
-
   const refresh = () => {
-    if (!pool.length) return
+    if (!explore.items.length) return
     setSpinning(true)
-    const next = pickN(pool, shownIds.current, EXPLORE_COUNT)
-    shownIds.current = new Set(next.map(i => i.id))
-    rememberExplore(next)
-    setShown(next)
+    explore.refresh()
     clearTimeout(spinTimer.current)
     spinTimer.current = setTimeout(() => setSpinning(false), 450)
   }
@@ -1809,7 +1748,7 @@ function ExploreSection({ isCompact }) {
   const RefreshButton = (
     <button
       onClick={refresh}
-      disabled={loading || failed}
+      disabled={loading || !explore.items.length}
       style={{
         display: 'flex', alignItems: 'center', gap: 8,
         fontFamily: FONT.display, fontSize: 10.5, fontWeight: 600, letterSpacing: '0.2em',
@@ -1828,23 +1767,20 @@ function ExploreSection({ isCompact }) {
     </button>
   )
 
-  // HorizontalScroll gives desktop real scroll arrows, and mobile keeps its
-  // swipeable strip, same as every other rail.
+  if (rail.error) return <RailError title="Explore" rune="ᚱ" onRetry={rail.retry} isCompact={isCompact} />
+  if (!loading && !explore.items.length) return null
+
   return (
     <section className="mid-section" style={sectionGap(isCompact)}>
-      <SectionHeader title="Explore New" rune="ᚱ" right={RefreshButton} isCompact={isCompact} />
-      {failed ? (
-        <InlineError text="Couldn’t load this rail." onRetry={retry} isCompact={isCompact} />
-      ) : (
+      <SectionHeader title="Explore" rune="ᚱ" right={RefreshButton} isCompact={isCompact} />
       <div style={{ opacity: spinning ? 0.4 : 1, transition: 'opacity .2s' }}>
         <HorizontalScroll isCompact={isCompact} gap={isCompact ? '10px' : '16px'}>
           {loading
             ? Array.from({ length: EXPLORE_COUNT }).map((_, i) => <SkeletonCard key={i} isCompact={isCompact} />)
-            : shown.map(item => <DramaCard key={item.id} item={item} isCompact={isCompact} />)
+            : explore.items.map(item => <DramaCard key={item.id} item={item} isCompact={isCompact} />)
           }
         </HorizontalScroll>
       </div>
-      )}
     </section>
   )
 }
@@ -2132,49 +2068,9 @@ function BecauseYouLikedSection({ dramas, isCompact }) {
   )
 }
 
-// ── Shortcuts row (signed in): For You, History, Pick for me ────────────────
-const shortcutIcon = { width: 15, height: 15, viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', strokeWidth: 1.8, strokeLinecap: 'round', strokeLinejoin: 'round', 'aria-hidden': true, style: { flexShrink: 0 } }
-const SHORTCUT_ICONS = {
-  // a four-point star
-  forYou: <svg {...shortcutIcon}><path d="M12 3l2.2 6.8L21 12l-6.8 2.2L12 21l-2.2-6.8L3 12l6.8-2.2z" /></svg>,
-  // a clock with a back-arrow
-  history: <svg {...shortcutIcon}><path d="M4 12a8 8 0 1 0 2.4-5.7M4 4v4.5h4.5" /><path d="M12 8v4.5l3 2" /></svg>,
-  pick: (
-    <svg {...shortcutIcon}>
-      <rect x="4" y="4" width="16" height="16" rx="3.5" />
-      <circle cx="9" cy="9" r="1.1" fill="currentColor" stroke="none" />
-      <circle cx="15" cy="15" r="1.1" fill="currentColor" stroke="none" />
-      <circle cx="15" cy="9" r="1.1" fill="currentColor" stroke="none" />
-      <circle cx="9" cy="15" r="1.1" fill="currentColor" stroke="none" />
-    </svg>
-  ),
-}
-
-function ShortcutsRow({ isCompact }) {
-  const pill = color => ({
-    display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: 8, boxSizing: 'border-box',
-    minHeight: 44, padding: isCompact ? '0 14px' : '0 18px', borderRadius: 999,
-    fontFamily: FONT.display, fontSize: 10.5, fontWeight: 700, letterSpacing: '0.16em', textTransform: 'uppercase',
-    color, background: 'rgba(9,16,21,0.7)', border: `1px solid ${color}55`,
-    textDecoration: 'none', cursor: 'pointer', whiteSpace: 'nowrap',
-    WebkitTapHighlightColor: 'transparent', touchAction: 'manipulation',
-    flex: isCompact ? '1 1 auto' : 'none',
-  })
-  return (
-    <nav aria-label="Shortcuts" className="mid-section mid-dash-shortcuts" style={{ display: 'flex', flexWrap: 'wrap', gap: isCompact ? 8 : 10, margin: isCompact ? '-22px 0 40px' : '-34px 0 56px' }}>
-      <style>{`
-        .mid-dash-shortcuts > * { transition: border-color .2s ease, background .2s ease, transform .2s ease; }
-        .mid-dash-shortcuts > *:hover { background: rgba(21,35,46,0.9) !important; border-color: currentColor !important; transform: translateY(-1px); }
-        @media (prefers-reduced-motion: reduce) { .mid-dash-shortcuts > * { transition: none; } .mid-dash-shortcuts > *:hover { transform: none; } }
-      `}</style>
-      <Link to="/for-you" style={pill(C.primary)}>{SHORTCUT_ICONS.forYou}For You</Link>
-      <Link to="/history" style={pill(C.gold)}>{SHORTCUT_ICONS.history}History</Link>
-      <button type="button" onClick={() => openPickForMe({ realm: 'drama' })} aria-haspopup="dialog" style={pill(C.crystal)}>{SHORTCUT_ICONS.pick}Pick for me</button>
-    </nav>
-  )
-}
-
 // ── Root Dashboard ────────────────────────────────────────────────────────────
+// The same blueprint as Alfheim's and Valhalla's Dashboards (only the
+// realm's colours and wording differ).
 export default function Dashboard({ isCompact = false }) {
   usePageTitle('Midgard')
   const { user, loading: authLoading } = useAuth()
@@ -2198,7 +2094,6 @@ export default function Dashboard({ isCompact = false }) {
     <div style={{ width: '100%', minWidth: 0 }}>
       {/* Spotlight: this week's trending dramas (same cached request as the rail) */}
       <DashHero load={loadTrending} isCompact={isCompact} />
-      <RealmLinks isCompact={isCompact} />
       {/* Stats render while loading (zeros fill in); a failed load shows an
           error with Retry instead of misleading zero counts. */}
       {listError ? (
@@ -2213,15 +2108,14 @@ export default function Dashboard({ isCompact = false }) {
       ) : (
         <StatsRow dramas={dramas} loading={loading || authLoading} isCompact={isCompact} />
       )}
-      {!authLoading && user && <ShortcutsRow isCompact={isCompact} />}
       <TrendingSection isCompact={isCompact} />
       {listReady && <CurrentlyWatchingSection dramas={dramas} airing={airing} onEdit={setEditing} isCompact={isCompact} />}
       {listReady && <ThisWeekSection dramas={dramas} airing={airing} isCompact={isCompact} />}
       <Top10Section isCompact={isCompact} />
       {listReady && <BecauseYouLikedSection dramas={dramas} isCompact={isCompact} />}
       <RecentlyReleasedSection isCompact={isCompact} />
-      <ComingSoon isCompact={isCompact} />
-      <ExploreSection isCompact={isCompact} />
+      <ComingSoon isCompact={isCompact} Header={SectionHeader} />
+      <ExploreSection dramas={dramas} listReady={!authLoading && (!user || !loading)} isCompact={isCompact} />
       {/* Recently Added — uses the shared list, no extra API call */}
       {listReady && <RecentlyAddedSection dramas={dramas} onEdit={setEditing} isCompact={isCompact} />}
       {editing && (

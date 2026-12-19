@@ -3,7 +3,7 @@
 // Every list here goes through the same realm rules as Browse and the
 // Dashboard: Korean / Chinese / Japanese titles only, no animation, reality,
 // talk or news, nothing adult, and posters required for cards.
-import { withCache } from '../../utils/apiCache'
+import { withCache, Uncached } from '../../utils/apiCache'
 import { BLOCKED_GENRES, detectDramaType } from '../../utils/tmdbSearch'
 
 const TMDB_BASE = '/api/tmdb'
@@ -180,3 +180,40 @@ export function ageFrom(birthday, until) {
 
 // ── Person links ──────────────────────────────────────────────────────────────
 export const personPath = id => `?page=Person&id=${encodeURIComponent(id)}`
+
+// ── Dashboard: the Explore pool ───────────────────────────────────────────────
+// Explore draws from a broad pool built from four differently made slices
+// for each of Korean, Chinese and Japanese: well-known, critically liked, one
+// random genre and one random era. Every slice keeps the realm rules (no
+// animation, reality, talk or news, nothing adult) and leaves out titles
+// rated below 6.5 or with too few votes to tell. A random page of each is
+// read; the pool is kept for a few hours (12 requests when it's rebuilt).
+const EXPLORE_LANGS = ['ko', 'zh', 'ja']
+const EXPLORE_GENRES = [10759, 35, 80, 9648, 10765, 10768, 10751]
+const EXPLORE_ERAS = [['1990-01-01', '2004-12-31'], ['2005-01-01', '2012-12-31'], ['2013-01-01', '2018-12-31'], ['2019-01-01', null]]
+const randomOf = list => list[Math.floor(Math.random() * list.length)]
+const randomPage = max => Math.floor(Math.random() * max) + 1
+
+export function loadExplorePool() {
+  return withCache('tmdb:dash:explore:v2', 3 * HOUR, async () => {
+    const genre = randomOf(EXPLORE_GENRES)
+    const [from, to] = randomOf(EXPLORE_ERAS)
+    const base = { without_genres: WITHOUT_BLOCKED, include_adult: 'false', 'vote_average.gte': 6.5 }
+    const slices = [
+      { sort_by: 'popularity.desc', 'vote_count.gte': 40, page: randomPage(8) },
+      { sort_by: 'vote_average.desc', 'vote_count.gte': 150, page: randomPage(4) },
+      { sort_by: 'popularity.desc', 'vote_count.gte': 25, with_genres: genre, page: randomPage(3) },
+      { sort_by: 'popularity.desc', 'vote_count.gte': 25, 'first_air_date.gte': from, 'first_air_date.lte': to || isoDay(), page: randomPage(3) },
+    ]
+    const settled = await Promise.allSettled(EXPLORE_LANGS.flatMap(lang =>
+      slices.map(slice => tmdbGet('discover/tv', { ...base, ...slice, with_original_language: lang }))))
+    if (settled.every(r => r.status === 'rejected')) throw new Error('Could not reach TMDB', { cause: settled[0].reason })
+    const seen = new Set()
+    const pool = settled
+      .flatMap(r => (r.status === 'fulfilled' ? r.value.results || [] : []))
+      .filter(it => isRealmItem(it) && !seen.has(it.id) && seen.add(it.id))
+    // An empty pool isn't kept, so the next visit tries again
+    if (!pool.length) throw new Uncached([])
+    return pool
+  }, { persist: true })
+}

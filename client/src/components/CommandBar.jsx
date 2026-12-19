@@ -9,6 +9,8 @@ import { themeVars, WORLD_THEME, REALM_META, entryHref } from './featureTheme'
 import { useFeatureDialog } from './useFeatureDialog'
 import { openPickForMe, commandShortcutLabel } from '../utils/globalUi'
 import { I } from './FeatureIcons'
+import { matchScore, MATCH_MIN } from '../utils/searchRank'
+import { entryTitles } from '../utils/entryTitles'
 import './Features.css'
 
 const PAGES = [
@@ -103,10 +105,12 @@ function Palette({ onClose }) {
     const query = norm(q).trim()
     const out = []
     if (query && user) {
+      // Same matcher as My List and the realm searches: accents, punctuation,
+      // word order, initials and small typos forgiven, every stored title
       const hits = titles
-        .map(e => ({ e, s: score(e.title, query) }))
-        .filter(x => x.s > 0)
-        .sort((a, b) => b.s - a.s || a.e.title.localeCompare(b.e.title))
+        .map(e => ({ e, s: matchScore(q, entryTitles(e)) }))
+        .filter(x => x.s >= MATCH_MIN)
+        .sort((a, b) => b.s - a.s || String(a.e.title).localeCompare(String(b.e.title)))
         .slice(0, 8)
       if (hits.length) out.push({ section: 'Your lists' })
       for (const { e } of hits) {
@@ -160,7 +164,6 @@ function Palette({ onClose }) {
 
   const selectable = options.filter(o => !o.section)
   const current = selectable[Math.min(active, selectable.length - 1)]
-  useEffect(() => { setActive(0) }, [q])
   useEffect(() => {
     const el = current && listRef.current?.querySelector(`[data-key="${CSS.escape(current.key)}"]`)
     el?.scrollIntoView({ block: 'nearest' })
@@ -187,7 +190,7 @@ function Palette({ onClose }) {
             aria-autocomplete="list"
             placeholder={user ? 'Search your lists, pages, or a realm…' : 'Go to a page or search a realm…'}
             value={q}
-            onChange={e => setQ(e.target.value)}
+            onChange={e => { setQ(e.target.value); setActive(0) }}
             onKeyDown={onKeyDown}
             autoComplete="off"
             spellCheck="false"
