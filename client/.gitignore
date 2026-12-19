@@ -37,3 +37,9 @@ Thumbs.db
 
 # ── TypeScript (if added later) ───────────────────────────────────────────────
 *.tsbuildinfo
+
+# ── Playwright (npm run test:e2e) ─────────────────────────────────────────────
+test-results/
+playwright-report/
+blob-report/
+playwright/.cache/

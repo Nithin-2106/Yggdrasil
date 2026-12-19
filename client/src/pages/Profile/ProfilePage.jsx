@@ -27,6 +27,7 @@ const Icon = {
   gear: <svg className="yp-i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3" /><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1L7 17M17 7l2.1-2.1" /></svg>,
   spark: <svg className="yp-i" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8z" /><path d="M19 16l.7 2 2 .7-2 .7-.7 2-.7-2-2-.7 2-.7z" /></svg>,
   history: <svg className="yp-i" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7" /><path d="M3 4v5h5" /><path d="M12 8v4l3 2" /></svg>,
+  heart: <svg className="yp-i" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20s-7.5-4.6-7.5-10A4.3 4.3 0 0 1 12 7.4 4.3 4.3 0 0 1 19.5 10c0 5.4-7.5 10-7.5 10z" /></svg>,
   calendar: <svg className="yp-i" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2" /><path d="M3 10h18M8 3v4M16 3v4" /></svg>,
   leave: <svg className="yp-i" viewBox="0 0 24 24" aria-hidden="true"><path d="M14 4h5v16h-5" /><path d="M10 8l-4 4 4 4" /><path d="M6 12h10" /></svg>,
 }
@@ -632,6 +633,9 @@ function ProfileView() {
           <span className="yp-orn" aria-hidden="true" />
           <span>View Analytics</span>
           <span className="yp-orn" aria-hidden="true" />
+        </button>
+        <button type="button" className="yp-ghost" onClick={() => navigate('/taste')}>
+          {Icon.heart}<span>Your taste</span>
         </button>
         <div className="yp-actions-row">
           <button type="button" className="yp-ghost" onClick={() => navigate('/for-you')}>

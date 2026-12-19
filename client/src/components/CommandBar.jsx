@@ -28,6 +28,7 @@ const PAGES = [
   { label: 'For You', hint: 'Recommendations from your ratings', to: '/for-you', rune: 'ᚷ', words: 'recommendations suggest discover' },
   { label: 'History', hint: 'Everything you watched and read', to: '/history', rune: 'ᛞ', words: 'log activity timeline streak calendar' },
   { label: 'Analytics', hint: 'Stats and charts', to: '/analytics', rune: 'ᚨ', words: 'stats charts numbers tags' },
+  { label: 'Your taste', hint: 'What you love, from your scores', to: '/taste', rune: 'ᚷ', words: 'taste profile favourite favorite creators studios directors authors crowd sweet spot blind spots' },
   { label: 'Year in Review', hint: 'Your saga of the year', to: '/review', rune: 'ᛃ', words: 'year review recap wrapped' },
   { label: 'Account settings', hint: 'Password, email, backup', to: '/account', rune: 'ᚱ', words: 'settings password email export import backup delete' },
   { label: 'Profile', hint: 'Your legend', to: '/profile', rune: 'ᛗ', words: 'profile sign in sign out' },

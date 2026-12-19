@@ -1,0 +1,87 @@
+import { SectionHeader, HorizontalScroll, Placeholder } from '../../../components/dashboard/DashUI'
+import { sectionGap } from '../../../components/dashboard/dashKit'
+import { tmdbPosterProps } from '../../../utils/display'
+import { C, FONT } from '../theme'
+import { kindOf, localDay, dayDiff } from '../entryShared'
+import InfoLink from '../InfoLink'
+import { AIRING_STATUSES } from './useAiring'
+
+function ThisWeekDay({ day, items, isCompact }) {
+  const diff = dayDiff(day)
+  const [y, m, d] = day.split('-').map(Number)
+  const date = new Date(y, m - 1, d)
+  const weekday = diff === 0 ? 'Today' : diff === 1 ? 'Tomorrow' : date.toLocaleDateString('en-GB', { weekday: 'long' })
+  const isToday = diff === 0
+  const accent = isToday ? C.gold : items.length ? C.primary : C.textDim
+
+  return (
+    <div style={{
+      flexShrink: 0, width: isCompact ? 156 : 196, scrollSnapAlign: 'start', boxSizing: 'border-box',
+      position: 'relative', borderRadius: 14, padding: isCompact ? '12px 10px' : '14px 12px',
+      background: isToday
+        ? `radial-gradient(120% 70% at 50% 0%, ${C.gold}1c, transparent 70%), linear-gradient(180deg, rgba(21,35,46,0.78), rgba(14,24,32,0.62))`
+        : 'linear-gradient(180deg, rgba(21,35,46,0.62), rgba(14,24,32,0.5))',
+      border: `1px solid ${isToday ? C.borderGold : 'rgba(255,255,255,0.06)'}`,
+      opacity: items.length ? 1 : 0.6,
+    }}>
+      <div style={{ display: 'flex', alignItems: 'baseline', justifyContent: 'space-between', gap: 8, marginBottom: 10 }}>
+        <span style={{ fontFamily: FONT.display, fontSize: isCompact ? 10 : 11, fontWeight: 700, letterSpacing: '0.18em', textTransform: 'uppercase', color: accent, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+          {weekday}
+        </span>
+        <span aria-hidden="true" style={{ fontFamily: FONT.display, fontSize: isCompact ? 15 : 17, fontWeight: 700, color: isToday ? C.gold : C.textMuted }}>{d}</span>
+      </div>
+      {items.length === 0 ? (
+        <div role="img" aria-label={`Nothing airs ${weekday === 'Today' || weekday === 'Tomorrow' ? weekday.toLowerCase() : `on ${weekday}`}`} style={{ height: 2, borderRadius: 2, marginTop: 18, background: `linear-gradient(90deg, transparent, ${C.textDim}55, transparent)` }} />
+      ) : (
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+          {items.map(({ drama, next }) => {
+            const sTotal = Number(drama.season?.total) || 0
+            const epText = `${next.season_number > 1 || sTotal > 1 ? `S${next.season_number} · ` : ''}Ep ${next.episode_number}`
+            return (
+              <InfoLink
+                key={drama._id}
+                id={drama.tmdbId}
+                aria-label={`${drama.title}, ${epText}, ${weekday}`}
+                style={{ display: 'flex', gap: 9, alignItems: 'center', borderRadius: 10, padding: 4, margin: -4, minHeight: 44 }}
+              >
+                <span style={{ width: 34, height: 50, flexShrink: 0, borderRadius: 6, overflow: 'hidden', background: C.surface, border: '1px solid rgba(255,255,255,0.08)' }}>
+                  {drama.coverImage
+                    ? <img {...tmdbPosterProps(drama.coverImage, '34px')} alt="" loading="lazy" decoding="async" style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }} />
+                    : <Placeholder size={14} />}
+                </span>
+                <span style={{ minWidth: 0, display: 'flex', flexDirection: 'column', gap: 3 }}>
+                  <span style={{ fontSize: 12, fontWeight: 600, color: C.text, lineHeight: 1.3, overflow: 'hidden', display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflowWrap: 'anywhere' }}>{drama.title}</span>
+                  <span style={{ fontFamily: FONT.display, fontSize: 9.5, letterSpacing: '0.12em', color: C.aurora }}>{epText}</span>
+                </span>
+              </InfoLink>
+            )
+          })}
+        </div>
+      )}
+    </div>
+  )
+}
+
+// A 7-day strip of upcoming episodes for listed Watching / Plan to Watch
+// series. Hidden when nothing airs this week.
+export default function ThisWeekSection({ dramas, airing, isCompact }) {
+  const days = Array.from({ length: 7 }, (_, i) => localDay(i))
+  const byDay = new Map(days.map(d => [d, []]))
+  for (const drama of dramas) {
+    if (drama.tmdbId == null || kindOf(drama) !== 'tv' || !AIRING_STATUSES.has(drama.status)) continue
+    const next = airing[String(drama.tmdbId)]
+    if (next?.air_date && byDay.has(next.air_date)) byDay.get(next.air_date).push({ drama, next })
+  }
+  const total = days.reduce((n, d) => n + byDay.get(d).length, 0)
+  if (!total) return null
+  for (const d of days) byDay.get(d).sort((a, b) => (a.drama.status === 'Watching' ? -1 : 0) - (b.drama.status === 'Watching' ? -1 : 0))
+
+  return (
+    <section className="mid-section" style={sectionGap(isCompact)} aria-label="This week">
+      <SectionHeader title="This Week" rune="ᛃ" count={total} isCompact={isCompact} />
+      <HorizontalScroll isCompact={isCompact} gap={isCompact ? '8px' : '12px'} paddingTop="4px" paddingBottom="6px" scrollAmount={420}>
+        {days.map(day => <ThisWeekDay key={day} day={day} items={byDay.get(day)} isCompact={isCompact} />)}
+      </HorizontalScroll>
+    </section>
+  )
+}

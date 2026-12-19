@@ -5,7 +5,7 @@
 //
 // The chain lives in the URL (?sort=country.asc,rating.desc) so Back keeps
 // it, and the last one used in each realm is remembered on this device.
-import { useCallback, useMemo } from 'react'
+import { useCallback, useMemo, useRef } from 'react'
 import { useSearchParams } from 'react-router-dom'
 
 const MAX_SORT_LEVELS = 3
@@ -79,7 +79,18 @@ export function useSortChain(realm, { validKeys, defaultChain, defaultDir = () =
 
   const isDefault = formatSortChain(chain) === formatSortChain(defaultChain)
 
-  const write = useCallback(next => {
+  // The router applies URL updates in a transition, so two quick clicks can
+  // both see the chain from before the first one. `pending` holds the chain
+  // just written, with the chain it replaced: while the URL still shows that
+  // old chain, toggle/remove build on the pending one instead.
+  const pending = useRef(null)
+  const latest = useCallback(() => {
+    const p = pending.current
+    return p && p.base === formatSortChain(chain) ? p.next : chain
+  }, [chain])
+
+  const write = useCallback((next, base) => {
+    pending.current = { base, next }
     const text = formatSortChain(next)
     const isDef = text === formatSortChain(defaultChain)
     try {
@@ -96,24 +107,27 @@ export function useSortChain(realm, { validKeys, defaultChain, defaultDir = () =
   }, [defaultChain, param, realm, setSearchParams])
 
   const toggle = useCallback(key => {
-    const i = chain.findIndex(s => s.key === key)
+    const base = formatSortChain(chain)
+    const now = latest()
+    const put = next => write(next, base)
+    const i = now.findIndex(s => s.key === key)
     if (i >= 0) {
-      write(chain.map((s, j) => (j === i ? { ...s, dir: s.dir === 'asc' ? 'desc' : 'asc' } : s)))
+      put(now.map((s, j) => (j === i ? { ...s, dir: s.dir === 'asc' ? 'desc' : 'asc' } : s)))
       return
     }
     const level = { key, dir: defaultDir(key) }
-    if (isDefault) { write([level]); return }
-    const next = [...chain, level]
+    if (formatSortChain(now) === formatSortChain(defaultChain)) { put([level]); return }
+    const next = [...now, level]
     // Keep the first column (the grouping) and the newest ones
-    write(next.length > MAX_SORT_LEVELS ? [next[0], ...next.slice(-(MAX_SORT_LEVELS - 1))] : next)
-  }, [chain, isDefault, defaultDir, write])
+    put(next.length > MAX_SORT_LEVELS ? [next[0], ...next.slice(-(MAX_SORT_LEVELS - 1))] : next)
+  }, [chain, latest, defaultChain, defaultDir, write])
 
   const remove = useCallback(key => {
-    const next = chain.filter(s => s.key !== key)
-    write(next.length ? next : defaultChain)
-  }, [chain, defaultChain, write])
+    const next = latest().filter(s => s.key !== key)
+    write(next.length ? next : defaultChain, formatSortChain(chain))
+  }, [chain, latest, defaultChain, write])
 
-  const reset = useCallback(() => write(defaultChain), [defaultChain, write])
+  const reset = useCallback(() => write(defaultChain, formatSortChain(chain)), [chain, defaultChain, write])
 
   return { chain, isDefault, toggle, remove, reset }
 }

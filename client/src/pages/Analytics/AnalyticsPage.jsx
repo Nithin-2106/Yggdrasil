@@ -565,6 +565,7 @@ export default function AnalyticsPage() {
             <Panel id="yz-genres" title="Taste" rune="ᚷ" note="genres · count and your average score" className="ya-span-7">
               {genres.loved && <p className="yz-callout">You rate <b>{genres.loved.label}</b> highest, averaging <b>{genres.loved.score.toFixed(1)}</b>.</p>}
               <Bars rows={genres.rows} color={R.color} score emptyText="No genres recorded yet." />
+              <Link to="/taste" className="yz-more">See your taste profile: creators, crowd, sweet spots<span aria-hidden="true"> →</span></Link>
             </Panel>
             <Panel id="yz-scores" title="Your scores" rune="ᛏ" note="1 to 10" className="ya-span-5">
               <Columns data={scoreCols} color={R.color} unit="titles" label="Scores" emptyText="Rate titles to see how you score." />

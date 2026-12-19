@@ -6,7 +6,7 @@
 // Desktop (1024px and up), one 68px glass bar:
 //   [emblem + realm name]   Dashboard · Browse · My List · Discover ▾   [search] [Ctrl K] [profile] [tree]
 // "Discover" opens a two-column panel: Explore (Rankings, Top this season,
-// Compare) and Your saga (For You, History, Pick for me).
+// Compare) and Your saga (For You, History, Your taste, Pick for me).
 // Phones and tablets: emblem + name, command, profile and a menu button that
 // opens a panel with the search field, the three main pages, the six extras
 // as a two-column grid of tiles, and the way back to Yggdrasil.
@@ -33,6 +33,7 @@ const ICON_PATHS = {
   compare:   <><path d="M12 4v16M8 20h8" /><path d="M5 7h14" /><path d="M5 7 2.5 13a3 3 0 0 0 5 0z" /><path d="m19 7-2.5 6a3 3 0 0 0 5 0z" /></>,
   forYou:    <><path d="M12 3.5 13.9 9l5.6 1.9-5.6 1.9L12 18.5l-1.9-5.7L4.5 10.9 10.1 9z" /><path d="M18.5 16.5v4M16.5 18.5h4" /></>,
   history:   <><path d="M4 12a8 8 0 1 0 2.4-5.7" /><path d="M4 4v3.5h3.5" /><path d="M12 8v4.2l2.8 1.8" /></>,
+  taste:     <path d="M12 20s-7.5-4.6-7.5-10A4.3 4.3 0 0 1 12 7.4 4.3 4.3 0 0 1 19.5 10c0 5.4-7.5 10-7.5 10z" />,
   pick:      <><rect x="4" y="4" width="16" height="16" rx="3.5" /><circle cx="9" cy="9" r=".9" fill="currentColor" /><circle cx="15" cy="15" r=".9" fill="currentColor" /><circle cx="15" cy="9" r=".9" fill="currentColor" /><circle cx="9" cy="15" r=".9" fill="currentColor" /><circle cx="12" cy="12" r=".9" fill="currentColor" /></>,
   command:   <><rect x="3" y="5" width="18" height="14" rx="3" /><path d="m7 10 3 2-3 2M12.5 14.5H17" /></>,
   search:    <><circle cx="10.5" cy="10.5" r="6.5" /><path d="M15.5 15.5 21 21" /></>,
@@ -202,7 +203,7 @@ export default function RealmNav({ C, FONT, realmKey, name, runes, Emblem, Tree,
       onNavigate: () => navigate(compareHref(realmKey, readCompareSet(realmKey)), { state: navState }),
     },
   ]
-  // For You, History and Pick for me need an account: signed out, each one
+  // For You, History, Your taste and Pick for me need an account: signed out, each one
   // goes to sign-in, which brings you back afterwards
   const signInFor = from => ({ to: '/profile', state: { from } })
   const saga = [
@@ -210,6 +211,8 @@ export default function RealmNav({ C, FONT, realmKey, name, runes, Emblem, Tree,
       ...(signedOut ? signInFor('/for-you') : { to: '/for-you' }) },
     { key: 'history', label: 'History', note: 'Everything you watched and read', icon: 'history',
       ...(signedOut ? signInFor('/history') : { to: '/history' }) },
+    { key: 'taste', label: 'Your taste', note: 'The creators and stories you love', icon: 'taste',
+      ...(signedOut ? signInFor('/taste') : { to: '/taste' }) },
     { key: 'pick', label: 'Pick for me', note: 'A random title from your plans', icon: 'pick',
       ...(signedOut ? signInFor(here) : { action: () => openPickForMe({ realm: realmKey }), popup: 'dialog' }) },
   ]

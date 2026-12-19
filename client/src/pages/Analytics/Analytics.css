@@ -224,6 +224,12 @@
 .yz-empty { margin: 8px 0; font-family: var(--story); font-style: italic; font-size: 16px; color: var(--dim); text-align: center; }
 .yz-h3 { margin: 18px 0 10px; font-size: 10px; letter-spacing: .28em; text-transform: uppercase; color: var(--muted); font-weight: 600; }
 .yz-callout { margin: -4px 0 14px; font-family: var(--story); font-size: 17px; color: var(--muted); }
+.yz-more {
+  display: inline-flex; align-items: center; min-height: 44px; margin-top: 12px; padding: 0 2px;
+  font-family: var(--story); font-style: italic; font-size: 16px; color: var(--gold-hi); text-decoration: underline;
+  text-decoration-color: rgba(243, 220, 149, .4); text-underline-offset: 4px;
+}
+.yz-more:hover { text-decoration-color: var(--gold-hi); }
 .yz-callout b { color: var(--text); font-family: var(--cinzel); font-size: 14px; }
 
 /* columns */

@@ -49,6 +49,21 @@ export default defineConfig([
     },
   },
 
+  // Playwright end-to-end suite and its test server — Node environment.
+  // (The browser-side callbacks passed to page.evaluate only touch
+  // window/document/localStorage, declared here too.)
+  {
+    files: ['e2e/**/*.{js,mjs}'],
+    extends: [js.configs.recommended],
+    languageOptions: {
+      globals: { ...globals.node, ...globals.browser },
+    },
+    rules: {
+      // `{ signedIn: _ }` asks Playwright for a fixture only for its effect
+      'no-unused-vars': ['error', { argsIgnorePattern: '^_', varsIgnorePattern: '^_' }],
+    },
+  },
+
   // Root-level config files (this file, vite.config.js, vitest.config.js)
   {
     files: ['*.config.js'],

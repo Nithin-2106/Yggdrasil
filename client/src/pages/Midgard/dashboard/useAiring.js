@@ -1,0 +1,32 @@
+import { useState, useEffect, useMemo } from 'react'
+import { fetchTvSlim, mapLimit } from '../../../utils/tmdbSearch'
+import { kindOf } from '../entryShared'
+
+// ── 8. AIRING: next episodes of listed shows ─────────────────────────────────
+// tv/{id} for each listed series that is Watching or Plan to Watch, at most
+// four requests at a time, kept for the browser session. Resolves to
+// { [tmdbId]: next_episode_to_air | null }.
+export const AIRING_STATUSES = new Set(['Watching', 'Plan to Watch'])
+
+export function useAiring(dramas, enabled) {
+  const idsKey = useMemo(() => {
+    const ids = new Set()
+    for (const d of dramas) {
+      if (d.tmdbId != null && kindOf(d) === 'tv' && AIRING_STATUSES.has(d.status)) ids.add(String(d.tmdbId))
+    }
+    return [...ids].sort().join(',')
+  }, [dramas])
+  const [airing, setAiring] = useState({})
+
+  useEffect(() => {
+    if (!enabled || !idsKey) return
+    let cancelled = false
+    const ids = idsKey.split(',')
+    mapLimit(ids, 4, id => fetchTvSlim(id).then(d => {
+      if (!cancelled) setAiring(a => (a[id] === d.next_episode_to_air ? a : { ...a, [id]: d.next_episode_to_air }))
+    })).catch(() => { /* each show fails on its own */ })
+    return () => { cancelled = true }
+  }, [idsKey, enabled])
+
+  return airing
+}

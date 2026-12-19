@@ -141,7 +141,42 @@ npm test         # vitest (API route tests, incl. auth + CRUD ownership checks)
 npm run build    # production build
 ```
 
-CI runs lint → test → build on every push via GitHub Actions.
+### End-to-end tests
+
+Playwright drives the real app in Chromium (desktop 1280×800 and a 375×812
+phone) against the real `/api` handlers and a throwaway in-memory MongoDB. No
+`.env`, accounts or network needed: AniList, TMDB, MangaUpdates and the cover
+image hosts are stubbed with fixed fixture data, and the sign-up email is
+caught by the test server.
+
+```bash
+npx playwright install chromium   # once
+npm run test:e2e                  # whole suite, headless
+npm run test:e2e:ui               # Playwright's UI mode, to watch or debug
+npx playwright show-report        # last HTML report (traces on retried tests)
+```
+
+How it fits together (all in `client/e2e/`):
+
+- `server.mjs` starts MongoDB in memory and Vite on port 5199 (set `E2E_PORT` to change it), and serves
+  `/api/*` by loading the real handler files the way Vercel routes them.
+  Server-side `fetch` to Brevo is answered locally (the code is kept for the
+  tests at `GET /__e2e/code?email=`, which exists only on this server); any
+  other outgoing request throws.
+- `fixtures/` holds the browser-side stubs (a small GraphQL executor over a
+  fake AniList catalogue, a fake TMDB, a tiny PNG for every poster) and the
+  shared `test`, which gives each test a fresh account and its own client IP
+  and fails it on any page error, `console.error`, 5xx or request to the
+  internet that no stub answered.
+- The specs cover the landing page, sign-up/sign-in, each realm's
+  dashboard, Browse, Search → Info → My List (add, edit, delete, undo), Top 10,
+  My List's sort chain, and phone layouts.
+
+The production Content-Security-Policy isn't served by Vite, so it's checked
+by the unit test `api/__tests__/csp.test.js` instead.
+
+CI runs lint → test → build, then the end-to-end suite, on every push via
+GitHub Actions; a failed run uploads the Playwright report and traces.
 
 ---
 
