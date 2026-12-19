@@ -80,7 +80,7 @@ export function compactNumber(n) {
 }
 
 /** Only http(s) links leave the app; anything else is dropped. */
-export const safeLink = url => safeHttpUrl(url)
+const safeLink = url => safeHttpUrl(url)
 
 /**
  * The episode list for the Info page: AniList's airing schedule (what aired

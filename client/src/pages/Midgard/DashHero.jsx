@@ -12,7 +12,7 @@ import DashSpotlight, { SpotlightSkeleton, PlusIcon } from '../../components/Das
 const SLIDES = 5
 
 // "+ Plan to watch", or the title's status when it's already in the list
-function HeroListButton({ slide }) {
+function HeroListButton({ slide, onAdded }) {
   const list = useMyList()
   const [busy, setBusy] = useState(false)
   if (!list.signedIn || !list.ready) return null
@@ -30,6 +30,7 @@ function HeroListButton({ slide }) {
     setBusy(true)
     try {
       const saved = await list.add(slide.media, 'tv', 'Plan to Watch')
+      onAdded?.()
       list.showMessage(saved ? `Added “${slide.title}” as Plan to Watch` : `“${slide.title}” was already in your list`)
     } catch (err) {
       console.error('Spotlight add error:', err)
@@ -94,7 +95,7 @@ export default function DashHero({ load, isCompact }) {
       slides={slides}
       label="Spotlight: trending dramas"
       linkState={MID_NAV}
-      renderAction={slide => <HeroListButton slide={slide} />}
+      renderAction={(slide, onAdded) => <HeroListButton slide={slide} onAdded={onAdded} />}
     />
   )
 }

@@ -2,10 +2,13 @@
 // same in every realm (only the colours, from the realm's theme, differ).
 // Each realm turns its own data into slides (see the realm's hero file):
 //   { id, title, to, art, artIsCover, poster, score, meta: [], genres: [], synopsis }
-// and passes `renderAction(slide)` for the "Plan to …" / status button.
+// and passes `renderAction(slide, onAdded)` for the "Plan to …" / status
+// button; it calls `onAdded()` once the title is in the list, so focus moves
+// to the View link rather than dropping to the page when the button is
+// replaced by the title's status.
 //
-// It turns every 8 seconds; it waits while hovered or focused and while the
-// tab is hidden, stops when paused, and never turns on its own with reduced
+// It turns every 8 seconds; it waits while hovered or keyboard-focused and
+// while the tab is hidden, stops when paused, and never turns on its own with reduced
 // motion. Prev/next, the dots and a sideways swipe move it by hand. The
 // banner has a fixed height and every line in it is clamped (DashSpotlight.css),
 // so the buttons and controls never move from one slide to the next.
@@ -79,6 +82,11 @@ export function PlusIcon() {
   return <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14" /></svg>
 }
 
+// Keyboard focus only: a mouse click on Next shouldn't stop the rotation.
+function keyboardFocus(el) {
+  try { return !!el?.matches(':focus-visible') } catch { return true }
+}
+
 /** The banner's place while its data loads: same size, so nothing jumps. */
 export function SpotlightSkeleton({ theme }) {
   return <div className="ygg-hero ygg-hero-skeleton" aria-hidden="true" style={heroVars(theme)} />
@@ -92,6 +100,15 @@ export default function DashSpotlight({ theme, slides, label, linkState, renderA
   const [focused, setFocused] = useState(false)
   const [stopped, setStopped] = useState(false) // the reader pressed Pause
   const touch = useRef(null)
+  const [actionsEl, setActionsEl] = useState(null)
+  // Only when focus was on the action button (or fell to the page as it
+  // unmounted), so a reader who has moved on keeps their place
+  const onAdded = useCallback(() => {
+    const view = actionsEl?.querySelector('.ygg-hero-view')
+    const active = document.activeElement
+    const lost = !active || active === document.body || actionsEl?.contains(active)
+    if (view?.isConnected && lost) view.focus({ preventScroll: true })
+  }, [actionsEl])
 
   const count = slides.length
   const i = count ? index % count : 0
@@ -128,8 +145,9 @@ export default function DashSpotlight({ theme, slides, label, linkState, renderA
       aria-label={label}
       onMouseEnter={() => setHovered(true)}
       onMouseLeave={() => setHovered(false)}
-      onFocus={() => setFocused(true)}
+      onFocus={e => setFocused(keyboardFocus(e.target))}
       onBlur={e => { if (!e.currentTarget.contains(e.relatedTarget)) setFocused(false) }}
+      onPointerDown={() => setFocused(false)}
       onTouchStart={onTouchStart}
       onTouchEnd={onTouchEnd}
     >
@@ -159,9 +177,9 @@ export default function DashSpotlight({ theme, slides, label, linkState, renderA
             {m.genres.map(g => <span key={g} className="ygg-hero-genre">{g}</span>)}
           </div>
           <p className="ygg-hero-syn">{m.synopsis}</p>
-          <div className="ygg-hero-actions">
-            <Link to={m.to} state={linkState} className="ygg-hero-btn solid" data-no-preview="" aria-label={`View ${m.title}`}>View</Link>
-            {renderAction?.(m)}
+          <div className="ygg-hero-actions" ref={setActionsEl}>
+            <Link to={m.to} state={linkState} className="ygg-hero-btn solid ygg-hero-view" data-no-preview="" aria-label={`View ${m.title}`}>View</Link>
+            {renderAction?.(m, onAdded)}
           </div>
         </div>
       </div>

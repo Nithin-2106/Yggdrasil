@@ -42,7 +42,7 @@ export function RecentMenu({ menu, recent, forget, clear, inline = false, align 
       style={{
         ...(inline
           ? { position: 'relative', marginTop: 8 }
-          : { position: 'absolute', top: 'calc(100% + 6px)', [align]: 0, width: '100%', minWidth, zIndex: 130 }),
+          : { position: 'absolute', top: 'calc(100% + 6px)', [align]: 0, width: '100%', minWidth, zIndex: 20 }),
         maxWidth: inline ? '100%' : 'calc(100vw - 32px)',
         boxSizing: 'border-box', padding: 6, borderRadius: 14,
         background: 'rgba(9,16,21,0.98)',

@@ -952,13 +952,16 @@ function GripIcon({ size = 16 }) {
   )
 }
 
+// Edit / Clear while a new Top 10 order saves
+const BUSY_BTN = { opacity: 0.5, cursor: 'wait' }
+
 // The same card, with the same controls in the same places, as Alfheim's
 // Top 10: ⋯ at the top right; on hover (or after ⋯ / a long press) move
 // left and right arrows over the poster, the drag grip at the poster's
 // bottom centre, and Edit / Clear under it. A mouse can drag the poster
 // itself; on touch screens only the grip starts a drag, so the rail still
 // scrolls. The grip also takes the arrow keys.
-function Top10Card({ entry, index, onEdit, onClear, onMove, onDragStart, dragStyle, dragActive, slotRef, canMove, isCompact }) {
+function Top10Card({ entry, index, onEdit, onClear, onMove, onDragStart, dragStyle, dragActive, slotRef, canMove, busy, isCompact }) {
   const [hovered,     setHovered]     = useState(false)
   const [showActions, setActions]     = useState(false)
   const [confirming,  setConfirming]  = useState(false)
@@ -1229,12 +1232,14 @@ function Top10Card({ entry, index, onEdit, onClear, onMove, onDragStart, dragSty
           position: 'absolute', bottom: 0, left: '50%',
           transform: 'translateX(-50%)', display: showActions ? 'flex' : 'none', gap: 6, zIndex: 10, whiteSpace: 'nowrap',
         }}>
-          <button type="button" onClick={e => { e.stopPropagation(); editFromMenu() }} style={actionBtn(C.primary)}>Edit</button>
+          {/* Off while a new order saves, so they can't act on a slot mid-move */}
+          <button type="button" disabled={busy} onClick={e => { e.stopPropagation(); editFromMenu() }} style={{ ...actionBtn(C.primary), ...(busy && BUSY_BTN) }}>Edit</button>
           <button
             type="button"
+            disabled={busy}
             onClick={e => { e.stopPropagation(); clearFromMenu() }}
             aria-label={confirming ? `Confirm: clear slot ${index + 1}` : `Clear slot ${index + 1}`}
-            style={actionBtn(C.red, confirming)}
+            style={{ ...actionBtn(C.red, confirming), ...(busy && BUSY_BTN) }}
           >{confirming ? 'Confirm' : 'Clear'}</button>
         </div>
       )}
@@ -1423,7 +1428,7 @@ function Top10Section({ isCompact }) {
   // A drag in progress is dropped if the section goes away
   useEffect(() => () => dragRef.current?.abort(), [])
 
-  // The toast offers Undo, which puts the same pick back in that slot
+  // The toast offers Undo, which puts the same pick back (in that slot if still free)
   const clearSlot = async (pos) => {
     if (!user) { signIn(); return }
     if (loading || loadError || reordering) return
@@ -1432,15 +1437,22 @@ function Top10Section({ isCompact }) {
     const r = region
     try {
       const { data } = await axios.delete(`${TOP10_API}/${r}/${pos}`)
-      if (Array.isArray(data?.entries)) setEntries(normaliseEntries(data.entries))
-      else setEntries(es => es.map(e => (e.position === pos ? EMPTY_SLOT(pos - 1) : e)))
+      // The reader may have switched region while this was on its way
+      if (regionRef.current === r) {
+        if (Array.isArray(data?.entries)) setEntries(normaliseEntries(data.entries))
+        else setEntries(es => es.map(e => (e.position === pos ? EMPTY_SLOT(pos - 1) : e)))
+      }
       if (removed?.tmdbId) {
         myList.showUndo(`Removed “${removed.title}” from your ${r} Top 10`, async () => {
-          // Refilled since (and still on screen): don't overwrite the new pick
-          if (regionRef.current === r && entriesRef.current.find(e => e.position === pos)?.tmdbId) {
-            throw new Error('Slot taken')
-          }
-          const { data: put } = await axios.put(`${TOP10_API}/${r}/${pos}`, {
+          // Back into its own slot, or the first free one if that was filled
+          // since. The region's list comes from the server: the one on screen
+          // may be another region's, or still loading.
+          const { data: cur } = await axios.get(`${TOP10_API}/${r}`)
+          const list = normaliseEntries(cur?.entries)
+          const own  = list.find(e => e.position === pos)
+          const slot = own && !own.tmdbId ? pos : list.find(e => !e.tmdbId)?.position
+          if (!slot) throw new Error('No free Top 10 slot')
+          const { data: put } = await axios.put(`${TOP10_API}/${r}/${slot}`, {
             tmdbId: removed.tmdbId, title: removed.title || '', coverImage: removed.coverImage || '',
             year: removed.year ?? null, type: removed.type || '',
           })
@@ -1449,7 +1461,7 @@ function Top10Section({ isCompact }) {
       }
     } catch (err) {
       console.error('Top10 clear error:', err)
-      setActionError(err.response?.data?.message || `Couldn’t clear slot ${pos}. Try again.`)
+      if (regionRef.current === r) setActionError(err.response?.data?.message || `Couldn’t clear slot ${pos}. Try again.`)
     }
   }
 
@@ -1636,6 +1648,7 @@ function Top10Section({ isCompact }) {
               dragStyle={dragStyleFor(i)}
               dragActive={!!drag}
               canMove={canMove}
+              busy={reordering}
               slotRef={el => { slotEls.current[i] = el }}
             />
           ))}

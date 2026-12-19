@@ -277,8 +277,12 @@ export default function Midgard() {
         )}
       />
 
+      {/* No z-index here: it would make <main> a stacking context and trap
+          its modals and lightboxes under the fixed navbar. Being positioned
+          and later in the page, it still paints above the realm's fixed
+          backdrop. */}
       <main style={{
-        position: 'relative', zIndex: 1,
+        position: 'relative',
         maxWidth: 1680, margin: '0 auto',
         padding: isCompact
           ? `calc(92px + ${SAFE_TOP}) max(16px, env(safe-area-inset-right, 0px)) 64px max(16px, env(safe-area-inset-left, 0px))`

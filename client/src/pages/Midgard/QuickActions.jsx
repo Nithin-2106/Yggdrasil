@@ -44,8 +44,8 @@ const MENU_W = 220
 
 // The ⋯ button and its popover. Pass `entry` (a list entry) or `item` + `kind`
 // (a TMDB list item, looked up in the list). `disc` is the visible circle;
-// the hit area is always at least 44px.
-export function QuickMenu({ item, entry: entryProp, kind = 'tv', disc = 28, hit = 44, style, solid = false }) {
+// the hit area is always 44px.
+export function QuickMenu({ item, entry: entryProp, kind = 'tv', disc = 28, style }) {
   const list = useMyList()
   const k = entryProp ? normKind(entryProp.tmdbKind) : normKind(kind)
   const entry = entryProp || (item ? list.find(k, item.id) : null)
@@ -175,7 +175,7 @@ export function QuickMenu({ item, entry: entryProp, kind = 'tv', disc = 28, hit 
         onPointerDown={e => e.stopPropagation()}
         onTouchStart={e => e.stopPropagation()}
         style={{
-          width: hit, height: hit, padding: 0, display: 'grid', placeItems: 'center',
+          width: 44, height: 44, padding: 0, display: 'grid', placeItems: 'center',
           background: 'none', border: 'none', cursor: busy ? 'wait' : 'pointer', zIndex: 4,
           WebkitTapHighlightColor: 'transparent', touchAction: 'manipulation',
           ...style,
@@ -183,7 +183,7 @@ export function QuickMenu({ item, entry: entryProp, kind = 'tv', disc = 28, hit 
       >
         <span style={{
           width: disc, height: disc, borderRadius: '50%', display: 'grid', placeItems: 'center',
-          background: solid ? 'rgba(9,16,21,0.7)' : C.veil,
+          background: C.veil,
           border: `1px solid ${open ? C.gold : C.borderGold}`,
           boxShadow: open ? `0 0 12px ${C.gold}55` : 'none',
           opacity: busy ? 0.55 : 1, transition: 'border-color .2s, box-shadow .2s, opacity .2s',

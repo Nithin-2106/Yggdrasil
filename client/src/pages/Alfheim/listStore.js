@@ -220,9 +220,10 @@ export async function addEntry(fields, status) {
   }
 }
 
-// Server-owned fields are left out when an entry is put back
-// (and the device-only "waiting to sync" mark)
-const SERVER_FIELDS = ['_id', 'userId', 'createdAt', 'updatedAt', '__v', 'pendingSync']
+// Server-owned fields are left out when an entry is put back (and the
+// device-only "waiting to sync" mark). createdAt goes back, so the entry
+// keeps its place in the "Added" order.
+const SERVER_FIELDS = ['_id', 'userId', 'updatedAt', '__v', 'pendingSync']
 export function restorableFields(entry) {
   const out = { ...entry }
   SERVER_FIELDS.forEach(k => delete out[k])

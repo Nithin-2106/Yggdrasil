@@ -60,19 +60,23 @@ export function AuthProvider({ children }) {
     setSessionExpired(true)
   }, [setSessionExpired])
 
-  // Any 401 on a signed request means the login is no longer valid. Before
-  // this, an expired token left you looking signed in while every list came
-  // back empty and every save failed.
+  // Any 401 on a request signed with the current login means that login is
+  // no longer valid. Before this, an expired token left you looking signed
+  // in while every list came back empty and every save failed. A late reply
+  // to a request sent with an older token (before signing in again, here or
+  // in another tab) says nothing about the current login, so it's ignored.
   useEffect(() => {
     const id = axios.interceptors.response.use(
       res => res,
       err => {
         const url = err.config?.url || ''
+        const sentWith = err.config?.headers?.Authorization
+        const current = localStorage.getItem(TOKEN_KEY)
         if (
           err.response?.status === 401 &&
           url.startsWith('/api/') &&
           !AUTH_FORMS.test(url) &&
-          err.config?.headers?.Authorization
+          sentWith && current && sentWith === `Bearer ${current}`
         ) {
           expireSession()
         }
@@ -116,14 +120,37 @@ export function AuthProvider({ children }) {
     lastUserId.current = userId
   }, [userId])
 
-  // Signing out in one tab signs out the others too.
+  // Signing out in one tab signs out the others too, and signing in (or
+  // into another account) in one tab shows that account in the others, so a
+  // tab never shows one account while its requests carry another's token.
   useEffect(() => {
+    // Keep the same object when nothing changed (a renewed token), so the
+    // app doesn't re-render for nothing
+    const show = next => setUser(prev => (JSON.stringify(prev) === JSON.stringify(next) ? prev : next))
     const onStorage = e => {
-      if (e.key === TOKEN_KEY && !e.newValue) setUser(null)
+      if (e.key === TOKEN_KEY) {
+        if (!e.newValue) { setUser(null); return }
+        setSessionExpired(false)
+        // The other tab saves the profile alongside the token; if it isn't
+        // there, ask the server who this token belongs to
+        const cached = readCachedUser()
+        if (cached) { show(cached); return }
+        axios.get('/api/auth/me')
+          .then(({ data }) => {
+            if (localStorage.getItem(TOKEN_KEY) !== e.newValue) return
+            const profile = { ...data }
+            delete profile.token
+            rememberUser(profile)
+            show(profile)
+          })
+          .catch(() => { /* a 401 is handled by the interceptor */ })
+      } else if (e.key === USER_KEY && e.newValue && localStorage.getItem(TOKEN_KEY)) {
+        try { show(JSON.parse(e.newValue)) } catch { /* not a profile */ }
+      }
     }
     window.addEventListener('storage', onStorage)
     return () => window.removeEventListener('storage', onStorage)
-  }, [])
+  }, [setSessionExpired])
 
   // On mount — check if a valid token exists in localStorage
   useEffect(() => {

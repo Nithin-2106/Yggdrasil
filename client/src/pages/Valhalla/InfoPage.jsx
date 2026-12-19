@@ -169,8 +169,8 @@ function CharacterCard({ edge }) {
   const char = edge.node
   return (
     <PortraitCard
-      image={char?.image?.large} name={char?.name?.full}
-      sub={char?.name?.native}
+      image={char?.image?.large} name={char?.name?.full || char?.name?.native || 'Unknown'}
+      sub={char?.name?.full ? char?.name?.native : null}
       badge={edge.role === 'MAIN' ? 'MAIN' : null}
       accent={C.primary}
       to={char?.id ? `/valhalla?page=Character&id=${char.id}` : null}
@@ -180,7 +180,7 @@ function CharacterCard({ edge }) {
 
 function StaffCard({ edge }) {
   const person = edge.node
-  return <PortraitCard image={person?.image?.large} name={person?.name?.full} sub={edge.role} subColor={C.gold} accent={C.gold} to={person?.id ? `/valhalla?page=Person&id=${person.id}` : null} />
+  return <PortraitCard image={person?.image?.large} name={person?.name?.full || 'Unknown'} sub={edge.role} subColor={C.gold} accent={C.gold} to={person?.id ? `/valhalla?page=Person&id=${person.id}` : null} />
 }
 
 // ── Relation card ─────────────────────────────────────────────────────────────
@@ -648,7 +648,8 @@ export default function InfoPage({ anilistId, onBack }) {
   const posterW = isCompact ? 200 : 250
   const posterH = isCompact ? 290 : 362
 
-  const staffEdges = (data.staff?.edges || []).filter(e =>
+  // Unnamed people are left out (AniList sometimes has no name for one)
+  const staffEdges = (data.staff?.edges || []).filter(e => e?.node?.name?.full &&
     ['Story', 'Art', 'Story & Art', 'Original Story', 'Character Design', 'Original Character Design'].includes(e.role)
   ).slice(0, 8)
 

@@ -1,6 +1,6 @@
 // client/src/pages/Alfheim/MyList.jsx
 import { useState, useEffect, useMemo, useRef, useCallback, useId } from 'react'
-import { Link, useSearchParams } from 'react-router-dom'
+import { Link, useLocation, useNavigationType, useSearchParams } from 'react-router-dom'
 import { useIsCompact, useMediaQuery } from '../../hooks/useMediaQuery'
 import { usePageTitle } from '../../hooks/usePageTitle'
 import { C, FONT, FORMAT_COLOR, STATUS_COLOR } from './theme'
@@ -426,6 +426,18 @@ function AddedCell({ at }) {
   )
 }
 
+// A whole row/card that opens the editor. Enter/Space only count when the
+// row itself has focus: on a button inside it (a tag) they do that button's
+// job, not open the editor.
+function editTarget(onEdit, title) {
+  const props = clickable(onEdit, true, { role: 'button' })
+  return {
+    ...props,
+    onKeyDown: e => { if (e.target === e.currentTarget) props.onKeyDown(e) },
+    'aria-label': `Edit ${title}`,
+  }
+}
+
 // ── Anime row (desktop table) ───────────────────────────────────────────────
 function AnimeRow({ anime, index, onNavigate, onEdit, onTag, narrow }) {
   const sc = STATUS_COLOR[anime.status] || C.textMuted
@@ -438,7 +450,7 @@ function AnimeRow({ anime, index, onNavigate, onEdit, onTag, narrow }) {
   // Without one, the row opens the editor instead of being dead.
   const rowProps = canNavigate
     ? { onClick: e => { if (!e.target.closest('a, button')) onNavigate('Info', anime.anilistId) } }
-    : { ...clickable(onEdit), role: 'button', 'aria-label': `Edit ${anime.title}` }
+    : editTarget(onEdit, anime.title)
   const TitleWrap = canNavigate ? Link : 'div'
 
   return (
@@ -554,7 +566,7 @@ function MobileAnimeCard({ anime, onEdit, onTag }) {
   return (
     <div
       className="alf-ml-card"
-      {...(canNavigate ? {} : { ...clickable(onEdit), role: 'button', 'aria-label': `Edit ${anime.title}` })}
+      {...(canNavigate ? {} : editTarget(onEdit, anime.title))}
       style={{
         position: 'relative', overflow: 'hidden',
         display: 'flex', gap: 12, padding: '10px 12px 10px 10px',
@@ -866,7 +878,18 @@ export default function MyList({ onNavigate, onEditingChange }) {
   const { chain, isDefault, toggle, remove: removeSort, reset: resetSort } = useSortChain('alfheim', {
     validKeys: SORT_KEYS, defaultChain: DEFAULT_CHAIN, defaultDir,
   })
+  // The text field keeps its own state and reaches the URL after a pause
   const [searchQuery, setSearch]      = useState(() => searchParams.get('filter') || '')
+  // A new visit from outside (the My List nav link, Back/Forward) brings its
+  // own filter text; our own edits replace the entry, so they're skipped.
+  const location = useLocation()
+  const navType  = useNavigationType()
+  const [seenKey, setSeenKey] = useState(location.key)
+  if (seenKey !== location.key) {
+    setSeenKey(location.key)
+    const urlFilter = searchParams.get('filter') || ''
+    if (navType !== 'REPLACE' && urlFilter !== searchQuery) setSearch(urlFilter)
+  }
   const [sortOpen,    setSortOpen]    = useState(false)
   const [view, setViewState] = useState(readView)
   const setView = v => { setViewState(v); try { localStorage.setItem(VIEW_KEY, v) } catch { /* private mode */ } }
@@ -929,11 +952,23 @@ export default function MyList({ onNavigate, onEditingChange }) {
 
   const retryLoad = () => list.reload()
 
+  // Every filter but the status tab and smart list (picking a tab leaves the
+  // smart list): the tab counts are what each tab would show
+  const narrowedList = useMemo(() => {
+    let list = anime
+    if (activeTag) list = list.filter((a) => hasTag(a, activeTag))
+    // The app-wide matcher: accents, punctuation and word order don't
+    // matter, small typos are forgiven, "aot" finds Attack on Titan; every
+    // title the entry stores counts
+    if (searchQuery.trim()) list = list.filter((a) => entryMatchesQuery(a, searchQuery))
+    return list
+  }, [anime, activeTag, searchQuery])
+
   const counts = useMemo(() => {
-    const map = { All: anime.length }
-    STATUS_TABS.slice(1).forEach((s) => { map[s] = anime.filter((a) => a.status === s).length })
+    const map = { All: narrowedList.length }
+    STATUS_TABS.slice(1).forEach((s) => { map[s] = narrowedList.filter((a) => a.status === s).length })
     return map
-  }, [anime])
+  }, [narrowedList])
 
   // A column/option: the first replaces the default order, each further one
   // sorts within the ones before it, one already chosen reverses
@@ -944,20 +979,13 @@ export default function MyList({ onNavigate, onEditingChange }) {
   const closeSort = useCallback(() => setSortOpen(false), [])
 
   const filtered = useMemo(() => {
-    let list = anime
+    let list = narrowedList
 
     if (activeSmart) list = list.filter((a) => matchesRules(a, activeSmart.rules))
     else if (activeTab !== 'All') list = list.filter((a) => a.status === activeTab)
 
-    if (activeTag) list = list.filter((a) => hasTag(a, activeTag))
-
-    // The app-wide matcher: accents, punctuation and word order don't
-    // matter, small typos are forgiven, "aot" finds Attack on Titan; every
-    // title the entry stores counts
-    if (searchQuery.trim()) list = list.filter((a) => entryMatchesQuery(a, searchQuery))
-
     return [...list].sort(compareByChain(chain, sortValue, tieBreak))
-  }, [anime, activeTab, activeSmart, activeTag, searchQuery, chain])
+  }, [narrowedList, activeTab, activeSmart, chain])
 
   const emptyHintNow = filtered.length === 0
     ? emptyHint({
@@ -971,8 +999,8 @@ export default function MyList({ onNavigate, onEditingChange }) {
     : null
 
   // "Pick for me" (the app-wide picker, set to anime): on All or Plan to Watch
-  const planCount = counts['Plan to Watch'] || 0
-  const canPick   = list.signedIn && !loading && (activeTab === 'All' || activeTab === 'Plan to Watch') && planCount >= 1
+  const hasPlanned = useMemo(() => anime.some((a) => a.status === 'Plan to Watch'), [anime])
+  const canPick   = list.signedIn && !loading && (activeTab === 'All' || activeTab === 'Plan to Watch') && hasPlanned
   const canGaps   = list.signedIn && !loading && !loadError && anime.length > 0
 
   const tabs = STATUS_TABS.map((tab) => ({
@@ -1020,7 +1048,7 @@ export default function MyList({ onNavigate, onEditingChange }) {
           sort={{ onOpen: () => setSortOpen(true), open: sortOpen, lit: !isDefault, label: 'Sort' }}
           view={view}
           onView={setView}
-          pick={canPick ? { onClick: () => openPickForMe({ realm: 'anime' }), label: 'Pick for me' } : null}
+          pick={canPick ? { onClick: () => openPickForMe({ realm: 'anime' }) } : null}
           gaps={canGaps ? { onClick: () => setGapsOpen(true), open: gapsOpen, title: 'Sequels you haven’t added, parts you skipped and totals that changed' } : null}
           smart={list.signedIn ? (
             <SmartListBar
@@ -1048,7 +1076,7 @@ export default function MyList({ onNavigate, onEditingChange }) {
               isDefault={isDefault}
               accent={C.gold}
               ink={C.textMuted}
-              hint={!isCompact}
+              hint={!isCompact && view !== 'grid'}
             />
           ) : null}
           note={list.offline && !loading ? <OfflineNote /> : null}
@@ -1091,6 +1119,8 @@ export default function MyList({ onNavigate, onEditingChange }) {
         <ListGrid
           entries={filtered}
           onEdit={setEditing}
+          onTag={setTag}
+          isCompact={isCompact}
           empty={<EmptyNotice hint={emptyHintNow} compact={isCompact} />}
         />
       ) : isCompact ? (

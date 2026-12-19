@@ -115,11 +115,12 @@ function HamburgerIcon({ open }) {
 
 /**
  * The realm's search field, the same size and place in every realm.
- * `inputProps` (value, onChange, onKeyDown, aria…) go on the <input>;
+ * `inputProps` (value, onChange, onKeyDown, aria-label, placeholder…) go
+ * on the <input>;
  * `wrapProps` on the element holding the input and the recent-searches
  * menu (`children`).
  */
-export function NavSearchField({ mobile = false, label, placeholder, onSubmit, inputProps, wrapProps, children }) {
+export function NavSearchField({ mobile = false, onSubmit, inputProps, wrapProps, children }) {
   return (
     <div {...wrapProps} className={`rn-search${mobile ? ' is-mobile' : ''}`}>
       <div className="rn-search-field">
@@ -129,8 +130,6 @@ export function NavSearchField({ mobile = false, label, placeholder, onSubmit, i
         <input
           type="search"
           className="rn-search-input"
-          aria-label={label}
-          placeholder={placeholder}
           autoComplete="off"
           enterKeyHint="search"
           {...inputProps}
@@ -169,6 +168,14 @@ export default function RealmNav({ C, FONT, realmKey, name, runes, Emblem, Tree,
   const discoverOpen = !isCompact && discoverAt === location.key
   const closeMenu = () => setMenuAt(null)
   const closeDiscover = () => setDiscoverAt(null)
+  // Crossing the breakpoint forgets both, so neither comes back when the
+  // window is resized back across it
+  const [compactAt, setCompactAt] = useState(isCompact)
+  if (compactAt !== isCompact) {
+    setCompactAt(isCompact)
+    setMenuAt(null)
+    setDiscoverAt(null)
+  }
 
   // The bar firms up once the page scrolls under it
   const [scrolled, setScrolled] = useState(() => typeof window !== 'undefined' && window.scrollY > 12)
@@ -254,7 +261,9 @@ export default function RealmNav({ C, FONT, realmKey, name, runes, Emblem, Tree,
   // ── Phone/tablet panel ────────────────────────────────────────────────────
   // Focus moves into the panel on open (the panel itself, so the phone
   // keyboard stays down), Tab stays inside it and the menu button, Escape
-  // closes it, and focus returns to the menu button afterwards.
+  // closes it, the page behind stops scrolling, and focus returns to the
+  // menu button afterwards. The command bar and Pick for me close it: they
+  // open on top and own the keyboard from then on.
   const panelId = useId()
   const menuBtnRef = useRef(null)
   const panelRef = useRef(null)
@@ -263,9 +272,16 @@ export default function RealmNav({ C, FONT, realmKey, name, runes, Emblem, Tree,
     const btn = menuBtnRef.current
     const panel = panelRef.current
     panel?.focus({ preventScroll: true })
+    const savedOverflow = document.body.style.overflow
+    document.body.style.overflow = 'hidden'
+    const close = () => setMenuAt(null)
     const onKey = e => {
-      // (Escape inside the search field's recent list closes only that list)
-      if (e.key === 'Escape' && !e.defaultPrevented) { setMenuAt(null); return }
+      // Ctrl+K / Cmd+K opens the command bar over the menu
+      if ((e.ctrlKey || e.metaKey) && !e.altKey && String(e.key || '').toLowerCase() === 'k') { close(); return }
+      // Handled already (Escape inside the search field's recent list closes
+      // only that list), or meant for a dialog open on top
+      if (e.defaultPrevented || document.activeElement?.closest?.('[aria-modal="true"]')) return
+      if (e.key === 'Escape') { close(); return }
       if (e.key !== 'Tab' || !panel) return
       const nodes = [btn, ...panel.querySelectorAll('a[href], button:not([disabled]), input:not([disabled]), [tabindex]:not([tabindex="-1"])')]
         .filter(n => n && n.getClientRects().length > 0)
@@ -278,8 +294,13 @@ export default function RealmNav({ C, FONT, realmKey, name, runes, Emblem, Tree,
       else if (!e.shiftKey && at === last) { e.preventDefault(); first.focus() }
     }
     document.addEventListener('keydown', onKey)
+    window.addEventListener('ygg:command', close)
+    window.addEventListener('ygg:pick', close)
     return () => {
       document.removeEventListener('keydown', onKey)
+      window.removeEventListener('ygg:command', close)
+      window.removeEventListener('ygg:pick', close)
+      document.body.style.overflow = savedOverflow
       const at = document.activeElement
       if (btn?.isConnected && (!at || at === document.body || panel?.contains(at))) btn.focus({ preventScroll: true })
     }
@@ -316,7 +337,10 @@ export default function RealmNav({ C, FONT, realmKey, name, runes, Emblem, Tree,
             <div
               ref={discoverRef}
               className="rn-discover"
-              onBlur={e => { if (discoverOpen && !e.currentTarget.contains(e.relatedTarget)) closeDiscover() }}
+              // Focus moving elsewhere (Tab) closes it; a click inside that
+              // lands on no focusable thing (relatedTarget null) doesn't, and
+              // clicks outside are handled by the pointerdown listener
+              onBlur={e => { if (discoverOpen && e.relatedTarget && !e.currentTarget.contains(e.relatedTarget)) closeDiscover() }}
             >
               <button
                 ref={discoverBtnRef}

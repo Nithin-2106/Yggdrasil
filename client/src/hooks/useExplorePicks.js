@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
+import { useAuth } from '../context/AuthContext'
 import { EXPLORE_COUNT, pickExplore, readExploreMemory, recallExplore, writeExploreMemory } from '../utils/explorePick'
 
 /**
@@ -6,26 +7,29 @@ import { EXPLORE_COUNT, pickExplore, readExploreMemory, recallExplore, writeExpl
  *   pool       the realm's Explore pool (null while it loads)
  *   ready      false until the reader's list is known (signed out: true),
  *              so the first draw can already leave out what they have
- *   memoryKey  where this tab remembers the draw
+ *   memoryKey  where this tab remembers the draw (kept per account)
  *   exclude    Set of ids in the reader's list
  *   avoidKeys  Set of franchise keys of the reader's list
  *   keysOf, weightOf  see pickExplore
  * Returns { items, ready, refresh }.
  */
-export function useExplorePicks({ pool, ready, memoryKey, exclude, avoidKeys, keysOf, weightOf, count = EXPLORE_COUNT }) {
-  const [state, setState] = useState({ pool: null, items: [], seen: new Set() })
+export function useExplorePicks({ pool, ready, memoryKey: baseKey, exclude, avoidKeys, keysOf, weightOf, count = EXPLORE_COUNT }) {
+  const { user } = useAuth()
+  const memoryKey = `${baseKey}:${user ? (user.id ?? user._id ?? 'me') : 'guest'}`
+  const [state, setState] = useState({ pool: null, key: null, items: [], seen: new Set() })
 
-  // A newly arrived pool shows the remembered draw, or a fresh one (worked
-  // out during render, not in an effect, so there's no empty pass)
-  if (ready && pool && state.pool !== pool) {
-    const kept = recallExplore(readExploreMemory(memoryKey), pool, count)
+  // A newly arrived pool shows the remembered draw (less anything added to
+  // the list since), or a fresh one (worked out during render, not in an
+  // effect, so there's no empty pass)
+  if (ready && pool && (state.pool !== pool || state.key !== memoryKey)) {
+    const kept = recallExplore(readExploreMemory(memoryKey), pool, count, { exclude, avoidKeys, keysOf, weightOf })
     const next = kept || pickExplore(pool, { count, exclude, avoidKeys, keysOf, weightOf })
-    setState({ pool, items: next.items, seen: next.seen })
+    setState({ pool, key: memoryKey, items: next.items, seen: next.seen })
   }
 
   useEffect(() => {
-    if (state.pool) writeExploreMemory(memoryKey, state.items.map(i => i.id), state.seen)
-  }, [state, memoryKey])
+    if (state.pool && state.key) writeExploreMemory(state.key, state.items.map(i => i.id), state.seen)
+  }, [state])
 
   const refresh = useCallback(() => {
     setState(s => {
@@ -33,10 +37,10 @@ export function useExplorePicks({ pool, ready, memoryKey, exclude, avoidKeys, ke
       const next = pickExplore(s.pool, {
         count, exclude, avoidKeys, keysOf, weightOf, seen: s.seen, current: s.items.map(i => i.id),
       })
-      return { pool: s.pool, items: next.items, seen: next.seen }
+      return { ...s, items: next.items, seen: next.seen }
     })
   }, [count, exclude, avoidKeys, keysOf, weightOf])
 
-  const shown = state.pool === pool ? state.items : []
-  return { items: shown, ready: !!(ready && pool && state.pool === pool), refresh }
+  const current = state.pool === pool && state.key === memoryKey
+  return { items: current ? state.items : [], ready: !!(ready && pool && current), refresh }
 }

@@ -138,19 +138,9 @@
   .val-x-lcard:hover .val-x-card-title { color: #F6EFE8; }
 }
 
-/* ── view switch ── */
-.val-x-seg { display: inline-flex; padding: 3px; gap: 2px; border-radius: 999px; background: rgba(16,11,8,0.6); border: 1px solid rgba(245,207,120,0.22); }
-.val-x-seg button {
-  display: inline-grid; place-items: center; width: 36px; height: 32px; border-radius: 999px; border: none; cursor: pointer;
-  color: #8C7B6E; background: transparent; transition: color .2s, background .2s;
-}
-.val-x-seg button[aria-pressed="true"] { color: #0C0806; background: #F5CF78; }
-.val-x-seg button:hover:not([aria-pressed="true"]) { color: #F6EFE8; }
-
 /* Touch screens: every control at least 44px */
 @media (pointer: coarse) {
   .val-x-more, .val-x-chip, .val-x-back { min-height: 44px; }
-  .val-x-seg button { width: 44px; height: 40px; }
   .val-x-textbtn { min-height: 44px; }
   .val-x-spoiler { min-height: 44px; }
 }

@@ -36,9 +36,18 @@ let EmailCode
 const lastCode = (email, purpose) =>
   [...mailbox].reverse().find(m => m.to === email && (!purpose || m.purpose === purpose))?.code
 
+// The sign-up token the register reply gave "this browser", by email; sent
+// along automatically unless a test passes its own.
+const signupTokens = new Map()
 const call = (action, body, headers = {}) => {
+  const email = String(body?.email || '').toLowerCase()
+  const needsToken = action === 'verify-email' || (action === 'resend-code' && body?.purpose === 'signup')
+  if (needsToken && body && !('token' in body) && signupTokens.has(email)) body = { ...body, token: signupTokens.get(email) }
   const { req, res } = mockReqRes({ method: 'POST', query: { action }, body, headers })
-  return handler(req, res).then(() => res)
+  return handler(req, res).then(() => {
+    if (action === 'register' && res._json?.signupToken) signupTokens.set(email, res._json.signupToken)
+    return res
+  })
 }
 
 // Full sign-up: details, then the emailed code.
@@ -576,6 +585,25 @@ describe('Email codes', () => {
     expect((await call('verify-email', { email: details.email, code: second })).statusCode).toBe(201)
   })
 
+  it('someone else registering the same email cannot finish the first sign-up', async () => {
+    await call('register', details)
+    const victimToken = signupTokens.get(details.email)
+    await EmailCode.updateOne({ email: details.email }, { lastSentAt: new Date(Date.now() - 61_000) })
+    // The attacker starts again with the victim's email and their own password
+    await call('register', { username: 'intruder', email: details.email, password: 'attacker1' })
+    const attackerToken = signupTokens.get(details.email)
+    expect(attackerToken).not.toBe(victimToken)
+    // The victim enters the newest code from their inbox: refused, not an account with the attacker's password
+    const res = await call('verify-email', { email: details.email, code: lastCode(details.email, 'signup'), token: victimToken })
+    expect(res.statusCode).toBe(400)
+    expect(res._json.restart).toBe(true)
+    expect(await User.countDocuments()).toBe(0)
+    // Without the token there is no way in at all
+    const none = await call('verify-email', { email: details.email, code: lastCode(details.email, 'signup'), token: 'x'.repeat(32) })
+    expect(none.statusCode).toBe(400)
+    expect(await User.countDocuments()).toBe(0)
+  })
+
   it('a failed send says so plainly and does not block a retry', async () => {
     const res = await call('register', { username: 'bo', email: 'bounce@example.com', password: 'hunter22' })
     expect(res.statusCode).toBe(503)
@@ -657,12 +685,20 @@ describe('Google sign-in', () => {
     expect(await User.countDocuments()).toBe(1)
   })
 
-  it('links to an existing account with the same email', async () => {
-    await User.create({ username: 'thor', email: 'thor@example.com', password: 'hunter22' })
+  it('links to an existing verified account with the same email', async () => {
+    await User.create({ username: 'thor', email: 'thor@example.com', password: 'hunter22', emailVerified: true })
     const res = await call('google', { credential: token({ email: 'thor@example.com', name: 'Thor' }) })
     expect(res._json.user.username).toBe('thor')
     expect(await User.countDocuments()).toBe(1)
     expect((await call('login', { email: 'thor@example.com', password: 'hunter22' })).statusCode).toBe(200)
+  })
+
+  it('linking an unverified account drops the password someone else may have set', async () => {
+    await User.create({ username: 'squatter', email: 'sif@example.com', password: 'hunter22' })
+    const res = await call('google', { credential: token({ email: 'sif@example.com', name: 'Sif' }) })
+    expect(res.statusCode).toBe(200)
+    expect(await User.countDocuments()).toBe(1)
+    expect((await call('login', { email: 'sif@example.com', password: 'hunter22' })).statusCode).toBe(401)
   })
 
   it('picks a free username when the Google name is taken', async () => {

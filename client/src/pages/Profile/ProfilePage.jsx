@@ -229,7 +229,7 @@ function RegisterForm({ onSwitch, onCodeSent, draft }) {
     }
     try {
       const res = await axios.post(`${AUTH_API}/register`, details)
-      onCodeSent(details, res.data?.expiresInMinutes)
+      onCodeSent(details, res.data?.expiresInMinutes, res.data?.signupToken)
     } catch (err) {
       setError(failMessage(err, 'Registration failed. Please try again.'))
       setLoading(false)
@@ -302,7 +302,7 @@ function RegisterForm({ onSwitch, onCodeSent, draft }) {
 }
 
 // "Send a new code" with its one-minute wait.
-function useResend(email, purpose, setError, setInfo) {
+function useResend(email, purpose, setError, setInfo, token) {
   const [wait, setWait] = useState(60)
   const [sending, setSending] = useState(false)
   useEffect(() => {
@@ -315,7 +315,7 @@ function useResend(email, purpose, setError, setInfo) {
     setSending(true)
     setError('')
     try {
-      await axios.post(`${AUTH_API}/resend-code`, { email, purpose })
+      await axios.post(`${AUTH_API}/resend-code`, token ? { email, purpose, token } : { email, purpose })
       setInfo('A new code is on its way.')
       setWait(60)
     } catch (err) {
@@ -341,7 +341,7 @@ function ResendRow({ resend }) {
 }
 
 // ── Verify email (step 2 of sign-up) ─────────────────────────────────────────
-function VerifyForm({ email, minutes, onBack, onRestart }) {
+function VerifyForm({ email, minutes, token, onBack, onRestart }) {
   const { login } = useAuth()
   const navigate  = useNavigate()
   const returnTo  = useReturnPath()
@@ -350,7 +350,7 @@ function VerifyForm({ email, minutes, onBack, onRestart }) {
   const [error,   setError]   = useState('')
   const [info,    setInfo]    = useState('')
   const [restart, setRestart] = useState(false)
-  const resend = useResend(email, 'signup', setError, setInfo)
+  const resend = useResend(email, 'signup', setError, setInfo, token)
 
   const submit = async value => {
     const c = value ?? code
@@ -358,7 +358,7 @@ function VerifyForm({ email, minutes, onBack, onRestart }) {
     setError(''); setInfo('')
     setLoading(true)
     try {
-      const res = await axios.post(`${AUTH_API}/verify-email`, { email, code: c })
+      const res = await axios.post(`${AUTH_API}/verify-email`, { email, code: c, token })
       login(res.data.token, res.data.user)
       navigate(returnTo, { replace: true })
     } catch (err) {
@@ -537,8 +537,6 @@ function ProfileView() {
     })
     return () => { live = false }
   }, [])
-
-  useEffect(() => () => clearTimeout(disarm.current), [])
 
   // Leaving takes a second tap, so a stray click can't sign you out.
   const handleLogout = () => {
@@ -794,9 +792,9 @@ export default function ProfilePage() {
                       key="register"
                       draft={draft}
                       onSwitch={() => setMode('login')}
-                      onCodeSent={(details, minutes) => {
+                      onCodeSent={(details, minutes, token) => {
                         setDraft(details)
-                        setPending({ email: details.email, minutes })
+                        setPending({ email: details.email, minutes, token })
                         setMode('verify')
                       }}
                     />
@@ -806,6 +804,7 @@ export default function ProfilePage() {
                       key="verify"
                       email={pending.email}
                       minutes={pending.minutes}
+                      token={pending.token}
                       onBack={() => setMode('register')}
                       onRestart={() => { setDraft(d => d && { ...d, password: '' }); setMode('register') }}
                     />

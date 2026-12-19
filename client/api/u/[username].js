@@ -58,7 +58,8 @@ async function handler(req, res) {
     MangaTop10.findOne({ userId: user._id }).lean(),
     Top10.find({ userId: user._id }).lean(),
   ])
-  res.setHeader('Cache-Control', 'public, max-age=60, s-maxage=300')
+  // Short CDN life, so turning the profile private takes effect within a minute
+  res.setHeader('Cache-Control', 'public, max-age=30, s-maxage=30')
   return res.json({
     username: user.username,
     profileImage: user.profileImage,

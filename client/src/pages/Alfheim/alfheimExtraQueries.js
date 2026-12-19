@@ -174,7 +174,7 @@ export async function fetchPersonVoiced(id, page) {
 }
 
 // ── Rankings ───────────────────────────────────────────────────────────────
-export const RANK_PER_PAGE = 50
+const RANK_PER_PAGE = 50
 
 export const RANK_TABS = [
   { key: 'top',     label: 'Top rated',    short: 'Top',       rune: 'ᛏ' },

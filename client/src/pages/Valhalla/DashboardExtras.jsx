@@ -20,7 +20,7 @@ const SLIDES = 5
 const FORMAT_LABEL = { MANGA: 'Manga', ONE_SHOT: 'One-shot', NOVEL: 'Novel' }
 
 // "+ Plan to read", or the title's status when it's already in the list
-function HeroListButton({ slide }) {
+function HeroListButton({ slide, onAdded }) {
   const { signedIn, ready, entry, user } = useListEntry(slide.id)
   const [busy, setBusy] = useState(false)
   if (!signedIn || !ready) return null
@@ -35,7 +35,9 @@ function HeroListButton({ slide }) {
   const add = async () => {
     if (busy) return
     setBusy(true)
-    try { await addFromMedia(slide.media, 'Plan to Read', user) } finally { setBusy(false) }
+    try {
+      if (await addFromMedia(slide.media, 'Plan to Read', user)) onAdded?.()
+    } finally { setBusy(false) }
   }
   return (
     <button type="button" className="ygg-hero-btn alt" onClick={add} disabled={busy} aria-busy={busy || undefined} aria-label={`Add ${slide.title} as Plan to Read`}>
@@ -74,7 +76,7 @@ export function HeroBanner({ extras, isCompact }) {
       theme={C}
       slides={slides}
       label="Spotlight: trending manga"
-      renderAction={slide => <HeroListButton slide={slide} />}
+      renderAction={(slide, onAdded) => <HeroListButton slide={slide} onAdded={onAdded} />}
     />
   )
 }

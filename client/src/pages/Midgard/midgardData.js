@@ -48,11 +48,6 @@ export async function tmdbGet(path, params = {}, signal) {
   }
 }
 
-/** tmdbGet through the shared cache (`persist` keeps it across reloads). */
-export function tmdbCached(key, ttl, path, params, signal, persist = false) {
-  return withCache(key, ttl, () => tmdbGet(path, params, signal), { persist })
-}
-
 export const MINUTE = 60 * 1000
 export const HOUR = 60 * MINUTE
 
@@ -66,7 +61,6 @@ export const ORIGINS = [
   { key: 'Jdrama', label: 'Japanese', short: 'JP', langs: ['ja'],       countries: ['JP'] },
 ]
 export const ORIGIN_KEYS = new Set(ORIGINS.map(o => o.key))
-export const originOf = key => ORIGINS.find(o => o.key === key) || null
 
 const BLOCKED_PARAM = [...BLOCKED_GENRES].join(',')
 export const WITHOUT_BLOCKED = BLOCKED_PARAM

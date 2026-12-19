@@ -60,7 +60,7 @@ export function CodeInput({ id, value, onChange, onComplete, invalid, disabled, 
 // ── Password strength ─────────────────────────────────────────────────────────
 const LEVELS = ['Too short', 'Weak', 'Fair', 'Good', 'Strong']
 
-export function passwordScore(pw) {
+function passwordScore(pw) {
   if (pw.length < 8) return 0
   let s = 1
   if (pw.length >= 12) s++

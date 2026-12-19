@@ -111,4 +111,23 @@ describe('recallExplore', () => {
     expect(recallExplore({ ids: Array.from({ length: 10 }, (_, i) => i) }, pool)).toBeNull()
     expect(recallExplore(null, pool)).toBeNull()
   })
+  it('keeps the draw as it was when nothing in it joined the list', () => {
+    const r = recallExplore({ ids: [2, 1], seen: [1, 2] }, pool, EXPLORE_COUNT, opts({ exclude: new Set([3]) }))
+    expect(r.items.map(i => i.id)).toEqual([2, 1])
+  })
+  it('swaps out, in place, a title added to the list since', () => {
+    const big = [item(1, 'Alpha one'), item(2, 'Bravo two'), item(3, 'Charlie three'), item(4, 'Delta four'), item(5, 'Echo five')]
+    const r = recallExplore({ ids: [1, 2, 3], seen: [1, 2, 3] }, big, EXPLORE_COUNT, opts({ exclude: new Set([2]) }))
+    const ids = r.items.map(i => i.id)
+    expect(ids).toHaveLength(3)
+    expect(ids[0]).toBe(1)
+    expect(ids[2]).toBe(3)
+    expect([4, 5]).toContain(ids[1])
+    expect(r.seen.has(ids[1])).toBe(true)
+  })
+  it('swaps out a sequel of something added to the list, without repeating a kept franchise', () => {
+    const big = [item(1, 'Alpha one'), item(2, 'Bravo two'), item(3, 'Bravo two Season 2'), item(4, 'Alpha one 2'), item(5, 'Echo five')]
+    const r = recallExplore({ ids: [1, 2] }, big, EXPLORE_COUNT, opts({ avoidKeys: new Set(franchiseKeys('Bravo two')) }))
+    expect(r.items.map(i => i.id)).toEqual([1, 5])
+  })
 })

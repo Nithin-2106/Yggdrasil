@@ -36,21 +36,31 @@ export default function ComparePage({ realm, theme, search, entries = null }) {
     return () => { live = false }
   }, [realm, tokens]) // eslint-disable-line react-hooks/exhaustive-deps
 
+  // The list each change starts from: the one last written, so quick
+  // clicks before the address catches up build on each other. Titles are
+  // matched by id and kind, never by position (the fetched columns can lag
+  // behind the address).
+  const latest = useRef(items)
+  useEffect(() => { latest.current = items }, [items])
+  const tokenOf = it => compareToken(realm, it.id, it.kind)
   const setItems = next => {
+    latest.current = next
     const p = new URLSearchParams(params)
-    const ids = next.map(i => compareToken(realm, i.id, i.kind)).join(',')
+    const ids = next.map(tokenOf).join(',')
     if (ids) p.set('ids', ids); else p.delete('ids')
     setParams(p, { replace: true })
   }
-  const remove = i => setItems(items.filter((_, n) => n !== i))
+  const remove = t => setItems(latest.current.filter(o => tokenOf(o) !== tokenOf(t)))
   const add = it => {
-    if (items.some(o => String(o.id) === String(it.id) && o.kind === (it.kind || 'tv'))) return
-    setItems([...items, { id: String(it.id), kind: it.kind || 'tv' }].slice(0, COMPARE_MAX))
+    const cur = latest.current
+    if (cur.some(o => tokenOf(o) === tokenOf(it))) return
+    setItems([...cur, { id: String(it.id), kind: it.kind || 'tv' }].slice(0, COMPARE_MAX))
   }
-  const move = (i, dir) => {
+  const move = (t, dir) => {
+    const next = [...latest.current]
+    const i = next.findIndex(o => tokenOf(o) === tokenOf(t))
     const j = i + dir
-    if (j < 0 || j >= items.length) return
-    const next = [...items]
+    if (i < 0 || j < 0 || j >= next.length) return
     ;[next[i], next[j]] = [next[j], next[i]]
     setItems(next)
   }
@@ -84,9 +94,9 @@ export default function ComparePage({ realm, theme, search, entries = null }) {
                 </Link>
               )}
               <div className="ycmp-col-tools">
-                <button type="button" className="ycmp-iconbtn" onClick={() => move(i, -1)} disabled={i === 0} aria-label={`Move ${t.title || 'title'} left`}>‹</button>
-                <button type="button" className="ycmp-iconbtn" onClick={() => remove(i)} aria-label={`Remove ${t.title || 'title'} from the comparison`}>×</button>
-                <button type="button" className="ycmp-iconbtn" onClick={() => move(i, 1)} disabled={i === shown.length - 1} aria-label={`Move ${t.title || 'title'} right`}>›</button>
+                <button type="button" className="ycmp-iconbtn" onClick={() => move(t, -1)} disabled={i === 0} aria-label={`Move ${t.title || 'title'} left`}>‹</button>
+                <button type="button" className="ycmp-iconbtn" onClick={() => remove(t)} aria-label={`Remove ${t.title || 'title'} from the comparison`}>×</button>
+                <button type="button" className="ycmp-iconbtn" onClick={() => move(t, 1)} disabled={i === shown.length - 1} aria-label={`Move ${t.title || 'title'} right`}>›</button>
               </div>
             </div>
           ))}

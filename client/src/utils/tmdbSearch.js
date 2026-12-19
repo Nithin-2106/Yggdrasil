@@ -128,7 +128,15 @@ export async function searchDramasWithMeta(query, kind = 'tv') {
     for (const term of [q, ...fallbackTerms(q)]) {
       if (requests >= MAX_SEARCH_REQUESTS) break
       requests++
-      const first = await fetchPage(term, 1, kind)
+      // The typed query must reach TMDB (a failure there is an error, not
+      // "no results"); a fallback that fails just ends the retries
+      let first
+      try {
+        first = await fetchPage(term, 1, kind)
+      } catch (err) {
+        if (term === q) throw err
+        break
+      }
       let raw = first.results
       let loaded = 1
       const validCount = raw.filter(item => isValidDrama(item, kind)).length

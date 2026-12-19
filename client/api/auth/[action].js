@@ -57,6 +57,15 @@ const usernameTaken = (name) =>
   User.exists({ username: { $regex: `^${escapeRegex(name.trim())}$`, $options: 'i' } })
 
 // ── Google ────────────────────────────────────────────────────────────────
+const sha256 = (s) => crypto.createHash('sha256').update(String(s)).digest('hex')
+// Does this browser's sign-up token match the pending sign-up?
+const ownsSignup = (pending, token) => {
+  const stored = pending?.payload?.secretHash
+  if (!stored || !token) return false
+  const a = Buffer.from(sha256(token)), b = Buffer.from(stored)
+  return a.length === b.length && crypto.timingSafeEqual(a, b)
+}
+
 const googleKeys = createRemoteJWKSet(new URL('https://www.googleapis.com/oauth2/v3/certs'))
 
 // A username from a Google profile that fits the username rules and is free.
@@ -133,14 +142,20 @@ async function handler(req, res) {
         return res.status(400).json({ message: 'We couldn’t create an account with that email. If it’s yours, sign in instead.' })
 
       const passwordHash = await bcrypt.hash(password, 12)
-      await issueCode(req, email, 'signup', { username: username.trim(), passwordHash, profileImage })
-      return res.json({ status: 'code_sent', email, expiresInMinutes: CODE_TTL_MIN })
+      // Only the browser holding this secret can finish (or resend) the
+      // sign-up: someone else registering the same email later replaces the
+      // pending one but can't complete the original with their password.
+      const signupToken = crypto.randomBytes(24).toString('base64url')
+      await issueCode(req, email, 'signup', { username: username.trim(), passwordHash, profileImage, secretHash: sha256(signupToken) })
+      return res.json({ status: 'code_sent', email, expiresInMinutes: CODE_TTL_MIN, signupToken })
     }
 
     // POST /api/auth/verify-email — step 2 of sign-up: the code creates the account.
     if (action === 'verify-email' && req.method === 'POST') {
-      const { email: rawEmail, code } = validateBody(verifyEmailSchema, req.body)
+      const { email: rawEmail, code, token } = validateBody(verifyEmailSchema, req.body)
       const email = rawEmail.toLowerCase()
+      if (!ownsSignup(await EmailCode.findOne({ email, purpose: 'signup' }), token))
+        return res.status(400).json({ message: 'This sign-up was restarted. Please start again.', restart: true })
       const pending = await consumeCode(req, email, 'signup', code)
       const { username, passwordHash, profileImage } = pending.payload || {}
       if (!username || !passwordHash)
@@ -167,15 +182,20 @@ async function handler(req, res) {
 
     // POST /api/auth/resend-code — a fresh code for a sign-up or reset in progress.
     if (action === 'resend-code' && req.method === 'POST') {
-      const { email: rawEmail, purpose } = validateBody(resendSchema, req.body)
+      const { email: rawEmail, purpose, token } = validateBody(resendSchema, req.body)
       const email = rawEmail.toLowerCase()
       if (purpose === 'signup') {
         const pending = await EmailCode.findOne({ email, purpose: 'signup' })
-        if (!pending?.payload?.username)
+        if (!pending?.payload?.username || !ownsSignup(pending, token))
           return res.status(400).json({ message: 'That sign-up has expired. Please start again.', restart: true })
         await issueCode(req, email, 'signup', pending.payload.toObject ? pending.payload.toObject() : pending.payload)
       } else if (await User.exists({ email })) {
-        await issueCode(req, email, 'reset')
+        try {
+          await issueCode(req, email, 'reset')
+        } catch (err) {
+          // Like forgot-password: a cooldown must not reveal that the account exists.
+          if (!(err instanceof HttpError && err.status === 429)) throw err
+        }
       }
       return res.json({ status: 'code_sent' })
     }
@@ -245,7 +265,13 @@ async function handler(req, res) {
         user = await User.findOne({ email })
         if (user) {
           // Same email as an existing account: Google has verified it, so
-          // the two are linked.
+          // the two are linked. An account whose email was never confirmed
+          // may have been made by someone else with this address, so its
+          // password and sessions are dropped first.
+          if (!user.emailVerified) {
+            user.password = undefined
+            user.tokenVersion = (user.tokenVersion ?? 0) + 1
+          }
           user.googleId = claims.sub
           user.emailVerified = true
           if (!user.profileImage && /^https:\/\//.test(claims.picture || '')) user.profileImage = claims.picture

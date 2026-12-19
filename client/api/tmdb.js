@@ -1,5 +1,6 @@
 import axios from "axios";
 import { withSentry } from "./_lib/sentry.js";
+import { tooManyBursts } from "./_lib/burstLimit.js";
 
 // Comma-separated list of allowed origins, e.g.:
 // "https://yggdrasil-realms.vercel.app,http://localhost:5173"
@@ -46,6 +47,11 @@ async function handler(req, res) {
 
   if (req.method === "OPTIONS") {
     return res.status(200).end();
+  }
+
+  if (tooManyBursts(req, "tmdb", 400)) {
+    res.setHeader("Retry-After", "60");
+    return res.status(429).json({ message: "Too many requests. Please slow down." });
   }
 
   const { path, ...query } = req.query;

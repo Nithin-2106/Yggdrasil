@@ -8,6 +8,13 @@ describe('searchRank', () => {
     expect(fold('Steins;Gate')).toBe('steins gate')
   })
 
+  it('keeps Japanese and Korean text whole', () => {
+    expect(fold('ガンダム')).toBe('ガンダム')
+    expect(fold('ドラゴンボール 超')).toBe('ドラゴンボール 超')
+    expect(fold('나의 아저씨')).toBe('나의 아저씨')
+    expect(matchScore('カンタム', ['ガンダム'])).toBeLessThan(1000)
+  })
+
   it('scores exact, prefix, word-order, initials and typos', () => {
     expect(matchScore('naruto', ['Naruto'])).toBe(1000)
     expect(matchScore('steinsgate', ['Steins;Gate'])).toBeGreaterThan(900)

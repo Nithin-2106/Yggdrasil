@@ -25,9 +25,11 @@ const emailField = z.string().trim().min(1, 'Email is required').max(254).email(
 const codeField = z.string().trim().regex(/^\d{6}$/, 'Enter the 6-digit code from the email')
 const newPassword = z.string().min(8, 'Password must be at least 8 characters').max(72, 'Password must be at most 72 characters')
 
-export const verifyEmailSchema = z.object({ email: emailField, code: codeField })
+// `token` is the secret the register reply gave the browser that started the sign-up.
+const signupToken = z.string().min(20).max(100)
+export const verifyEmailSchema = z.object({ email: emailField, code: codeField, token: signupToken })
 
-export const resendSchema = z.object({ email: emailField, purpose: z.enum(['signup', 'reset']) })
+export const resendSchema = z.object({ email: emailField, purpose: z.enum(['signup', 'reset']), token: signupToken.optional() })
 
 export const forgotSchema = z.object({ email: emailField })
 

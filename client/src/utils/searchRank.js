@@ -11,19 +11,21 @@ const NOISE = new Set(['the', 'a', 'an', 'season', 'part', 'cour', 'tv', 'series
 /** Lowercase, no accents or punctuation, "&" → "and", "2nd" → "2". */
 export function fold(s) {
   return String(s ?? '')
-    .normalize('NFKD').replace(/[\u0300-\u036f]/g, '')
+    // Strip Latin accents only, then recompose: Japanese voicing marks
+    // (ガ → カ + ゛) and Korean syllables stay whole
+    .normalize('NFKD').replace(/[\u0300-\u036f]/g, '').normalize('NFC')
     .toLowerCase()
     .replace(/&/g, ' and ')
     .replace(ORDINAL, '$1')
     .replace(/['’`]/g, '')
-    .replace(/[^\p{L}\p{N}]+/gu, ' ')
+    .replace(/[^\p{L}\p{M}\p{N}]+/gu, ' ')
     .trim()
 }
 const words = s => (s ? s.split(' ') : [])
 const compact = s => s.replace(/ /g, '')
 
 // Edit distance with an early exit once it exceeds `max`.
-export function editDistance(a, b, max = 3) {
+function editDistance(a, b, max = 3) {
   if (Math.abs(a.length - b.length) > max) return max + 1
   let prev = Array.from({ length: b.length + 1 }, (_, j) => j)
   for (let i = 1; i <= a.length; i++) {
@@ -47,7 +49,7 @@ function titleScore(q, t) {
   const qc = compact(q)
   const tc = compact(t)
   if (tc === qc) return 960
-  if (t.startsWith(q + ' ') || t.startsWith(q)) return 860 - Math.min(60, t.length - q.length)
+  if (t.startsWith(q)) return 860 - Math.min(60, t.length - q.length)
   const qw = words(q)
   const tw = words(t)
   // Every typed word starts a title word (any order): "kimetsu yaiba"

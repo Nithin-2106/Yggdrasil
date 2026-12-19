@@ -136,14 +136,14 @@ function ViewSwitch({ view, onChange }) {
  *   search onSearch
  *   sort={{ onOpen, lit, open, label }} sortRef
  *   view onView                       ('list' | 'grid')
- *   pick={{ onClick, label } | null} gaps={{ onClick, open, title } | null} gapsRef
+ *   pick={{ onClick } | null} gaps={{ onClick, open, title } | null} gapsRef
  *   smart={<SmartListBar …/> | null} tag onClearTag
  *   chain={<SortChainBar …/> | null} note={<OfflineNote/> | null}
  *   count={{ loading, n } | null} />
  */
 export default function MyListToolbar({
   theme, tabs, activeTab, onTab,
-  search, onSearch, searchPlaceholder = 'Filter by title…',
+  search, onSearch,
   sort, sortRef, view, onView, pick, gaps, gapsRef,
   smart, tag, onClearTag,
   chain, note, count,
@@ -154,7 +154,7 @@ export default function MyListToolbar({
       <StatusStrip tabs={tabs} active={activeTab} onChange={onTab} />
 
       <div className="ymt-bar">
-        <SearchField value={search} onChange={onSearch} placeholder={searchPlaceholder} />
+        <SearchField value={search} onChange={onSearch} placeholder="Filter by title…" />
         <div className="ymt-tools">
           {sort && (
             <button
@@ -176,7 +176,7 @@ export default function MyListToolbar({
             <div className="ymt-actions">
               {pick && (
                 <button type="button" className="ymt-btn ymt-pick" onClick={pick.onClick} aria-haspopup="dialog">
-                  <DiceIcon /><span>{pick.label || 'Pick for me'}</span>
+                  <DiceIcon /><span>Pick for me</span>
                 </button>
               )}
               {gaps && (

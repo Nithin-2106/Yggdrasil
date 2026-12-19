@@ -955,7 +955,10 @@ function GripIcon({ size = 16 }) {
   )
 }
 
-function Top10Card({ entry, index, onEdit, onClear, onMove, onDragStart, dragStyle, dragActive, slotRef, canMove, isCompact }) {
+// Edit / Clear while a new Top 10 order saves
+const BUSY_BTN = { opacity: 0.5, cursor: 'wait' }
+
+function Top10Card({ entry, index, onEdit, onClear, onMove, onDragStart, dragStyle, dragActive, slotRef, canMove, busy, isCompact }) {
   const [hovered,     setHovered]     = useState(false)
   const [showActions, setActions]     = useState(false)
   const [confirming,  setConfirming]  = useState(false)
@@ -1227,12 +1230,14 @@ function Top10Card({ entry, index, onEdit, onClear, onMove, onDragStart, dragSty
           position: 'absolute', bottom: 0, left: '50%',
           transform: 'translateX(-50%)', display: showActions ? 'flex' : 'none', gap: 6, zIndex: 10, whiteSpace: 'nowrap',
         }}>
-          <button type="button" onClick={e => { e.stopPropagation(); editFromMenu() }} style={actionBtn(C.primary)}>Edit</button>
+          {/* Off while a new order saves, so they can't act on a slot mid-move */}
+          <button type="button" disabled={busy} onClick={e => { e.stopPropagation(); editFromMenu() }} style={{ ...actionBtn(C.primary), ...(busy && BUSY_BTN) }}>Edit</button>
           <button
             type="button"
+            disabled={busy}
             onClick={e => { e.stopPropagation(); clearFromMenu() }}
             aria-label={confirming ? `Confirm: clear slot ${index + 1}` : `Clear slot ${index + 1}`}
-            style={actionBtn(C.red, confirming)}
+            style={{ ...actionBtn(C.red, confirming), ...(busy && BUSY_BTN) }}
           >{confirming ? 'Confirm' : 'Clear'}</button>
         </div>
       )}
@@ -1321,7 +1326,7 @@ function Top10Section({ isCompact }) {
 
   const clearSlot = async (pos) => {
     if (!user) { signIn(); return }
-    if (status !== 'ready') return
+    if (status !== 'ready' || reordering) return
     setActionError('')
     const before = entriesRef.current.find(e => e.position === pos)
     try {
@@ -1347,7 +1352,7 @@ function Top10Section({ isCompact }) {
 
   const openEdit = (pos) => {
     if (!user) { signIn(); return }
-    if (status !== 'ready') return
+    if (status !== 'ready' || reordering) return
     setActionError('')
     setModalSlot(pos)
   }
@@ -1528,6 +1533,7 @@ function Top10Section({ isCompact }) {
               dragStyle={dragStyleFor(i)}
               dragActive={!!drag}
               canMove={canMove}
+              busy={reordering}
               slotRef={el => { slotEls.current[i] = el }}
             />
           ))}

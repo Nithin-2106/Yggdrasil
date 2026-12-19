@@ -1,6 +1,6 @@
 // client/src/pages/Midgard/MyList.jsx
 import { useState, useEffect, useMemo, useRef, useCallback, useId } from 'react'
-import { useNavigate, useSearchParams } from 'react-router-dom'
+import { useLocation, useNavigate, useNavigationType, useSearchParams } from 'react-router-dom'
 import { useIsCompact, useMediaQuery } from '../../hooks/useMediaQuery'
 import { C, FONT, STATUS_COLOR, TYPE_COLOR } from './theme'
 import { SerpentEmblem, Filigree, RuneStone, KnotRule } from './ornaments'
@@ -497,6 +497,18 @@ function AddedCell({ date }) {
   )
 }
 
+// A whole row that opens the editor. Enter/Space only count when the row
+// itself has focus: on a button inside it (a tag) they do that button's job,
+// not open the editor.
+function editTarget(onEdit, title) {
+  const props = clickable(onEdit, true, { role: 'button' })
+  return {
+    ...props,
+    onKeyDown: e => { if (e.target === e.currentTarget) props.onKeyDown(e) },
+    'aria-label': `Edit ${title}`,
+  }
+}
+
 // ── Drama row (desktop table) ─────────────────────────────────────────────────
 function DramaRow({ drama, index, onOpen, onEdit, onTag, narrow }) {
   const kind = kindOf(drama)
@@ -515,7 +527,7 @@ function DramaRow({ drama, index, onOpen, onEdit, onTag, narrow }) {
           onOpen(drama)
         },
       }
-    : { ...clickable(() => onEdit(drama)), 'aria-label': `Edit ${drama.title}` }
+    : editTarget(() => onEdit(drama), drama.title)
 
   return (
     <tr
@@ -907,17 +919,22 @@ function FilterPopup({ chain, isDefault, onSort, onReset, selectedCountries, onT
 }
 
 // ── Empty / error states ─────────────────────────────────────────────────────
-// A filter with no match offers to clear it; an empty tab goes back to All;
-// an empty list points to Browse.
-function EmptyNotice({ status, searchQuery, countryFiltered, narrowed, total, onClearFilter, onShowAll, compact }) {
+// A filter with no match offers to clear that filter (the text, the tag,
+// the smart list, then the countries); an empty tab goes back to All; an
+// empty list points to Browse.
+function EmptyNotice({ status, searchQuery, countryFiltered, narrowed, tag, smart, total, onClearFilter, onClearTag, onClearSmart, onShowAllCountries, onShowAll, compact }) {
   const browse = { label: 'Browse dramas', to: '?page=Browse' }
   if (searchQuery || countryFiltered || narrowed) {
+    const action = searchQuery ? { label: 'Clear filter', onClick: onClearFilter }
+      : tag ? { label: 'Clear tag', onClick: onClearTag }
+      : smart ? { label: 'Clear smart list', onClick: onClearSmart }
+      : { label: 'Show all countries', onClick: onShowAllCountries }
     return (
       <EmptyHint
         compact={compact}
         title="No titles match"
-        text={searchQuery || countryFiltered ? emptyMessage(status, searchQuery, countryFiltered) : narrowed}
-        action={{ label: 'Clear filter', onClick: onClearFilter }}
+        text={searchQuery || !narrowed ? emptyMessage(status, searchQuery, countryFiltered) : narrowed}
+        action={action}
       />
     )
   }
@@ -972,7 +989,19 @@ export default function MyList({ onModalChange }) {
   const [searchParams, setSearchParams] = useSearchParams()
   const statusParam = searchParams.get('status')
   const activeTab   = STATUS_TABS.includes(statusParam) ? statusParam : 'All'
-  const searchQuery = searchParams.get('find') || ''
+  // The text field keeps its own state (a URL update can land a frame
+  // later, which would drop keystrokes) and mirrors it into the URL.
+  const [searchQuery, setSearchText] = useState(() => searchParams.get('find') || '')
+  // A new visit from outside (the My List nav link, Back/Forward) brings its
+  // own filter text; our own edits replace the entry, so they're skipped.
+  const location = useLocation()
+  const navType  = useNavigationType()
+  const [seenKey, setSeenKey] = useState(location.key)
+  if (seenKey !== location.key) {
+    setSeenKey(location.key)
+    const urlFind = searchParams.get('find') || ''
+    if (navType !== 'REPLACE' && urlFind !== searchQuery) setSearchText(urlFind)
+  }
   // Multi-level sort (?sort=country.asc,rating.desc), remembered per realm
   const sort = useSortChain('midgard', { validKeys: SORT_KEYS, defaultChain: DEFAULT_CHAIN, defaultDir })
   const { chain: sortChain, isDefault: sortIsDefault } = sort
@@ -1002,8 +1031,7 @@ export default function MyList({ onModalChange }) {
     }, { replace: true })
   }, [setSearchParams])
   const setActiveTab = tab => updateParams({ status: tab === 'All' ? null : tab, sl: null })
-  const setSearch    = q => updateParams({ find: q })
-  const clearFilter  = () => updateParams({ find: null, countries: null, tag: null, sl: null })
+  const setSearch    = q => { setSearchText(q); updateParams({ find: q || null }) }
   const setTagFilter = tag => updateParams({ tag: tag ? normaliseTag(tag) : null })
   const selectSmart  = useCallback(id => updateParams({ sl: id || null, status: null }), [updateParams])
   // A smart list that no longer exists (deleted elsewhere) drops out of the URL
@@ -1032,11 +1060,24 @@ export default function MyList({ onModalChange }) {
   const handleDeleted = () => setEditing(null)
   const retryLoad = myList.retry
 
+  // Every filter but the status tab and smart list (picking a tab leaves the
+  // smart list): the tab counts are what each tab would show
+  const narrowedList = useMemo(() => {
+    let list = dramas
+    if (tagFilter) list = list.filter(d => hasTag(d, tagFilter))
+    if (countryFiltered) list = list.filter(d => selectedCountries.includes(d.type))
+    // The app-wide matcher: accents, punctuation and word order don't
+    // matter, small typos are forgiven, initials work; original-language
+    // and alternative names count too when the entry stores them
+    if (searchQuery.trim()) list = list.filter(d => entryMatchesQuery(d, searchQuery))
+    return list
+  }, [dramas, tagFilter, countryFiltered, selectedCountries, searchQuery])
+
   const counts = useMemo(() => {
-    const map = { All: dramas.length }
-    STATUS_TABS.slice(1).forEach(s => { map[s] = dramas.filter(d => d.status === s).length })
+    const map = { All: narrowedList.length }
+    STATUS_TABS.slice(1).forEach(s => { map[s] = narrowedList.filter(d => d.status === s).length })
     return map
-  }, [dramas])
+  }, [narrowedList])
 
   // A column already in the chain flips; a new one becomes the next level
   // (the first click replaces the default "newest added" order)
@@ -1056,7 +1097,7 @@ export default function MyList({ onModalChange }) {
   }, [])
 
   const filtered = useMemo(() => {
-    let list = dramas
+    let list = narrowedList
 
     if (activeSmart) {
       list = list.filter(d => matchesRules(d, activeSmart.rules))
@@ -1064,24 +1105,9 @@ export default function MyList({ onModalChange }) {
       list = list.filter(d => d.status === activeTab)
     }
 
-    if (tagFilter) {
-      list = list.filter(d => hasTag(d, tagFilter))
-    }
-
-    if (countryFiltered) {
-      list = list.filter(d => selectedCountries.includes(d.type))
-    }
-
-    // The app-wide matcher: accents, punctuation and word order don't
-    // matter, small typos are forgiven, initials work; original-language
-    // and alternative names count too when the entry stores them
-    if (searchQuery.trim()) {
-      list = list.filter(d => entryMatchesQuery(d, searchQuery))
-    }
-
     // Level by level; entries without a value go last at that level
     return [...list].sort(compareByChain(sortChain, sortValue, tieBreak))
-  }, [dramas, activeTab, activeSmart, tagFilter, searchQuery, sortChain, selectedCountries, countryFiltered])
+  }, [narrowedList, activeTab, activeSmart, sortChain])
 
   // "Pick one for me" opens the app-wide picker, preset to dramas; offered
   // on All and Plan to Watch while something is planned
@@ -1092,8 +1118,12 @@ export default function MyList({ onModalChange }) {
     ? `Nothing tagged #${tagFilter}${activeSmart ? ` in “${activeSmart.name}”` : effectiveTab !== 'All' ? ` under “${effectiveTab}”` : ''}`
     : activeSmart ? `Nothing in “${activeSmart.name}” right now` : ''
   const emptyProps = {
-    status: effectiveTab, searchQuery, countryFiltered, narrowed, total: dramas.length,
-    onClearFilter: clearFilter, onShowAll: () => setActiveTab('All'),
+    status: effectiveTab, searchQuery, countryFiltered, narrowed, tag: tagFilter, smart: !!activeSmart, total: dramas.length,
+    onClearFilter: () => setSearch(''),
+    onClearTag: () => setTagFilter(null),
+    onClearSmart: () => selectSmart(null),
+    onShowAllCountries: () => updateParams({ countries: null }),
+    onShowAll: () => setActiveTab('All'),
   }
 
   // Gap check (sequels and earlier films not in the list, changed totals)
@@ -1168,7 +1198,7 @@ export default function MyList({ onModalChange }) {
           sortRef={filterBtnRef}
           view={listView === 'grid' ? 'grid' : 'list'}
           onView={v => setListView(v === 'grid' ? 'grid' : 'table')}
-          pick={canPick ? { onClick: () => openPickForMe({ realm: 'drama' }), label: 'Pick for me' } : null}
+          pick={canPick ? { onClick: () => openPickForMe({ realm: 'drama' }) } : null}
           gaps={listShown && dramas.length > 0
             ? { onClick: () => setGapsOpen(true), open: gapsOpen, title: 'Sequels you haven’t added, films you skipped and episode counts that changed' }
             : null}
@@ -1199,7 +1229,7 @@ export default function MyList({ onModalChange }) {
               isDefault={sortIsDefault}
               accent={C.gold}
               ink={C.textMuted}
-              hint={!isCompact}
+              hint={!isCompact && listView !== 'grid'}
             />
           ) : null}
           note={myList.offlineCopy && !loading && !loadError ? (

@@ -35,7 +35,7 @@ export function fullDate(date) {
 
 // ── Ratings ──────────────────────────────────────────────────────────────────
 // One scale for every realm, on a /10 score. Readable on the dark realms.
-export const RATING_TIERS = [
+const RATING_TIERS = [
   { min: 9, color: '#F3C969', label: 'Masterpiece' },
   { min: 8, color: '#6EE7A8', label: 'Great' },
   { min: 7, color: '#7CC4FF', label: 'Good' },

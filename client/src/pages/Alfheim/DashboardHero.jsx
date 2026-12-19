@@ -18,7 +18,7 @@ import DashSpotlight, { SpotlightSkeleton, PlusIcon } from '../../components/Das
 const SLIDES = 5
 
 // "+ Plan to watch", or the title's status when it's already in the list
-function HeroListButton({ slide }) {
+function HeroListButton({ slide, onAdded }) {
   const { signedIn, status } = useAnimeList()
   const inList = useListStatus(slide.id)
   const [busy, setBusy] = useState(false)
@@ -37,6 +37,7 @@ function HeroListButton({ slide }) {
     setBusy(true)
     addEntry(fields, 'Plan to Watch')
       .then(created => {
+        onAdded?.()
         if (created?._id) {
           showUndo(`Added “${fields.title}” as Plan to Watch`, async () => {
             await axios.delete(`/api/media/anime/${created._id}`)
@@ -85,7 +86,7 @@ export function DashboardSpotlight({ extras }) {
       theme={C}
       slides={slides}
       label="Spotlight: trending anime"
-      renderAction={slide => <HeroListButton slide={slide} />}
+      renderAction={(slide, onAdded) => <HeroListButton slide={slide} onAdded={onAdded} />}
     />
   )
 }

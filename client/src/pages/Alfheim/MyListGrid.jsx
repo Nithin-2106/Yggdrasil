@@ -1,8 +1,9 @@
 // My List's cover grid: the same entries (after every filter, tag, smart
 // list and sort) as poster cards. A card opens the title like a row does,
-// or the editor when the entry has no AniList link. The choice between the
-// list and the grid is remembered on this device (the switch itself is in
-// the shared My List toolbar).
+// or the editor when the entry has no AniList link; its tags sit below it
+// and filter the list. The choice between the list and the grid is
+// remembered on this device (the switch itself is in the shared My List
+// toolbar).
 import { Link } from 'react-router-dom'
 import { C, FONT, STATUS_COLOR } from './theme'
 import { clickable } from './a11y'
@@ -10,12 +11,15 @@ import { infoTo } from './infoLink'
 import { episodeProgress, STATUS_CONFIG } from './entryShared'
 import { storedAnilistPosterProps, ratingColor, ratingLabel } from '../../utils/display'
 import { ImageFallback } from './extrasUi'
+import { SyncMarker } from './SyncMarker'
+import { TagLine } from '../../components/Tags'
+import { themeVars } from '../../components/featureTheme'
 
 function PencilIcon() {
   return <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16v4z" /><path d="M13.5 6.5l4 4" /></svg>
 }
 
-function GridCard({ anime, onEdit }) {
+function GridCard({ anime, onEdit, onTag, isCompact }) {
   const sc = STATUS_COLOR[anime.status] || C.textMuted
   const cfg = STATUS_CONFIG[anime.status] || { rune: 'ᚨ' }
   const canNavigate = !!anime.anilistId
@@ -26,8 +30,9 @@ function GridCard({ anime, onEdit }) {
       <div className="alf-x-tile-art" style={{ width: '100%', aspectRatio: '25 / 36', borderColor: `${sc}44` }}>
         {anime.coverImage ? <img {...storedAnilistPosterProps(anime.coverImage, '170px')} alt="" loading="lazy" /> : <ImageFallback />}
         <div aria-hidden="true" style={{ position: 'absolute', inset: 0, background: 'linear-gradient(180deg, transparent 55%, rgba(7,11,22,0.85))' }} />
-        <span className="alf-x-badge" style={{ bottom: 8, left: 7, color: sc, border: `1px solid ${sc}77`, display: 'inline-flex', gap: 5, alignItems: 'center' }}>
-          <span aria-hidden="true">{cfg.rune}</span>{anime.status}
+        {/* On phones the status is its rune alone, so it never runs into the score */}
+        <span className="alf-x-badge" title={anime.status} style={{ bottom: 8, left: 7, color: sc, border: `1px solid ${sc}77`, display: 'inline-flex', gap: 5, alignItems: 'center', maxWidth: anime.rating ? '58%' : undefined }}>
+          <span aria-hidden="true">{cfg.rune}</span>{isCompact ? '' : anime.status}
         </span>
         {anime.rating ? (
           <span className="alf-x-badge" title={ratingLabel(anime.rating)} style={{ bottom: 8, right: 7, color: rc, border: `1px solid ${rc}77` }}>★ {anime.rating}</span>
@@ -45,6 +50,7 @@ function GridCard({ anime, onEdit }) {
         )}
       </div>
       {!canNavigate && <div style={{ fontSize: 12, color: C.textDim, fontFamily: FONT.story, fontStyle: 'italic', marginTop: 4 }}>Edit only — no AniList link</div>}
+      {anime.pendingSync && <div style={{ marginTop: 6 }}><SyncMarker entry={anime} compact /></div>}
     </>
   )
   const label = [anime.title, anime.status, anime.rating ? `rated ${anime.rating}` : null, ep ? `${ep.current} of ${ep.total ?? 'unknown'} episodes` : null].filter(Boolean).join(', ')
@@ -54,6 +60,12 @@ function GridCard({ anime, onEdit }) {
         <Link to={infoTo(anime.anilistId)} className="alf-x-tile alf-x-mlcard-link" aria-label={label}>{body}</Link>
       ) : (
         <div className="alf-x-tile alf-x-mlcard-link" {...clickable(onEdit, true, { role: 'button' })} aria-label={`Edit ${anime.title}`}>{body}</div>
+      )}
+      {/* Beside the card's link, not inside it, so a tag filters instead of opening the title */}
+      {anime.customTags?.length > 0 && (
+        <div style={{ ...themeVars(C), marginTop: 6, minWidth: 0 }}>
+          <TagLine tags={anime.customTags} max={2} onTagClick={onTag} />
+        </div>
       )}
       <div className="alf-x-mlcard-actions">
         <button
@@ -67,11 +79,11 @@ function GridCard({ anime, onEdit }) {
   )
 }
 
-export function ListGrid({ entries, onEdit, empty }) {
+export function ListGrid({ entries, onEdit, onTag, isCompact, empty }) {
   if (!entries.length) return empty
   return (
     <div className="alf-x-mlgrid alf-section">
-      {entries.map(a => <GridCard key={a._id} anime={a} onEdit={() => onEdit(a)} />)}
+      {entries.map(a => <GridCard key={a._id} anime={a} onEdit={() => onEdit(a)} onTag={onTag} isCompact={isCompact} />)}
     </div>
   )
 }

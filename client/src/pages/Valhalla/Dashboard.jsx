@@ -2,7 +2,7 @@ import { useState, useEffect, useRef, useCallback, useMemo } from 'react'
 import axios from 'axios'
 import Counter from '../../components/Counter'
 import { useAuth } from '../../context/AuthContext'
-import { useNavigate, Link } from 'react-router-dom'
+import { useNavigate, useLocation, Link } from 'react-router-dom'
 import { usePageTitle } from '../../hooks/usePageTitle'
 import {
   fetchMangaDashboard,
@@ -841,13 +841,16 @@ function GripIcon({ size = 16 }) {
   )
 }
 
+// Edit / Clear while a new Top 10 order saves
+const BUSY_BTN = { opacity: 0.5, cursor: 'wait' }
+
 // The same card, with the same controls in the same places, as Alfheim's
 // Top 10: ⋯ at the top right; on hover (or after ⋯ / a long press) move
 // left and right arrows over the poster, the drag grip at the poster's
 // bottom centre, and Edit / Clear under it. A mouse can drag the poster
 // itself; on touch screens only the grip starts a drag, so the rail still
 // scrolls. The grip also takes the arrow keys.
-function Top10Card({ entry, index, onEdit, onClear, onMove, onDragStart, dragStyle, dragActive, slotRef, canMove, isCompact }) {
+function Top10Card({ entry, index, onEdit, onClear, onMove, onDragStart, dragStyle, dragActive, slotRef, canMove, busy, isCompact }) {
   const [hovered,     setHovered]     = useState(false)
   const [showActions, setActions]     = useState(false)
   const [confirming,  setConfirming]  = useState(false)
@@ -1119,12 +1122,14 @@ function Top10Card({ entry, index, onEdit, onClear, onMove, onDragStart, dragSty
           position: 'absolute', bottom: 0, left: '50%',
           transform: 'translateX(-50%)', display: showActions ? 'flex' : 'none', gap: 6, zIndex: 10, whiteSpace: 'nowrap',
         }}>
-          <button type="button" onClick={e => { e.stopPropagation(); editFromMenu() }} style={actionBtn(C.primary)}>Edit</button>
+          {/* Off while a new order saves, so they can't act on a slot mid-move */}
+          <button type="button" disabled={busy} onClick={e => { e.stopPropagation(); editFromMenu() }} style={{ ...actionBtn(C.primary), ...(busy && BUSY_BTN) }}>Edit</button>
           <button
             type="button"
+            disabled={busy}
             onClick={e => { e.stopPropagation(); clearFromMenu() }}
             aria-label={confirming ? `Confirm: clear slot ${index + 1}` : `Clear slot ${index + 1}`}
-            style={actionBtn(C.red, confirming)}
+            style={{ ...actionBtn(C.red, confirming), ...(busy && BUSY_BTN) }}
           >{confirming ? 'Confirm' : 'Clear'}</button>
         </div>
       )}
@@ -1165,6 +1170,9 @@ function Top10Skeleton({ isCompact }) {
 function Top10Section({ isCompact }) {
   const { user, loading: authLoading } = useAuth()
   const navigate = useNavigate()
+  const location = useLocation()
+  // Sign-in comes back here afterwards (ProfilePage reads state.from)
+  const signIn = () => navigate('/profile', { state: { from: location.pathname + location.search } })
   // status: 'loading' | 'ready' | 'error'. Slots can only be edited once
   // the real list has loaded, so a failed load can't be overwritten.
   const [state,     setState]     = useState({ status: 'loading', entries: EMPTY_ENTRIES() })
@@ -1216,10 +1224,10 @@ function Top10Section({ isCompact }) {
     }))
   }, [])
 
-  // The toast's Undo puts the same pick back in the same slot
+  // The toast's Undo puts the same pick back (in the same slot if still free)
   const clearSlot = async (pos) => {
-    if (!user) { navigate('/profile'); return }
-    if (state.status !== 'ready') return
+    if (!user) { signIn(); return }
+    if (state.status !== 'ready' || reordering) return
     setActionErr('')
     const old = entriesRef.current.find(e => e.position === pos)
     try {
@@ -1227,12 +1235,17 @@ function Top10Section({ isCompact }) {
       if (res.data?.entries) setState({ status: 'ready', entries: normaliseEntries(res.data.entries) })
       else reload()
       if (old?.anilistId) {
-        const pick = {
-          position: pos, anilistId: old.anilistId, title: old.title, coverImage: old.coverImage,
-          year: old.year, type: old.type, format: old.format,
-        }
         announce(`Removed “${old.title}” from your Top 10`, async () => {
-          const r = await axios.put(`${TOP10}/${pos}`, pick)
+          // Back into its own slot, or the first free one if that was filled since
+          const list = entriesRef.current
+          const own  = list.find(e => e.position === pos)
+          const slot = own && !own.anilistId ? pos : list.find(e => !e.anilistId)?.position
+          if (!slot) throw new Error('No free Top 10 slot')
+          const pick = {
+            position: slot, anilistId: old.anilistId, title: old.title, coverImage: old.coverImage,
+            year: old.year, type: old.type, format: old.format,
+          }
+          const r = await axios.put(`${TOP10}/${slot}`, pick)
           handleSaved(r?.data, pick)
         })
       }
@@ -1243,8 +1256,8 @@ function Top10Section({ isCompact }) {
   }
 
   const openEdit = (pos) => {
-    if (!user) { navigate('/profile'); return }
-    if (state.status !== 'ready') return
+    if (!user) { signIn(); return }
+    if (state.status !== 'ready' || reordering) return
     setActionErr('')
     setModalSlot(pos)
   }
@@ -1427,6 +1440,7 @@ function Top10Section({ isCompact }) {
               dragStyle={dragStyleFor(i)}
               dragActive={!!drag}
               canMove={canMove}
+              busy={reordering}
               slotRef={el => { slotEls.current[i] = el }}
             />
           ))}

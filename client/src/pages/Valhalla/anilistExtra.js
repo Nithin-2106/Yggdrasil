@@ -89,6 +89,14 @@ export function fetchStaff(id, page = 1) {
     .then(d => d?.Staff || null)
 }
 
+// `anilistFetchCached` resolves null when AniList couldn't be reached; turn
+// that into a rejection so pages show their error and Retry instead of an
+// empty list.
+function reached(d) {
+  if (!d) throw new Error('AniList could not be reached')
+  return d
+}
+
 // ── Rankings ─────────────────────────────────────────────────────────────────
 export const RANKINGS_PER_PAGE = 50
 
@@ -119,7 +127,10 @@ export function fetchRankings({ sort, country, genre, includeAdult }, page) {
   if (genre) vars.genre = genre
   if (!includeAdult) vars.adult = false
   return anilistFetchCached(RANKINGS_QUERY, vars, { ttl: 30 * MIN, persist: page === 1 })
-    .then(d => ({ media: d?.Page?.media || [], hasNextPage: !!d?.Page?.pageInfo?.hasNextPage }))
+    .then(d => {
+      reached(d)
+      return { media: d.Page?.media || [], hasNextPage: !!d.Page?.pageInfo?.hasNextPage }
+    })
 }
 
 // ── Dashboard: spotlight + Coming soon, in one request ───────────────────────
@@ -142,7 +153,10 @@ const DASH_EXTRA_QUERY = `
 
 export function fetchDashboardExtras() {
   return anilistFetchCached(DASH_EXTRA_QUERY, {}, { ttl: 3 * HOUR, persist: true })
-    .then(d => ({ spotlight: d?.spotlight?.media || [], upcoming: d?.upcoming?.media || [] }))
+    .then(d => {
+      reached(d)
+      return { spotlight: d.spotlight?.media || [], upcoming: d.upcoming?.media || [] }
+    })
 }
 
 // ── Info: community recommendations ─────────────────────────────────────────
@@ -159,7 +173,7 @@ const RECS_QUERY = `
 
 export function fetchRecommendations(id) {
   return anilistFetchCached(RECS_QUERY, { id }, { ttl: 12 * HOUR, persist: true })
-    .then(d => d?.Media?.recommendations?.nodes || [])
+    .then(d => reached(d).Media?.recommendations?.nodes || [])
 }
 
 // ── Search: characters and people, one aliased request ──────────────────────
@@ -217,7 +231,7 @@ const TRENDING_QUERY = `
 
 export function fetchTrendingNow(includeAdult) {
   return anilistFetchCached(TRENDING_QUERY, includeAdult ? {} : { adult: false }, { ttl: HOUR, persist: true })
-    .then(d => d?.Page?.media || [])
+    .then(d => reached(d).Page?.media || [])
 }
 
 // ── Compare: title search for the picker ────────────────────────────────────

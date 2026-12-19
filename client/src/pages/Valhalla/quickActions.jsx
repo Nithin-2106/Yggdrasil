@@ -79,7 +79,7 @@ const MENU_W = 216
  * item used to add it). Hidden when signed out or before the list loads.
  * `ring` sizes the visible circle; the button itself is always 44×44.
  */
-export function QuickMenu({ entry, media, title, ring = 28, style, buttonStyle }) {
+export function QuickMenu({ entry, media, title, ring = 28, style }) {
   const { user } = useAuth()
   const list = useCachedList(user)
   const [open, setOpen] = useState(false)
@@ -258,7 +258,7 @@ export function QuickMenu({ entry, media, title, ring = 28, style, buttonStyle }
           display: 'grid', placeItems: 'center', background: 'none', border: 'none',
           cursor: busy ? 'wait' : 'pointer', color: open ? C.gold : C.text,
           WebkitTapHighlightColor: 'transparent', touchAction: 'manipulation',
-          ...style, ...buttonStyle,
+          ...style,
         }}
       >
         <span style={{

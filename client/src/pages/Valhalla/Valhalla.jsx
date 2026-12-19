@@ -1,6 +1,7 @@
 import { useState, useEffect, useLayoutEffect, useRef } from 'react'
 import { useIsCompact } from '../../hooks/useMediaQuery'
 import { useNavigate, useSearchParams, useLocation, useNavigationType } from 'react-router-dom'
+import { usePageTitle } from '../../hooks/usePageTitle'
 import SearchPage  from './SearchPage'
 import InfoPage    from './InfoPage'
 import MyList      from './MyList'
@@ -104,6 +105,7 @@ function PageTitle({ activePage, searchQuery }) {
 
 // ── Sign-in prompt (My List while logged out) ─────────────────────────────────
 function SignInPrompt({ onSignIn }) {
+  usePageTitle('My List · Valhalla')
   return (
     <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', minHeight: '35vh', gap: 18, textAlign: 'center' }}>
       <ShieldEmblem size={54} color={C.gold} strokeWidth={1} style={{ opacity: .6 }} />
@@ -192,6 +194,7 @@ function useScrollMemory(activePage) {
 export default function Valhalla() {
   const { user, loading } = useAuth()
   const navigate    = useNavigate()
+  const location    = useLocation()
   const isCompact   = useIsCompact()
   const [searchParams, setSearchParams] = useSearchParams()
 
@@ -217,14 +220,15 @@ export default function Valhalla() {
   const showToast = undo.show
   useEffect(() => registerRealmToast(showToast), [showToast])
 
-  // Nav targets as real links: My List goes straight to sign-in when
-  // nobody is signed in (once auth has resolved)
-  const pathFor = page => (page === 'My List' && !user && !loading ? '/profile' : pagePath(page))
+  // Sign-in returns here afterwards (ProfilePage reads state.from)
+  const signedOut = !user && !loading
+  const signIn = (from = location.pathname + location.search) =>
+    navigate('/profile', { state: { from } })
 
   // Central navigation handler — navigate is stable here at the top level
   const handleNavigate = (page, payload = '') => {
     // While auth is still resolving, let the render guard below decide
-    if (page === 'My List' && !user && !loading) { navigate('/profile'); return }
+    if (page === 'My List' && signedOut) { signIn(pagePath('My List')); return }
     // Start from a clean slate so stale q/id params don't linger on other pages
     const next = new URLSearchParams({ page })
     if (page === 'Search') next.set('q', payload)
@@ -270,18 +274,25 @@ export default function Valhalla() {
         isCompact={isCompact}
         active={navActive}
         links={{
-          dashboard: { to: pathFor('Dashboard') },
-          browse:    { to: pathFor('Browse') },
-          myList:    { to: pathFor('My List') },
-          rankings:  { to: pathFor('Rankings') },
+          dashboard: { to: pagePath('Dashboard') },
+          browse:    { to: pagePath('Browse') },
+          // Signed out, My List goes to sign-in (and back here afterwards)
+          myList:    signedOut
+            ? { to: '/profile', state: { from: pagePath('My List') } }
+            : { to: pagePath('My List') },
+          rankings:  { to: pagePath('Rankings') },
           // Manga has no seasons: the nearest thing is the Trending tab
-          season:    { to: `${pathFor('Rankings')}&tab=trending`, label: 'Trending now', note: 'What readers love this week', icon: 'trending' },
+          season:    { to: `${pagePath('Rankings')}&tab=trending`, label: 'Trending now', note: 'What readers love this week', icon: 'trending' },
         }}
         renderSearch={mobile => <SearchBar mobile={mobile} onSearch={runSearch} recentSearches={recentSearches} />}
       />
 
+      {/* No z-index here: it would make <main> a stacking context and trap
+          its modals and lightboxes under the fixed navbar. Being positioned
+          and later in the page, it still paints above the realm's fixed
+          backdrop. */}
       <main style={{
-        position: 'relative', zIndex: 1,
+        position: 'relative',
         maxWidth: 1680, margin: '0 auto',
         padding: isCompact
           ? `calc(92px + ${SAFE_TOP}) 16px 64px`
@@ -305,7 +316,7 @@ export default function Valhalla() {
             <MyList onNavigate={handleNavigate} onDialogChange={setListDialogOpen} />
           )}
           {activePage === 'My List' && !user && !loading && !listDialogOpen && (
-            <SignInPrompt onSignIn={() => navigate('/profile')} />
+            <SignInPrompt onSignIn={() => signIn()} />
           )}
           {activePage === 'Search' && (
             <SearchPage

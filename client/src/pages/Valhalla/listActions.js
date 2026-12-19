@@ -96,8 +96,9 @@ export async function addFromMedia(media, status, user) {
   }
 }
 
-// Server-owned fields never go back in a POST
-const SERVER_FIELDS = ['_id', 'id', 'userId', 'createdAt', 'updatedAt', '__v', 'pendingSync']
+// Server-owned fields never go back in a POST. createdAt does, so the
+// entry keeps its place in the "Added" order.
+const SERVER_FIELDS = ['_id', 'id', 'userId', 'updatedAt', '__v', 'pendingSync']
 
 /** Re-creates a deleted entry from its old data (Undo). Throws on failure. */
 export async function restoreEntry(entry) {

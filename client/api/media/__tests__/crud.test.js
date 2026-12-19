@@ -140,6 +140,52 @@ describe('createListHandler — POST /api/media/anime', () => {
 
     expect(res._json.userId).toBe(userA)
   })
+
+  // Undo after a delete re-creates the entry with its original added date
+  it('keeps a past createdAt (restore after delete)', async () => {
+    const was = '2023-04-05T06:07:08.000Z'
+    const { req, res } = mockReqRes({
+      method: 'POST',
+      query: { type: 'anime' },
+      headers: authHeader(tokenA),
+      body: { ...sampleAnime, createdAt: was },
+    })
+    await listHandler(req, res)
+    expect(res.statusCode).toBe(201)
+    const stored = await Anime.findOne({ title: 'Test Anime' })
+    expect(stored.createdAt.toISOString()).toBe(was)
+  })
+
+  it('ignores a future or invalid createdAt and uses now', async () => {
+    for (const [title, createdAt] of [['Future', new Date(Date.now() + 864e5).toISOString()], ['Junk', 'not-a-date'], ['Number', 12345]]) {
+      const before = Date.now()
+      const { req, res } = mockReqRes({
+        method: 'POST',
+        query: { type: 'anime' },
+        headers: authHeader(tokenA),
+        body: { ...sampleAnime, anilistId: null, title, createdAt },
+      })
+      await listHandler(req, res)
+      expect(res.statusCode).toBe(201)
+      const stored = await Anime.findOne({ title })
+      expect(stored.createdAt.getTime()).toBeGreaterThanOrEqual(before - 1000)
+      expect(stored.createdAt.getTime()).toBeLessThanOrEqual(Date.now() + 1000)
+    }
+  })
+
+  it('a PUT cannot change createdAt', async () => {
+    const created = await Anime.create({ ...sampleAnime, userId: userA })
+    const { req, res } = mockReqRes({
+      method: 'PUT',
+      query: { type: 'anime', id: created._id.toString() },
+      headers: authHeader(tokenA),
+      body: { createdAt: '2001-01-01T00:00:00.000Z' },
+    })
+    await itemHandler(req, res)
+    expect(res.statusCode).toBe(200)
+    const stored = await Anime.findById(created._id)
+    expect(stored.createdAt.getTime()).toBe(created.createdAt.getTime())
+  })
 })
 
 describe('createItemHandler — GET/PUT/DELETE /api/media/anime/:id', () => {

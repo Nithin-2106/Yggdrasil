@@ -211,7 +211,7 @@ const RAIL_COUNT     = 45
 // is read, and the choice is fixed for as long as the bundle is cached.
 // Every slice: no adult titles, no music videos or recap specials, nothing
 // unreleased and nothing rated below 62.
-export const EXPLORE_SLICES = [
+const EXPLORE_SLICES = [
   { sort: 'POPULARITY_DESC', pages: 10 },
   { sort: 'SCORE_DESC',      pages: 5, extra: 'popularity_greater: 15000' },
   { sort: 'FAVOURITES_DESC', pages: 6 },

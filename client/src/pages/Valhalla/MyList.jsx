@@ -739,7 +739,7 @@ function writeListView(v) {
   try { window.localStorage.setItem(VIEW_KEY, v) } catch { /* storage blocked */ }
 }
 
-function GridCard({ manga, onEdit, behind, isCompact }) {
+function GridCard({ manga, onEdit, onTag, behind, isCompact }) {
   const sc = STATUS_COLOR[manga.status] || C.textMuted
   const tc = TYPE_COLOR[manga.type] || C.primary
   const canNavigate = !!manga.anilistId
@@ -787,6 +787,11 @@ function GridCard({ manga, onEdit, behind, isCompact }) {
         </span>
         {!canNavigate && (
           <span style={{ fontSize: 12, color: C.textDim, fontFamily: FONT.story, fontStyle: 'italic' }}>Edit only — no AniList link</span>
+        )}
+        {manga.customTags?.length > 0 && (
+          <span style={{ ...FEATURE_VARS, display: 'flex', minWidth: 0 }}>
+            <TagLine tags={manga.customTags} max={2} onTagClick={onTag} />
+          </span>
         )}
       </div>
       <span style={{ position: 'absolute', top: 6, right: 6, zIndex: 2, display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 4 }}>
@@ -1070,13 +1075,25 @@ export default function MyList({ onNavigate, onDialogChange }) {
 
   // The type filter lives in the Sort & filter sheet, open at every width
   const typesNarrowed = selectedTypes.length < ALL_TYPE_VALUES.length
-  const typeFilterActive = typesNarrowed
+
+  // Every filter but the status tab and smart list (picking a tab leaves the
+  // smart list): the tab counts are what each tab would show
+  const narrowedList = useMemo(() => {
+    let list = manga
+    if (tagFilter) list = list.filter(m => hasTag(m, tagFilter))
+    if (typesNarrowed) list = list.filter(m => selectedTypes.includes(m.type))
+    // The app-wide matcher: accents, punctuation and word order don't
+    // matter, small typos are forgiven, initials work; every title the
+    // entry stores counts
+    if (searchQuery.trim()) list = list.filter(m => entryMatchesQuery(m, searchQuery))
+    return list
+  }, [manga, tagFilter, typesNarrowed, selectedTypes, searchQuery])
 
   const counts = useMemo(() => {
-    const map = { All: manga.length }
-    STATUS_TABS.slice(1).forEach(s => { map[s] = manga.filter(m => m.status === s).length })
+    const map = { All: narrowedList.length }
+    STATUS_TABS.slice(1).forEach(s => { map[s] = narrowedList.filter(m => m.status === s).length })
     return map
-  }, [manga])
+  }, [narrowedList])
 
   const toggleType = (type) => {
     const next = selectedTypes.includes(type)
@@ -1095,32 +1112,22 @@ export default function MyList({ onNavigate, onDialogChange }) {
   }
   const handleDeleted = () => setEditing(null)
 
-  // Closing the sheet hands focus back to the button that opened it
   const closeFilter = useCallback(() => {
     setFilterOpen(false)
   }, [])
 
   const filtered = useMemo(() => {
-    let list = manga
+    let list = narrowedList
 
     if (activeSmart) list = list.filter(m => matchesRules(m, activeSmart.rules))
     else if (activeTab !== 'All') list = list.filter(m => m.status === activeTab)
 
-    if (tagFilter) list = list.filter(m => hasTag(m, tagFilter))
-
-    if (typeFilterActive) list = list.filter(m => selectedTypes.includes(m.type))
-
-    // The app-wide matcher: accents, punctuation and word order don't
-    // matter, small typos are forgiven, initials work; every title the
-    // entry stores counts
-    if (searchQuery.trim()) list = list.filter(m => entryMatchesQuery(m, searchQuery))
-
     // Each level in turn; missing values (no score, not Reading for "Most
     // behind"…) go last at every level, whichever way it runs
     return [...list].sort(compareByChain(sortChain, (m, key) => sortValue(m, key, latest), tieBreak))
-  }, [manga, activeTab, activeSmart, tagFilter, searchQuery, sortChain, selectedTypes, typeFilterActive, latest])
+  }, [narrowedList, activeTab, activeSmart, sortChain, latest])
 
-  const typeFilteredEmpty = typeFilterActive && manga.length > 0
+  const typeFilteredEmpty = typesNarrowed && manga.length > 0
   const emptyProps = {
     status: activeTab, searchQuery, typeFiltered: typeFilteredEmpty,
     listEmpty: manga.length === 0,
@@ -1215,7 +1222,7 @@ export default function MyList({ onNavigate, onDialogChange }) {
           sortRef={filterBtnRef}
           view={listView === 'grid' ? 'grid' : 'list'}
           onView={v => setListView(v === 'grid' ? 'grid' : 'table')}
-          pick={showPick ? { onClick: () => openPickForMe({ realm: 'manga' }), label: 'Pick for me' } : null}
+          pick={showPick ? { onClick: () => openPickForMe({ realm: 'manga' }) } : null}
           gaps={showGaps ? { onClick: () => setGapsOpen(true), open: gapsOpen, title: 'Sequels you haven’t added, parts you skipped and chapter totals that changed' } : null}
           smart={user ? (
             <SmartListBar
@@ -1243,7 +1250,7 @@ export default function MyList({ onNavigate, onDialogChange }) {
               isDefault={sortIsDefault}
               accent={C.gold}
               ink={C.textMuted}
-              hint={!isCompact}
+              hint={!isCompact && listView !== 'grid'}
             />
           ) : null}
           note={offlineCopy && !loading ? <OfflineCopyNote /> : null}
@@ -1288,7 +1295,7 @@ export default function MyList({ onNavigate, onDialogChange }) {
         ) : (
           <div className="val-x-lgrid" style={{ marginTop: isCompact ? 16 : 22 }}>
             {filtered.map(m => (
-              <GridCard key={m._id} manga={m} onEdit={openEdit} behind={behindOf(m, latest)} isCompact={isCompact} />
+              <GridCard key={m._id} manga={m} onEdit={openEdit} onTag={setTagFilter} behind={behindOf(m, latest)} isCompact={isCompact} />
             ))}
           </div>
         )

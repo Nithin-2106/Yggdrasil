@@ -7,6 +7,12 @@ import { z } from 'zod'
 //     `.default()` even inside `.partial()`, which used to silently reset
 //     review/genres/platforms/tags/etc. on every partial PUT.)
 // Both strip unknown keys, so a body can never set userId/_id.
+const restoredAt = z.unknown().optional().transform(v => {
+  if (typeof v !== 'string' || v.length > 40) return undefined
+  const t = Date.parse(v)
+  return Number.isFinite(t) && t <= Date.now() ? new Date(t) : undefined
+})
+
 function buildFields(withDefaults) {
   const opt = (schema, def) => (withDefaults ? schema.optional().default(def) : schema.optional())
 
@@ -49,6 +55,10 @@ function buildFields(withDefaults) {
     dateCompleted: dateField,
     platforms: opt(z.array(platformSchema).max(20), []),
     customTags: opt(z.array(z.string().trim().max(50)).max(30), []),
+    // Undo after a delete re-creates the entry with its original "added"
+    // date (My List sorts by it). Create only, and only a real past date:
+    // anything else is dropped and the entry counts as added now.
+    ...(withDefaults ? { createdAt: restoredAt } : {}),
   }
 
   return { base, progressSchema, opt }

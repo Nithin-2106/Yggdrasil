@@ -143,8 +143,9 @@ export function quickAddPayload(item, kind, status) {
 }
 
 // A removed entry's data, ready to POST again (Undo)
-// (pendingSync is the offline outbox's own marker, never sent back)
-const SERVER_FIELDS = new Set(['_id', 'userId', 'createdAt', 'updatedAt', '__v', 'id', 'pendingSync'])
+// (pendingSync is the offline outbox's own marker, never sent back).
+// createdAt goes back, so the entry keeps its place in the "Added" order.
+const SERVER_FIELDS = new Set(['_id', 'userId', 'updatedAt', '__v', 'id', 'pendingSync'])
 export function restorable(entry) {
   return Object.fromEntries(Object.entries(entry || {}).filter(([k, v]) => !SERVER_FIELDS.has(k) && v !== undefined))
 }

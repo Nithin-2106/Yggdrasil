@@ -216,6 +216,8 @@ function TitleCard({ e, children }) {
 }
 
 // ── Page ────────────────────────────────────────────────────────────────────
+const NO_EVENTS = []
+
 export default function AnalyticsPage() {
   const { user, loading: authLoading } = useAuth()
   const navigate = useNavigate()
@@ -227,13 +229,15 @@ export default function AnalyticsPage() {
   const [loadedFor, setLoadedFor] = useState(null)
   const [failed, setFailed] = useState([]) // realms whose list failed to load
   const [attempt, setAttempt] = useState(0)
-  const [hist, setHist] = useState([]) // history events; empty when unavailable
+  // History events (empty when unavailable) and whose they are, like loadedFor
+  const [histOf, setHistOf] = useState({ key: null, events: [] })
   const [realm, setRealm] = useState('all')
   const [range, setRange] = useState('12m')
   const [now] = useState(() => Date.now())
 
   const userKey = user ? (user.id ?? user._id ?? user.email ?? 'user') : null
-  const loading = loadedFor !== userKey
+  const hist = histOf.key === userKey ? histOf.events : NO_EVENTS
+  const loading = loadedFor !== userKey || histOf.key !== userKey
 
   useEffect(() => {
     if (!userKey) return undefined
@@ -265,12 +269,12 @@ export default function AnalyticsPage() {
           before = new Date(last.at).toISOString()
         } catch { break }
       }
-      if (live) setHist(out)
+      if (live) setHistOf({ key: userKey, events: out })
     })()
     return () => { live = false }
   }, [userKey, attempt])
 
-  const retry = () => { setLoadedFor(null); setAttempt(n => n + 1) }
+  const retry = () => { setLoadedFor(null); setHistOf({ key: null, events: [] }); setAttempt(n => n + 1) }
 
   const R = realmOf(realm)
   const unit = realm === 'manga' ? 'chapters' : realm === 'all' ? 'episodes & chapters' : 'episodes'

@@ -1,4 +1,5 @@
 import { withSentry } from "./_lib/sentry.js";
+import { tooManyBursts } from "./_lib/burstLimit.js";
 
 // GET /api/mangaupdates?title=&alt=&native=&year=&country=
 //
@@ -158,6 +159,10 @@ async function handler(req, res) {
 
   if (req.method === "OPTIONS") return res.status(200).end();
   if (req.method !== "GET") return res.status(405).json({ message: "Method not allowed" });
+  if (tooManyBursts(req, "mangaupdates", 40)) {
+    res.setHeader("Retry-After", "60");
+    return res.status(429).json({ message: "Too many requests. Please slow down." });
+  }
 
   const searches = [...new Set([cleanParam(req.query.title), cleanParam(req.query.alt)].filter(Boolean))];
   const native = cleanParam(req.query.native);

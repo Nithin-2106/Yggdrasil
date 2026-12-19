@@ -290,7 +290,8 @@ async function handler(req, res) {
       const Model = MEDIA_MODELS[type]
       const idField = EXTERNAL_ID[type]
       const existing = await Model.find({ userId: user._id }).select({ [idField]: 1, tmdbKind: 1, title: 1 }).lean()
-      const seen = new Set(existing.map(e => e[idField] != null ? `${e.tmdbKind ?? ''}:${e[idField]}` : `t:${String(e.title).toLowerCase()}`))
+      // Dramas saved before films existed have no tmdbKind: they are series
+      const seen = new Set(existing.map(e => e[idField] != null ? `${type === 'drama' ? (e.tmdbKind ?? 'tv') : ''}:${e[idField]}` : `t:${String(e.title).toLowerCase()}`))
       const toAdd = []
       let skipped = 0
       let invalid = 0

@@ -8,7 +8,7 @@
 import { useCallback, useMemo } from 'react'
 import { useSearchParams } from 'react-router-dom'
 
-export const MAX_SORT_LEVELS = 3
+const MAX_SORT_LEVELS = 3
 const storeKey = realm => `ygg:sort:${realm}`
 
 /** "country.asc,rating.desc" → [{ key, dir }] (unknown keys dropped). */
@@ -54,12 +54,11 @@ export function compareByChain(chain, valueOf, tieBreak) {
 
 /**
  * useSortChain('midgard', { validKeys, defaultChain, defaultDir })
- * → { chain, isDefault, toggle(key), setChain(chain), remove(key), reset() }
+ * → { chain, isDefault, toggle(key), remove(key), reset() }
  *
  * - toggle(key): the default order is replaced by the first click; after
  *   that a new column is added as the next tie-breaker (the oldest extra
  *   level drops off past 3), and a column already in the chain flips.
- * - setChain([...]) replaces it (the sort sheet on phones uses this).
  */
 export function useSortChain(realm, { validKeys, defaultChain, defaultDir = () => 'desc', param = 'sort' }) {
   const [searchParams, setSearchParams] = useSearchParams()
@@ -115,7 +114,6 @@ export function useSortChain(realm, { validKeys, defaultChain, defaultDir = () =
   }, [chain, defaultChain, write])
 
   const reset = useCallback(() => write(defaultChain), [defaultChain, write])
-  const setChain = useCallback(next => write(next && next.length ? next.slice(0, MAX_SORT_LEVELS) : defaultChain), [defaultChain, write])
 
-  return { chain, isDefault, toggle, setChain, remove, reset }
+  return { chain, isDefault, toggle, remove, reset }
 }

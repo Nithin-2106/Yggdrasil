@@ -165,14 +165,33 @@ export function writeExploreMemory(key, ids, seen) {
 
 /**
  * The remembered draw, when every title of it is still in the pool (a pool
- * rebuilt without them starts afresh), else null.
+ * rebuilt without them starts afresh), else null. `opts` are pickExplore's:
+ * titles that have joined the reader's list since (or a sequel of one) are
+ * swapped, in place, for fresh picks; the rest stay where they were.
  */
-export function recallExplore(saved, pool, count = EXPLORE_COUNT) {
+export function recallExplore(saved, pool, count = EXPLORE_COUNT, opts = {}) {
   if (!saved?.ids?.length || saved.ids.length > count) return null
   const byId = new Map((pool || []).map(item => [item.id, item]))
   const items = saved.ids.map(id => byId.get(id))
   if (items.some(item => !item)) return null
   const seen = new Set((saved.seen || []).filter(id => byId.has(id)))
   items.forEach(item => seen.add(item.id))
-  return { items, seen }
+
+  const { exclude = new Set(), avoidKeys = new Set(), keysOf = () => [] } = opts
+  const stale = item => exclude.has(item.id) || (keysOf(item) || []).some(k => avoidKeys.has(k))
+  if (!items.some(stale)) return { items, seen }
+
+  const kept = items.filter(item => !stale(item))
+  const keptIds = new Set(kept.map(item => item.id))
+  // Fill from the rest of the pool, away from the kept titles' franchises
+  const fill = pickExplore((pool || []).filter(item => !keptIds.has(item?.id)), {
+    ...opts,
+    count: items.length - kept.length,
+    avoidKeys: new Set([...avoidKeys, ...kept.flatMap(item => keysOf(item) || [])]),
+    seen,
+    current: items.map(item => item.id),
+  })
+  const extra = [...fill.items]
+  const next = items.map(item => (stale(item) ? extra.shift() : item)).filter(Boolean)
+  return { items: next, seen: new Set([...fill.seen, ...keptIds]) }
 }

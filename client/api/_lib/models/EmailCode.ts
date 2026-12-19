@@ -11,7 +11,8 @@ export interface IEmailCode extends Document {
   purpose: 'signup' | 'reset' | 'email-change'
   codeHash: string
   // Sign-up details held until the email is confirmed (password already hashed).
-  payload?: { username?: string; passwordHash?: string; profileImage?: string; userId?: string }
+  // secretHash ties a sign-up to the browser that started it.
+  payload?: { username?: string; passwordHash?: string; profileImage?: string; userId?: string; secretHash?: string }
   attempts: number
   lastSentAt: Date
   expiresAt: Date
@@ -26,6 +27,7 @@ const emailCodeSchema = new mongoose.Schema<IEmailCode>({
     passwordHash: String,
     profileImage: String,
     userId:       String,
+    secretHash:   String,
   },
   attempts:   { type: Number, default: 0 },
   lastSentAt: { type: Date, required: true },

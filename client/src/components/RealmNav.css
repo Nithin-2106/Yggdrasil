@@ -3,19 +3,28 @@
    Alfheim, Valhalla and Midgard and only the palette changes.
 
    Desktop tiers (what gives way first as the window narrows):
-     1440px+   full: realm runes, YGGDRASIL label, Ctrl K hint, 260px search
-     1280px+   the tree button becomes an icon, search 240px
-     1024px+   tighter link spacing, no Ctrl K hint, search 200px
+     1760px+   full: YGGDRASIL label on the tree button
+     1440px+   the tree button is an icon, search 260px
+     1280px+   tighter link spacing, search 220px
+     1024px+   tighter still, no Ctrl K hint, search 184px
    The search slot always reserves its focused width, so the field grows
-   inside it and nothing shifts or overlaps when it expands. */
+   inside it and nothing shifts when it expands.
+
+   The bar is three grid columns: the mark, the pages and the actions. The
+   side columns never shrink below their content (minmax(max-content, 1fr)),
+   so the pages can't be overlapped at any width; they sit in the true
+   centre whenever both sides fit in an equal share, and slide towards the
+   narrower side otherwise. Measured with Cinzel 600 caps, the widest bar
+   (Midgard) needs about 925px at 1024, 1105px at 1280, 1200px at 1440 and
+   1310px at 1760, so every tier fits with room to spare. */
 
 .rn {
   --rn-h: 68px;
   --rn-safe-top: env(safe-area-inset-top, 0px);
   --rn-below: calc(var(--rn-h) + var(--rn-safe-top));
   --rn-pad: 24px;
-  --rn-search-slot: 200px;
-  --rn-search-rest: 150px;
+  --rn-search-slot: 184px;
+  --rn-search-rest: 140px;
   --rn-link-pad: 10px;
   --rn-link-track: 0.16em;
   --rn-gap: 10px;
@@ -23,7 +32,7 @@
   display: contents;
 }
 @media (min-width: 1280px) {
-  .rn { --rn-pad: 32px; --rn-search-slot: 240px; --rn-search-rest: 172px; --rn-link-pad: 14px; --rn-link-track: 0.2em; --rn-gap: 12px; }
+  .rn { --rn-pad: 32px; --rn-search-slot: 220px; --rn-search-rest: 160px; --rn-link-pad: 14px; --rn-link-track: 0.2em; --rn-gap: 12px; }
 }
 @media (min-width: 1440px) {
   .rn { --rn-pad: 36px; --rn-search-slot: 260px; --rn-search-rest: 190px; --rn-link-pad: 16px; --rn-link-track: 0.22em; --rn-gap: 14px; }
@@ -40,7 +49,7 @@
   position: fixed; top: 0; left: 0; right: 0; z-index: 100;
   height: var(--rn-below); box-sizing: border-box;
   padding: var(--rn-safe-top) max(var(--rn-pad), env(safe-area-inset-right, 0px)) 0 max(var(--rn-pad), env(safe-area-inset-left, 0px));
-  display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; column-gap: 16px;
+  display: grid; grid-template-columns: minmax(max-content, 1fr) auto minmax(max-content, 1fr); align-items: center; column-gap: 16px;
   background: linear-gradient(180deg, color-mix(in srgb, var(--rn-bg) 86%, transparent), color-mix(in srgb, var(--rn-bg) 0%, transparent));
   box-shadow: none;
   transition: background .35s ease, box-shadow .35s ease, backdrop-filter .35s ease;
@@ -219,7 +228,8 @@
   .rn-bar:not(.is-compact) .rn-kbd { display: inline-block; }
 }
 
-/* Yggdrasil: a round tree button, with its name from 1440px */
+/* Yggdrasil: a round tree button, with its name from 1760px (only where
+   the pages can still sit in the centre with it) */
 .rn-tree { color: var(--rn-gold); border-color: var(--rn-line-gold); background: color-mix(in srgb, var(--rn-gold) 6%, transparent); }
 .rn-tree-label { display: none; }
 .rn-tree:hover, .rn-tree-block:hover {
@@ -227,7 +237,7 @@
   background: linear-gradient(135deg, var(--rn-gold), color-mix(in srgb, var(--rn-gold) 78%, #6b4a1a));
   box-shadow: 0 0 24px color-mix(in srgb, var(--rn-gold) 27%, transparent);
 }
-@media (min-width: 1440px) {
+@media (min-width: 1760px) {
   .rn-tree { padding: 0 18px 0 14px; gap: 9px; }
   .rn-tree .rn-tree-label { display: inline; }
 }
@@ -285,6 +295,7 @@
 /* ── Phone / tablet panel ────────────────────────────────────────────────── */
 .rn-scrim {
   position: fixed; inset: 0; top: var(--rn-below); z-index: 98;
+  touch-action: none;
   background: color-mix(in srgb, var(--rn-bg) 60%, transparent);
   animation: rn-fade .2s ease-out;
 }

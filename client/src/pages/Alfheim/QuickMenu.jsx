@@ -1,4 +1,4 @@
-// Quick list actions on poster cards and My List rows: a small ⋯ button that
+// Quick list actions on poster cards: a small ⋯ button that
 // opens a compact menu. For a title already in the list it sets the status
 // (saved at once); otherwise it adds the title as Plan to Watch or Watching.
 // Also the "in my list" rune chip that sits on poster cards.
@@ -75,22 +75,20 @@ export function InListChip({ anilistId, compact = false, style }) {
 }
 
 /**
- * The ⋯ button and its menu.
- *   media: AniList card data (for cards outside the list), or
- *   entry: a list entry (My List rows)
- * Hidden for signed-out users, and on cards until the list has loaded.
+ * The ⋯ button and its menu for a card's AniList data (`media`).
+ * Hidden for signed-out users, and until the list has loaded.
  */
-export default function QuickMenu({ media, entry: entryProp, style, visual = 28, tone = 'veil' }) {
-  const { signedIn, status, byAnilistId, entries } = useAnimeList()
+const VISUAL = 28
+
+export default function QuickMenu({ media, style }) {
+  const { signedIn, status, byAnilistId } = useAnimeList()
   const [open, setOpen] = useState(null) // the realm root the menu is drawn in
   const btnRef  = useRef(null)
   const menuRef = useRef(null)
   const menuId  = useId()
 
-  const anilistId = media?.id ?? entryProp?.anilistId ?? null
-  const entry = entryProp
-    ? (entries.find(e => e._id === entryProp._id) || entryProp)
-    : (status === 'ready' && anilistId != null ? byAnilistId.get(Number(anilistId)) || null : null)
+  const anilistId = media?.id ?? null
+  const entry = status === 'ready' && anilistId != null ? byAnilistId.get(Number(anilistId)) || null : null
   const title = entry?.title || fieldsFromMediaSafe(media).title || 'this title'
 
   const close = (refocus = true) => {
@@ -138,7 +136,7 @@ export default function QuickMenu({ media, entry: entryProp, style, visual = 28,
   }, [open])
 
   if (!signedIn) return null
-  if (!entryProp && status !== 'ready') return null
+  if (status !== 'ready') return null
 
   const toggle = e => {
     e.preventDefault(); e.stopPropagation()
@@ -257,7 +255,6 @@ export default function QuickMenu({ media, entry: entryProp, style, visual = 28,
     open,
   )
 
-  const veil = tone === 'veil'
   return (
     <>
       <button
@@ -283,14 +280,14 @@ export default function QuickMenu({ media, entry: entryProp, style, visual = 28,
         }}
       >
         <span style={{
-          width: visual, height: visual, borderRadius: '50%', display: 'grid', placeItems: 'center',
-          background: veil ? C.veil : 'rgba(10,17,32,0.7)',
+          width: VISUAL, height: VISUAL, borderRadius: '50%', display: 'grid', placeItems: 'center',
+          background: C.veil,
           border: `1px solid ${open ? C.gold : C.borderGold}`,
           color: open ? C.gold : C.text,
-          boxShadow: veil ? '0 4px 12px rgba(0,0,0,0.5)' : 'none',
+          boxShadow: '0 4px 12px rgba(0,0,0,0.5)',
           transition: 'border-color .2s, color .2s',
         }}>
-          <DotsIcon size={Math.round(visual * 0.54)} />
+          <DotsIcon size={Math.round(VISUAL * 0.54)} />
         </span>
       </button>
       {menu}

@@ -174,12 +174,9 @@
 }
 .ya .ya-warn-btn:hover, .ya .ya-warn-btn:focus-visible { background: rgba(255, 122, 134, .15); outline: none; }
 
-/* Day picked by keyboard or tap in the activity heatmap */
-
 /* ── Saga Ledger layout (.yz) ── */
 
 .yz-main { width: min(100%, 1180px); }
-
 
 /* ── Chronicle (headline) ── */
 .yz-chronicle { text-align: center; padding-top: clamp(8px, 2vh, 20px); animation: ya-rise .9s var(--ease) backwards; }

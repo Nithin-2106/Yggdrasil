@@ -23,7 +23,6 @@ import RealmUndo from './RealmUndo'
 import { RecentMenu } from './RecentSearches'
 import { useRecentMenu } from './useRecentMenu'
 import { useRecentSearches } from '../../hooks/useRecentSearches'
-import { compareHref, readCompareSet } from '../../utils/compare'
 import './alfheim.css'
 
 // iPhone notch / status bar: the fixed navbar grows by the top safe area
@@ -161,8 +160,6 @@ export default function Alfheim() {
     const next = new URLSearchParams({ page })
     if (page === 'Search') next.set('q', payload)
     if (ID_PAGES.includes(page) && payload) next.set('id', payload)
-    // Compare opens with whatever was being compared in this tab
-    if (page === 'Compare') { navigate(compareHref('anime', readCompareSet('anime'))); return }
     // While auth is still resolving, let the render guard below decide
     if (page === 'My List' && !user && !loading) { signIn(`${location.pathname}?${next}`); return }
     setSearchParams(next)
@@ -217,8 +214,12 @@ export default function Alfheim() {
         )}
       />
 
+      {/* No z-index here: it would make <main> a stacking context and trap
+          its modals and lightboxes under the fixed navbar. Being positioned
+          and later in the page, it still paints above the realm's fixed
+          backdrop. */}
       <main style={{
-        position: 'relative', zIndex: 1,
+        position: 'relative',
         maxWidth: 1680, margin: '0 auto',
         padding: isCompact
           ? `calc(92px + ${SAFE_TOP}) 16px 64px`
