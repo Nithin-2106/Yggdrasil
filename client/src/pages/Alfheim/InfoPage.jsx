@@ -28,6 +28,10 @@ import WhereToWatch from '../../components/WhereToWatch'
 import { anilistLinks } from '../../utils/whereToWatch'
 import RelativeDate from './RelativeDate'
 import { anilistPosterProps, ratingLabel } from '../../utils/display'
+import { compareWithHref } from '../../utils/compare'
+import { characterTo, personTo } from './infoLink'
+import { useInfoExtras } from './useAlfheimExtras'
+import { EpisodeList, CommunityRecs } from './InfoExtras'
 
 const API = '/api/media/anime'
 
@@ -139,12 +143,17 @@ function Spinner({ isCompact }) {
 }
 
 // ── Portrait card (characters and staff) ──────────────────────────────────────
-function PortraitCard({ image, name, sub, subColor, badge, accent = C.primary, italicSub }) {
+// The portrait and name link to the character's / person's page; the line
+// under it (a voice actor) can link to that person too
+function PortraitCard({ image, name, sub, subColor, badge, accent = C.primary, italicSub, to, subTo, subLabel }) {
   const [hov, setHov] = useState(false)
+  const Top = to ? Link : 'div'
+  const Sub = subTo ? Link : 'div'
   return (
     <div onMouseEnter={() => setHov(true)} onMouseLeave={() => setHov(false)}
       style={{ minWidth: 0, transform: hov ? 'translateY(-5px)' : 'none', transition: 'transform .4s cubic-bezier(.16,1,.3,1)' }}
     >
+      <Top {...(to ? { to, 'aria-label': [name, badge === 'MAIN' ? 'main character' : null].filter(Boolean).join(', ') } : {})} style={{ ...linkReset, display: 'block', borderRadius: 12 }}>
       <div style={{ aspectRatio: '3 / 4', background: C.surface, borderRadius: 12, border: `1px solid ${hov ? accent + '88' : 'rgba(255,255,255,0.06)'}`, overflow: 'hidden', position: 'relative', transition: 'border-color .25s, box-shadow .25s', boxShadow: hov ? `0 14px 34px rgba(0,0,0,0.6), 0 0 20px ${accent}22` : '0 6px 16px rgba(0,0,0,0.35)' }}>
         {image ? <img src={image} alt="" loading="lazy" style={{ width: '100%', height: '100%', objectFit: 'cover' }} /> : placeholder(26)}
         {badge && (
@@ -155,16 +164,17 @@ function PortraitCard({ image, name, sub, subColor, badge, accent = C.primary, i
       <div style={{ marginTop: 8, fontSize: 12, fontWeight: 600, color: hov ? C.text : C.textMuted, transition: 'color .2s', lineHeight: 1.3, overflow: 'hidden', display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical' }}>
         {name}
       </div>
+      </Top>
       {sub && (
-        <div style={{ fontSize: italicSub ? 13 : 10, color: subColor || C.textDim, marginTop: 3, lineHeight: 1.3, overflow: 'hidden', display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', fontStyle: italicSub ? 'italic' : 'normal', fontFamily: italicSub ? FONT.story : FONT.display, letterSpacing: italicSub ? 0 : '0.05em' }}>
+        <Sub {...(subTo ? { to: subTo, 'aria-label': subLabel || sub } : {})} style={{ ...linkReset, fontSize: italicSub ? 13 : 10, color: subTo ? C.primary : (subColor || C.textDim), marginTop: 3, minHeight: subTo ? 24 : undefined, lineHeight: 1.3, overflow: 'hidden', display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', fontStyle: italicSub ? 'italic' : 'normal', fontFamily: italicSub ? FONT.story : FONT.display, letterSpacing: italicSub ? 0 : '0.05em' }}>
           {sub}
-        </div>
+        </Sub>
       )}
     </div>
   )
 }
 
-function CharacterCard({ edge }) {
+function CharacterCard({ edge, vaId }) {
   const char = edge.node
   const va   = (edge.voiceActors || [])[0] || null
   return (
@@ -173,13 +183,16 @@ function CharacterCard({ edge }) {
       sub={va?.name?.full} italicSub
       badge={edge.role === 'MAIN' ? 'MAIN' : null}
       accent={C.primary}
+      to={char?.id ? characterTo(char.id) : undefined}
+      subTo={vaId ? personTo(vaId) : undefined}
+      subLabel={va?.name?.full ? `Voice actor: ${va.name.full}` : undefined}
     />
   )
 }
 
 function StaffCard({ edge }) {
   const person = edge.node
-  return <PortraitCard image={person?.image?.large} name={person?.name?.full} sub={edge.role} subColor={C.gold} accent={C.gold} />
+  return <PortraitCard image={person?.image?.large} name={person?.name?.full} sub={edge.role} subColor={C.gold} accent={C.gold} to={person?.id ? personTo(person.id) : undefined} />
 }
 
 // ── Relation card ─────────────────────────────────────────────────────────────
@@ -281,6 +294,9 @@ export default function InfoPage({ anilistId, onBack }) {
   // The realm's list (for the franchise view's "in your list" marks)
   const realmList = useAnimeList()
   const listEntries = realmList.status === 'ready' ? realmList.entries : undefined
+  // Episodes, community recommendations and voice actor links: one more
+  // request, made alongside the title's own
+  const extras = useInfoExtras(/^[1-9]\d*$/.test(anilistId || '') ? anilistId : null)
 
   // ?id= must be a positive whole number; anything else (missing, "abc",
   // "0") goes straight to the error state instead of loading forever
@@ -552,6 +568,14 @@ export default function InfoPage({ anilistId, onBack }) {
                 : <>+ Add to My List</>}
             </button>
             )}
+            <Link
+              to={compareWithHref('anime', anilistId)}
+              className="alf-x-btn"
+              style={{ width: posterW, minHeight: 44, boxSizing: 'border-box' }}
+            >
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><rect x="3" y="5" width="7" height="14" rx="1.5" /><rect x="14" y="5" width="7" height="14" rx="1.5" /></svg>
+              Compare
+            </Link>
           </div>
 
           {/* Info column */}
@@ -793,6 +817,9 @@ export default function InfoPage({ anilistId, onBack }) {
         </div>
       </section>
 
+      {/* Episodes: aired, upcoming (the next one marked), streaming links */}
+      <EpisodeList extras={extras} sectionStyle={sectionStyle} />
+
       {/* Your history with this title (only when it's in your list) */}
       {existing?._id && (
         <div className="alf-section alf-info-slot" style={sectionStyle}>
@@ -827,7 +854,7 @@ export default function InfoPage({ anilistId, onBack }) {
           <SectionDivider title="Characters" rune="ᛈ" right={`${charEdges.length} listed`} />
           <div style={{ display: 'grid', gridTemplateColumns: gridCols, gap: '18px 14px' }}>
             {(showAllCast ? charEdges : charEdges.slice(0, 12)).map((edge, i) => (
-              <CharacterCard key={i} edge={edge} />
+              <CharacterCard key={i} edge={edge} vaId={extras.data?.vaByChar?.[edge.node?.id]} />
             ))}
           </div>
           {charEdges.length > 12 && (
@@ -851,6 +878,9 @@ export default function InfoPage({ anilistId, onBack }) {
           </div>
         </section>
       )}
+
+      {/* What AniList members recommend alongside this title */}
+      <CommunityRecs extras={extras} isCompact={isCompact} sectionStyle={sectionStyle} />
 
       {/* Add/Edit modal */}
       {entryModal}

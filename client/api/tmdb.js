@@ -17,7 +17,7 @@ const ALLOWED_ORIGINS = (process.env.ALLOWED_ORIGINS || "")
 // append_to_response now) but stay allowed for clients still running the
 // previous version from the offline cache.
 const ALLOWED_PATHS = [
-  /^search\/(tv|movie)$/,
+  /^search\/(tv|movie|person)$/,
   /^discover\/(tv|movie)$/,
   /^trending\/(tv|movie)\/(day|week)$/,
   /^tv\/\d+(\/(credits|images|videos|keywords|recommendations|watch\/providers))?$/,
@@ -26,10 +26,15 @@ const ALLOWED_PATHS = [
   // Film series (Midgard's franchise view) and the genre names for filters
   /^collection\/\d+$/,
   /^genre\/(tv|movie)\/list$/,
+  // Actor pages (Midgard) and episode details
+  /^person\/\d+$/,
+  /^tv\/\d+\/season\/\d+\/episode\/\d+$/,
 ];
 
 // What tv/{id} may bundle into its response.
-const ALLOWED_APPENDS = new Set(["credits", "images", "videos", "keywords", "recommendations", "watch/providers"]);
+const ALLOWED_APPENDS = new Set(["credits", "images", "videos", "keywords", "recommendations", "watch/providers", "release_dates", "content_ratings"]);
+// What person/{id} may bundle (an actor's films and series, photos).
+const PERSON_APPENDS = new Set(["combined_credits", "images", "external_ids"]);
 
 async function handler(req, res) {
   const origin = req.headers.origin;
@@ -52,10 +57,11 @@ async function handler(req, res) {
     return res.status(400).json({ message: "Path not allowed" });
   }
   const append = query.append_to_response;
+  const appendSet = /^(tv|movie)\/\d+$/.test(path) ? ALLOWED_APPENDS : /^person\/\d+$/.test(path) ? PERSON_APPENDS : null;
   if (append !== undefined && (
     typeof append !== "string" ||
-    !/^(tv|movie)\/\d+$/.test(path) ||
-    !append.split(",").every(part => ALLOWED_APPENDS.has(part))
+    !appendSet ||
+    !append.split(",").every(part => appendSet.has(part))
   )) {
     return res.status(400).json({ message: "append_to_response not allowed" });
   }
@@ -80,7 +86,7 @@ async function handler(req, res) {
 
     // Let Vercel's CDN answer repeat requests: a title's details barely
     // change, lists drift over hours, searches over minutes.
-    const maxAge = /^tv\/\d+/.test(path) ? 21600 : path.startsWith("search/") ? 600 : 3600;
+    const maxAge = /^(tv|movie|person)\/\d+/.test(path) ? 21600 : path.startsWith("search/") ? 600 : 3600;
     res.setHeader("Cache-Control", `public, s-maxage=${maxAge}, stale-while-revalidate=86400`);
     return res.status(200).json(response.data);
   } catch (err) {

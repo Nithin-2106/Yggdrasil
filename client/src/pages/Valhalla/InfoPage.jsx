@@ -28,6 +28,8 @@ import EntryHistory from '../../components/EntryHistory'
 import { AniListFranchise } from '../../components/Franchise'
 import WhereToWatch from '../../components/WhereToWatch'
 import { anilistLinks } from '../../utils/whereToWatch'
+import { compareWithHref } from '../../utils/compare'
+import CommunityRecs from './CommunityRecs'
 
 const API = '/api/media/manga'
 
@@ -134,11 +136,14 @@ function Spinner({ isCompact }) {
 }
 
 // ── Portrait card (characters and staff) ──────────────────────────────────────
-function PortraitCard({ image, name, sub, subColor, badge, accent = C.primary, italicSub }) {
+function PortraitCard({ image, name, sub, subColor, badge, accent = C.primary, italicSub, to }) {
   const [hov, setHov] = useState(false)
+  // With a page of their own (character or person), the card is a real link
+  const Shell = to ? Link : 'div'
   return (
-    <div onMouseEnter={() => setHov(true)} onMouseLeave={() => setHov(false)}
-      style={{ minWidth: 0, transform: hov ? 'translateY(-5px)' : 'none', transition: 'transform .4s cubic-bezier(.16,1,.3,1)' }}
+    <Shell onMouseEnter={() => setHov(true)} onMouseLeave={() => setHov(false)}
+      {...(to ? { to, className: 'val-card', onFocus: () => setHov(true), onBlur: () => setHov(false) } : {})}
+      style={{ display: 'block', color: 'inherit', textDecoration: 'none', borderRadius: 12, minWidth: 0, transform: hov ? 'translateY(-5px)' : 'none', transition: 'transform .4s cubic-bezier(.16,1,.3,1)' }}
     >
       <div style={{ aspectRatio: '3 / 4', background: C.surface, borderRadius: 12, border: `1px solid ${hov ? accent + '88' : 'rgba(255,255,255,0.06)'}`, overflow: 'hidden', position: 'relative', transition: 'border-color .25s, box-shadow .25s', boxShadow: hov ? `0 14px 34px rgba(0,0,0,0.6), 0 0 20px ${accent}22` : '0 6px 16px rgba(0,0,0,0.35)' }}>
         {image ? <img src={image} alt="" loading="lazy" style={{ width: '100%', height: '100%', objectFit: 'cover' }} /> : placeholder(26)}
@@ -155,7 +160,7 @@ function PortraitCard({ image, name, sub, subColor, badge, accent = C.primary, i
           {sub}
         </div>
       )}
-    </div>
+    </Shell>
   )
 }
 
@@ -168,13 +173,14 @@ function CharacterCard({ edge }) {
       sub={char?.name?.native}
       badge={edge.role === 'MAIN' ? 'MAIN' : null}
       accent={C.primary}
+      to={char?.id ? `/valhalla?page=Character&id=${char.id}` : null}
     />
   )
 }
 
 function StaffCard({ edge }) {
   const person = edge.node
-  return <PortraitCard image={person?.image?.large} name={person?.name?.full} sub={edge.role} subColor={C.gold} accent={C.gold} />
+  return <PortraitCard image={person?.image?.large} name={person?.name?.full} sub={edge.role} subColor={C.gold} accent={C.gold} to={person?.id ? `/valhalla?page=Person&id=${person.id}` : null} />
 }
 
 // ── Relation card ─────────────────────────────────────────────────────────────
@@ -746,6 +752,19 @@ export default function InfoPage({ anilistId, onBack }) {
                 : <>+ Add to My List</>}
             </button>
             )}
+            <Link
+              to={compareWithHref('manga', data.id ?? numericId)}
+              className="val-info-compare"
+              style={{
+                width: posterW, minHeight: 44, borderRadius: 999, boxSizing: 'border-box', textDecoration: 'none',
+                fontFamily: FONT.display, fontSize: 10.5, fontWeight: 700, letterSpacing: '0.18em', textTransform: 'uppercase',
+                color: C.aurora, background: 'rgba(16,11,8,0.6)', border: `1px solid ${C.borderAurora}`,
+                display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 9,
+              }}
+            >
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinejoin="round" aria-hidden="true"><rect x="3" y="5" width="7" height="14" rx="1.5" /><rect x="14" y="5" width="7" height="14" rx="1.5" /></svg>
+              Compare
+            </Link>
           </div>
 
           {/* Info column */}
@@ -1020,6 +1039,9 @@ export default function InfoPage({ anilistId, onBack }) {
           </div>
         </section>
       )}
+
+      {/* Readers' recommendations (AniList), loaded when scrolled near */}
+      <CommunityRecs anilistId={data.id ?? numericId} isCompact={isCompact} sectionStyle={sectionStyle} />
 
       {/* Add/Edit modal */}
       {showModal && (

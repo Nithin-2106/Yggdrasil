@@ -25,6 +25,11 @@ import { hasTag, normaliseTag } from '../../utils/tags'
 import { matchesRules, useSmartLists } from '../../utils/smartLists'
 import { anilistPayload } from '../../utils/quickAdd'
 import { openPickForMe } from '../../utils/globalUi'
+import { ListViewSwitch, ListGrid } from './MyListGrid'
+
+// List (table / cards) or cover grid, remembered on this device
+const VIEW_KEY = 'ygg:alfheim:listView'
+const readView = () => { try { return localStorage.getItem(VIEW_KEY) === 'grid' ? 'grid' : 'list' } catch { return 'list' } }
 
 const FORMATS = ['Series', 'Movie', 'OVA', 'Special']
 
@@ -991,6 +996,8 @@ export default function MyList({ onNavigate, onEditingChange }) {
   })
   const [searchQuery, setSearch]      = useState(() => searchParams.get('filter') || '')
   const [sortOpen,    setSortOpen]    = useState(false)
+  const [view, setViewState] = useState(readView)
+  const setView = v => { setViewState(v); try { localStorage.setItem(VIEW_KEY, v) } catch { /* private mode */ } }
 
   // Replaces the history entry, and skips no-op writes (a fresh entry would
   // cut short the scroll restore that runs while the list loads)
@@ -1338,6 +1345,7 @@ export default function MyList({ onNavigate, onEditingChange }) {
         )}
         <span style={{ display: 'inline-flex', alignItems: 'center', gap: 14, marginLeft: 'auto', flexWrap: 'wrap', justifyContent: 'flex-end', minWidth: 0 }}>
         {list.offline && !loading && <OfflineNote />}
+        <ListViewSwitch view={view} onChange={setView} />
         {!isCompact && pickBtn}
         {!isCompact && gapsBtn}
         <span aria-live="polite" style={{ fontSize: 12, color: C.textDim, fontFamily: FONT.display, letterSpacing: '0.16em', textTransform: 'uppercase', display: 'inline-flex', alignItems: 'center', gap: 6 }}>
@@ -1407,6 +1415,12 @@ export default function MyList({ onNavigate, onEditingChange }) {
             RETRY
           </button>
         </div>
+      ) : view === 'grid' ? (
+        <ListGrid
+          entries={filtered}
+          onEdit={setEditing}
+          empty={<EmptyNotice hint={emptyHintNow} compact={isCompact} />}
+        />
       ) : isCompact ? (
         <div style={{ display: 'flex', flexDirection: 'column', gap: 8, marginTop: 14 }}>
           {filtered.length === 0 ? (

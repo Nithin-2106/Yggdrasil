@@ -5,6 +5,7 @@ import ErrorBoundary from './components/ErrorBoundary'
 import StatusBar from './components/StatusBar'
 import CommandBar from './components/CommandBar'
 import PickForMe from './components/PickForMe'
+import HoverPreview from './components/HoverPreview'
 import Yggdrasil   from './pages/Yggdrasil/Yggdrasil'
 
 // Code-split every realm + Profile — only the visited page's bundle
@@ -104,6 +105,7 @@ function App() {
         <StatusBar />
         <CommandBar />
         <PickForMe />
+        <HoverPreview />
       </BrowserRouter>
     </AuthProvider>
   )

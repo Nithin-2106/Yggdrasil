@@ -27,6 +27,7 @@ import { useSortChain, compareByChain } from '../../hooks/useSortChain'
 import SortChainBar from '../../components/SortChainBar'
 import { useLatestChapters, behindOf } from './chaptersBehind'
 import { BehindChip, QuickMenu } from './quickActions'
+import './extras.css'
 
 const STATUS_TABS = ['All', 'Reading', 'Completed', 'Plan to Read', 'On Hold', 'Dropped']
 
@@ -830,6 +831,94 @@ function MobileMangaCard({ manga, onEdit, behind, onTag }) {
   )
 }
 
+// ── Cover grid (the other way to see the list) ──────────────────────────────
+const VIEW_KEY = 'ygg:valhalla:listView'
+function readListView() {
+  try { return window.localStorage.getItem(VIEW_KEY) === 'grid' ? 'grid' : 'table' } catch { return 'table' }
+}
+function writeListView(v) {
+  try { window.localStorage.setItem(VIEW_KEY, v) } catch { /* storage blocked */ }
+}
+
+// Sorts the table offers as column headers: shown as pills in the grid
+const GRID_SORTS = [
+  { key: 'title', label: 'Title' }, { key: 'rating', label: 'My score' }, { key: 'progress', label: 'Progress' },
+  { key: 'type', label: 'Type' }, { key: 'year', label: 'Year' }, { key: 'dateCompleted', label: 'Completed' },
+  { key: 'format', label: 'Format' }, { key: 'rereadCount', label: 'Rereads' },
+]
+
+function ViewSwitch({ view, onChange }) {
+  const icon = { width: 16, height: 16, viewBox: '0 0 24 24', ...svgBase, strokeWidth: 1.8 }
+  return (
+    <span className="val-x-seg" role="group" aria-label="List layout">
+      <button type="button" aria-pressed={view === 'table'} aria-label="Show as a list" title="List" onClick={() => onChange('table')}>
+        <svg {...icon}><path d="M8 6h12M8 12h12M8 18h12M4 6h.01M4 12h.01M4 18h.01" /></svg>
+      </button>
+      <button type="button" aria-pressed={view === 'grid'} aria-label="Show as covers" title="Covers" onClick={() => onChange('grid')}>
+        <svg {...icon}><rect x="4" y="4" width="6.5" height="7" rx="1.2" /><rect x="13.5" y="4" width="6.5" height="7" rx="1.2" /><rect x="4" y="13" width="6.5" height="7" rx="1.2" /><rect x="13.5" y="13" width="6.5" height="7" rx="1.2" /></svg>
+      </button>
+    </span>
+  )
+}
+
+function GridCard({ manga, onEdit, behind, isCompact }) {
+  const sc = STATUS_COLOR[manga.status] || C.textMuted
+  const tc = TYPE_COLOR[manga.type] || C.primary
+  const canNavigate = !!manga.anilistId
+  const prog = progressParts(manga)
+  const rc = manga.rating ? scoreColor(manga.rating) : C.textDim
+  // Like a row: with an Info page the card is a link (cover + title);
+  // without one a click opens the edit form, and Edit is the control.
+  return (
+    <div
+      className="val-x-lcard"
+      {...(canNavigate ? {} : { onClick: e => { if (!e.target.closest('a, button')) onEdit(manga) } })}
+      style={{ '--sc': sc }}
+    >
+      <div className="val-x-poster" style={{ aspectRatio: '2 / 3' }}>
+        {manga.coverImage
+          ? <CoverImg src={manga.coverImage} sizes={isCompact ? '45vw' : '180px'} alt="" loading="lazy" />
+          : placeholder(28)}
+        <span className="val-x-shade" aria-hidden="true" />
+        {manga.type && <PosterBadge color={tc} style={{ top: 8, left: 8 }}>{manga.type}</PosterBadge>}
+        {manga.rating ? (
+          <span title={myScoreHint(manga.rating)} style={{ position: 'absolute', bottom: 8, right: 8, display: 'inline-flex', alignItems: 'center', gap: 4, padding: '2px 8px', borderRadius: 999, background: C.veil, border: `1px solid ${rc}66`, color: rc, fontFamily: FONT.display, fontSize: 11, fontWeight: 700 }}>
+            <StarIcon size={10} color={rc} /><span aria-hidden="true">{manga.rating}</span><span className="val-sr">My score: {myScoreHint(manga.rating)}</span>
+          </span>
+        ) : null}
+        <span aria-hidden="true" style={{ position: 'absolute', left: 0, right: 0, bottom: 0, height: 3, background: 'rgba(255,255,255,0.08)' }}>
+          {prog?.pct != null && <span style={{ display: 'block', height: '100%', width: `${prog.pct}%`, background: `linear-gradient(90deg, ${C.aurora}, ${C.primary})` }} />}
+        </span>
+      </div>
+      <div style={{ marginTop: 9, padding: '0 2px', display: 'flex', flexDirection: 'column', gap: 6, minWidth: 0 }}>
+        {canNavigate ? (
+          <Link to={infoPath(manga.anilistId)} className="val-x-lcard-link val-x-card-title" style={{ fontSize: isCompact ? 13 : 14, textDecoration: 'none' }}>
+            {manga.title}
+          </Link>
+        ) : (
+          <span className="val-x-card-title" style={{ fontSize: isCompact ? 13 : 14 }}>{manga.title}</span>
+        )}
+        <span style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap', fontFamily: FONT.display, fontSize: 11, color: C.textMuted }}>
+          <span style={{ color: C.primary, fontSize: 9.5, letterSpacing: '0.16em' }}>CH</span>
+          {prog ? <span><span style={{ color: C.text, fontWeight: 700 }}>{prog.cur}</span><span style={{ color: C.textDim }}> / {prog.total ?? '?'}</span></span> : <span style={{ color: C.textDim }}>—</span>}
+        </span>
+        <span style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap', minWidth: 0 }}>
+          <StatusChip status={manga.status} small />
+          {behind != null && <BehindChip behind={behind} small />}
+          <PendingSyncMark entry={manga} small />
+        </span>
+        {!canNavigate && (
+          <span style={{ fontSize: 12, color: C.textDim, fontFamily: FONT.story, fontStyle: 'italic' }}>Edit only — no AniList link</span>
+        )}
+      </div>
+      <span style={{ position: 'absolute', top: 6, right: 6, zIndex: 2, display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 4 }}>
+        <EditButton title={manga.title} onEdit={() => onEdit(manga)} size={isCompact ? 44 : 36} />
+        <QuickMenu entry={manga} title={manga.title} ring={isCompact ? 32 : 30} style={{ position: 'relative' }} />
+      </span>
+    </div>
+  )
+}
+
 // ── Sort + type filter sheet (glass) ─────────────────────────────────────────
 const sheetLabel = {
   fontFamily: FONT.display, fontSize: 10, fontWeight: 700, letterSpacing: '0.24em',
@@ -1183,6 +1272,8 @@ export default function MyList({ onNavigate, onDialogChange }) {
   const setSearch    = q => { setSearchText(q); updateParams({ find: q || null }) }
   const [filterOpen,    setFilterOpen]    = useState(false)
   const [editing,       setEditing]       = useState(null)
+  const [listView, setListViewState] = useState(readListView)
+  const setListView = v => { setListViewState(v); writeListView(v) }
   const filterBtnRef = useRef(null)
   const isCompact = useIsCompact()
   const narrow    = useMediaQuery('(max-width: 1199px)')
@@ -1418,15 +1509,16 @@ export default function MyList({ onNavigate, onDialogChange }) {
 
       {/* Count (and, on desktop, the way back to Date Added order — the
           table has no column for it) */}
-      <div style={{ display: 'flex', alignItems: 'center', justifyContent: isCompact && !showTools ? 'flex-end' : 'space-between', flexWrap: 'wrap', gap: 10, padding: isCompact ? '14px 0 0' : '18px 0 0' }}>
+      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 10, padding: isCompact ? '14px 0 0' : '18px 0 0' }}>
         {!isCompact ? (
           <span style={{ display: 'inline-flex', gap: 8, flexWrap: 'wrap' }}>
             <ChainSortPill sortKey="createdAt" label="Date added" icon={<CalendarIcon size={13} />} chain={sortChain} onClick={() => toggleSort('createdAt')} />
             <ChainSortPill sortKey="behind" label="Most behind" chain={sortChain} onClick={() => toggleSort('behind')}
               icon={<svg width="13" height="13" viewBox="0 0 24 24" {...svgBase} strokeWidth="2"><path d="M12 4v12M6 11l6 6 6-6M5 20h14" /></svg>} />
             {toolButtons}
+            <ViewSwitch view={listView} onChange={setListView} />
           </span>
-        ) : showTools && <span style={{ display: 'inline-flex', gap: 8, flexWrap: 'wrap', minWidth: 0 }}>{toolButtons}</span>}
+        ) : <span style={{ display: 'inline-flex', gap: 8, flexWrap: 'wrap', minWidth: 0, alignItems: 'center' }}>{showTools && toolButtons}<ViewSwitch view={listView} onChange={setListView} /></span>}
         <span aria-live="polite" style={{ fontSize: 12, color: C.textDim, fontFamily: FONT.display, letterSpacing: '0.16em', textTransform: 'uppercase' }}>
           {loading ? (
             <span style={{ fontFamily: FONT.story, fontStyle: 'italic', fontSize: 15, letterSpacing: 0, textTransform: 'none', color: C.textMuted }}>Counting entries…</span>
@@ -1458,7 +1550,16 @@ export default function MyList({ onNavigate, onDialogChange }) {
         </div>
       )}
 
-      {/* List / Table */}
+      {/* The grid has no column headers: its sorts sit here (desktop) */}
+      {!isCompact && listView === 'grid' && !loading && !loadError && manga.length > 1 && (
+        <div role="group" aria-label="Sort by" style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginTop: 12 }}>
+          {GRID_SORTS.map(o => (
+            <ChainSortPill key={o.key} sortKey={o.key} label={o.label} chain={sortChain} onClick={() => toggleSort(o.key)} />
+          ))}
+        </div>
+      )}
+
+      {/* List / Table / Covers */}
       {loading ? (
         <div role="status" style={{ padding: '64px 16px', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 14 }}>
           <span className="val-ml-spin" style={{ display: 'inline-flex' }}>
@@ -1489,6 +1590,16 @@ export default function MyList({ onNavigate, onDialogChange }) {
             RETRY
           </button>
         </div>
+      ) : listView === 'grid' ? (
+        filtered.length === 0 ? (
+          <div style={{ marginTop: 14 }}><EmptyNotice {...emptyProps} compact={isCompact} /></div>
+        ) : (
+          <div className="val-x-lgrid" style={{ marginTop: isCompact ? 16 : 22 }}>
+            {filtered.map(m => (
+              <GridCard key={m._id} manga={m} onEdit={openEdit} behind={behindOf(m, latest)} isCompact={isCompact} />
+            ))}
+          </div>
+        )
       ) : isCompact ? (
         <div style={{ display: 'flex', flexDirection: 'column', gap: 8, marginTop: 14 }}>
           {filtered.length === 0 ? (

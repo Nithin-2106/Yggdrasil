@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useRef, useId } from 'react'
 import { useIsCompact, useMediaQuery } from '../../hooks/useMediaQuery'
 import { useNavigate, useSearchParams, useLocation, useNavigationType } from 'react-router-dom'
 import SearchPage  from './SearchPage'
@@ -6,6 +6,9 @@ import InfoPage    from './InfoPage'
 import MyList      from './MyList'
 import Dashboard   from './Dashboard'
 import BrowsePage  from './BrowsePage'
+import PersonPage  from './PersonPage'
+import RankingsPage from './RankingsPage'
+import MidgardCompare from './MidgardCompare'
 import Backdrop    from './Backdrop'
 import ProfileIcon from '../../components/ProfileIcon'
 import ErrorBoundary from '../../components/ErrorBoundary'
@@ -20,6 +23,7 @@ import { useRecentSearches } from '../../hooks/useRecentSearches'
 import { RecentMenu } from './RecentSearches'
 import { useRecentMenu } from './useRecentMenu'
 import { openCommandBar, commandShortcutLabel } from '../../utils/globalUi'
+import { readCompareSet, compareToken } from '../../utils/compare'
 import './midgard.css'
 
 function SearchIcon({ size = 15, color }) {
@@ -170,6 +174,99 @@ function NavLink({ label, active, onClick, narrow = false }) {
   )
 }
 
+// ── "More" menu (desktop): the realm's other pages ───────────────────────────
+// Rankings and Compare don't fit beside the three main links at 1024px, so
+// they sit behind one small disclosure button.
+const MORE_PAGES = [
+  { page: 'Rankings', rune: 'ᛏ', note: 'Top rated, popular, trending' },
+  { page: 'Compare',  rune: 'ᚷ', note: 'Up to three titles side by side' },
+]
+
+function MoreMenu({ activePage, onNavigate, narrow = false }) {
+  const [open, setOpen] = useState(false)
+  const [hovered, setHovered] = useState(false)
+  const wrapRef = useRef(null)
+  const btnRef = useRef(null)
+  const menuId = useId()
+  const active = MORE_PAGES.some(p => p.page === activePage)
+
+  useEffect(() => {
+    if (!open) return undefined
+    const onDown = e => { if (!wrapRef.current?.contains(e.target)) setOpen(false) }
+    const onKey = e => { if (e.key === 'Escape') { setOpen(false); btnRef.current?.focus() } }
+    document.addEventListener('pointerdown', onDown)
+    document.addEventListener('keydown', onKey)
+    return () => { document.removeEventListener('pointerdown', onDown); document.removeEventListener('keydown', onKey) }
+  }, [open])
+
+  return (
+    <div
+      ref={wrapRef}
+      style={{ position: 'relative' }}
+      onBlur={e => { if (open && !e.currentTarget.contains(e.relatedTarget)) setOpen(false) }}
+    >
+      <button
+        ref={btnRef}
+        type="button"
+        onClick={() => setOpen(o => !o)}
+        aria-expanded={open}
+        aria-controls={menuId}
+        onMouseEnter={() => setHovered(true)}
+        onMouseLeave={() => setHovered(false)}
+        style={{
+          position: 'relative', display: 'inline-flex', alignItems: 'center', gap: 6,
+          fontFamily: FONT.display, fontSize: 11, fontWeight: 600, letterSpacing: '0.22em', textTransform: 'uppercase',
+          color: active || open ? C.gold : hovered ? C.text : C.textMuted,
+          background: 'transparent', border: 'none', padding: narrow ? '10px 10px' : '10px 16px', cursor: 'pointer', whiteSpace: 'nowrap',
+          transition: 'color .25s ease',
+        }}
+      >
+        More
+        <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" style={{ transform: open ? 'rotate(180deg)' : 'none', transition: 'transform .2s ease' }}>
+          <path d="M6 9l6 6 6-6" />
+        </svg>
+        <span aria-hidden="true" style={{
+          position: 'absolute', left: '50%', bottom: 2, height: 2, width: 34, marginLeft: -17, borderRadius: 2,
+          background: `linear-gradient(90deg, transparent, ${C.gold}, transparent)`, boxShadow: `0 0 10px ${C.gold}`,
+          transform: `scaleX(${active ? 1 : 0})`, transition: 'transform .35s cubic-bezier(.16,1,.3,1)',
+        }} />
+      </button>
+      {open && (
+        <div id={menuId} style={{
+          position: 'absolute', top: 'calc(100% + 8px)', left: '50%', transform: 'translateX(-50%)', zIndex: 120,
+          minWidth: 250, padding: 6, borderRadius: 14, display: 'flex', flexDirection: 'column', gap: 2,
+          background: 'rgba(9,16,21,0.98)', border: `1px solid ${C.borderGold}`, boxShadow: '0 20px 50px rgba(0,0,0,0.6)',
+          animation: 'alfheim-mobile-menu-in .18s ease-out',
+        }}>
+          {MORE_PAGES.map(p => {
+            const on = activePage === p.page
+            return (
+              <button
+                key={p.page}
+                type="button"
+                className="mid-recent-item"
+                aria-current={on ? 'page' : undefined}
+                onClick={() => { setOpen(false); onNavigate(p.page) }}
+                style={{
+                  display: 'flex', alignItems: 'center', gap: 12, textAlign: 'left', padding: '10px 12px', minHeight: 44,
+                  borderRadius: 10, cursor: 'pointer', background: on ? C.goldSoft : 'transparent',
+                  border: `1px solid ${on ? C.borderGold : 'transparent'}`, color: on ? C.gold : C.text,
+                }}
+              >
+                <span aria-hidden="true" style={{ fontSize: 16, color: on ? C.gold : C.primary, width: 18, textAlign: 'center' }}>{p.rune}</span>
+                <span style={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
+                  <span style={{ fontFamily: FONT.display, fontSize: 11.5, fontWeight: 600, letterSpacing: '0.18em', textTransform: 'uppercase' }}>{p.page}</span>
+                  <span style={{ fontFamily: FONT.story, fontStyle: 'italic', fontSize: 14, color: C.textMuted }}>{p.note}</span>
+                </span>
+              </button>
+            )
+          })}
+        </div>
+      )}
+    </div>
+  )
+}
+
 function HamburgerIcon({ open, color }) {
   const bar = { display: 'block', height: 1.6, width: '100%', background: color, borderRadius: 2, transition: 'transform .25s ease, opacity .2s ease' }
   return (
@@ -219,6 +316,8 @@ const SAFE_TOP = 'env(safe-area-inset-top, 0px)'
 function Navbar({ activePage, onNavigate, onSearch, recent, isCompact }) {
   const navigate = useNavigate()
   const links    = ['Dashboard', 'Browse', 'My List']
+  // The phone/tablet menu has room for every page
+  const menuLinks = [...links, 'Rankings', 'Compare']
   const [menuOpen, setMenuOpen] = useState(false)
   const [scrolled, setScrolled] = useState(false)
   // 1024–1199px: the full desktop bar would crowd, so it tightens up
@@ -301,6 +400,8 @@ function Navbar({ activePage, onNavigate, onSearch, recent, isCompact }) {
                 <NavLink label={link} active={activePage === link} onClick={() => onNavigate(link)} narrow={narrow} />
               </span>
             ))}
+            <span aria-hidden="true" style={{ width: 4, height: 4, transform: 'rotate(45deg)', background: C.gold, opacity: .35 }} />
+            <MoreMenu activePage={activePage} onNavigate={onNavigate} narrow={narrow} />
           </div>
         )}
 
@@ -347,7 +448,7 @@ function Navbar({ activePage, onNavigate, onSearch, recent, isCompact }) {
             <SearchBar mobile onSearch={handleSearchSubmit} recent={recent} />
 
             <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
-              {links.map((link, i) => {
+              {menuLinks.map((link, i) => {
                 const active = activePage === link
                 return (
                   <button
@@ -364,7 +465,7 @@ function Navbar({ activePage, onNavigate, onSearch, recent, isCompact }) {
                       cursor: 'pointer', transition: 'all .2s ease',
                     }}
                   >
-                    <span aria-hidden="true" style={{ fontSize: 15, color: active ? C.gold : C.primary, opacity: active ? 1 : .6, width: 16 }}>{['ᛞ', 'ᚱ', 'ᛗ'][i]}</span>
+                    <span aria-hidden="true" style={{ fontSize: 15, color: active ? C.gold : C.primary, opacity: active ? 1 : .6, width: 16 }}>{['ᛞ', 'ᚱ', 'ᛗ', 'ᛏ', 'ᚷ'][i]}</span>
                     {link}
                   </button>
                 )
@@ -385,6 +486,7 @@ function PageTitle({ activePage, searchQuery, film = false }) {
     activePage === 'Search' ? 'SEARCH'     :
     activePage === 'Info'   ? (film ? 'FILM INFO' : 'DRAMA INFO') :
     activePage === 'Browse' ? 'BROWSE'     :
+    activePage === 'Person' ? 'CAST & CREW' :
     activePage.toUpperCase()
 
   return (
@@ -498,7 +600,7 @@ function useScrollMemory() {
 
 // ── Root component ────────────────────────────────────────────────────────────
 // Anything else in ?page= (a stale or mistyped link) shows the Dashboard
-const PAGES = new Set(['Dashboard', 'Browse', 'My List', 'Search', 'Info'])
+const PAGES = new Set(['Dashboard', 'Browse', 'My List', 'Search', 'Info', 'Person', 'Rankings', 'Compare'])
 
 export default function Midgard() {
   const { user, loading } = useAuth()
@@ -537,7 +639,12 @@ export default function Midgard() {
     // Start from a clean slate so stale q/id params don't linger on other pages
     const next = new URLSearchParams({ page })
     if (page === 'Search') { next.set('q', payload); remember(payload) }
-    if (page === 'Info')   next.set('id', payload)
+    if (page === 'Info' || page === 'Person') next.set('id', payload)
+    // Compare opens on the titles already picked in this tab
+    if (page === 'Compare') {
+      const ids = readCompareSet('drama').map(i => compareToken('drama', i.id, i.kind)).join(',')
+      if (ids) next.set('ids', ids)
+    }
     if ((page === 'Info' || page === 'Search') && kind === 'movie') next.set('kind', 'movie')
     // The flag tells Info's Back that the previous entry is a Midgard page
     setSearchParams(next, { state: MID_NAV })
@@ -580,7 +687,7 @@ export default function Midgard() {
         <PageTitle activePage={activePage} searchQuery={searchQuery} film={selectedKind === 'movie'} />
 
         <ErrorBoundary
-          key={activePage === 'Info' ? `Info-${selectedKind}-${selectedDramaId}` : activePage === 'Search' ? `Search-${searchQuery}` : activePage}
+          key={activePage === 'Info' ? `Info-${selectedKind}-${selectedDramaId}` : activePage === 'Person' ? `Person-${selectedDramaId}` : activePage === 'Search' ? `Search-${searchQuery}` : activePage}
           colors={C}
           realmName="Midgard"
           onReturnHome={() => handleNavigate('Dashboard')}
@@ -604,6 +711,15 @@ export default function Midgard() {
               onSearch={q => handleNavigate('Search', q, selectedKind)}
               recent={recentSearches}
             />
+          )}
+          {activePage === 'Person' && (
+            <PersonPage key={selectedDramaId} personId={selectedDramaId} onBack={handleBack} />
+          )}
+          {activePage === 'Rankings' && (
+            <RankingsPage />
+          )}
+          {activePage === 'Compare' && (
+            <MidgardCompare />
           )}
           {activePage === 'Info' && (
             <InfoPage

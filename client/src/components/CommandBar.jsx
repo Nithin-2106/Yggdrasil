@@ -19,6 +19,8 @@ const PAGES = [
       { label: `${m.name} Dashboard`, hint: m.sub, to: m.path, rune: m.rune, words: `${m.sub} home` },
       { label: `${m.name} Browse`, hint: `Browse ${m.sub.toLowerCase()}`, to: `${m.path}?page=Browse`, rune: m.rune, words: `${m.sub} browse discover top popular airing` },
       { label: `${m.name} My List`, hint: `Your ${m.sub.toLowerCase()}`, to: `${m.path}?page=My%20List`, rune: m.rune, words: `${m.sub} list mine library` },
+      { label: `${m.name} Rankings`, hint: `Top rated and most popular ${m.sub.toLowerCase()}`, to: `${m.path}?page=Rankings`, rune: m.rune, words: `${m.sub} rankings top best rated popular chart` },
+      { label: `${m.name} Compare`, hint: `${m.sub} side by side`, to: `${m.path}?page=Compare`, rune: m.rune, words: `${m.sub} compare versus vs side by side` },
     ]
   }),
   { label: 'For You', hint: 'Recommendations from your ratings', to: '/for-you', rune: 'ᚷ', words: 'recommendations suggest discover' },

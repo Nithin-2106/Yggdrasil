@@ -28,6 +28,8 @@ import RelativeDate from './RelativeDate'
 import { SyncMarker } from './SyncMarker'
 import { anilistPosterProps, storedAnilistPosterProps, ratingColor, ratingLabel } from '../../utils/display'
 import { openPickForMe } from '../../utils/globalUi'
+import { DashboardSpotlight, ComingSoonSection, RealmLinks } from './DashboardHero'
+import { useDashboardExtras } from './useAlfheimExtras'
 
 const TOP10_LIST = '/api/animetop10/list'
 const TOP10_SLOT = '/api/animetop10'
@@ -1951,6 +1953,8 @@ export default function Dashboard({ isCompact = false }) {
   // The realm's shared copy of your list (quick changes anywhere show here)
   const list  = useAnimeList({ fresh: true })
   const rails = useDashboardRails()
+  // The spotlight and Coming soon: one more AniList request, shared
+  const extras = useDashboardExtras()
   const now   = useNow()
 
   const anime   = list.entries
@@ -1960,7 +1964,9 @@ export default function Dashboard({ isCompact = false }) {
   const airing  = useAiring(anime, ready)
 
   return (
-    <div style={{ width: '100%' }}>
+    <div style={{ width: '100%', minWidth: 0 }}>
+      <DashboardSpotlight extras={extras} />
+      <RealmLinks isCompact={isCompact} />
       {list.signedIn && <ShortcutsRow isCompact={isCompact} />}
       {/* A failed list load must not read as an empty list (all zeros) */}
       {error ? (
@@ -1979,6 +1985,7 @@ export default function Dashboard({ isCompact = false }) {
       <Top10Section isCompact={isCompact} />
       <RecommendationsSection anime={anime} enabled={ready} isCompact={isCompact} />
       <RecentlyReleasedSection rails={rails} isCompact={isCompact} />
+      <ComingSoonSection extras={extras} isCompact={isCompact} />
       <ExploreSection rails={rails} isCompact={isCompact} />
       {!loading && !error && <RecentlyAddedSection anime={anime} isCompact={isCompact} />}
     </div>

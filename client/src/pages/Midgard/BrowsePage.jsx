@@ -21,6 +21,7 @@ import { usePageTitle } from '../../hooks/usePageTitle'
 import { useMyList } from './myListStore'
 import { ListStatusChip, QuickMenu } from './QuickActions'
 import KindToggle from './KindToggle'
+import BrowseShelves from './BrowseShelves'
 
 const TMDB_BASE = '/api/tmdb'
 
@@ -723,6 +724,15 @@ export default function BrowsePage() {
   const setYear  = v => setParams({ year: v })
   const clearFilters = () => setParams({ genre: null, year: null })
   const filtersOn = genre != null || year != null
+  // A shelf's "See all": the matching view in the grid below, scrolled to
+  const seeAll = changes => {
+    setParams({ ...changes, genre: null, year: null })
+    requestAnimationFrame(() => {
+      const reduce = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
+      gridHeadRef.current?.scrollIntoView({ behavior: reduce ? 'auto' : 'smooth', block: 'start' })
+      gridHeadRef.current?.focus({ preventScroll: true })
+    })
+  }
   const isCompact = useIsCompact()
 
   const view = useMemo(() => ({ kind, realm: typeFilter, sort: sortMode, genre, year }), [kind, typeFilter, sortMode, genre, year])
@@ -750,6 +760,7 @@ export default function BrowsePage() {
   const scrollRef = useRef(0)
   const startedRef = useRef(false)
   const topRef = useRef(null)
+  const gridHeadRef = useRef(null)
   const [announce, setAnnounce] = useState('')
   useLayoutEffect(() => { stateRef.current = state }, [state])
 
@@ -984,8 +995,11 @@ export default function BrowsePage() {
         )}
       </div>
 
+      {/* ── Ready-made shelves (no genre / year chosen) ── */}
+      {!filtersOn && <BrowseShelves realm={typeFilter} onSeeAll={seeAll} isCompact={isCompact} />}
+
       {/* ── Heading + counts, over a knot rule ── */}
-      <div style={{ marginBottom: isCompact ? 22 : 30 }}>
+      <div ref={gridHeadRef} tabIndex={-1} style={{ marginBottom: isCompact ? 22 : 30, outline: 'none', scrollMarginTop: 'calc(84px + env(safe-area-inset-top, 0px))' }}>
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: isCompact ? 8 : 14 }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: isCompact ? 10 : 14, minWidth: 0 }}>
             <RuneStone rune={activeMode.rune} color={C.gold} size={isCompact ? 26 : 30} />

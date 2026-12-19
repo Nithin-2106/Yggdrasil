@@ -22,6 +22,7 @@ import { useAuth } from '../../context/AuthContext'
 import { useMangaList } from './listCache'
 import { useListEntry } from './listIndex'
 import { InListChip, QuickMenu } from './quickActions'
+import BrowseShelves from './BrowseShelves'
 
 // Pages are kept in memory for 15 minutes (page 1 also on this device,
 // so Browse still shows something offline), so flipping between tabs
@@ -804,6 +805,9 @@ export default function BrowsePage() {
         .val-br-top:hover { background: rgba(38,26,19,0.95) !important; }
         @media (prefers-reduced-motion: reduce) { .val-br-spin { animation: none; } }
       `}</style>
+
+      {/* ── Ready-made shelves (only while no filter is on) ── */}
+      {!hasFilters && <BrowseShelves isCompact={isCompact} />}
 
       {/* ── Sort tabs: segmented, rune-marked ── */}
       <div

@@ -7,6 +7,10 @@ import InfoPage    from './InfoPage'
 import MyList      from './MyList'
 import Dashboard   from './Dashboard'
 import BrowsePage  from './BrowsePage'
+import CharacterPage from './CharacterPage'
+import PersonPage  from './PersonPage'
+import RankingsPage from './RankingsPage'
+import AlfheimCompare from './AlfheimCompare'
 import Backdrop    from './Backdrop'
 import ProfileIcon from '../../components/ProfileIcon'
 import ErrorBoundary from '../../components/ErrorBoundary'
@@ -19,6 +23,7 @@ import { RecentMenu } from './RecentSearches'
 import { useRecentMenu } from './useRecentMenu'
 import { useRecentSearches } from '../../hooks/useRecentSearches'
 import { openCommandBar, commandShortcutLabel } from '../../utils/globalUi'
+import { compareHref, readCompareSet } from '../../utils/compare'
 import './alfheim.css'
 
 // iPhone notch / status bar: the fixed navbar grows by the top safe area
@@ -213,6 +218,10 @@ function TreeButton({ onClick, block = false }) {
 function Navbar({ activePage, onNavigate, onSearch, recents, isCompact }) {
   const navigate = useNavigate()
   const links    = ['Dashboard', 'Browse', 'My List']
+  // Rankings joins the desktop bar only where it fits (1280px and up; below
+  // that it's on the Dashboard); the phone/tablet menu always has both
+  const wideLinks   = ['Rankings']
+  const mobileLinks = [...links, 'Rankings', 'Compare']
   const [menuOpen, setMenuOpen] = useState(false)
   const [scrolled, setScrolled] = useState(false)
   const menuBtnRef = useRef(null)
@@ -247,7 +256,7 @@ function Navbar({ activePage, onNavigate, onSearch, recents, isCompact }) {
         @keyframes alfheim-mobile-menu-in { from { opacity: 0; transform: translateY(-8px); } to { opacity: 1; transform: translateY(0); } }
         .alf-cmd-btn { transition: border-color .2s, box-shadow .2s, background .2s; }
         .alf-cmd-btn:hover { border-color: ${C.primary}99 !important; background: rgba(14,21,38,0.95) !important; box-shadow: 0 0 16px ${C.primary}26; }
-        @media (max-width: 1279px) { .alf-cmd-kbd { display: none; } }
+        @media (max-width: 1279px) { .alf-cmd-kbd { display: none; } .alf-nav-wide { display: none !important; } }
       `}</style>
 
       <nav style={{
@@ -292,8 +301,8 @@ function Navbar({ activePage, onNavigate, onSearch, recents, isCompact }) {
         {/* Nav links — desktop only */}
         {!isCompact && (
           <div style={{ flex: 1, display: 'flex', justifyContent: 'center', alignItems: 'center', gap: 2 }}>
-            {links.map((link, i) => (
-              <span key={link} style={{ display: 'flex', alignItems: 'center' }}>
+            {[...links, ...wideLinks].map((link, i) => (
+              <span key={link} className={wideLinks.includes(link) ? 'alf-nav-wide' : undefined} style={{ display: 'flex', alignItems: 'center' }}>
                 {i > 0 && <span aria-hidden="true" style={{ width: 4, height: 4, transform: 'rotate(45deg)', background: C.gold, opacity: .35 }} />}
                 <NavLink label={link} active={activePage === link} onClick={() => onNavigate(link)} />
               </span>
@@ -345,7 +354,7 @@ function Navbar({ activePage, onNavigate, onSearch, recents, isCompact }) {
             <SearchBar mobile onSearch={handleSearchSubmit} recents={recents} />
 
             <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
-              {links.map((link, i) => {
+              {mobileLinks.map((link, i) => {
                 const active = activePage === link
                 return (
                   <button
@@ -362,7 +371,7 @@ function Navbar({ activePage, onNavigate, onSearch, recents, isCompact }) {
                       cursor: 'pointer', transition: 'all .2s ease',
                     }}
                   >
-                    <span aria-hidden="true" style={{ fontSize: 15, color: active ? C.gold : C.primary, opacity: active ? 1 : .6, width: 16 }}>{['ᛞ', 'ᚱ', 'ᛗ'][i]}</span>
+                    <span aria-hidden="true" style={{ fontSize: 15, color: active ? C.gold : C.primary, opacity: active ? 1 : .6, width: 16 }}>{['ᛞ', 'ᚱ', 'ᛗ', 'ᛏ', 'ᛒ'][i]}</span>
                     {link}
                   </button>
                 )
@@ -383,6 +392,7 @@ function PageTitle({ activePage, searchQuery }) {
     activePage === 'Search' ? 'SEARCH'     :
     activePage === 'Info'   ? 'ANIME INFO' :
     activePage === 'Browse' ? 'BROWSE'     :
+    activePage === 'Person' ? 'PERSON'     :
     activePage.toUpperCase()
 
   return (
@@ -439,7 +449,10 @@ function SignInPrompt({ onSignIn }) {
 
 // ── Root component ────────────────────────────────────────────────────────────
 // Unknown ?page= values fall back to the Dashboard instead of a blank page
-const PAGES = ['Dashboard', 'Browse', 'My List', 'Search', 'Info']
+const PAGES = ['Dashboard', 'Browse', 'My List', 'Search', 'Info', 'Character', 'Person', 'Rankings', 'Compare']
+// Pages about one thing (?id=): each id is its own page for scroll memory
+// and the error boundary
+const ID_PAGES = ['Info', 'Character', 'Person']
 
 export default function Alfheim() {
   const { user, loading } = useAuth()
@@ -469,7 +482,9 @@ export default function Alfheim() {
   const handleNavigate = (page, payload = '') => {
     const next = new URLSearchParams({ page })
     if (page === 'Search') next.set('q', payload)
-    if (page === 'Info')   next.set('id', payload)
+    if (ID_PAGES.includes(page) && payload) next.set('id', payload)
+    // Compare opens with whatever was being compared in this tab
+    if (page === 'Compare') { navigate(compareHref('anime', readCompareSet('anime'))); return }
     // While auth is still resolving, let the render guard below decide
     if (page === 'My List' && !user && !loading) { signIn(`${location.pathname}?${next}`); return }
     setSearchParams(next)
@@ -484,11 +499,11 @@ export default function Alfheim() {
 
   // Each new page starts at the top; Back/Forward returns to where you were
   // (a new search is a new page too, so it starts at the top)
-  useScrollMemory(
-    activePage === 'Info'   ? `Info-${selectedAnimeId}` :
-    activePage === 'Search' ? `Search-${searchQuery}`   :
+  const pageKey =
+    ID_PAGES.includes(activePage) ? `${activePage}-${selectedAnimeId}` :
+    activePage === 'Search'       ? `Search-${searchQuery}`           :
     activePage
-  )
+  useScrollMemory(pageKey)
 
   return (
     <div className="alf-root" style={{ minHeight: '100vh', background: C.bg, color: C.text, overflowX: 'clip' }}>
@@ -512,7 +527,7 @@ export default function Alfheim() {
         <PageTitle activePage={activePage} searchQuery={searchQuery} />
 
         <ErrorBoundary
-          key={activePage === 'Info' ? `Info-${selectedAnimeId}` : activePage === 'Search' ? `Search-${searchQuery}` : activePage}
+          key={pageKey}
           colors={C}
           realmName="Alfheim"
           onReturnHome={() => handleNavigate('Dashboard')}
@@ -544,6 +559,14 @@ export default function Alfheim() {
               onBack={handleBack}
             />
           )}
+          {activePage === 'Character' && (
+            <CharacterPage key={selectedAnimeId} id={selectedAnimeId} onBack={handleBack} />
+          )}
+          {activePage === 'Person' && (
+            <PersonPage key={selectedAnimeId} id={selectedAnimeId} onBack={handleBack} />
+          )}
+          {activePage === 'Rankings' && <RankingsPage />}
+          {activePage === 'Compare' && <AlfheimCompare />}
         </ErrorBoundary>
       </main>
 

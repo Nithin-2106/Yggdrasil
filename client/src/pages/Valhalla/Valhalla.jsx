@@ -6,6 +6,10 @@ import InfoPage    from './InfoPage'
 import MyList      from './MyList'
 import Dashboard   from './Dashboard'
 import BrowsePage  from './BrowsePage'
+import CharacterPage from './CharacterPage'
+import PersonPage  from './PersonPage'
+import RankingsPage from './RankingsPage'
+import CompareView from './CompareView'
 import Backdrop    from './Backdrop'
 import ProfileIcon from '../../components/ProfileIcon'
 import ErrorBoundary from '../../components/ErrorBoundary'
@@ -22,7 +26,10 @@ import { openCommandBar, commandShortcutLabel } from '../../utils/globalUi'
 import './valhalla.css'
 
 // Every page the realm knows; anything else in ?page= falls back to Dashboard
-const PAGES = ['Dashboard', 'Browse', 'My List', 'Search', 'Info']
+const PAGES = ['Dashboard', 'Browse', 'My List', 'Search', 'Info', 'Character', 'Person', 'Rankings', 'Compare']
+
+// Pages that show one AniList record, keyed by ?id=
+const ID_PAGES = ['Info', 'Character', 'Person']
 
 // iPhones with a notch or Dynamic Island draw the page under the status bar
 // (viewport-fit=cover): the fixed bar grows by the inset and keeps its
@@ -221,7 +228,11 @@ function TreeButton({ onClick, block = false }) {
 // ── Navbar ────────────────────────────────────────────────────────────────────
 function Navbar({ activePage, pathFor, onSearch, recentSearches, isCompact }) {
   const navigate = useNavigate()
-  const links    = ['Dashboard', 'Browse', 'My List']
+  // Rankings joins the desktop bar only where it still fits beside the
+  // search field and buttons; the phone menu always lists it (and Compare)
+  const roomy    = useMediaQuery('(min-width: 1360px)')
+  const links    = roomy ? ['Dashboard', 'Browse', 'My List', 'Rankings'] : ['Dashboard', 'Browse', 'My List']
+  const menuLinks = ['Dashboard', 'Browse', 'My List', 'Rankings', 'Compare']
   const [menuOpen, setMenuOpen] = useState(false)
   const [scrolled, setScrolled] = useState(false)
   // Room for the command bar's shortcut hint
@@ -369,7 +380,7 @@ function Navbar({ activePage, pathFor, onSearch, recentSearches, isCompact }) {
             <SearchBar mobile onSearch={handleSearchSubmit} recentSearches={recentSearches} />
 
             <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
-              {links.map((link, i) => {
+              {menuLinks.map((link, i) => {
                 const active = activePage === link
                 return (
                   <Link
@@ -387,7 +398,7 @@ function Navbar({ activePage, pathFor, onSearch, recentSearches, isCompact }) {
                       cursor: 'pointer', transition: 'all .2s ease',
                     }}
                   >
-                    <span aria-hidden="true" style={{ fontSize: 15, color: active ? C.gold : C.primary, opacity: active ? 1 : .6, width: 16 }}>{['ᛞ', 'ᚱ', 'ᛗ'][i]}</span>
+                    <span aria-hidden="true" style={{ fontSize: 15, color: active ? C.gold : C.primary, opacity: active ? 1 : .6, width: 16 }}>{['ᛞ', 'ᚱ', 'ᛗ', 'ᛏ', 'ᚷ'][i]}</span>
                     {link}
                   </Link>
                 )
@@ -408,6 +419,7 @@ function PageTitle({ activePage, searchQuery }) {
     activePage === 'Search' ? 'SEARCH'     :
     activePage === 'Info'   ? 'MANGA INFO' :
     activePage === 'Browse' ? 'BROWSE'     :
+    activePage === 'Person' ? 'PERSON'     :
     activePage.toUpperCase()
 
   return (
@@ -564,7 +576,7 @@ export default function Valhalla() {
     // Start from a clean slate so stale q/id params don't linger on other pages
     const next = new URLSearchParams({ page })
     if (page === 'Search') next.set('q', payload)
-    if (page === 'Info')   next.set('id', payload)
+    if (ID_PAGES.includes(page)) next.set('id', payload)
     setSearchParams(next)
   }
 
@@ -580,7 +592,7 @@ export default function Valhalla() {
   // A new search (or another Info page) counts as a new page too.
   useScrollMemory(
     activePage === 'Search' ? `Search:${searchQuery}` :
-    activePage === 'Info'   ? `Info:${selectedMangaId}` :
+    ID_PAGES.includes(activePage) ? `${activePage}:${selectedMangaId}` :
     activePage,
   )
 
@@ -606,7 +618,7 @@ export default function Valhalla() {
         <PageTitle activePage={activePage} searchQuery={searchQuery} />
 
         <ErrorBoundary
-          key={activePage === 'Info' ? `Info-${selectedMangaId}` : activePage === 'Search' ? `Search-${searchQuery}` : activePage}
+          key={ID_PAGES.includes(activePage) ? `${activePage}-${selectedMangaId}` : activePage === 'Search' ? `Search-${searchQuery}` : activePage}
           colors={C}
           realmName="Valhalla"
           onReturnHome={() => handleNavigate('Dashboard')}
@@ -638,6 +650,14 @@ export default function Valhalla() {
               onBack={handleBack}
             />
           )}
+          {activePage === 'Character' && (
+            <CharacterPage key={selectedMangaId} characterId={selectedMangaId} onBack={handleBack} />
+          )}
+          {activePage === 'Person' && (
+            <PersonPage key={selectedMangaId} personId={selectedMangaId} onBack={handleBack} />
+          )}
+          {activePage === 'Rankings' && <RankingsPage />}
+          {activePage === 'Compare' && <CompareView />}
         </ErrorBoundary>
       </main>
       <UndoToast {...undo.props} accent={C.primary} />

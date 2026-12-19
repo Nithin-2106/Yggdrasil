@@ -1,6 +1,6 @@
 import { useState, useEffect, useCallback, useRef } from 'react'
 import axios from 'axios'
-import { useNavigate, useLocation } from 'react-router-dom'
+import { useNavigate, useLocation, Link } from 'react-router-dom'
 import { useAuth } from '../../context/AuthContext'
 import { useIsCompact } from '../../hooks/useMediaQuery'
 import { withCache } from '../../utils/apiCache'
@@ -9,7 +9,7 @@ import { C, FONT, TYPE_COLOR } from './theme'
 import { Filigree, RuneStone, SerpentEmblem, KnotRule } from './ornaments'
 import { clickable } from './a11y'
 import EntryModal from './EntryModal'
-import { API, STATUS_CONFIG, detectType, myRatingColor, episodeProgress, typeLabel, progressLabel } from './entryShared'
+import { API, STATUS_CONFIG, detectType, myRatingColor, episodeProgress, typeLabel, progressLabel, MID_NAV } from './entryShared'
 import { useDialog } from './useDialog'
 import { useMyList } from './myListStore'
 import { usePageTitle } from '../../hooks/usePageTitle'
@@ -17,6 +17,10 @@ import { tmdbPosterProps, ratingLabel } from '../../utils/display'
 import EntryHistory from '../../components/EntryHistory'
 import WhereToWatch from '../../components/WhereToWatch'
 import DramaFranchise from './DramaFranchise'
+import EpisodeList from './EpisodeList'
+import InfoRecommendations from './InfoRecommendations'
+import { personPath } from './midgardData'
+import { compareWithHref } from '../../utils/compare'
 
 const TMDB_BASE = '/api/tmdb'
 const IMG_BASE  = 'https://image.tmdb.org/t/p'
@@ -45,7 +49,7 @@ const DETAIL_TTL = 10 * 60 * 1000
 const TMDB_TIMEOUT = 8000
 const fetchDrama = id =>
   withCache(`tmdb:tv:${id}`, DETAIL_TTL, async () => {
-    const body = await safeFetch(`${TMDB_BASE}?path=tv/${id}&append_to_response=credits,images,videos,keywords`, TMDB_TIMEOUT)
+    const body = await safeFetch(`${TMDB_BASE}?path=tv/${id}&append_to_response=credits,images,videos,keywords,recommendations`, TMDB_TIMEOUT)
     if (!body?.id) throw new Error(`Failed to load tv/${id}`)
     return body
   })
@@ -74,7 +78,7 @@ const fetchFilm = id =>
   withCache(`tmdb:movie:${id}`, DETAIL_TTL, async () => {
     let body
     try {
-      body = await safeFetch(`${TMDB_BASE}?path=movie/${id}&append_to_response=credits,images,videos,keywords`, TMDB_TIMEOUT)
+      body = await safeFetch(`${TMDB_BASE}?path=movie/${id}&append_to_response=credits,images,videos,keywords,recommendations`, TMDB_TIMEOUT)
     } catch (err) {
       if (/HTTP 404/.test(err.message)) throw err
       body = await safeFetch(`${TMDB_BASE}?path=movie/${id}`, TMDB_TIMEOUT)
@@ -221,15 +225,46 @@ function PortraitCard({ image, name, sub, subColor, badge, accent = C.primary, i
   )
 }
 
-// TMDB cast: the actor's portrait, with the role they play underneath
+// TMDB cast: the actor's portrait, with the role they play underneath. The
+// card links to the actor's page (their whole filmography).
 function CastCard({ person }) {
-  return (
+  const card = (
     <PortraitCard
       image={person.profile_path ? `${IMG_BASE}/w185${person.profile_path}` : null}
       name={person.name}
       sub={person.character} italicSub
       accent={C.primary}
     />
+  )
+  if (person.id == null) return card
+  return (
+    <Link
+      to={personPath(person.id)}
+      state={MID_NAV}
+      aria-label={person.character ? `${person.name} as ${person.character}` : person.name}
+      style={{ display: 'block', color: 'inherit', textDecoration: 'none', borderRadius: 12, minWidth: 0 }}
+    >
+      {card}
+    </Link>
+  )
+}
+
+// "Created by" (series) / "Directed by" (films), each name a link to that
+// person's page
+function MakersLine({ label, people, isCompact }) {
+  if (!people.length) return null
+  return (
+    <div style={{ fontSize: 13, color: C.textDim, display: 'flex', alignItems: 'baseline', flexWrap: 'wrap', gap: '4px 8px', justifyContent: isCompact ? 'center' : 'flex-start', maxWidth: '100%' }}>
+      <span style={{ fontFamily: FONT.display, fontSize: 10, letterSpacing: '0.2em', textTransform: 'uppercase', color: C.textMuted }}>{label}</span>
+      {people.map((p, i) => (
+        <span key={p.id} style={{ display: 'inline-flex', alignItems: 'baseline', gap: 8 }}>
+          {i > 0 && <span aria-hidden="true" style={{ color: C.textDim }}>·</span>}
+          <Link to={personPath(p.id)} state={MID_NAV} className="mid-maker-link" style={{ color: C.primary, textDecoration: 'none', borderBottom: `1px solid ${C.primary}44`, overflowWrap: 'anywhere', display: 'inline-flex', alignItems: 'center', minHeight: isCompact ? 44 : 'auto' }}>
+            {p.name}
+          </Link>
+        </span>
+      ))}
+    </div>
   )
 }
 
@@ -667,6 +702,10 @@ export default function InfoPage({ tmdbId, kind = 'tv', onBack }) {
   const runtime      = isFilm ? null : data.episode_run_time?.[0]
   const filmLength   = isFilm ? filmRuntime(data.runtime) : null
   const cast         = credits?.cast || []
+  const makers       = isFilm
+    ? (credits?.crew || []).filter(c => c.job === 'Director').filter((c, i, a) => a.findIndex(x => x.id === c.id) === i).slice(0, 3)
+    : (data.created_by || []).slice(0, 3)
+  const recommendations = data.recommendations?.results || []
   const backdrops    = images?.backdrops || []
   const posters      = images?.posters   || []
   const videoList    = playableVideos(videos?.results)
@@ -794,6 +833,20 @@ export default function InfoPage({ tmdbId, kind = 'tv', onBack }) {
               Trailers <span style={{ fontSize: 10, opacity: 0.75 }}>({videoList.length})</span>
             </button>
             )}
+
+            {/* Compare with other titles (adds this one to the comparison) */}
+            <Link
+              to={compareWithHref('drama', data.id, isFilm ? 'movie' : 'tv')}
+              state={MID_NAV}
+              className="mid-info-compare"
+              style={{ ...heroBtn, color: C.crystal, background: 'rgba(143,227,208,0.08)', border: `1px solid ${C.crystal}55`, textDecoration: 'none', boxSizing: 'border-box' }}
+              {...lift}
+            >
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                <rect x="3" y="5" width="7" height="14" rx="1.5" /><rect x="14" y="5" width="7" height="14" rx="1.5" />
+              </svg>
+              Compare
+            </Link>
           </div>
 
           {/* Info column */}
@@ -884,6 +937,9 @@ export default function InfoPage({ tmdbId, kind = 'tv', onBack }) {
                 <span style={{ color: C.textMuted, overflowWrap: 'anywhere', minWidth: 0 }}>{data.networks.map(n => n.name).join(' · ')}</span>
               </div>
             )}
+
+            {/* Creators / directors, linking to their pages */}
+            <MakersLine label={isFilm ? 'Directed by' : 'Created by'} people={makers} isCompact={isCompact} />
           </div>
         </div>
       </div>
@@ -1041,6 +1097,13 @@ export default function InfoPage({ tmdbId, kind = 'tv', onBack }) {
         />
       </div>
 
+      {/* Episodes, season by season (series only) */}
+      {!isFilm && (
+        <div className="mid-info-slot" style={sectionStyle}>
+          <EpisodeList tvId={data.id} seasons={data.seasons || []} entry={myEntry} isCompact={isCompact} />
+        </div>
+      )}
+
       {/* Your history with this title (in your list only) */}
       {myEntry?._id && (
         <div className="mid-info-slot" style={sectionStyle}>
@@ -1093,6 +1156,13 @@ export default function InfoPage({ tmdbId, kind = 'tv', onBack }) {
             )}
           </div>
         </section>
+      )}
+
+      {/* "If you liked this": TMDB's recommendations */}
+      {recommendations.length > 0 && (
+        <div className="mid-info-slot" style={sectionStyle}>
+          <InfoRecommendations items={recommendations} kind={isFilm ? 'movie' : 'tv'} isCompact={isCompact} />
+        </div>
       )}
 
       {/* Add/Edit modal */}

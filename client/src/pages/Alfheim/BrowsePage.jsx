@@ -19,6 +19,7 @@ import { ErrorNotice, InlineError, BusyNote } from './feedback'
 import { infoTo, linkReset } from './infoLink'
 import QuickMenu, { InListChip } from './QuickMenu'
 import { useListStatus } from './listStore'
+import BrowseShelves from './BrowseShelves'
 
 // Browse pages are kept in memory for 15 minutes, so flipping between sort
 // tabs and filters doesn't spend AniList's ~30-a-minute budget again. Page 1
@@ -668,6 +669,9 @@ export default function BrowsePage() {
           .alf-br-more, .alf-br-top { transition: none !important; }
         }
       `}</style>
+
+      {/* ── Ready-made shelves, while no filter is on ── */}
+      {!filtered && <BrowseShelves isCompact={isCompact} />}
 
       {/* ── Sort tabs: segmented, rune-marked ── */}
       <div

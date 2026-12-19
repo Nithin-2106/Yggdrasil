@@ -20,6 +20,8 @@ import { tmdbPosterProps, ratingLabel } from '../../utils/display'
 import RelTime from './RelTime'
 import EmptyHint from './EmptyHint'
 import PendingSyncMark from './PendingSync'
+import DashHero, { RealmLinks } from './DashHero'
+import ComingSoon from './ComingSoon'
 
 const TMDB_BASE  = '/api/tmdb'
 const TOP10_API  = '/api/top10'
@@ -2193,7 +2195,10 @@ export default function Dashboard({ isCompact = false }) {
   const handleDeleted = () => setEditing(null)
 
   return (
-    <div style={{ width: '100%' }}>
+    <div style={{ width: '100%', minWidth: 0 }}>
+      {/* Spotlight: this week's trending dramas (same cached request as the rail) */}
+      <DashHero load={loadTrending} isCompact={isCompact} />
+      <RealmLinks isCompact={isCompact} />
       {/* Stats render while loading (zeros fill in); a failed load shows an
           error with Retry instead of misleading zero counts. */}
       {listError ? (
@@ -2215,6 +2220,7 @@ export default function Dashboard({ isCompact = false }) {
       <Top10Section isCompact={isCompact} />
       {listReady && <BecauseYouLikedSection dramas={dramas} isCompact={isCompact} />}
       <RecentlyReleasedSection isCompact={isCompact} />
+      <ComingSoon isCompact={isCompact} />
       <ExploreSection isCompact={isCompact} />
       {/* Recently Added — uses the shared list, no extra API call */}
       {listReady && <RecentlyAddedSection dramas={dramas} onEdit={setEditing} isCompact={isCompact} />}

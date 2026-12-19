@@ -27,6 +27,8 @@ import { matchesRules, useSmartLists } from '../../utils/smartLists'
 import { openPickForMe } from '../../utils/globalUi'
 import axios from 'axios'
 import { runDramaGaps } from './dramaGaps'
+import ListGrid, { ListViewToggle } from './ListGrid'
+import { useListView } from './listView'
 
 // Smart-list rules match either the origin (type) or the format
 const SMART_FORMATS = ['Kdrama', 'Cdrama', 'Jdrama', 'Series', 'Movie', 'Special']
@@ -1107,6 +1109,8 @@ export default function MyList({ onModalChange }) {
   }, [slParam, smartReady, activeSmart, updateParams])
   const filterBtnRef = useRef(null)
   const isCompact = useIsCompact()
+  // Table (cards on phones) or cover grid, remembered on this device
+  const [listView, setListView] = useListView()
 
   // The country filter can only be changed from the mobile Sort & Filter popup,
   // so only apply it while that control is available.
@@ -1393,6 +1397,9 @@ export default function MyList({ onModalChange }) {
           )}
         </span>
         <span style={{ display: 'inline-flex', alignItems: 'center', gap: 12, flexWrap: 'wrap', justifyContent: 'flex-end' }}>
+          {!loading && !loadError && dramas.length > 0 && (
+            <ListViewToggle view={listView} onChange={setListView} isCompact={isCompact} />
+          )}
           {myList.offlineCopy && !loading && !loadError && (
             <span
               title="You’re seeing the copy kept on this device. Changes you make are saved here and sync when you’re back online."
@@ -1464,6 +1471,12 @@ export default function MyList({ onModalChange }) {
             RETRY
           </button>
         </div>
+      ) : listView === 'grid' ? (
+        filtered.length === 0 ? (
+          <div style={{ marginTop: 14 }}><EmptyNotice {...emptyProps} compact /></div>
+        ) : (
+          <ListGrid entries={filtered} onEdit={setEditing} onTag={setTagFilter} isCompact={isCompact} />
+        )
       ) : isCompact ? (
         <div style={{ display: 'flex', flexDirection: 'column', gap: 8, marginTop: 14 }}>
           {filtered.length === 0 ? (

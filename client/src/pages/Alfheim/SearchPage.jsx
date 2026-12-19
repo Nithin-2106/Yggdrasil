@@ -20,6 +20,7 @@ import { useListStatus } from './listStore'
 import { RecentMenu } from './RecentSearches'
 import { useRecentMenu } from './useRecentMenu'
 import { anilistPosterProps } from '../../utils/display'
+import { PeopleResults, SearchDiscover } from './SearchExtras'
 
 const FILTERS = [
   { label: 'All',     display: 'All',     color: C.primary },
@@ -524,6 +525,9 @@ export default function SearchPage({ query: initialQuery, onSearch, recents }) {
         </button>
       </div>
 
+      {/* Characters and people matching the search */}
+      {searched && more.query && <PeopleResults query={more.query} isCompact={isCompact} />}
+
       {/* Results header */}
       {searched && (
         <div className="alf-section" style={{ marginBottom: isCompact ? 16 : 20 }}>
@@ -643,7 +647,7 @@ export default function SearchPage({ query: initialQuery, onSearch, recents }) {
         <div className="alf-section" style={{
           display: 'flex', flexDirection: 'column',
           alignItems: 'center', justifyContent: 'center', textAlign: 'center',
-          minHeight: '35vh', gap: 16, padding: '0 16px',
+          minHeight: '14vh', gap: 16, padding: '0 16px 28px',
         }}>
           <ElvenStar size={isCompact ? 44 : 56} color={C.gold} strokeWidth={1} style={{ opacity: 0.45 }} />
           <div style={{ fontFamily: FONT.display, fontSize: isCompact ? 11 : 12, fontWeight: 600, letterSpacing: isCompact ? '0.22em' : '0.3em', color: C.textMuted, textTransform: 'uppercase' }}>
@@ -652,6 +656,7 @@ export default function SearchPage({ query: initialQuery, onSearch, recents }) {
           <KnotRule color={C.gold} style={{ width: 160, opacity: 0.4 }} />
         </div>
       )}
+      {!searched && <SearchDiscover isCompact={isCompact} />}
     </div>
   )
 }

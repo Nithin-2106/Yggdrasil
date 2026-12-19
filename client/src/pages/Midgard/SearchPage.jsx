@@ -15,6 +15,7 @@ import { RecentMenu } from './RecentSearches'
 import { useRecentMenu } from './useRecentMenu'
 import EmptyHint from './EmptyHint'
 import { tmdbPosterProps } from '../../utils/display'
+import { SearchPeople, SearchDiscover } from './SearchExtras'
 
 const FILTERS = [
   { label: 'All',    display: 'All',      color: C.primary },
@@ -623,6 +624,9 @@ export default function SearchPage({ query: initialQuery, onSearch, recent }) {
         </div>
       )}
 
+      {/* Actors and directors matching the search */}
+      {searched && <SearchPeople query={searched} isCompact={isCompact} />}
+
       {/* Results grid */}
       <div style={{
         display: 'grid',
@@ -677,19 +681,23 @@ export default function SearchPage({ query: initialQuery, onSearch, recent }) {
         </div>
       )}
 
-      {/* Pre-search prompt */}
+      {/* Pre-search prompt, then what's trending and genre shortcuts */}
       {!searched && (
+        <>
         <div className="mid-section" style={{
           display: 'flex', flexDirection: 'column',
           alignItems: 'center', justifyContent: 'center', textAlign: 'center',
-          minHeight: '35vh', gap: 16, padding: '0 16px',
+          gap: 14, padding: isCompact ? '4px 16px 30px' : '8px 16px 40px',
         }}>
           <SerpentEmblem size={isCompact ? 44 : 56} color={C.gold} strokeWidth={1} style={{ opacity: 0.45 }} />
           <div style={{ fontFamily: FONT.display, fontSize: isCompact ? 11 : 12, fontWeight: 600, letterSpacing: isCompact ? '0.22em' : '0.3em', color: C.textMuted, textTransform: 'uppercase' }}>
             Search the sagas of mortals
           </div>
           <KnotRule color={C.gold} style={{ width: 160, opacity: 0.4 }} />
+          <div style={{ fontFamily: FONT.story, fontStyle: 'italic', fontSize: 15, color: C.textDim }}>Titles, actors and directors</div>
         </div>
+        <SearchDiscover kind={kind} isCompact={isCompact} />
+        </>
       )}
     </div>
   )

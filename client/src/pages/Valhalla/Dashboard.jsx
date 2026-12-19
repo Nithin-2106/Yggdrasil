@@ -31,6 +31,8 @@ import { useListEntry } from './listIndex'
 import { useLatestChapters, behindOf } from './chaptersBehind'
 import { announce } from './realmToast'
 import { openPickForMe } from '../../utils/globalUi'
+import { HeroBanner, ComingSoon, RealmLinks } from './DashboardExtras'
+import { useDashExtras } from './useDashExtras'
 
 const TOP10 = '/api/mangatop10'
 
@@ -1694,6 +1696,8 @@ const shortcutIcon = { width: 14, height: 14, viewBox: '0 0 24 24', fill: 'none'
 const SHORTCUT_ICONS = {
   forYou:  <svg {...shortcutIcon}><path d="M12 3v4M12 17v4M3 12h4M17 12h4M6 6l2.5 2.5M15.5 15.5L18 18M6 18l2.5-2.5M15.5 8.5L18 6" /></svg>,
   history: <svg {...shortcutIcon}><path d="M4 12a8 8 0 1 0 2.4-5.7L4 8.5" /><path d="M4 4v4.5h4.5M12 8v4l3 2" /></svg>,
+  rankings: <svg {...shortcutIcon}><path d="M8 21h8M12 17v4M7 4h10v5a5 5 0 0 1-10 0V4zM7 6H4a3 3 0 0 0 3 4M17 6h3a3 3 0 0 1-3 4" /></svg>,
+  compare: <svg {...shortcutIcon}><rect x="3" y="5" width="7" height="14" rx="1.5" /><rect x="14" y="5" width="7" height="14" rx="1.5" /></svg>,
   pick:    <svg {...shortcutIcon}><rect x="4" y="4" width="16" height="16" rx="3.5" /><circle cx="9" cy="9" r="1.1" fill="currentColor" stroke="none" /><circle cx="15" cy="15" r="1.1" fill="currentColor" stroke="none" /><circle cx="15" cy="9" r="1.1" fill="currentColor" stroke="none" /><circle cx="9" cy="15" r="1.1" fill="currentColor" stroke="none" /></svg>,
 }
 
@@ -1717,6 +1721,12 @@ function Shortcuts({ isCompact }) {
       <button type="button" className="val-dash-shortcut" style={pill} aria-haspopup="dialog" onClick={() => openPickForMe({ realm: 'manga' })}>
         <span style={{ display: 'inline-flex', color: C.aurora }}>{SHORTCUT_ICONS.pick}</span>Pick for me
       </button>
+      <Link to={pagePath('Rankings')} className="val-dash-shortcut" style={pill}>
+        <span style={{ display: 'inline-flex', color: C.gold }}>{SHORTCUT_ICONS.rankings}</span>Rankings
+      </Link>
+      <Link to={pagePath('Compare')} className="val-dash-shortcut" style={pill}>
+        <span style={{ display: 'inline-flex', color: C.aurora }}>{SHORTCUT_ICONS.compare}</span>Compare
+      </Link>
       <style>{`
         .val-dash-shortcut { transition: color .2s, border-color .2s, background .2s; }
         .val-dash-shortcut:hover { color: ${C.text} !important; border-color: ${C.gold}88 !important; background: ${C.goldSoft} !important; }
@@ -1729,6 +1739,8 @@ export default function Dashboard({ isCompact = false }) {
   usePageTitle('Valhalla')
   const { user, loading: authLoading } = useAuth()
   const dash = useDashboardData()
+  // Spotlight and Coming soon: one more request, kept for a few hours
+  const extras = useDashExtras()
 
   // The reader's list, shared with My List: the last copy shows at once and
   // is refreshed in the background. Signed out, there is nothing to fetch.
@@ -1737,7 +1749,8 @@ export default function Dashboard({ isCompact = false }) {
   return (
     <div style={{ width: '100%' }}>
       {dash.loading && <AniListBusyNote style={{ marginBottom: 18 }} />}
-      {user && <Shortcuts isCompact={isCompact} />}
+      <HeroBanner extras={extras} isCompact={isCompact} />
+      {user ? <Shortcuts isCompact={isCompact} /> : <RealmLinks isCompact={isCompact} />}
       {/* A failed list load says so, rather than showing zeros */}
       {error ? (
         <ErrorNotice
@@ -1753,6 +1766,7 @@ export default function Dashboard({ isCompact = false }) {
       {!loading && !error && <CurrentlyReadingSection manga={manga} isCompact={isCompact} signedIn={!!user} />}
       <Top10Section isCompact={isCompact} />
       <RecentlyReleasedSection dash={dash} isCompact={isCompact} />
+      <ComingSoon extras={extras} isCompact={isCompact} />
       <ExploreSection dash={dash} isCompact={isCompact} />
       {/* Signed out (or nothing rated 7+), this hides itself */}
       {user && !loading && !error && <BecauseYouLikedSection manga={manga} isCompact={isCompact} />}

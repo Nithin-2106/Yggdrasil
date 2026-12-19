@@ -22,6 +22,7 @@ import { InListChip, QuickMenu } from './quickActions'
 import { RecentSearchList } from './ui'
 import { useRecentDropdown, hintActionStyle } from './uiShared'
 import { anilistPosterProps } from '../../utils/display'
+import { PeopleResults, SearchStart } from './SearchExtras'
 
 // "Load more" pages kept in the URL (?pages=), capped so a hand-edited link
 // can't fire dozens of requests.
@@ -603,6 +604,9 @@ export default function SearchPage({ query: initialQuery, onSearch, recentSearch
 
       {loading && <AniListBusyNote style={{ marginBottom: 18 }} />}
 
+      {/* Characters and people with this name */}
+      {searched && searchedTerm && <PeopleResults query={searchedTerm} isCompact={isCompact} />}
+
       {/* Results header */}
       {searched && (
         <div className="val-section" style={{ marginBottom: isCompact ? 16 : 20 }}>
@@ -714,7 +718,7 @@ export default function SearchPage({ query: initialQuery, onSearch, recentSearch
         <div className="val-section" style={{
           display: 'flex', flexDirection: 'column',
           alignItems: 'center', justifyContent: 'center', textAlign: 'center',
-          minHeight: '35vh', gap: 16, padding: '0 16px',
+          minHeight: '14vh', gap: 16, padding: '0 16px', marginBottom: isCompact ? 28 : 40,
         }}>
           <ShieldEmblem size={isCompact ? 44 : 56} color={C.gold} strokeWidth={1} style={{ opacity: 0.45 }} />
           <div style={{ fontFamily: FONT.display, fontSize: isCompact ? 11 : 12, fontWeight: 600, letterSpacing: isCompact ? '0.22em' : '0.3em', color: C.textMuted, textTransform: 'uppercase' }}>
@@ -723,6 +727,7 @@ export default function SearchPage({ query: initialQuery, onSearch, recentSearch
           <KnotRule color={C.gold} style={{ width: 160, opacity: 0.4 }} />
         </div>
       )}
+      {!searched && <SearchStart isCompact={isCompact} />}
     </div>
   )
 }
