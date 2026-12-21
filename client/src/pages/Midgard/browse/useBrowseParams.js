@@ -17,7 +17,9 @@ export function useBrowseParams() {
   // A genre that doesn't exist for this kind (a series genre on films) is ignored
   const genre      = genreList.some(g => g.id === genreParam) ? genreParam : null
   const yearParam  = Number(searchParams.get('year'))
-  const year       = Number.isInteger(yearParam) && yearParam >= MIN_YEAR && yearParam <= thisYear() + 1 ? yearParam : null
+  // Upcoming has nothing in past years, so one carried over from another view is dropped
+  const minYear    = sortMode === 'upcoming' ? thisYear() : MIN_YEAR
+  const year       = Number.isInteger(yearParam) && yearParam >= minYear && yearParam <= thisYear() + 1 ? yearParam : null
 
   const setParams = useCallback(changes => {
     setSearchParams(prev => {

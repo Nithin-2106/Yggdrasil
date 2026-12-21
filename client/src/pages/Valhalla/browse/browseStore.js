@@ -12,7 +12,7 @@ export function readSaved() {
 function writeSaved(data) {
   try { window.sessionStorage.setItem(SAVE_KEY, JSON.stringify(data)) } catch { /* full or blocked */ }
 }
-export function savedView(key) {
+function savedView(key) {
   const v = readSaved().views?.[key]
   if (!v || !Array.isArray(v.items) || !v.items.length || Date.now() - v.at > BROWSE_TTL) return null
   return v

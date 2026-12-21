@@ -36,7 +36,7 @@ export function BrowseError({ text, detail, onRetry, isCompact, compact = false,
   )
 }
 
-export function Spinner({ size = 14 }) {
+function Spinner({ size = 14 }) {
   return (
     <svg className="mid-br-spin" width={size} height={size} viewBox="0 0 24 24" fill="none" aria-hidden="true">
       <circle cx="12" cy="12" r="9" stroke="currentColor" strokeOpacity=".25" strokeWidth="2.4" />

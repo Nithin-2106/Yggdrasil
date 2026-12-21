@@ -18,7 +18,7 @@ export default function BrowseFilters({
         tabIndex={-1}
         role="group"
         aria-label="Sort dramas"
-        className={isCompact ? undefined : 'hide-scroll'}
+        className={isCompact ? 'browse-sorttabs' : 'hide-scroll'}
         style={isCompact ? {
           display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(140px, 1fr))', gap: 6,
           padding: 5, marginBottom: 18, borderRadius: 26, outline: 'none',

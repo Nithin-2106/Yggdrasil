@@ -9,6 +9,7 @@
 // not already stored, three at a time.
 import { anilistFetch } from '../../utils/anilistClient'
 import { idbGet, idbSet } from '../../utils/offlineStore'
+import { userId as signedInId } from '../../utils/offline'
 import { mapLimit } from '../../utils/tmdbSearch'
 import { tmdbGet } from '../Midgard/midgardData'
 import { creditKey, ratingOf } from './tasteModel'
@@ -103,6 +104,8 @@ export function pickTmdb(entries, have, limit = TMDB_LIMIT) {
 
 // ── storage ─────────────────────────────────────────────────────────────────
 const memory = new Map() // uid → { key: { at, v } }
+// Another account (or none) means another set of credits
+if (typeof window !== 'undefined') window.addEventListener('ygg:account-changed', () => memory.clear())
 
 export async function loadStored(uid) {
   if (memory.has(uid)) return memory.get(uid)
@@ -117,8 +120,14 @@ export async function loadStored(uid) {
   return fresh
 }
 async function save(uid, map) {
-  memory.set(uid, map)
-  try { await idbSet(storeKey(uid), map) } catch { /* storage full or blocked: memory only */ }
+  // Signed out (or switched account) while this was loading: their data was
+  // just wiped from the device, so nothing is written back
+  if (signedInId() !== String(uid)) return
+  // Merged into what's there, so an older run finishing late can't drop
+  // credits a newer one already saved
+  const merged = { ...(memory.get(uid) || {}), ...map }
+  memory.set(uid, merged)
+  try { await idbSet(storeKey(uid), merged) } catch { /* storage full or blocked: memory only */ }
 }
 export const valuesOf = map => Object.fromEntries(Object.entries(map).map(([k, r]) => [k, r.v]))
 

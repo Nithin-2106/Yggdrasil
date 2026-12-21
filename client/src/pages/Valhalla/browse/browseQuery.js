@@ -17,11 +17,11 @@ export const BROWSE_TTL = 15 * 60 * 1000
 export const SETTLE_MS = 250
 export const openedViews = new Set()
 
-export const PER_PAGE  = 25
+const PER_PAGE  = 25
 // A page whose titles all drop out (no cover, already shown) is followed
 // by at most one more, one after the other — never a burst.
-export const MIN_NEW   = 10
-export const MAX_CHAIN = 2
+const MIN_NEW   = 10
+const MAX_CHAIN = 2
 export const RADIUS    = 12
 
 // Runes: Thurisaz (the force of the crowd), Tiwaz (glory), Fehu (wealth of
@@ -47,7 +47,7 @@ export const GENRES = [
   'Action', 'Adventure', 'Comedy', 'Drama', 'Ecchi', 'Fantasy', 'Horror', 'Mahou Shoujo', 'Mecha',
   'Music', 'Mystery', 'Psychological', 'Romance', 'Sci-Fi', 'Slice of Life', 'Sports', 'Supernatural', 'Thriller',
 ]
-export const YEAR_MIN = 1950
+const YEAR_MIN = 1950
 export const YEAR_MAX = new Date().getFullYear() + 1
 export const YEARS = Array.from({ length: YEAR_MAX - YEAR_MIN + 1 }, (_, i) => YEAR_MAX - i)
 

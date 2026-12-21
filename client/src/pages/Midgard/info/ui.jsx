@@ -36,7 +36,7 @@ export function Panel({ children, style, accent = C.gold }) {
   )
 }
 
-export function SkeletonBlock({ w = '100%', h = '16px', style = {} }) {
+function SkeletonBlock({ w = '100%', h = '16px', style = {} }) {
   return <div style={{ width: w, height: h, borderRadius: 8, ...shimmerBg, ...style }} />
 }
 

@@ -47,11 +47,11 @@ export async function loadPages(filters, startPage, pool, isStale = () => false)
 // Public AniList data only (nothing about the user's own list). The last few
 // views are kept for half an hour, so Back from a title or a reload finds
 // the same items straight away.
-export const SESSION_KEY = 'ygg:alfheim:browse:v2'
-export const SESSION_TTL = 30 * 60 * 1000
-export const SESSION_VIEWS = 4
+const SESSION_KEY = 'ygg:alfheim:browse:v2'
+const SESSION_TTL = 30 * 60 * 1000
+const SESSION_VIEWS = 4
 
-export function readSession() {
+function readSession() {
   try {
     const all = JSON.parse(sessionStorage.getItem(SESSION_KEY) || '[]')
     return Array.isArray(all) ? all.filter(v => v && Date.now() - v.at < SESSION_TTL) : []
@@ -59,7 +59,7 @@ export function readSession() {
     return []
   }
 }
-export function loadSaved(key) {
+function loadSaved(key) {
   const hit = readSession().find(v => v.key === key)
   return hit && Array.isArray(hit.items) && hit.items.length ? hit : null
 }

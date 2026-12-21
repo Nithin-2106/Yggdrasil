@@ -6,7 +6,7 @@
 export const IMG_BASE = 'https://image.tmdb.org/t/p'
 
 // Fields that choosing Completed may fill in (and leaving it may restore)
-export const AUTO_KEYS = ['episodes', 'dateCompleted', 'dateStarted']
+const AUTO_KEYS = ['episodes', 'dateCompleted', 'dateStarted']
 
 // The show's real seasons (season 0 = specials is left out), in order
 export const realSeasons = seasons => (seasons || [])

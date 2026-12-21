@@ -20,7 +20,7 @@ export function SearchIcon({ size = 16, color }) {
   )
 }
 
-export function StarIcon({ size = 10, color }) {
+function StarIcon({ size = 10, color }) {
   return (
     <svg width={size} height={size} viewBox="0 0 24 24" fill={color} aria-hidden="true" style={{ flexShrink: 0 }}>
       <path d="M12 2.5l2.9 6.1 6.6.8-4.9 4.6 1.3 6.6L12 17.3l-5.9 3.3 1.3-6.6-4.9-4.6 6.6-.8z" />
@@ -29,7 +29,7 @@ export function StarIcon({ size = 10, color }) {
 }
 
 // Small dark-glass badge that sits on posters (mirrors the Dashboard's).
-export function PosterBadge({ color, children, style }) {
+function PosterBadge({ color, children, style }) {
   return (
     <div style={{
       position: 'absolute', padding: '3px 8px', borderRadius: 999,

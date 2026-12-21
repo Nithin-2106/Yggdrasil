@@ -42,8 +42,6 @@ export const SORT_OPTIONS = [
   { key: 'rewatchCount',  label: 'Rewatches' },
   { key: 'updatedAt',     label: 'Last Updated' },
 ]
-export const SORT_LABELS = Object.fromEntries(SORT_OPTIONS.map(o => [o.key, o.label]))
-
 // The poster thumbnail sits inside the Title cell. Every realm's table has
 // the same order: #, Title, Progress, (realm column), Year, Added,
 // Completed, Format, Rewatches, My Score, Actions.
@@ -62,7 +60,7 @@ export const COLUMNS = [
 ]
 // Narrower desktops (below 1340px) drop the lowest-value columns so the
 // table fits without sideways scrolling; their sorts stay in the Sort sheet.
-export const NARROW_HIDDEN = new Set(['dateCompleted', 'format', 'rewatchCount'])
+const NARROW_HIDDEN = new Set(['dateCompleted', 'format', 'rewatchCount'])
 export const NARROW_QUERY  = '(max-width: 1339px)'
 export const NARROW_COLUMNS = COLUMNS.filter(c => !NARROW_HIDDEN.has(c.key))
 // The table never squeezes the title below 230px
@@ -71,7 +69,7 @@ export const tableMinWidth = cols => cols.reduce((sum, c) => sum + (typeof c.wid
 export const SORT_KEYS = new Set([...SORT_OPTIONS.map(o => o.key), ...COLUMNS.filter(c => c.sortable).map(c => c.key)])
 // Text columns read A→Z first; dates, scores, counts and years start with
 // the newest / highest.
-export const ASC_FIRST = new Set(['title', 'country', 'format'])
+const ASC_FIRST = new Set(['title', 'country', 'format'])
 export const defaultDir = key => (ASC_FIRST.has(key) ? 'asc' : 'desc')
 export const DEFAULT_CHAIN = [{ key: 'createdAt', dir: 'desc' }]
 
@@ -89,7 +87,7 @@ export function dirLabel(key, dir) {
 
 // The value a column sorts by; null when the entry has none (those always
 // sink to the bottom, whichever way the column is sorted).
-export const time = v => (v ? new Date(v).getTime() || null : null)
+const time = v => (v ? new Date(v).getTime() || null : null)
 export function sortValue(d, key) {
   switch (key) {
     case 'title':         return (d.title || '').trim() || null
@@ -112,7 +110,7 @@ export function sortValue(d, key) {
 }
 
 // Ties at every level: title A→Z, then the most recently added
-export const titleCollator = new Intl.Collator(undefined, { sensitivity: 'base', numeric: true })
+const titleCollator = new Intl.Collator(undefined, { sensitivity: 'base', numeric: true })
 export function tieBreak(a, b) {
   return titleCollator.compare(a.title || '', b.title || '') || (time(b.createdAt) || 0) - (time(a.createdAt) || 0)
 }

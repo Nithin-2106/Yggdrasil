@@ -1,7 +1,7 @@
 // Smart lists in My List: a bar of saved filters (with live counts) and the
 // editor that builds them. One component for every realm; pass the realm's
 // palette as `theme`.
-import { useId, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { EMPTY_RULES, matchesRules, describeRules, newSmartListId, useSmartLists } from '../utils/smartLists'
 import { collectTags } from '../utils/tags'
@@ -13,29 +13,44 @@ import './Features.css'
 // The chosen smart list's highlight: one gold pill behind the chips that
 // slides from chip to chip (like the status tabs above it), fading in when a
 // list is chosen and out when it's cleared. Reduced motion: it jumps.
-function useSlidingPill(activeId, enabled) {
+function useSlidingPill(activeId, enabled, chipKeys) {
   const scrollRef = useRef(null)
   const pillRef = useRef(null)
   const shown = useRef(false)
-  useLayoutEffect(() => {
+
+  // animate: slide (or fade in) from where the pill is; otherwise snap there
+  const place = useCallback(animate => {
     const box = scrollRef.current
     const pill = pillRef.current
-    if (!enabled || !box || !pill) return undefined
-    const place = animate => {
-      const on = activeId && box.querySelector(`[data-sl="${CSS.escape(activeId)}"]`)
-      if (!on) { pill.style.opacity = '0'; delete box.dataset.pill; shown.current = false; return }
-      const slide = animate && shown.current
-      if (!slide) pill.style.transition = 'none'
-      pill.style.width = `${on.offsetWidth}px`
-      pill.style.height = `${on.offsetHeight}px`
-      pill.style.transform = `translate(${on.offsetLeft}px, ${on.offsetTop}px)`
-      pill.style.opacity = '1'
-      box.dataset.pill = 'on'
-      shown.current = true
-      if (!slide) { void pill.offsetWidth; pill.style.transition = '' }
-    }
-    place(true)
-    const again = () => place(false)
+    if (!box || !pill) return
+    const on = activeId && box.querySelector(`[data-sl="${CSS.escape(activeId)}"]`)
+    if (!on) { pill.style.opacity = '0'; delete box.dataset.pill; shown.current = false; return }
+    const w = `${on.offsetWidth}px`, h = `${on.offsetHeight}px`
+    const t = `translate(${on.offsetLeft}px, ${on.offsetTop}px)`
+    // Nothing moved (a resize that didn't touch the chips): leave a running slide alone
+    if (!animate && shown.current && pill.style.width === w && pill.style.height === h && pill.style.transform === t) return
+    // The first placement snaps into position and only fades in
+    const slide = animate && shown.current
+    if (!slide) pill.style.transition = 'opacity .2s'
+    pill.style.width = w
+    pill.style.height = h
+    pill.style.transform = t
+    pill.style.opacity = '1'
+    box.dataset.pill = 'on'
+    shown.current = true
+    if (!slide) { void pill.offsetWidth; pill.style.transition = '' }
+  }, [activeId])
+
+  // When the chosen list (or the chips) change; not on every render, which
+  // would cancel a slide under way
+  useLayoutEffect(() => { if (enabled) place(true) }, [enabled, chipKeys, place])
+
+  // Sizes that change without a render: window resizes, fonts loading
+  useEffect(() => {
+    const box = scrollRef.current
+    if (!enabled || !box) return undefined
+    let alive = true
+    const again = () => { if (alive) place(false) }
     let ro
     if (typeof ResizeObserver !== 'undefined') {
       ro = new ResizeObserver(again)
@@ -43,8 +58,9 @@ function useSlidingPill(activeId, enabled) {
       for (const c of box.querySelectorAll('[data-sl]')) ro.observe(c)
     }
     document.fonts?.ready?.then(again).catch(() => {})
-    return () => ro?.disconnect()
-  })
+    return () => { alive = false; ro?.disconnect() }
+  }, [enabled, chipKeys, place])
+
   return { scrollRef, pillRef }
 }
 
@@ -64,7 +80,8 @@ export function SmartListBar({ realm, theme, entries, statuses, formats, unit = 
     return Object.fromEntries(lists.map(l => [l.id, (entries || []).filter(e => matchesRules(e, l.rules)).length]))
   }, [lists, entries])
   const active = lists.find(l => l.id === activeId) || null
-  const { scrollRef, pillRef } = useSlidingPill(active?.id ?? null, enabled)
+  const chipKeys = lists.map(l => `${l.id}:${l.name}:${counts[l.id] ?? 0}`).join('|')
+  const { scrollRef, pillRef } = useSlidingPill(active?.id ?? null, enabled, chipKeys)
 
   if (!enabled) return null
   return (

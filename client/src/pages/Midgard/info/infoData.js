@@ -4,7 +4,7 @@
 import { withCache } from '../../../utils/apiCache'
 import { safeFetch } from '../../../utils/tmdbSearch'
 
-export const TMDB_BASE = '/api/tmdb'
+const TMDB_BASE = '/api/tmdb'
 export const IMG_BASE  = 'https://image.tmdb.org/t/p'
 
 export function formatDate(iso) {
@@ -25,9 +25,9 @@ export function formatAirDate(str) {
 // (append_to_response) instead of five. Kept in memory for 10 minutes so
 // going back and forth between titles doesn't refetch. A request that
 // stalls is given up after 8s so the page shows its error + Retry.
-export const DETAIL_TTL = 10 * 60 * 1000
-export const TMDB_TIMEOUT = 8000
-export const fetchDrama = id =>
+const DETAIL_TTL = 10 * 60 * 1000
+const TMDB_TIMEOUT = 8000
+const fetchDrama = id =>
   withCache(`tmdb:tv:${id}`, DETAIL_TTL, async () => {
     const body = await safeFetch(`${TMDB_BASE}?path=tv/${id}&append_to_response=credits,images,videos,keywords,recommendations`, TMDB_TIMEOUT)
     if (!body?.id) throw new Error(`Failed to load tv/${id}`)
@@ -54,7 +54,7 @@ export function normalizeMovie(d) {
 
 // The film plus its extras in one request; if the proxy refuses the extras,
 // the bare film still loads.
-export const fetchFilm = id =>
+const fetchFilm = id =>
   withCache(`tmdb:movie:${id}`, DETAIL_TTL, async () => {
     let body
     try {

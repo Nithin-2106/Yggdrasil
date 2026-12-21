@@ -77,7 +77,8 @@ export function Top10Card({ adapter, entry, index, onEdit, onClear, onMove, onDr
       }
     }
     const onKey = (e) => {
-      if (e.key !== 'Escape') return
+      // Escape already handled by a layer on top (a menu, a dialog) is theirs
+      if (e.key !== 'Escape' || e.defaultPrevented) return
       setActions(false); setConfirming(false)
       if (wrapperRef.current?.contains(document.activeElement)) {
         quietFocus.current = true

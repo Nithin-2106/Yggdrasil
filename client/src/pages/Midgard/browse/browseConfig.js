@@ -7,7 +7,7 @@ import { WITHOUT_BLOCKED } from '../midgardData'
 import { C, TYPE_COLOR } from '../theme'
 import { itemDate } from '../entryShared'
 
-export const TMDB_BASE = '/api/tmdb'
+const TMDB_BASE = '/api/tmdb'
 
 export const MAX_TMDB_PAGES  = 500
 export const RADIUS          = 12
@@ -35,7 +35,7 @@ export const SORT_MODES = [
   { key: 'toprated',    label: 'Top Rated',         short: 'Top Rated', rune: 'ᛏ' },
   { key: 'popularity',  label: 'Popularity',        short: 'Popular',   rune: 'ᛊ' },
   { key: 'recent',      label: 'Recently Released', short: 'Recent',    rune: 'ᛃ' },
-  // Not out yet, soonest first (the dashboard's Coming soon "See all")
+  // Not out yet, most anticipated first (the dashboard's Coming soon "See all")
   { key: 'upcoming',    label: 'Upcoming',          short: 'Upcoming',  rune: 'ᚾ' },
 ]
 
@@ -110,19 +110,20 @@ export function isValidItem(item, typeKey, sortMode) {
   if ((item.genre_ids || []).some(g => BLOCKED_GENRES.has(g))) return false
   // New and upcoming dramas have few votes (or none) yet
   if (sortMode !== 'recent' && sortMode !== 'upcoming' && (item.vote_count || 0) < 10) return false
-  if (sortMode === 'upcoming' && !(itemDate(item) > isoDay(new Date()))) return false
+  if (sortMode === 'upcoming' && !(itemDate(item) >= isoDay(new Date()))) return false
   return true
 }
 
 // Films are matched on origin country AND original language (TMDB tags many
 // foreign co-productions with an Asian origin country).
-export const FILM_LANGUAGE = { KR: 'ko', CN: 'zh', TW: 'zh', HK: 'cn', JP: 'ja' }
+const FILM_LANGUAGE = { KR: 'ko', CN: 'zh', TW: 'zh', HK: 'cn', JP: 'ja' }
 
 export function getSortParam(sortMode, kind) {
   if (sortMode === 'toprated')    return 'vote_average.desc'
   if (sortMode === 'recent')      return kind === 'movie' ? 'primary_release_date.desc' : 'first_air_date.desc'
   if (sortMode === 'mostwatched') return 'vote_count.desc'
-  // Upcoming: the most anticipated pages first; sortPool orders them by date
+  // Upcoming: the most anticipated first (popularity.desc, below), like the
+  // other realms' Upcoming views
   return 'popularity.desc'
 }
 
@@ -133,9 +134,9 @@ export function getExtraParams(sortMode, kind, year) {
   const dateField = kind === 'movie' ? 'primary_release_date' : 'first_air_date'
   const out = {}
   if (sortMode === 'upcoming') {
-    // Premiering after today; with a year chosen, that year narrows it further
-    const tomorrow = new Date(); tomorrow.setDate(tomorrow.getDate() + 1)
-    out[`${dateField}.gte`] = isoDay(tomorrow)
+    // Premiering today or later (as the dashboard's Coming soon); with a year
+    // chosen, that year narrows it further
+    out[`${dateField}.gte`] = isoDay(new Date())
   } else if (sortMode === 'recent') {
     // No vote minimum here: new dramas have few votes. Upcoming ones are
     // left out. With a year chosen, that year replaces the last-3-years window.
@@ -178,14 +179,8 @@ export function sortPool(items, sortMode) {
       return diff !== 0 ? diff : (b.popularity || 0) - (a.popularity || 0)
     })
   }
-  if (sortMode === 'upcoming') {
-    // Soonest premiere first
-    return [...items].sort((a, b) => {
-      const diff = itemDate(a).localeCompare(itemDate(b))
-      return diff !== 0 ? diff : (b.popularity || 0) - (a.popularity || 0)
-    })
-  }
-  if (sortMode === 'popularity') {
+  // Upcoming follows TMDB's popularity order, so "Show more" continues it
+  if (sortMode === 'popularity' || sortMode === 'upcoming') {
     return [...items].sort((a, b) => (b.popularity || 0) - (a.popularity || 0))
   }
   // mostwatched — sort by vote_count desc, tiebreak by vote_average

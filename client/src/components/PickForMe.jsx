@@ -60,6 +60,8 @@ function Picker({ realm, onClose }) {
   const smartReady = (!realm || realm === 'anime' ? slAnime.ready : true)
     && (!realm || realm === 'manga' ? slManga.ready : true)
     && (!realm || realm === 'drama' ? slDrama.ready : true)
+  // All three hooks share one load, so one failure covers them all
+  const smartFailed = slAnime.failed || slManga.failed || slDrama.failed
 
   useEffect(() => {
     if (!user) return undefined
@@ -72,7 +74,7 @@ function Picker({ realm, onClose }) {
 
   // A smart list deleted elsewhere falls back to All
   const chosenSmart = source.startsWith('smart:') ? smartLists.find(l => smartValue(l.id) === source) : null
-  const effSource = source.startsWith('smart:') && !chosenSmart && smartReady ? DEFAULT_SOURCE : source
+  const effSource = source.startsWith('smart:') && !chosenSmart && (smartReady || smartFailed) ? DEFAULT_SOURCE : source
 
   const base = useMemo(() => sourcePool(lists, { source: effSource, smartLists }), [lists, effSource, smartLists])
   const moodChoices = useMemo(() => [...new Set([...moods, ...collectTags(base).slice(0, 24)])], [base, moods])
@@ -108,7 +110,7 @@ function Picker({ realm, onClose }) {
     {
       id: 'smart',
       label: 'Smart lists',
-      empty: !smartReady ? 'Loading…' : 'None yet. Make one in My List.',
+      empty: smartFailed ? 'Couldn’t load your smart lists.' : !smartReady ? 'Loading…' : 'None yet. Make one in My List.',
       options: smartLists.map(l => ({
         value: smartValue(l.id),
         label: l.name,

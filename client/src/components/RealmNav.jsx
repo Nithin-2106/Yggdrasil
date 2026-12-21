@@ -264,11 +264,9 @@ export default function RealmNav({ C, FONT, realmKey, name, runes, Emblem, Tree,
       else if (!e.shiftKey && at === last) { e.preventDefault(); first.focus() }
     }
     document.addEventListener('keydown', onKey)
-    window.addEventListener('ygg:command', close)
     window.addEventListener('ygg:pick', close)
     return () => {
       document.removeEventListener('keydown', onKey)
-      window.removeEventListener('ygg:command', close)
       window.removeEventListener('ygg:pick', close)
       document.body.style.overflow = savedOverflow
       const at = document.activeElement

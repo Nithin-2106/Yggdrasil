@@ -112,8 +112,8 @@ function XIcon({ size = 12 }) {
   )
 }
 
-/** The dropdown itself. `inline` renders it in the flow (inside the phone menu). */
-export function RecentSearchList({ id, recent, active, optionId, onPick, onForget, setActive, inline = false, style }) {
+/** The dropdown itself. */
+export function RecentSearchList({ id, recent, active, optionId, onPick, onForget, setActive, style }) {
   const headId = useId()
   const row = {
     display: 'flex', alignItems: 'center', gap: 10, minHeight: 44, padding: '0 6px 0 12px',
@@ -124,11 +124,9 @@ export function RecentSearchList({ id, recent, active, optionId, onPick, onForge
       // Clicks inside keep focus in the field (so blur doesn't close it first)
       onMouseDown={e => e.preventDefault()}
       style={{
-        ...(inline
-          ? { position: 'static', marginTop: 8 }
-          : { position: 'absolute', top: 'calc(100% + 8px)', right: 0, width: 280, maxWidth: 'calc(100vw - 32px)', zIndex: 5 }),
+        position: 'absolute', top: 'calc(100% + 8px)', right: 0, width: 280, maxWidth: 'calc(100vw - 32px)', zIndex: 5,
         background: 'rgba(16,11,8,0.98)', border: `1px solid ${C.borderGold}`, borderRadius: 14,
-        boxShadow: inline ? 'none' : '0 18px 40px rgba(0,0,0,0.55)', padding: 6, boxSizing: 'border-box',
+        boxShadow: '0 18px 40px rgba(0,0,0,0.55)', padding: 6, boxSizing: 'border-box',
         animation: 'val-qm-in .16s ease-out', ...style,
       }}
     >

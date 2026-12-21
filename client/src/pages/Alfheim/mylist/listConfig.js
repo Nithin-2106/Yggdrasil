@@ -55,7 +55,7 @@ export function dirLabel(key, dir) {
   }
 }
 
-export const timeOf = iso => {
+const timeOf = iso => {
   const t = iso ? new Date(iso).getTime() : NaN
   return Number.isNaN(t) ? null : t
 }

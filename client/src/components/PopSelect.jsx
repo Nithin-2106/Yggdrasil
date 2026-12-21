@@ -77,7 +77,16 @@ export default function PopSelect({ label, groups, value, onChange, multiple = f
   useEffect(() => {
     if (!open) return undefined
     listRef.current?.focus({ preventScroll: true })
-    const onDown = e => { if (!rootRef.current?.contains(e.target)) setOpen(false) }
+    const onDown = e => {
+      if (rootRef.current?.contains(e.target)) return
+      setOpen(false)
+      // A click on something that can't take focus (the dialog's background)
+      // would leave focus on the page behind once the list goes: it returns
+      // to the button, so Tab carries on inside the dialog
+      if (!e.target.closest?.('button, a[href], input, select, textarea, [tabindex]')) {
+        requestAnimationFrame(() => btnRef.current?.focus({ preventScroll: true }))
+      }
+    }
     window.addEventListener('resize', measure)
     document.addEventListener('pointerdown', onDown, true)
     return () => {

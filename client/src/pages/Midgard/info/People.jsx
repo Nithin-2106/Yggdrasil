@@ -10,7 +10,7 @@ import { IMG_BASE } from './infoData'
 import { placeholder } from './styles'
 
 // ── Portrait card (cast) ──────────────────────────────────────────────────────
-export function PortraitCard({ image, name, sub, subColor, badge, accent = C.primary, italicSub }) {
+function PortraitCard({ image, name, sub, subColor, badge, accent = C.primary, italicSub }) {
   const [hov, setHov] = useState(false)
   return (
     <div onMouseEnter={() => setHov(true)} onMouseLeave={() => setHov(false)}

@@ -8,13 +8,13 @@ import {
   discoverUrl, isValidItem, sortPool,
 } from './browseConfig'
 
-export const abortError = () => {
+const abortError = () => {
   const e = new Error('Aborted')
   e.name = 'AbortError'
   return e
 }
 export const isAbort = err => err?.name === 'AbortError'
-export const wait = (ms, signal) => new Promise((resolve, reject) => {
+const wait = (ms, signal) => new Promise((resolve, reject) => {
   const t = setTimeout(resolve, ms)
   signal?.addEventListener('abort', () => { clearTimeout(t); reject(abortError()) }, { once: true })
 })
@@ -22,7 +22,7 @@ export const wait = (ms, signal) => new Promise((resolve, reject) => {
 // One request with a timeout. The caller's `signal` cancels it (rejects
 // with an AbortError, which is never shown as an error); a stalled proxy
 // rejects with "Request timed out" instead of hanging the page.
-export async function fetchJson(url, signal) {
+async function fetchJson(url, signal) {
   if (signal?.aborted) throw abortError()
   const ctrl = new AbortController()
   let timedOut = false
@@ -51,7 +51,7 @@ export async function fetchJson(url, signal) {
 // A failed request gets one more try a moment later (a cold proxy or a
 // brief TMDB hiccup), unless the device is offline. Rejects on failure so
 // callers can tell an error from an empty page.
-export function fetchDiscoverPage(params, signal) {
+function fetchDiscoverPage(params, signal) {
   const url = discoverUrl(params)
   return withCache(`tmdb:browse:${url}`, PAGE_TTL, async () => {
     let d

@@ -9,7 +9,7 @@ export const PICK_REALMS = ['anime', 'manga', 'drama']
 
 // Length bands per realm (episodes or chapters): `short` is the most a short
 // title has, `medium` the most a medium one has; above that is long.
-export const BANDS = {
+const BANDS = {
   anime: { short: 13, medium: 26 },
   manga: { short: 50, medium: 200 },
   drama: { short: 12, medium: 24 },

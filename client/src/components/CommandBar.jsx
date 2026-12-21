@@ -5,8 +5,7 @@
 // (NavSearch.jsx, marked data-nav-search): there Ctrl K focuses that field
 // instead of opening this palette. Everywhere else (pages outside the
 // realms, phones where the field is tucked into the menu, or while a dialog
-// is open) it opens the palette. `openCommandBar()` (the ygg:command event)
-// always opens the palette.
+// is open) it opens the palette.
 import { useEffect, useId, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { useLocation, useNavigate } from 'react-router-dom'
@@ -40,10 +39,8 @@ export default function CommandBar() {
       if (field) { field.focus(); field.select() }
       else setOpen(o => !o)
     }
-    const onOpen = () => setOpen(true)
     window.addEventListener('keydown', onKey)
-    window.addEventListener('ygg:command', onOpen)
-    return () => { window.removeEventListener('keydown', onKey); window.removeEventListener('ygg:command', onOpen) }
+    return () => window.removeEventListener('keydown', onKey)
   }, [])
 
   return open ? <Palette onClose={() => setOpen(false)} /> : null

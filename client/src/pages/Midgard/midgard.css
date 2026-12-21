@@ -210,3 +210,7 @@
 @media (prefers-reduced-motion: reduce) {
   .mid-mlg:hover, .mid-mlg:hover .mid-mlg-img { transform: none; }
 }
+
+/* My List covers skip the art's own lift: the whole card lifts instead
+   (and touch screens that also report hover get neither) */
+.mid-pcard.mid-mlg:hover .mid-pcard-art { transform: none; }

@@ -51,7 +51,7 @@ export function SortTab({ mode, active, onClick, isCompact }) {
       <span style={{ position: 'relative', display: 'inline-flex', opacity: active ? 1 : 0.6, transition: 'opacity .3s' }}>
         <RuneStone rune={mode.rune} color={active ? C.gold : C.textMuted} size={isCompact ? 22 : 24} />
       </span>
-      <span style={{ position: 'relative' }}>{isCompact ? mode.short : mode.label}</span>
+      <span style={{ position: 'relative' }}>{isCompact ? mode.short : <><span className="browse-tab-long">{mode.label}</span><span className="browse-tab-short">{mode.short}</span></>}</span>
     </button>
   )
 }

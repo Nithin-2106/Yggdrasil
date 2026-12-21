@@ -130,17 +130,21 @@ export function resetSmartLists() { lists = null; emit() }
 /** The signed-in user's smart lists for one realm, plus save helpers. */
 export function useSmartLists(realm, enabled = true) {
   const [all, setAll] = useState(lists)
+  // The load failed (offline, server error): callers can say so instead of
+  // waiting forever. A later successful load clears it.
+  const [failed, setFailed] = useState(false)
   useEffect(() => {
-    const fn = v => setAll(v)
+    let alive = true
+    const fn = v => { setAll(v); if (v !== null) setFailed(false) }
     listeners.add(fn)
     setAll(lists) // in case a load finished between render and now
-    if (enabled) loadSmartLists().catch(() => {})
-    return () => { listeners.delete(fn) }
+    if (enabled) loadSmartLists().catch(() => { if (alive) setFailed(true) })
+    return () => { alive = false; listeners.delete(fn) }
   }, [enabled])
   const mine = (all || []).filter(l => l.realm === realm)
   const upsert = list => changeSmartLists(cur => (cur.some(l => l.id === list.id)
     ? cur.map(l => (l.id === list.id ? list : l))
     : [...cur, list]))
   const remove = id => changeSmartLists(cur => cur.filter(l => l.id !== id))
-  return { lists: mine, ready: all !== null, upsert, remove }
+  return { lists: mine, ready: all !== null, failed: all === null && failed, upsert, remove }
 }

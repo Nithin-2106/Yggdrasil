@@ -38,7 +38,7 @@ export function subscribeEntryChanges(fn) {
 }
 const announce = change => changeListeners.forEach(fn => fn(change))
 
-export const userKeyOf = user => (user ? String(user._id || user.id || user.email || 'me') : null)
+const userKeyOf = user => (user ? String(user._id || user.id || user.email || 'me') : null)
 
 function load(key, { quiet = false } = {}) {
   const seq = ++loadSeq
@@ -140,36 +140,6 @@ const todayString = () => {
 }
 
 /**
- * Change an entry's status right away (optimistic), then save it. The same
- * rules as the entry form: Completed fills the episode count and empty
- * start/completion dates, Watching fills an empty start date. Throws (after
- * putting the entry back) when the save fails.
- */
-export async function setEntryStatus(entry, status) {
-  if (!entry?._id || entry.status === status) return entry
-  const patch = { status }
-  const today = todayString()
-  if (status === 'Completed') {
-    const total = Number(entry.episodes?.total) || 0
-    if (total > 0) patch.episodes = { ...(entry.episodes || {}), current: total, total }
-    if (!entry.dateStarted)   patch.dateStarted   = today
-    if (!entry.dateCompleted) patch.dateCompleted = today
-  } else if (status === 'Watching') {
-    if (!entry.dateStarted) patch.dateStarted = today
-  }
-  const before = state.entries.find(e => e._id === entry._id) || entry
-  upsertEntry({ ...before, ...patch })
-  try {
-    const res = await axios.put(`${API}/${resolveId(entry)}`, patch)
-    if (res?.data?._id) upsertEntry(res.data)
-    return res?.data
-  } catch (err) {
-    upsertEntry(before)
-    throw err
-  }
-}
-
-/**
  * Save a partial change to an entry right away (optimistic), e.g. a new
  * episode total from the gap check. Throws (after putting it back) on failure.
  */
@@ -224,7 +194,7 @@ export async function addEntry(fields, status) {
 // device-only "waiting to sync" mark). createdAt goes back, so the entry
 // keeps its place in the "Added" order.
 const SERVER_FIELDS = ['_id', 'userId', 'updatedAt', '__v', 'pendingSync']
-export function restorableFields(entry) {
+function restorableFields(entry) {
   const out = { ...entry }
   SERVER_FIELDS.forEach(k => delete out[k])
   return out

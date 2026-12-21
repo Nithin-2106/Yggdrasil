@@ -43,8 +43,8 @@ export const GENRES = [
 ]
 
 // Year filter: a single year ("2024") or a decade ("1990s"), by start date
-export const THIS_YEAR = new Date().getFullYear()
-export const FIRST_YEAR = 1960
+const THIS_YEAR = new Date().getFullYear()
+const FIRST_YEAR = 1960
 export const DECADES = []
 for (let d = Math.floor(THIS_YEAR / 10) * 10; d >= FIRST_YEAR; d -= 10) DECADES.push(`${d}s`)
 export const YEARS = []

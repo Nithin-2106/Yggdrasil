@@ -5,6 +5,7 @@ import { SectionHeader, HorizontalScroll, RailSkeleton, SeeAllLink } from '../..
 import { sectionGap } from '../../../components/dashboard/dashKit'
 import { InlineError, BusyNote } from '../feedback'
 import AnimeCard from './AnimeCard'
+import { rankingsTo } from '../infoLink'
 
 // Number of items pulled for the horizontal-scroll rails.
 const TRENDING_COUNT = 45
@@ -61,7 +62,7 @@ export function RecentlyReleasedSection({ rails, isCompact }) {
 
   return (
     <section className="alf-section" style={sectionGap(isCompact)}>
-      <SectionHeader title="Recently Released" rune="ᚾ" count={items.length} isCompact={isCompact} right={<SeeAllLink to="/alfheim?page=Browse&browse=airing" label="See all recently released anime" />} />
+      <SectionHeader title="Recently Released" rune="ᚾ" count={items.length} isCompact={isCompact} right={<SeeAllLink to={rankingsTo({ tab: 'season' })} label="See all of this season's anime" />} />
       <HorizontalScroll isCompact={isCompact} gap={isCompact ? '10px' : '16px'}>
         {items.map(item => <AnimeCard key={item.id} item={item} isCompact={isCompact} />)}
       </HorizontalScroll>

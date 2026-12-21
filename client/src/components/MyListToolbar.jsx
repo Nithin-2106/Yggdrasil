@@ -96,15 +96,17 @@ function StatusStrip({ tabs, active, onChange }) {
     }
   }, [])
 
-  // Before paint, so the highlight never shows in the wrong place
+  // Before paint, so the highlight never shows in the wrong place. Only when
+  // the chosen tab (or the set of tabs) changes: re-placing on every render
+  // would cancel a slide still under way. Width changes are the observers' job.
+  const tabKeys = tabs.map(t => t.key).join('|')
   useLayoutEffect(() => {
     const animate = placedFor.current != null && placedFor.current !== active
     placedFor.current = active
     place(animate)
-  })
+  }, [active, tabKeys, place])
 
   // Sizes that change without a render: window resizes, fonts loading
-  const tabKeys = tabs.map(t => t.key).join('|')
   useEffect(() => {
     const strip = ref.current
     if (!strip) return

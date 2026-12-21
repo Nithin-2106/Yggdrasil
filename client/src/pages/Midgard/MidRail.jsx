@@ -48,14 +48,6 @@ export function RailHeader({ title, rune, count, action, sub, isCompact, as: Tag
   )
 }
 
-export function ArrowRight({ size = 12 }) {
-  return (
-    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-      <path d="M5 12h14M13 6l6 6-6 6" />
-    </svg>
-  )
-}
-
 function Chevron({ dir }) {
   return (
     <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
@@ -180,7 +172,7 @@ export function CardSkeleton({ isCompact, width }) {
   const w = width || (isCompact ? CARD.compact : CARD.full).w
   return (
     <div aria-hidden="true" style={{ flexShrink: 0, width: w, display: 'flex', flexDirection: 'column', gap: 8 }}>
-      <div style={{ width: w, aspectRatio: '2 / 3', borderRadius: 12, ...shimmerBg }} />
+      <div data-rail-art style={{ width: w, aspectRatio: '2 / 3', borderRadius: 12, ...shimmerBg }} />
       <div style={{ height: 11, width: '80%', borderRadius: 4, background: C.surface }} />
       <div style={{ height: 9, width: '45%', borderRadius: 4, background: C.surface }} />
     </div>

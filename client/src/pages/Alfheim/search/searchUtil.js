@@ -23,7 +23,7 @@ export function formatColor(format) { return FORMAT_COLOR[format] || C.primary }
 // already loaded and the format filter, and the page is tall enough for
 // the scroll position to come back.
 const memory = new Map() // normalized query -> { query, results, page, hasNext, activeFilter }
-export const MEMORY_LIMIT = 6
+const MEMORY_LIMIT = 6
 export const memoryKey = q => (q || '').trim().toLowerCase().replace(/\s+/g, ' ')
 
 export function recall(q) {

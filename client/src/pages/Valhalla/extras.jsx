@@ -93,12 +93,13 @@ export function CoverCard({ item, width, sub, corner, isCompact, label }) {
             ? <img {...apiPosterProps(item, width ? `${width}px` : '(max-width: 1023px) 45vw, 180px')} alt="" loading="lazy" />
             : <PosterPlaceholder size={isCompact ? 24 : 30} />}
           <span className="val-x-shade" aria-hidden="true" />
+          {/* Under the badges, so the hover glow never covers them */}
+          <span className="val-x-card-glow" aria-hidden="true" />
           <Badge color={tColor} style={{ top: 8, left: 8, fontSize: isCompact ? 8 : 9 }}>{type}</Badge>
           {entry && <InListChip status={entry.status} isCompact={isCompact} style={{ top: isCompact ? 29 : 33, left: 8 }} />}
           {corner ?? (score && parseFloat(score) > 0 && (
             <Badge color={C.gold} style={{ bottom: 8, right: 8, fontSize: isCompact ? 9 : 10 }}>★ {score}</Badge>
           ))}
-          <span className="val-x-card-glow" aria-hidden="true" />
           <span className="val-x-card-corners" aria-hidden="true"><Filigree color={tColor} size={isCompact ? 10 : 13} opacity={0.9} /></span>
         </div>
         <div style={{ marginTop: 9, padding: '0 2px' }}>

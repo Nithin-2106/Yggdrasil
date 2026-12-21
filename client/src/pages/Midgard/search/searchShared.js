@@ -18,7 +18,7 @@ export const EASE = 'cubic-bezier(.16,1,.3,1)'
 // The last search's results (with any "Load more" pages) and origin filter,
 // keyed by the normalised query, so Back from a drama's Info page restores
 // the same list (and the scroll position, which needs the same rows).
-export const SNAPSHOT_TTL = 15 * 60 * 1000
+const SNAPSHOT_TTL = 15 * 60 * 1000
 let searchSnapshot = null
 
 export const snapKey = (term, kind) => `${kind}:${normalizeSearchQuery(term)}`

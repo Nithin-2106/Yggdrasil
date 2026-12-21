@@ -203,20 +203,25 @@ export default function NavSearch({ realmKey, label, onSearch, recents, mobile =
           // Clicks here keep focus in the input (no blur-close before the click)
           onMouseDown={e => e.preventDefault()}
         >
+          {/* A group with a Clear button (recent searches) has its heading
+              above the list: a listbox may only hold options */}
+          {groups.filter(g => g.clear).map(g => (
+            <div key={g.key} className="rn-sdrop-head is-outside">
+              <span id={`${id}-${g.key}`}>{g.label}</span>
+              <button
+                type="button"
+                className="rn-sdrop-clearall"
+                onMouseDown={e => e.preventDefault()}
+                onClick={() => { clear(); setActive(-1); ref.current?.focus() }}
+              >Clear<span className="rn-sr"> recent searches</span></button>
+            </div>
+          ))}
           <div ref={listRef} id={listId} role="listbox" aria-label={`${label}: suggestions`} className="rn-sdrop-list">
             {groups.map(g => (
               <div key={g.key} role="group" aria-labelledby={g.label ? `${id}-${g.key}` : undefined} aria-label={g.label ? undefined : `Search ${meta.name}`} className="rn-sdrop-group">
-                {g.label && (
+                {g.label && !g.clear && (
                   <div className="rn-sdrop-head" role="presentation">
                     <span id={`${id}-${g.key}`}>{g.label}</span>
-                    {g.clear && (
-                      <button
-                        type="button"
-                        className="rn-sdrop-clearall"
-                        onMouseDown={e => e.preventDefault()}
-                        onClick={() => { clear(); setActive(-1); ref.current?.focus() }}
-                      >Clear</button>
-                    )}
                   </div>
                 )}
                 {g.options.map(o => {

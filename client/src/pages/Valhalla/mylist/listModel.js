@@ -75,12 +75,7 @@ export const DEFAULT_CHAIN = [{ key: 'createdAt', dir: 'desc' }]
 const ASC_FIRST = ['title', 'type', 'format']
 export const defaultDir = key => (ASC_FIRST.includes(key) ? 'asc' : 'desc')
 
-// Names of the sorts, and what each direction means (headers and the sheet)
-export const SORT_LABELS = {
-  createdAt: 'Date added', title: 'Title', rating: 'My score', type: 'Type', year: 'Year',
-  progress: 'Chapters read', behind: 'Chapters behind', dateCompleted: 'Completed',
-  updatedAt: 'Last updated', format: 'Format', rereadCount: 'Rereads',
-}
+// What each sort direction means (headers and the sheet)
 export function sortDirLabel(key, dir) {
   const asc = dir === 'asc'
   switch (key) {

@@ -147,7 +147,7 @@ export function ProgressDisplay({ drama }) {
 // A sortable column in the sort chain shows its arrow and, when the list
 // is sorted by more than one column, its level (1 = primary). aria-sort
 // goes on the primary column only.
-export function LevelBadge({ n }) {
+function LevelBadge({ n }) {
   return (
     <span aria-hidden="true" style={{
       display: 'inline-grid', placeItems: 'center', width: 16, height: 16, borderRadius: '50%',

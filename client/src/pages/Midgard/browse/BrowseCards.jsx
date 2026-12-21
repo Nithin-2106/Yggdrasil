@@ -11,7 +11,7 @@ import { ListStatusChip } from '../ListChips'
 import { RADIUS, EASE, getDramaType, typeColor, typeLabel } from './browseConfig'
 
 // Small dark-glass badge that sits on posters (mirrors the Dashboard's).
-export function PosterBadge({ color, children, style }) {
+function PosterBadge({ color, children, style }) {
   return (
     <div style={{
       position: 'absolute', padding: '3px 8px', borderRadius: 999,

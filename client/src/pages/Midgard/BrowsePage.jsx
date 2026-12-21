@@ -42,11 +42,15 @@ export default function BrowsePage() {
   const noun       = kind === 'movie' ? 'films' : 'dramas'
   const offline    = typeof navigator !== 'undefined' && navigator.onLine === false
   const genreLabel = genre != null ? genreList.find(g => g.id === genre)?.label : null
+  // Upcoming can only be this year or next; the other views look back
+  const upcoming = sortMode === 'upcoming'
   const yearOptions = useMemo(() => {
     const out = []
-    for (let y = thisYear(); y >= MIN_YEAR; y--) out.push({ value: y, label: String(y) })
+    const top = upcoming ? thisYear() + 1 : thisYear()
+    const bottom = upcoming ? thisYear() : MIN_YEAR
+    for (let y = top; y >= bottom; y--) out.push({ value: y, label: String(y) })
     return out
-  }, [])
+  }, [upcoming])
 
   return (
     <div className="mid-section" style={{ width: '100%', minWidth: 0 }}>

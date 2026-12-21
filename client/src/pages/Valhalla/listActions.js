@@ -1,14 +1,12 @@
-// List changes made outside the entry form: the quick status menu, quick
-// add, and Undo after a delete. Each keeps the shared list cache in step,
+// List changes made outside the entry form: quick add and Undo after a
+// delete. Each keeps the shared list cache in step,
 // so every page that shows the entry updates at once.
 import axios from 'axios'
 import { getTitle, getYear, getCover, detectMangaType, detectMangaFormat } from '../../utils/anilistSearch'
-import { upsertCachedEntry, refreshMangaList, resolveEntryId } from './listCache'
+import { upsertCachedEntry, refreshMangaList } from './listCache'
 import { announce } from './realmToast'
 
 const API = '/api/media/manga'
-
-export const STATUSES = ['Reading', 'Completed', 'Plan to Read', 'On Hold', 'Dropped']
 
 function todayYMD() {
   const d = new Date()
@@ -16,48 +14,8 @@ function todayYMD() {
   return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`
 }
 
-// The same side effects the entry form applies when the status changes:
-// Completed maxes out the chapters and dates the finish (and the start, if
-// missing); Reading dates the start. Dates already set are kept.
-function statusChanges(entry, status) {
-  const changes = { status }
-  const today = todayYMD()
-  if (status === 'Completed') {
-    const total = Number(entry.chapters?.total)
-    if (total > 0) changes.chapters = { ...entry.chapters, current: total }
-    if (!entry.dateCompleted) changes.dateCompleted = today
-    if (!entry.dateStarted)   changes.dateStarted   = today
-  }
-  if (status === 'Reading' && !entry.dateStarted) changes.dateStarted = today
-  return changes
-}
-
-/**
- * Sets an entry's status straight away (optimistically) and saves it; on
- * failure the old entry comes back and a message says so. Resolves true
- * when saved.
- */
-export async function setEntryStatus(entry, status) {
-  if (!entry?._id || entry.status === status) return true
-  const changes = statusChanges(entry, status)
-  upsertCachedEntry({ ...entry, ...changes })
-  // An entry added offline may have its real id by now
-  let id = entry._id
-  try {
-    id = await resolveEntryId(entry)
-    const res = await axios.put(`${API}/${id}`, changes)
-    if (res?.data?._id) upsertCachedEntry(res.data)
-    return true
-  } catch (err) {
-    console.error('Quick status error:', err)
-    upsertCachedEntry(id === entry._id ? entry : { ...entry, _id: id })
-    announce(err.response?.data?.message || `Couldn’t change “${entry.title}” to ${status}. Try again.`)
-    return false
-  }
-}
-
 /** The list entry a new AniList title starts as. */
-export function entryFromMedia(media, status) {
+function entryFromMedia(media, status) {
   return {
     title:      getTitle(media),
     anilistId:  media.id,

@@ -25,7 +25,8 @@ export const OFFLINE_ID_PREFIX = 'offline-'
 export const isOfflineId = id => typeof id === 'string' && id.startsWith(OFFLINE_ID_PREFIX)
 
 // ── who is signed in ─────────────────────────────────────────────────────────
-function userId() {
+/** The signed-in user's id on this device (the key their offline data is stored under), or null. */
+export function userId() {
   try {
     if (!localStorage.getItem('mimir_token')) return null
     const u = JSON.parse(localStorage.getItem('ygg:user') || 'null')

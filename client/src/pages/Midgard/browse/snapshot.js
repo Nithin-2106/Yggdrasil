@@ -2,11 +2,11 @@
 import { SNAPSHOT_KEY, SNAPSHOT_TTL } from './browseConfig'
 
 // ── Back restore (this tab only; public TMDB data, nothing personal) ──────────
-export const SLIM_FIELDS = [
+const SLIM_FIELDS = [
   'id', 'name', 'title', 'original_name', 'original_title', 'poster_path', 'first_air_date', 'release_date',
   'vote_average', 'vote_count', 'popularity', 'genre_ids', 'origin_country', 'original_language',
 ]
-export const slim = item => Object.fromEntries(SLIM_FIELDS.filter(k => item[k] !== undefined).map(k => [k, item[k]]))
+const slim = item => Object.fromEntries(SLIM_FIELDS.filter(k => item[k] !== undefined).map(k => [k, item[k]]))
 
 let memorySnapshot = null
 export function readSnapshot(key) {

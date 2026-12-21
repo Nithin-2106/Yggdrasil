@@ -74,17 +74,19 @@ describe('Browse ranking', () => {
 
 describe('Upcoming view', () => {
   const day = n => { const d = new Date(); d.setDate(d.getDate() + n); return isoDay(d) }
-  it('keeps only dramas premiering after today, with no vote minimum', () => {
+  it('keeps dramas premiering today or later, with no vote minimum', () => {
     const base = { id: 9, poster_path: '/p.jpg', original_language: 'ko', origin_country: ['KR'], genre_ids: [18], vote_count: 0 }
     expect(isValidItem({ ...base, first_air_date: day(5) }, 'Kdrama', 'upcoming')).toBe(true)
-    expect(isValidItem({ ...base, first_air_date: day(0) }, 'Kdrama', 'upcoming')).toBe(false)
+    expect(isValidItem({ ...base, first_air_date: day(0) }, 'Kdrama', 'upcoming')).toBe(true)
+    expect(isValidItem({ ...base, first_air_date: day(-1) }, 'Kdrama', 'upcoming')).toBe(false)
     expect(isValidItem({ ...base, first_air_date: '' }, 'Kdrama', 'upcoming')).toBe(false)
   })
-  it('asks TMDB for premieres from tomorrow and orders soonest first', () => {
-    expect(getExtraParams('upcoming', 'tv', null)).toEqual({ 'first_air_date.gte': day(1) })
-    expect(getExtraParams('upcoming', 'movie', null)).toEqual({ 'primary_release_date.gte': day(1) })
-    const later = { first_air_date: day(30), popularity: 99 }
-    const soon = { first_air_date: day(3), popularity: 1 }
-    expect(sortPool([later, soon], 'upcoming')).toEqual([soon, later])
+  it('asks TMDB for premieres from today, most anticipated first, and keeps that order', () => {
+    expect(getExtraParams('upcoming', 'tv', null)).toEqual({ 'first_air_date.gte': day(0) })
+    expect(getExtraParams('upcoming', 'movie', null)).toEqual({ 'primary_release_date.gte': day(0) })
+    expect(getSortParam('upcoming', 'tv')).toBe('popularity.desc')
+    const quiet = { first_air_date: day(3), popularity: 1 }
+    const hyped = { first_air_date: day(30), popularity: 99 }
+    expect(sortPool([quiet, hyped], 'upcoming')).toEqual([hyped, quiet])
   })
 })

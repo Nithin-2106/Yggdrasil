@@ -1,5 +1,5 @@
 // Airing times for Currently Watching and This Week
-export const HOUR_MS = 60 * 60 * 1000
+const HOUR_MS = 60 * 60 * 1000
 export const DAY_MS  = 24 * HOUR_MS
 
 // The next episode still to come (the cached schedule can be a little old)
