@@ -87,13 +87,13 @@ export function DramaRow({ drama, index, onOpen, onEdit, onTag, narrow }) {
             style={{ display: 'flex', alignItems: 'center', gap: 16, minWidth: 0, flex: 1, borderRadius: 8 }}
           >
           <div className="mid-ml-thumb" style={{
-            width: 46, height: 66, flexShrink: 0, borderRadius: 8, overflow: 'hidden',
+            width: 54, height: 78, flexShrink: 0, borderRadius: 9, overflow: 'hidden',
             background: C.surface, border: '1px solid rgba(255,255,255,0.08)',
             boxShadow: '0 6px 16px rgba(0,0,0,0.45)',
           }}>
             {drama.coverImage
-              ? <img {...tmdbPosterProps(drama.coverImage, '46px')} alt="" loading="lazy" decoding="async" style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }} />
-              : placeholder(16)
+              ? <img {...tmdbPosterProps(drama.coverImage, '54px')} alt="" loading="lazy" decoding="async" style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }} />
+              : placeholder(18)
             }
           </div>
           <div style={{ display: 'flex', flexDirection: 'column', gap: 7, minWidth: 0, flex: 1 }}>

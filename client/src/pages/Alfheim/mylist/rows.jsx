@@ -56,6 +56,7 @@ export function HeaderCell({ col, chain, onSort }) {
           aria-label={isActive
             ? `${col.label}: ${showLevel ? `sort level ${level + 1}, ` : ''}${dirLabel(col.key, sortDir)}. Activate to reverse.`
             : `Sort by ${col.label}${chain.length === 1 && chain[0].key === DEFAULT_CHAIN[0].key && chain[0].dir === DEFAULT_CHAIN[0].dir ? '' : ', added as the next level'}`}
+          title={isActive ? `${dirLabel(col.key, sortDir)} (click to reverse)` : 'Click to sort; click another column to sort within it'}
           style={{
             ...labelStyle,
             width: '100%', minHeight: 50, padding: '0 12px',
@@ -112,13 +113,13 @@ export function AnimeRow({ anime, index, onNavigate, onEdit, onTag, narrow }) {
           style={{ ...linkReset, display: 'flex', alignItems: 'center', gap: 16, minWidth: 0 }}
         >
           <div className="alf-ml-thumb" style={{
-            width: 46, height: 66, flexShrink: 0, borderRadius: 8, overflow: 'hidden',
+            width: 54, height: 78, flexShrink: 0, borderRadius: 9, overflow: 'hidden',
             background: C.surface, border: '1px solid rgba(255,255,255,0.08)',
             boxShadow: '0 6px 16px rgba(0,0,0,0.45)',
           }}>
             {anime.coverImage
-              ? <img {...storedAnilistPosterProps(anime.coverImage, '46px')} alt="" loading="lazy" style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }} />
-              : placeholder(16)
+              ? <img {...storedAnilistPosterProps(anime.coverImage, '54px')} alt="" loading="lazy" style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }} />
+              : placeholder(18)
             }
           </div>
           <div style={{ display: 'flex', flexDirection: 'column', gap: 7, minWidth: 0 }}>

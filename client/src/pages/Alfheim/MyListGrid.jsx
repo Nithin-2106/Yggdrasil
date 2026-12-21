@@ -14,6 +14,7 @@ import { ImageFallback } from './extrasUi'
 import { SyncMarker } from './SyncMarker'
 import { TagLine } from '../../components/Tags'
 import { themeVars } from '../../components/featureTheme'
+import { Filigree } from './ornaments'
 
 function PencilIcon() {
   return <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16v4z" /><path d="M13.5 6.5l4 4" /></svg>
@@ -27,9 +28,12 @@ function GridCard({ anime, onEdit, onTag, isCompact }) {
   const rc = anime.rating ? (ratingColor(anime.rating) || C.gold) : C.textDim
   const body = (
     <>
-      <div className="alf-x-tile-art" style={{ width: '100%', aspectRatio: '25 / 36', borderColor: `${sc}44` }}>
+      <div className="alf-x-tile-art alf-mlg-art" style={{ width: '100%', aspectRatio: '25 / 36', borderColor: `${sc}44`, '--alf-mlg': sc }}>
         {anime.coverImage ? <img {...storedAnilistPosterProps(anime.coverImage, '170px')} alt="" loading="lazy" /> : <ImageFallback />}
         <div aria-hidden="true" style={{ position: 'absolute', inset: 0, background: 'linear-gradient(180deg, transparent 55%, rgba(7,11,22,0.85))' }} />
+        {/* Hover, as on the Dashboard cards: a status-coloured glow from below and the filigree corners */}
+        <div className="alf-mlg-tint" aria-hidden="true" style={{ background: `linear-gradient(to top, ${sc}40, transparent 55%)` }} />
+        <div className="alf-mlg-corners" aria-hidden="true"><Filigree color={sc} size={isCompact ? 10 : 13} opacity={0.9} /></div>
         {/* On phones the status is its rune alone, so it never runs into the score */}
         <span className="alf-x-badge" title={anime.status} style={{ bottom: 8, left: 7, color: sc, border: `1px solid ${sc}77`, display: 'inline-flex', gap: 5, alignItems: 'center', maxWidth: anime.rating ? '58%' : undefined }}>
           <span aria-hidden="true">{cfg.rune}</span>{isCompact ? '' : anime.status}

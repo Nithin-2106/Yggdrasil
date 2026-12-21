@@ -12,7 +12,7 @@ import PersonPage  from './PersonPage'
 import RankingsPage from './RankingsPage'
 import CompareView from './CompareView'
 import Backdrop    from './Backdrop'
-import RealmNav, { NavSearchField } from '../../components/RealmNav'
+import RealmNav from '../../components/RealmNav'
 import ErrorBoundary from '../../components/ErrorBoundary'
 import UndoToast, { useUndoToast } from '../../components/UndoToast'
 import { registerRealmToast } from './realmToast'
@@ -20,8 +20,6 @@ import { useAuth } from '../../context/AuthContext'
 import { C, FONT } from './theme'
 import { ShieldEmblem, TreeGlyph, KnotRule } from './ornaments'
 import { pagePath } from './links'
-import { RecentSearchList } from './ui'
-import { useRecentDropdown } from './uiShared'
 import { useRecentSearches } from '../../hooks/useRecentSearches'
 import './valhalla.css'
 
@@ -35,36 +33,6 @@ const ID_PAGES = ['Info', 'Character', 'Person']
 // (viewport-fit=cover): the fixed bar grows by the inset and the page
 // starts below it.
 const SAFE_TOP = 'env(safe-area-inset-top, 0px)'
-
-// ── Navbar search field (desktop bar and phone menu) ─────────────────────────
-// Focused and empty, it offers the last few searches (on phones the list
-// sits in the menu's flow, so it never covers the menu's links).
-function SearchBar({ onSearch, recentSearches, mobile = false }) {
-  const [query, setQuery] = useState('')
-  const { recent, forget, clear } = recentSearches
-  const rd = useRecentDropdown({ recent, forget, clear, query, onPick: q => onSearch(q) })
-
-  const submit = () => {
-    if (query.trim()) { rd.dismiss(); onSearch(query.trim()); setQuery('') }
-  }
-
-  return (
-    <NavSearchField
-      mobile={mobile}
-      onSubmit={submit}
-      inputProps={{
-        'aria-label': 'Search manga',
-        placeholder: 'Seek a saga…',
-        ...rd.inputProps,
-        value: query,
-        onChange: e => setQuery(e.target.value),
-        onKeyDown: e => { if (!rd.onKeyDown(e) && e.key === 'Enter') submit() },
-      }}
-    >
-      {rd.open && <RecentSearchList {...rd.listProps} inline={mobile} />}
-    </NavSearchField>
-  )
-}
 
 // ── Page title bar ────────────────────────────────────────────────────────────
 function PageTitle({ activePage, searchQuery }) {
@@ -243,11 +211,10 @@ export default function Valhalla() {
     else handleNavigate('Dashboard')
   }
 
-  // Which navbar entry is lit (Trending now is the Rankings trending tab)
+  // Which navbar entry is lit (Browse, Rankings and Compare light Discover)
   const navActive =
-    activePage === 'Rankings' ? (searchParams.get('tab') === 'trending' ? 'season' : 'rankings') :
     activePage === 'My List'  ? 'myList' :
-    ['Dashboard', 'Browse', 'Compare'].includes(activePage) ? activePage.toLowerCase() :
+    ['Dashboard', 'Browse', 'Rankings', 'Compare'].includes(activePage) ? activePage.toLowerCase() :
     null
 
   // Each page change starts at the top; Back/Forward return to the spot
@@ -281,10 +248,8 @@ export default function Valhalla() {
             ? { to: '/profile', state: { from: pagePath('My List') } }
             : { to: pagePath('My List') },
           rankings:  { to: pagePath('Rankings') },
-          // Manga has no seasons: the nearest thing is the Trending tab
-          season:    { to: `${pagePath('Rankings')}&tab=trending`, label: 'Trending now', note: 'What readers love this week', icon: 'trending' },
         }}
-        renderSearch={mobile => <SearchBar mobile={mobile} onSearch={runSearch} recentSearches={recentSearches} />}
+        search={{ label: 'Search manga', onSearch: runSearch, recents: recentSearches }}
       />
 
       {/* No z-index here: it would make <main> a stacking context and trap

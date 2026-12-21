@@ -4,7 +4,7 @@
 // the editor instead. Edit sits beside the link. (The List / Covers switch
 // is in the shared My List toolbar.)
 import { C, FONT, STATUS_COLOR, TYPE_COLOR } from './theme'
-import { SerpentEmblem } from './ornaments'
+import { SerpentEmblem, Filigree } from './ornaments'
 import InfoLink from './InfoLink'
 import { STATUS_CONFIG, episodeProgress, kindOf, progressLabel, myRatingColor, typeLabel } from './entryShared'
 import { tmdbPosterProps, ratingLabel } from '../../utils/display'
@@ -34,7 +34,7 @@ function GridCard({ drama, onEdit, onTag, isCompact }) {
   const rc = drama.rating ? myRatingColor(drama.rating) : C.textDim
   const meta = [drama.type ? typeLabel(drama.type) : null, drama.format, drama.year].filter(Boolean).join(' · ')
   return (
-    <li className="mid-pcard" style={{ position: 'relative', minWidth: 0, '--pc': sc }}>
+    <li className="mid-pcard mid-mlg" style={{ position: 'relative', minWidth: 0, '--pc': sc }}>
       <InfoLink
         id={canNavigate ? drama.tmdbId : null}
         kind={kindOf(drama)}
@@ -47,9 +47,12 @@ function GridCard({ drama, onEdit, onTag, isCompact }) {
           border: '1px solid rgba(255,255,255,0.07)', boxShadow: '0 8px 22px rgba(0,0,0,0.45)',
         }}>
           {drama.coverImage
-            ? <img {...tmdbPosterProps(drama.coverImage, isCompact ? '48vw' : '200px')} alt="" loading="lazy" decoding="async" style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }} />
+            ? <img className="mid-mlg-img" {...tmdbPosterProps(drama.coverImage, isCompact ? '48vw' : '200px')} alt="" loading="lazy" decoding="async" style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }} />
             : <div style={{ width: '100%', height: '100%', display: 'grid', placeItems: 'center' }}><SerpentEmblem size={30} color={C.textDim} strokeWidth={1.2} /></div>}
           <div aria-hidden="true" style={{ position: 'absolute', inset: 0, background: 'linear-gradient(180deg, rgba(6,12,16,0.5), transparent 30%, transparent 55%, rgba(6,12,16,0.92))' }} />
+          {/* Hover, as on the Dashboard cards: a status-coloured glow from below and the filigree corners */}
+          <div className="mid-mlg-tint" aria-hidden="true" style={{ background: `linear-gradient(to top, ${sc}40, transparent 55%)` }} />
+          <div className="mid-mlg-corners" aria-hidden="true"><Filigree color={sc} size={isCompact ? 10 : 13} opacity={0.9} /></div>
           {drama.type && (
             <span aria-hidden="true" style={{ ...badge(tc), top: 8, left: 8 }}>{typeLabel(drama.type, true)}</span>
           )}

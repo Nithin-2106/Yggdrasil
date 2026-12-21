@@ -6,7 +6,7 @@ import { SerpentEmblem, Filigree } from '../ornaments'
 import InfoLink from '../InfoLink'
 import { itemTitle, itemDate, cardLabel } from '../entryShared'
 import { useMyList } from '../myListStore'
-import { ListStatusChip, QuickMenu } from '../QuickActions'
+import { ListStatusChip } from '../ListChips'
 import { tmdbPosterProps } from '../../../utils/display'
 import { RADIUS, POSTER_RATIO, EASE, detectType, typeLabel } from './searchShared'
 
@@ -122,7 +122,6 @@ export function ResultCard({ item, kind, isCompact, index }) {
   const on  = () => setHovered(true)
   const off = () => setHovered(false)
 
-  // The quick menu is the link's sibling (never inside it), over the poster
   return (
     <div
       onMouseEnter={on}
@@ -228,7 +227,6 @@ export function ResultCard({ item, kind, isCompact, index }) {
         </div>
       </div>
     </InfoLink>
-    <QuickMenu item={item} kind={kind} disc={isCompact ? 26 : 28} style={{ position: 'absolute', top: 0, right: 0 }} />
     </div>
   )
 }

@@ -8,7 +8,7 @@ import { C, FONT, FORMAT_COLOR } from '../theme'
 import { Filigree } from '../ornaments'
 import { infoTo, linkReset } from '../infoLink'
 import { useListStatus } from '../listStore'
-import QuickMenu, { InListChip } from '../QuickMenu'
+import { InListChip } from '../ListChips'
 
 // ── Anime card (shared by Trending / Recently Released / Explore) ─────────────
 export default function AnimeCard({ item, isCompact, note }) {
@@ -25,7 +25,6 @@ export default function AnimeCard({ item, isCompact, note }) {
   const w = isCompact ? CARD_W.compact : CARD_W.full
   const h = isCompact ? CARD_H.compact : CARD_H.full
 
-  // The ⋯ menu is the link's sibling, so using it never opens the title
   return (
     <div
       onMouseEnter={() => setHovered(true)}
@@ -97,7 +96,6 @@ export default function AnimeCard({ item, isCompact, note }) {
         )}
       </div>
     </Link>
-    <QuickMenu media={item} style={{ position: 'absolute', top: 0, right: 0 }} />
     </div>
   )
 }

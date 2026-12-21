@@ -1,5 +1,5 @@
 import { useState, useEffect, useMemo } from 'react'
-import { SectionHeader, HorizontalScroll, RailSkeleton } from '../../../components/dashboard/DashUI'
+import { SectionHeader, HorizontalScroll, RailSkeleton, SeeAllLink } from '../../../components/dashboard/DashUI'
 import { sectionGap, lastTouched } from '../../../components/dashboard/dashKit'
 import { anilistFetch } from '../../../utils/anilistClient'
 import { withCache, Uncached } from '../../../utils/apiCache'
@@ -105,7 +105,7 @@ export default function BecauseYouLikedSection({ manga, isCompact }) {
 
   return (
     <section className="val-section" style={sectionGap(isCompact)}>
-      <SectionHeader title="Because You Liked…" rune="ᚷ" count={picks.length} isCompact={isCompact} />
+      <SectionHeader title="Because You Liked…" rune="ᚷ" count={picks.length} isCompact={isCompact} right={<SeeAllLink to="/for-you" label="See all recommendations for you" />} />
       {loading ? <RailSkeleton isCompact={isCompact} /> : state.failed ? (
         <RailError onRetry={() => { setState(s => ({ ...s, key: null })); setAttempt(a => a + 1) }} />
       ) : (

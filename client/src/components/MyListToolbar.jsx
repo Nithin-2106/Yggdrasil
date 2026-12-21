@@ -7,12 +7,12 @@
 //      and Find gaps (phones: Sort and the view switch sit beside the
 //      filter, Pick for me / Find gaps get a row of their own)
 //   3. smart lists (quiet chips) and the active #tag
-//   4. "Sorted by …" on the left, offline note and the entry count on the right
+//   4. the offline note and the entry count
 //
 // The realm passes its palette (`theme`, the C object every realm exports)
-// and its own pieces (smart list bar, sort chain); the layout lives here and
+// and its own pieces (smart list bar); the layout lives here and
 // in MyListToolbar.css.
-import { useEffect, useRef } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useRef } from 'react'
 import { themeVars } from './featureTheme'
 import './MyListToolbar.css'
 
@@ -56,8 +56,79 @@ function vars(C) {
 }
 
 // ── 1. Status tabs ──────────────────────────────────────────────────────────
+// The chosen tab's highlight is one pill behind the strip that slides from
+// tab to tab (All → On Hold glides across). It is measured from the chosen
+// button, so it follows the strip when it scrolls or wraps, when a count or
+// a web font changes a tab's width, and when the window resizes. Reduced
+// motion: it jumps instead (MyListToolbar.css).
 function StatusStrip({ tabs, active, onChange }) {
   const ref = useRef(null)
+  const pillRef = useRef(null)
+  const placedFor = useRef(null)
+
+  // animate: slide from where the pill is; otherwise snap there (first
+  // paint, resizes, font swaps)
+  const place = useCallback(animate => {
+    const strip = ref.current
+    const pill = pillRef.current
+    if (!strip || !pill) return
+    const on = strip.querySelector('.ymt-tab[aria-pressed="true"]')
+    if (!on) {
+      pill.style.opacity = '0'
+      delete strip.dataset.pill
+      return
+    }
+    if (!animate) pill.style.transition = 'none'
+    // Sub-pixel exact, in the strip's scrolled content coordinates
+    const box = strip.getBoundingClientRect()
+    const r = on.getBoundingClientRect()
+    const x = r.left - box.left - strip.clientLeft + strip.scrollLeft
+    const y = r.top - box.top - strip.clientTop + strip.scrollTop
+    pill.style.width = `${r.width}px`
+    pill.style.height = `${r.height}px`
+    pill.style.transform = `translate(${x}px, ${y}px)`
+    pill.style.setProperty('--tc', on.style.getPropertyValue('--tc'))
+    pill.style.opacity = '1'
+    strip.dataset.pill = 'on'
+    if (!animate) {
+      void pill.offsetWidth // commit the snap before transitions come back
+      pill.style.transition = ''
+    }
+  }, [])
+
+  // Before paint, so the highlight never shows in the wrong place
+  useLayoutEffect(() => {
+    const animate = placedFor.current != null && placedFor.current !== active
+    placedFor.current = active
+    place(animate)
+  })
+
+  // Sizes that change without a render: window resizes, fonts loading
+  const tabKeys = tabs.map(t => t.key).join('|')
+  useEffect(() => {
+    const strip = ref.current
+    if (!strip) return
+    const again = () => place(false)
+    let ro
+    if (typeof ResizeObserver !== 'undefined') {
+      ro = new ResizeObserver(again)
+      ro.observe(strip)
+      strip.querySelectorAll('.ymt-tab').forEach(b => ro.observe(b))
+    } else {
+      window.addEventListener('resize', again)
+    }
+    const fonts = typeof document !== 'undefined' ? document.fonts : null
+    let alive = true
+    fonts?.ready?.then(() => { if (alive) again() })
+    fonts?.addEventListener?.('loadingdone', again)
+    return () => {
+      alive = false
+      ro?.disconnect()
+      window.removeEventListener('resize', again)
+      fonts?.removeEventListener?.('loadingdone', again)
+    }
+  }, [place, tabKeys])
+
   // Phones: keep the chosen tab in view (it may sit past the right edge)
   useEffect(() => {
     const strip = ref.current
@@ -68,6 +139,7 @@ function StatusStrip({ tabs, active, onChange }) {
   }, [active])
   return (
     <div className="ymt-tabs" role="group" aria-label="Filter by status" ref={ref}>
+      <span className="ymt-tab-pill" ref={pillRef} aria-hidden="true" />
       {tabs.map(t => {
         const on = t.key === active
         return (
@@ -138,7 +210,7 @@ function ViewSwitch({ view, onChange }) {
  *   view onView                       ('list' | 'grid')
  *   pick={{ onClick } | null} gaps={{ onClick, open, title } | null} gapsRef
  *   smart={<SmartListBar …/> | null} tag onClearTag
- *   chain={<SortChainBar …/> | null} note={<OfflineNote/> | null}
+ *   note={<OfflineNote/> | null}
  *   count={{ loading, n } | null} />
  */
 export default function MyListToolbar({
@@ -146,7 +218,7 @@ export default function MyListToolbar({
   search, onSearch,
   sort, sortRef, view, onView, pick, gaps, gapsRef,
   smart, tag, onClearTag,
-  chain, note, count,
+  note, count,
 }) {
   const sortLabel = sort?.label || 'Sort'
   return (
@@ -210,9 +282,8 @@ export default function MyListToolbar({
         </div>
       )}
 
-      {(chain || note || count) && (
+      {(note || count) && (
         <div className="ymt-meta">
-          <div className="ymt-chain">{chain}</div>
           <div className="ymt-meta-end">
             {note}
             {count && (

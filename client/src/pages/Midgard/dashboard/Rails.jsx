@@ -1,5 +1,5 @@
 // Trending This Week and Recently Released (loaders in ./dramaRails)
-import { SectionHeader, HorizontalScroll } from '../../../components/dashboard/DashUI'
+import { SectionHeader, HorizontalScroll, SeeAllLink } from '../../../components/dashboard/DashUI'
 import { sectionGap } from '../../../components/dashboard/dashKit'
 import { useRail, loadTrending, loadRecentlyReleased } from './dramaRails'
 import { RailLoading, RailError } from './RailStates'
@@ -16,7 +16,7 @@ export function TrendingSection({ isCompact }) {
 
   return (
     <section className="mid-section" style={sectionGap(isCompact)}>
-      <SectionHeader title="Trending This Week" rune="ᚦ" count={items.length} isCompact={isCompact} />
+      <SectionHeader title="Trending This Week" rune="ᚦ" count={items.length} isCompact={isCompact} right={<SeeAllLink to="/midgard?page=Browse&sort=popularity" label="See all trending dramas" />} />
       <HorizontalScroll isCompact={isCompact} gap={isCompact ? '10px' : '16px'}>
         {items.map(item => <DramaCard key={item.id} item={item} isCompact={isCompact} />)}
       </HorizontalScroll>
@@ -35,7 +35,7 @@ export function RecentlyReleasedSection({ isCompact }) {
 
   return (
     <section className="mid-section" style={sectionGap(isCompact)}>
-      <SectionHeader title="Recently Released" rune="ᚾ" count={items.length} isCompact={isCompact} />
+      <SectionHeader title="Recently Released" rune="ᚾ" count={items.length} isCompact={isCompact} right={<SeeAllLink to="/midgard?page=Browse&sort=recent" label="See all recently released dramas" />} />
       <HorizontalScroll isCompact={isCompact} gap={isCompact ? '10px' : '16px'}>
         {items.map(item => <DramaCard key={item.id} item={item} isCompact={isCompact} />)}
       </HorizontalScroll>

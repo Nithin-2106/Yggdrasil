@@ -9,7 +9,6 @@ import EntryModal from './EntryModal'
 import { STATUSES, infoPath, MID_NAV, kindOf } from './entryShared'
 import { usePageTitle } from '../../hooks/usePageTitle'
 import { useMyList } from './myListStore'
-import SortChainBar from '../../components/SortChainBar'
 import { SmartListBar } from '../../components/SmartLists'
 import GapsDialog from '../../components/GapsDialog'
 import { openPickForMe } from '../../utils/globalUi'
@@ -17,8 +16,8 @@ import MyListToolbar from '../../components/MyListToolbar'
 import ListGrid from './ListGrid'
 import { useListView } from './listView'
 import {
-  SMART_FORMATS, STATUS_TABS, STATUS_CONFIG, SORT_LABELS,
-  COLUMNS, NARROW_COLUMNS, NARROW_QUERY, dirLabel,
+  SMART_FORMATS, STATUS_TABS, STATUS_CONFIG,
+  COLUMNS, NARROW_COLUMNS, NARROW_QUERY,
 } from './mylist/listConfig'
 import { useListFilters } from './mylist/useListFilters'
 import { useDramaGaps } from './mylist/useDramaGaps'
@@ -143,20 +142,6 @@ export default function MyList({ onModalChange }) {
           ) : null}
           tag={tagFilter || null}
           onClearTag={() => setTagFilter(null)}
-          chain={listShown && dramas.length > 0 ? (
-            <SortChainBar
-              chain={sortChain}
-              labels={SORT_LABELS}
-              dirLabel={dirLabel}
-              onFlip={sort.toggle}
-              onRemove={sort.remove}
-              onReset={sort.reset}
-              isDefault={sortIsDefault}
-              accent={C.gold}
-              ink={C.textMuted}
-              hint={!isCompact && listView !== 'grid'}
-            />
-          ) : null}
           note={myList.offlineCopy && !loading && !loadError ? <OfflineNote /> : null}
           count={loadError ? null : { loading, n: filtered.length }}
         />

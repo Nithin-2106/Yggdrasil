@@ -10,7 +10,7 @@ import PersonPage  from './PersonPage'
 import RankingsPage from './RankingsPage'
 import MidgardCompare from './MidgardCompare'
 import Backdrop    from './Backdrop'
-import RealmNav, { NavSearchField } from '../../components/RealmNav'
+import RealmNav from '../../components/RealmNav'
 import ErrorBoundary from '../../components/ErrorBoundary'
 import { useAuth } from '../../context/AuthContext'
 import { C, FONT } from './theme'
@@ -20,39 +20,7 @@ import { usePageTitle } from '../../hooks/usePageTitle'
 import UndoToast from '../../components/UndoToast'
 import { MyListContext, useMyListState } from './myListStore'
 import { useRecentSearches } from '../../hooks/useRecentSearches'
-import { RecentMenu } from './RecentSearches'
-import { useRecentMenu } from './useRecentMenu'
 import './midgard.css'
-
-// ── Navbar search field (desktop bar and phone menu) ─────────────────────────
-// Focused and empty, it lists recent searches (`recent` from useRecentSearches).
-// On phones the list sits in the menu's flow, pushing the realm links down.
-function SearchBar({ onSearch, recent, mobile = false }) {
-  const [query, setQuery] = useState('')
-  const menu = useRecentMenu({ recent: recent.recent, query, onPick: q => onSearch(q) })
-
-  const submit = () => {
-    if (query.trim()) { onSearch(query.trim()); setQuery(''); menu.close() }
-  }
-
-  return (
-    <NavSearchField
-      mobile={mobile}
-      onSubmit={submit}
-      wrapProps={menu.wrapProps}
-      inputProps={{
-        'aria-label': 'Search dramas',
-        placeholder: 'Seek a drama…',
-        value: query,
-        onChange: e => setQuery(e.target.value),
-        onKeyDown: e => { menu.onInputKeyDown(e); if (e.key === 'Enter') submit() },
-        'aria-controls': menu.open ? menu.listId : undefined,
-      }}
-    >
-      <RecentMenu menu={menu} recent={recent.recent} forget={recent.forget} clear={recent.clear} inline={mobile} align="right" />
-    </NavSearchField>
-  )
-}
 
 // iPhone status bar / notch height (0 elsewhere)
 const SAFE_TOP = 'env(safe-area-inset-top, 0px)'
@@ -238,11 +206,10 @@ export default function Midgard() {
   // New pages start at the top; Back restores the previous scroll position
   useScrollMemory()
 
-  // Which navbar entry is lit (Trending now is the Rankings trending tab)
+  // Which navbar entry is lit (Browse, Rankings and Compare light Discover)
   const navActive =
-    activePage === 'Rankings' ? (searchParams.get('tab') === 'trending' ? 'season' : 'rankings') :
     activePage === 'My List'  ? 'myList' :
-    ['Dashboard', 'Browse', 'Compare'].includes(activePage) ? activePage.toLowerCase() :
+    ['Dashboard', 'Browse', 'Rankings', 'Compare'].includes(activePage) ? activePage.toLowerCase() :
     null
 
   return (
@@ -268,13 +235,9 @@ export default function Midgard() {
           // Signed out, My List goes to sign-in (and back here afterwards)
           myList:    { to: pageTo('My List'), onNavigate: () => handleNavigate('My List') },
           rankings:  { to: pageTo('Rankings') },
-          // TMDB has no airing seasons: the nearest thing is the Trending tab
-          season:    { to: pageTo('Rankings', { tab: 'trending' }), label: 'Trending now', note: 'The week’s most-watched dramas', icon: 'trending' },
         }}
-        renderSearch={mobile => (
-          // On the Search page a new search keeps its Series/Films choice
-          <SearchBar mobile={mobile} onSearch={q => handleNavigate('Search', q, activePage === 'Search' ? selectedKind : 'tv')} recent={recentSearches} />
-        )}
+        // On the Search page a new search keeps its Series/Films choice
+        search={{ label: 'Search dramas', onSearch: q => handleNavigate('Search', q, activePage === 'Search' ? selectedKind : 'tv'), recents: recentSearches }}
       />
 
       {/* No z-index here: it would make <main> a stacking context and trap

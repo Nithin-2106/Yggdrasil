@@ -1,14 +1,14 @@
 // One Top 10 slot, the same card with the same controls in the same places
-// in every realm: ⋯ at the top right; on hover (or after ⋯ / a long press)
-// move left and right arrows over the poster, the drag grip at the poster's
-// bottom centre, and Edit / Clear under it. A mouse can drag the poster
-// itself; on touch screens only the grip starts a drag, so the rail still
-// scrolls. The grip also takes the arrow keys. Plus the skeleton shown
-// while a Top 10 loads.
+// in every realm: on hover (a long press on touch screens, or keyboard
+// focus) the drag grip shows at the poster's bottom centre, with Edit /
+// Clear under the poster. A mouse can drag the poster itself; on touch
+// screens only the grip starts a drag, so the rail still scrolls. The grip
+// also takes the arrow keys (left / up: a place up; right / down: a place
+// down). Plus the skeleton shown while a Top 10 loads.
 import { useState, useEffect, useRef } from 'react'
 import { useDashTheme } from './dashTheme'
 import { CARD_W, CARD_H, RADIUS, BUSY_BTN, shimmerBg, clickable } from './dashKit'
-import { PosterBadge, ChevronIcon, MoreIcon, GripIcon, Placeholder } from './DashUI'
+import { PosterBadge, GripIcon, Placeholder } from './DashUI'
 
 // adapter: the realm's Top 10 adapter (see Top10Board.jsx); the card uses
 // idKey, labels.noun, cardTone, cardBadge, PosterLink and Cover.
@@ -18,7 +18,6 @@ export function Top10Card({ adapter, entry, index, onEdit, onClear, onMove, onDr
   const [hovered,     setHovered]     = useState(false)
   const [showActions, setActions]     = useState(false)
   const [confirming,  setConfirming]  = useState(false)
-  const menuBtnRef = useRef(null)
   // Closing the actions also backs out of a half-done Clear
   const setShowActions = open => { setActions(open); if (!open) setConfirming(false) }
   const id        = entry[adapter.idKey]
@@ -31,9 +30,6 @@ export function Top10Card({ adapter, entry, index, onEdit, onClear, onMove, onDr
   const longPressTimer = useRef(null)
   const longPressFired = useRef(false)
   const touching       = useRef(false)
-  // The kind of pointer that last pressed here. Touch browsers fire a
-  // made-up mouseenter after a tap, so hover only counts for a real mouse.
-  const pointerType    = useRef('mouse')
 
   const posterW      = isCompact ? CARD_W.compact : CARD_W.full
   const posterH      = isCompact ? CARD_H.compact : CARD_H.full
@@ -65,8 +61,14 @@ export function Top10Card({ adapter, entry, index, onEdit, onClear, onMove, onDr
   // Clear a pending long-press timer on unmount
   useEffect(() => () => clearTimeout(longPressTimer.current), [])
 
-  // A tap or click elsewhere closes the actions; Escape closes them and
-  // returns focus to the ⋯ button
+  // The poster link (or the empty slot) inside this card
+  const posterEl = () => wrapperRef.current?.querySelector('[data-rail-art]')
+  // Set while focus is moved back to the poster on purpose, so that focus
+  // doesn't reopen the actions
+  const quietFocus = useRef(false)
+
+  // A tap or click elsewhere closes the actions; Escape closes them (focus
+  // inside them goes back to the poster)
   useEffect(() => {
     if (!showActions) return
     const handleOutside = (e) => {
@@ -77,7 +79,11 @@ export function Top10Card({ adapter, entry, index, onEdit, onClear, onMove, onDr
     const onKey = (e) => {
       if (e.key !== 'Escape') return
       setActions(false); setConfirming(false)
-      menuBtnRef.current?.focus()
+      if (wrapperRef.current?.contains(document.activeElement)) {
+        quietFocus.current = true
+        wrapperRef.current.querySelector('[data-rail-art]')?.focus({ preventScroll: true })
+        quietFocus.current = false
+      }
     }
     document.addEventListener('pointerdown', handleOutside)
     document.addEventListener('keydown', onKey)
@@ -86,6 +92,22 @@ export function Top10Card({ adapter, entry, index, onEdit, onClear, onMove, onDr
       document.removeEventListener('keydown', onKey)
     }
   }, [showActions])
+
+  // Keyboard focus anywhere in the card shows the actions, so Tab reaches
+  // the grip, Edit and Clear; the focus a mouse click leaves doesn't
+  const onFocusIn = e => {
+    if (isEmpty || quietFocus.current || dragActive) return
+    let visible = true
+    try { visible = e.target.matches(':focus-visible') } catch { /* no :focus-visible: treat as keyboard */ }
+    if (visible) setActions(true)
+  }
+  // Tabbing out closes them. Focus lost to nothing (the card moved in the
+  // rail after a keyboard reorder, or the window lost focus) keeps them.
+  const onFocusOut = e => {
+    const next = e.relatedTarget
+    if (!next || wrapperRef.current?.contains(next)) return
+    if (!hovered) setShowActions(false)
+  }
 
   const moveBtn = pos => ({
     position: 'absolute', width: 44, height: 44, padding: 0, border: 'none', background: 'none',
@@ -122,13 +144,13 @@ export function Top10Card({ adapter, entry, index, onEdit, onClear, onMove, onDr
       : '0 8px 22px rgba(0,0,0,0.45)',
   }
 
-  // Edit from the menu: focus parks on ⋯ first, so it comes back there when
-  // the picker closes (the menu itself disappears)
-  const editFromMenu = () => { menuBtnRef.current?.focus(); setShowActions(false); onEdit() }
+  // Edit: focus parks on the poster first, so it comes back there when the
+  // picker closes (the actions are hidden by then)
+  const editFromMenu = () => { posterEl()?.focus({ preventScroll: true }); setShowActions(false); onEdit() }
   // Clear takes two presses: the first asks, the second clears
   const clearFromMenu = () => {
     if (!confirming) { setConfirming(true); return }
-    menuBtnRef.current?.focus()
+    posterEl()?.focus({ preventScroll: true })
     setShowActions(false)
     onClear()
   }
@@ -139,7 +161,6 @@ export function Top10Card({ adapter, entry, index, onEdit, onClear, onMove, onDr
       className={`${prefix}-top10`}
       style={{ position: 'relative', flexShrink: 0, display: 'flex', alignItems: 'flex-end', paddingBottom: actionsGap, scrollSnapAlign: 'start', ...dragStyle }}
       onPointerDown={e => {
-        pointerType.current = e.pointerType
         // With a mouse, the poster itself can be dragged to a new place
         if (!isEmpty && canMove && e.pointerType === 'mouse' && e.button === 0 && !e.target.closest('button')) onDragStart(e, false)
       }}
@@ -152,6 +173,8 @@ export function Top10Card({ adapter, entry, index, onEdit, onClear, onMove, onDr
       onTouchEnd={endTouch}
       onTouchCancel={endTouch}
       onTouchMove={cancelLongPress}
+      onFocus={onFocusIn}
+      onBlur={onFocusOut}
     >
       {/* the rank numeral, carved in outline behind the poster */}
       <div aria-hidden="true" style={{
@@ -172,6 +195,7 @@ export function Top10Card({ adapter, entry, index, onEdit, onClear, onMove, onDr
         <div
           {...clickable(onEdit, true, 'button')}
           aria-label={`Add ${adapter.labels.noun} to Top 10 slot ${index + 1}`}
+          data-rail-art=""
           style={posterStyle}
         >
           <div style={{ width: '100%', height: '100%', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 12 }}>
@@ -182,11 +206,12 @@ export function Top10Card({ adapter, entry, index, onEdit, onClear, onMove, onDr
           </div>
         </div>
       ) : (
-        // A real link to the title; the ⋯ button below is its sibling
+        // A real link to the title; the controls below are its siblings
         <PosterLink
           entry={entry}
           onClick={handlePosterClick}
           draggable={false}
+          data-rail-art=""
           aria-label={`${index + 1}. ${entry.title}`}
           style={posterStyle}
         >
@@ -209,38 +234,9 @@ export function Top10Card({ adapter, entry, index, onEdit, onClear, onMove, onDr
         </PosterLink>
       )}
 
-      {/* Visible ⋯ on every filled slot: Edit / Clear without a long press */}
-      {!isEmpty && (
-        <button
-          ref={menuBtnRef}
-          type="button"
-          aria-label={`Options for ${entry.title}`}
-          aria-expanded={showActions}
-          // With a mouse, hovering already opened the actions — a click must
-          // keep them open, not toggle them shut again. A tap toggles.
-          onClick={e => { e.stopPropagation(); setShowActions(hovered && pointerType.current === 'mouse' ? true : !showActions) }}
-          style={{
-            position: 'absolute', top: 0, right: 0, zIndex: 11,
-            width: 44, height: 44, padding: 0, border: 'none', background: 'none',
-            display: 'grid', placeItems: 'center', cursor: 'pointer', color: C.text,
-            transform: hovered ? 'translateY(-10px)' : 'none',
-            transition: 'transform .45s cubic-bezier(.16,1,.3,1)',
-            WebkitTapHighlightColor: 'transparent', touchAction: 'manipulation',
-          }}
-        >
-          <span style={{
-            width: 28, height: 28, borderRadius: '50%', display: 'grid', placeItems: 'center',
-            background: C.veil, border: `1px solid ${showActions ? C.gold : C.borderGold}`,
-            color: showActions ? C.gold : C.text, boxShadow: '0 4px 12px rgba(0,0,0,0.5)',
-          }}>
-            <MoreIcon size={15} />
-          </span>
-        </button>
-      )}
-
-      {/* Reorder controls over the poster: move left / right a place, and a
-          grip to drag from (on phones the drag starts only here, so the
-          rail still scrolls normally). The grip also takes arrow keys. */}
+      {/* The grip to drag from, over the poster (on phones the drag starts
+          only here, so the rail still scrolls normally). It also takes the
+          arrow keys. */}
       {!isEmpty && canMove && (
         <div className={`${prefix}-top10-actions`} style={{
           position: 'absolute', right: 0, bottom: actionsGap, width: posterW, height: posterH,
@@ -248,29 +244,11 @@ export function Top10Card({ adapter, entry, index, onEdit, onClear, onMove, onDr
           transform: hovered ? 'translateY(-10px)' : 'none',
           transition: 'transform .45s cubic-bezier(.16,1,.3,1)',
         }}>
-          {index > 0 && (
-            <button
-              type="button"
-              data-t10={`${id}-up`}
-              aria-label={`Move ${entry.title} up to number ${index}`}
-              onClick={e => { e.stopPropagation(); onMove(-1, 'up') }}
-              style={moveBtn({ left: 0, top: '50%', marginTop: -22 })}
-            ><span style={moveDisc}><ChevronIcon dir={-1} /></span></button>
-          )}
-          {index < 9 && (
-            <button
-              type="button"
-              data-t10={`${id}-down`}
-              aria-label={`Move ${entry.title} down to number ${index + 2}`}
-              onClick={e => { e.stopPropagation(); onMove(1, 'down') }}
-              style={moveBtn({ right: 0, top: '50%', marginTop: -22 })}
-            ><span style={moveDisc}><ChevronIcon dir={1} /></span></button>
-          )}
           <button
             type="button"
             data-t10={`${id}-grip`}
             aria-label={`Reorder ${entry.title}, number ${index + 1} of 10. Drag, or use the arrow keys.`}
-            onPointerDown={e => { e.stopPropagation(); pointerType.current = e.pointerType; onDragStart(e, true) }}
+            onPointerDown={e => { e.stopPropagation(); onDragStart(e, true) }}
             onTouchStart={e => e.stopPropagation()}
             onContextMenu={e => e.preventDefault()}
             onClick={e => e.stopPropagation()}
@@ -283,10 +261,12 @@ export function Top10Card({ adapter, entry, index, onEdit, onClear, onMove, onDr
         </div>
       )}
 
+      {/* Edit / Clear under the poster (the card's right-hand part; the rank
+          numeral sits to its left), centred on it */}
       {!isEmpty && (
         <div className={`${prefix}-top10-actions`} style={{
-          position: 'absolute', bottom: 0, left: '50%',
-          transform: 'translateX(-50%)', display: showActions ? 'flex' : 'none', gap: 6, zIndex: 10, whiteSpace: 'nowrap',
+          position: 'absolute', bottom: 0, right: 0, width: posterW,
+          display: showActions ? 'flex' : 'none', justifyContent: 'center', gap: 6, zIndex: 10, whiteSpace: 'nowrap',
         }}>
           {/* Off while a new order saves, so they can't act on a slot mid-move */}
           <button type="button" disabled={busy} onClick={e => { e.stopPropagation(); editFromMenu() }} style={{ ...actionBtn(C.primary), ...(busy && BUSY_BTN) }}>Edit</button>

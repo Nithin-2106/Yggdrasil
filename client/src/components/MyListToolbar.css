@@ -21,6 +21,7 @@
 
 /* ── 1. Status tabs: one segmented strip ─────────────────────────────────── */
 .ymt-tabs {
+  position: relative;
   display: flex; gap: 4px; padding: 4px;
   width: max-content; max-width: 100%;
   overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: none; -ms-overflow-style: none;
@@ -30,7 +31,18 @@
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.04);
 }
 .ymt-tabs::-webkit-scrollbar { display: none; }
+/* The sliding highlight (StatusStrip places it on the chosen tab) */
+.ymt-tab-pill {
+  position: absolute; left: 0; top: 0; z-index: 0; width: 0; height: 0;
+  border-radius: var(--ymt-r); pointer-events: none; opacity: 0;
+  background: var(--tc);
+  box-shadow: 0 0 18px color-mix(in srgb, var(--tc) 35%, transparent);
+  transition: transform .38s var(--ymt-ease), width .38s var(--ymt-ease), height .38s var(--ymt-ease),
+    background-color .38s var(--ymt-ease), box-shadow .38s var(--ymt-ease);
+  will-change: transform, width;
+}
 .ymt-tab {
+  position: relative; z-index: 1;
   flex: none; display: inline-flex; align-items: center; gap: 8px;
   height: var(--ymt-h); padding: 0 12px 0 14px; border-radius: var(--ymt-r);
   border: 1px solid transparent; background: transparent;
@@ -57,6 +69,9 @@
 }
 .ymt-tab[aria-pressed="true"] .ymt-tab-rune { color: var(--ymt-bg); }
 .ymt-tab[aria-pressed="true"] .ymt-tab-count { color: var(--tc); background: var(--ymt-bg); }
+/* Once the pill is placed it carries the colour; the tab itself stays clear */
+.ymt-tabs[data-pill] .ymt-tab[aria-pressed="true"] { background: transparent; border-color: transparent; box-shadow: none; }
+.ymt-tabs[data-pill] .ymt-tab { transition: background-color .2s, border-color .2s, color .3s var(--ymt-ease); }
 
 /* ── 2. Filter + tools ───────────────────────────────────────────────────── */
 .ymt-bar { display: flex; align-items: center; gap: 10px 12px; min-width: 0; }
@@ -137,13 +152,11 @@
 .ymt-tag-v { font-size: 14px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
 .ymt-tag-x { display: inline-grid; place-items: center; width: 20px; height: 20px; border-radius: 50%; background: color-mix(in srgb, var(--ymt-accent) 20%, transparent); flex: none; }
 
-/* ── 4. Sorted by … · count ──────────────────────────────────────────────── */
+/* ── 4. Offline note · count ──────────────────────────────────────────────── */
 .ymt-meta {
   display: flex; align-items: center; justify-content: space-between; gap: 8px 16px; flex-wrap: wrap;
   min-width: 0; padding-top: 12px; border-top: 1px solid color-mix(in srgb, var(--ymt-gold) 16%, transparent);
 }
-.ymt-chain { flex: 1 1 auto; min-width: 0; }
-.ymt-chain:empty { display: none; }
 .ymt-meta-end { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; justify-content: flex-end; margin-left: auto; min-width: 0; }
 .ymt-count {
   display: inline-flex; align-items: center; gap: 6px; white-space: nowrap;
@@ -178,13 +191,11 @@
   .ymt-smart .yf-slbar-scroll .yf-chip[aria-pressed="true"],
   .ymt-smart .yf-btn,
   .ymt-tag { min-height: 44px; }
-  .ymt .ysc-flip, .ymt .ysc-x, .ymt .ysc-reset { min-height: 44px; }
-  .ymt .ysc-x { width: 44px; }
   .ymt-meta { padding-top: 10px; }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .ymt-tab, .ymt-btn, .ymt-seg button, .ymt-tag, .ymt-search input, .ymt-search-icon { transition: none; }
+  .ymt-tab, .ymt-tabs[data-pill] .ymt-tab, .ymt-tab-pill, .ymt-btn, .ymt-seg button, .ymt-tag, .ymt-search input, .ymt-search-icon { transition: none; }
   .ymt-btn:active { transform: none; }
   .ymt-shimmer { animation: none; }
 }

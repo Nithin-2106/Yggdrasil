@@ -4,11 +4,12 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { C, FONT, TYPE_COLOR } from './theme'
-import { RuneStone, KnotRule, ShieldEmblem } from './ornaments'
+import { RuneStone, KnotRule, ShieldEmblem, Filigree } from './ornaments'
 import { infoPath, apiPosterProps, cardCover } from './links'
 import { detectMangaType, getTitle, formatScore } from '../../utils/anilistSearch'
 import { useListEntry } from './listIndex'
-import { InListChip, QuickMenu } from './quickActions'
+import { InListChip } from './quickActions'
+import { useRailArrowTop } from '../../components/dashboard/railArrows'
 import './extras.css'
 
 // ── Section heading ──────────────────────────────────────────────────────────
@@ -72,7 +73,7 @@ function Badge({ color, children, style }) {
  * width (rails); without it the card fills its grid cell. `sub` is a line
  * under the title; `corner` replaces the score badge (e.g. a rating).
  */
-export function CoverCard({ item, width, sub, corner, isCompact, quickMenu = true, label }) {
+export function CoverCard({ item, width, sub, corner, isCompact, label }) {
   const { entry } = useListEntry(item.id)
   const type = detectMangaType(item)
   const tColor = TYPE_COLOR[type] || C.primary
@@ -87,7 +88,7 @@ export function CoverCard({ item, width, sub, corner, isCompact, quickMenu = tru
         aria-label={[title, label, entry ? `in your list: ${entry.status}` : ''].filter(Boolean).join(', ')}
         style={{ display: 'block', color: 'inherit', textDecoration: 'none', borderRadius: 12 }}
       >
-        <div className="val-x-poster" style={{ aspectRatio: '2 / 3' }}>
+        <div className="val-x-poster" data-rail-art="" style={{ aspectRatio: '2 / 3' }}>
           {cover
             ? <img {...apiPosterProps(item, width ? `${width}px` : '(max-width: 1023px) 45vw, 180px')} alt="" loading="lazy" />
             : <PosterPlaceholder size={isCompact ? 24 : 30} />}
@@ -97,13 +98,14 @@ export function CoverCard({ item, width, sub, corner, isCompact, quickMenu = tru
           {corner ?? (score && parseFloat(score) > 0 && (
             <Badge color={C.gold} style={{ bottom: 8, right: 8, fontSize: isCompact ? 9 : 10 }}>★ {score}</Badge>
           ))}
+          <span className="val-x-card-glow" aria-hidden="true" />
+          <span className="val-x-card-corners" aria-hidden="true"><Filigree color={tColor} size={isCompact ? 10 : 13} opacity={0.9} /></span>
         </div>
         <div style={{ marginTop: 9, padding: '0 2px' }}>
           <div className="val-x-card-title" style={{ fontSize: isCompact ? 12 : 13.5 }}>{title}</div>
           {sub && <div className="val-x-card-sub">{sub}</div>}
         </div>
       </Link>
-      {quickMenu && <QuickMenu entry={entry} media={item} title={title} ring={isCompact ? 26 : 28} style={{ top: 0, right: 0 }} />}
     </div>
   )
 }
@@ -131,6 +133,8 @@ function Chevron({ dir }) {
 export function Rail({ children, label, gap = 14 }) {
   const ref = useRef(null)
   const [edges, setEdges] = useState({ left: false, right: false })
+  // Level with the middle of the posters (the CSS 40% until measured)
+  const arrowTop = useRailArrowTop(ref, null)
   const check = useCallback(() => {
     const el = ref.current
     if (!el) return
@@ -153,7 +157,7 @@ export function Rail({ children, label, gap = 14 }) {
   return (
     <div className="val-x-rail-wrap">
       {edges.left && (
-        <button type="button" className="val-x-rail-arrow is-left" onClick={() => scroll(-1)} aria-label={`Scroll ${label || 'row'} left`}><Chevron dir={-1} /></button>
+        <button type="button" className="val-x-rail-arrow is-left" style={{ top: arrowTop }} onClick={() => scroll(-1)} aria-label={`Scroll ${label || 'row'} left`}><Chevron dir={-1} /></button>
       )}
       <div ref={ref} onScroll={check} className="val-x-rail hide-scroll" role="list" aria-label={label} style={{ gap }}>
         {Array.isArray(children)
@@ -161,7 +165,7 @@ export function Rail({ children, label, gap = 14 }) {
           : children}
       </div>
       {edges.right && (
-        <button type="button" className="val-x-rail-arrow is-right" onClick={() => scroll(1)} aria-label={`Scroll ${label || 'row'} right`}><Chevron dir={1} /></button>
+        <button type="button" className="val-x-rail-arrow is-right" style={{ top: arrowTop }} onClick={() => scroll(1)} aria-label={`Scroll ${label || 'row'} right`}><Chevron dir={1} /></button>
       )}
     </div>
   )
@@ -179,7 +183,7 @@ export function RailSkeleton({ count = 7, width = 150, gap = 14 }) {
 export function PortraitLink({ to, image, name, sub, badge, accent = C.primary, round = false, width }) {
   return (
     <Link to={to} className="val-x-portrait" style={{ width: width || 'auto', '--ac': accent }}>
-      <span className={`val-x-portrait-img${round ? ' is-round' : ''}`}>
+      <span className={`val-x-portrait-img${round ? ' is-round' : ''}`} data-rail-art="">
         {image ? <img src={image} alt="" loading="lazy" /> : <PosterPlaceholder size={22} />}
         {badge && <Badge color={accent} style={{ bottom: 6, left: 6, fontSize: 8.5 }}>{badge}</Badge>}
       </span>

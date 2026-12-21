@@ -33,7 +33,6 @@ export const ALL_COUNTRY_TYPES = COUNTRY_FILTERS.map(c => c.type)
 export const SORT_OPTIONS = [
   { key: 'createdAt',     label: 'Date Added' },
   { key: 'title',         label: 'Title' },
-  { key: 'status',        label: 'Status' },
   { key: 'country',       label: 'Country' },
   { key: 'rating',        label: 'My Score' },
   { key: 'year',          label: 'Year' },
@@ -70,18 +69,17 @@ export const NARROW_COLUMNS = COLUMNS.filter(c => !NARROW_HIDDEN.has(c.key))
 export const tableMinWidth = cols => cols.reduce((sum, c) => sum + (typeof c.width === 'number' ? c.width : 230), 0)
 
 export const SORT_KEYS = new Set([...SORT_OPTIONS.map(o => o.key), ...COLUMNS.filter(c => c.sortable).map(c => c.key)])
-// Text columns read A→Z first (status in tab order); dates, scores, counts and years start with
+// Text columns read A→Z first; dates, scores, counts and years start with
 // the newest / highest.
-export const ASC_FIRST = new Set(['title', 'status', 'country', 'format'])
+export const ASC_FIRST = new Set(['title', 'country', 'format'])
 export const defaultDir = key => (ASC_FIRST.has(key) ? 'asc' : 'desc')
 export const DEFAULT_CHAIN = [{ key: 'createdAt', dir: 'desc' }]
 
-// How each direction reads in the "Sorted by" strip and the phone sheet
+// How each direction reads in the column headers and the Sort & filter sheet
 export function dirLabel(key, dir) {
   const asc = dir === 'asc'
   switch (key) {
     case 'title': case 'country': case 'format': return asc ? 'A → Z' : 'Z → A'
-    case 'status':        return asc ? 'Watching first' : 'Dropped first'
     case 'rating':        return asc ? 'low → high' : 'high → low'
     case 'rewatchCount':  return asc ? 'fewest first' : 'most first'
     case 'progress':      return asc ? 'least first' : 'furthest first'
@@ -96,10 +94,6 @@ export function sortValue(d, key) {
   switch (key) {
     case 'title':         return (d.title || '').trim() || null
     case 'country':       return TYPE_COUNTRY[d.type] || null
-    case 'status': {
-      const i = STATUS_TABS.indexOf(d.status)
-      return i < 0 ? null : i
-    }
     case 'rating':        return Number(d.rating) || null
     case 'rewatchCount':  return d.rewatchCount == null ? null : Number(d.rewatchCount) || 0
     case 'dateCompleted': return time(d.dateCompleted)

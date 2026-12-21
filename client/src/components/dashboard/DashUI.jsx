@@ -2,9 +2,11 @@
 // section headers, the horizontal rails, loading cards and stat cards.
 // Colours and ornaments come from the realm's theme (see dashTheme.js).
 import { useState, useEffect, useRef, useCallback } from 'react'
+import { Link } from 'react-router-dom'
 import Counter from '../Counter'
 import { useDashTheme } from './dashTheme'
 import { CARD_W, CARD_H, RADIUS, shimmerBg } from './dashKit'
+import { useRailArrowTop } from './railArrows'
 
 // Stand-in for a poster without art: the realm's emblem on a soft glow
 export function Placeholder({ size = 30 }) {
@@ -61,16 +63,41 @@ export function SectionHeader({ title, rune, count, right, isCompact }) {
             }}>{count}</span>
           )}
         </div>
-        {right && <div>{right}</div>}
+        {/* A See all link that wraps under a long title keeps to the right */}
+        {right && <div style={right.type === SeeAllLink ? { marginLeft: 'auto' } : undefined}>{right}</div>}
       </div>
       <KnotRule color={C.gold} style={{ marginTop: 12 }} />
     </div>
   )
 }
 
-export function ChevronIcon({ dir }) {
+// "See all ›" in a section header's right side: a pill link to the fuller
+// list the row is a taste of (Browse, For You, My List)
+export function SeeAllLink({ to, label }) {
+  const { C, FONT, glass } = useDashTheme()
+  // A finger needs the bigger target, whatever the screen width
+  const [coarse] = useState(() => typeof window !== 'undefined' && !!window.matchMedia?.('(pointer: coarse)').matches)
+  const [hover, setHover] = useState(false)
   return (
-    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+    <Link
+      to={to}
+      aria-label={label}
+      onMouseEnter={() => setHover(true)}
+      onMouseLeave={() => setHover(false)}
+      style={{
+        display: 'inline-flex', alignItems: 'center', gap: 6, minHeight: coarse ? 44 : 36, padding: '0 12px',
+        borderRadius: 999, fontFamily: FONT.display, fontSize: 10, fontWeight: 700, letterSpacing: '0.18em',
+        textTransform: 'uppercase', whiteSpace: 'nowrap', textDecoration: 'none', color: C.primary,
+        border: `1px solid ${hover ? C.primary : C.primary + '40'}`, background: `rgba(${glass},0.6)`,
+        transition: 'border-color .2s ease', boxSizing: 'border-box',
+      }}
+    >See all <ChevronIcon dir={1} size={11} /></Link>
+  )
+}
+
+export function ChevronIcon({ dir, size = 14 }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
       <path d={dir < 0 ? 'M15 5l-7 7 7 7' : 'M9 5l7 7-7 7'} />
     </svg>
   )
@@ -143,6 +170,8 @@ export function HorizontalScroll({
   const pending = useRef(null)
   const [canLeft,  setCanLeft]  = useState(false)
   const [canRight, setCanRight] = useState(false)
+  // Level with the middle of the posters (see railArrows.js)
+  const arrowTop = useRailArrowTop(ref)
 
   const check = useCallback(() => {
     const el = ref.current
@@ -191,7 +220,7 @@ export function HorizontalScroll({
   const showArrows = !isCompact
 
   const arrow = side => ({
-    position: 'absolute', top: '50%', [side]: 6, transform: 'translateY(-50%)', zIndex: 10,
+    position: 'absolute', top: arrowTop, [side]: 6, transform: 'translateY(-50%)', zIndex: 10,
     width: 40, height: 40, borderRadius: '50%',
     background: `rgba(${glass},0.92)`,
     border: `1px solid ${C.borderGold}`, color: C.gold,

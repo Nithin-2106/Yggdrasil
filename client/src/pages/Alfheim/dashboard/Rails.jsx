@@ -1,7 +1,7 @@
 // Trending and Recently Released: two rails from the Dashboard's single
 // AniList request (see useDashboardRails), and the loading / failure state
 // they share with Because You Liked and Explore.
-import { SectionHeader, HorizontalScroll, RailSkeleton } from '../../../components/dashboard/DashUI'
+import { SectionHeader, HorizontalScroll, RailSkeleton, SeeAllLink } from '../../../components/dashboard/DashUI'
 import { sectionGap } from '../../../components/dashboard/dashKit'
 import { InlineError, BusyNote } from '../feedback'
 import AnimeCard from './AnimeCard'
@@ -40,7 +40,7 @@ export function TrendingSection({ rails, isCompact }) {
 
   return (
     <section className="alf-section" style={sectionGap(isCompact)}>
-      <SectionHeader title="Trending Now" rune="ᚦ" count={items.length} isCompact={isCompact} />
+      <SectionHeader title="Trending Now" rune="ᚦ" count={items.length} isCompact={isCompact} right={<SeeAllLink to="/alfheim?page=Browse&browse=airing" label="See all trending anime" />} />
       <HorizontalScroll isCompact={isCompact} gap={isCompact ? '10px' : '16px'}>
         {items.map(item => <AnimeCard key={item.id} item={item} isCompact={isCompact} />)}
       </HorizontalScroll>
@@ -61,7 +61,7 @@ export function RecentlyReleasedSection({ rails, isCompact }) {
 
   return (
     <section className="alf-section" style={sectionGap(isCompact)}>
-      <SectionHeader title="Recently Released" rune="ᚾ" count={items.length} isCompact={isCompact} />
+      <SectionHeader title="Recently Released" rune="ᚾ" count={items.length} isCompact={isCompact} right={<SeeAllLink to="/alfheim?page=Browse&browse=airing" label="See all recently released anime" />} />
       <HorizontalScroll isCompact={isCompact} gap={isCompact ? '10px' : '16px'}>
         {items.map(item => <AnimeCard key={item.id} item={item} isCompact={isCompact} />)}
       </HorizontalScroll>

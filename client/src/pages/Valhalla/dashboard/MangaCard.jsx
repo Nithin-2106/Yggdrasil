@@ -6,13 +6,12 @@ import { CARD_W, CARD_H, RADIUS } from '../../../components/dashboard/dashKit'
 import { C, FONT, TYPE_COLOR } from '../theme'
 import { Filigree } from '../ornaments'
 import { infoPath, cardCover, apiPosterProps } from '../links'
-import { InListChip, QuickMenu } from '../quickActions'
+import { InListChip } from '../quickActions'
 import { useListEntry } from '../listIndex'
 
 // ── Manga card (shared by Trending / Recently Released / Explore) ─────────────
-// The link and the ⋯ quick menu are siblings inside one wrapper, so the
-// menu never opens the Info page. Titles already in the list wear their
-// status chip. `because` adds a "because you liked …" line.
+// Titles already in the list wear their status chip. `because` adds a
+// "because you liked …" line.
 export default function MangaCard({ item, isCompact, because }) {
   const [hovered, setHovered] = useState(false)
   const { entry } = useListEntry(item.id)
@@ -103,10 +102,6 @@ export default function MangaCard({ item, isCompact, because }) {
           )}
         </div>
       </Link>
-      <QuickMenu
-        entry={entry} media={item} title={title} ring={isCompact ? 26 : 28}
-        style={{ top: 0, right: 0, transform: lift, transition: 'transform .45s cubic-bezier(.16,1,.3,1)' }}
-      />
     </div>
   )
 }

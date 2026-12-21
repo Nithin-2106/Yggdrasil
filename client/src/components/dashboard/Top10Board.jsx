@@ -1,6 +1,6 @@
 // The Top 10 section every realm Dashboard shows: ten ranked slots to fill
-// from a search picker, reorder by dragging (or the arrows / arrow keys on
-// the grip), edit, and clear with Undo. Signed out, the slots lead to
+// from a search picker, reorder by dragging (or the arrow keys on the
+// grip), edit, and clear with Undo. Signed out, the slots lead to
 // sign-in. Midgard keeps one Top 10 per region, with tabs to switch.
 //
 // The realm's adapter (pages/<Realm>/dashboard/top10Adapter.js) says what
@@ -299,7 +299,7 @@ export default function Top10Board({ adapter, showUndo, isCompact }) {
 
   // Region tabs take the header's right side; elsewhere it holds the hint
   const hint = !regions && user && status === 'ready' && entries.some(e => e[idKey])
-    ? (isCompact ? 'Tap ⋯, then drag the grip to reorder' : 'Drag a poster to reorder')
+    ? (isCompact ? 'Press and hold a poster, then drag the grip' : 'Drag a poster to reorder')
     : null
   const right = regions
     ? <regions.Tabs region={region} onChange={setRegion} isCompact={isCompact} />

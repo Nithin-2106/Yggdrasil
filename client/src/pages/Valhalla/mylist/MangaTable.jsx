@@ -111,13 +111,13 @@ export function MangaRow({ manga, index, onNavigate, onEdit, narrow, behind, onT
       <td style={{ ...td, position: 'relative' }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: 16, minWidth: 0 }}>
           <div className="val-ml-thumb" style={{
-            width: 46, height: 66, flexShrink: 0, borderRadius: 8, overflow: 'hidden',
+            width: 54, height: 78, flexShrink: 0, borderRadius: 9, overflow: 'hidden',
             background: C.surface, border: '1px solid rgba(255,255,255,0.08)',
             boxShadow: '0 6px 16px rgba(0,0,0,0.45)',
           }}>
             {manga.coverImage
-              ? <CoverImg src={manga.coverImage} size="medium" sizes="46px" alt="" loading="lazy" style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }} />
-              : placeholder(16)
+              ? <CoverImg src={manga.coverImage} size="medium" sizes="54px" alt="" loading="lazy" style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }} />
+              : placeholder(18)
             }
           </div>
           <div style={{ display: 'flex', flexDirection: 'column', gap: 7, minWidth: 0 }}>

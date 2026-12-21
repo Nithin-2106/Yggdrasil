@@ -3,6 +3,7 @@
 import { Link } from 'react-router-dom'
 import { C, FONT, STATUS_COLOR, TYPE_COLOR } from '../theme'
 import CoverImg from '../CoverImg'
+import { Filigree } from '../ornaments'
 import { infoPath } from '../links'
 import { RelTime, PendingSyncMark } from '../ui'
 import { myScoreHint } from '../uiShared'
@@ -158,6 +159,9 @@ export function GridCard({ manga, onEdit, onTag, behind, isCompact }) {
           ? <CoverImg src={manga.coverImage} sizes={isCompact ? '45vw' : '180px'} alt="" loading="lazy" />
           : placeholder(28)}
         <span className="val-x-shade" aria-hidden="true" />
+        {/* Hover, as on the Dashboard cards: a status-coloured glow from below and the filigree corners */}
+        <span className="val-mlg-tint" aria-hidden="true" style={{ background: `linear-gradient(to top, ${sc}40, transparent 55%)` }} />
+        <span className="val-mlg-corners" aria-hidden="true"><Filigree color={sc} size={isCompact ? 10 : 13} opacity={0.9} /></span>
         {manga.type && <PosterBadge color={tc} style={{ top: 8, left: 8 }}>{manga.type}</PosterBadge>}
         {manga.rating ? (
           <span title={myScoreHint(manga.rating)} style={{ position: 'absolute', bottom: 8, right: 8, display: 'inline-flex', alignItems: 'center', gap: 4, padding: '2px 8px', borderRadius: 999, background: C.veil, border: `1px solid ${rc}66`, color: rc, fontFamily: FONT.display, fontSize: 11, fontWeight: 700 }}>

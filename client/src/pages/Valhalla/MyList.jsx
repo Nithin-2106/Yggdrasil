@@ -20,11 +20,10 @@ import { openPickForMe } from '../../utils/globalUi'
 import { entryMatchesQuery } from '../../utils/entryTitles'
 import MyListToolbar from '../../components/MyListToolbar'
 import { useSortChain, compareByChain } from '../../hooks/useSortChain'
-import SortChainBar from '../../components/SortChainBar'
 import { useLatestChapters } from './chaptersBehind'
 import {
   STATUS_TABS, STATUS_CONFIG, ALL_TYPE_VALUES, SMART_STATUSES, SMART_FORMATS, COLUMNS, NARROW_QUERY,
-  NARROW_COLUMNS, SORT_KEYS, DEFAULT_CHAIN, defaultDir, SORT_LABELS, sortDirLabel, sortValue, tieBreak,
+  NARROW_COLUMNS, SORT_KEYS, DEFAULT_CHAIN, defaultDir, sortValue, tieBreak,
   readListView, writeListView,
 } from './mylist/listModel'
 import FilterPopup from './mylist/FilterPopup'
@@ -61,7 +60,7 @@ export default function MyList({ onNavigate, onDialogChange }) {
   }
   // Multi-column sort: ?sort=type.asc,rating.desc (old ?sort=&dir= links
   // still work). The first column picked groups, the next sorts within it.
-  const sort = useSortChain('valhalla', { validKeys: SORT_KEYS, defaultChain: DEFAULT_CHAIN, defaultDir })
+  const sort = useSortChain({ validKeys: SORT_KEYS, defaultChain: DEFAULT_CHAIN, defaultDir })
   const { chain: sortChain, isDefault: sortIsDefault, toggle: toggleSort } = sort
   const offlineCopy = useListIsOfflineCopy(user)
   const typesParam  = params.get('types')
@@ -180,7 +179,6 @@ export default function MyList({ onNavigate, onDialogChange }) {
     key: tab, label: tab, count: counts[tab] || 0,
     color: STATUS_CONFIG[tab].color, rune: STATUS_CONFIG[tab].rune,
   }))
-  const listReady = !loading && !loadError && manga.length > 0
 
   return (
     <div style={{ minWidth: 0 }}>
@@ -216,20 +214,6 @@ export default function MyList({ onNavigate, onDialogChange }) {
           ) : null}
           tag={tagFilter || null}
           onClearTag={() => setTagFilter(null)}
-          chain={listReady ? (
-            <SortChainBar
-              chain={sortChain}
-              labels={SORT_LABELS}
-              dirLabel={sortDirLabel}
-              onFlip={sort.toggle}
-              onRemove={sort.remove}
-              onReset={sort.reset}
-              isDefault={sortIsDefault}
-              accent={C.gold}
-              ink={C.textMuted}
-              hint={!isCompact && listView !== 'grid'}
-            />
-          ) : null}
           note={offlineCopy && !loading ? <OfflineCopyNote /> : null}
           count={loadError ? null : { loading, n: filtered.length }}
         />

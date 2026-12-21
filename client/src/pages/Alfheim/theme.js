@@ -1,4 +1,4 @@
-// Alfheim palette: the realm of the light elves at twilight. Deep indigo
+// Alfheim palette: the realm of the elves at twilight. Deep indigo
 // night, aurora jade, Freyr's sun-gold and lilac aurora. Every Alfheim page
 // imports this one palette instead of keeping its own copy.
 

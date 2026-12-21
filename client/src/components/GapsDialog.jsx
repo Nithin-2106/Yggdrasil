@@ -73,67 +73,69 @@ export default function GapsDialog({ realm, theme, entries, run, nodeHref, entry
           <button type="button" className="yf-icon-btn" onClick={onClose} aria-label="Close">{I.x}</button>
         </div>
 
-        {!res && !progress && (
-          <div className="yf-preview">
-            <span>Checks each title in your list against {realm === 'drama' ? 'TMDB' : 'AniList'}. Large lists take a minute.</span>
-            <div><button type="button" className="yf-btn is-primary" data-autofocus onClick={start}>{I.search}<span>Run the check</span></button></div>
-          </div>
-        )}
-        {progress && (
-          <div className="yf-progress" role="status">
-            <div className="yf-progress-bar" aria-hidden="true"><span style={{ width: progress.total ? `${Math.round((progress.done / progress.total) * 100)}%` : '4%' }} /></div>
-            <span className="yf-progress-t">Checking {progress.total ? <><b>{progress.done}</b> of {progress.total}</> : 'your list'}…</span>
-          </div>
-        )}
-        {error && <p className="yf-error" role="alert">{error}</p>}
+        <div className="yf-dialog-b">
+          {!res && !progress && (
+            <div className="yf-preview">
+              <span>Checks each title in your list against {realm === 'drama' ? 'TMDB' : 'AniList'}. Large lists take a minute.</span>
+              <div><button type="button" className="yf-btn is-primary" data-autofocus onClick={start}>{I.search}<span>Run the check</span></button></div>
+            </div>
+          )}
+          {progress && (
+            <div className="yf-progress" role="status">
+              <div className="yf-progress-bar" aria-hidden="true"><span style={{ width: progress.total ? `${Math.round((progress.done / progress.total) * 100)}%` : '4%' }} /></div>
+              <span className="yf-progress-t">Checking {progress.total ? <><b>{progress.done}</b> of {progress.total}</> : 'your list'}…</span>
+            </div>
+          )}
+          {error && <p className="yf-error" role="alert">{error}</p>}
 
-        {res && (
-          <>
-            <p className="yf-note" role="status">
-              {total === 0 ? 'No gaps found. Your list is in order.' : `${total} ${total === 1 ? 'thing' : 'things'} to look at.`}
-              {res.failed > 0 && ` ${res.failed} titles couldn’t be checked.`}
-              {res.skippedForCap > 0 && ` Only your ${res.checked} most recently updated titles were checked.`}
-            </p>
-            {res.nextUp.length > 0 && (
-              <Section title="Next up" count={res.nextUp.length} hint="Sequels of things you finished">
-                {res.nextUp.map(({ entry, node }) => {
-                  const key = `n${node.id}`
-                  return (
-                    <Row key={key} cover={node.cover} title={node.title} href={nodeHref?.(node)}
-                      text={<>After <em>{entry.title}</em>{node.year ? ` · ${node.year}` : ''}{node.status === 'NOT_YET_RELEASED' ? ' · not out yet' : ''}{node.note ? ` · ${node.note}` : ''}</>}
-                      action={onAdd && <ActBtn state={done[key]} label={`Add to ${plan}`} doneLabel="Added" onClick={() => act(key, () => onAdd(node))} />} />
-                  )
-                })}
-              </Section>
-            )}
-            {res.skipped.length > 0 && (
-              <Section title="Skipped" count={res.skipped.length} hint="Earlier parts of things you’re on">
-                {res.skipped.map(({ entry, node }) => {
-                  const key = `s${node.id}`
-                  return (
-                    <Row key={key} cover={node.cover} title={node.title} href={nodeHref?.(node)}
-                      text={<>Before <em>{entry.title}</em>{node.year ? ` · ${node.year}` : ''}{node.note ? ` · ${node.note}` : ''}</>}
-                      action={onAdd && <ActBtn state={done[key]} label={`Add to ${plan}`} doneLabel="Added" onClick={() => act(key, () => onAdd(node))} />} />
-                  )
-                })}
-              </Section>
-            )}
-            {res.totals.length > 0 && (
-              <Section title={`${unit[0].toUpperCase()}${unit.slice(1)} changed`} count={res.totals.length} hint="The count now differs from what you saved">
-                {res.totals.map(t => {
-                  const key = `t${t.entry._id}`
-                  const text = t.newTotal != null
-                    ? <>Now <em>{t.newTotal}</em> {unit}{t.oldTotal != null ? `, you saved ${t.oldTotal}` : ', you had no total'}{t.newSince ? ' · new since you finished' : ''}{t.note ? ` · ${t.note}` : ''}</>
-                    : <><em>{t.aired}</em> {unit} out now{t.newSince ? ' · new since you finished' : ''}{t.note ? ` · ${t.note}` : ''}</>
-                  return (
-                    <Row key={key} cover={t.entry.coverImage} title={t.entry.title} href={entryHref?.(t.entry)} text={text}
-                      action={onFixTotal && t.newTotal != null && <ActBtn state={done[key]} label={`Update to ${t.newTotal}`} doneLabel="Updated" onClick={() => act(key, () => onFixTotal(t.entry, t.newTotal))} />} />
-                  )
-                })}
-              </Section>
-            )}
-          </>
-        )}
+          {res && (
+            <>
+              <p className="yf-note" role="status">
+                {total === 0 ? 'No gaps found. Your list is in order.' : `${total} ${total === 1 ? 'thing' : 'things'} to look at.`}
+                {res.failed > 0 && ` ${res.failed} titles couldn’t be checked.`}
+                {res.skippedForCap > 0 && ` Only your ${res.checked} most recently updated titles were checked.`}
+              </p>
+              {res.nextUp.length > 0 && (
+                <Section title="Next up" count={res.nextUp.length} hint="Sequels of things you finished">
+                  {res.nextUp.map(({ entry, node }) => {
+                    const key = `n${node.id}`
+                    return (
+                      <Row key={key} cover={node.cover} title={node.title} href={nodeHref?.(node)}
+                        text={<>After <em>{entry.title}</em>{node.year ? ` · ${node.year}` : ''}{node.status === 'NOT_YET_RELEASED' ? ' · not out yet' : ''}{node.note ? ` · ${node.note}` : ''}</>}
+                        action={onAdd && <ActBtn state={done[key]} label={`Add to ${plan}`} doneLabel="Added" onClick={() => act(key, () => onAdd(node))} />} />
+                    )
+                  })}
+                </Section>
+              )}
+              {res.skipped.length > 0 && (
+                <Section title="Skipped" count={res.skipped.length} hint="Earlier parts of things you’re on">
+                  {res.skipped.map(({ entry, node }) => {
+                    const key = `s${node.id}`
+                    return (
+                      <Row key={key} cover={node.cover} title={node.title} href={nodeHref?.(node)}
+                        text={<>Before <em>{entry.title}</em>{node.year ? ` · ${node.year}` : ''}{node.note ? ` · ${node.note}` : ''}</>}
+                        action={onAdd && <ActBtn state={done[key]} label={`Add to ${plan}`} doneLabel="Added" onClick={() => act(key, () => onAdd(node))} />} />
+                    )
+                  })}
+                </Section>
+              )}
+              {res.totals.length > 0 && (
+                <Section title={`${unit[0].toUpperCase()}${unit.slice(1)} changed`} count={res.totals.length} hint="The count now differs from what you saved">
+                  {res.totals.map(t => {
+                    const key = `t${t.entry._id}`
+                    const text = t.newTotal != null
+                      ? <>Now <em>{t.newTotal}</em> {unit}{t.oldTotal != null ? `, you saved ${t.oldTotal}` : ', you had no total'}{t.newSince ? ' · new since you finished' : ''}{t.note ? ` · ${t.note}` : ''}</>
+                      : <><em>{t.aired}</em> {unit} out now{t.newSince ? ' · new since you finished' : ''}{t.note ? ` · ${t.note}` : ''}</>
+                    return (
+                      <Row key={key} cover={t.entry.coverImage} title={t.entry.title} href={entryHref?.(t.entry)} text={text}
+                        action={onFixTotal && t.newTotal != null && <ActBtn state={done[key]} label={`Update to ${t.newTotal}`} doneLabel="Updated" onClick={() => act(key, () => onFixTotal(t.entry, t.newTotal))} />} />
+                    )
+                  })}
+                </Section>
+              )}
+            </>
+          )}
+        </div>
 
         <div className="yf-dialog-f">
           <span className="yf-spacer" />

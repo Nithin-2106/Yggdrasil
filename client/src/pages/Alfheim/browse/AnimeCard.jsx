@@ -7,7 +7,7 @@ import { anilistPosterProps } from '../../../utils/display'
 import { C, FONT, FORMAT_COLOR } from '../theme'
 import { ElvenStar, Filigree } from '../ornaments'
 import { infoTo, linkReset } from '../infoLink'
-import QuickMenu, { InListChip } from '../QuickMenu'
+import { InListChip } from '../ListChips'
 import { useListStatus } from '../listStore'
 import { RADIUS, EASE, getTitle, formatScore } from './browseConfig'
 import { shimmerBg } from './styles'
@@ -55,7 +55,6 @@ export function AnimeCard({ item, isCompact }) {
   const year     = item.startDate?.year || null
   const inList   = useListStatus(item.id)
 
-  // The ⋯ menu is the link's sibling, so using it never opens the title
   return (
     <div
       onMouseEnter={() => setHovered(true)}
@@ -136,7 +135,6 @@ export function AnimeCard({ item, isCompact }) {
         </div>
       </div>
     </Link>
-    <QuickMenu media={item} style={{ position: 'absolute', top: 0, right: 0 }} />
     </div>
   )
 }

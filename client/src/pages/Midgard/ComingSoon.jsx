@@ -9,6 +9,7 @@ import { Rail, PosterCard, CardSkeleton, Notice } from './MidRail'
 import { tmdbGet, isRealmItem, isoDay, countdownText, formatDay, realmType, WITHOUT_BLOCKED, HOUR } from './midgardData'
 import { typeLabel } from './entryShared'
 import { useInView } from './useInView'
+import { SeeAllLink } from '../../components/dashboard/DashUI'
 
 const LANGS = ['ko', 'zh', 'ja']
 
@@ -63,7 +64,7 @@ export default function ComingSoon({ isCompact, Header }) {
   if (state.status === 'ready' && !state.items.length) return null
   return (
     <section ref={ref} className="mid-section" aria-label="Coming soon" style={{ marginBottom: isCompact ? 44 : 64, minWidth: 0 }}>
-      <Header title="Coming Soon" rune="ᚾ" count={state.items.length} isCompact={isCompact} />
+      <Header title="Coming Soon" rune="ᚾ" count={state.items.length} right={<SeeAllLink to="/midgard?page=Browse&sort=upcoming" label="See all upcoming dramas" />} isCompact={isCompact} />
       {state.status === 'error' ? (
         <Notice text="Couldn’t load upcoming dramas." onRetry={() => { setState({ status: 'idle', items: [] }); setAttempt(a => a + 1) }} />
       ) : state.status !== 'ready' ? (

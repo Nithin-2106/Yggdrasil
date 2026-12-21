@@ -4,12 +4,11 @@
 // a column that's already in the chain flips its direction.
 //
 // The chain lives in the URL (?sort=country.asc,rating.desc) so Back keeps
-// it, and the last one used in each realm is remembered on this device.
+// it; a fresh visit starts from the default order (newest added first).
 import { useCallback, useMemo, useRef } from 'react'
 import { useSearchParams } from 'react-router-dom'
 
 const MAX_SORT_LEVELS = 3
-const storeKey = realm => `ygg:sort:${realm}`
 
 /** "country.asc,rating.desc" → [{ key, dir }] (unknown keys dropped). */
 export function parseSortChain(text, validKeys) {
@@ -53,14 +52,56 @@ export function compareByChain(chain, valueOf, tieBreak) {
 }
 
 /**
- * useSortChain('midgard', { validKeys, defaultChain, defaultDir })
+ * The chain one click on `key` leads to, from `now`:
+ * - a column already in the chain flips direction (and keeps doing so on
+ *   every further click),
+ * - the first new column replaces the default order,
+ * - any other new column becomes the next tie-breaker (past 3 levels the
+ *   oldest tie-breaker drops off; the first, the grouping, stays).
+ */
+export function toggleChain(now, key, { defaultChain, defaultDir = () => 'desc' }) {
+  const i = now.findIndex(s => s.key === key)
+  if (i >= 0) return now.map((s, j) => (j === i ? { ...s, dir: s.dir === 'asc' ? 'desc' : 'asc' } : s))
+  const level = { key, dir: defaultDir(key) }
+  if (formatSortChain(now) === formatSortChain(defaultChain)) return [level]
+  const next = [...now, level]
+  return next.length > MAX_SORT_LEVELS ? [next[0], ...next.slice(-(MAX_SORT_LEVELS - 1))] : next
+}
+
+/**
+ * The chain a click builds on. The router applies URL updates in a
+ * transition, so the chain on screen can lag behind what was last written,
+ * or show a write in between (three quick clicks: the screen may show the
+ * first while the second is already in the URL). Building on that lagging
+ * chain lost clicks: the third click on a column re-wrote the second
+ * click's direction instead of flipping it.
+ *
+ * `pending` is the last write ({ next, text }: the chain and its URL text,
+ * null for the default). It is what clicks build on for as long as it is
+ * still in the address bar (`urlNow`, read straight from the browser);
+ * once something else replaced it there (Back, a link), the chain on
+ * screen wins. Without a browser URL to check, it counts until the screen
+ * catches up with it.
+ */
+export function chainToBuildOn(rendered, pending, urlNow) {
+  if (!pending) return rendered
+  if (urlNow === undefined) return formatSortChain(rendered) === pending.text ? rendered : pending.next
+  return urlNow === pending.text ? pending.next : rendered
+}
+
+const urlParam = param => {
+  if (typeof window === 'undefined' || !window.location) return undefined
+  return new URLSearchParams(window.location.search).get(param)
+}
+
+/**
+ * useSortChain({ validKeys, defaultChain, defaultDir })
  * → { chain, isDefault, toggle(key), remove(key), reset() }
  *
- * - toggle(key): the default order is replaced by the first click; after
- *   that a new column is added as the next tie-breaker (the oldest extra
- *   level drops off past 3), and a column already in the chain flips.
+ * The chain lives in the URL only (?sort=…), so Back and reloads keep it,
+ * and every fresh visit to My List starts from the default order.
  */
-export function useSortChain(realm, { validKeys, defaultChain, defaultDir = () => 'desc', param = 'sort' }) {
+export function useSortChain({ validKeys, defaultChain, defaultDir = () => 'desc', param = 'sort' }) {
   const [searchParams, setSearchParams] = useSearchParams()
   const fromUrl = searchParams.get(param)
 
@@ -71,32 +112,18 @@ export function useSortChain(realm, { validKeys, defaultChain, defaultDir = () =
       const d = searchParams.get('dir')
       parsed = [{ key: fromUrl, dir: d === 'asc' || d === 'desc' ? d : defaultDir(fromUrl) }]
     }
-    if (!parsed.length && fromUrl == null) {
-      try { parsed = parseSortChain(localStorage.getItem(storeKey(realm)), validKeys) } catch { /* ignore */ }
-    }
     return parsed.length ? parsed : defaultChain
-  }, [fromUrl, searchParams, validKeys, defaultChain, defaultDir, realm])
+  }, [fromUrl, searchParams, validKeys, defaultChain, defaultDir])
 
   const isDefault = formatSortChain(chain) === formatSortChain(defaultChain)
 
-  // The router applies URL updates in a transition, so two quick clicks can
-  // both see the chain from before the first one. `pending` holds the chain
-  // just written, with the chain it replaced: while the URL still shows that
-  // old chain, toggle/remove build on the pending one instead.
   const pending = useRef(null)
-  const latest = useCallback(() => {
-    const p = pending.current
-    return p && p.base === formatSortChain(chain) ? p.next : chain
-  }, [chain])
+  const latest = useCallback(() => chainToBuildOn(chain, pending.current, urlParam(param)), [chain, param])
 
-  const write = useCallback((next, base) => {
-    pending.current = { base, next }
+  const write = useCallback(next => {
     const text = formatSortChain(next)
     const isDef = text === formatSortChain(defaultChain)
-    try {
-      if (isDef) localStorage.removeItem(storeKey(realm))
-      else localStorage.setItem(storeKey(realm), text)
-    } catch { /* storage blocked */ }
+    pending.current = { next, text: isDef ? null : text }
     setSearchParams(prev => {
       const p = new URLSearchParams(prev)
       p.delete('dir')
@@ -104,30 +131,16 @@ export function useSortChain(realm, { validKeys, defaultChain, defaultDir = () =
       else p.set(param, text)
       return p
     }, { replace: true })
-  }, [defaultChain, param, realm, setSearchParams])
+  }, [defaultChain, param, setSearchParams])
 
-  const toggle = useCallback(key => {
-    const base = formatSortChain(chain)
-    const now = latest()
-    const put = next => write(next, base)
-    const i = now.findIndex(s => s.key === key)
-    if (i >= 0) {
-      put(now.map((s, j) => (j === i ? { ...s, dir: s.dir === 'asc' ? 'desc' : 'asc' } : s)))
-      return
-    }
-    const level = { key, dir: defaultDir(key) }
-    if (formatSortChain(now) === formatSortChain(defaultChain)) { put([level]); return }
-    const next = [...now, level]
-    // Keep the first column (the grouping) and the newest ones
-    put(next.length > MAX_SORT_LEVELS ? [next[0], ...next.slice(-(MAX_SORT_LEVELS - 1))] : next)
-  }, [chain, latest, defaultChain, defaultDir, write])
+  const toggle = useCallback(key => write(toggleChain(latest(), key, { defaultChain, defaultDir })), [latest, defaultChain, defaultDir, write])
 
   const remove = useCallback(key => {
     const next = latest().filter(s => s.key !== key)
-    write(next.length ? next : defaultChain, formatSortChain(chain))
-  }, [chain, latest, defaultChain, write])
+    write(next.length ? next : defaultChain)
+  }, [latest, defaultChain, write])
 
-  const reset = useCallback(() => write(defaultChain, formatSortChain(chain)), [chain, defaultChain, write])
+  const reset = useCallback(() => write(defaultChain), [defaultChain, write])
 
   return { chain, isDefault, toggle, remove, reset }
 }

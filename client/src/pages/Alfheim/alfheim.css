@@ -96,8 +96,8 @@
 }
 @keyframes alf-title-sheen { from { background-position: 100% 0; } to { background-position: 0% 0; } }
 
-/* Top 10: the edit/clear actions (opened from the ⋯ button) stay up while
-   the keyboard is inside them */
+/* Top 10: the grip and edit/clear actions (shown on hover, focus or a long
+   press) stay up while the keyboard is inside them */
 .alf-top10 .alf-top10-actions:focus-within { display: flex !important; }
 /* no "save image" sheet on a long press over the posters */
 .alf-top10, .alf-top10 img { -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }
@@ -120,6 +120,26 @@
 
 @media (prefers-reduced-motion: reduce) {
   .alf-root *, .alf-backdrop * { animation-duration: .01ms !important; animation-iteration-count: 1 !important; animation-delay: 0s !important; transition-duration: .01ms !important; }
+}
+
+/* My List cover grid: the Dashboard cards' hover (lift, status-coloured
+   glow, filigree corners fading in). Phones skip the lift. */
+.alf-x-mlcard { transition: transform .45s cubic-bezier(.16,1,.3,1); }
+.alf-mlg-tint, .alf-mlg-corners { position: absolute; inset: 0; opacity: 0; pointer-events: none; transition: opacity .3s; }
+.alf-root .alf-x-mlcard-link:hover .alf-mlg-art,
+.alf-root .alf-x-mlcard-link:focus-visible .alf-mlg-art {
+  border-color: color-mix(in srgb, var(--alf-mlg) 67%, transparent) !important;
+  box-shadow: 0 22px 50px rgba(0,0,0,.65), 0 0 30px color-mix(in srgb, var(--alf-mlg) 20%, transparent);
+}
+.alf-root .alf-x-mlcard-link:hover .alf-mlg-art img { transform: scale(1.06); }
+.alf-x-mlcard-link:hover .alf-mlg-tint, .alf-x-mlcard-link:hover .alf-mlg-corners,
+.alf-x-mlcard-link:focus-visible .alf-mlg-tint, .alf-x-mlcard-link:focus-visible .alf-mlg-corners { opacity: 1; }
+@media (hover: hover) and (pointer: fine) {
+  .alf-x-mlcard:has(.alf-x-mlcard-link:hover), .alf-x-mlcard:has(.alf-x-mlcard-link:focus-visible) { transform: translateY(-8px); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .alf-x-mlcard:has(.alf-x-mlcard-link:hover), .alf-x-mlcard:has(.alf-x-mlcard-link:focus-visible) { transform: none; }
+  .alf-root .alf-x-mlcard-link:hover .alf-mlg-art img { transform: none; }
 }
 
 /* Info page slots for the shared panels: no gap when a panel has nothing to show */

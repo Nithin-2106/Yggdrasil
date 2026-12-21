@@ -131,36 +131,60 @@ button.yf-chip:hover { color: var(--yf-text); border-color: color-mix(in srgb, v
 .yf-slbar-scroll { display: flex; gap: 8px; overflow-x: auto; scrollbar-width: none; min-width: 0; padding: 2px; }
 .yf-slbar-scroll::-webkit-scrollbar { display: none; }
 .yf-slbar-scroll .yf-chip { flex: none; }
+.yf-slbar-scroll { position: relative; }
+.yf-sl-pill {
+  position: absolute; left: 0; top: 0; width: 0; height: 0; border-radius: 999px; pointer-events: none;
+  background: var(--yf-gold); opacity: 0;
+  transition: transform .32s cubic-bezier(.2,.8,.2,1), width .32s cubic-bezier(.2,.8,.2,1), opacity .2s;
+}
+.yf-slbar-scroll .yf-chip { position: relative; }
+.yf-slbar-scroll[data-pill="on"] .yf-chip.is-gold[aria-pressed="true"] { background: transparent; }
+@media (prefers-reduced-motion: reduce) { .yf-sl-pill { transition: none; } }
 .yf-sl-active { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; font-size: 13px; color: var(--yf-muted); }
 .yf-sl-active b { color: var(--yf-gold); font-weight: 600; }
 
-/* ── Dialog (smart list editor, gaps, pick) ──────────────────────────────── */
+/* ── Dialog (smart list editor, gaps, pick) ──────────────────────────────
+   One layout for every dialog: a fixed header (.yf-dialog-h), a body that
+   alone scrolls (.yf-dialog-b), and a fixed footer (.yf-dialog-f). The
+   dialog is a flex column with a capped height, so the header and footer
+   never move while the body scrolls. Phones: a bottom sheet. */
 .yf-overlay {
   position: fixed; inset: 0; z-index: 1200; display: grid; place-items: center; padding: 16px;
   background: rgba(2, 5, 8, .72); backdrop-filter: blur(6px);
   animation: yf-fade .2s ease-out;
 }
 .yf-dialog {
-  width: min(640px, 100%); max-height: min(88vh, 900px); overflow: auto; overscroll-behavior: contain;
+  --yf-dpad: clamp(18px, 4vw, 28px);
+  width: min(640px, 100%); max-height: min(88vh, 900px); max-height: min(88dvh, 900px);
+  display: flex; flex-direction: column; overflow: hidden;
   border-radius: 20px; border: 1px solid var(--yf-line-gold);
   background: linear-gradient(180deg, color-mix(in srgb, var(--yf-accent) 6%, var(--yf-surface)), var(--yf-bg) 60%);
   box-shadow: 0 30px 80px rgba(0, 0, 0, .55);
-  padding: clamp(18px, 4vw, 28px);
-  display: grid; gap: 18px;
   animation: yf-rise .28s var(--yf-ease);
 }
 .yf-dialog.is-wide { width: min(860px, 100%); }
-.yf-dialog-h { display: flex; align-items: flex-start; gap: 12px; }
+.yf-dialog-h { flex: none; display: flex; align-items: flex-start; gap: 12px; padding: var(--yf-dpad) var(--yf-dpad) 16px; border-bottom: 1px solid var(--yf-line); }
 .yf-dialog-h > div { flex: 1; min-width: 0; }
 .yf-dialog-h h2 { margin: 0; font-family: var(--yf-head); font-size: 15px; letter-spacing: .22em; text-transform: uppercase; color: var(--yf-gold); font-weight: 600; }
 .yf-dialog-h p { margin: 6px 0 0; color: var(--yf-muted); font-size: 14px; }
-.yf-dialog-f { display: flex; gap: 10px; justify-content: flex-end; flex-wrap: wrap; position: sticky; bottom: calc(-1 * clamp(18px, 4vw, 28px)); padding: 14px 0 0; background: linear-gradient(180deg, transparent, var(--yf-bg) 30%); }
+.yf-dialog-b {
+  flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch;
+  scrollbar-gutter: stable; scrollbar-width: none;
+  display: grid; align-content: start; gap: 18px; padding: 18px var(--yf-dpad);
+}
+.yf-dialog-b::-webkit-scrollbar { display: none; }
+.yf-dialog-f {
+  flex: none; display: flex; gap: 10px; justify-content: flex-end; flex-wrap: wrap;
+  padding: 14px var(--yf-dpad) var(--yf-dpad); border-top: 1px solid var(--yf-line);
+}
 .yf-dialog-f .yf-spacer { flex: 1; }
 @keyframes yf-fade { from { opacity: 0; } }
 @keyframes yf-rise { from { opacity: 0; transform: translateY(14px) scale(.98); } }
 @media (max-width: 560px) {
   .yf-overlay { place-items: end center; padding: 0; }
-  .yf-dialog { width: 100%; max-height: 92vh; border-radius: 20px 20px 0 0; padding-bottom: calc(18px + env(safe-area-inset-bottom)); }
+  .yf-dialog-h h2 { font-size: 13px; letter-spacing: .16em; }
+  .yf-dialog { --yf-dpad: 16px; width: 100%; max-height: 92vh; max-height: 92dvh; border-radius: 20px 20px 0 0; border-bottom: 0; }
+  .yf-dialog-f { padding-bottom: calc(14px + env(safe-area-inset-bottom)); }
 }
 
 .yf-field { display: grid; gap: 8px; min-width: 0; }
@@ -310,62 +334,88 @@ a.yf-card:hover .yf-card-cover, a.yf-card:focus-visible .yf-card-cover { transfo
   .yf-cmd-foot { display: none; }
 }
 
-/* ── Pick for me ─────────────────────────────────────────────────────────
-   Desktop: a two-pane dialog, the pick large on the left and the filters
-   grouped on the right. Phones: a bottom sheet, the pick first and the
-   filters under it. The header stays put; the body scrolls (scrollbars are
-   hidden app-wide, scrolling still works). */
-.yf-dialog.yf-pick {
-  width: min(940px, 100%); max-height: min(88vh, 780px);
-  display: flex; flex-direction: column; gap: 0; overflow: hidden; padding: 0;
+/* ── Dropdown (PopSelect) ────────────────────────────────────────────────
+   A button that opens a listbox popover; option groups sit side by side
+   (stacked on phones). The popover is placed by PopSelect.jsx so it stays
+   on screen. */
+.yf-pop { position: relative; display: grid; gap: 6px; min-width: 0; }
+.yf-pop-label { font-family: var(--yf-head); font-size: 10px; letter-spacing: .22em; text-transform: uppercase; color: var(--yf-muted); }
+.yf-pop-btn {
+  display: flex; align-items: center; gap: 8px; width: 100%; min-height: 44px; padding: 0 12px 0 14px;
+  border-radius: 12px; border: 1px solid var(--yf-line); background: var(--yf-input); color: var(--yf-text);
+  font-size: 14px; text-align: left; transition: border-color .2s, box-shadow .2s;
 }
-.yf-pick > .yf-dialog-h { padding: clamp(18px, 3vw, 24px) clamp(18px, 3vw, 26px) 16px; border-bottom: 1px solid var(--yf-line); flex: none; }
-.yf-pick > .yf-empty, .yf-pick > .yf-error, .yf-pick > .yf-pick-loading { margin: clamp(18px, 3vw, 26px); }
-.yf-pick-body {
-  flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch;
-  display: grid; grid-template-columns: minmax(0, 1fr) 330px; align-items: start;
+.yf-pop-btn:hover { border-color: color-mix(in srgb, var(--yf-accent) 55%, transparent); }
+.yf-pop-btn[aria-expanded="true"] { border-color: var(--yf-accent); box-shadow: 0 0 0 3px var(--yf-accent-soft); }
+.yf-pop-val { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.yf-pop-chev { width: 16px; height: 16px; color: var(--yf-muted); transition: transform .2s var(--yf-ease); }
+.yf-pop-btn[aria-expanded="true"] .yf-pop-chev { transform: rotate(180deg); }
+.yf-pop-panel {
+  position: absolute; z-index: 20; top: calc(100% + 6px);
+  width: max-content; min-width: max(100%, 220px); max-width: min(340px, calc(100vw - 16px));
+  border-radius: 14px; border: 1px solid var(--yf-line-gold);
+  background: color-mix(in srgb, var(--yf-bg) 96%, var(--yf-accent));
+  box-shadow: 0 18px 50px rgba(0, 0, 0, .55);
+  animation: yf-pop-in .16s var(--yf-ease);
 }
-.yf-pick-stage {
-  position: sticky; top: 0; min-width: 0;
-  padding: clamp(18px, 3vw, 26px);
+.yf-pop-panel.is-up { top: auto; bottom: calc(100% + 6px); }
+.yf-pop-panel.is-cols { max-width: min(600px, calc(100vw - 16px)); }
+.yf-pop-list {
+  max-height: var(--yf-pop-max, 360px); overflow-y: auto; overscroll-behavior: contain; scrollbar-width: none;
+  padding: 6px; outline: 0; border-radius: inherit;
 }
-.yf-pick-filters {
-  min-width: 0; display: grid; gap: 18px; align-content: start;
-  padding: 20px clamp(18px, 3vw, 24px) 22px;
-  border-left: 1px solid var(--yf-line);
-  background: color-mix(in srgb, var(--yf-surface) 55%, transparent);
-  min-height: 100%;
+.yf-pop-list::-webkit-scrollbar { display: none; }
+.yf-pop-list:focus-visible { box-shadow: inset 0 0 0 2px var(--yf-gold); }
+.is-cols > .yf-pop-list { display: grid; grid-template-columns: repeat(var(--yf-pop-cols, 2), minmax(200px, 1fr)); gap: 4px; }
+.is-cols .yf-pop-group + .yf-pop-group { border-left: 1px solid var(--yf-line); padding-left: 4px; }
+.yf-pop-group { display: grid; align-content: start; min-width: 0; }
+.yf-pop-gh { padding: 8px 10px 6px; font-family: var(--yf-head); font-size: 9px; letter-spacing: .24em; text-transform: uppercase; color: var(--yf-gold); }
+.yf-pop-opt {
+  display: grid; grid-template-columns: 18px minmax(0, 1fr) auto; align-items: center; gap: 8px;
+  min-height: 44px; padding: 6px 10px; border-radius: 10px; cursor: pointer; color: var(--yf-text);
 }
-.yf-pick-fh { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
-.yf-pick .yf-label { display: inline-flex; align-items: center; gap: 7px; font-family: var(--yf-head); font-size: 10px; letter-spacing: .22em; text-transform: uppercase; color: var(--yf-muted); }
-.yf-pick .yf-label i { font-family: inherit; font-style: normal; letter-spacing: .08em; text-transform: none; color: var(--yf-dim); font-size: 11px; }
-.yf-pick-fh .yf-label { color: var(--yf-gold); }
-.yf-pick-fh .yf-label .yf-i { width: 14px; height: 14px; }
-.yf-pick-clear {
-  min-height: 32px; padding: 0 4px; font-size: 13px; color: var(--yf-accent);
-  text-decoration: underline; text-underline-offset: 3px; text-decoration-color: color-mix(in srgb, var(--yf-accent) 45%, transparent);
+.yf-pop-opt.is-active { background: var(--yf-accent-soft); outline: 1px solid color-mix(in srgb, var(--yf-accent) 40%, transparent); }
+.yf-pop-opt[aria-selected="true"] .yf-pop-name { color: var(--yf-accent); }
+.yf-pop-tick { display: grid; place-items: center; color: var(--yf-accent); }
+.yf-pop-tick .yf-i { width: 15px; height: 15px; }
+.yf-pop-txt { display: grid; min-width: 0; }
+.yf-pop-name { font-size: 14px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.yf-pop-hint { font-size: 11.5px; color: var(--yf-dim); line-height: 1.35; overflow-wrap: anywhere; }
+.yf-pop-count { font-size: 12px; color: var(--yf-muted); font-variant-numeric: tabular-nums; }
+.yf-pop-empty { margin: 0; padding: 6px 10px 10px; font-size: 13px; color: var(--yf-dim); }
+@keyframes yf-pop-in { from { opacity: 0; transform: translateY(-4px); } }
+.yf-pop-panel.is-up { animation-name: yf-pop-up; }
+@keyframes yf-pop-up { from { opacity: 0; transform: translateY(4px); } }
+@media (max-width: 560px) {
+  .yf-pop-panel, .yf-pop-panel.is-cols { width: calc(100vw - 24px); max-width: calc(100vw - 24px); }
+  .is-cols > .yf-pop-list { grid-template-columns: minmax(0, 1fr); }
+  .is-cols .yf-pop-group + .yf-pop-group { border-left: 0; padding-left: 0; border-top: 1px solid var(--yf-line); margin-top: 4px; padding-top: 2px; }
 }
-.yf-pick-clear:hover { text-decoration-color: currentColor; }
-/* Radio rows read as chips here, so long labels wrap cleanly in the side pane */
-.yf-pick .yf-seg { display: flex; flex-wrap: wrap; gap: 6px; padding: 0; border: 0; border-radius: 0; }
-.yf-pick .yf-seg button {
-  min-height: 34px; padding: 0 12px; border-radius: 999px; font-size: 13px;
-  border: 1px solid var(--yf-line); color: var(--yf-muted); background: color-mix(in srgb, var(--yf-surface) 70%, transparent);
-  transition: color .2s, border-color .2s, background .2s;
-}
-.yf-pick .yf-seg button:hover { color: var(--yf-text); border-color: color-mix(in srgb, var(--yf-accent) 55%, transparent); }
-.yf-pick .yf-seg button[aria-checked="true"] { color: var(--yf-bg); background: var(--yf-accent); border-color: transparent; }
-.yf-pick-pool { margin: 0; padding-top: 14px; border-top: 1px solid var(--yf-line); font-size: 14px; color: var(--yf-muted); }
-.yf-pick-pool b { color: var(--yf-gold); font-weight: 600; font-variant-numeric: tabular-nums; }
 
+/* ── Pick for me ─────────────────────────────────────────────────────────
+   Header (title, live count, close), a row of dropdowns, the pick, and a
+   footer with Pick again and Open. Uses the shared dialog layout; the
+   dropdown row sits outside the scrolling body, so the dialog lets the
+   popovers overflow it. */
+.yf-dialog.yf-pick { width: min(760px, 100%); overflow: visible; }
+.yf-pick > .yf-dialog-h { align-items: center; }
+.yf-pick-count {
+  flex: none; display: inline-flex; align-items: baseline; gap: 5px; min-height: 30px; padding: 4px 12px; border-radius: 999px;
+  border: 1px solid var(--yf-line-gold); background: var(--yf-gold-soft); color: var(--yf-muted); font-size: 13px; white-space: nowrap;
+}
+.yf-pick-count b { color: var(--yf-gold); font-weight: 600; font-size: 15px; font-variant-numeric: tabular-nums; }
+.yf-pick-filters {
+  flex: none; position: relative; z-index: 2;
+  display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px;
+  padding: 14px var(--yf-dpad) 16px; border-bottom: 1px solid var(--yf-line);
+  background: color-mix(in srgb, var(--yf-surface) 55%, transparent);
+}
+.yf-pick > .yf-dialog-b { padding-block: 22px; }
+.yf-pick-stage { min-width: 0; }
 .yf-pick-res {
-  display: grid; grid-template-columns: minmax(150px, 210px) minmax(0, 1fr); grid-template-rows: auto 1fr;
-  grid-template-areas: "cover info" "cover acts"; gap: 14px 22px; align-items: start;
+  display: grid; grid-template-columns: 150px minmax(0, 1fr); gap: 22px; align-items: start;
   animation: yf-rise .35s var(--yf-ease);
 }
-.yf-pick-cover { grid-area: cover; }
-.yf-pick-info { grid-area: info; }
-.yf-pick-acts { grid-area: acts; }
 .yf-pick-cover {
   position: relative; display: block; aspect-ratio: 2 / 3; border-radius: 14px; overflow: hidden;
   background: color-mix(in srgb, var(--yf-accent) 8%, var(--yf-surface));
@@ -382,35 +432,26 @@ a.yf-card:hover .yf-card-cover, a.yf-card:focus-visible .yf-card-cover { transfo
   color: var(--rc); border: 1px solid color-mix(in srgb, var(--rc) 40%, transparent); background: color-mix(in srgb, var(--rc) 10%, transparent);
   white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
 }
-.yf-pick-info h3 { margin: 0; font-size: clamp(22px, 2.6vw, 30px); line-height: 1.2; color: var(--yf-text); font-weight: 500; overflow-wrap: anywhere; }
+.yf-pick-info h3 { margin: 0; font-size: clamp(21px, 2.6vw, 28px); line-height: 1.2; color: var(--yf-text); font-weight: 500; overflow-wrap: anywhere; }
 .yf-pick-meta { font-size: 14px; color: var(--yf-muted); line-height: 1.5; }
-.yf-pick-acts { display: flex; flex-wrap: wrap; gap: 8px; }
-.yf-pick-acts .yf-btn { min-height: 44px; }
-.yf-pick-none { display: grid; justify-items: center; gap: 12px; padding: 40px 18px; text-align: center; border-radius: 16px; border: 1px dashed var(--yf-line); color: var(--yf-muted); }
+.yf-pick-status { justify-self: start; font-family: var(--yf-head); font-size: 10px; letter-spacing: .18em; text-transform: uppercase; color: var(--yf-accent); }
+.yf-pick-none { display: grid; justify-items: center; gap: 12px; padding: 36px 18px; text-align: center; border-radius: 16px; border: 1px dashed var(--yf-line); color: var(--yf-muted); }
 .yf-pick-none p { margin: 0; font-size: 15px; }
-
-/* Narrow dialogs: one column, the pick first */
-@media (max-width: 760px) {
-  .yf-pick-body { grid-template-columns: minmax(0, 1fr); }
-  .yf-pick-stage { position: static; padding-bottom: 8px; }
-  .yf-pick-filters { border-left: 0; border-top: 1px solid var(--yf-line); min-height: 0; }
-}
+.yf-pick > .yf-dialog-f .yf-btn { min-height: 44px; }
 @media (max-width: 560px) {
-  .yf-dialog.yf-pick { width: 100%; max-height: 92vh; border-radius: 20px 20px 0 0; padding: 0; }
-  .yf-pick > .yf-dialog-h { padding: 16px 16px 12px; }
-  .yf-pick-stage { padding: 16px 16px 8px; }
-  .yf-pick-filters { padding: 18px 16px calc(20px + env(safe-area-inset-bottom)); }
-  .yf-pick-res { grid-template-columns: 104px minmax(0, 1fr); grid-template-rows: auto; grid-template-areas: "cover info" "acts acts"; gap: 14px; }
+  .yf-pick-filters { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+  .yf-pick > .yf-dialog-b { padding-block: 16px; }
+  .yf-pick-res { grid-template-columns: 104px minmax(0, 1fr); gap: 14px; }
   .yf-pick-cover { border-radius: 10px; box-shadow: 0 10px 24px rgba(0, 0, 0, .4); }
   .yf-pick-info { gap: 8px; padding-top: 0; }
   .yf-pick-info h3 { font-size: 19px; }
-  .yf-pick-acts .yf-btn { flex: 1 1 auto; padding: 0 12px; }
-  .yf-pick .yf-seg button, .yf-pick-clear { min-height: 44px; }
+  .yf-pick > .yf-dialog-f .yf-btn { flex: 1 1 0; padding: 0 12px; }
   .yf-pick-none { padding: 28px 16px; }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .yf-overlay, .yf-dialog, .yf-cmd, .yf-pick-res { animation: none; }
+  .yf-overlay, .yf-dialog, .yf-cmd, .yf-pick-res, .yf-pop-panel { animation: none; }
+  .yf-pop-chev { transition: none; }
   .yf-skel { animation: none; }
 }
 @media (max-width: 560px) {

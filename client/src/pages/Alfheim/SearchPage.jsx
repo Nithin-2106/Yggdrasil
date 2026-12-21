@@ -190,7 +190,7 @@ export default function SearchPage({ query: initialQuery, onSearch, recents }) {
         }}>
           <ElvenStar size={isCompact ? 44 : 56} color={C.gold} strokeWidth={1} style={{ opacity: 0.45 }} />
           <div style={{ fontFamily: FONT.display, fontSize: isCompact ? 11 : 12, fontWeight: 600, letterSpacing: isCompact ? '0.22em' : '0.3em', color: C.textMuted, textTransform: 'uppercase' }}>
-            Search the realm of light elves
+            Search the realm of elves
           </div>
           <KnotRule color={C.gold} style={{ width: 160, opacity: 0.4 }} />
         </div>

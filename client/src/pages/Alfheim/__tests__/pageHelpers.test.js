@@ -10,15 +10,14 @@ import { buildForm, applyStatus, formFieldError } from '../entry/entryForm'
 describe('My List sorting', () => {
   it('describes each direction in words', () => {
     expect(dirLabel('title', 'asc')).toBe('A → Z')
-    expect(dirLabel('status', 'desc')).toBe('Dropped first')
     expect(dirLabel('createdAt', 'desc')).toBe('newest first')
     expect(dirLabel('rating', 'asc')).toBe('low → high')
   })
   it('gives null for missing values so they sort last', () => {
     expect(sortValue({ title: '  ' }, 'title')).toBeNull()
     expect(sortValue({ rating: 0 }, 'rating')).toBeNull()
-    expect(sortValue({ status: 'Completed' }, 'status')).toBe(2)
-    expect(sortValue({ status: 'Weird' }, 'status')).toBeNull()
+    // Status is a tab, not a sort
+    expect(sortValue({ status: 'Completed' }, 'status')).toBeNull()
     expect(sortValue({ episodes: { current: 0 } }, 'progress')).toBe(0)
     expect(sortValue({ createdAt: 'not a date' }, 'createdAt')).toBeNull()
     expect(sortValue({ createdAt: '2024-01-02T00:00:00Z' }, 'createdAt')).toBe(Date.UTC(2024, 0, 2))

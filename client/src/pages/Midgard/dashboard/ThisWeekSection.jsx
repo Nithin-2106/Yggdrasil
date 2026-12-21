@@ -1,4 +1,4 @@
-import { SectionHeader, HorizontalScroll, Placeholder } from '../../../components/dashboard/DashUI'
+import { SectionHeader, HorizontalScroll, Placeholder, SeeAllLink } from '../../../components/dashboard/DashUI'
 import { sectionGap } from '../../../components/dashboard/dashKit'
 import { tmdbPosterProps } from '../../../utils/display'
 import { C, FONT } from '../theme'
@@ -78,7 +78,7 @@ export default function ThisWeekSection({ dramas, airing, isCompact }) {
 
   return (
     <section className="mid-section" style={sectionGap(isCompact)} aria-label="This week">
-      <SectionHeader title="This Week" rune="ᛃ" count={total} isCompact={isCompact} />
+      <SectionHeader title="This Week" rune="ᛃ" count={total} isCompact={isCompact} right={<SeeAllLink to="/midgard?page=My+List&status=Watching" label="See all: dramas you’re watching" />} />
       <HorizontalScroll isCompact={isCompact} gap={isCompact ? '8px' : '12px'} paddingTop="4px" paddingBottom="6px" scrollAmount={420}>
         {days.map(day => <ThisWeekDay key={day} day={day} items={byDay.get(day)} isCompact={isCompact} />)}
       </HorizontalScroll>

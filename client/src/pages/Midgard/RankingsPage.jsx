@@ -23,7 +23,6 @@ import InfoLink from './InfoLink'
 import KindToggle from './KindToggle'
 import { itemTitle, itemDate, STATUS_CONFIG, typeLabel } from './entryShared'
 import { useMyList } from './myListStore'
-import { QuickMenu } from './QuickActions'
 import { Notice, Spinner } from './MidRail'
 import { ORIGINS, ORIGIN_KEYS, GENRES, WITHOUT_BLOCKED, isRealmItem, realmType, tmdbGet, isAbort, MINUTE } from './midgardData'
 import { segGroup, segStyle, srOnly, tinyLabel, shimmerBg } from './midStyles'
@@ -382,7 +381,7 @@ function RankRow({ item, rank, kind, entry, isCompact }) {
         aria-label={`Number ${rank}: ${title}${year ? `, ${year}` : ''}${score ? `, TMDB ${score}` : ''}${entry ? `, in your list: ${entry.status}` : ''}`}
         style={{
           display: 'grid', gridTemplateColumns: `${isCompact ? 30 : 52}px ${isCompact ? 48 : 56}px minmax(0, 1fr)${isCompact ? '' : ' auto'}`,
-          alignItems: 'center', gap: isCompact ? 10 : 16, padding: isCompact ? '8px 48px 8px 8px' : '10px 64px 10px 14px',
+          alignItems: 'center', gap: isCompact ? 10 : 16, padding: isCompact ? '8px 12px 8px 8px' : '10px 20px 10px 14px',
           borderRadius: 14, background: medal ? `linear-gradient(90deg, ${medal}14, rgba(14,24,32,0.55) 40%)` : 'rgba(14,24,32,0.55)',
           border: `1px solid ${medal ? medal + '44' : 'rgba(255,255,255,0.06)'}`,
         }}
@@ -417,7 +416,6 @@ function RankRow({ item, rank, kind, entry, isCompact }) {
           </span>
         )}
       </InfoLink>
-      <QuickMenu item={item} kind={kind} disc={isCompact ? 30 : 32} style={{ position: 'absolute', top: '50%', right: isCompact ? 2 : 10, transform: 'translateY(-50%)' }} />
     </li>
   )
 }

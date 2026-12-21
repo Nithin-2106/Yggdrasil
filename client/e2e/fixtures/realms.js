@@ -36,7 +36,7 @@ export const REALMS = [
     name: 'Midgard',
     path: '/midgard',
     spotlight: 'Spotlight: trending dramas',
-    searchBox: ['searchbox', 'Search dramas'],
+    searchBox: ['combobox', 'Search dramas'],
     query: 'signal',
     title: 'Signal',
     infoId: 70005,

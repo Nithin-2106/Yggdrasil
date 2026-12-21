@@ -1,6 +1,6 @@
 import { useState, useEffect, useRef, useMemo } from 'react'
 import { BLOCKED_GENRES, fetchRecommendations } from '../../../utils/tmdbSearch'
-import { SectionHeader, HorizontalScroll } from '../../../components/dashboard/DashUI'
+import { SectionHeader, HorizontalScroll, SeeAllLink } from '../../../components/dashboard/DashUI'
 import { sectionGap, lastTouched } from '../../../components/dashboard/dashKit'
 import { kindOf, normKind } from '../entryShared'
 import { useMyList } from '../myListStore'
@@ -70,7 +70,7 @@ export default function BecauseYouLikedSection({ dramas, isCompact }) {
 
   return (
     <section className="mid-section" style={sectionGap(isCompact)}>
-      <SectionHeader title={title} rune="ᚷ" count={state.items.length} isCompact={isCompact} />
+      <SectionHeader title={title} rune="ᚷ" count={state.items.length} isCompact={isCompact} right={<SeeAllLink to="/for-you" label="See all recommendations for you" />} />
       <HorizontalScroll isCompact={isCompact} gap={isCompact ? '10px' : '16px'}>
         {state.items.map(({ item, kind, because }) => (
           <DramaCard key={`${kind}-${item.id}`} item={item} kind={kind} because={because} isCompact={isCompact} />

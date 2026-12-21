@@ -1,5 +1,5 @@
 import { useState, useEffect, useMemo } from 'react'
-import { SectionHeader, HorizontalScroll } from '../../../components/dashboard/DashUI'
+import { SectionHeader, HorizontalScroll, SeeAllLink } from '../../../components/dashboard/DashUI'
 import { sectionGap, lastTouched } from '../../../components/dashboard/dashKit'
 import { getCardCover } from '../../../utils/anilistAnimeSearch'
 import { useAnimeList } from '../listStore'
@@ -76,7 +76,7 @@ export default function RecommendationsSection({ anime, enabled, isCompact }) {
 
   return (
     <section className="alf-section" style={sectionGap(isCompact)}>
-      <SectionHeader title="Because You Liked…" rune="ᚷ" count={items.length} isCompact={isCompact} />
+      <SectionHeader title="Because You Liked…" rune="ᚷ" count={items.length} isCompact={isCompact} right={<SeeAllLink to="/for-you" label="See all recommendations for you" />} />
       <HorizontalScroll isCompact={isCompact} gap={isCompact ? '10px' : '16px'}>
         {items.map(({ media, because }) => (
           <AnimeCard key={media.id} item={media} isCompact={isCompact} note={because ? `Because you liked ${because}` : null} />

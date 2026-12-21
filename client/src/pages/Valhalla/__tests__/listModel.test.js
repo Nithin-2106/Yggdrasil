@@ -6,14 +6,12 @@ import {
 describe('My List sort helpers', () => {
   it('starts text sorts A→Z and numbers/dates biggest first', () => {
     expect(defaultDir('title')).toBe('asc')
-    expect(defaultDir('status')).toBe('asc')
     expect(defaultDir('rating')).toBe('desc')
     expect(defaultDir('createdAt')).toBe('desc')
   })
 
   it('names each direction in words', () => {
     expect(sortDirLabel('title', 'asc')).toBe('A → Z')
-    expect(sortDirLabel('status', 'desc')).toBe('Dropped first')
     expect(sortDirLabel('rating', 'desc')).toBe('high → low')
     expect(sortDirLabel('updatedAt', 'asc')).toBe('oldest first')
     expect(sortDirLabel('behind', 'desc')).toBe('most first')
@@ -22,7 +20,7 @@ describe('My List sort helpers', () => {
 
   it('gives missing values null so they sort last', () => {
     const m = { title: '  ', rating: 0, rereadCount: 0, year: '', chapters: { current: 0 }, status: 'Nope' }
-    for (const key of ['title', 'rating', 'rereadCount', 'year', 'progress', 'status', 'dateCompleted', 'format']) {
+    for (const key of ['title', 'rating', 'rereadCount', 'year', 'progress', 'dateCompleted', 'format']) {
       expect(sortValue(m, key, {})).toBeNull()
     }
   })
@@ -37,7 +35,6 @@ describe('My List sort helpers', () => {
     expect(sortValue(m, 'rereadCount')).toBe(2)
     expect(sortValue(m, 'year')).toBe(2018)
     expect(sortValue(m, 'progress')).toBe(45.5)
-    expect(sortValue(m, 'status')).toBe(2)
     expect(sortValue(m, 'createdAt')).toBe(Date.UTC(2024, 0, 2))
     // Never updated: falls back to the date added
     expect(sortValue(m, 'updatedAt')).toBe(Date.UTC(2024, 0, 2))

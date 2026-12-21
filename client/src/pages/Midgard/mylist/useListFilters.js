@@ -28,8 +28,8 @@ export function useListFilters(dramas, signedIn) {
     const urlFind = searchParams.get('find') || ''
     if (navType !== 'REPLACE' && urlFind !== searchQuery) setSearchText(urlFind)
   }
-  // Multi-level sort (?sort=country.asc,rating.desc), remembered per realm
-  const sort = useSortChain('midgard', { validKeys: SORT_KEYS, defaultChain: DEFAULT_CHAIN, defaultDir })
+  // Multi-level sort (?sort=country.asc,rating.desc), kept in the URL
+  const sort = useSortChain({ validKeys: SORT_KEYS, defaultChain: DEFAULT_CHAIN, defaultDir })
   const { chain: sortChain, isDefault: sortIsDefault } = sort
   const countriesParam = searchParams.get('countries')
   const selectedCountries = useMemo(() => (

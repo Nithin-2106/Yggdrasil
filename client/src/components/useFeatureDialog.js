@@ -29,7 +29,11 @@ export function useFeatureDialog(open, onClose) {
     }, 30)
     const onKey = e => {
       if (stack[stack.length - 1] !== token) return
-      if (e.key === 'Escape') { e.stopImmediatePropagation(); closeRef.current?.() }
+      if (e.key === 'Escape') {
+        // An open dropdown (PopSelect) inside the dialog closes first, by itself
+        if (e.target?.closest?.('[data-yf-pop-open]')) return
+        e.stopImmediatePropagation(); closeRef.current?.()
+      }
       if (e.key === 'Tab' && ref.current) {
         const list = focusables()
         if (!list.length) return

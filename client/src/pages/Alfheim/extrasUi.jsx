@@ -3,10 +3,11 @@
 // horizontal rails, skeletons, "Show more" and the safe description text.
 import { useState, useRef, useEffect, useCallback } from 'react'
 import { Link } from 'react-router-dom'
-import { C, FONT } from './theme'
+import { C, FONT, FORMAT_COLOR } from './theme'
 import { RuneStone, KnotRule, ElvenStar, Filigree } from './ornaments'
 import { infoTo } from './infoLink'
-import { InListChip } from './QuickMenu'
+import { InListChip } from './ListChips'
+import { useRailArrowTop } from '../../components/dashboard/railArrows'
 import { anilistPosterProps } from '../../utils/display'
 import { detectAnimeFormat } from '../../utils/anilistAnimeSearch'
 import { titleOf, yearOf, scoreOf } from './extrasUtil'
@@ -67,6 +68,17 @@ export function ImageFallback({ size = 26 }) {
   )
 }
 
+// What a tile's art shows on hover: a glow from below and the corner
+// filigree (opacity from extras.css, so it needs no state)
+function TileHover({ color }) {
+  return (
+    <>
+      <span className="alf-x-tile-glow" aria-hidden="true" />
+      <span className="alf-x-tile-corners" aria-hidden="true"><Filigree color={color} size={13} opacity={0.9} /></span>
+    </>
+  )
+}
+
 /**
  * A title's poster as a link to its Info page. `sub` is a line under the
  * title (defaults to format · year), `badge` sits on the art (top left),
@@ -80,14 +92,16 @@ export function MediaTile({ media, width = 140, sub, badge, badgeColor = C.gold,
   const score = scoreOf(media)
   const line = sub !== undefined ? sub : [format, year].filter(Boolean).join(' · ')
   const bottom = corner !== undefined ? corner : (score ? `★ ${score}` : null)
+  const tone = FORMAT_COLOR[format] || C.primary
   return (
-    <Link to={infoTo(media.id)} className="alf-x-tile" style={{ width, ...style }} aria-label={[title, line].filter(Boolean).join(', ')}>
-      <div className="alf-x-tile-art" style={fluid ? { width: '100%', aspectRatio: '25 / 36' } : { width, height: Math.round(width * 1.44) }}>
+    <Link to={infoTo(media.id)} className="alf-x-tile alf-x-lift" style={{ width, '--tc': tone, ...style }} aria-label={[title, line].filter(Boolean).join(', ')}>
+      <div className="alf-x-tile-art" data-rail-art="" style={fluid ? { width: '100%', aspectRatio: '25 / 36' } : { width, height: Math.round(width * 1.44) }}>
         {media.coverImage ? <img {...anilistPosterProps(media.coverImage, fluid ? '170px' : `${width}px`)} alt="" loading="lazy" /> : <ImageFallback />}
         <div aria-hidden="true" style={{ position: 'absolute', inset: 0, background: 'linear-gradient(180deg, rgba(7,11,22,0.4), transparent 28%, transparent 65%, rgba(7,11,22,0.7))' }} />
         {badge && <span className="alf-x-badge" style={{ top: 7, left: 7, color: badgeColor, border: `1px solid ${badgeColor}66` }}>{badge}</span>}
         {chip && <InListChip anilistId={media.id} compact style={{ top: badge ? 30 : 7, left: 7 }} />}
         {bottom && <span className="alf-x-badge" style={{ bottom: 7, right: 7, color: C.gold, border: `1px solid ${C.gold}66` }}>{bottom}</span>}
+        <TileHover color={tone} />
       </div>
       <div className="alf-x-tile-title">{title}</div>
       {line && <div className="alf-x-tile-sub">{line}</div>}
@@ -100,7 +114,7 @@ export function PortraitTile({ image, name, sub, to, subTo, subLabel, badge, acc
   return (
     <div style={{ minWidth: 0, width, flexShrink: width ? 0 : undefined, scrollSnapAlign: 'start' }}>
       <Link to={to} className="alf-x-tile" style={{ width: '100%' }}>
-        <div className="alf-x-tile-art" style={{ aspectRatio: '3 / 4' }}>
+        <div className="alf-x-tile-art" data-rail-art="" style={{ aspectRatio: '3 / 4' }}>
           {image ? <img src={image} alt="" loading="lazy" /> : <ImageFallback />}
           {badge && <span className="alf-x-badge" style={{ bottom: 7, left: 7, color: accent, border: `1px solid ${accent}66` }}>{badge}</span>}
         </div>
@@ -119,6 +133,8 @@ export function PortraitTile({ image, name, sub, to, subTo, subLabel, badge, acc
 export function Rail({ children, label }) {
   const ref = useRef(null)
   const [edges, setEdges] = useState({ left: false, right: false })
+  // Level with the middle of the posters (the CSS 40% until measured)
+  const arrowTop = useRailArrowTop(ref, null)
   const check = useCallback(() => {
     const el = ref.current
     if (!el) return
@@ -139,11 +155,11 @@ export function Rail({ children, label }) {
   }
   return (
     <div className="alf-x-rail-wrap">
-      {edges.left && <button type="button" className="alf-x-rail-arrow" style={{ left: 4 }} onClick={() => go(-1)} aria-label={`Scroll ${label || 'row'} left`}><ChevronIcon dir={-1} /></button>}
+      {edges.left && <button type="button" className="alf-x-rail-arrow" style={{ left: 4, top: arrowTop }} onClick={() => go(-1)} aria-label={`Scroll ${label || 'row'} left`}><ChevronIcon dir={-1} /></button>}
       <div ref={ref} className="alf-x-rail" onScroll={check} role="group" aria-label={label}>
         {children}
       </div>
-      {edges.right && <button type="button" className="alf-x-rail-arrow" style={{ right: 4 }} onClick={() => go(1)} aria-label={`Scroll ${label || 'row'} right`}><ChevronIcon dir={1} /></button>}
+      {edges.right && <button type="button" className="alf-x-rail-arrow" style={{ right: 4, top: arrowTop }} onClick={() => go(1)} aria-label={`Scroll ${label || 'row'} right`}><ChevronIcon dir={1} /></button>}
     </div>
   )
 }

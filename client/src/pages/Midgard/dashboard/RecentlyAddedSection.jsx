@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { tmdbPosterProps, ratingLabel } from '../../../utils/display'
-import { SectionHeader, Placeholder } from '../../../components/dashboard/DashUI'
+import { SectionHeader, Placeholder, SeeAllLink } from '../../../components/dashboard/DashUI'
 import { sectionGap, srOnly } from '../../../components/dashboard/dashKit'
 import { C, FONT, STATUS_COLOR } from '../theme'
 import { myRatingColor, typeLabel, kindOf } from '../entryShared'
@@ -102,7 +102,7 @@ export default function RecentlyAddedSection({ dramas, onEdit, isCompact }) {
   if (!recent.length) return null
   return (
     <section className="mid-section" style={sectionGap(isCompact)}>
-      <SectionHeader title="Recently Added to My List" rune="ᛊ" count={recent.length} isCompact={isCompact} />
+      <SectionHeader title="Recently Added to My List" rune="ᛊ" count={recent.length} isCompact={isCompact} right={<SeeAllLink to="/midgard?page=My+List" label="See all: your drama list" />} />
       <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
         {recent.map(d => <RecentlyAddedCard key={d._id} drama={d} onEdit={onEdit} isCompact={isCompact} />)}
       </div>

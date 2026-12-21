@@ -7,7 +7,7 @@ import { C, FONT } from '../theme'
 import { ShieldEmblem, Filigree } from '../ornaments'
 import { infoPath, cardCover } from '../links'
 import { useListEntry } from '../listIndex'
-import { InListChip, QuickMenu } from '../quickActions'
+import { InListChip } from '../quickActions'
 import { RADIUS, POSTER_RATIO, EASE, typeColor } from './searchModel'
 import { StarIcon, PosterBadge } from './searchUi'
 
@@ -28,8 +28,6 @@ export default function ResultCard({ item, isCompact, index }) {
 
   const lift = hovered ? 'translateY(-8px)' : 'none'
 
-  // The link and the ⋯ quick menu are siblings, so the menu never opens
-  // the Info page
   return (
     <div
       onMouseEnter={on}
@@ -135,10 +133,6 @@ export default function ResultCard({ item, isCompact, index }) {
           </div>
         </div>
       </Link>
-      <QuickMenu
-        entry={entry} media={item} title={title} ring={isCompact ? 26 : 28}
-        style={{ top: 0, right: 0, transform: lift, transition: `transform .45s ${EASE}` }}
-      />
     </div>
   )
 }

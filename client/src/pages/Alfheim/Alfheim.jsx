@@ -12,7 +12,7 @@ import PersonPage  from './PersonPage'
 import RankingsPage from './RankingsPage'
 import AlfheimCompare from './AlfheimCompare'
 import Backdrop    from './Backdrop'
-import RealmNav, { NavSearchField } from '../../components/RealmNav'
+import RealmNav from '../../components/RealmNav'
 import ErrorBoundary from '../../components/ErrorBoundary'
 import { useAuth } from '../../context/AuthContext'
 import { C, FONT } from './theme'
@@ -20,45 +20,12 @@ import { ElvenStar, TreeGlyph, KnotRule } from './ornaments'
 import { useScrollMemory } from './useScrollMemory'
 import { rankingsTo } from './infoLink'
 import RealmUndo from './RealmUndo'
-import { RecentMenu } from './RecentSearches'
-import { useRecentMenu } from './useRecentMenu'
 import { useRecentSearches } from '../../hooks/useRecentSearches'
 import './alfheim.css'
 
 // iPhone notch / status bar: the fixed navbar grows by the top safe area
 // (the page sets viewport-fit=cover), and the page starts below it.
 const SAFE_TOP = 'env(safe-area-inset-top, 0px)'
-
-// ── Navbar search field (desktop bar and phone menu) ─────────────────────────
-// Focused and empty, it offers recent searches: below the box on desktop,
-// in the menu's flow on phones (pushing the links down, never covering them)
-function SearchBar({ onSearch, recents, mobile = false }) {
-  const [query, setQuery] = useState('')
-
-  const submit = () => {
-    if (query.trim()) { onSearch(query.trim()); setQuery('') }
-  }
-  const menu = useRecentMenu({ recents, query, onPick: q => { setQuery(''); onSearch(q) } })
-
-  return (
-    <NavSearchField
-      mobile={mobile}
-      onSubmit={submit}
-      wrapProps={menu.wrapProps}
-      inputProps={{
-        'aria-label': 'Search anime',
-        placeholder: 'Seek an anime…',
-        ...menu.inputProps,
-        value: query,
-        onChange: e => { setQuery(e.target.value); menu.onType() },
-        onKeyDown: e => { if (!menu.onKeyDown(e) && e.key === 'Enter') submit() },
-        onFocus: menu.onFocus,
-      }}
-    >
-      <RecentMenu menu={menu} inline={mobile} style={mobile ? undefined : { left: 'auto', width: 280 }} />
-    </NavSearchField>
-  )
-}
 
 // The navbar's destinations (RealmNav builds Compare and the account pages)
 const pageTo = page => `/alfheim?${new URLSearchParams({ page })}`
@@ -77,7 +44,7 @@ function PageTitle({ activePage, searchQuery }) {
       <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginBottom: 8 }}>
         <span aria-hidden="true" style={{ width: 26, height: 1, background: `linear-gradient(90deg, transparent, ${C.gold})` }} />
         <div style={{ fontSize: 10, letterSpacing: 'min(0.45em, 0.9vw)', color: C.gold, textTransform: 'uppercase', fontFamily: FONT.display, fontWeight: 600, whiteSpace: 'nowrap' }}>
-          Realm of the Light Elves · Anime
+          Realm of the Elves · Anime
         </div>
       </div>
 
@@ -180,11 +147,10 @@ export default function Alfheim() {
     activePage
   useScrollMemory(pageKey)
 
-  // Which navbar entry is lit (Top this season is the Rankings season tab)
+  // Which navbar entry is lit (Browse, Rankings and Compare light Discover)
   const navActive =
-    activePage === 'Rankings' ? (searchParams.get('tab') === 'season' ? 'season' : 'rankings') :
     activePage === 'My List'  ? 'myList' :
-    ['Dashboard', 'Browse', 'Compare'].includes(activePage) ? activePage.toLowerCase() :
+    ['Dashboard', 'Browse', 'Rankings', 'Compare'].includes(activePage) ? activePage.toLowerCase() :
     null
 
   return (
@@ -207,11 +173,8 @@ export default function Alfheim() {
           // Signed out, My List goes to sign-in (and back here afterwards)
           myList:    { to: pageTo('My List'), onNavigate: () => handleNavigate('My List') },
           rankings:  { to: rankingsTo() },
-          season:    { to: rankingsTo({ tab: 'season' }) },
         }}
-        renderSearch={mobile => (
-          <SearchBar mobile={mobile} onSearch={q => handleNavigate('Search', q)} recents={recents} />
-        )}
+        search={{ label: 'Search anime', onSearch: q => handleNavigate('Search', q), recents }}
       />
 
       {/* No z-index here: it would make <main> a stacking context and trap

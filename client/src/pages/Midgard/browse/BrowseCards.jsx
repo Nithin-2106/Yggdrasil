@@ -7,7 +7,7 @@ import InfoLink from '../InfoLink'
 import { itemTitle, itemDate, cardLabel } from '../entryShared'
 import { tmdbPosterProps } from '../../../utils/display'
 import { useMyList } from '../myListStore'
-import { ListStatusChip, QuickMenu } from '../QuickActions'
+import { ListStatusChip } from '../ListChips'
 import { RADIUS, EASE, getDramaType, typeColor, typeLabel } from './browseConfig'
 
 // Small dark-glass badge that sits on posters (mirrors the Dashboard's).
@@ -49,7 +49,6 @@ export function DramaCard({ item, kind, isCompact }) {
   const rating = item.vote_average   ? item.vote_average.toFixed(1) : null
   const hasRating = rating && parseFloat(rating) > 0
 
-  // The quick menu is the link's sibling (never inside it), over the poster
   return (
     <div
       onMouseEnter={() => setHovered(true)}
@@ -133,7 +132,6 @@ export function DramaCard({ item, kind, isCompact }) {
         </div>
       </div>
     </InfoLink>
-    <QuickMenu item={item} kind={kind} disc={isCompact ? 26 : 28} style={{ position: 'absolute', top: 0, right: 0 }} />
     </div>
   )
 }

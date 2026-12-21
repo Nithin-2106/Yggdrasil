@@ -12,7 +12,6 @@ import { titleOf, yearOf, scoreOf, compactNumber, currentSeason, seasonLabel, FO
 import { infoTo } from './infoLink'
 import { useListStatus } from './listStore'
 import { STATUS_CONFIG } from './entryShared'
-import QuickMenu from './QuickMenu'
 import { anilistPosterProps, ratingColor } from '../../utils/display'
 import { SectionHead, MoreButton, ImageFallback } from './extrasUi'
 
@@ -68,9 +67,6 @@ function RankRow({ item, rank }) {
         <span>Members</span>
       </div>
       <div className="alf-x-rank-studio alf-x-rank-wide" title={studio || undefined}>{studio || '—'}</div>
-      <div style={{ display: 'flex', justifyContent: 'center' }}>
-        <QuickMenu media={item} />
-      </div>
     </li>
   )
 }

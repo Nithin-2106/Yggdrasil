@@ -29,7 +29,7 @@ import { useBrowseScroll } from './browse/useBrowseScroll'
 
 export default function BrowsePage() {
   usePageTitle('Browse · Valhalla')
-  // The reader's list, for the "in my list" chips and the ⋯ menus
+  // The reader's list, for the "in my list" chips
   const { user, loading: authLoading } = useAuth()
   useMangaList(user, authLoading)
   // Sort, type, genres and years live in the URL

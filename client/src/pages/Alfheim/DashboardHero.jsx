@@ -3,7 +3,6 @@
 // anticipated unreleased anime with a countdown). Both share one AniList
 // request (useDashboardExtras in the Dashboard).
 import { useState } from 'react'
-import { Link } from 'react-router-dom'
 import axios from 'axios'
 import { C } from './theme'
 import { InlineError } from './feedback'
@@ -12,8 +11,9 @@ import { useAnimeList, useListStatus, addEntry, fieldsFromMedia, showUndo, remov
 import { STATUS_CONFIG } from './entryShared'
 import { plainText } from '../../utils/preview'
 import { titleOf, scoreOf, comingText, fuzzyDateText, FORMAT_LABEL, yearOf } from './extrasUtil'
-import { MediaTile, Rail, TileSkeletons, ChevronIcon } from './extrasUi'
+import { MediaTile, Rail, TileSkeletons } from './extrasUi'
 import DashSpotlight, { SpotlightSkeleton, PlusIcon } from '../../components/DashSpotlight'
+import { SeeAllLink } from '../../components/dashboard/DashUI'
 
 const SLIDES = 5
 
@@ -98,7 +98,7 @@ export function DashboardSpotlight({ extras }) {
 export function ComingSoonSection({ extras, isCompact, Header }) {
   const [now] = useState(() => Date.now())
   const w = isCompact ? 112 : 150
-  const seeAll = <Link className="alf-x-seeall" to="/alfheim?page=Browse&browse=upcoming">See all <ChevronIcon size={11} /></Link>
+  const seeAll = <SeeAllLink to="/alfheim?page=Browse&browse=upcoming" label="See all upcoming anime" />
   if (extras.status === 'error') {
     return (
       <section style={{ marginBottom: isCompact ? 44 : 64 }}>

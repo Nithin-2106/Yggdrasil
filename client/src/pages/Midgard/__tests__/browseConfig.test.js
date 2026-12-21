@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { isValidItem, getSortParam, getExtraParams, discoverUrl, sortPool, typeLabel, getDramaType } from '../browse/browseConfig'
+import { isValidItem, getSortParam, getExtraParams, discoverUrl, sortPool, typeLabel, getDramaType, isoDay } from '../browse/browseConfig'
 
 const item = (over = {}) => ({ id: 1, poster_path: '/p.jpg', original_language: 'ko', genre_ids: [18], vote_count: 50, ...over })
 
@@ -69,5 +69,22 @@ describe('Browse ranking', () => {
     expect(ids(sortPool(input, 'popularity'))).toEqual(['b', 'c', 'a'])
     expect(ids(sortPool(input, 'mostwatched'))).toEqual(['b', 'a', 'c'])
     expect(ids(input)).toEqual(['a', 'b', 'c'])
+  })
+})
+
+describe('Upcoming view', () => {
+  const day = n => { const d = new Date(); d.setDate(d.getDate() + n); return isoDay(d) }
+  it('keeps only dramas premiering after today, with no vote minimum', () => {
+    const base = { id: 9, poster_path: '/p.jpg', original_language: 'ko', origin_country: ['KR'], genre_ids: [18], vote_count: 0 }
+    expect(isValidItem({ ...base, first_air_date: day(5) }, 'Kdrama', 'upcoming')).toBe(true)
+    expect(isValidItem({ ...base, first_air_date: day(0) }, 'Kdrama', 'upcoming')).toBe(false)
+    expect(isValidItem({ ...base, first_air_date: '' }, 'Kdrama', 'upcoming')).toBe(false)
+  })
+  it('asks TMDB for premieres from tomorrow and orders soonest first', () => {
+    expect(getExtraParams('upcoming', 'tv', null)).toEqual({ 'first_air_date.gte': day(1) })
+    expect(getExtraParams('upcoming', 'movie', null)).toEqual({ 'primary_release_date.gte': day(1) })
+    const later = { first_air_date: day(30), popularity: 99 }
+    const soon = { first_air_date: day(3), popularity: 1 }
+    expect(sortPool([later, soon], 'upcoming')).toEqual([soon, later])
   })
 })

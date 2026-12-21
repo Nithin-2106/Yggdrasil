@@ -9,7 +9,7 @@ import { anilistPosterProps } from '../../../utils/display'
 import { C, FONT } from '../theme'
 import { ElvenStar, Filigree } from '../ornaments'
 import { infoTo, linkReset } from '../infoLink'
-import QuickMenu, { InListChip } from '../QuickMenu'
+import { InListChip } from '../ListChips'
 import { useListStatus } from '../listStore'
 import { RADIUS, POSTER_RATIO, EASE, formatColor } from './searchUtil'
 import { shimmerBg } from './styles'
@@ -63,7 +63,6 @@ export function ResultCard({ item, isCompact, index }) {
   const on  = () => setHovered(true)
   const off = () => setHovered(false)
 
-  // The ⋯ menu is the link's sibling, so using it never opens the title
   return (
     <div
       onMouseEnter={on}
@@ -167,7 +166,6 @@ export function ResultCard({ item, isCompact, index }) {
         </div>
       </div>
     </Link>
-    <QuickMenu media={item} style={{ position: 'absolute', top: 0, right: 0 }} />
     </div>
   )
 }

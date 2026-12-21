@@ -27,11 +27,15 @@ describe('Browse views', () => {
 
   it('builds AniList variables, leaving unset filters out', () => {
     expect(variablesFor({ sort: 'trending', type: 'all', genres: [], from: null, to: null }, 1))
-      .toEqual({ page: 1, sort: ['TRENDING_DESC', 'ID_DESC'] })
+      .toEqual({ page: 1, sort: ['TRENDING_DESC', 'ID_DESC'], statusNot: 'NOT_YET_RELEASED' })
     expect(variablesFor({ sort: 'popular', type: 'manhwa', genres: ['Action'], from: 2010, to: 2012 }, 3))
-      .toEqual({ page: 3, sort: ['POPULARITY_DESC', 'ID_DESC'], country: 'KR', genres: ['Action'], after: 20091231, before: 20130000 })
+      .toEqual({ page: 3, sort: ['POPULARITY_DESC', 'ID_DESC'], statusNot: 'NOT_YET_RELEASED', country: 'KR', genres: ['Action'], after: 20091231, before: 20130000 })
     // Recently Released always has a floor, so undated titles don't lead
     expect(variablesFor({ sort: 'recent', type: 'all', genres: [], from: null, to: null }, 1).after).toBe(10000101)
+    // Upcoming asks only for titles not released yet
+    const up = variablesFor({ sort: 'upcoming', type: 'all', genres: [], from: null, to: null }, 1)
+    expect(up.status).toBe('NOT_YET_RELEASED')
+    expect(up.statusNot).toBeUndefined()
   })
 
   it('keeps only new titles with a cover (and a date, for Recent)', () => {

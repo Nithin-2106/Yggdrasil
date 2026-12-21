@@ -7,12 +7,11 @@ import { Filigree } from '../ornaments'
 import { typeLabel, itemTitle, itemDate, cardLabel } from '../entryShared'
 import InfoLink from '../InfoLink'
 import { useMyList } from '../myListStore'
-import { ListStatusChip, QuickMenu } from '../QuickActions'
+import { ListStatusChip } from '../ListChips'
 import { getDramaType, typeColor } from './dramaRails'
 
 // ── Drama card (shared by Trending / Recently Released / Explore / Because…) ─
 // `kind` 'movie' for films; `because` names the liked title a pick came from.
-// The quick menu is the link's sibling (never inside it), over the poster.
 export default function DramaCard({ item, kind = 'tv', because, isCompact }) {
   const [hovered, setHovered] = useState(false)
   const myList  = useMyList()
@@ -105,7 +104,6 @@ export default function DramaCard({ item, kind = 'tv', because, isCompact }) {
         )}
       </div>
     </InfoLink>
-    <QuickMenu item={item} kind={kind} disc={isCompact ? 26 : 28} style={{ position: 'absolute', top: 0, right: 0 }} />
     </div>
   )
 }

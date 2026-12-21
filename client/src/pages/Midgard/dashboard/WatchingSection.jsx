@@ -6,7 +6,6 @@ import { C, FONT } from '../theme'
 import { Filigree } from '../ornaments'
 import { episodeProgress, typeLabel, kindOf, progressLabel, dayDiff, airDayLabel } from '../entryShared'
 import InfoLink from '../InfoLink'
-import { QuickMenu } from '../QuickActions'
 import EmptyHint from '../EmptyHint'
 import { typeColor } from './dramaRails'
 
@@ -110,7 +109,6 @@ function WatchingCard({ drama, next, onEdit, isCompact }) {
         WebkitLineClamp: 2, WebkitBoxOrient: 'vertical',
       }}>{drama.title}</div>
     </InfoLink>
-    <QuickMenu entry={drama} disc={isCompact ? 26 : 28} style={{ position: 'absolute', top: 0, right: 0 }} />
     </div>
   )
 }

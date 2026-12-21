@@ -18,7 +18,7 @@ import SearchBar from './search/SearchBar'
 import { useMangaSearch } from './search/useMangaSearch'
 
 export default function SearchPage({ query: initialQuery, onSearch, recentSearches = NO_RECENT }) {
-  // The reader's list, for the "in my list" chips and the ⋯ menus
+  // The reader's list, for the "in my list" chips
   const { user, loading: authLoading } = useAuth()
   useMangaList(user, authLoading)
   const [query, setQuery]               = useState(initialQuery || '')

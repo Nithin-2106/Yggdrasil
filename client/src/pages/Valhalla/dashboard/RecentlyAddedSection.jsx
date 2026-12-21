@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
-import { SectionHeader, Placeholder } from '../../../components/dashboard/DashUI'
+import { SectionHeader, Placeholder, SeeAllLink } from '../../../components/dashboard/DashUI'
 import { sectionGap } from '../../../components/dashboard/dashKit'
 import { C, FONT, TYPE_COLOR, STATUS_COLOR } from '../theme'
 import { infoPath } from '../links'
@@ -93,7 +93,7 @@ export default function RecentlyAddedSection({ manga, isCompact }) {
   if (!recent.length) return null
   return (
     <section className="val-section" style={sectionGap(isCompact)}>
-      <SectionHeader title="Recently Added to My List" rune="ᛊ" count={recent.length} isCompact={isCompact} />
+      <SectionHeader title="Recently Added to My List" rune="ᛊ" count={recent.length} isCompact={isCompact} right={<SeeAllLink to="/valhalla?page=My+List" label="See all: your manga list" />} />
       <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
         {recent.map(m => <RecentlyAddedCard key={m._id} manga={m} isCompact={isCompact} />)}
       </div>

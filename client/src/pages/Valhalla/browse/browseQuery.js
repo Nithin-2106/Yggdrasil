@@ -31,6 +31,8 @@ export const SORT_MODES = [
   { key: 'toprated', label: 'Top Rated',         short: 'Top Rated', rune: 'ᛏ', sort: 'SCORE_DESC'      },
   { key: 'popular',  label: 'Most Popular',      short: 'Popular',   rune: 'ᚠ', sort: 'POPULARITY_DESC' },
   { key: 'recent',   label: 'Recently Released', short: 'Recent',    rune: 'ᚾ', sort: 'START_DATE_DESC' },
+  // Not out yet, most anticipated first (the dashboard's Coming soon "See all")
+  { key: 'upcoming', label: 'Upcoming',          short: 'Upcoming',  rune: 'ᛃ', sort: 'POPULARITY_DESC', status: 'NOT_YET_RELEASED' },
 ]
 
 export const TYPE_FILTERS = [
@@ -70,14 +72,15 @@ const MEDIA_FIELDS = `
 // variables, and AniList then doesn't apply them. ID breaks ties, so a
 // title can't slip between pages (or show on two) when scores are equal.
 const BROWSE_QUERY = `
-  query ($page: Int, $sort: [MediaSort], $country: CountryCode, $genres: [String], $after: FuzzyDateInt, $before: FuzzyDateInt) {
+  query ($page: Int, $sort: [MediaSort], $status: MediaStatus, $statusNot: MediaStatus, $country: CountryCode, $genres: [String], $after: FuzzyDateInt, $before: FuzzyDateInt) {
     Page(page: $page, perPage: ${PER_PAGE}) {
       pageInfo { hasNextPage }
       media(
         type: MANGA
         format_not_in: [NOVEL]
         sort: $sort
-        status_not: NOT_YET_RELEASED
+        status: $status
+        status_not: $statusNot
         isAdult: false
         countryOfOrigin: $country
         genre_in: $genres
@@ -120,6 +123,9 @@ export function variablesFor(f, page) {
   let after = f.from ? (f.from - 1) * 10000 + 1231 : null
   if (!after && f.sort === 'recent') after = 10000101
   const vars = { page, sort: [mode.sort, 'ID_DESC'] }
+  // Every view but Upcoming leaves out titles not released yet
+  if (mode.status) vars.status = mode.status
+  else vars.statusNot = 'NOT_YET_RELEASED'
   if (country) vars.country = country
   if (f.genres.length) vars.genres = f.genres
   if (after) vars.after = after

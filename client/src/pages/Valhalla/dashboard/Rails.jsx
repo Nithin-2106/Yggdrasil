@@ -1,6 +1,6 @@
 // Trending and New Manhwa: two rails from the Dashboard's single AniList
 // request (useDashboardData), and the failure notice the AniList rails share.
-import { SectionHeader, HorizontalScroll, RailSkeleton } from '../../../components/dashboard/DashUI'
+import { SectionHeader, HorizontalScroll, RailSkeleton, SeeAllLink } from '../../../components/dashboard/DashUI'
 import { sectionGap } from '../../../components/dashboard/dashKit'
 import { ErrorNotice, AniListBusyNote } from '../StatusNotes'
 import MangaCard from './MangaCard'
@@ -39,7 +39,7 @@ export function TrendingSection({ dash, isCompact }) {
 
   return (
     <section className="val-section" style={sectionGap(isCompact)}>
-      <SectionHeader title="Trending Manhwa & Manhua" rune="ᚦ" count={items.length} isCompact={isCompact} />
+      <SectionHeader title="Trending Manhwa & Manhua" rune="ᚦ" count={items.length} isCompact={isCompact} right={<SeeAllLink to="/valhalla?page=Browse&sort=trending" label="See all trending manga" />} />
       <HorizontalScroll memoryKey="trending" isCompact={isCompact} gap={isCompact ? '10px' : '16px'}>
         {items.map(item => <MangaCard key={item.id} item={item} isCompact={isCompact} />)}
       </HorizontalScroll>
@@ -65,7 +65,7 @@ export function RecentlyReleasedSection({ dash, isCompact }) {
 
   return (
     <section className="val-section" style={sectionGap(isCompact)}>
-      <SectionHeader title="New Manhwa" rune="ᚾ" count={items.length} isCompact={isCompact} />
+      <SectionHeader title="New Manhwa" rune="ᚾ" count={items.length} isCompact={isCompact} right={<SeeAllLink to="/valhalla?page=Browse&sort=recent&type=manhwa" label="See all new manhwa" />} />
       <HorizontalScroll memoryKey="new-manhwa" isCompact={isCompact} gap={isCompact ? '10px' : '16px'}>
         {items.map(item => <MangaCard key={item.id} item={item} isCompact={isCompact} />)}
       </HorizontalScroll>

@@ -13,7 +13,7 @@ describe('My List sort values', () => {
     }
     expect(sortValue(d, 'title')).toBe('Signal')
     expect(sortValue(d, 'country')).toBe('Korea')
-    expect(sortValue(d, 'status')).toBe(2) // its place in the tabs
+    expect(sortValue(d, 'status')).toBeNull() // a tab, not a sort
     expect(sortValue(d, 'rating')).toBe(9)
     expect(sortValue(d, 'progress')).toBe(0.5)
     expect(sortValue(d, 'updatedAt')).toBe(new Date('2026-01-02T00:00:00Z').getTime())
@@ -48,7 +48,6 @@ describe('My List sort values', () => {
 describe('My List labels', () => {
   it('describes sort directions', () => {
     expect(dirLabel('title', 'asc')).toBe('A → Z')
-    expect(dirLabel('status', 'desc')).toBe('Dropped first')
     expect(dirLabel('createdAt', 'desc')).toBe('newest first')
     expect(defaultDir('title')).toBe('asc')
     expect(defaultDir('rating')).toBe('desc')

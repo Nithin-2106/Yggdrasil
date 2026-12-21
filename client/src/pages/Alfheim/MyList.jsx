@@ -11,7 +11,6 @@ import EntryModal from './EntryModal'
 import { useAnimeList } from './listStore'
 import { OfflineNote } from './SyncMarker'
 import { useSortChain, compareByChain } from '../../hooks/useSortChain'
-import SortChainBar from '../../components/SortChainBar'
 import { SmartListBar } from '../../components/SmartLists'
 import GapsDialog from '../../components/GapsDialog'
 import { infoHref, entryHref } from '../../components/featureTheme'
@@ -22,8 +21,8 @@ import { entryMatchesQuery } from '../../utils/entryTitles'
 import MyListToolbar from '../../components/MyListToolbar'
 import { ListGrid } from './MyListGrid'
 import {
-  VIEW_KEY, readView, FORMATS, STATUS_TABS, STATUS_CONFIG, defaultDir, SORT_LABELS, SORT_KEYS,
-  DEFAULT_CHAIN, dirLabel, sortValue, tieBreak, COLUMNS, NARROW_QUERY, NARROW_COLUMNS, tableMinWidth, glass,
+  VIEW_KEY, readView, FORMATS, STATUS_TABS, STATUS_CONFIG, defaultDir, SORT_KEYS,
+  DEFAULT_CHAIN, sortValue, tieBreak, COLUMNS, NARROW_QUERY, NARROW_COLUMNS, tableMinWidth, glass,
 } from './mylist/listConfig'
 import { useListParams } from './mylist/useListParams'
 import { addGap, fixGapTotal } from './mylist/gapActions'
@@ -68,7 +67,7 @@ export default function MyList({ onNavigate, onEditingChange }) {
     activeTab, activeTag, activeSmart, searchQuery,
     setSearch, setActiveTab, selectSmart, setTag, clearFilter,
   } = useListParams(list.signedIn)
-  const { chain, isDefault, toggle, remove: removeSort, reset: resetSort } = useSortChain('alfheim', {
+  const { chain, isDefault, toggle, reset: resetSort } = useSortChain({
     validKeys: SORT_KEYS, defaultChain: DEFAULT_CHAIN, defaultDir,
   })
   const [sortOpen,    setSortOpen]    = useState(false)
@@ -155,7 +154,6 @@ export default function MyList({ onNavigate, onEditingChange }) {
     key: tab, label: tab, count: counts[tab] || 0,
     color: STATUS_CONFIG[tab].color, rune: STATUS_CONFIG[tab].rune,
   }))
-  const listReady = !loading && !loadError && anime.length > 0
 
   return (
     <div style={{ minWidth: 0 }}>
@@ -190,20 +188,6 @@ export default function MyList({ onNavigate, onEditingChange }) {
           ) : null}
           tag={activeTag}
           onClearTag={() => setTag(null)}
-          chain={listReady ? (
-            <SortChainBar
-              chain={chain}
-              labels={SORT_LABELS}
-              dirLabel={dirLabel}
-              onFlip={toggle}
-              onRemove={removeSort}
-              onReset={resetSort}
-              isDefault={isDefault}
-              accent={C.gold}
-              ink={C.textMuted}
-              hint={!isCompact && view !== 'grid'}
-            />
-          ) : null}
           note={list.offline && !loading ? <OfflineNote /> : null}
           count={loadError ? null : { loading, n: filtered.length }}
         />

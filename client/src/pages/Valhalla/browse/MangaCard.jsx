@@ -6,7 +6,7 @@ import { C, FONT } from '../theme'
 import { Filigree } from '../ornaments'
 import { infoPath, apiPosterProps } from '../links'
 import { useListEntry } from '../listIndex'
-import { InListChip, QuickMenu } from '../quickActions'
+import { InListChip } from '../quickActions'
 import { RADIUS, typeColor, getTitle, getCover, formatScore } from './browseQuery'
 import { EASE, placeholder, shimmerBg } from './styleBits'
 
@@ -46,8 +46,6 @@ export default function MangaCard({ item, isCompact }) {
 
   const lift = hovered ? 'translateY(-8px)' : 'none'
 
-  // The link and the ⋯ quick menu are siblings, so the menu never opens
-  // the Info page
   return (
     <div
       onMouseEnter={() => setHovered(true)}
@@ -126,10 +124,6 @@ export default function MangaCard({ item, isCompact }) {
           </div>
         </div>
       </Link>
-      <QuickMenu
-        entry={entry} media={item} title={title} ring={isCompact ? 26 : 28}
-        style={{ top: 0, right: 0, transform: lift, transition: `transform .45s ${EASE}` }}
-      />
     </div>
   )
 }

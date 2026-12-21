@@ -14,7 +14,6 @@ import { infoPath, apiPosterProps, cardCover, pagePath } from './links'
 import { useMangaList } from './listCache'
 import { useListEntry } from './listIndex'
 import { STATUS_CONFIG } from './entryStatus'
-import { QuickMenu } from './quickActions'
 import { readAdultPref } from './adultPref'
 import { fetchRankings, RANKINGS_PER_PAGE } from './anilistExtra'
 import { visibleMedia, authorLine, compactNumber, GENRES } from './extraUtil'
@@ -77,9 +76,6 @@ function RankRow({ item, rank, isCompact }) {
             {!isCompact && <span style={{ fontSize: 9, letterSpacing: '0.2em', color: C.textDim }}>READERS</span>}
           </span>
         )}
-        <span style={{ position: 'relative', zIndex: 2, width: 44, height: 44 }}>
-          <QuickMenu entry={entry} media={item} title={title} ring={30} style={{ position: 'relative' }} />
-        </span>
       </span>
     </li>
   )

@@ -5,15 +5,16 @@
 // app-wide hover preview, middle-click and "open in new tab" all work.
 import { Children, useCallback, useEffect, useRef, useState } from 'react'
 import { C, FONT, TYPE_COLOR } from './theme'
-import { RuneStone, KnotRule, SerpentEmblem } from './ornaments'
+import { RuneStone, KnotRule, SerpentEmblem, Filigree } from './ornaments'
 import InfoLink from './InfoLink'
 import { itemTitle, itemDate, cardLabel, typeLabel } from './entryShared'
 import { tmdbPosterProps } from '../../utils/display'
 import { useMyList } from './myListStore'
-import { ListStatusChip, QuickMenu } from './QuickActions'
+import { ListStatusChip } from './ListChips'
 import { realmType } from './midgardData'
 import { reducedMotion } from './useInView'
 import { shimmerBg } from './midStyles'
+import { useRailArrowTop } from '../../components/dashboard/railArrows'
 
 const CARD = { compact: { w: 112, h: 162 }, full: { w: 156, h: 225 } }
 
@@ -69,6 +70,8 @@ export function Rail({ children, isCompact, label }) {
   const ref = useRef(null)
   const count = Children.count(children)
   const [edges, setEdges] = useState({ left: false, right: false })
+  // Level with the middle of the posters (see railArrows.js)
+  const arrowTop = useRailArrowTop(ref, '40%')
   const check = useCallback(() => {
     const el = ref.current
     if (!el) return
@@ -89,7 +92,7 @@ export function Rail({ children, isCompact, label }) {
     if (el) el.scrollBy({ left: dir * Math.max(240, el.clientWidth * 0.8), behavior: reducedMotion() ? 'auto' : 'smooth' })
   }
   const arrow = side => ({
-    position: 'absolute', top: '40%', [side]: 4, transform: 'translateY(-50%)', zIndex: 5,
+    position: 'absolute', top: arrowTop, [side]: 4, transform: 'translateY(-50%)', zIndex: 5,
     width: 40, height: 40, borderRadius: '50%', display: 'grid', placeItems: 'center', padding: 0,
     background: 'rgba(9,16,21,0.92)', border: `1px solid ${C.borderGold}`, color: C.gold,
     cursor: 'pointer', boxShadow: '0 6px 20px rgba(0,0,0,0.6)',
@@ -122,8 +125,8 @@ export function Rail({ children, isCompact, label }) {
 
 // ── Poster card ───────────────────────────────────────────────────────────────
 // `item`: a TMDB list item; `kind` 'tv' | 'movie'. `badge` sits on the poster
-// (top right), `sub` replaces the year/origin line, `quick` adds the ⋯ menu.
-export function PosterCard({ item, kind = 'tv', isCompact, badge, badgeColor = C.gold, sub, note, quick = true, width, showType = true }) {
+// (top right), `sub` replaces the year/origin line.
+export function PosterCard({ item, kind = 'tv', isCompact, badge, badgeColor = C.gold, sub, note, width, showType = true }) {
   const myList = useMyList()
   const entry = myList.find(kind, item.id)
   const size = isCompact ? CARD.compact : CARD.full
@@ -134,9 +137,9 @@ export function PosterCard({ item, kind = 'tv', isCompact, badge, badgeColor = C
   const tColor = TYPE_COLOR[type] || C.primary
   const rating = item.vote_count >= 5 && item.vote_average > 0 ? item.vote_average.toFixed(1) : null
   return (
-    <div className="mid-pcard" style={{ position: 'relative', flexShrink: 0, width: w, scrollSnapAlign: 'start', '--pc': tColor }}>
+    <div className="mid-pcard mid-pcard-lift" style={{ position: 'relative', flexShrink: 0, width: w, scrollSnapAlign: 'start', '--pc': tColor }}>
       <InfoLink id={item.id} kind={kind} aria-label={note ? `${cardLabel(title, entry)}, ${note}` : cardLabel(title, entry)} style={{ width: w, borderRadius: 12 }}>
-        <div className="mid-pcard-art" style={{
+        <div className="mid-pcard-art" data-rail-art="" style={{
           position: 'relative', width: w, aspectRatio: '2 / 3', borderRadius: 12, overflow: 'hidden',
           background: C.surface, border: '1px solid rgba(255,255,255,0.07)', boxShadow: '0 8px 22px rgba(0,0,0,0.45)',
         }}>
@@ -150,6 +153,8 @@ export function PosterCard({ item, kind = 'tv', isCompact, badge, badgeColor = C
           {badge && <span style={{ ...chip(badgeColor), bottom: 7, right: 7, fontSize: 9.5 }}>{badge}</span>}
           {!badge && rating && <span aria-hidden="true" style={{ ...chip(C.gold), bottom: 7, right: 7, fontWeight: 700 }}>★ {rating}</span>}
           <ListStatusChip entry={entry} compact style={{ bottom: 7, left: 7 }} />
+          <span className="mid-pcard-glow" aria-hidden="true" />
+          <span className="mid-pcard-corners" aria-hidden="true"><Filigree color={tColor} size={isCompact ? 10 : 13} opacity={0.9} /></span>
         </div>
         <div style={{ marginTop: 8, padding: '0 2px' }}>
           <div className="mid-pcard-title" style={{
@@ -161,7 +166,6 @@ export function PosterCard({ item, kind = 'tv', isCompact, badge, badgeColor = C
           </div>
         </div>
       </InfoLink>
-      {quick && <QuickMenu item={item} kind={kind} disc={isCompact ? 26 : 28} style={{ position: 'absolute', top: 0, right: 0 }} />}
     </div>
   )
 }

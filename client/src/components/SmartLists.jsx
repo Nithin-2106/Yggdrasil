@@ -1,7 +1,7 @@
 // Smart lists in My List: a bar of saved filters (with live counts) and the
 // editor that builds them. One component for every realm; pass the realm's
 // palette as `theme`.
-import { useId, useMemo, useState } from 'react'
+import { useId, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { EMPTY_RULES, matchesRules, describeRules, newSmartListId, useSmartLists } from '../utils/smartLists'
 import { collectTags } from '../utils/tags'
@@ -9,6 +9,44 @@ import { themeVars } from './featureTheme'
 import { useFeatureDialog } from './useFeatureDialog'
 import { I } from './FeatureIcons'
 import './Features.css'
+
+// The chosen smart list's highlight: one gold pill behind the chips that
+// slides from chip to chip (like the status tabs above it), fading in when a
+// list is chosen and out when it's cleared. Reduced motion: it jumps.
+function useSlidingPill(activeId, enabled) {
+  const scrollRef = useRef(null)
+  const pillRef = useRef(null)
+  const shown = useRef(false)
+  useLayoutEffect(() => {
+    const box = scrollRef.current
+    const pill = pillRef.current
+    if (!enabled || !box || !pill) return undefined
+    const place = animate => {
+      const on = activeId && box.querySelector(`[data-sl="${CSS.escape(activeId)}"]`)
+      if (!on) { pill.style.opacity = '0'; delete box.dataset.pill; shown.current = false; return }
+      const slide = animate && shown.current
+      if (!slide) pill.style.transition = 'none'
+      pill.style.width = `${on.offsetWidth}px`
+      pill.style.height = `${on.offsetHeight}px`
+      pill.style.transform = `translate(${on.offsetLeft}px, ${on.offsetTop}px)`
+      pill.style.opacity = '1'
+      box.dataset.pill = 'on'
+      shown.current = true
+      if (!slide) { void pill.offsetWidth; pill.style.transition = '' }
+    }
+    place(true)
+    const again = () => place(false)
+    let ro
+    if (typeof ResizeObserver !== 'undefined') {
+      ro = new ResizeObserver(again)
+      ro.observe(box)
+      for (const c of box.querySelectorAll('[data-sl]')) ro.observe(c)
+    }
+    document.fonts?.ready?.then(again).catch(() => {})
+    return () => ro?.disconnect()
+  })
+  return { scrollRef, pillRef }
+}
 
 /**
  * realm: 'anime' | 'manga' | 'drama'
@@ -26,18 +64,21 @@ export function SmartListBar({ realm, theme, entries, statuses, formats, unit = 
     return Object.fromEntries(lists.map(l => [l.id, (entries || []).filter(e => matchesRules(e, l.rules)).length]))
   }, [lists, entries])
   const active = lists.find(l => l.id === activeId) || null
+  const { scrollRef, pillRef } = useSlidingPill(active?.id ?? null, enabled)
 
   if (!enabled) return null
   return (
     <div className="yf" style={themeVars(theme)}>
       <div className="yf-slbar" role="group" aria-label="Smart lists">
         <span className="yf-slbar-label">{I.spark}<span>Smart lists</span></span>
-        <div className="yf-slbar-scroll">
+        <div className="yf-slbar-scroll" ref={scrollRef}>
+          <span className="yf-sl-pill" ref={pillRef} aria-hidden="true" />
           {lists.map(l => (
             <button
               key={l.id}
               type="button"
               className="yf-chip is-gold"
+              data-sl={l.id}
               aria-pressed={l.id === activeId}
               title={describeRules(l.rules, unit)}
               onClick={() => onSelect(l.id === activeId ? null : l.id)}
@@ -146,94 +187,96 @@ function SmartListEditor({ realm, theme, entries, statuses, formats, unit, initi
           <button type="button" className="yf-icon-btn" onClick={onClose} aria-label="Close">{I.x}</button>
         </div>
 
-        <div className="yf-field">
-          <label htmlFor={`${id}-n`}>Name</label>
-          <input id={`${id}-n`} data-autofocus className="yf-input" value={name} maxLength={40} placeholder="e.g. Short and great" onChange={e => setName(e.target.value)} onKeyDown={e => { if (e.key === 'Enter') save() }} />
-        </div>
-
-        <div className="yf-field">
-          <span className="yf-label">Status</span>
-          <div className="yf-chips">
-            {statuses.map(s => <button key={s} type="button" className="yf-chip" aria-pressed={rules.statuses.includes(s)} onClick={() => toggleIn('statuses', s)}>{s}</button>)}
-          </div>
-        </div>
-
-        {formats?.length > 0 && (
+        <div className="yf-dialog-b">
           <div className="yf-field">
-            <span className="yf-label">Format or type</span>
+            <label htmlFor={`${id}-n`}>Name</label>
+            <input id={`${id}-n`} data-autofocus className="yf-input" value={name} maxLength={40} placeholder="e.g. Short and great" onChange={e => setName(e.target.value)} onKeyDown={e => { if (e.key === 'Enter') save() }} />
+          </div>
+
+          <div className="yf-field">
+            <span className="yf-label">Status</span>
             <div className="yf-chips">
-              {formats.map(f => <button key={f} type="button" className="yf-chip" aria-pressed={rules.formats.includes(f)} onClick={() => toggleIn('formats', f)}>{f}</button>)}
+              {statuses.map(s => <button key={s} type="button" className="yf-chip" aria-pressed={rules.statuses.includes(s)} onClick={() => toggleIn('statuses', s)}>{s}</button>)}
             </div>
           </div>
-        )}
 
-        <div className="yf-grid2">
-          <div className="yf-field">
-            <span className="yf-label">Your rating</span>
-            <div className="yf-pair">
-              <NumberInput label="Lowest rating" min={0} max={10} step={0.5} value={rules.unrated ? null : rules.minRating} onChange={v => set({ minRating: v })} placeholder="Min" />
-              <span>to</span>
-              <NumberInput label="Highest rating" min={0} max={10} step={0.5} value={rules.unrated ? null : rules.maxRating} onChange={v => set({ maxRating: v })} placeholder="Max" />
-            </div>
-            <label className="yf-switch"><span>Only unrated titles</span><input type="checkbox" checked={rules.unrated} onChange={e => set({ unrated: e.target.checked })} /></label>
-          </div>
-          <div className="yf-field">
-            <span className="yf-label">Length ({unit})</span>
-            <div className="yf-pair">
-              <NumberInput label={`Shortest, in ${unit}`} min={0} value={rules.minLength} onChange={v => set({ minLength: v })} placeholder="Min" />
-              <span>to</span>
-              <NumberInput label={`Longest, in ${unit}`} min={0} value={rules.maxLength} onChange={v => set({ maxLength: v })} placeholder="Max" />
-            </div>
-            <label className="yf-switch"><span>Only unfinished</span><input type="checkbox" checked={rules.unfinished} onChange={e => set({ unfinished: e.target.checked })} /></label>
-          </div>
-          <div className="yf-field">
-            <span className="yf-label">Release year</span>
-            <div className="yf-pair">
-              <NumberInput label="From year" min={1900} max={2100} value={rules.yearFrom} onChange={v => set({ yearFrom: v })} placeholder="From" />
-              <span>to</span>
-              <NumberInput label="To year" min={1900} max={2100} value={rules.yearTo} onChange={v => set({ yearTo: v })} placeholder="To" />
-            </div>
-          </div>
-          <div className="yf-field">
-            <label htmlFor={`${id}-a`}>Added</label>
-            <select id={`${id}-a`} className="yf-select" value={rules.addedWithinDays ?? ''} onChange={e => set({ addedWithinDays: e.target.value === '' ? null : Number(e.target.value) })}>
-              {ADDED_CHOICES.map(([v, l]) => <option key={l} value={v ?? ''}>{l}</option>)}
-            </select>
-          </div>
-        </div>
-
-        {tags.length > 0 && (
-          <div className="yf-field">
-            <span className="yf-label">Tags & moods</span>
-            <div className="yf-chips">
-              {tags.map(t => <button key={t} type="button" className="yf-chip" aria-pressed={rules.tags.includes(t)} onClick={() => toggleIn('tags', t)}>#{t}</button>)}
-            </div>
-            {rules.tags.length > 1 && (
-              <div className="yf-seg" role="radiogroup" aria-label="Match tags">
-                <button type="button" role="radio" aria-checked={rules.tagMode === 'any'} onClick={() => set({ tagMode: 'any' })}>Any of these</button>
-                <button type="button" role="radio" aria-checked={rules.tagMode === 'all'} onClick={() => set({ tagMode: 'all' })}>All of these</button>
+          {formats?.length > 0 && (
+            <div className="yf-field">
+              <span className="yf-label">Format or type</span>
+              <div className="yf-chips">
+                {formats.map(f => <button key={f} type="button" className="yf-chip" aria-pressed={rules.formats.includes(f)} onClick={() => toggleIn('formats', f)}>{f}</button>)}
               </div>
+            </div>
+          )}
+
+          <div className="yf-grid2">
+            <div className="yf-field">
+              <span className="yf-label">Your rating</span>
+              <div className="yf-pair">
+                <NumberInput label="Lowest rating" min={0} max={10} step={0.5} value={rules.unrated ? null : rules.minRating} onChange={v => set({ minRating: v })} placeholder="Min" />
+                <span>to</span>
+                <NumberInput label="Highest rating" min={0} max={10} step={0.5} value={rules.unrated ? null : rules.maxRating} onChange={v => set({ maxRating: v })} placeholder="Max" />
+              </div>
+              <label className="yf-switch"><span>Only unrated titles</span><input type="checkbox" checked={rules.unrated} onChange={e => set({ unrated: e.target.checked })} /></label>
+            </div>
+            <div className="yf-field">
+              <span className="yf-label">Length ({unit})</span>
+              <div className="yf-pair">
+                <NumberInput label={`Shortest, in ${unit}`} min={0} value={rules.minLength} onChange={v => set({ minLength: v })} placeholder="Min" />
+                <span>to</span>
+                <NumberInput label={`Longest, in ${unit}`} min={0} value={rules.maxLength} onChange={v => set({ maxLength: v })} placeholder="Max" />
+              </div>
+              <label className="yf-switch"><span>Only unfinished</span><input type="checkbox" checked={rules.unfinished} onChange={e => set({ unfinished: e.target.checked })} /></label>
+            </div>
+            <div className="yf-field">
+              <span className="yf-label">Release year</span>
+              <div className="yf-pair">
+                <NumberInput label="From year" min={1900} max={2100} value={rules.yearFrom} onChange={v => set({ yearFrom: v })} placeholder="From" />
+                <span>to</span>
+                <NumberInput label="To year" min={1900} max={2100} value={rules.yearTo} onChange={v => set({ yearTo: v })} placeholder="To" />
+              </div>
+            </div>
+            <div className="yf-field">
+              <label htmlFor={`${id}-a`}>Added</label>
+              <select id={`${id}-a`} className="yf-select" value={rules.addedWithinDays ?? ''} onChange={e => set({ addedWithinDays: e.target.value === '' ? null : Number(e.target.value) })}>
+                {ADDED_CHOICES.map(([v, l]) => <option key={l} value={v ?? ''}>{l}</option>)}
+              </select>
+            </div>
+          </div>
+
+          {tags.length > 0 && (
+            <div className="yf-field">
+              <span className="yf-label">Tags & moods</span>
+              <div className="yf-chips">
+                {tags.map(t => <button key={t} type="button" className="yf-chip" aria-pressed={rules.tags.includes(t)} onClick={() => toggleIn('tags', t)}>#{t}</button>)}
+              </div>
+              {rules.tags.length > 1 && (
+                <div className="yf-seg" role="radiogroup" aria-label="Match tags">
+                  <button type="button" role="radio" aria-checked={rules.tagMode === 'any'} onClick={() => set({ tagMode: 'any' })}>Any of these</button>
+                  <button type="button" role="radio" aria-checked={rules.tagMode === 'all'} onClick={() => set({ tagMode: 'all' })}>All of these</button>
+                </div>
+              )}
+            </div>
+          )}
+
+          {genres.length > 0 && (
+            <div className="yf-field">
+              <span className="yf-label">Genres (all must match)</span>
+              <div className="yf-chips">
+                {genres.map(g => <button key={g} type="button" className="yf-chip" aria-pressed={rules.genres.includes(g)} onClick={() => toggleIn('genres', g)}>{g}</button>)}
+              </div>
+            </div>
+          )}
+
+          <div className="yf-preview" role="status">
+            <span><b>{matches.length}</b> {matches.length === 1 ? 'title matches' : 'titles match'} right now · {describeRules(rules, unit)}</span>
+            {matches.length > 0 && (
+              <ul>{matches.slice(0, 4).map(e => <li key={e._id}>{e.title}</li>)}{matches.length > 4 && <li>and {matches.length - 4} more</li>}</ul>
             )}
           </div>
-        )}
 
-        {genres.length > 0 && (
-          <div className="yf-field">
-            <span className="yf-label">Genres (all must match)</span>
-            <div className="yf-chips">
-              {genres.map(g => <button key={g} type="button" className="yf-chip" aria-pressed={rules.genres.includes(g)} onClick={() => toggleIn('genres', g)}>{g}</button>)}
-            </div>
-          </div>
-        )}
-
-        <div className="yf-preview" role="status">
-          <span><b>{matches.length}</b> {matches.length === 1 ? 'title matches' : 'titles match'} right now · {describeRules(rules, unit)}</span>
-          {matches.length > 0 && (
-            <ul>{matches.slice(0, 4).map(e => <li key={e._id}>{e.title}</li>)}{matches.length > 4 && <li>and {matches.length - 4} more</li>}</ul>
-          )}
+          {error && <p className="yf-error" role="alert">{error}</p>}
         </div>
-
-        {error && <p className="yf-error" role="alert">{error}</p>}
 
         <div className="yf-dialog-f">
           {onDelete && <button type="button" className="yf-btn is-danger" disabled={busy} onClick={del}>{I.trash}<span>{armed ? 'Tap again to delete' : 'Delete'}</span></button>}

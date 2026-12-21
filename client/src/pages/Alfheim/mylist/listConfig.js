@@ -24,14 +24,13 @@ export const STATUS_CONFIG = {
   'Dropped':       { color: STATUS_COLOR.Dropped,           rune: 'ᛞ' },
 }
 
-// Title, format and status read A→Z (status in tab order); everything else
+// Title and format read A→Z; everything else
 // (dates, year, score, progress, rewatches) starts with the newest / highest
-export const defaultDir = key => (key === 'title' || key === 'format' || key === 'status' ? 'asc' : 'desc')
+export const defaultDir = key => (key === 'title' || key === 'format' ? 'asc' : 'desc')
 
 export const SORT_OPTIONS = [
   { key: 'createdAt',     label: 'Date Added' },
   { key: 'title',         label: 'Title' },
-  { key: 'status',        label: 'Status' },
   { key: 'format',        label: 'Format' },
   { key: 'year',          label: 'Year' },
   { key: 'rating',        label: 'My Score' },
@@ -49,7 +48,6 @@ export function dirLabel(key, dir) {
   switch (key) {
     case 'title':
     case 'format':        return asc ? 'A → Z' : 'Z → A'
-    case 'status':        return asc ? 'Watching first' : 'Dropped first'
     case 'year':
     case 'createdAt':
     case 'dateCompleted': return asc ? 'oldest first' : 'newest first'
@@ -67,10 +65,6 @@ export function sortValue(a, key) {
   switch (key) {
     case 'title':         return (a.title || '').trim() || null
     case 'format':        return a.format || null
-    case 'status': {
-      const i = STATUS_TABS.indexOf(a.status)
-      return i < 0 ? null : i
-    }
     case 'year':          return Number(a.year) || null
     case 'rating':        return Number(a.rating) || null
     case 'rewatchCount':  return Number(a.rewatchCount) || null

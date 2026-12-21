@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { storedAnilistPosterProps, ratingColor, ratingLabel } from '../../../utils/display'
-import { SectionHeader, Placeholder } from '../../../components/dashboard/DashUI'
+import { SectionHeader, Placeholder, SeeAllLink } from '../../../components/dashboard/DashUI'
 import { sectionGap, srOnly } from '../../../components/dashboard/dashKit'
 import { C, FONT, STATUS_COLOR } from '../theme'
 import { infoTo, linkReset } from '../infoLink'
@@ -92,7 +92,7 @@ export default function RecentlyAddedSection({ anime, isCompact }) {
   if (!recent.length) return null
   return (
     <section className="alf-section" style={sectionGap(isCompact)}>
-      <SectionHeader title="Recently Added to My List" rune="ᛊ" count={recent.length} isCompact={isCompact} />
+      <SectionHeader title="Recently Added to My List" rune="ᛊ" count={recent.length} isCompact={isCompact} right={<SeeAllLink to="/alfheim?page=My+List" label="See all: your anime list" />} />
       <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
         {recent.map(a => <RecentlyAddedCard key={a._id} anime={a} isCompact={isCompact} />)}
       </div>

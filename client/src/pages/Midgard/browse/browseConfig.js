@@ -35,6 +35,8 @@ export const SORT_MODES = [
   { key: 'toprated',    label: 'Top Rated',         short: 'Top Rated', rune: 'ᛏ' },
   { key: 'popularity',  label: 'Popularity',        short: 'Popular',   rune: 'ᛊ' },
   { key: 'recent',      label: 'Recently Released', short: 'Recent',    rune: 'ᛃ' },
+  // Not out yet, soonest first (the dashboard's Coming soon "See all")
+  { key: 'upcoming',    label: 'Upcoming',          short: 'Upcoming',  rune: 'ᚾ' },
 ]
 
 export const TYPE_FILTERS = [
@@ -106,7 +108,9 @@ export function isValidItem(item, typeKey, sortMode) {
   if (!type) return false
   if (typeKey && type !== typeKey) return false
   if ((item.genre_ids || []).some(g => BLOCKED_GENRES.has(g))) return false
-  if (sortMode !== 'recent' && (item.vote_count || 0) < 10) return false
+  // New and upcoming dramas have few votes (or none) yet
+  if (sortMode !== 'recent' && sortMode !== 'upcoming' && (item.vote_count || 0) < 10) return false
+  if (sortMode === 'upcoming' && !(itemDate(item) > isoDay(new Date()))) return false
   return true
 }
 
@@ -118,6 +122,7 @@ export function getSortParam(sortMode, kind) {
   if (sortMode === 'toprated')    return 'vote_average.desc'
   if (sortMode === 'recent')      return kind === 'movie' ? 'primary_release_date.desc' : 'first_air_date.desc'
   if (sortMode === 'mostwatched') return 'vote_count.desc'
+  // Upcoming: the most anticipated pages first; sortPool orders them by date
   return 'popularity.desc'
 }
 
@@ -127,7 +132,11 @@ export const isoDay = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padSta
 export function getExtraParams(sortMode, kind, year) {
   const dateField = kind === 'movie' ? 'primary_release_date' : 'first_air_date'
   const out = {}
-  if (sortMode === 'recent') {
+  if (sortMode === 'upcoming') {
+    // Premiering after today; with a year chosen, that year narrows it further
+    const tomorrow = new Date(); tomorrow.setDate(tomorrow.getDate() + 1)
+    out[`${dateField}.gte`] = isoDay(tomorrow)
+  } else if (sortMode === 'recent') {
     // No vote minimum here: new dramas have few votes. Upcoming ones are
     // left out. With a year chosen, that year replaces the last-3-years window.
     if (!year) out[`${dateField}.gte`] = isoDay(new Date(Date.now() - 3 * 365 * 24 * 60 * 60 * 1000))
@@ -166,6 +175,13 @@ export function sortPool(items, sortMode) {
   if (sortMode === 'recent') {
     return [...items].sort((a, b) => {
       const diff = itemDate(b).localeCompare(itemDate(a))
+      return diff !== 0 ? diff : (b.popularity || 0) - (a.popularity || 0)
+    })
+  }
+  if (sortMode === 'upcoming') {
+    // Soonest premiere first
+    return [...items].sort((a, b) => {
+      const diff = itemDate(a).localeCompare(itemDate(b))
       return diff !== 0 ? diff : (b.popularity || 0) - (a.popularity || 0)
     })
   }

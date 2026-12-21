@@ -7,7 +7,7 @@ import { Filigree } from '../ornaments'
 import { infoPath, pagePath } from '../links'
 import { EmptyHint } from '../ui'
 import CoverImg from '../CoverImg'
-import { BehindChip, QuickMenu } from '../quickActions'
+import { BehindChip } from '../quickActions'
 import { useLatestChapters, behindOf } from '../chaptersBehind'
 
 // ── 3. CURRENTLY READING ──────────────────────────────────────────────────────
@@ -29,7 +29,6 @@ function ReadingCard({ manga, isCompact, behind }) {
   const behindLabel = behind == null ? '' : behind === 0 ? ', caught up' : `, ${behind} chapters behind`
 
   // A real link when the entry has an AniList page; a plain card otherwise.
-  // The ⋯ status menu sits beside it in the wrapper, never inside.
   const Shell = canNav ? Link : 'div'
   return (
     <div
@@ -91,10 +90,6 @@ function ReadingCard({ manga, isCompact, behind }) {
         }}>{manga.title}</div>
         {behind != null && <BehindChip behind={behind} small style={{ marginTop: 6 }} />}
       </Shell>
-      <QuickMenu
-        entry={manga} title={manga.title} ring={isCompact ? 26 : 28}
-        style={{ top: 0, right: 0, transform: lift, transition: 'transform .45s cubic-bezier(.16,1,.3,1)' }}
-      />
     </div>
   )
 }

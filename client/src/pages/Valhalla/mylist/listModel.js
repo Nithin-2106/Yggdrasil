@@ -32,7 +32,6 @@ export const SMART_FORMATS  = ['Manga', 'Manhwa', 'Manhua', 'Series', 'Special']
 export const SORT_OPTIONS = [
   { key: 'createdAt',     label: 'Date Added' },
   { key: 'title',         label: 'Title' },
-  { key: 'status',        label: 'Status' },
   { key: 'rating',        label: 'My Score' },
   { key: 'type',          label: 'Type' },
   { key: 'year',          label: 'Year' },
@@ -71,14 +70,14 @@ export const tableMinWidth = cols => cols.reduce((sum, c) => sum + (typeof c.wid
 export const SORT_KEYS = new Set([...SORT_OPTIONS.map(o => o.key), ...COLUMNS.filter(c => c.sortable).map(c => c.key)])
 export const DEFAULT_CHAIN = [{ key: 'createdAt', dir: 'desc' }]
 
-// Text sorts start A→Z (status in tab order); numbers and dates start with
+// Text sorts start A→Z; numbers and dates start with
 // the biggest / newest (Date Added newest first, My Score highest first…).
-const ASC_FIRST = ['title', 'type', 'format', 'status']
+const ASC_FIRST = ['title', 'type', 'format']
 export const defaultDir = key => (ASC_FIRST.includes(key) ? 'asc' : 'desc')
 
-// Names in the "Sorted by" strip, and what each direction means there
+// Names of the sorts, and what each direction means (headers and the sheet)
 export const SORT_LABELS = {
-  createdAt: 'Date added', title: 'Title', status: 'Status', rating: 'My score', type: 'Type', year: 'Year',
+  createdAt: 'Date added', title: 'Title', rating: 'My score', type: 'Type', year: 'Year',
   progress: 'Chapters read', behind: 'Chapters behind', dateCompleted: 'Completed',
   updatedAt: 'Last updated', format: 'Format', rereadCount: 'Rereads',
 }
@@ -86,7 +85,6 @@ export function sortDirLabel(key, dir) {
   const asc = dir === 'asc'
   switch (key) {
     case 'title': case 'type': case 'format': return asc ? 'A → Z' : 'Z → A'
-    case 'status':        return asc ? 'Reading first' : 'Dropped first'
     case 'rating':        return asc ? 'low → high' : 'high → low'
     case 'year':          return asc ? 'oldest first' : 'newest first'
     case 'createdAt': case 'dateCompleted': case 'updatedAt':
@@ -112,10 +110,6 @@ export function sortValue(m, key, latest) {
     case 'createdAt':     return time(m.createdAt)
     case 'updatedAt':     return time(m.updatedAt || m.createdAt)
     case 'title':         return (m.title || '').trim() || null
-    case 'status': {
-      const i = STATUS_TABS.indexOf(m.status)
-      return i < 0 ? null : i
-    }
     default: {
       const text = (m[key] ?? '').toString().trim()
       return text || null
