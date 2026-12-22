@@ -31,64 +31,65 @@ describe('sort chains', () => {
   })
 })
 
-// Regression: clicking one column header again and again must keep flipping
-// it. The URL behind the chain updates in a router transition, so the screen
-// can show an older write while a newer one is already in the address bar;
-// the third click used to build on the screen's (older) chain and re-write
-// the second click's direction, so the column "stopped" reversing.
+// A column cycles: sorted, reversed, not sorted. The URL behind the chain
+// updates in a router transition, so the screen can show an older write
+// while a newer one is already in the address bar; quick clicks must still
+// each count.
 describe('clicking one column repeatedly', () => {
-  const DEFAULT = [{ key: 'createdAt', dir: 'desc' }]
-  const opts = { defaultChain: DEFAULT, defaultDir: k => (k === 'title' ? 'asc' : 'desc') }
+  const KEYS_ALL = new Set(['createdAt', 'title', 'year'])
+  const defaultDir = k => (k === 'title' ? 'asc' : 'desc')
 
   // A tiny router: `url` updates at once (history.replaceState), the
   // rendered chain only when `commit(text)` says so
   function makePage() {
-    const page = { url: null, rendered: DEFAULT, pending: null }
+    const page = { url: null, rendered: [], pending: null }
     page.click = key => {
-      const next = toggleChain(chainToBuildOn(page.rendered, page.pending, page.url), key, opts)
-      const text = formatSortChain(next) === formatSortChain(DEFAULT) ? null : formatSortChain(next)
+      const next = toggleChain(chainToBuildOn(page.rendered, page.pending, page.url), key, defaultDir)
+      const text = formatSortChain(next) || null
       page.pending = { next, text }
       page.url = text
     }
-    page.commit = (text = page.url) => { page.rendered = text ? parseSortChain(text, KEYS_ALL) : DEFAULT }
+    page.commit = (text = page.url) => { page.rendered = parseSortChain(text, KEYS_ALL) }
     return page
   }
-  const KEYS_ALL = new Set(['createdAt', 'title', 'year'])
-
-  it('flips asc ↔ desc on every click, forever', () => {
-    let chain = DEFAULT
-    const seen = []
-    for (let i = 0; i < 8; i++) {
-      chain = toggleChain(chain, 'title', opts)
-      seen.push(formatSortChain(chain))
-    }
-    expect(seen).toEqual(['title.asc', 'title.desc', 'title.asc', 'title.desc', 'title.asc', 'title.desc', 'title.asc', 'title.desc'])
+  const clicks = (page, key, n, settle = true) => Array.from({ length: n }, () => {
+    page.click(key)
+    if (settle) page.commit()
+    return page.url
   })
 
-  it('the third quick click still reverses, even when the screen shows an older write', () => {
+  it('sorts, reverses, then stops sorting', () => {
+    expect(clicks(makePage(), 'title', 4)).toEqual(['title.asc', 'title.desc', null, 'title.asc'])
+    expect(clicks(makePage(), 'year', 4)).toEqual(['year.desc', 'year.asc', null, 'year.desc'])
+  })
+
+  it('works the same for the column the default order uses', () => {
+    expect(clicks(makePage(), 'createdAt', 3)).toEqual(['createdAt.desc', 'createdAt.asc', null])
+  })
+
+  it('counts quick clicks the screen has not caught up with', () => {
+    expect(clicks(makePage(), 'title', 3, false)).toEqual(['title.asc', 'title.desc', null])
     const page = makePage()
-    page.click('title')           // → title.asc
-    page.click('title')           // → title.desc (before the screen caught up)
-    page.commit('title.asc')      // the transition commits the first write only
-    page.click('title')           // must flip title.desc → title.asc
-    expect(page.url).toBe('title.asc')
-    page.commit()
     page.click('title')
-    expect(page.url).toBe('title.desc')
+    page.click('title')
+    page.commit('title.asc') // the transition commits the first write only
+    page.click('title')
+    expect(page.url).toBe(null)
   })
 
-  it('slow clicks, with the screen up to date each time', () => {
+  it('takes only that column out of a longer sort', () => {
     const page = makePage()
-    const urls = []
-    for (let i = 0; i < 5; i++) { page.click('year'); page.commit(); urls.push(page.url) }
-    expect(urls).toEqual(['year.desc', 'year.asc', 'year.desc', 'year.asc', 'year.desc'])
+    page.click('title'); page.click('year')
+    expect(page.url).toBe('title.asc,year.desc')
+    page.click('title')
+    expect(page.url).toBe('title.desc,year.desc')
+    page.click('title')
+    expect(page.url).toBe('year.desc')
   })
 
-  it('the default column flips through the default and back', () => {
-    const page = makePage()
-    const urls = []
-    for (let i = 0; i < 4; i++) { page.click('createdAt'); urls.push(page.url) }
-    expect(urls).toEqual(['createdAt.asc', null, 'createdAt.asc', null])
+  it('keeps the first column and drops the oldest tie-breaker past three', () => {
+    const chain = ['a', 'b', 'c', 'd'].reduce((now, k) => toggleChain(now, k), [])
+    expect(formatSortChain(chain)).toBe('a.desc,c.desc,d.desc')
   })
 
   it('a URL changed by someone else (Back, a link) wins over the last write', () => {

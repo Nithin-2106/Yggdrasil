@@ -1,0 +1,5 @@
+/* My List's sort headers and options (SortControls.jsx) */
+.yms-th:hover { color: var(--yms-text) !important; }
+.yms-th-hint { opacity: .35; transition: opacity .2s; }
+.yms-th:hover .yms-th-hint, .yms-th:focus-visible .yms-th-hint { opacity: 1; }
+@media (prefers-reduced-motion: reduce) { .yms-th-hint { transition: none; } }

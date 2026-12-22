@@ -168,7 +168,7 @@ export default function NavSearch({ realmKey, label, onSearch, recents, mobile =
           aria-controls={open ? listId : undefined}
           aria-activedescendant={idx >= 0 ? optionId(idx) : undefined}
           aria-keyshortcuts={mobile ? undefined : 'Control+K Meta+K'}
-          placeholder={user ? `Search ${meta.name}, your lists, pages…` : `Search ${meta.name} or a page…`}
+          placeholder={!mobile ? `Search ${meta.name}…` : user ? `Search ${meta.name}, your lists, pages…` : `Search ${meta.name} or a page…`}
           autoComplete="off"
           autoCorrect="off"
           autoCapitalize="off"

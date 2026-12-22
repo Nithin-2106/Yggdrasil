@@ -15,13 +15,13 @@ import PopSelect from './PopSelect'
 import {
   PICK_REALMS, STATUS_KEYS, LENGTHS, LENGTH_LABEL, DEFAULT_SOURCE,
   statusLabel, statusValue, smartValue, inSource, sourcePool, narrowPool,
-  lengthHint, lengthText, topGenres, drawFrom,
+  lengthHint, lengthText, topGenres, drawFrom, readShown, rememberShown,
 } from './pickForMeModel'
 import { I } from './FeatureIcons'
 import './Features.css'
 
 const parseLists = key => JSON.parse(key)
-const newRoll = avoid => ({ r: Math.random(), avoid })
+const newRoll = () => ({ r: Math.random(), shown: readShown() })
 
 export default function PickForMe() {
   const [preset, setPreset] = useState(undefined) // undefined: closed
@@ -44,9 +44,10 @@ function Picker({ realm, onClose }) {
   const [length, setLength] = useState('any')
   const [moods, setMoods] = useState([])
   const [genre, setGenre] = useState('')
-  // The pick is derived from the pool and a stored roll, so it only
+  // The pick is derived from the pool and a stored roll (a number, and what
+  // had been shown when it was rolled), so it only
   // changes when you ask (filters, Pick again), never on its own.
-  const [roll, setRoll] = useState(() => newRoll(null))
+  const [roll, setRoll] = useState(newRoll)
 
   // Smart lists of the realm (all of them when picking across realms)
   const slAnime = useSmartLists('anime', !!user)
@@ -84,10 +85,11 @@ function Picker({ realm, onClose }) {
   }, [base, genre])
   const pool = useMemo(() => narrowPool(base, { length, moods, genre }), [base, length, moods, genre])
 
-  const pick = useMemo(() => drawFrom(pool, roll.avoid, () => roll.r), [pool, roll])
+  const pick = useMemo(() => drawFrom(pool, roll.shown, roll.r), [pool, roll])
+  const pickId = pick?._id ?? null
+  useEffect(() => { if (pickId) rememberShown(pickId) }, [pickId])
   const loaded = lists !== null
-  // A fresh pick, never the one showing now (when there's another)
-  const draw = () => setRoll(newRoll(pick?._id ?? null))
+  const draw = () => setRoll(newRoll())
   const withDraw = set => v => { set(v); draw() }
 
   const clear = () => { setSource(DEFAULT_SOURCE); setLength('any'); setMoods([]); setGenre(''); draw() }

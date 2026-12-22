@@ -1,9 +1,11 @@
 // The pure part of "Pick something for me": which titles are in the pool for
 // a realm (or every realm), a source (a status or a smart list), a length
-// band, moods (your tags) and a genre. PickForMe.jsx is the UI around it.
+// band, moods (your tags) and a genre, and which of them is drawn.
+// PickForMe.jsx is the UI around it.
 import { REALM_META } from './featureTheme'
 import { matchesRules } from '../utils/smartLists'
 import { hasTag } from '../utils/tags'
+import { franchiseKeys } from '../utils/explorePick'
 
 export const PICK_REALMS = ['anime', 'manga', 'drama']
 
@@ -118,9 +120,51 @@ export function topGenres(entries, n = 30) {
   return [...m.entries()].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])).map(([g]) => g).slice(0, n)
 }
 
-/** A random title, never the previous one when there's another to choose. */
-export function drawFrom(pool, prevId = null, rand = Math.random) {
+// ── The draw ────────────────────────────────────────────────────────────────
+// Plain chance repeats itself: with 40 titles, the same few turn up again
+// within a handful of draws. So the picker deals like a shuffled deck: it
+// remembers what it has shown (on this device, across visits) and draws from
+// the titles it hasn't shown yet. Once all of them have been, it draws from
+// the half shown longest ago. It also avoids another season of something it
+// showed in the last few draws, when there is anything else to offer.
+const RECENT_SERIES = 6
+const HISTORY_KEY = 'ygg:pick:shown'
+const HISTORY_MAX = 3000
+
+const seriesOf = e => franchiseKeys(e.title).map(k => `${e._realm}:${k}`)
+
+/**
+ * A title from `pool`. `shown` lists the ids shown before, oldest first;
+ * `rand` is 0 up to 1.
+ */
+export function drawFrom(pool, shown = [], rand = Math.random()) {
   if (!pool?.length) return null
-  const others = pool.length > 1 && prevId != null ? pool.filter(e => e._id !== prevId) : pool
-  return others[Math.min(others.length - 1, Math.floor(rand() * others.length))]
+  const lastShown = new Map(shown.map((id, i) => [id, i]))
+  let from = pool.filter(e => !lastShown.has(e._id))
+  if (!from.length) {
+    from = [...pool]
+      .sort((a, b) => lastShown.get(a._id) - lastShown.get(b._id))
+      .slice(0, Math.ceil(pool.length / 2))
+  }
+  const byId = new Map(pool.map(e => [e._id, e]))
+  const recent = new Set(shown.slice(-RECENT_SERIES).flatMap(id => (byId.has(id) ? seriesOf(byId.get(id)) : [])))
+  const others = recent.size ? from.filter(e => !seriesOf(e).some(k => recent.has(k))) : from
+  if (others.length) from = others
+  return from[Math.min(from.length - 1, Math.floor(rand * from.length))]
+}
+
+/** `shown` with `id` as the latest (each id once). */
+export const addShown = (shown, id) => [...shown.filter(x => x !== id), id].slice(-HISTORY_MAX)
+
+let memory = [] // for browsers that block storage
+export function readShown() {
+  try {
+    const saved = JSON.parse(window.localStorage.getItem(HISTORY_KEY))
+    if (Array.isArray(saved)) return saved
+  } catch { /* storage blocked or damaged */ }
+  return memory
+}
+export function rememberShown(id) {
+  memory = addShown(readShown(), id)
+  try { window.localStorage.setItem(HISTORY_KEY, JSON.stringify(memory)) } catch { /* storage blocked */ }
 }

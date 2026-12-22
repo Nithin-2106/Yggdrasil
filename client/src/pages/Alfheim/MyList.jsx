@@ -5,7 +5,7 @@
 import { useState, useEffect, useMemo, useCallback } from 'react'
 import { useIsCompact, useMediaQuery } from '../../hooks/useMediaQuery'
 import { usePageTitle } from '../../hooks/usePageTitle'
-import { C } from './theme'
+import { C, FONT } from './theme'
 import { Filigree } from './ornaments'
 import EntryModal from './EntryModal'
 import { useAnimeList } from './listStore'
@@ -18,15 +18,16 @@ import { hasTag } from '../../utils/tags'
 import { matchesRules } from '../../utils/smartLists'
 import { openPickForMe } from '../../utils/globalUi'
 import { entryMatchesQuery } from '../../utils/entryTitles'
+import { SortHeaderCell } from '../../components/SortControls'
 import MyListToolbar from '../../components/MyListToolbar'
 import { ListGrid } from './MyListGrid'
 import {
-  VIEW_KEY, readView, FORMATS, STATUS_TABS, STATUS_CONFIG, defaultDir, SORT_KEYS,
+  VIEW_KEY, readView, FORMATS, STATUS_TABS, STATUS_CONFIG, defaultDir, dirLabel, SORT_KEYS,
   DEFAULT_CHAIN, sortValue, tieBreak, COLUMNS, NARROW_QUERY, NARROW_COLUMNS, tableMinWidth, glass,
 } from './mylist/listConfig'
 import { useListParams } from './mylist/useListParams'
 import { addGap, fixGapTotal } from './mylist/gapActions'
-import { HeaderCell, AnimeRow, MobileAnimeCard } from './mylist/rows'
+import { AnimeRow, MobileAnimeCard } from './mylist/rows'
 import SortPopup from './mylist/SortPopup'
 import { EmptyNotice, EmptyState, ListLoading, ListLoadError } from './mylist/ListStates'
 import MyListStyles from './mylist/MyListStyles'
@@ -67,7 +68,7 @@ export default function MyList({ onNavigate, onEditingChange }) {
     activeTab, activeTag, activeSmart, searchQuery,
     setSearch, setActiveTab, selectSmart, setTag, clearFilter,
   } = useListParams(list.signedIn)
-  const { chain, isDefault, toggle, reset: resetSort } = useSortChain({
+  const { chain, order, isDefault, toggle: handleSort, reset: resetSort } = useSortChain({
     validKeys: SORT_KEYS, defaultChain: DEFAULT_CHAIN, defaultDir,
   })
   const [sortOpen,    setSortOpen]    = useState(false)
@@ -117,10 +118,6 @@ export default function MyList({ onNavigate, onEditingChange }) {
     return map
   }, [narrowedList])
 
-  // A column/option: the first replaces the default order, each further one
-  // sorts within the ones before it, one already chosen reverses
-  const handleSort = toggle
-
   // Closing the sort sheet hands focus back to the button that opened it
   // (useDialog in the sheet does that)
   const closeSort = useCallback(() => setSortOpen(false), [])
@@ -131,8 +128,8 @@ export default function MyList({ onNavigate, onEditingChange }) {
     if (activeSmart) list = list.filter((a) => matchesRules(a, activeSmart.rules))
     else if (activeTab !== 'All') list = list.filter((a) => a.status === activeTab)
 
-    return [...list].sort(compareByChain(chain, sortValue, tieBreak))
-  }, [narrowedList, activeTab, activeSmart, chain])
+    return [...list].sort(compareByChain(order, sortValue, tieBreak))
+  }, [narrowedList, activeTab, activeSmart, order])
 
   const emptyHintNow = filtered.length === 0
     ? emptyHint({
@@ -224,7 +221,7 @@ export default function MyList({ onNavigate, onEditingChange }) {
               <thead>
                 <tr>
                   {columns.map((col) => (
-                    <HeaderCell key={col.key} col={col} chain={chain} onSort={handleSort} />
+                    <SortHeaderCell key={col.key} col={col} chain={chain} onSort={handleSort} C={C} FONT={FONT} dirLabel={dirLabel} defaultDir={defaultDir} />
                   ))}
                 </tr>
               </thead>
@@ -244,7 +241,6 @@ export default function MyList({ onNavigate, onEditingChange }) {
       {sortOpen && (
         <SortPopup
           chain={chain}
-          isDefault={isDefault}
           onSort={handleSort}
           onReset={resetSort}
           onClose={closeSort}

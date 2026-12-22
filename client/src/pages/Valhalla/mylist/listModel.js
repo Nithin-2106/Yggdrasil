@@ -8,7 +8,7 @@ export const STATUS_TABS = ['All', 'Reading', 'Completed', 'Plan to Read', 'On H
 
 // Same runes as the Info page's status chips. On Hold uses Isa (ice).
 export const STATUS_CONFIG = {
-  'All':          { color: C.gold,                        rune: 'ᚨ' },
+  'All':          { color: C.text,                        rune: 'ᚨ' },
   'Reading':      { color: STATUS_COLOR.Reading,          rune: 'ᚹ' },
   'Completed':    { color: STATUS_COLOR.Completed,        rune: 'ᚲ' },
   'Plan to Read': { color: STATUS_COLOR['Plan to Read'],  rune: 'ᛈ' },
@@ -76,7 +76,7 @@ const ASC_FIRST = ['title', 'type', 'format']
 export const defaultDir = key => (ASC_FIRST.includes(key) ? 'asc' : 'desc')
 
 // What each sort direction means (headers and the sheet)
-export function sortDirLabel(key, dir) {
+export function dirLabel(key, dir) {
   const asc = dir === 'asc'
   switch (key) {
     case 'title': case 'type': case 'format': return asc ? 'A → Z' : 'Z → A'
@@ -131,14 +131,6 @@ export function progressParts(manga) {
 export function formatDate(iso) {
   if (!iso) return '—'
   return new Date(iso).toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric', timeZone: 'UTC' })
-}
-
-// What a sort button says to screen readers
-export function sortAria(label, key, chain) {
-  const i = chain.findIndex(s => s.key === key)
-  if (i < 0) return `Sort by ${label}`
-  const how = sortDirLabel(key, chain[i].dir)
-  return `${label}: sorted ${how}${chain.length > 1 ? `, level ${i + 1} of ${chain.length}` : ''}. Activate to reverse.`
 }
 
 // ── Cover grid (the other way to see the list) ──────────────────────────────

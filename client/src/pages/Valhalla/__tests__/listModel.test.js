@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest'
 import {
-  sortDirLabel, sortValue, tieBreak, progressParts, formatDate, sortAria, defaultDir, tableMinWidth, COLUMNS,
+  dirLabel, sortValue, tieBreak, progressParts, formatDate, defaultDir, tableMinWidth, COLUMNS,
 } from '../mylist/listModel'
 
 describe('My List sort helpers', () => {
@@ -11,11 +11,11 @@ describe('My List sort helpers', () => {
   })
 
   it('names each direction in words', () => {
-    expect(sortDirLabel('title', 'asc')).toBe('A → Z')
-    expect(sortDirLabel('rating', 'desc')).toBe('high → low')
-    expect(sortDirLabel('updatedAt', 'asc')).toBe('oldest first')
-    expect(sortDirLabel('behind', 'desc')).toBe('most first')
-    expect(sortDirLabel('unknown', 'asc')).toBe('ascending')
+    expect(dirLabel('title', 'asc')).toBe('A → Z')
+    expect(dirLabel('rating', 'desc')).toBe('high → low')
+    expect(dirLabel('updatedAt', 'asc')).toBe('oldest first')
+    expect(dirLabel('behind', 'desc')).toBe('most first')
+    expect(dirLabel('unknown', 'asc')).toBe('ascending')
   })
 
   it('gives missing values null so they sort last', () => {
@@ -52,13 +52,6 @@ describe('My List sort helpers', () => {
     const b = { title: 'alpha', createdAt: '2024-02-01' }
     expect(tieBreak(a, b)).toBeGreaterThan(0)
     expect(tieBreak({ title: 'Beta' }, { title: 'alpha' })).toBeGreaterThan(0)
-  })
-
-  it('says how a column is sorted for screen readers', () => {
-    expect(sortAria('Title', 'title', [])).toBe('Sort by Title')
-    expect(sortAria('Title', 'title', [{ key: 'title', dir: 'asc' }])).toBe('Title: sorted A → Z. Activate to reverse.')
-    expect(sortAria('My Score', 'rating', [{ key: 'type', dir: 'asc' }, { key: 'rating', dir: 'desc' }]))
-      .toBe('My Score: sorted high → low, level 2 of 2. Activate to reverse.')
   })
 })
 

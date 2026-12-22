@@ -71,8 +71,6 @@ export default function MyList({ onModalChange }) {
   const handleDeleted = () => setEditing(null)
   const retryLoad = myList.retry
 
-  // A column already in the chain flips; a new one becomes the next level
-  // (the first click replaces the default "newest added" order)
   const handleSort = sort.toggle
 
   // Closing the sheet hands focus back to the button that opened it
@@ -179,7 +177,6 @@ export default function MyList({ onModalChange }) {
       {filterOpen && (
         <FilterPopup
           chain={sortChain}
-          isDefault={sortIsDefault}
           onSort={handleSort}
           onReset={sort.reset}
           selectedCountries={selectedCountries}

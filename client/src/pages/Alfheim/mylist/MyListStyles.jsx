@@ -5,9 +5,6 @@ import { C } from '../theme'
 export default function MyListStyles() {
   return (
   <style>{`
-    .alf-ml-th:hover { color: ${C.text} !important; }
-    .alf-ml-th-hint { opacity: .35; transition: opacity .2s; }
-    .alf-ml-th:hover .alf-ml-th-hint, .alf-ml-th:focus-visible .alf-ml-th-hint { opacity: 1; }
     .alf-ml-row:hover td, .alf-ml-row:focus-visible td, .alf-ml-row:focus-within td { background: rgba(21,32,57,0.55); }
     .alf-ml-row:hover .alf-ml-title, .alf-ml-row:focus-visible .alf-ml-title, .alf-ml-row:focus-within .alf-ml-title { color: ${C.text} !important; }
     .alf-ml-gem { opacity: .3; transition: opacity .25s; }

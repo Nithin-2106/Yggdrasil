@@ -3,8 +3,9 @@ import { useId, useRef } from 'react'
 import { C, FONT, TYPE_COLOR } from '../theme'
 import { Filigree, RuneStone, KnotRule } from '../ornaments'
 import { useDialog } from '../a11y'
-import { SORT_OPTIONS, TYPE_FILTERS, sortDirLabel, sortAria } from './listModel'
-import { CloseIcon, ArrowIcon, RereadIcon, CheckIcon } from './icons'
+import { SORT_OPTIONS, TYPE_FILTERS, dirLabel, defaultDir } from './listModel'
+import { SortOptions } from '../../../components/SortControls'
+import { CloseIcon, CheckIcon } from './icons'
 
 // ── Sort + type filter sheet (glass) ─────────────────────────────────────────
 const sheetLabel = {
@@ -13,9 +14,8 @@ const sheetLabel = {
 }
 
 export default function FilterPopup({ sort, selectedTypes, onToggleType, onClose, isCompact }) {
-  const { chain, isDefault, toggle, remove, reset } = sort
+  const { chain, toggle, reset } = sort
   const headingId = useId()
-  const sortLabelId = useId()
   const typeLabelId = useId()
   const sheetRef  = useRef(null)
 
@@ -80,68 +80,13 @@ export default function FilterPopup({ sort, selectedTypes, onToggleType, onClose
 
         <KnotRule color={C.gold} style={{ marginBottom: 16 }} />
 
-        <div id={sortLabelId} style={{ ...sheetLabel, marginBottom: 6 }}>SORT BY</div>
-        <p style={{ margin: '0 0 12px', fontFamily: FONT.story, fontStyle: 'italic', fontSize: 14.5, color: C.textDim, lineHeight: 1.35 }}>
-          {isDefault
-            ? 'Tap one to sort by it. Tap more to sort within it (up to 3).'
-            : chain.length < 3
-              ? 'Tap another to sort within this order. Tap a numbered one to reverse it.'
-              : 'Tap a numbered one to reverse it.'}
-        </p>
-        <div role="group" aria-labelledby={sortLabelId} style={{ display: 'flex', flexWrap: 'wrap', gap: 8, marginBottom: 14 }}>
-          {SORT_OPTIONS.map(opt => {
-            const level  = chain.findIndex(s => s.key === opt.key)
-            const active = level >= 0
-            const dir    = active ? chain[level].dir : null
-            return (
-              <button
-                key={opt.key}
-                type="button"
-                data-sort=""
-                onClick={() => toggle(opt.key)}
-                aria-pressed={active}
-                aria-label={sortAria(opt.label, opt.key, chain)}
-                style={{
-                  ...pill,
-                  color: active ? C.bg : C.textMuted,
-                  background: active ? C.primary : 'rgba(255,255,255,0.03)',
-                  border: `1px solid ${active ? C.primary : 'rgba(255,255,255,0.1)'}`,
-                  boxShadow: active ? `0 0 16px ${C.primary}44` : 'none',
-                  paddingLeft: active && chain.length > 1 ? 10 : 16,
-                }}
-              >
-                {active && chain.length > 1 && (
-                  <span aria-hidden="true" style={{
-                    display: 'inline-grid', placeItems: 'center', width: 18, height: 18, borderRadius: '50%',
-                    fontSize: 10, fontWeight: 700, color: C.primary, background: C.bg,
-                  }}>{level + 1}</span>
-                )}
-                {opt.label}
-                {active && <ArrowIcon dir={dir} size={12} />}
-                {active && <span style={{ fontFamily: FONT.story, fontStyle: 'italic', fontSize: 13, letterSpacing: 0, fontWeight: 600 }}>{sortDirLabel(opt.key, dir)}</span>}
-              </button>
-            )
-          })}
-        </div>
-        <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap', marginBottom: 22 }}>
-          {!isDefault && chain.length > 1 && (
-            <button type="button" onClick={() => remove(chain[chain.length - 1].key)} style={{
-              ...pill, color: C.textMuted, background: 'transparent', border: '1px solid rgba(255,255,255,0.12)',
-            }}>
-              Drop level {chain.length}
-            </button>
-          )}
-          {!isDefault && (
-            <button type="button" onClick={reset} style={{
-              ...pill, color: C.gold, background: C.goldSoft, border: `1px solid ${C.gold}55`,
-            }}>
-              <RereadIcon size={13} />
-              Reset to Date Added
-            </button>
-          )}
-        </div>
+        <div style={sheetLabel}>SORT BY</div>
+        <SortOptions
+          options={SORT_OPTIONS} chain={chain} onSort={toggle} onReset={reset}
+          C={C} FONT={FONT} dirLabel={dirLabel} defaultDir={defaultDir}
+        />
 
-        <div id={typeLabelId} style={sheetLabel}>TYPE</div>
+        <div id={typeLabelId} style={{ ...sheetLabel, marginTop: 22 }}>TYPE</div>
         <div role="group" aria-labelledby={typeLabelId} style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
           {TYPE_FILTERS.map(({ type, label }) => {
             const checked = selectedTypes.includes(type)

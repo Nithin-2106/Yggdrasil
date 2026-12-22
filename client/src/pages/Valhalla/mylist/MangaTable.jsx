@@ -7,75 +7,11 @@ import { infoPath } from '../links'
 import { PendingSyncMark } from '../ui'
 import { TagLine } from '../../../components/Tags'
 import { BehindChip } from '../quickActions'
-import { sortDirLabel, sortAria, formatDate } from './listModel'
+import { formatDate } from './listModel'
 import { FEATURE_VARS, placeholder } from './styleBits'
-import { ArrowIcon, SortBothIcon } from './icons'
 import {
   ProgressDisplay, EditButton, StatusChip, TypeBadge, FormatBadge, ScoreDisplay, ReadCountDisplay, AddedCell,
 } from './pieces'
-
-// ── Table header cell ─────────────────────────────────────────────────────────
-// The small numbered disc that shows a column's place in a multi-column sort
-function LevelBadge({ n, size = 16 }) {
-  return (
-    <span aria-hidden="true" style={{
-      display: 'inline-grid', placeItems: 'center', width: size, height: size, borderRadius: '50%', flexShrink: 0,
-      fontFamily: FONT.display, fontSize: size * 0.62, fontWeight: 700, letterSpacing: 0, lineHeight: 1,
-      color: C.bg, background: C.gold,
-    }}>{n}</span>
-  )
-}
-
-
-export function HeaderCell({ col, chain, onSort }) {
-  const level    = col.sortable ? chain.findIndex(s => s.key === col.key) : -1
-  const isActive = level >= 0
-  const sortDir  = isActive ? chain[level].dir : null
-  // aria-sort belongs on the column the table is primarily sorted by
-  const ariaSort = col.sortable ? (level === 0 ? (sortDir === 'asc' ? 'ascending' : 'descending') : 'none') : undefined
-  const labelStyle = {
-    fontFamily: FONT.display, fontSize: 10, letterSpacing: '0.12em', fontWeight: 700, textTransform: 'uppercase',
-    whiteSpace: 'nowrap',
-  }
-
-  return (
-    <th
-      scope="col"
-      aria-sort={ariaSort}
-      style={{
-        width: col.width, padding: 0, textAlign: col.align,
-        borderBottom: `1px solid ${isActive ? C.gold + '66' : C.borderGold}`,
-        background: isActive ? `linear-gradient(180deg, transparent, ${C.goldSoft})` : 'transparent',
-      }}
-    >
-      {col.sortable ? (
-        <button
-          type="button"
-          className="val-ml-th"
-          onClick={() => onSort(col.key)}
-          aria-label={sortAria(col.label, col.key, chain)}
-          title={isActive ? `${sortDirLabel(col.key, sortDir)} (click to reverse)` : chain.length < 3 ? 'Click to sort by this too' : 'Click to sort by this'}
-          style={{
-            ...labelStyle,
-            width: '100%', minHeight: 50, padding: '0 12px',
-            display: 'flex', alignItems: 'center', gap: 6,
-            justifyContent: col.align === 'center' ? 'center' : 'flex-start',
-            color: isActive ? C.gold : C.textMuted,
-            background: 'transparent', border: 'none', cursor: 'pointer',
-          }}
-        >
-          {col.label}
-          <span className={isActive ? undefined : 'val-ml-th-hint'} style={{ display: 'inline-flex', alignItems: 'center', gap: 4, color: isActive ? C.gold : C.textDim }}>
-            {isActive ? <ArrowIcon dir={sortDir} size={12} /> : <SortBothIcon size={12} />}
-            {isActive && chain.length > 1 && <LevelBadge n={level + 1} />}
-          </span>
-        </button>
-      ) : (
-        <span style={{ ...labelStyle, display: 'block', padding: '0 12px', lineHeight: '50px', color: C.textMuted }}>{col.label}</span>
-      )}
-    </th>
-  )
-}
 
 // ── Manga row (desktop table) ───────────────────────────────────────────────
 export function MangaRow({ manga, index, onNavigate, onEdit, narrow, behind, onTag }) {

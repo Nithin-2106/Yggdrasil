@@ -3,8 +3,9 @@ import { useEffect, useId } from 'react'
 import { C, FONT, TYPE_COLOR } from '../theme'
 import { Filigree, RuneStone, KnotRule } from '../ornaments'
 import { useDialog } from '../useDialog'
-import { CloseIcon, ArrowIcon, CheckIcon } from './icons'
-import { SORT_OPTIONS, COUNTRY_FILTERS, dirLabel } from './listConfig'
+import { CloseIcon, CheckIcon } from './icons'
+import { SORT_OPTIONS, COUNTRY_FILTERS, dirLabel, defaultDir } from './listConfig'
+import { SortOptions } from '../../../components/SortControls'
 
 // ── Sort + country filter popup (glass sheet) ────────────────────────────────
 const sheetLabel = {
@@ -12,7 +13,7 @@ const sheetLabel = {
   color: C.textDim, marginBottom: 10,
 }
 
-export default function FilterPopup({ chain, isDefault, onSort, onReset, selectedCountries, onToggleCountry, onClose, isCompact }) {
+export default function FilterPopup({ chain, onSort, onReset, selectedCountries, onToggleCountry, onClose, isCompact }) {
   const headingId = useId()
   // Focus moves into the sheet on open and back to the opener on close;
   // Escape closes; the page behind doesn't scroll.
@@ -70,66 +71,13 @@ export default function FilterPopup({ chain, isDefault, onSort, onReset, selecte
 
         <KnotRule color={C.gold} style={{ marginBottom: 16 }} />
 
-        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10, marginBottom: 10 }}>
-          <div style={{ ...sheetLabel, marginBottom: 0 }}>SORT BY</div>
-          {!isDefault && (
-            <button
-              type="button"
-              onClick={onReset}
-              style={{
-                fontFamily: FONT.display, fontSize: 10.5, fontWeight: 600, letterSpacing: '0.16em',
-                color: C.textMuted, background: 'transparent', border: '1px solid rgba(255,255,255,0.12)',
-                borderRadius: 999, padding: '0 16px', minHeight: 44, cursor: 'pointer',
-                WebkitTapHighlightColor: 'transparent', touchAction: 'manipulation',
-              }}
-            >RESET</button>
-          )}
-        </div>
-        <p style={{ margin: '0 0 12px', fontFamily: FONT.story, fontStyle: 'italic', fontSize: 15, color: C.textMuted, lineHeight: 1.4 }}>
-          {isDefault
-            ? 'Tap one to sort by it, then another to sort within it (e.g. Country, then My Score).'
-            : 'Tap another to add it as the next level; tap a numbered one to reverse it.'}
-        </p>
-        <div role="group" aria-label="Sort by" style={{ display: 'flex', flexWrap: 'wrap', gap: 8, marginBottom: 22 }}>
-          {SORT_OPTIONS.map(opt => {
-            const level = chain.findIndex(s => s.key === opt.key)
-            const active = level >= 0
-            const dir = active ? chain[level].dir : null
-            const multi = chain.length > 1
-            return (
-              <button
-                key={opt.key}
-                type="button"
-                onClick={() => onSort(opt.key)}
-                aria-pressed={active}
-                aria-label={active
-                  ? `${opt.label}, ${multi ? `level ${level + 1}, ` : ''}${dirLabel(opt.key, dir)}. Tap to reverse.`
-                  : opt.label}
-                style={{
-                  fontFamily: FONT.display, fontSize: 11, fontWeight: 600, letterSpacing: '0.1em',
-                  color: active ? C.bg : C.textMuted,
-                  background: active ? C.primary : 'rgba(255,255,255,0.03)',
-                  border: `1px solid ${active ? C.primary : 'rgba(255,255,255,0.1)'}`,
-                  boxShadow: active ? `0 0 16px ${C.primary}44` : 'none',
-                  borderRadius: 999, padding: '0 16px', minHeight: 44, cursor: 'pointer',
-                  display: 'inline-flex', alignItems: 'center', gap: 7,
-                  WebkitTapHighlightColor: 'transparent', touchAction: 'manipulation',
-                }}
-              >
-                {active && multi && (
-                  <span aria-hidden="true" style={{
-                    display: 'inline-grid', placeItems: 'center', width: 18, height: 18, borderRadius: '50%',
-                    fontSize: 10, fontWeight: 700, letterSpacing: 0, color: C.primary, background: C.bg,
-                  }}>{level + 1}</span>
-                )}
-                {opt.label}
-                {active && <ArrowIcon dir={dir} size={12} />}
-              </button>
-            )
-          })}
-        </div>
+        <div style={sheetLabel}>SORT BY</div>
+        <SortOptions
+          options={SORT_OPTIONS} chain={chain} onSort={onSort} onReset={onReset}
+          C={C} FONT={FONT} dirLabel={dirLabel} defaultDir={defaultDir}
+        />
 
-        <div style={sheetLabel}>COUNTRY</div>
+        <div style={{ ...sheetLabel, marginTop: 22 }}>COUNTRY</div>
         <div role="group" aria-label="Country" style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
           {COUNTRY_FILTERS.map(({ type, label }) => {
             const checked = selectedCountries.includes(type)

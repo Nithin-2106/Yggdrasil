@@ -126,17 +126,6 @@ export function ProgressCell({ episodes }) {
   )
 }
 
-// Small numbered gem: which sort level a column is (1 = sorted first)
-export function LevelBadge({ n, inverted = false }) {
-  return (
-    <span aria-hidden="true" style={{
-      display: 'inline-grid', placeItems: 'center', width: 16, height: 16, borderRadius: '50%',
-      fontFamily: FONT.display, fontSize: 9.5, fontWeight: 700, letterSpacing: 0, lineHeight: 1,
-      color: inverted ? C.primary : C.bg, background: inverted ? C.bg : C.gold,
-    }}>{n}</span>
-  )
-}
-
 // "3 days ago", the full date on hover and for screen readers
 export function AddedCell({ at }) {
   if (!at || Number.isNaN(new Date(at).getTime())) {

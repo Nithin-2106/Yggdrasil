@@ -4,10 +4,11 @@
 import { C, FONT } from '../theme'
 import { ShieldEmblem, Filigree, RuneStone } from '../ornaments'
 import { behindOf } from '../chaptersBehind'
-import { tableMinWidth } from './listModel'
+import { SortHeaderCell } from '../../../components/SortControls'
+import { tableMinWidth, dirLabel, defaultDir } from './listModel'
 import { glass } from './styleBits'
 import { RereadIcon } from './icons'
-import { HeaderCell, MangaRow } from './MangaTable'
+import { MangaRow } from './MangaTable'
 import { MobileMangaCard, GridCard } from './MangaCards'
 import { EmptyNotice, EmptyState } from './EmptyNotice'
 
@@ -73,7 +74,7 @@ export default function ListBody({
           <thead>
             <tr>
               {columns.map(col => (
-                <HeaderCell key={col.key} col={col} chain={sortChain} onSort={toggleSort} />
+                <SortHeaderCell key={col.key} col={col} chain={sortChain} onSort={toggleSort} C={C} FONT={FONT} dirLabel={dirLabel} defaultDir={defaultDir} />
               ))}
             </tr>
           </thead>

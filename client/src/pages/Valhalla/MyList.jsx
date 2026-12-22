@@ -61,7 +61,7 @@ export default function MyList({ onNavigate, onDialogChange }) {
   // Multi-column sort: ?sort=type.asc,rating.desc (old ?sort=&dir= links
   // still work). The first column picked groups, the next sorts within it.
   const sort = useSortChain({ validKeys: SORT_KEYS, defaultChain: DEFAULT_CHAIN, defaultDir })
-  const { chain: sortChain, isDefault: sortIsDefault, toggle: toggleSort } = sort
+  const { chain: sortChain, order, isDefault: sortIsDefault, toggle: toggleSort } = sort
   const offlineCopy = useListIsOfflineCopy(user)
   const typesParam  = params.get('types')
   const selectedTypes = useMemo(
@@ -148,8 +148,8 @@ export default function MyList({ onNavigate, onDialogChange }) {
 
     // Each level in turn; missing values (no score, not Reading for "Most
     // behind"…) go last at every level, whichever way it runs
-    return [...list].sort(compareByChain(sortChain, (m, key) => sortValue(m, key, latest), tieBreak))
-  }, [narrowedList, activeTab, activeSmart, sortChain, latest])
+    return [...list].sort(compareByChain(order, (m, key) => sortValue(m, key, latest), tieBreak))
+  }, [narrowedList, activeTab, activeSmart, order, latest])
 
   const typeFilteredEmpty = typesNarrowed && manga.length > 0
   const emptyProps = {

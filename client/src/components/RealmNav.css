@@ -4,12 +4,9 @@
    palette changes.
 
    Desktop (1024px+), one flex row:
-     [mark] | Dashboard · My List · Discover ▾   …   [search  Ctrl K] [tree] [profile]
-   The mark and the pages never shrink; the actions take the rest and the
-   search field gives way first (its basis is clamp(260px, 30vw, 440px),
-   down to 200px). Measured with Cinzel caps, the widest realm (Midgard)
-   needs about 910px at 1024, so every width from 1024 up fits with room to
-   spare. From 1760px the tree button also shows its name.
+     [mark] | Dashboard · My List · Discover ▾   …   [search  Ctrl K] [tree Yggdrasil] [profile]
+   The mark and the pages never shrink; the search field stays short
+   (clamp(180px, 17vw, 250px)) and gives way first, down to 150px.
 
    Phones and tablets (below 1024px):
      [mark]   …   [search] [menu] [profile], 44px targets. */
@@ -216,20 +213,21 @@
 }
 .rn-bar.is-compact .rn-btn { width: 44px; height: 44px; border-radius: 12px; }
 
-/* Yggdrasil: a round tree button, with its name from 1760px */
-.rn-tree { color: var(--rn-gold); border-color: var(--rn-line-gold); background: color-mix(in srgb, var(--rn-gold) 6%, transparent); }
-.rn-tree-label { display: none; }
+/* Yggdrasil: the tree and its name */
+.rn-tree { padding: 0 14px 0 11px; color: var(--rn-gold); border-color: var(--rn-line-gold); background: color-mix(in srgb, var(--rn-gold) 6%, transparent); }
 .rn-tree:hover, .rn-tree-block:hover {
   color: var(--rn-bg); border-color: var(--rn-gold);
   background: linear-gradient(135deg, var(--rn-gold), color-mix(in srgb, var(--rn-gold) 78%, #6b4a1a));
   box-shadow: 0 0 24px color-mix(in srgb, var(--rn-gold) 27%, transparent);
 }
-@media (min-width: 1760px) {
-  .rn-tree { padding: 0 18px 0 14px; gap: 9px; }
-  .rn-tree .rn-tree-label { display: inline; }
-}
 .rn-tree-label {
   font-family: var(--rn-display); font-size: 11px; font-weight: 600; letter-spacing: .24em; text-transform: uppercase;
+}
+/* Small laptops: tighter lettering keeps the name on the bar */
+.rn-tree .rn-tree-label { font-size: 10px; letter-spacing: .12em; }
+@media (min-width: 1280px) {
+  .rn-tree { padding: 0 18px 0 14px; gap: 9px; }
+  .rn-tree .rn-tree-label { font-size: 11px; letter-spacing: .24em; }
 }
 
 /* Menu button */
@@ -246,7 +244,7 @@
 .rn-burger-icon.is-open > span:nth-child(3) { transform: translateY(-6.2px) rotate(-45deg); }
 
 /* ── Search field (NavSearch.jsx) ────────────────────────────────────────── */
-.rn-search { position: relative; flex: 0 1 clamp(260px, 30vw, 440px); min-width: 200px; }
+.rn-search { position: relative; flex: 0 1 clamp(180px, 17vw, 250px); min-width: 150px; }
 .rn-search-field { position: relative; display: flex; align-items: center; }
 .rn-search-glyph {
   position: absolute; left: 14px; top: 50%; transform: translateY(-50%);
@@ -282,6 +280,11 @@
   font-family: var(--rn-display); font-size: 9.5px; font-weight: 600; letter-spacing: .08em; line-height: 1;
   color: var(--rn-muted); padding: 5px 7px; border-radius: 999px; white-space: nowrap;
   border: 1px solid var(--rn-line-gold); background: color-mix(in srgb, var(--rn-gold) 6%, transparent);
+}
+/* small laptops: the short field keeps its room for text */
+@media (max-width: 1279px) {
+  .rn-search-kbd { display: none; }
+  .rn-search:not(.is-mobile) .rn-search-input { padding-right: 36px; }
 }
 .rn-search-clear {
   position: absolute; right: 4px; top: 50%; transform: translateY(-50%);
@@ -456,7 +459,6 @@
   -webkit-tap-highlight-color: transparent;
   transition: color .3s ease, background .3s ease, border-color .3s ease, box-shadow .3s ease;
 }
-.rn-tree-block .rn-tree-label { display: inline; }
 
 /* ── Motion ──────────────────────────────────────────────────────────────── */
 @keyframes rn-pop { from { opacity: 0; transform: translate(-50%, -6px); } to { opacity: 1; transform: translate(-50%, 0); } }

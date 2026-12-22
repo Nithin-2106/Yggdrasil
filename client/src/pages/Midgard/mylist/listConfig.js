@@ -11,7 +11,7 @@ export const STATUS_TABS = ['All', 'Watching', 'Completed', 'Plan to Watch', 'On
 
 // Same runes as the Info page's status chips. On Hold uses Isa (ice).
 export const STATUS_CONFIG = {
-  'All':           { color: C.gold,                         rune: 'ᚨ' },
+  'All':           { color: C.text,                         rune: 'ᚨ' },
   'Watching':      { color: STATUS_COLOR.Watching,          rune: 'ᚹ' },
   'Completed':     { color: STATUS_COLOR.Completed,         rune: 'ᚲ' },
   'Plan to Watch': { color: STATUS_COLOR['Plan to Watch'],  rune: 'ᛈ' },

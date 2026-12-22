@@ -1,10 +1,11 @@
 // Multi-column sorting for My List, like MyDramaList: click "Country" then
 // "Score" and the list is grouped by country with the best-rated first in
-// each. Each further column becomes the next tie-breaker (up to 3). Clicking
-// a column that's already in the chain flips its direction.
+// each. Each further column becomes the next tie-breaker (up to 3). Each
+// column cycles: sorted, reversed, not sorted.
 //
 // The chain lives in the URL (?sort=country.asc,rating.desc) so Back keeps
-// it; a fresh visit starts from the default order (newest added first).
+// it. With no column sorted the list is in its default order (newest added
+// first).
 import { useCallback, useMemo, useRef } from 'react'
 import { useSearchParams } from 'react-router-dom'
 
@@ -53,18 +54,19 @@ export function compareByChain(chain, valueOf, tieBreak) {
 
 /**
  * The chain one click on `key` leads to, from `now`:
- * - a column already in the chain flips direction (and keeps doing so on
- *   every further click),
- * - the first new column replaces the default order,
- * - any other new column becomes the next tie-breaker (past 3 levels the
- *   oldest tie-breaker drops off; the first, the grouping, stays).
+ * - a new column joins as the last level, in its natural direction (past 3
+ *   levels the oldest tie-breaker drops off; the first, the grouping, stays),
+ * - a second click reverses it,
+ * - a third click takes it out of the sort.
  */
-export function toggleChain(now, key, { defaultChain, defaultDir = () => 'desc' }) {
+export function toggleChain(now, key, defaultDir = () => 'desc') {
   const i = now.findIndex(s => s.key === key)
-  if (i >= 0) return now.map((s, j) => (j === i ? { ...s, dir: s.dir === 'asc' ? 'desc' : 'asc' } : s))
-  const level = { key, dir: defaultDir(key) }
-  if (formatSortChain(now) === formatSortChain(defaultChain)) return [level]
-  const next = [...now, level]
+  if (i >= 0) {
+    const first = defaultDir(key)
+    if (now[i].dir !== first) return now.filter((_, j) => j !== i)
+    return now.map((s, j) => (j === i ? { ...s, dir: first === 'asc' ? 'desc' : 'asc' } : s))
+  }
+  const next = [...now, { key, dir: defaultDir(key) }]
   return next.length > MAX_SORT_LEVELS ? [next[0], ...next.slice(-(MAX_SORT_LEVELS - 1))] : next
 }
 
@@ -77,7 +79,7 @@ export function toggleChain(now, key, { defaultChain, defaultDir = () => 'desc' 
  * click's direction instead of flipping it.
  *
  * `pending` is the last write ({ next, text }: the chain and its URL text,
- * null for the default). It is what clicks build on for as long as it is
+ * null for no sort). It is what clicks build on for as long as it is
  * still in the address bar (`urlNow`, read straight from the browser);
  * once something else replaced it there (Back, a link), the chain on
  * screen wins. Without a browser URL to check, it counts until the screen
@@ -96,10 +98,10 @@ const urlParam = param => {
 
 /**
  * useSortChain({ validKeys, defaultChain, defaultDir })
- * → { chain, isDefault, toggle(key), remove(key), reset() }
+ * → { chain, order, isDefault, toggle(key), reset() }
  *
- * The chain lives in the URL only (?sort=…), so Back and reloads keep it,
- * and every fresh visit to My List starts from the default order.
+ * `chain` is what the reader sorted by (empty: nothing); `order` is what to
+ * sort the list with, the default order when nothing is chosen.
  */
 export function useSortChain({ validKeys, defaultChain, defaultDir = () => 'desc', param = 'sort' }) {
   const [searchParams, setSearchParams] = useSearchParams()
@@ -112,35 +114,30 @@ export function useSortChain({ validKeys, defaultChain, defaultDir = () => 'desc
       const d = searchParams.get('dir')
       parsed = [{ key: fromUrl, dir: d === 'asc' || d === 'desc' ? d : defaultDir(fromUrl) }]
     }
-    return parsed.length ? parsed : defaultChain
-  }, [fromUrl, searchParams, validKeys, defaultChain, defaultDir])
+    return parsed
+  }, [fromUrl, searchParams, validKeys, defaultDir])
 
-  const isDefault = formatSortChain(chain) === formatSortChain(defaultChain)
+  const isDefault = chain.length === 0
+  const order = isDefault ? defaultChain : chain
 
   const pending = useRef(null)
   const latest = useCallback(() => chainToBuildOn(chain, pending.current, urlParam(param)), [chain, param])
 
   const write = useCallback(next => {
-    const text = formatSortChain(next)
-    const isDef = text === formatSortChain(defaultChain)
-    pending.current = { next, text: isDef ? null : text }
+    const text = formatSortChain(next) || null
+    pending.current = { next, text }
     setSearchParams(prev => {
       const p = new URLSearchParams(prev)
       p.delete('dir')
-      if (isDef) p.delete(param)
-      else p.set(param, text)
+      if (text) p.set(param, text)
+      else p.delete(param)
       return p
     }, { replace: true })
-  }, [defaultChain, param, setSearchParams])
+  }, [param, setSearchParams])
 
-  const toggle = useCallback(key => write(toggleChain(latest(), key, { defaultChain, defaultDir })), [latest, defaultChain, defaultDir, write])
+  const toggle = useCallback(key => write(toggleChain(latest(), key, defaultDir)), [latest, defaultDir, write])
 
-  const remove = useCallback(key => {
-    const next = latest().filter(s => s.key !== key)
-    write(next.length ? next : defaultChain)
-  }, [latest, defaultChain, write])
+  const reset = useCallback(() => write([]), [write])
 
-  const reset = useCallback(() => write(defaultChain), [defaultChain, write])
-
-  return { chain, isDefault, toggle, remove, reset }
+  return { chain, order, isDefault, toggle, reset }
 }

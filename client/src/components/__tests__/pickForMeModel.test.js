@@ -2,7 +2,7 @@ import { describe, it, expect } from 'vitest'
 import { matchesRules } from '../../utils/smartLists'
 import {
   statusName, statusLabel, statusValue, smartValue, inSource, sourcePool, narrowPool,
-  lengthBand, lengthHint, lengthText, topGenres, drawFrom, DEFAULT_SOURCE,
+  lengthBand, lengthHint, lengthText, topGenres, drawFrom, addShown, DEFAULT_SOURCE,
 } from '../pickForMeModel'
 
 const e = (id, realm, extra = {}) => ({ _id: id, _realm: realm, title: id, ...extra })
@@ -101,10 +101,46 @@ describe('narrowing and drawing', () => {
   it('lists genres by use', () => {
     expect(topGenres(anime)).toEqual(['Action', 'Drama', 'Romance'])
   })
-  it('never draws the same title twice in a row when there is another', () => {
-    for (const r of [0, 0.3, 0.6, 0.999]) expect(drawFrom(anime, 'a1', () => r)._id).not.toBe('a1')
-    expect(drawFrom([anime[0]], 'a1', () => 0.5)._id).toBe('a1')
-    expect(drawFrom([], 'a1')).toBeNull()
-    expect(drawFrom(anime, null, () => 0.999)._id).toBe('a5')
+})
+
+describe('the draw', () => {
+  const deck = n => Array.from({ length: n }, (_, i) => e(`t${i}`, 'anime', { title: `Tale ${'abcdefghijklmnopqrstuvwxyz'[i]}x` }))
+  const deal = (pool, n, shown = []) => {
+    const out = []
+    for (let i = 0; i < n; i++) {
+      const id = drawFrom(pool, shown)._id
+      out.push(id)
+      shown = addShown(shown, id)
+    }
+    return out
+  }
+
+  it('copes with empty and single pools', () => {
+    expect(drawFrom([])).toBeNull()
+    expect(drawFrom([anime[0]], ['a1'])._id).toBe('a1')
+    expect(drawFrom(anime, [], 0.999)._id).toBe('a5')
+  })
+
+  it('shows every title once before any comes back', () => {
+    for (let run = 0; run < 20; run++) expect(new Set(deal(deck(20), 20)).size).toBe(20)
+  })
+
+  it('then keeps repeats at least half the pool apart', () => {
+    const out = deal(deck(20), 200)
+    out.forEach((id, i) => expect(out.slice(Math.max(0, i - 10), i)).not.toContain(id))
+  })
+
+  it('remembers across filters: a narrower pool starts with its unseen titles', () => {
+    for (const r of [0, 0.5, 0.99]) expect(drawFrom(anime.slice(0, 3), ['a1', 'a3', 'm1'], r)._id).toBe('a2')
+  })
+
+  it('leaves another season of a recent pick for later', () => {
+    const pool = [e('s1', 'anime', { title: 'Slime' }), e('s2', 'anime', { title: 'Slime Season 2' }), e('x', 'anime', { title: 'Frieren' })]
+    for (const r of [0, 0.5, 0.99]) expect(drawFrom(pool, ['s1'], r)._id).toBe('x')
+    expect(drawFrom(pool.slice(0, 2), ['s1'])._id).toBe('s2')
+  })
+
+  it('keeps each id once, latest last', () => {
+    expect(addShown(['a', 'b', 'c'], 'a')).toEqual(['b', 'c', 'a'])
   })
 })

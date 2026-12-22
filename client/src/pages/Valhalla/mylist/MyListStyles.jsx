@@ -6,9 +6,6 @@ import { C } from '../theme'
 export default function MyListStyles() {
   return (
       <style>{`
-        .val-ml-th:hover { color: ${C.text} !important; }
-        .val-ml-th-hint { opacity: .35; transition: opacity .2s; }
-        .val-ml-th:hover .val-ml-th-hint, .val-ml-th:focus-visible .val-ml-th-hint { opacity: 1; }
         .val-ml-row:hover td, .val-ml-row:focus-visible td, .val-ml-row:has(.val-ml-link:focus-visible) td { background: rgba(38,26,19,0.55); }
         .val-ml-row:hover .val-ml-title, .val-ml-row:focus-visible .val-ml-title, .val-ml-row:has(.val-ml-link:focus-visible) .val-ml-title { color: ${C.text} !important; }
         .val-ml-link::after { content: ''; position: absolute; inset: 0; }

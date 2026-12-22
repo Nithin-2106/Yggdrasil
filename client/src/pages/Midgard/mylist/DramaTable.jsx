@@ -1,11 +1,11 @@
 // client/src/pages/Midgard/mylist/DramaTable.jsx
 // The desktop table: sortable column headers over one row per entry
-import { C } from '../theme'
+import { C, FONT } from '../theme'
 import { Filigree } from '../ornaments'
-import { HeaderCell } from './cells'
+import { SortHeaderCell } from '../../../components/SortControls'
 import { DramaRow } from './DramaRows'
 import { EmptyState } from './EmptyNotice'
-import { tableMinWidth } from './listConfig'
+import { tableMinWidth, dirLabel, defaultDir } from './listConfig'
 
 const glass = {
   position: 'relative', borderRadius: 16,
@@ -23,7 +23,7 @@ export default function DramaTable({ columns, chain, onSort, entries, emptyProps
           <thead>
             <tr>
               {columns.map(col => (
-                <HeaderCell key={col.key} col={col} chain={chain} onSort={onSort} />
+                <SortHeaderCell key={col.key} col={col} chain={chain} onSort={onSort} C={C} FONT={FONT} dirLabel={dirLabel} defaultDir={defaultDir} />
               ))}
             </tr>
           </thead>

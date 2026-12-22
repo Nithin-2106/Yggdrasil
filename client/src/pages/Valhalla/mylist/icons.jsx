@@ -11,22 +11,6 @@ export function CloseIcon({ size = 14 }) {
   )
 }
 
-export function ArrowIcon({ dir = 'asc', size = 12 }) {
-  return (
-    <svg width={size} height={size} viewBox="0 0 24 24" {...svgBase} strokeWidth="2.2">
-      {dir === 'asc' ? <path d="M12 19V5M6 11l6-6 6 6" /> : <path d="M12 5v14M6 13l6 6 6-6" />}
-    </svg>
-  )
-}
-
-export function SortBothIcon({ size = 12 }) {
-  return (
-    <svg width={size} height={size} viewBox="0 0 24 24" {...svgBase} strokeWidth="2">
-      <path d="M8 10l4-4 4 4M8 14l4 4 4-4" />
-    </svg>
-  )
-}
-
 export function RereadIcon({ size = 13 }) {
   return (
     <svg width={size} height={size} viewBox="0 0 24 24" {...svgBase} strokeWidth="1.9">

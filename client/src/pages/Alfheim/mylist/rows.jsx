@@ -1,5 +1,5 @@
 // client/src/pages/Alfheim/mylist/rows.jsx
-// The desktop table's header cells and rows, and the phone cards
+// The desktop table's rows, and the phone cards
 import { Link } from 'react-router-dom'
 import { C, FONT, FORMAT_COLOR, STATUS_COLOR } from '../theme'
 import { ElvenStar } from '../ornaments'
@@ -9,11 +9,11 @@ import { SyncMarker } from '../SyncMarker'
 import RelativeDate from '../RelativeDate'
 import { TagLine } from '../../../components/Tags'
 import { themeVars } from '../../../components/featureTheme'
-import { DEFAULT_CHAIN, dirLabel, formatDate, scoreColor, progressText, editTarget } from './listConfig'
-import { ArrowIcon, SortBothIcon, RewatchIcon, StarIcon, CalendarIcon } from './icons'
+import { formatDate, scoreColor, progressText, editTarget } from './listConfig'
+import { RewatchIcon, StarIcon, CalendarIcon } from './icons'
 import {
   EditButton, StatusChip, FormatBadge, PosterBadge, ScoreDisplay, WatchCountDisplay,
-  ProgressBar, ProgressCell, LevelBadge, AddedCell,
+  ProgressBar, ProgressCell, AddedCell,
 } from './cells'
 
 const placeholder = (size = 18) => (
@@ -24,60 +24,6 @@ const placeholder = (size = 18) => (
     <ElvenStar size={size} color={C.textDim} strokeWidth={1.2} />
   </div>
 )
-
-// ── Table header cell ─────────────────────────────────────────────────────────
-export function HeaderCell({ col, chain, onSort }) {
-  const level    = col.sortable ? chain.findIndex(s => s.key === col.key) : -1
-  const isActive = level >= 0
-  const sortDir  = isActive ? chain[level].dir : null
-  // aria-sort belongs on the primary sort column only
-  const ariaSort = col.sortable ? (level === 0 ? (sortDir === 'asc' ? 'ascending' : 'descending') : 'none') : undefined
-  const showLevel = isActive && chain.length > 1
-  const labelStyle = {
-    fontFamily: FONT.display, fontSize: 10, letterSpacing: '0.12em', fontWeight: 700, textTransform: 'uppercase',
-    whiteSpace: 'nowrap',
-  }
-
-  return (
-    <th
-      scope="col"
-      aria-sort={ariaSort}
-      style={{
-        width: col.width, padding: 0, textAlign: col.align,
-        borderBottom: `1px solid ${isActive ? C.gold + '66' : C.borderGold}`,
-        background: isActive ? `linear-gradient(180deg, transparent, ${C.goldSoft})` : 'transparent',
-      }}
-    >
-      {col.sortable ? (
-        <button
-          type="button"
-          className="alf-ml-th"
-          onClick={() => onSort(col.key)}
-          aria-label={isActive
-            ? `${col.label}: ${showLevel ? `sort level ${level + 1}, ` : ''}${dirLabel(col.key, sortDir)}. Activate to reverse.`
-            : `Sort by ${col.label}${chain.length === 1 && chain[0].key === DEFAULT_CHAIN[0].key && chain[0].dir === DEFAULT_CHAIN[0].dir ? '' : ', added as the next level'}`}
-          title={isActive ? `${dirLabel(col.key, sortDir)} (click to reverse)` : 'Click to sort; click another column to sort within it'}
-          style={{
-            ...labelStyle,
-            width: '100%', minHeight: 50, padding: '0 12px',
-            display: 'flex', alignItems: 'center', gap: 6,
-            justifyContent: col.align === 'center' ? 'center' : 'flex-start',
-            color: isActive ? C.gold : C.textMuted,
-            background: 'transparent', border: 'none', cursor: 'pointer',
-          }}
-        >
-          {col.label}
-          <span className={isActive ? undefined : 'alf-ml-th-hint'} style={{ display: 'inline-flex', alignItems: 'center', gap: 3, color: isActive ? C.gold : C.textDim }}>
-            {isActive ? <ArrowIcon dir={sortDir} size={12} /> : <SortBothIcon size={12} />}
-            {showLevel && <LevelBadge n={level + 1} />}
-          </span>
-        </button>
-      ) : (
-        <span style={{ ...labelStyle, display: 'block', padding: '0 12px', lineHeight: '50px', color: C.textMuted }}>{col.label}</span>
-      )}
-    </th>
-  )
-}
 
 // ── Anime row (desktop table) ───────────────────────────────────────────────
 export function AnimeRow({ anime, index, onNavigate, onEdit, onTag, narrow }) {

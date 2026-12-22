@@ -30,7 +30,7 @@ export function useListFilters(dramas, signedIn) {
   }
   // Multi-level sort (?sort=country.asc,rating.desc), kept in the URL
   const sort = useSortChain({ validKeys: SORT_KEYS, defaultChain: DEFAULT_CHAIN, defaultDir })
-  const { chain: sortChain, isDefault: sortIsDefault } = sort
+  const { chain: sortChain, order, isDefault: sortIsDefault } = sort
   const countriesParam = searchParams.get('countries')
   const selectedCountries = useMemo(() => (
     countriesParam == null
@@ -104,8 +104,8 @@ export function useListFilters(dramas, signedIn) {
     }
 
     // Level by level; entries without a value go last at that level
-    return [...list].sort(compareByChain(sortChain, sortValue, tieBreak))
-  }, [narrowedList, activeTab, activeSmart, sortChain])
+    return [...list].sort(compareByChain(order, sortValue, tieBreak))
+  }, [narrowedList, activeTab, activeSmart, order])
 
   const narrowed = tagFilter
     ? `Nothing tagged #${tagFilter}${activeSmart ? ` in “${activeSmart.name}”` : effectiveTab !== 'All' ? ` under “${effectiveTab}”` : ''}`

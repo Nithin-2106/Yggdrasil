@@ -1,12 +1,12 @@
 // client/src/pages/Midgard/mylist/cells.jsx
 // The small pieces a My List row or card is made of: chips, badges, the
-// score and progress displays, the edit button and the table header cell.
+// score and progress displays and the edit button.
 import { C, FONT, STATUS_COLOR, TYPE_COLOR } from '../theme'
 import { episodeProgress } from '../entryShared'
 import { ratingLabel } from '../../../utils/display'
 import RelTime from '../RelTime'
-import { PencilIcon, StarIcon, RewatchIcon, ArrowIcon, SortBothIcon } from './icons'
-import { dirLabel, getCountry, progressText, scoreColor } from './listConfig'
+import { PencilIcon, StarIcon, RewatchIcon } from './icons'
+import { getCountry, progressText, scoreColor } from './listConfig'
 
 // Explicit edit control on each row/card. Stops the click (and Enter/Space,
 // which the row's key handler would otherwise swallow) from reaching the row.
@@ -140,74 +140,6 @@ export function ProgressDisplay({ drama }) {
         </span>
       )}
     </span>
-  )
-}
-
-// ── Table header cell ─────────────────────────────────────────────────────────
-// A sortable column in the sort chain shows its arrow and, when the list
-// is sorted by more than one column, its level (1 = primary). aria-sort
-// goes on the primary column only.
-function LevelBadge({ n }) {
-  return (
-    <span aria-hidden="true" style={{
-      display: 'inline-grid', placeItems: 'center', width: 16, height: 16, borderRadius: '50%',
-      fontSize: 9.5, fontWeight: 700, letterSpacing: 0, color: C.bg, background: C.gold,
-    }}>{n}</span>
-  )
-}
-
-export function HeaderCell({ col, chain, onSort }) {
-  const level = col.sortable ? chain.findIndex(s => s.key === col.key) : -1
-  const isActive = level >= 0
-  const sortDir = isActive ? chain[level].dir : null
-  const multi = chain.length > 1
-  const ariaSort = col.sortable
-    ? (level === 0 ? (sortDir === 'asc' ? 'ascending' : 'descending') : isActive ? undefined : 'none')
-    : undefined
-  const buttonLabel = isActive
-    ? `${col.label}: ${multi ? `sort level ${level + 1}, ` : ''}${dirLabel(col.key, sortDir)}. Click to reverse.`
-    : `Sort by ${col.label}${chain.length && !(chain.length === 1 && chain[0].key === 'createdAt') ? ' as the next level' : ''}`
-  const labelStyle = {
-    fontFamily: FONT.display, fontSize: 10, letterSpacing: '0.12em', fontWeight: 700, textTransform: 'uppercase',
-    whiteSpace: 'nowrap',
-  }
-
-  return (
-    <th
-      scope="col"
-      aria-sort={ariaSort}
-      style={{
-        width: col.width, padding: 0, textAlign: col.align,
-        borderBottom: `1px solid ${isActive ? C.gold + '66' : C.borderGold}`,
-        background: isActive ? `linear-gradient(180deg, transparent, ${C.goldSoft})` : 'transparent',
-      }}
-    >
-      {col.sortable ? (
-        <button
-          type="button"
-          className="mid-ml-th"
-          onClick={() => onSort(col.key)}
-          aria-label={buttonLabel}
-          title={isActive ? `${dirLabel(col.key, sortDir)} (click to reverse)` : 'Click to sort; click another column to sort within it'}
-          style={{
-            ...labelStyle,
-            width: '100%', minHeight: 50, padding: '0 12px',
-            display: 'flex', alignItems: 'center', gap: 6,
-            justifyContent: col.align === 'center' ? 'center' : 'flex-start',
-            color: isActive ? C.gold : C.textMuted,
-            background: 'transparent', border: 'none', cursor: 'pointer',
-          }}
-        >
-          {col.label}
-          {isActive && multi && <LevelBadge n={level + 1} />}
-          <span className={isActive ? undefined : 'mid-ml-th-hint'} style={{ display: 'inline-flex', color: isActive ? C.gold : C.textDim }}>
-            {isActive ? <ArrowIcon dir={sortDir} size={12} /> : <SortBothIcon size={12} />}
-          </span>
-        </button>
-      ) : (
-        <span style={{ ...labelStyle, display: 'block', padding: '0 12px', lineHeight: '50px', color: C.textMuted }}>{col.label}</span>
-      )}
-    </th>
   )
 }
 

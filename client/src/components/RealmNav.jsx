@@ -4,7 +4,7 @@
 // variables (RealmNav.css).
 //
 // Desktop (1024px and up), one 68px glass bar:
-//   [emblem + realm name]  Dashboard · My List · Discover ▾   …   [search      Ctrl K] [tree] [profile]
+//   [emblem + realm name]  Dashboard · My List · Discover ▾   …   [search  Ctrl K] [tree Yggdrasil] [profile]
 // "Discover" opens a two-column panel: Explore (Archive, Compare) and
 // Your saga (For You, History, Your taste). It is lit while Archive or
 // Compare is the current page.
