@@ -25,7 +25,7 @@ export default defineConfig([
       // TODO (tracked separately — NOT part of the CI/CD setup task):
       // eslint-plugin-react-hooks 7.1.1 added/tightened these rules and
       // they now flag pre-existing patterns used throughout every realm
-      // (ref-based infinite-scroll pools in BrowsePage, effect-driven
+      // (effect-driven
       // "load on mount" data fetching in Dashboard/InfoPage, and the
       // module-level axios.defaults mutation in AuthContext). Fixing
       // these properly means restructuring effects across 9+ files —

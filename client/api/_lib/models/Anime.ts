@@ -5,8 +5,8 @@ export interface IPlatform {
   url: string
 }
 
-export type AnimeStatus = 'Watching' | 'Completed' | 'Dropped' | 'Plan to Watch' | 'On Hold'
-export type AnimeFormat = 'Series' | 'Movie' | 'Special' | 'OVA'
+type AnimeStatus = 'Watching' | 'Completed' | 'Dropped' | 'Plan to Watch' | 'On Hold'
+type AnimeFormat = 'Series' | 'Movie' | 'Special' | 'OVA'
 
 export interface IAnime extends Document {
   title: string

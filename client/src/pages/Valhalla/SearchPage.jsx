@@ -10,19 +10,18 @@ import { ErrorNotice, AniListBusyNote } from './StatusNotes'
 import { useAuth } from '../../context/AuthContext'
 import { useMangaList } from './listCache'
 import { PeopleResults, SearchStart } from './SearchExtras'
-import { FILTERS, NO_RECENT } from './search/searchModel'
+import { FILTERS } from './search/searchModel'
 import { AdultToggle, SkeletonCard, FilterPill } from './search/searchUi'
 import ResultCard from './search/ResultCard'
 import EmptyResults from './search/EmptyResults'
 import SearchBar from './search/SearchBar'
 import { useMangaSearch } from './search/useMangaSearch'
 
-export default function SearchPage({ query: initialQuery, onSearch, recentSearches = NO_RECENT }) {
+export default function SearchPage({ query: initialQuery, onSearch, recentSearches }) {
   // The reader's list, for the "in my list" chips
   const { user, loading: authLoading } = useAuth()
   useMangaList(user, authLoading)
   const [query, setQuery]               = useState(initialQuery || '')
-  const [prevInitial, setPrevInitial]   = useState(initialQuery)
   const isCompact = useIsCompact()
   const {
     results, failed, loading, hasNext, loadingMore, moreFailed, includeAdult, searched, searchedTerm,
@@ -30,12 +29,6 @@ export default function SearchPage({ query: initialQuery, onSearch, recentSearch
   } = useMangaSearch({ initialQuery, onSearch, recentSearches })
 
   usePageTitle(initialQuery ? `Search: ${initialQuery} · Valhalla` : 'Search · Valhalla')
-
-  // Keep the input in sync when the URL query changes (navbar search, Back/Forward)
-  if (initialQuery !== prevInitial) {
-    setPrevInitial(initialQuery)
-    setQuery(initialQuery || '')
-  }
 
   return (
     <div style={{ width: '100%', minWidth: 0 }}>
@@ -167,7 +160,7 @@ export default function SearchPage({ query: initialQuery, onSearch, recentSearch
       )}
 
       {/* Pre-search prompt */}
-      {!searched && (
+      {!searched && !initialQuery && (
         <div className="val-section" style={{
           display: 'flex', flexDirection: 'column',
           alignItems: 'center', justifyContent: 'center', textAlign: 'center',
@@ -180,7 +173,7 @@ export default function SearchPage({ query: initialQuery, onSearch, recentSearch
           <KnotRule color={C.gold} style={{ width: 160, opacity: 0.4 }} />
         </div>
       )}
-      {!searched && <SearchStart isCompact={isCompact} />}
+      {!searched && !initialQuery && <SearchStart isCompact={isCompact} />}
     </div>
   )
 }

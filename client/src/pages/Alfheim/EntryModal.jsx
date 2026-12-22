@@ -14,6 +14,7 @@ import { useEntryForm } from './entry/useEntryForm'
 import RatingSlider from './entry/Rating'
 import Stepper from './entry/Stepper'
 import EntryModalStyles from './entry/EntryModalStyles'
+import { radioKeys } from '../../utils/radioKeys'
 
 const placeholder = (size = 30) => (
   <div style={{ width: '100%', height: '100%', display: 'grid', placeItems: 'center', background: `radial-gradient(circle at 50% 40%, ${C.surfaceHover}, ${C.bg})` }}>
@@ -165,7 +166,7 @@ export default function EntryModal({ animeData, existingEntry, onClose, onSaved,
               {/* Status as rune chips (same five options as before) */}
               <div>
                 <div id={fid('status')} style={lbl}>{runeMark('ᛊ')} Status</div>
-                <div role="radiogroup" aria-labelledby={fid('status')} style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
+                <div role="radiogroup" onKeyDown={radioKeys} aria-labelledby={fid('status')} style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
                   {STATUSES.map(s => {
                     const cfg = STATUS_CONFIG[s], on = form.status === s
                     return (

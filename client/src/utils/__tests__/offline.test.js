@@ -6,6 +6,7 @@ import { installOffline, flushOutbox, getOfflineStatus, clearOfflineData } from 
 let online = true
 let server = []
 const calls = []
+let beforeReply = null // runs once while the next change is on its way
 let nextId = 1
 
 function reply(config, status, data) {
@@ -26,6 +27,11 @@ axios.defaults.adapter = config => {
     err.code = 'ERR_NETWORK'
     err.config = config
     return Promise.reject(err)
+  }
+  if (beforeReply && config.method !== 'get') {
+    const run = beforeReply
+    beforeReply = null
+    return run().then(() => axios.defaults.adapter(config))
   }
   const body = typeof config.data === 'string' ? JSON.parse(config.data) : config.data
   const [, , , , id] = config.url.split('/')
@@ -137,6 +143,42 @@ describe('offline lists', () => {
     await flushOutbox()
     expect(getOfflineStatus().pending).toBe(0)
     expect(detail.failed[0].message).toMatch(/already in your list/)
+  })
+
+  // A change saved while the outbox is being sent
+  const during = change => { beforeReply = async () => { online = false; await change(); online = true } }
+
+  it('keeps an edit saved while the same edit is on its way', async () => {
+    await axios.get('/api/media/anime')
+    online = false
+    await axios.put('/api/media/anime/real0', { status: 'On Hold' })
+    online = true
+    during(() => axios.put('/api/media/anime/real0', { status: 'Dropped' }))
+    await flushOutbox()
+    expect(server.find(e => e._id === 'real0').status).toBe('Dropped')
+    expect(getOfflineStatus().pending).toBe(0)
+  })
+
+  it('an entry edited while its add is on its way ends up edited, once', async () => {
+    await axios.get('/api/media/anime')
+    online = false
+    const { data } = await axios.post('/api/media/anime', { anilistId: 5, title: 'Late', status: 'Watching' })
+    online = true
+    during(() => axios.put(`/api/media/anime/${data._id}`, { status: 'Completed' }))
+    await flushOutbox()
+    expect(server.filter(e => e.anilistId === 5).map(e => e.status)).toEqual(['Completed'])
+    expect(getOfflineStatus().pending).toBe(0)
+  })
+
+  it('an entry deleted while its add is on its way ends up deleted', async () => {
+    await axios.get('/api/media/anime')
+    online = false
+    const { data } = await axios.post('/api/media/anime', { anilistId: 6, title: 'Gone', status: 'Watching' })
+    online = true
+    during(() => axios.delete(`/api/media/anime/${data._id}`))
+    await flushOutbox()
+    expect(server.some(e => e.anilistId === 6)).toBe(false)
+    expect(getOfflineStatus().pending).toBe(0)
   })
 
   it('keeps the device copy in step with online changes', async () => {

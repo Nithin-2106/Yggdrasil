@@ -1,5 +1,5 @@
-// Recent searches dropdown for Alfheim's search boxes (navbar and Search
-// page), shown while the box is focused and empty. Wired up by useRecentMenu.
+// Recent searches under the Search page's box, shown while it is focused
+// and empty. Wired up by useRecentMenu.
 import { C, FONT } from './theme'
 
 function ClockIcon({ size = 14 }) {
@@ -18,11 +18,7 @@ function CrossIcon({ size = 12 }) {
   )
 }
 
-/**
- * The menu itself. `inline` puts it in the page flow (the phone realm menu,
- * so it never covers the links); otherwise it hangs below the input.
- */
-export function RecentMenu({ menu, inline = false, style }) {
+export function RecentMenu({ menu }) {
   if (!menu.open) return null
   const { recent, forget, clear } = menu.recents
   const row = {
@@ -34,12 +30,11 @@ export function RecentMenu({ menu, inline = false, style }) {
       // Taps here keep focus in the input (no blur-close before the click)
       onMouseDown={e => e.preventDefault()}
       style={{
-        ...(inline ? { position: 'relative', marginTop: 8 } : { position: 'absolute', top: 'calc(100% + 8px)', left: 0, right: 0, zIndex: 20 }),
-        minWidth: inline ? 0 : 240, boxSizing: 'border-box',
+        position: 'absolute', top: 'calc(100% + 8px)', left: 0, right: 0, zIndex: 20,
+        minWidth: 240, boxSizing: 'border-box',
         background: 'rgba(9,14,28,0.98)', border: `1px solid ${C.borderGold}`, borderRadius: 14,
-        boxShadow: inline ? 'none' : '0 18px 44px rgba(0,0,0,0.55)',
+        boxShadow: '0 18px 44px rgba(0,0,0,0.55)',
         padding: 6, textAlign: 'left',
-        ...style,
       }}
     >
       <style>{`

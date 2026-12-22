@@ -6,7 +6,7 @@ import mongoose, { Document, Model } from 'mongoose'
 // the new address).
 // Only a keyed hash of the code is stored. One live code per email and
 // purpose; asking again replaces it.
-export interface IEmailCode extends Document {
+interface IEmailCode extends Document {
   email: string
   purpose: 'signup' | 'reset' | 'email-change'
   codeHash: string

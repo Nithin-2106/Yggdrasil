@@ -60,7 +60,7 @@ const genreOf = value => GENRES.find(g => g.value === value)
 /** The Archive genre for one of TMDB's genre names, or null when it has none. */
 export const archiveGenre = name => GENRES.find(g => name && (GENRE_NAME[g.tv] === name || GENRE_NAME[g.movie] === name))?.value || null
 
-export function tmdbGenresFor(type) {
+function tmdbGenresFor(type) {
   const { kinds } = TYPES.get(type) || TYPES.get('all')
   return GENRES.filter(g => kinds.some(k => g[k])).map(g => ({
     value: g.value,

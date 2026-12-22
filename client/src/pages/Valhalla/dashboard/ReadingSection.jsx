@@ -26,7 +26,7 @@ function ReadingCard({ manga, isCompact, behind }) {
   const h = isCompact ? CARD_H.compact : 224
 
   const lift = hovered ? 'translateY(-8px)' : 'none'
-  const behindLabel = behind == null ? '' : behind === 0 ? ', caught up' : `, ${behind} chapters behind`
+  const behindLabel = behind == null ? '' : behind === 0 ? ', caught up' : `, ${behind} chapter${behind === 1 ? '' : 's'} behind`
 
   // A real link when the entry has an AniList page; a plain card otherwise.
   const Shell = canNav ? Link : 'div'

@@ -16,8 +16,8 @@ import { creditKey, ratingOf } from './tasteModel'
 
 const TTL = 30 * 24 * 60 * 60 * 1000
 const BATCH = 50
-export const ANILIST_LIMIT = 300 // rated anime + manga looked up, highest scores first
-export const TMDB_LIMIT = 40
+const ANILIST_LIMIT = 300 // rated anime + manga looked up, highest scores first
+const TMDB_LIMIT = 40
 const storeKey = uid => `u:${uid}:taste:credits:v2`
 
 const QUERY = `
@@ -107,7 +107,7 @@ const memory = new Map() // uid → { key: { at, v } }
 // Another account (or none) means another set of credits
 if (typeof window !== 'undefined') window.addEventListener('ygg:account-changed', () => memory.clear())
 
-export async function loadStored(uid) {
+async function loadStored(uid) {
   if (memory.has(uid)) return memory.get(uid)
   let stored = null
   try { stored = await idbGet(storeKey(uid)) } catch { /* unavailable */ }
@@ -129,7 +129,7 @@ async function save(uid, map) {
   memory.set(uid, merged)
   try { await idbSet(storeKey(uid), merged) } catch { /* storage full or blocked: memory only */ }
 }
-export const valuesOf = map => Object.fromEntries(Object.entries(map).map(([k, r]) => [k, r.v]))
+const valuesOf = map => Object.fromEntries(Object.entries(map).map(([k, r]) => [k, r.v]))
 
 /**
  * Loads what's missing for `entries` (all realms) and reports progress via

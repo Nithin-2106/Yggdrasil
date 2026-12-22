@@ -36,7 +36,7 @@ export const positionSchema = z
   .max(10, 'Position must be between 1 and 10')
 
 // Midgard Top 10 regions (must match the Top10 model's enum).
-export const TOP10_REGIONS = ['Korean', 'Chinese', 'Japanese']
+const TOP10_REGIONS = ['Korean', 'Chinese', 'Japanese']
 export const isTop10Region = (value) => TOP10_REGIONS.includes(value)
 
 // A new Top 10 order: the current slot positions, listed in their new order

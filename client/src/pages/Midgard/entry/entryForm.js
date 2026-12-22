@@ -82,7 +82,8 @@ export function applyStatus(f, newStatus, fill, today) {
 }
 
 // Season n (null = the whole show): the total becomes that season's episode
-// count and watched resets to 0, unless it was typed (`keepCurrent`).
+// count and watched resets to 0 (all of it when Completed), unless it was
+// typed (`keepCurrent`).
 export function applySeason(f, n, seasonList, showEpisodes, keepCurrent) {
   const s = n == null ? null : seasonList.find(x => x.season_number === n)
   if ((f.season?.current ?? null) === (n ?? null)) return f
@@ -91,7 +92,7 @@ export function applySeason(f, n, seasonList, showEpisodes, keepCurrent) {
   return {
     ...f,
     season: { current: n ?? null, total: seasonList.length || null },
-    episodes: { ...f.episodes, total, current: keepCurrent ? (f.episodes?.current ?? 0) : 0 },
+    episodes: { ...f.episodes, total, current: keepCurrent ? (f.episodes?.current ?? 0) : f.status === 'Completed' ? total ?? 0 : 0 },
   }
 }
 

@@ -212,6 +212,15 @@ export default function TastePage() {
     return () => { live = false }
   }, [userKey, loadedFor, everything, credTry])
 
+  // Opened offline: read the credits once the connection is back
+  const waiting = cred.key === userKey && (cred.al.state === 'offline' || cred.tmdb.state === 'offline')
+  useEffect(() => {
+    if (!waiting) return undefined
+    const again = () => setCredTry(n => n + 1)
+    window.addEventListener('online', again, { once: true })
+    return () => window.removeEventListener('online', again)
+  }, [waiting])
+
   const credits = cred.key === userKey ? cred.credits : null
   const status = cred.key === userKey ? cred : { al: IDLE, tmdb: IDLE }
   const retry = () => { setLoadedFor(null); setAttempt(n => n + 1) }

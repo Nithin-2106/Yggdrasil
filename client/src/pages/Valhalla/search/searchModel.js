@@ -24,7 +24,6 @@ export const shimmerBg = {
   backgroundSize: '200% 100%', animation: 'shimmer 1.6s infinite',
 }
 
-export const NO_RECENT = { recent: [], remember: () => {}, forget: () => {}, clear: () => {} }
 
 /** How many "Load more" pages a saved search reopens (?pages=, 1 to MAX_RESTORE_PAGES). */
 export function pagesToRestore(params) {

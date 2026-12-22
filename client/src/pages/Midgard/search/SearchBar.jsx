@@ -48,7 +48,7 @@ export default function SearchBar({ menu, query, setQuery, onKeyDown, kind, rece
             boxSizing: 'border-box',
           }}
         />
-        {recent && <RecentMenu menu={menu} recent={recent.recent} forget={recent.forget} clear={recent.clear} minWidth={0} />}
+        {recent && <RecentMenu menu={menu} recent={recent.recent} forget={recent.forget} clear={recent.clear} />}
       </div>
       <button
         type="button"

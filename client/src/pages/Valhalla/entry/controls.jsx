@@ -139,7 +139,7 @@ export function RatingSlider({ value, onChange, isCompact }) {
 }
 
 // ── Re-read stepper ───────────────────────────────────────────────────────────
-export function Stepper({ value, onChange, min = 0, labelId }) {
+export function Stepper({ value, onChange, labelId }) {
   const btnStyle = {
     width: 44, height: 44, borderRadius: '50%', flexShrink: 0,
     display: 'grid', placeItems: 'center',
@@ -149,7 +149,7 @@ export function Stepper({ value, onChange, min = 0, labelId }) {
   }
   return (
     <div role="group" aria-labelledby={labelId} style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
-      <button type="button" aria-label="One fewer" onClick={() => onChange(Math.max(min, (value || 0) - 1))} className="val-step-btn" style={btnStyle}>−</button>
+      <button type="button" aria-label="One fewer" onClick={() => onChange(Math.max(0, (value || 0) - 1))} className="val-step-btn" style={btnStyle}>−</button>
       <span aria-live="polite" style={{ minWidth: 30, textAlign: 'center', fontFamily: FONT.display, fontSize: 20, fontWeight: 700, color: C.text }}>
         {value || 0}
       </span>

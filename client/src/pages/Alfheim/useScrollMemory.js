@@ -12,7 +12,8 @@ let restoring   = false
 export function useScrollMemory(pageKey) {
   const { key } = useLocation()
   const navType = useNavigationType()
-  const prevPage = useRef(pageKey)
+  // Arriving from outside the realm counts as a new page; a reload doesn't
+  const prevPage = useRef(navType === 'PUSH' ? null : pageKey)
 
   // The browser's own restoration fights ours on SPA history entries
   useEffect(() => {

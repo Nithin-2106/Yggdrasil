@@ -7,6 +7,7 @@ import { TagInput } from '../../../components/Tags'
 import { themeVars } from '../../../components/featureTheme'
 import RatingSlider from './RatingSlider'
 import Stepper from './Stepper'
+import { radioKeys } from '../../../utils/radioKeys'
 
 export default function EntryFields({ entry, fid, isCompact, notice, signedOut, signIn, styles }) {
   const {
@@ -44,7 +45,7 @@ export default function EntryFields({ entry, fid, isCompact, notice, signedOut, 
       {/* Status as rune chips (same five options as before) */}
       <div>
         <div id={fid('status')} style={lbl}>{runeMark('ᛊ')} Status</div>
-        <div role="radiogroup" aria-labelledby={fid('status')} style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
+        <div role="radiogroup" onKeyDown={radioKeys} aria-labelledby={fid('status')} style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
           {STATUSES.map(s => {
             const cfg = STATUS_CONFIG[s], on = form.status === s
             return (
@@ -73,13 +74,13 @@ export default function EntryFields({ entry, fid, isCompact, notice, signedOut, 
       <div style={{ display: 'grid', gridTemplateColumns: isCompact ? '1fr' : 'auto 1fr', gap: isCompact ? 16 : 22 }}>
         <div>
           <div id={fid('type')} style={lbl}>{runeMark('ᛗ')} Origin</div>
-          <div role="radiogroup" aria-labelledby={fid('type')} style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
+          <div role="radiogroup" onKeyDown={radioKeys} aria-labelledby={fid('type')} style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
             {DRAMA_TYPES.map(t => chip(t.label, TYPE_COLOR[t.key] || C.primary, form.type === t.key, () => set('type', t.key), t.key))}
           </div>
         </div>
         <div>
           <div id={fid('format')} style={lbl}>{runeMark('ᚠ')} Format</div>
-          <div role="radiogroup" aria-labelledby={fid('format')} style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
+          <div role="radiogroup" onKeyDown={radioKeys} aria-labelledby={fid('format')} style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
             {FORMATS.map(f => chip(f, C.silver, form.format === f, () => set('format', f), f))}
           </div>
         </div>
@@ -89,7 +90,7 @@ export default function EntryFields({ entry, fid, isCompact, notice, signedOut, 
         <div>
           <div id={fid('season')} style={lbl}>{runeMark('ᚢ')} Season</div>
           {seasonList.length <= 10 ? (
-            <div role="radiogroup" aria-labelledby={fid('season')} style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
+            <div role="radiogroup" onKeyDown={radioKeys} aria-labelledby={fid('season')} style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
               {chip('Whole show', C.silver, !form.season?.current, () => pickSeason(null), 'all')}
               {seasonList.map(sn => chip(`S${sn.season_number}`, C.primary, form.season?.current === sn.season_number, () => pickSeason(sn.season_number), sn.season_number))}
             </div>

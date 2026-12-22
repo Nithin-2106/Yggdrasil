@@ -40,7 +40,6 @@ describe('statuses', () => {
     expect(sourcePool(all, { source: DEFAULT_SOURCE }).length).toBe(all.length)
     expect(sourcePool(all, { source: statusValue('plan') }).map(x => x._id)).toEqual(['a2', 'm2', 'm3', 'd1'])
     expect(sourcePool(all, { source: statusValue('active') }).map(x => x._id)).toEqual(['a1', 'm1', 'd2'])
-    expect(sourcePool(all, { realm: 'manga', source: statusValue('plan') }).map(x => x._id)).toEqual(['m2', 'm3'])
     expect(sourcePool(all, { source: statusValue('Dropped') }).map(x => x._id)).toEqual(['a5'])
   })
 })

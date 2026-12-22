@@ -57,7 +57,7 @@ export function startsText(d, now = new Date()) {
 /** A staff role grouped as Story / Art / Story & Art / Other. */
 export function roleGroup(role) {
   const r = String(role || '')
-  const story = /story|original|writer|script/i.test(r)
+  const story = /story|original (creator|work|author|concept|plan)|^original$|writer|script/i.test(r)
   const art = /\bart\b|artist|illustrat/i.test(r)
   if (story && art) return 'Story & Art'
   if (story) return 'Story'
@@ -72,14 +72,6 @@ export function mergeRoles(groups) {
   if (set.has('Story')) return 'Story'
   if (set.has('Art')) return 'Art'
   return 'Other'
-}
-
-/** "1.2M", "45.3K", "980". */
-export function compactNumber(n) {
-  if (!(n > 0)) return '0'
-  if (n >= 1e6) return `${(n / 1e6).toFixed(n >= 1e7 ? 0 : 1)}M`
-  if (n >= 1e3) return `${(n / 1e3).toFixed(n >= 1e5 ? 0 : 1)}K`
-  return String(n)
 }
 
 /** `[ref, visible]`: visible turns true once the element is near the screen. */

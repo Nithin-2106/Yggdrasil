@@ -12,7 +12,6 @@
   transition: border-color .2s, background .2s, box-shadow .2s, color .2s;
 }
 .alf-x-btn:hover { border-color: #F2CF7E; background: rgba(242,207,126,0.14); box-shadow: 0 0 18px rgba(242,207,126,.2); }
-.alf-x-btn[aria-pressed="true"] { color: #070B16; background: linear-gradient(135deg, #F2CF7E, #E3B45F); border-color: #F2CF7E; }
 .alf-x-btn:disabled { opacity: .6; cursor: progress; }
 
 /* poster tiles */

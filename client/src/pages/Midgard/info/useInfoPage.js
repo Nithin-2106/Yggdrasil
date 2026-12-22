@@ -9,6 +9,7 @@ import { API } from '../entryShared'
 import { useMyList } from '../myListStore'
 import { usePageTitle } from '../../../hooks/usePageTitle'
 import { fetchTitle, fetchOriginalOverview, ORIGINAL_SYNOPSIS_LANGS } from './infoData'
+import { reducedMotion } from '../useInView'
 
 export function useInfoPage({ tmdbId, kind, validId }) {
   const myList = useMyList()
@@ -45,16 +46,15 @@ export function useInfoPage({ tmdbId, kind, validId }) {
 
   // Re-reads the user's entry after a modal save that didn't return it.
   // Skips the list lookup entirely when nobody is signed in.
-  const fetchExisting = useCallback(async (tmdbIdToMatch, isCancelled = () => false) => {
+  const fetchExisting = useCallback(async (tmdbIdToMatch) => {
     if (!user) return
     try {
       const r = await axios.get(API, { params: { tmdbId: tmdbIdToMatch, tmdbKind: kind } })
-      if (isCancelled()) return
       setExisting(Array.isArray(r.data) ? (r.data[0] ?? null) : null)
     } catch {
       // list lookup failed — the page still works without it
     }
-    if (!isCancelled()) setCheckedFor(user)
+    setCheckedFor(user)
   }, [user, kind])
 
   // The user's own entry, looked up by the TMDB id from the URL alongside
@@ -133,7 +133,7 @@ export function useInfoPage({ tmdbId, kind, validId }) {
     setShowTrailers(next)
     if (next) {
       setTimeout(() => {
-        trailerSectionRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+        trailerSectionRef.current?.scrollIntoView({ behavior: reducedMotion() ? 'auto' : 'smooth', block: 'start' })
       }, 60)
     }
   }

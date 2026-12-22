@@ -90,7 +90,7 @@ const MANGA = [
   ['Kagurabachi', 'Kagurabachi', 'カグラバチ', 'JP'],
 ]
 
-// Twice as many titles as names above (each gets a sequel), so every Browse
+// Twice as many titles as names above (each gets a sequel), so every Archive
 // view has more than one page.
 ANIME.push(...ANIME.map(([r, e, n]) => [`${r} 2nd Season`, `${e} Season 2`, `${n} 第2期`]))
 MANGA.push(...MANGA.map(([r, e, n, c]) => [`${r} Part 2`, `${e}: Part 2`, `${n} 2`, c]))

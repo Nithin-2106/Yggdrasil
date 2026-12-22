@@ -9,6 +9,7 @@ import axios from 'axios'
 import { REALM_META, entryHref } from './featureTheme'
 import { matchScore, MATCH_MIN } from '../utils/searchRank'
 import { entryTitles } from '../utils/entryTitles'
+import { compareHref, readCompareSet } from '../utils/compare'
 
 export const REALM_KEYS = ['anime', 'manga', 'drama']
 
@@ -58,7 +59,7 @@ export function loadLists() {
   if (listCache && Date.now() - listAt < 60000) return listCache
   listAt = Date.now()
   listCache = Promise.all(REALM_KEYS.map(r =>
-    axios.get(`/api/media/${r}`).then(res => (Array.isArray(res.data) ? res.data : []).map(e => ({ ...e, _realm: r }))).catch(() => []),
+    axios.get(`/api/media/${r}`).then(res => (Array.isArray(res.data) ? res.data : []).map(e => ({ ...e, _realm: r }))).catch(() => { listAt = 0; return [] }), // try again next time
   )).then(parts => parts.flat())
   return listCache
 }
@@ -141,7 +142,10 @@ export function pageOptions(q, navigate, { limit = 20, here, only, strict = fals
     .filter(x => x.s > 0)
     .sort((a, b) => (query ? b.s - a.s : 0) || (query && here ? (b.p.realm === here) - (a.p.realm === here) : 0) || a.i - b.i)
     .slice(0, limit)
-    .map(({ p }) => ({ key: `p-${p.to}`, kind: 'page', title: p.label, sub: p.hint, rune: p.rune, run: () => navigate(p.to) }))
+    .map(({ p }) => ({ key: `p-${p.to}`, kind: 'page', title: p.label, sub: p.hint, rune: p.rune, 
+      // Compare opens with whatever was being compared in this tab
+      run: () => navigate(p.page === 'Compare' ? compareHref(p.realm, readCompareSet(p.realm)) : p.to),
+    }))
 }
 
 /** A realm's own pages by name, for quick links: realmPagePath('anime', 'Archive'). */

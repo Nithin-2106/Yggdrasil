@@ -4,7 +4,7 @@ import Manga, { IManga } from './Manga.js'
 import Drama, { IDrama } from './Drama.js'
 
 export type MediaType = 'anime' | 'manga' | 'drama'
-export type MediaDocument = IAnime | IManga | IDrama
+type MediaDocument = IAnime | IManga | IDrama
 
 // Maps the `type` route param (/api/media/:type) to its Mongoose model.
 export const MEDIA_MODELS: Record<MediaType, Model<MediaDocument>> = {

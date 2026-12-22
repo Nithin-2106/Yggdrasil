@@ -16,6 +16,9 @@ const lastResult = new Map()
 const lastDone = new Map()
 if (typeof window !== 'undefined') window.addEventListener('ygg:account-changed', () => { lastResult.clear(); lastDone.clear() })
 
+// A title can be both next up and skipped: adding it marks both rows
+const addKey = node => `a${node.kind || ''}${node.id}`
+
 /**
  * realm: key for remembering results; entries: the realm's list
  * run({ onProgress, signal }): optional custom checker (Midgard); default is
@@ -32,7 +35,8 @@ export default function GapsDialog({ realm, theme, entries, run, nodeHref, entry
   const [progress, setProgress] = useState(null)
   const [error, setError] = useState('')
   const [done, setDoneState] = useState(() => lastDone.get(realm) || {}) // key -> 'busy' | 'ok' | 'error'
-  const setDone = fn => setDoneState(d => { const next = fn(d); lastDone.set(realm, next); return next })
+  // Remembered first: a save can finish after the dialog closed
+  const setDone = fn => { const next = fn(lastDone.get(realm) || {}); lastDone.set(realm, next); setDoneState(next) }
   const ctrl = useRef(null)
 
   const start = async () => {
@@ -98,7 +102,7 @@ export default function GapsDialog({ realm, theme, entries, run, nodeHref, entry
               {res.nextUp.length > 0 && (
                 <Section title="Next up" count={res.nextUp.length} hint="Sequels of things you finished">
                   {res.nextUp.map(({ entry, node }) => {
-                    const key = `n${node.id}`
+                    const key = addKey(node)
                     return (
                       <Row key={key} cover={node.cover} title={node.title} href={nodeHref?.(node)}
                         text={<>After <em>{entry.title}</em>{node.year ? ` · ${node.year}` : ''}{node.status === 'NOT_YET_RELEASED' ? ' · not out yet' : ''}{node.note ? ` · ${node.note}` : ''}</>}
@@ -110,7 +114,7 @@ export default function GapsDialog({ realm, theme, entries, run, nodeHref, entry
               {res.skipped.length > 0 && (
                 <Section title="Skipped" count={res.skipped.length} hint="Earlier parts of things you’re on">
                   {res.skipped.map(({ entry, node }) => {
-                    const key = `s${node.id}`
+                    const key = addKey(node)
                     return (
                       <Row key={key} cover={node.cover} title={node.title} href={nodeHref?.(node)}
                         text={<>Before <em>{entry.title}</em>{node.year ? ` · ${node.year}` : ''}{node.note ? ` · ${node.note}` : ''}</>}

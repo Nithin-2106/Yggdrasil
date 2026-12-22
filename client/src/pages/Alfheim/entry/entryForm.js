@@ -60,18 +60,26 @@ export function buildForm(entry, animeData, { title, cover, format, year }) {
 // completion (and, if empty, start) date; Watching fills in the start date.
 // Dates the user set are never overwritten, and the rewatch count is left
 // alone: only the user changes it.
-// auto: dates this form filled in by itself (not typed by the user), updated
-// in place. Switching to another status takes them back out, so trying a
-// status on doesn't leave stray dates behind.
+// auto: what this form filled in by itself (not typed by the user), updated
+// in place. Switching to another status takes it back out, so trying a
+// status on doesn't leave stray dates or episodes behind.
 export function applyStatus(form, newStatus, auto, today) {
   const next  = { ...form, status: newStatus }
   for (const k of ['dateStarted', 'dateCompleted']) {
     if (auto[k] && next[k] === auto[k]) next[k] = null
     delete auto[k]
   }
+  if (auto.episodes && next.episodes?.current === auto.episodes.filled) {
+    next.episodes = { ...next.episodes, current: auto.episodes.before }
+  }
+  delete auto.episodes
   const fill = k => { if (!next[k]) { next[k] = today; auto[k] = today } }
   if (newStatus === 'Completed') {
-    if (form.episodes?.total) next.episodes = { ...form.episodes, current: form.episodes.total }
+    const total = next.episodes?.total
+    if (total && next.episodes.current !== total) {
+      auto.episodes = { before: next.episodes.current ?? 0, filled: total }
+      next.episodes = { ...next.episodes, current: total }
+    }
     fill('dateStarted')
     fill('dateCompleted')
   } else if (newStatus === 'Watching') {

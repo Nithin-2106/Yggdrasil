@@ -16,7 +16,6 @@ export function EditButton({ title, onEdit, size = 36, iconSize = 15 }) {
       aria-label={`Edit ${title}`}
       title="Edit entry"
       onClick={(e) => { e.stopPropagation(); onEdit() }}
-      onKeyDown={(e) => e.stopPropagation()}
       style={{
         width: size, height: size, flexShrink: 0, borderRadius: '50%', padding: 0,
         display: 'grid', placeItems: 'center',

@@ -24,8 +24,14 @@ function usePaged(fetchPage, id) {
     setSt(s => ({ ...s, loading: true, failed: false }))
     fetchPage(id, next)
       .then(res => setSt(s => {
-        const seen = new Set(s.items.map(keyOf))
-        return { items: [...s.items, ...res.items.filter(i => !seen.has(keyOf(i)))], page: next, hasNext: res.hasNext, loading: false, failed: false }
+        // A title's roles can be split over two pages: join them on one tile
+        const items = new Map(s.items.map(i => [keyOf(i), i]))
+        for (const i of res.items) {
+          const had = items.get(keyOf(i))
+          if (!had) items.set(keyOf(i), i)
+          else if (had.roles && i.roles) items.set(keyOf(i), { ...had, roles: [...new Set([...had.roles, ...i.roles])] })
+        }
+        return { items: [...items.values()], page: next, hasNext: res.hasNext, loading: false, failed: false }
       }))
       .catch(() => setSt(s => ({ ...s, loading: false, failed: true })))
   }

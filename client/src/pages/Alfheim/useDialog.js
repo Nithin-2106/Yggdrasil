@@ -28,7 +28,8 @@ function loopFocus(e, el) {
 // ref:          the dialog element (give it tabIndex={-1} as a fallback target)
 // onClose:      called on Escape
 // initialFocus: optional CSS selector for the element to focus first
-export function useDialog(ref, onClose, initialFocus) {
+// orElse:       optional selector to try when that matches nothing
+export function useDialog(ref, onClose, initialFocus, orElse) {
   const closeRef = useRef(onClose)
   useEffect(() => { closeRef.current = onClose })
 
@@ -38,7 +39,7 @@ export function useDialog(ref, onClose, initialFocus) {
     document.body.style.overflow = 'hidden'
 
     const el = ref.current
-    const target = (initialFocus && el?.querySelector(initialFocus)) || el
+    const target = (initialFocus && el?.querySelector(initialFocus)) || (orElse && el?.querySelector(orElse)) || el
     target?.focus({ preventScroll: true })
 
     const onKey = e => {
@@ -56,5 +57,5 @@ export function useDialog(ref, onClose, initialFocus) {
         prevFocus.focus({ preventScroll: true })
       }
     }
-  }, [ref, initialFocus])
+  }, [ref, initialFocus, orElse])
 }

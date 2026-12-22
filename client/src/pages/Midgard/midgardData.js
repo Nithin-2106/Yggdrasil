@@ -62,9 +62,9 @@ export function realmType(item) {
 }
 
 /** Can this TMDB list item show in the realm? */
-export function isRealmItem(item, { needPoster = true } = {}) {
+export function isRealmItem(item) {
   if (!item || item.id == null || item.adult) return false
-  if (needPoster && !item.poster_path) return false
+  if (!item.poster_path) return false
   if ((item.genre_ids || []).some(g => BLOCKED_GENRES.has(g))) return false
   return !!realmType(item)
 }

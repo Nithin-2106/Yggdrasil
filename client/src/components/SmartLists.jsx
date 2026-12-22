@@ -9,6 +9,7 @@ import { themeVars } from './featureTheme'
 import { useFeatureDialog } from './useFeatureDialog'
 import { I } from './FeatureIcons'
 import './Features.css'
+import { radioKeys } from '../utils/radioKeys'
 
 // The chosen smart list's highlight: one gold pill behind the chips that
 // slides from chip to chip (like the status tabs above it), fading in when a
@@ -174,6 +175,7 @@ function SmartListEditor({ realm, theme, entries, statuses, formats, unit, initi
   const matches = useMemo(() => (entries || []).filter(e => matchesRules(e, rules)), [entries, rules])
 
   const save = async () => {
+    if (busy) return // Enter pressed twice
     const clean = name.trim()
     if (!clean) { setError('Give the list a name.'); return }
     if (rules.minRating != null && rules.maxRating != null && rules.minRating > rules.maxRating) { setError('The lowest rating is above the highest.'); return }
@@ -268,7 +270,7 @@ function SmartListEditor({ realm, theme, entries, statuses, formats, unit, initi
                 {tags.map(t => <button key={t} type="button" className="yf-chip" aria-pressed={rules.tags.includes(t)} onClick={() => toggleIn('tags', t)}>#{t}</button>)}
               </div>
               {rules.tags.length > 1 && (
-                <div className="yf-seg" role="radiogroup" aria-label="Match tags">
+                <div className="yf-seg" role="radiogroup" onKeyDown={radioKeys} aria-label="Match tags">
                   <button type="button" role="radio" aria-checked={rules.tagMode === 'any'} onClick={() => set({ tagMode: 'any' })}>Any of these</button>
                   <button type="button" role="radio" aria-checked={rules.tagMode === 'all'} onClick={() => set({ tagMode: 'all' })}>All of these</button>
                 </div>

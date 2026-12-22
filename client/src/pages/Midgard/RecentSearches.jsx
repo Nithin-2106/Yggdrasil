@@ -1,7 +1,6 @@
 // Recent searches under a search field: shown while the field is focused and
 // empty. ArrowDown moves into the list, Up/Down move through it, Enter runs
-// one, Escape closes (a second Escape reaches the page, e.g. closes the
-// phone menu). Focus leaving the field and the list closes it.
+// one, Escape closes. Focus leaving the field and the list closes it.
 import { C, FONT } from './theme'
 
 function ClockIcon({ size = 14 }) {
@@ -20,12 +19,7 @@ function XIcon({ size = 13 }) {
   )
 }
 
-/**
- * The list itself. `inline` puts it in the page flow (the phone menu, so it
- * pushes the realm links down instead of covering them); otherwise it drops
- * down under the field, aligned to `align` ('left' | 'right').
- */
-export function RecentMenu({ menu, recent, forget, clear, inline = false, align = 'left', minWidth = 260 }) {
+export function RecentMenu({ menu, recent, forget, clear }) {
   if (!menu.open) return null
   const remove = q => { forget(q); menu.focusInput() }
   const clearAll = () => { clear(); menu.focusInput() }
@@ -40,14 +34,12 @@ export function RecentMenu({ menu, recent, forget, clear, inline = false, align 
       // Clicking inside keeps focus in the field (no blur, no close)
       onMouseDown={e => { if (!e.target.closest('input')) e.preventDefault() }}
       style={{
-        ...(inline
-          ? { position: 'relative', marginTop: 8 }
-          : { position: 'absolute', top: 'calc(100% + 6px)', [align]: 0, width: '100%', minWidth, zIndex: 20 }),
-        maxWidth: inline ? '100%' : 'calc(100vw - 32px)',
+        position: 'absolute', top: 'calc(100% + 6px)', left: 0, width: '100%', zIndex: 20,
+        maxWidth: 'calc(100vw - 32px)',
         boxSizing: 'border-box', padding: 6, borderRadius: 14,
         background: 'rgba(9,16,21,0.98)',
         border: `1px solid ${C.borderGold}`,
-        boxShadow: inline ? 'none' : '0 18px 44px rgba(0,0,0,0.6)',
+        boxShadow: '0 18px 44px rgba(0,0,0,0.6)',
         animation: 'mid-rise .2s ease-out',
       }}
     >

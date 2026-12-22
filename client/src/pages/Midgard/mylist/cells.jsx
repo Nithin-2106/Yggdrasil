@@ -18,7 +18,6 @@ export function EditButton({ drama, onEdit, size }) {
       aria-label={`Edit ${drama.title}`}
       title="Edit entry"
       onClick={e => { e.stopPropagation(); onEdit(drama) }}
-      onKeyDown={e => e.stopPropagation()}
       style={{
         width: size, height: size, flexShrink: 0, borderRadius: '50%',
         display: 'grid', placeItems: 'center', padding: 0,

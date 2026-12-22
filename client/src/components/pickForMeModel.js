@@ -101,8 +101,8 @@ export function inSource(entry, source, smartLists = []) {
 }
 
 /** The titles for the source alone (moods and genres are offered from these). */
-export function sourcePool(entries, { realm = null, source = DEFAULT_SOURCE, smartLists = [] } = {}) {
-  return (entries || []).filter(e => (!realm || e._realm === realm) && inSource(e, source, smartLists))
+export function sourcePool(entries, { source = DEFAULT_SOURCE, smartLists = [] } = {}) {
+  return (entries || []).filter(e => inSource(e, source, smartLists))
 }
 
 /** The source pool narrowed by length, moods (any of them) and genre. */
@@ -160,11 +160,14 @@ let memory = [] // for browsers that block storage
 export function readShown() {
   try {
     const saved = JSON.parse(window.localStorage.getItem(HISTORY_KEY))
-    if (Array.isArray(saved)) return saved
+    return Array.isArray(saved) ? saved : memory
   } catch { /* storage blocked or damaged */ }
   return memory
 }
 export function rememberShown(id) {
-  memory = addShown(readShown(), id)
-  try { window.localStorage.setItem(HISTORY_KEY, JSON.stringify(memory)) } catch { /* storage blocked */ }
+  const shown = addShown(readShown(), id)
+  try {
+    window.localStorage.setItem(HISTORY_KEY, JSON.stringify(shown))
+    memory = []
+  } catch { memory = shown }
 }

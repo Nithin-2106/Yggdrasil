@@ -58,13 +58,13 @@ Yggdrasil tracks status, progress, ratings, reviews, rewatch counts, custom tags
 
 Every realm ships the same page set: a Dashboard (trending, currently watching, Top 10, explore-and-shuffle), an Archive (airing, trending, most popular, top rated, recent and upcoming, by type, genre and year), live Search, a detail-rich Info page, and a sortable/filterable My List table.
 
-**Authentication** is JWT-based (30-day tokens, renewed automatically while you keep using the app, with a "sign out on all devices" option), gates all write actions (adding to a list, editing Top 10, reviews), and every API route checks the requester actually owns the record before returning or mutating it — never just that a valid token was presented.
+**Authentication** is JWT-based (one-year tokens, renewed automatically while you keep using the app, with a "sign out on all devices" option), gates all write actions (adding to a list, editing Top 10, reviews), and every API route checks the requester actually owns the record before returning or mutating it — never just that a valid token was presented.
 
 ---
 
 ## Features
 
-- 📱 **Installable PWA** — a manifest + Workbox service worker cache the app shell, fonts, landing art, cover art (AniList/TMDB) and public TMDB responses, so the app installs to your home screen and opens without a connection. Your own lists are deliberately never cached (so they can't be read by the next person on a shared device), which means viewing or editing them needs a connection.
+- 📱 **Installable PWA** — a manifest + Workbox service worker cache the app shell, fonts, landing art, cover art (AniList/TMDB) and public TMDB responses, so the app installs to your home screen and opens without a connection. Your own lists are copied to the device too: offline you can read and edit them, and the edits are sent when you're back online. Signing out wipes the copy, so the next person on a shared device can't read it.
 - 📊 **Analytics dashboard** — per-realm and cross-realm stats: total entries, estimated hours tracked, completion counts, genre breakdown, and a GitHub-style activity heatmap of when entries were added.
 - 📴 **Mobile-first responsiveness** — a shared `useMediaQuery` breakpoint system drives collapsing nav, touch-sized tap targets, and layout changes across every page in every realm.
 - 🔐 **Hardened API** — rate limiting on login and registration, Zod validation on every mutating route, and ownership checks on every read and write.
@@ -82,7 +82,11 @@ client/
 │   │   ├── crudFactory.ts       generic list+item handlers, reused across all 3 media types
 │   │   └── models/               Mongoose schemas (partial TypeScript)
 │   ├── media/[type]/           dynamic CRUD routes (anime | manga | drama)
-│   ├── auth/[action].js        register / login / me
+│   ├── auth/[action].js        sign-up, sign-in (email or Google), email codes, password reset
+│   ├── account/[action].js     settings, history, smart lists, export / import, deletion
+│   ├── u/[username].js         public profiles
+│   ├── {animetop10,mangatop10,top10}/   Top 10 lists
+│   ├── mangaupdates.js         MangaUpdates proxy (latest chapters, releases)
 │   └── tmdb.js                 server-side TMDB proxy (bypasses geo-block)
 └── src/
     ├── pages/{Alfheim,Valhalla,Midgard}/   Dashboard · Archive · Search · Info · MyList
@@ -105,7 +109,7 @@ client/
 ## Core design decisions
 
 - **Midgard is the reference implementation.** New UX/architecture patterns land there first, then get ported to Alfheim and Valhalla, so the three realms never drift into inconsistent behavior.
-- **No standalone "add" form** — entries are only created from an Info page's Add-to-List modal, keeping metadata (cover, id, year) always sourced from the real API record rather than typed by hand.
+- **No standalone "add" form** — entries are only created from a real title (an Info page, a quick add, or an import), keeping metadata (cover, id, year) always sourced from the real API record rather than typed by hand.
 - **Top 10 lists are fixed at exactly 10 slots**, never dynamic, matching how the person actually thinks about a "top 10."
 - **Realm navigation lives in the URL** (`useSearchParams`), not just component state, so the browser back button behaves correctly.
 
@@ -129,6 +133,10 @@ Requires a `.env` in `client/` with the following:
 MONGODB_URI=your_mongodb_atlas_connection_string
 JWT_SECRET=your_jwt_secret
 TMDB_KEY=your_tmdb_api_key
+BREVO_API_KEY=needed_for_email        # sends the sign-up, reset and email-change codes
+MAIL_FROM=needed_for_email            # the sender address verified in Brevo
+MAIL_FROM_NAME=optional              # the sender name
+GOOGLE_CLIENT_ID=optional            # turns on Google sign-in
 SENTRY_DSN=optional                  # backend error reporting
 VITE_SENTRY_DSN=optional             # frontend error reporting
 ALLOWED_ORIGINS=optional             # extra origins allowed to call /api/tmdb (comma-separated)

@@ -28,8 +28,8 @@ export const COUNTRY_FILTERS = [
 ]
 export const ALL_COUNTRY_TYPES = COUNTRY_FILTERS.map(c => c.type)
 
-// Everything the list can be sorted by (the phone sheet lists them all;
-// on desktop they're the column headers plus "Date added").
+// Everything the list can be sorted by (the Sort sheet lists them all; the
+// table's column headers sort by most of them too).
 export const SORT_OPTIONS = [
   { key: 'createdAt',     label: 'Date Added' },
   { key: 'title',         label: 'Title' },
@@ -148,7 +148,7 @@ export const EMPTY_TAB_TITLE = {
 export const scoreColor = myRatingColor
 
 // Episode progress: "S2 · Ep 5/16" (a tracked season), "Ep 8/16", "Ep 8"
-// (total unknown) or "—" (none, and films).
+// (total unknown) or null (none, and films).
 export function progressText(drama) {
   return progressLabel(drama)
 }

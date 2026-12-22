@@ -11,7 +11,7 @@ import './Features.css'
 const SHOWN = 8
 
 /** realm, entryId: the list entry's _id. Renders nothing without one. */
-export default function EntryHistory({ realm, entryId, theme, title = 'Your history' }) {
+export default function EntryHistory({ realm, entryId, theme }) {
   const [state, setState] = useState({ loading: true, events: [], error: '' })
   const [all, setAll] = useState(false)
   const [armed, setArmed] = useState(null)
@@ -66,7 +66,7 @@ export default function EntryHistory({ realm, entryId, theme, title = 'Your hist
       <div className="yf-panel-h">
         <span className="yf-rune" aria-hidden="true">ᛞ</span>
         <div>
-          <h2 className="yf-title" id={`hist-${entryId}`}>{title}</h2>
+          <h2 className="yf-title" id={`hist-${entryId}`}>Your history</h2>
           {summary && (
             <p className="yf-sub">
               First logged {fullDate(summary.first)}

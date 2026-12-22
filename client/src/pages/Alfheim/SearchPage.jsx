@@ -38,13 +38,12 @@ export default function SearchPage({ query: initialQuery, onSearch, recents }) {
   const submitSearch = (typed = query) => {
     const q = typed.trim()
     if (!q) return
-    if (q === initialQuery || !onSearch) runSearch(q)
+    if (q === initialQuery) runSearch(q)
     else onSearch(q)
   }
 
   // Recent searches under the box while it's focused and empty
-  const noRecents = { recent: [], remember() {}, forget() {}, clear() {} }
-  const menu = useRecentMenu({ recents: recents || noRecents, query, onPick: q => { setQuery(q); submitSearch(q) } })
+  const menu = useRecentMenu({ recents, query, onPick: q => { setQuery(q); submitSearch(q) } })
 
   const handleKeyDown = (e) => {
     if (menu.onKeyDown(e)) return
@@ -110,7 +109,7 @@ export default function SearchPage({ query: initialQuery, onSearch, recents }) {
           {FILTERS.map(f => (
             <FilterPill
               key={f.label}
-              label={f.display}
+              label={f.label}
               color={f.color}
               count={counts[f.label] || 0}
               active={activeFilter === f.label}
@@ -140,7 +139,7 @@ export default function SearchPage({ query: initialQuery, onSearch, recents }) {
         {!loading && searched && !failed && filtered.length === 0 && (
           <EmptyResults
             query={more.query || initialQuery}
-            format={activeFilter !== 'All' && results.length > 0 ? (FILTERS.find(f => f.label === activeFilter)?.display || activeFilter) : null}
+            format={activeFilter !== 'All' && results.length > 0 ? activeFilter : null}
             hasNext={more.hasNext}
             isCompact={isCompact}
             onShowAll={() => setActiveFilter('All')}

@@ -120,11 +120,13 @@ export default function PersonPage({ personId, onBack }) {
         )}
         {works.length === 0 && !data.hasNext ? (
           <div style={{ fontFamily: FONT.story, fontStyle: 'italic', fontSize: 18, color: C.textMuted, padding: '20px 0' }}>
-            No manga credits on AniList — this person may only work in anime.
+            {data.edges.length
+              ? 'Their manga credits are hidden: 18+ titles are off, or they have no cover yet.'
+              : 'No manga credits on AniList — this person may only work in anime.'}
           </div>
         ) : shown.length === 0 ? (
           <div style={{ fontFamily: FONT.story, fontStyle: 'italic', fontSize: 17, color: C.textMuted, padding: '12px 0' }}>
-            No {role.toLowerCase()} credits loaded yet.
+            No {role === 'All' ? '' : `${role.toLowerCase()} `}credits to show yet. Load more to keep looking.
           </div>
         ) : (
           <div style={{ display: 'grid', gridTemplateColumns: `repeat(auto-fill, minmax(${isCompact ? 104 : 150}px, 1fr))`, gap: isCompact ? '18px 10px' : '26px 16px' }}>

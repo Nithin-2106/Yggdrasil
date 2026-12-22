@@ -11,7 +11,6 @@ export function useAnimeSearch(initialQuery, recents) {
   const navType = useNavigationType()
   const [restored] = useState(() => (navType === 'POP' ? recall(initialQuery) : null))
   const [query, setQuery]               = useState(initialQuery || '')
-  const [prevInitial, setPrevInitial]   = useState(initialQuery)
   const [results, setResults]           = useState(() => restored?.results ?? [])
   const [loading, setLoading]           = useState(false)
   const [searched, setSearched]         = useState(!!restored)
@@ -27,7 +26,7 @@ export function useAnimeSearch(initialQuery, recents) {
 
   const runSearch = async (q) => {
     if (!q.trim()) return
-    recents?.remember(q.trim())
+    recents.remember(q.trim())
     const id = ++requestId.current
     setLoading(true)
     setSearched(true)
@@ -67,12 +66,6 @@ export function useAnimeSearch(initialQuery, recents) {
       if (id !== requestId.current) return
       setMore(m => ({ ...m, loading: false, failed: true }))
     }
-  }
-
-  // Keep the input in sync when ?q= changes (navbar search, Back/Forward)
-  if (initialQuery !== prevInitial) {
-    setPrevInitial(initialQuery)
-    if (initialQuery) setQuery(initialQuery)
   }
 
   // The URL (?q=) is the source of truth — search whenever it changes

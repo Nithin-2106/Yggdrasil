@@ -21,7 +21,7 @@ const TOP10_WRITE = /^\/api\/(animetop10|mangatop10|top10)(\/|$)/
 // Lookups on a list by AniList/TMDB id: answered from the cached list
 const ID_FIELDS = { anime: 'anilistId', manga: 'anilistId', drama: 'tmdbId' }
 
-export const OFFLINE_ID_PREFIX = 'offline-'
+const OFFLINE_ID_PREFIX = 'offline-'
 export const isOfflineId = id => typeof id === 'string' && id.startsWith(OFFLINE_ID_PREFIX)
 
 // ── who is signed in ─────────────────────────────────────────────────────────
@@ -39,7 +39,7 @@ const prefix = uid => `u:${uid}:`
 const OUTBOX = 'outbox'
 
 // ── state the UI can watch ───────────────────────────────────────────────────
-let status = { pending: 0, syncing: false, lastResult: null }
+let status = { pending: 0, syncing: false }
 const listeners = new Set()
 function setStatus(patch) {
   status = { ...status, ...patch }
@@ -148,11 +148,13 @@ async function answerRead(config, path, params, uid) {
 // into its pending "add"; deleting it cancels the add altogether.
 function queue(ops, op) {
   if (op.method === 'put' && isOfflineId(op.id)) {
+    // Already sent: flushOutbox knows its real id
+    if (!ops.some(o => o.method === 'post' && o.entry._id === op.id)) return [...ops, op]
     return ops.map(o => (o.method === 'post' && o.entry._id === op.id
       ? { ...o, data: { ...o.data, ...op.data }, entry: { ...o.entry, ...op.data, updatedAt: op.at } }
       : o))
   }
-  if (op.method === 'delete' && isOfflineId(op.id)) {
+  if (op.method === 'delete' && isOfflineId(op.id) && ops.some(o => o.method === 'post' && o.entry._id === op.id)) {
     return ops.filter(o => !(o.id === op.id || (o.method === 'post' && o.entry._id === op.id)))
   }
   if (op.method === 'put') {
@@ -201,6 +203,24 @@ async function saveForLater(config, path, uid) {
 
 // ── sending the outbox ───────────────────────────────────────────────────────
 let flushing = null
+const idMap = {} // offline id → the real one, for entries sent from this tab
+
+// The outbox once `op`, its first entry, has been answered. It is read again
+// first, because an edit can be saved offline while `op` is on its way, and
+// queue() may have folded that edit into `op` itself.
+function withoutSent(ops, op) {
+  const [first, ...rest] = ops
+  if (JSON.stringify(first) === JSON.stringify(op)) return rest
+  const realId = op.method === 'post' ? idMap[op.entry._id] : null
+  const follow = method => ({ method, type: op.type, path: `${op.path}/${realId}`, id: realId })
+  if (first?.method === 'post' && op.method === 'post' && first.entry._id === op.entry._id) {
+    // Added, then edited: what's left is an edit of the real entry
+    return realId ? [{ ...follow('put'), data: first.data, at: first.at }, ...rest] : rest
+  }
+  // Added, then deleted before the add was answered
+  if (realId) return [{ ...follow('delete'), at: op.at }, ...ops]
+  return ops // a newer version of the same edit: send that too
+}
 
 /** Send everything saved offline. Safe to call any time. */
 export function flushOutbox() {
@@ -211,7 +231,6 @@ export function flushOutbox() {
     let ops = await readOutbox(uid)
     if (!ops.length) return
     setStatus({ syncing: true })
-    const idMap = {}
     const failed = []
     const types = new Set()
     let synced = 0
@@ -231,10 +250,11 @@ export function flushOutbox() {
         failed.push({ op, message: err.response?.data?.message || `Error ${s}` })
         types.add(op.type)
       }
-      ops = ops.slice(1)
+      if (userId() !== uid) break // signed out meanwhile: the outbox is gone
+      ops = withoutSent(await readOutbox(uid), op)
       await writeOutbox(uid, ops)
     }
-    setStatus({ syncing: false, lastResult: synced || failed.length ? { synced, failed, at: Date.now() } : status.lastResult })
+    setStatus({ syncing: false })
     if (synced || failed.length) {
       window.dispatchEvent(new CustomEvent('ygg:offline-synced', { detail: { synced, failed, types: [...types] } }))
     }
@@ -246,7 +266,7 @@ export function flushOutbox() {
 export async function clearOfflineData(uid = userId()) {
   if (!uid) return
   await idbClearPrefix(prefix(uid))
-  setStatus({ pending: 0, lastResult: null })
+  setStatus({ pending: 0 })
 }
 
 // ── install ──────────────────────────────────────────────────────────────────

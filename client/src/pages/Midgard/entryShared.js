@@ -112,7 +112,7 @@ const GENRE_NAMES = {
 
 // Origin country first (KR → Kdrama, CN/TW/HK → Cdrama, JP → Jdrama), then
 // the shared language-based detection.
-export function typeFromOrigin(item) {
+function typeFromOrigin(item) {
   const countries = (item?.origin_country || []).map(c => String(c).toUpperCase())
   if (countries.includes('KR')) return 'Kdrama'
   if (['CN', 'TW', 'HK'].some(c => countries.includes(c))) return 'Cdrama'
@@ -148,22 +148,6 @@ export function quickAddPayload(item, kind, status) {
 const SERVER_FIELDS = new Set(['_id', 'userId', 'updatedAt', '__v', 'id', 'pendingSync'])
 export function restorable(entry) {
   return Object.fromEntries(Object.entries(entry || {}).filter(([k, v]) => !SERVER_FIELDS.has(k) && v !== undefined))
-}
-
-// Fields a quick status change also fills in (mirrors the editor: Completed
-// maxes out the episodes and dates an empty completion; Watching dates an
-// empty start). Dates the user set are never overwritten.
-export function statusPatch(entry, status) {
-  const patch = { status }
-  const today = todayInputDate()
-  if (status === 'Completed') {
-    const total = Number(entry?.episodes?.total) || 0
-    if (total) patch.episodes = { ...(entry.episodes || {}), current: total }
-    if (!entry?.dateCompleted) patch.dateCompleted = today
-    if (!entry?.dateStarted) patch.dateStarted = today
-  }
-  if (status === 'Watching' && !entry?.dateStarted) patch.dateStarted = today
-  return patch
 }
 
 // ── Progress text with seasons ───────────────────────────────────────────────

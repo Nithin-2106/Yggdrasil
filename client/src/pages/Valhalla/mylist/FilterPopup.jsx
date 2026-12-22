@@ -21,7 +21,7 @@ export default function FilterPopup({ sort, selectedTypes, onToggleType, onClose
 
   // Focus moves to the active sort option, Escape closes, the page behind
   // stays put, and focus returns to the opener on close
-  useDialog(sheetRef, onClose, () => sheetRef.current?.querySelector('[data-sort][aria-pressed="true"]'))
+  useDialog(sheetRef, onClose, () => sheetRef.current?.querySelector('[data-sort][aria-pressed="true"]') || sheetRef.current?.querySelector('[data-sort]'))
 
   const pill = {
     fontFamily: FONT.display, fontSize: 11, fontWeight: 600, letterSpacing: '0.1em',

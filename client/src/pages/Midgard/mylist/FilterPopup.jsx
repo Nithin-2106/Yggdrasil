@@ -19,7 +19,9 @@ export default function FilterPopup({ chain, onSort, onReset, selectedCountries,
   // Escape closes; the page behind doesn't scroll.
   const sheetRef  = useDialog(onClose)
   useEffect(() => {
-    sheetRef.current?.querySelector('[aria-pressed="true"]')?.focus({ preventScroll: true })
+    const sheet = sheetRef.current
+    const first = sheet?.querySelector('[data-sort][aria-pressed="true"]') || sheet?.querySelector('[data-sort]')
+    first?.focus({ preventScroll: true })
   }, [sheetRef])
 
   return (

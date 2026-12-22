@@ -5,11 +5,11 @@ import { detectAnimeFormat } from '../../../utils/anilistAnimeSearch'
 import { C, FORMAT_COLOR } from '../theme'
 
 export const FILTERS = [
-  { label: 'All',     display: 'All',     color: C.primary },
-  { label: 'Series',  display: 'Series',  color: FORMAT_COLOR.Series },
-  { label: 'Movie',   display: 'Movie',   color: FORMAT_COLOR.Movie },
-  { label: 'OVA',     display: 'OVA',     color: FORMAT_COLOR.OVA },
-  { label: 'Special', display: 'Special', color: FORMAT_COLOR.Special },
+  { label: 'All',     color: C.primary },
+  { label: 'Series',  color: FORMAT_COLOR.Series },
+  { label: 'Movie',   color: FORMAT_COLOR.Movie },
+  { label: 'OVA',     color: FORMAT_COLOR.OVA },
+  { label: 'Special', color: FORMAT_COLOR.Special },
 ]
 
 export const RADIUS = 12

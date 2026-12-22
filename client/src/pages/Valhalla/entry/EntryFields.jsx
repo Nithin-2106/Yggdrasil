@@ -7,6 +7,7 @@ import { TagInput } from '../../../components/Tags'
 import { themeVars } from '../../../components/featureTheme'
 import { STATUSES } from './entryForm'
 import { RatingSlider, Stepper } from './controls'
+import { radioKeys } from '../../../utils/radioKeys'
 
 export default function EntryFields({
   form, set, setCh, setStatus, platName, setPlatName, platUrl, setPlatUrl, addPlat, removePlat,
@@ -18,7 +19,7 @@ export default function EntryFields({
       {/* Status as rune chips (same five options as before) */}
       <div>
         <div id={fid('status')} style={lbl}>{runeMark('ᛊ')} Status</div>
-        <div role="radiogroup" aria-labelledby={fid('status')} style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
+        <div role="radiogroup" onKeyDown={radioKeys} aria-labelledby={fid('status')} style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
           {STATUSES.map(s => {
             const cfg = STATUS_CONFIG[s], on = form.status === s
             return (

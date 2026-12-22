@@ -99,6 +99,7 @@ describe('Entry form rules', () => {
     const back = applyStatus(done, 'On Hold', auto, '2024-05-01')
     expect(back.dateStarted).toBeNull()
     expect(back.dateCompleted).toBeNull()
+    expect(back.episodes.current).toBe(2)
     // A date the user typed stays
     const typed = applyStatus({ ...form, dateStarted: '2024-01-01' }, 'Watching', {}, '2024-05-01')
     expect(typed.dateStarted).toBe('2024-01-01')

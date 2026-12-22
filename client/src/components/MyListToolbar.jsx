@@ -43,15 +43,11 @@ function vars(C) {
     '--ymt-bg': C.bg,
     '--ymt-surface': C.surface,
     '--ymt-surface-2': C.surfaceHover,
-    '--ymt-input': C.input,
     '--ymt-text': C.text,
     '--ymt-muted': C.textMuted,
-    '--ymt-dim': C.textDim,
     '--ymt-accent': C.primary,
     '--ymt-gold': C.gold,
     '--ymt-aurora': C.aurora,
-    '--ymt-line': C.borderPrimary,
-    '--ymt-line-gold': C.borderGold,
   }
 }
 

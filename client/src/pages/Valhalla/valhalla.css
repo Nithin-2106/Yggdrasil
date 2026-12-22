@@ -1,10 +1,9 @@
 /* Valhalla realm: shared keyframes, focus styles and the living backdrop.
    Palette values mirror theme.js. */
 
-.val-root { --val-bg: #0C0806; --val-ember: #FF9F5A; --val-gold: #F5CF78; --val-steel: #9DB8E6; }
+.val-root { --val-bg: #0C0806; --val-ember: #FF9F5A; --val-gold: #F5CF78; }
 .val-root ::selection { background: var(--val-ember); color: var(--val-bg); }
 .val-root :focus-visible { outline: 2px solid var(--val-gold); outline-offset: 3px; }
-.val-root [role="link"]:focus-visible { outline-offset: 4px; }
 /* poster cards and rows are real links (middle-click, open in new tab) */
 .val-root a.val-card { -webkit-tap-highlight-color: transparent; }
 .val-root a.val-card:focus-visible { outline-offset: 4px; }

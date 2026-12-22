@@ -1,13 +1,15 @@
 import { describe, it, expect } from 'vitest'
 import {
-  bayes, fmtScore, listJoin, entriesFor, creditKey, rankGroups, overview, creatorRanks, crowdModel, crowdSentence, crowdLean,
+  bayes, fmtScore, entriesFor, creditKey, rankGroups, overview, creatorRanks, crowdModel, crowdSentence, crowdLean,
   genreCrowdSentence, lengthBand, eraOf, originOf, formatOf, sweetSpots, comfortModel, tagSentence, genreHref,
-  blindSpots, blindSpotSentence, headline, headlineText, personHref,
+  blindSpots, blindSpotSentence, headline, personHref,
 } from '../tasteModel'
 import { cleanRole, fromAniList, fromTmdb, pickTmdb } from '../tasteCredits'
 
 const a = (id, rating, extra = {}) => ({ __type: 'anime', anilistId: id, title: `A${id}`, rating, status: 'Completed', ...extra })
 const d = (id, rating, extra = {}) => ({ __type: 'drama', tmdbId: id, tmdbKind: 'tv', title: `D${id}`, rating, status: 'Completed', ...extra })
+
+const headlineText = parts => parts.map(p => p.text ?? p.em).join('')
 
 describe('basics', () => {
   it('weights an average toward the prior', () => {
@@ -19,8 +21,6 @@ describe('basics', () => {
     expect(fmtScore(8)).toBe('8')
     expect(fmtScore(8.25)).toBe('8.3')
     expect(fmtScore(7.96)).toBe('8')
-    expect(listJoin(['a'])).toBe('a')
-    expect(listJoin(['a', 'b', 'c'])).toBe('a, b and c')
   })
   it('tags entries with their realm and builds credit keys', () => {
     const all = entriesFor({ anime: [{ anilistId: 1 }], manga: [{ anilistId: 2 }], drama: [{ tmdbId: 3, tmdbKind: 'movie' }] }, 'all')

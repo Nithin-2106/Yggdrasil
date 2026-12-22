@@ -1,8 +1,8 @@
 import mongoose, { Document, Model, Types } from 'mongoose'
 
-export type Top10Region = 'Korean' | 'Chinese' | 'Japanese'
+type Top10Region = 'Korean' | 'Chinese' | 'Japanese'
 
-export interface ITop10Entry {
+interface ITop10Entry {
   position: number
   tmdbId: number | null
   title: string
@@ -11,7 +11,7 @@ export interface ITop10Entry {
   type: string
 }
 
-export interface ITop10 extends Document {
+interface ITop10 extends Document {
   region: Top10Region
   entries: ITop10Entry[]
   userId: Types.ObjectId

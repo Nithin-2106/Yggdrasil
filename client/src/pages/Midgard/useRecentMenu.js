@@ -5,7 +5,7 @@ import { useId, useRef, useState } from 'react'
 /**
  * useRecentMenu({ recent, query, onPick }) → {
  *   open, listId, wrapProps (spread on the element holding the input and
- *   the menu), onInputKeyDown, pick(q), close(), focusInput()
+ *   the menu), onInputKeyDown, pick(q), focusInput()
  * }
  */
 export function useRecentMenu({ recent, query, onPick }) {
@@ -18,7 +18,6 @@ export function useRecentMenu({ recent, query, onPick }) {
   const input = () => wrapRef.current?.querySelector('input')
   const picks = () => [...(wrapRef.current?.querySelectorAll('[data-recent-pick]') || [])]
   const focusInput = () => input()?.focus()
-  const close = () => setDismissed(true)
 
   const pick = q => {
     setDismissed(true)
@@ -69,5 +68,5 @@ export function useRecentMenu({ recent, query, onPick }) {
     }
   }
 
-  return { open, listId, wrapProps, onInputKeyDown, onListKeyDown, pick, close, focusInput }
+  return { open, listId, wrapProps, onInputKeyDown, onListKeyDown, pick, focusInput }
 }

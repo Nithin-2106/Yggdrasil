@@ -149,7 +149,11 @@ async function pump() {
 // Back online: retry what failed or waited while offline
 if (typeof window !== 'undefined') {
   window.addEventListener('online', () => {
-    for (const [id, r] of Object.entries(results)) if (r.failed) queued.add(Number(id))
+    for (const [id, r] of Object.entries(results)) {
+      if (!r.failed) continue
+      r.at = 0 // due again now
+      queued.add(Number(id))
+    }
     if (queued.size) setTimeout(pump, 2000)
   })
 }

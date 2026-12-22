@@ -1,6 +1,6 @@
 import mongoose, { Document, Model, Types } from 'mongoose'
 
-export interface IMangaTop10Entry {
+interface IMangaTop10Entry {
   position: number
   anilistId: number | null
   title: string
@@ -10,7 +10,7 @@ export interface IMangaTop10Entry {
   format: string
 }
 
-export interface IMangaTop10 extends Document {
+interface IMangaTop10 extends Document {
   entries: IMangaTop10Entry[]
   userId: Types.ObjectId
 }

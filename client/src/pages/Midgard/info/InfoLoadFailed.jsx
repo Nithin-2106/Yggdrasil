@@ -4,8 +4,10 @@
 import { C, FONT } from '../theme'
 import { SerpentEmblem } from '../ornaments'
 import EntryModal from '../EntryModal'
+import { useMyList } from '../myListStore'
 
 export default function InfoLoadFailed({ info, tmdbId, kind, validId, isFilm, onBack, isCompact }) {
+  const { resolve } = useMyList()
   const { retry, myEntry, openModal, showModal, modalEntry, closeModal, handleSaved, handleDeleted } = info
   return (
     <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 16, padding: '64px 16px', textAlign: 'center' }}>
@@ -33,7 +35,7 @@ export default function InfoLoadFailed({ info, tmdbId, kind, validId, isFilm, on
         <EntryModal
           key={modalEntry._id}
           tmdbData={null}
-          existingEntry={modalEntry}
+          existingEntry={resolve(modalEntry)}
           kind={kind}
           onClose={closeModal}
           onSaved={(saved) => handleSaved(saved, tmdbId)}

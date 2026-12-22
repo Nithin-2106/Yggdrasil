@@ -66,12 +66,14 @@ export default function StatusBar() {
 
   // After changes saved offline are sent: say how it went
   useEffect(() => {
+    let timer = 0
     const onSynced = e => {
       setReport(e.detail)
-      setTimeout(() => setReport(null), e.detail?.failed?.length ? 9000 : 3500)
+      clearTimeout(timer)
+      timer = setTimeout(() => setReport(null), e.detail?.failed?.length ? 9000 : 3500)
     }
     window.addEventListener('ygg:offline-synced', onSynced)
-    return () => window.removeEventListener('ygg:offline-synced', onSynced)
+    return () => { clearTimeout(timer); window.removeEventListener('ygg:offline-synced', onSynced) }
   }, [])
 
   useEffect(() => {

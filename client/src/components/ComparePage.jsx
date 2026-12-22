@@ -171,7 +171,7 @@ function AddTitle({ realm, search, onAdd, taken, autoFocus }) {
 
   useEffect(() => {
     const term = q.trim()
-    if (term.length < 2) { setRes([]); setErr(''); return undefined }
+    if (term.length < 2) { ctrl.current?.abort(); setRes([]); setErr(''); setBusy(false); return undefined }
     const t = setTimeout(async () => {
       ctrl.current?.abort()
       const c = new AbortController()

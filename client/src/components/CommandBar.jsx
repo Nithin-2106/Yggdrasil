@@ -75,7 +75,7 @@ function Palette({ onClose }) {
     const searches = realmSearchOptions(q, realmOrder(realmHere), navigate)
     if (searches.length) out.push({ section: 'Search the realms' }, ...searches.map(o => ({ ...o, icon: I.search })))
     const actions = [
-      { key: 'a-pick', title: 'Pick something for me', sub: 'A random title from your plans, with filters', icon: I.dice, words: 'random pick choose decide tonight', run: () => openPickForMe({ realm: realmHere }) },
+      { key: 'a-pick', title: 'Pick something for me', sub: 'A random title from your lists, with filters', icon: I.dice, words: 'random pick choose decide tonight', run: () => openPickForMe({ realm: realmHere }) },
     ].filter(a => !query || score(a.title, query) || score(a.words, query))
     if (actions.length && user) out.push({ section: 'Actions' }, ...actions)
     const pages = pageOptions(q, navigate, { limit: query ? 6 : 20, here: realmHere })

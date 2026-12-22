@@ -61,6 +61,8 @@ describe('applySeason', () => {
     expect(applySeason(f, 2, seasons, 22, false)).toMatchObject({ season: { current: 2, total: 2 }, episodes: { current: 0, total: 10 } })
     expect(applySeason(f, 2, seasons, 22, true).episodes.current).toBe(5)
     expect(applySeason(f, 1, seasons, 22, false)).toBe(f)
+    const done = applySeason({ ...f, status: 'Completed' }, 2, seasons, 22, false)
+    expect(done.episodes.current).toBe(done.episodes.total)
   })
 
   it('uses the whole show total for "Whole show"', () => {

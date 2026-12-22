@@ -40,14 +40,29 @@ export function formError(form) {
 // start, if missing) as today; Reading dates the start as today. Dates
 // the reader already set are never overwritten. The re-read count is left
 // alone: finishing a title once isn't a re-read.
-export function withStatus(f, newStatus, today = todayYMD()) {
+// `auto` is what this filled in by itself, updated in place: picking another
+// status takes it back out, unless the reader changed it since.
+export function withStatus(f, newStatus, today = todayYMD(), auto = {}) {
   const next = { ...f, status: newStatus }
-  if (newStatus === 'Completed') {
-    if (f.chapters?.total) next.chapters = { ...f.chapters, current: f.chapters.total }
-    if (!f.dateCompleted) next.dateCompleted = today
-    if (!f.dateStarted)   next.dateStarted   = today
+  for (const k of ['dateStarted', 'dateCompleted']) {
+    if (auto[k] && next[k] === auto[k]) next[k] = null
+    delete auto[k]
   }
-  if (newStatus === 'Reading' && !f.dateStarted) next.dateStarted = today
+  if (auto.chapters && next.chapters?.current === auto.chapters.filled) {
+    next.chapters = { ...next.chapters, current: auto.chapters.before }
+  }
+  delete auto.chapters
+  const fill = k => { if (!next[k]) { next[k] = today; auto[k] = today } }
+  if (newStatus === 'Completed') {
+    const total = next.chapters?.total
+    if (total && next.chapters.current !== total) {
+      auto.chapters = { before: next.chapters.current ?? 0, filled: total }
+      next.chapters = { ...next.chapters, current: total }
+    }
+    fill('dateCompleted')
+    fill('dateStarted')
+  }
+  if (newStatus === 'Reading') fill('dateStarted')
   return next
 }
 

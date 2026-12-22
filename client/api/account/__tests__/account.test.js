@@ -83,6 +83,13 @@ describe('account settings', () => {
     expect(await (await User.findById(user._id)).comparePassword('newpass99')).toBe(true)
   })
 
+  it('parallel guesses at the current password cannot slip past the limit', async () => {
+    const tries = await Promise.all(Array.from({ length: 30 }, () => act('password', 'POST', { currentPassword: 'wrong', newPassword: 'newpass99' })))
+    const checked = tries.filter(r => r.statusCode === 400).length
+    expect(checked).toBeLessThanOrEqual(10)
+    expect(tries.every(r => r.statusCode === 400 || r.statusCode === 429)).toBe(true)
+  })
+
   it('moves the account to a new email once its code is entered', async () => {
     const start = await act('email-start', 'POST', { newEmail: 'new@example.com', password: 'hunter22' })
     expect(start.statusCode).toBe(200)
@@ -211,6 +218,14 @@ describe('watch history', () => {
     expect(one._json.events).toHaveLength(6)
     const other = await run(account, { query: { action: 'history', realm: 'manga' } })
     expect(other._json.events).toHaveLength(0)
+  })
+
+  it('putting a deleted entry back (Undo) logs nothing new', async () => {
+    const createdAt = '2024-03-01T10:00:00.000Z'
+    const back = await add({ title: 'Mushishi', anilistId: 457, status: 'Completed', format: 'Series', rating: 9, episodes: { current: 26, total: 26 }, createdAt })
+    expect(back.statusCode).toBe(201)
+    expect(new Date(back._json.createdAt).toISOString()).toBe(createdAt)
+    expect((await act('history', 'GET'))._json.events.filter(e => e.title === 'Mushishi')).toHaveLength(0)
   })
 
   it('removes one line, only your own', async () => {

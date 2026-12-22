@@ -7,7 +7,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { FranchiseView } from '../../components/Franchise'
 import { infoHref } from '../../components/featureTheme'
 import { C } from './theme'
-import { tmdbImg, itemTitle, itemYear, episodeProgress } from './entryShared'
+import { tmdbImg, itemTitle, itemYear, episodeProgress, localDay } from './entryShared'
 import { fetchCollection, sortParts } from './dramaGaps'
 
 // Your entry as the small label on a film's card
@@ -35,7 +35,7 @@ function FilmSaga({ data, signedIn, findEntry }) {
   if (colId == null || col === null) return null
   if (col === undefined) return <FranchiseView theme={C} title={data.belongs_to_collection?.name || 'The whole saga'} loading />
 
-  const today = new Date().toISOString().slice(0, 10)
+  const today = localDay()
   const mineList = parts.map(p => (signedIn ? findEntry('movie', p.id) : null))
   const tracked = mineList.filter(Boolean).length
   const done = mineList.filter(e => e?.status === 'Completed').length
@@ -75,7 +75,7 @@ function SeriesSeasons({ data, entry, signedIn }) {
   const current = Math.min(Number(entry?.season?.current) || 0, lastSeason)
   // When you finished, the seasons out at that point (as far as you tracked).
   const finishedUpTo = Math.max(current, Number(entry?.season?.total) || 0) || lastSeason
-  const today = new Date().toISOString().slice(0, 10)
+  const today = localDay()
   const ep = episodeProgress(entry?.episodes)
   const items = seasons.map(s => {
     const n = s.season_number

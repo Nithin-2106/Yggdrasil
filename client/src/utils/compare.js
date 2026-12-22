@@ -187,7 +187,7 @@ export async function fetchCompare(realm, items) {
           const r = await safeFetch(`/api/tmdb?path=${k}/${encodeURIComponent(id)}`, 9000)
           if (!r) throw new Error('TMDB didn’t answer')
           return r
-        }, { persist: true })
+        })
         return fromTmdb(d, k)
       } catch {
         return { id: String(id), kind: k, error: true }
@@ -196,7 +196,7 @@ export async function fetchCompare(realm, items) {
   }
   const ids = items.map(i => Number(i.id)).filter(Number.isFinite)
   try {
-    const data = await anilistFetchCached(ANILIST_QUERY, { ids }, { ttl: DAY, persist: true })
+    const data = await anilistFetchCached(ANILIST_QUERY, { ids }, { ttl: DAY })
     const byId = new Map((data?.Page?.media || []).map(m => [String(m.id), fromAniList(m, realm)]))
     return items.map(i => byId.get(String(i.id)) || { id: String(i.id), kind: 'tv', error: true })
   } catch {

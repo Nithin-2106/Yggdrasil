@@ -52,7 +52,7 @@ function fromAniList(m, realm) {
     color: m.coverImage?.color || null,
     year: m.seasonYear || m.startDate?.year || null,
     format: FORMAT[m.format] || m.format || '',
-    status: STATUS[m.status] || '',
+    status: (manga && m.status === 'RELEASING' ? 'Publishing' : STATUS[m.status]) || '',
     count,
     score: m.averageScore ? m.averageScore / 10 : null,
     genres: (m.genres || []).slice(0, 3),
@@ -96,11 +96,11 @@ export function fetchPreview(realm, id, kind = 'tv') {
       const d = await safeFetch(`/api/tmdb?path=${k}/${encodeURIComponent(id)}`, 8000)
       if (!d) throw new Error('TMDB didn’t answer')
       return fromTmdb(d, k)
-    }, { persist: true })
+    })
   }
   const n = Number(id)
   if (!Number.isFinite(n)) return Promise.resolve(null)
-  return anilistFetchCached(MEDIA_QUERY, { id: n }, { ttl: DAY, persist: true })
+  return anilistFetchCached(MEDIA_QUERY, { id: n }, { ttl: DAY })
     .then(data => fromAniList(data?.Media, realm))
 }
 

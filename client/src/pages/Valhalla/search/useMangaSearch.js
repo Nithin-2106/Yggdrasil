@@ -25,6 +25,9 @@ export function useMangaSearch({ initialQuery, onSearch, recentSearches }) {
   const [searchedTerm, setSearchedTerm] = useState('')
   const [activeFilter, setActiveFilter] = useState('All')
   const searchId = useRef(0)
+  // Leaving the page drops what's still loading: a late "Load more" would
+  // write its ?pages= over the next page's URL
+  useEffect(() => () => { searchId.current++ }, [])
   // The type filter and how many pages were loaded live in the URL too
   // (replacing the entry), so Info → Back comes back to the same grid.
   const [params, updateParams] = useUrlParams()
@@ -108,7 +111,7 @@ export function useMangaSearch({ initialQuery, onSearch, recentSearches }) {
   const submitSearch = (q) => {
     const term = q.trim()
     if (!term) return
-    if (!onSearch || term === initialQuery) runSearch(term)
+    if (term === initialQuery) runSearch(term)
     else onSearch(term)
   }
 

@@ -24,7 +24,10 @@ function readStore() {
   }
 }
 function saveView({ key, items, cursor, done }) {
-  let all = [{ key, items, cursor, done, at: Date.now() }, ...readStore().filter(v => v.key !== key)].slice(0, KEEP_VIEWS)
+  const stored = readStore()
+  // Coming back to a view doesn't make its titles any newer
+  const at = stored.find(v => v.key === key)?.at ?? Date.now()
+  let all = [{ key, items, cursor, done, at }, ...stored.filter(v => v.key !== key)].slice(0, KEEP_VIEWS)
   // Storage full: keep fewer views
   while (all.length) {
     try { sessionStorage.setItem(STORE, JSON.stringify(all)); return } catch { all = all.slice(0, -1) }

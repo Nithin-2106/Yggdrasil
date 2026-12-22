@@ -24,7 +24,7 @@ export function SectionDivider({ title, rune, right }) {
   )
 }
 
-export function Panel({ children, style, accent = C.gold }) {
+export function Panel({ children, style }) {
   return (
     <div style={{
       position: 'relative', borderRadius: 16,
@@ -33,7 +33,7 @@ export function Panel({ children, style, accent = C.gold }) {
       boxShadow: 'inset 0 1px 0 rgba(255,255,255,0.05)',
       ...style,
     }}>
-      <Filigree color={accent} size={12} opacity={0.45} />
+      <Filigree color={C.gold} size={12} opacity={0.45} />
       {children}
     </div>
   )
@@ -82,9 +82,6 @@ export function Spinner({ isCompact }) {
 // ── Trailer section ───────────────────────────────────────────────────────────
 export function TrailerSection({ trailer, isCompact }) {
   const [active, setActive] = useState(false)
-  if (!trailer?.id || trailer.site !== 'youtube') {
-    return <div style={{ color: C.textDim, fontSize: 13 }}>No trailer available</div>
-  }
   const thumb = trailer.thumbnail || `https://img.youtube.com/vi/${trailer.id}/mqdefault.jpg`
   const w = isCompact ? '100%' : 440
 

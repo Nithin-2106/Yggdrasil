@@ -67,7 +67,7 @@ function titleScore(q, t) {
   for (const w of qw) {
     const tol = tolerance(w)
     if (tw.some(x => x.startsWith(w))) { fuzzy += 1; continue }
-    if (tol && tw.some(x => editDistance(w, x.slice(0, Math.max(w.length, x.length)), tol) <= tol || editDistance(w, x.slice(0, w.length), tol) <= tol)) fuzzy += 0.8
+    if (tol && tw.some(x => editDistance(w, x, tol) <= tol || editDistance(w, x.slice(0, w.length), tol) <= tol)) fuzzy += 0.8
   }
   const meaningful = qw.filter(w => !NOISE.has(w)).length || qw.length
   const ratio = Math.min(1, fuzzy / meaningful)

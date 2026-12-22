@@ -20,6 +20,34 @@ function forgetLogin() {
   localStorage.removeItem(USER_KEY)
 }
 
+// What the person signed in was doing, kept on this device by the search
+// fields, Pick for me, Compare and the dashboard counters
+const ACTIVITY = ['ygg:recent-search:', 'ygg:pick:shown', 'ygg:compare:', 'ygg:counter:']
+function forgetActivity() {
+  for (const name of ['localStorage', 'sessionStorage']) {
+    try {
+      const store = window[name]
+      for (const k of Object.keys(store)) if (ACTIVITY.some(p => k.startsWith(p))) store.removeItem(k)
+    } catch { /* storage blocked */ }
+  }
+}
+
+// Asks the server who the saved login belongs to and saves its answer. The
+// server renews a login that's a day old, so regular use never runs into its
+// one-year expiry. If the login changed meanwhile (signed out, or renewed by
+// another tab), what's saved now is returned instead (null when signed out):
+// writing this answer over it would undo that.
+async function checkLogin() {
+  const sentWith = localStorage.getItem(TOKEN_KEY)
+  if (!sentWith) return null
+  const { data } = await axios.get('/api/auth/me')
+  if (localStorage.getItem(TOKEN_KEY) !== sentWith) return readCachedUser()
+  const { token, ...profile } = data
+  if (token) localStorage.setItem(TOKEN_KEY, token)
+  rememberUser(profile)
+  return profile
+}
+
 // Attach the saved token to every same-origin /api request at send time.
 // This used to be an axios default set during render once `user` loaded,
 // so requests fired on a hard reload (before /api/auth/me resolved) went
@@ -96,11 +124,8 @@ export function AuthProvider({ children }) {
       if (Date.now() - lastCheck < 24 * 60 * 60 * 1000) return
       lastCheck = Date.now()
       try {
-        const { data } = await axios.get('/api/auth/me')
-        const { token, ...profile } = data
-        if (token) localStorage.setItem(TOKEN_KEY, token)
-        rememberUser(profile)
-        setUser(profile)
+        const profile = await checkLogin()
+        if (profile) setUser(profile)
       } catch { /* a 401 is handled by the interceptor; anything else waits for next time */ }
     }
     document.addEventListener('visibilitychange', onVisible)
@@ -163,12 +188,7 @@ export function AuthProvider({ children }) {
       if (typeof navigator !== 'undefined' && navigator.onLine === false && readCachedUser()) {
         setUser(readCachedUser())
         window.addEventListener('online', () => {
-          axios.get('/api/auth/me').then(({ data }) => {
-            const { token, ...profile } = data
-            if (token) localStorage.setItem(TOKEN_KEY, token)
-            rememberUser(profile)
-            setUser(profile)
-          }).catch(() => { /* a 401 is handled by the interceptor */ })
+          checkLogin().then(profile => { if (profile) setUser(profile) }).catch(() => { /* a 401 is handled by the interceptor */ })
         }, { once: true })
         return
       }
@@ -178,14 +198,8 @@ export function AuthProvider({ children }) {
         if (delay) await new Promise(r => setTimeout(r, delay))
         if (cancelled) return
         try {
-          const { data } = await axios.get('/api/auth/me')
-          if (cancelled) return
-          // The server renews a login that's a day old, so regular use
-          // never runs into the 30-day expiry.
-          const { token, ...profile } = data
-          if (token) localStorage.setItem(TOKEN_KEY, token)
-          rememberUser(profile)
-          setUser(profile)
+          const profile = await checkLogin()
+          if (profile && !cancelled) setUser(profile)
           return
         } catch (err) {
           const status = err.response?.status
@@ -217,10 +231,12 @@ export function AuthProvider({ children }) {
     setUser(userData)
   }
 
-  // Signing out also wipes the offline copy of your lists from this device.
+  // Signing out also wipes the offline copy of your lists and what you
+  // searched, compared and were shown from this device.
   const logout = () => {
     clearOfflineData()
     forgetLogin()
+    forgetActivity()
     setUser(null)
   }
 

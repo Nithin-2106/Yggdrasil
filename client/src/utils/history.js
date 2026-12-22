@@ -17,11 +17,29 @@ export async function fetchHistory({ realm, entryId, before, limit = 100 } = {})
   return { events: Array.isArray(res.data?.events) ? res.data.events : [], more: !!res.data?.more }
 }
 
+/**
+ * A bit more than a year of events, newest first (at most 3,000).
+ * `more`: there are older ones.
+ */
+export async function fetchHistoryYear() {
+  const stop = Date.now() - 400 * 86400000
+  let events = []
+  let more = true
+  for (let page = 0; page < 6 && more; page++) {
+    const last = events[events.length - 1]
+    if (last && new Date(last.at).getTime() < stop) break
+    let r
+    // A later page failing still leaves the newer ones to show
+    try { r = await fetchHistory({ limit: 500, before: last?.at }) } catch (err) { if (!page) throw err; break }
+    events = [...events, ...r.events]
+    more = r.more
+  }
+  return { events, more }
+}
+
 export async function deleteHistoryEvent(id) {
   await axios.post('/api/account/history-delete', { id })
 }
-
-const fmtNum = n => (Number.isInteger(n) ? String(n) : String(n))
 
 /** One line for an event: "Watched episodes 3–5", "Marked Completed". */
 export function describeEvent(ev) {
@@ -32,10 +50,10 @@ export function describeEvent(ev) {
   if (ev.kind === 'progress') {
     const from = Number(ev.from) || 0
     const to = Number(ev.to) || 0
-    if (to < from) return `Went back to ${u.one} ${fmtNum(to)}`
-    if (to === from + 1 || (to - from <= 1 && to !== from)) return `${u.verb} ${u.one} ${fmtNum(to)}`
-    if (from === 0) return `${u.verb} ${u.many} 1–${fmtNum(to)}`
-    return `${u.verb} ${u.many} ${fmtNum(Math.floor(from) + 1)}–${fmtNum(to)}`
+    if (to < from) return `Went back to ${u.one} ${to}`
+    if (to > from && to - from <= 1) return `${u.verb} ${u.one} ${to}`
+    if (from === 0) return `${u.verb} ${u.many} 1–${to}`
+    return `${u.verb} ${u.many} ${Math.floor(from) + 1}–${to}`
   }
   return ''
 }

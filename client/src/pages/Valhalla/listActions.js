@@ -59,7 +59,7 @@ export async function addFromMedia(media, status, user) {
 const SERVER_FIELDS = ['_id', 'id', 'userId', 'updatedAt', '__v', 'pendingSync']
 
 /** Re-creates a deleted entry from its old data (Undo). Throws on failure. */
-export async function restoreEntry(entry) {
+async function restoreEntry(entry) {
   const body = { ...entry }
   SERVER_FIELDS.forEach(k => delete body[k])
   try {

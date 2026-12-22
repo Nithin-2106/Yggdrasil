@@ -41,7 +41,7 @@ export default function KindToggle({ kind, onChange, isCompact, label = 'Series 
             onClick={() => onChange(key)}
             style={{
               display: 'inline-flex', alignItems: 'center', gap: 7,
-              minHeight: isCompact ? 44 : 36, padding: isCompact ? '0 16px' : '0 16px',
+              minHeight: isCompact ? 44 : 36, padding: '0 16px',
               borderRadius: 999, cursor: 'pointer', whiteSpace: 'nowrap',
               fontFamily: FONT.display, fontSize: 10.5, fontWeight: 600, letterSpacing: '0.16em', textTransform: 'uppercase',
               color: on ? C.gold : C.textMuted,

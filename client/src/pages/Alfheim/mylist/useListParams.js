@@ -6,6 +6,7 @@ import { useLocation, useNavigationType, useSearchParams } from 'react-router-do
 import { normaliseTag } from '../../../utils/tags'
 import { useSmartLists } from '../../../utils/smartLists'
 import { STATUS_TABS } from './listConfig'
+import { paramsNow } from '../../../utils/urlNow'
 
 export function useListParams(signedIn) {
   // Tab, sort chain and title filter live in the URL
@@ -36,12 +37,15 @@ export function useListParams(signedIn) {
   // Replaces the history entry, and skips no-op writes (a fresh entry would
   // cut short the scroll restore that runs while the list loads)
   const setParams = useCallback((patch) => {
-    const next = new URLSearchParams(searchParams)
+    const now = paramsNow(searchParams)
+    // Already on the way to another page: its URL isn't ours to change
+    if (now.get('page') !== searchParams.get('page')) return
+    const next = new URLSearchParams(now)
     for (const [k, v] of Object.entries(patch)) {
       if (v == null || v === '') next.delete(k)
       else next.set(k, v)
     }
-    if (next.toString() !== searchParams.toString()) setSearchParams(next, { replace: true })
+    if (next.toString() !== now.toString()) setSearchParams(next, { replace: true })
   }, [searchParams, setSearchParams])
   const setActiveTab = tab => setParams({ status: tab === 'All' ? null : tab, sl: null })
   const selectSmart  = id => setParams({ sl: id || null, status: null })

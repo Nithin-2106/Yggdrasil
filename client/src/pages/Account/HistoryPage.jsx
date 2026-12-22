@@ -4,7 +4,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { Link, Navigate, useNavigate } from 'react-router-dom'
 import { useAuth } from '../../context/AuthContext'
 import { usePageTitle } from '../../hooks/usePageTitle'
-import { fetchHistory, deleteHistoryEvent, describeEvent, summariseHistory, groupByDay, mergeRuns, dayKey, unitsOf } from '../../utils/history'
+import { fetchHistory, fetchHistoryYear, deleteHistoryEvent, describeEvent, summariseHistory, groupByDay, mergeRuns, dayKey, unitsOf } from '../../utils/history'
 import { fullDate } from '../../utils/display'
 import WorldBackdrop, { Knot, NAME_RUNES } from '../../components/WorldBackdrop'
 import { themeVars, WORLD_THEME, REALM_META, infoHref } from '../../components/featureTheme'
@@ -13,6 +13,7 @@ import '../Profile/Profile.css'
 import './Account.css'
 import '../../components/Features.css'
 import './Explore.css'
+import { radioKeys } from '../../utils/radioKeys'
 
 const FILTERS = [['all', 'All realms'], ['anime', 'Alfheim'], ['manga', 'Valhalla'], ['drama', 'Midgard']]
 const WEEKS = 53
@@ -26,6 +27,8 @@ function dayLabel(date) {
   if (k === dayKey(y)) return 'Yesterday'
   return date.toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'long', year: new Date().getFullYear() === date.getFullYear() ? undefined : 'numeric' })
 }
+
+const LINES = 300 // timeline lines shown at a time
 
 // 53 weeks of days ending today, Monday-first columns.
 function buildCalendar(days) {
@@ -57,7 +60,10 @@ function buildCalendar(days) {
     const first = col.find(c => c.date.getDate() === 1)
     if (first) months.push({ col: i, label: MONTHS[first.date.getMonth()] })
   })
-  return { cols, level, months }
+  // Only the days drawn: older events are loaded too
+  const active = cols.flat().filter(c => c.v && !c.future)
+  const busiest = active.reduce((best, c) => (c.units > (best?.units || 0) ? c : best), null)
+  return { cols, level, months, activeDays: active.length, busiest }
 }
 
 export default function HistoryPage() {
@@ -71,17 +77,23 @@ export default function HistoryPage() {
   const [filter, setFilter] = useState('all')
   const [armed, setArmed] = useState(null)
   const calRef = useRef(null)
+  const [lines, setLines] = useState(LINES)
 
   const load = () => {
     setError('')
-    fetchHistory({ limit: 500 })
+    fetchHistoryYear()
       .then(r => { setEvents(r.events); setMore(r.more) })
       .catch(() => setError('Couldn’t load your history. Please try again.'))
   }
   useEffect(() => { if (user) load() }, [user?.id]) // eslint-disable-line react-hooks/exhaustive-deps
 
+  const shown = useMemo(() => (events || []).filter(e => filter === 'all' || e.realm === filter), [events, filter])
+  // The timeline draws a few hundred lines at a time: first what's already
+  // loaded, then older pages from the server
   const loadOlder = async () => {
     if (!events?.length) return
+    setLines(n => n + LINES)
+    if (shown.length > lines + LINES || !more) return
     setBusy(true)
     try {
       const r = await fetchHistory({ before: events[events.length - 1].at, limit: 300 })
@@ -94,10 +106,9 @@ export default function HistoryPage() {
     }
   }
 
-  const shown = useMemo(() => (events || []).filter(e => filter === 'all' || e.realm === filter), [events, filter])
   const stats = useMemo(() => summariseHistory(shown), [shown])
   const cal = useMemo(() => buildCalendar(stats.days), [stats])
-  const groups = useMemo(() => groupByDay(mergeRuns(shown)), [shown])
+  const groups = useMemo(() => groupByDay(mergeRuns(shown.slice(0, lines))), [shown, lines])
   const onThisDay = useMemo(() => {
     const now = new Date()
     return mergeRuns(shown.filter(e => {
@@ -105,12 +116,6 @@ export default function HistoryPage() {
       return d.getFullYear() < now.getFullYear() && d.getMonth() === now.getMonth() && d.getDate() === now.getDate()
     })).slice(0, 6)
   }, [shown])
-  const busiest = useMemo(() => {
-    let best = null
-    for (const [k, v] of stats.days) if (!best || v.units > best.units) best = { key: k, ...v }
-    return best && best.units > 0 ? best : null
-  }, [stats])
-
   // Start the calendar scrolled to today on narrow screens.
   useEffect(() => {
     const el = calRef.current
@@ -149,7 +154,7 @@ export default function HistoryPage() {
             <div className="yp-head">
               <p className="yp-kicker">The Well of Urðr</p>
               <h1 className="yp-title" id="hist-title">Your History</h1>
-              <div className="yr-years" role="radiogroup" aria-label="Realm">
+              <div className="yr-years" role="radiogroup" onKeyDown={radioKeys} aria-label="Realm">
                 {FILTERS.map(([v, l]) => <button key={v} type="button" role="radio" aria-checked={filter === v} className={filter === v ? 'is-on' : ''} onClick={() => setFilter(v)}>{l}</button>)}
               </div>
               <div className="yp-braid" aria-hidden="true" />
@@ -179,11 +184,11 @@ export default function HistoryPage() {
                       <span className="ya-card-rune" aria-hidden="true">ᛃ</span>
                       <div>
                         <h2 id="hist-cal">The last year</h2>
-                        <p>{stats.activeDays} active {stats.activeDays === 1 ? 'day' : 'days'}{busiest ? ` · busiest ${fullDate(`${busiest.key}T12:00:00`)} (${busiest.units} ${unitWord})` : ''}</p>
+                        <p>{cal.activeDays} active {cal.activeDays === 1 ? 'day' : 'days'}{cal.busiest ? ` · busiest ${fullDate(cal.busiest.date)} (${cal.busiest.units} ${unitWord})` : ''}</p>
                       </div>
                     </header>
                     <div className="xh-cal-scroll" ref={calRef}>
-                      <div className="xh-cal" role="img" aria-label={`Activity calendar: ${stats.activeDays} active days in the last year.`}>
+                      <div className="xh-cal" role="img" aria-label={`Activity calendar: ${cal.activeDays} active days in the last year.`}>
                         <div className="xh-cal-months" aria-hidden="true">
                           {cal.cols.map((_, i) => <span key={i}>{monthCols[i] || ''}</span>)}
                         </div>
@@ -233,7 +238,7 @@ export default function HistoryPage() {
                         </ul>
                       </div>
                     ))}
-                    {more && (
+                    {(more || shown.length > lines) && (
                       <div className="ya-row-end" style={{ justifyContent: 'center' }}>
                         <button type="button" className="ya-btn is-ghost" disabled={busy} onClick={loadOlder}>{busy ? 'Loading…' : 'Load older'}</button>
                       </div>

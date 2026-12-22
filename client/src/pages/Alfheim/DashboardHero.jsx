@@ -7,7 +7,7 @@ import axios from 'axios'
 import { C } from './theme'
 import { InlineError } from './feedback'
 import { infoTo } from './infoLink'
-import { useAnimeList, useListStatus, addEntry, fieldsFromMedia, showUndo, removeEntryLocal } from './listStore'
+import { useAnimeList, useListStatus, addEntry, resolveId, fieldsFromMedia, showUndo, removeEntryLocal } from './listStore'
 import { STATUS_CONFIG } from './entryShared'
 import { plainText } from '../../utils/preview'
 import { titleOf, scoreOf, comingText, fuzzyDateText, FORMAT_LABEL, yearOf } from './extrasUtil'
@@ -40,8 +40,9 @@ function HeroListButton({ slide, onAdded }) {
         onAdded?.()
         if (created?._id) {
           showUndo(`Added “${fields.title}” as Plan to Watch`, async () => {
-            await axios.delete(`/api/media/anime/${created._id}`)
-            removeEntryLocal(created._id)
+            const id = resolveId(created) // added offline and synced since
+            await axios.delete(`/api/media/anime/${id}`)
+            removeEntryLocal(id)
           })
         }
       })

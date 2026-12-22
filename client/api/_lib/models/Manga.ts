@@ -1,9 +1,9 @@
 import mongoose, { Document, Model, Types } from 'mongoose'
 import type { IPlatform } from './Anime.js'
 
-export type MangaStatus = 'Reading' | 'Completed' | 'Dropped' | 'Plan to Read' | 'On Hold'
-export type MangaType = 'Manhwa' | 'Manga' | 'Manhua'
-export type MangaFormat = 'Series' | 'Special'
+type MangaStatus = 'Reading' | 'Completed' | 'Dropped' | 'Plan to Read' | 'On Hold'
+type MangaType = 'Manhwa' | 'Manga' | 'Manhua'
+type MangaFormat = 'Series' | 'Special'
 
 export interface IManga extends Document {
   title: string

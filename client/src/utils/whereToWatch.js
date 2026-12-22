@@ -71,7 +71,7 @@ export function fetchProviders(kind, tmdbId) {
     const d = await safeFetch(`/api/tmdb?path=${k}/${encodeURIComponent(tmdbId)}/watch/providers`, 8000)
     if (!d) throw new Error('TMDB didn’t answer') // don't keep a failure for hours
     return d.results || {}
-  }, { persist: true })
+  })
 }
 
 /**
@@ -99,7 +99,7 @@ export function findAnimeOnTmdb({ titles, year, isMovie }) {
     }
     if (!answered) throw new Error('TMDB didn’t answer') // a real "no match" is kept; a failure isn't
     return null
-  }, { persist: true })
+  })
 }
 
 /** AniList's official streaming/reading links, in a common shape. */

@@ -167,7 +167,7 @@ export function parseBackup(text) {
   try { data = JSON.parse(text) } catch { throw new Error('That file isn’t a Yggdrasil backup (it isn’t valid JSON).') }
   if (data?.app !== 'Yggdrasil') throw new Error('That file isn’t a Yggdrasil backup.')
   const clean = arr => (Array.isArray(arr) ? arr : []).map(e => {
-    const { _id, __v, userId, createdAt, updatedAt, ...rest } = e || {} // eslint-disable-line no-unused-vars
+    const { _id, __v, userId, updatedAt, ...rest } = e || {} // eslint-disable-line no-unused-vars
     for (const k of ['dateStarted', 'dateCompleted']) if (rest[k]) rest[k] = String(rest[k]).slice(0, 10)
     return rest
   })

@@ -1,18 +1,5 @@
 import { useEffect, useRef } from 'react'
 
-// Keyboard support for card-like elements that act on click. `role` is
-// 'link' for things that go somewhere and 'button' for actions (opening a
-// picker, choosing a result).
-export function clickable(onActivate, enabled = true, role = 'link') {
-  if (!enabled) return {}
-  return {
-    role,
-    tabIndex: 0,
-    onClick: onActivate,
-    onKeyDown: e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onActivate() } },
-  }
-}
-
 const FOCUSABLE = [
   'a[href]', 'button:not([disabled])', 'input:not([disabled]):not([type="hidden"])',
   'select:not([disabled])', 'textarea:not([disabled])', '[tabindex]:not([tabindex="-1"])',

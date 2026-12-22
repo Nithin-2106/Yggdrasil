@@ -12,6 +12,7 @@ import {
 } from '../../utils/importers'
 import '../Profile/Profile.css'
 import './Account.css'
+import { radioKeys } from '../../utils/radioKeys'
 
 const API = '/api/account'
 const fail = (err, fallback) =>
@@ -46,7 +47,7 @@ function Input({ id, label, rune, hint, ...rest }) {
 
 function Btn({ busy, busyLabel, children, kind = 'primary', ...rest }) {
   return (
-    <button type="submit" className={`ya-btn is-${kind}`} disabled={busy || rest.disabled} aria-busy={busy || undefined} {...rest}>
+    <button type="submit" className={`ya-btn is-${kind}`} {...rest} disabled={busy || rest.disabled} aria-busy={busy || undefined}>
       {busy ? busyLabel : children}
     </button>
   )
@@ -353,7 +354,7 @@ function BackupSection() {
       <div className="ya-switch-row">
         <div>
           <h3 className="ya-h3">Download a backup</h3>
-          <p className="ya-p">Every list, rating, review and Top 10, as one file you can import again later.</p>
+          <p className="ya-p">Every list, rating, review and Top 10, as one file. Importing it later brings your lists back.</p>
         </div>
         <button type="button" className="ya-btn is-ghost" onClick={download} disabled={downloading}>
           {Icon.down}<span>{downloading ? 'Preparing…' : 'Download'}</span>
@@ -363,7 +364,7 @@ function BackupSection() {
 
       <div className="ya-divider" />
       <h3 className="ya-h3">Import</h3>
-      <div className="ya-seg" role="radiogroup" aria-label="Import from">
+      <div className="ya-seg" role="radiogroup" onKeyDown={radioKeys} aria-label="Import from">
         {[['backup', 'Yggdrasil backup'], ['mal', 'MyAnimeList'], ['anilist', 'AniList']].map(([k, label]) => (
           <button key={k} type="button" role="radio" aria-checked={source === k} className={source === k ? 'is-on' : ''}
             onClick={() => { setSource(k); reset() }}>{label}</button>
@@ -391,7 +392,7 @@ function BackupSection() {
             <Input id="ya-al-name" rune="ᚨ" label="AniList username" value={anilistName} onChange={e => setAnilistName(e.target.value)} autoComplete="off" />
             <div className="yp-field">
               <span className="yp-label"><b aria-hidden="true">ᛚ</b>List</span>
-              <div className="ya-seg is-small" role="radiogroup" aria-label="Which list">
+              <div className="ya-seg is-small" role="radiogroup" onKeyDown={radioKeys} aria-label="Which list">
                 {[['anime', 'Anime'], ['manga', 'Manga']].map(([k, l]) => (
                   <button key={k} type="button" role="radio" aria-checked={anilistType === k} className={anilistType === k ? 'is-on' : ''} onClick={() => setAnilistType(k)}>{l}</button>
                 ))}

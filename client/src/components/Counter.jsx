@@ -39,7 +39,7 @@ function getValueRoundedToPlace(value, place) {
   return Math.floor(normalizeNearInteger(scaled))
 }
 
-function Digit({ place, value, startValue, height, digitStyle }) {
+function Digit({ place, value, startValue, height }) {
   const isDecimal = place === '.'
   const valueRoundedToPlace = isDecimal ? 0 : getValueRoundedToPlace(value, place)
   const animatedValue = useSpring(isDecimal ? 0 : getValueRoundedToPlace(startValue, place), { stiffness: 80, damping: 18 })
@@ -50,14 +50,14 @@ function Digit({ place, value, startValue, height, digitStyle }) {
 
   if (isDecimal) {
     return (
-      <span className="counter-digit" style={{ height, ...digitStyle, width: 'fit-content' }}>
+      <span className="counter-digit" style={{ height, width: 'fit-content' }}>
         .
       </span>
     )
   }
 
   return (
-    <span className="counter-digit" style={{ height, ...digitStyle }}>
+    <span className="counter-digit" style={{ height }}>
       {Array.from({ length: 10 }, (_, i) => (
         <DigitFace key={i} mv={animatedValue} number={i} height={height} />
       ))}
@@ -75,14 +75,8 @@ export default function Counter({
   horizontalPadding = 8,
   textColor = 'inherit',
   fontWeight = 'inherit',
-  containerStyle,
   counterStyle,
-  digitStyle,
   gradientHeight = 16,
-  gradientFrom = 'black',
-  gradientTo = 'transparent',
-  topGradientStyle,
-  bottomGradientStyle,
   memoryKey,
 }) {
   const [startValue] = useState(() => (memoryKey ? readMemory(memoryKey) ?? 0 : 0))
@@ -111,18 +105,18 @@ export default function Counter({
   }
 
   return (
-    <span className="counter-container" style={containerStyle}>
+    <span className="counter-container">
       {/* Screen readers get the plain number; the rolling digits (each a
           column of 0–9) are hidden from them, or they'd read "0 1 2 3…". */}
       <span className="counter-sr">{value}</span>
       <span className="counter-counter" aria-hidden="true" style={{ ...defaultCounterStyle, ...counterStyle }}>
         {resolvedPlaces.map((place, i) => (
-          <Digit key={i} place={place} value={value} startValue={startValue} height={height} digitStyle={digitStyle} />
+          <Digit key={i} place={place} value={value} startValue={startValue} height={height} />
         ))}
       </span>
       <span className="gradient-container" aria-hidden="true">
-        <span className="top-gradient" style={topGradientStyle ?? { height: gradientHeight, background: `linear-gradient(to bottom, ${gradientFrom}, ${gradientTo})` }} />
-        <span className="bottom-gradient" style={bottomGradientStyle ?? { height: gradientHeight, background: `linear-gradient(to top, ${gradientFrom}, ${gradientTo})` }} />
+        <span className="top-gradient" style={{ height: gradientHeight, background: 'linear-gradient(to bottom, black, transparent)' }} />
+        <span className="bottom-gradient" style={{ height: gradientHeight, background: 'linear-gradient(to top, black, transparent)' }} />
       </span>
     </span>
   )

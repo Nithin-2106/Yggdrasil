@@ -1,13 +1,13 @@
 // The signed-in user's drama list, fetched once for the whole realm and
 // shared by every Midgard page (Dashboard, Archive, Search, My List, Info):
-// "in my list" badges, quick status changes, quick adds and Undo all read
+// "in my list" badges, quick adds and Undo all read
 // and update this one copy. Midgard.jsx owns it (useMyListState) and hands
 // it down through MyListContext; pages read it with useMyList().
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react'
 import axios from 'axios'
 import { useAuth } from '../../context/AuthContext'
 import { useUndoToast } from '../../components/UndoToast'
-import { API, kindOf, listKey, quickAddPayload, restorable, statusPatch } from './entryShared'
+import { API, kindOf, listKey, quickAddPayload, restorable } from './entryShared'
 import { isOfflineId } from '../../utils/offline'
 
 export const MyListContext = createContext(null)
@@ -18,7 +18,7 @@ const rejectSignedOut = () => Promise.reject(new Error('Not signed in'))
 const FALLBACK = {
   entries: [], status: 'signedOut', signedIn: false, ready: false, loading: false, error: false, offlineCopy: false,
   find: () => null, resolve: e => e, retry: noop, reload: () => Promise.resolve(), upsert: noop, removeLocal: noop,
-  setStatus: rejectSignedOut, add: rejectSignedOut, announceRemoval: noop, showMessage: noop, showUndo: noop,
+  add: rejectSignedOut, announceRemoval: noop, showMessage: noop, showUndo: noop,
   undoProps: { toast: null, onClose: noop, duration: 0 },
 }
 
@@ -58,7 +58,6 @@ export function useMyListState() {
         setState({ entries: [], status: 'error', user, attempt, offline: false })
       })
   }, [user, authLoading, attempt])
-
 
   const retry = useCallback(() => setAttempt(a => a + 1), [])
 
@@ -138,23 +137,6 @@ export function useMyListState() {
     return entry
   }, [entries, byKey])
 
-  // Immediate status change with an optimistic update; reverts and rejects
-  // when the server refuses.
-  const setStatus = useCallback(async (entry, status) => {
-    if (!entry?._id || entry.status === status) return entry
-    const patch = statusPatch(entry, status)
-    const optimistic = { ...entry, ...patch }
-    upsert(optimistic)
-    try {
-      const { data } = await axios.put(`${API}/${entry._id}`, patch)
-      if (data?._id) upsert(data)
-      return data?._id ? data : optimistic
-    } catch (err) {
-      upsert(entry)
-      throw err
-    }
-  }, [upsert])
-
   // Quick add from a TMDB list item. Already in the list (409, e.g. added in
   // another tab): the list is refreshed and the stored entry returned.
   const add = useCallback(async (item, kind, status) => {
@@ -197,8 +179,8 @@ export function useMyListState() {
     loading: status === 'loading' || status === 'pending',
     error: status === 'error',
     offlineCopy: showingOfflineCopy,
-    find, resolve, retry, reload, upsert, removeLocal, setStatus, add, announceRemoval, showMessage,
+    find, resolve, retry, reload, upsert, removeLocal, add, announceRemoval, showMessage,
     showUndo: showToast,
     undoProps,
-  }), [entries, status, user, showingOfflineCopy, find, resolve, retry, reload, upsert, removeLocal, setStatus, add, announceRemoval, showMessage, showToast, undoProps])
+  }), [entries, status, user, showingOfflineCopy, find, resolve, retry, reload, upsert, removeLocal, add, announceRemoval, showMessage, showToast, undoProps])
 }

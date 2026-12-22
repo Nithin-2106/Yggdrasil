@@ -4,7 +4,6 @@
 // into view; the list is kept for a few hours.
 import { useEffect, useState } from 'react'
 import { withCache, Uncached } from '../../utils/apiCache'
-import { C } from './theme'
 import { Rail, PosterCard, CardSkeleton, Notice } from './MidRail'
 import { tmdbGet, isRealmItem, isoDay, countdownText, formatDay, realmType, WITHOUT_BLOCKED, HOUR } from './midgardData'
 import { typeLabel } from './entryShared'
@@ -81,7 +80,6 @@ export default function ComingSoon({ isCompact, Header }) {
               isCompact={isCompact}
               width={width}
               badge={countdownText(item.first_air_date)}
-              badgeColor={C.gold}
               sub={[realmType(item) ? typeLabel(realmType(item), true) : null, formatDay(item.first_air_date)].filter(Boolean).join(' · ')}
               note={`premieres ${countdownText(item.first_air_date)}, ${formatDay(item.first_air_date)}`}
             />

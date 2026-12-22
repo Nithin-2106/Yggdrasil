@@ -1,6 +1,6 @@
 import mongoose, { Document, Model } from 'mongoose'
 
-export interface IRateLimitAttempt extends Document {
+interface IRateLimitAttempt extends Document {
   key: string
   expiresAt: Date
   createdAt: Date

@@ -152,7 +152,7 @@ export default function InfoPage({ tmdbId, kind = 'tv', onBack }) {
         <EntryModal
           key={modalEntry?._id || 'new'}
           tmdbData={data}
-          existingEntry={modalEntry}
+          existingEntry={myList.resolve(modalEntry)}
           kind={kind}
           notice={modalNote}
           onConflict={handleConflict}

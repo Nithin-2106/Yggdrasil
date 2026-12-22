@@ -60,8 +60,9 @@ export function TagInput({ value, onChange, entries = [], label = 'Tags & moods'
       </div>
       {suggestions.length > 0 && !full && (
         <div className="yf-tags-sugg" aria-label="Suggested tags">
+          {/* Pressing one mustn't blur the field, which would add what's half-typed */}
           {suggestions.map(s => (
-            <button key={s} type="button" onClick={() => commit(s)} aria-label={`Add tag ${s}`}>+ {s}</button>
+            <button key={s} type="button" onMouseDown={e => e.preventDefault()} onClick={() => commit(s)} aria-label={`Add tag ${s}`}>+ {s}</button>
           ))}
         </div>
       )}

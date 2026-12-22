@@ -81,34 +81,37 @@ export function newSmartListId() {
 // ── One shared store for the whole app ─────────────────────────────────────
 let lists = null
 let loading = null
+let generation = 0 // moves on at sign-out, so late answers for the last account are dropped
 const listeners = new Set()
 const emit = () => listeners.forEach(fn => fn(lists))
 
 function loadSmartLists(force = false) {
   if (lists && !force) return Promise.resolve(lists)
   if (loading) return loading
-  loading = axios.get('/api/account/smart-lists')
-    .then(res => { lists = Array.isArray(res.data?.lists) ? res.data.lists : []; emit(); return lists })
-    // A failed load must not look like "no smart lists": saving would then
-    // replace the whole set on the server.
-    .catch(err => { throw err })
-    .finally(() => { loading = null })
-  return loading
+  // A failed load rejects: it must not look like "no smart lists", or saving
+  // would replace the whole set on the server.
+  const gen = generation
+  const load = axios.get('/api/account/smart-lists')
+    .then(res => { if (gen !== generation) return []; lists = Array.isArray(res.data?.lists) ? res.data.lists : []; emit(); return lists })
+    .finally(() => { if (loading === load) loading = null })
+  loading = load
+  return load
 }
 
 /** Saves the whole set. Rejects with a readable message. */
 async function saveSmartLists(next) {
   const before = lists
+  const gen = generation
   lists = next
   emit()
   try {
     const res = await axios.put('/api/account/smart-lists', { lists: next })
+    if (gen !== generation) return []
     lists = res.data?.lists || next
     emit()
     return lists
   } catch (err) {
-    lists = before
-    emit()
+    if (gen === generation) { lists = before; emit() }
     const offline = !err?.response
     throw new Error(offline ? 'You’re offline. Smart lists need a connection to save.' : (err.response?.data?.message || 'Couldn’t save the smart list.'), { cause: err })
   }
@@ -125,7 +128,7 @@ async function changeSmartLists(fn) {
 }
 
 /** Forget the cached set (sign-out). */
-export function resetSmartLists() { lists = null; emit() }
+export function resetSmartLists() { generation++; lists = null; loading = null; emit() }
 
 /** The signed-in user's smart lists for one realm, plus save helpers. */
 export function useSmartLists(realm, enabled = true) {

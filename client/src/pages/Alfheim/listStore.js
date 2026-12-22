@@ -49,7 +49,7 @@ function load(key, { quiet = false } = {}) {
       if (seq !== loadSeq || state.key !== key) return
       if (!Array.isArray(r.data)) throw new Error('Not a list')
       // A quick change made while this was in flight is newer than this answer
-      if (quiet && startedAt !== mutationSeq) return
+      if (quiet && state.status === 'ready' && startedAt !== mutationSeq) return
       const offline = !!r.fromOfflineCopy
       let entries = r.data
       // The device's copy doesn't mark entries edited offline: keep the
@@ -65,7 +65,8 @@ function load(key, { quiet = false } = {}) {
     .catch(err => {
       if (seq !== loadSeq || state.key !== key) return
       console.error('Alfheim list load error:', err)
-      if (!quiet) setState({ status: 'error' })
+      // (a quiet reload that replaced the first load has no list to keep)
+      if (!quiet || state.status === 'loading') setState({ status: 'error' })
     })
 }
 
@@ -102,7 +103,6 @@ export function resolveId(entry) {
   return real?._id || id
 }
 
-/** Add or replace an entry (matched by _id). */
 /** The current copy of an entry (an older snapshot may be out of date). */
 export function liveEntry(entry) {
   return state.entries.find(e => e._id === entry?._id) || entry

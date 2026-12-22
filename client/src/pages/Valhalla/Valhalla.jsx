@@ -147,7 +147,9 @@ function useScrollMemory(activePage) {
   }, [])
 
   useEffect(() => {
-    const pageChanged = prevPage.current !== activePage
+    // The first page after a reload keeps its place (Archive restores its own)
+    const reloaded = prevPage.current === null && navType === 'POP'
+    const pageChanged = !reloaded && prevPage.current !== activePage
     prevPage.current = activePage
     if (navType === 'POP' && scrollPositions.has(location.key)) {
       return restoreScroll(scrollPositions.get(location.key))
@@ -189,13 +191,11 @@ export default function Valhalla() {
 
   // Sign-in returns here afterwards (ProfilePage reads state.from)
   const signedOut = !user && !loading
-  const signIn = (from = location.pathname + location.search) =>
-    navigate('/profile', { state: { from } })
+  const signIn = () =>
+    navigate('/profile', { state: { from: location.pathname + location.search } })
 
   // Central navigation handler — navigate is stable here at the top level
   const handleNavigate = (page, payload = '') => {
-    // While auth is still resolving, let the render guard below decide
-    if (page === 'My List' && signedOut) { signIn(pagePath('My List')); return }
     // Start from a clean slate so stale q/id params don't linger on other pages
     const next = new URLSearchParams({ page })
     if (page === 'Search') next.set('q', payload)
@@ -279,7 +279,7 @@ export default function Valhalla() {
             <MyList onNavigate={handleNavigate} onDialogChange={setListDialogOpen} />
           )}
           {activePage === 'My List' && !user && !loading && !listDialogOpen && (
-            <SignInPrompt onSignIn={() => signIn()} />
+            <SignInPrompt onSignIn={signIn} />
           )}
           {activePage === 'Search' && (
             <SearchPage

@@ -12,9 +12,9 @@ export function useUndoToast(duration = 6000) {
   const [toast, setToast] = useState(null) // { id, message, onUndo }
   const timer = useRef(null)
 
-  const close = useCallback(() => {
-    clearTimeout(timer.current)
-    setToast(null)
+  // close(id) leaves a newer toast alone; close() closes whatever is showing
+  const close = useCallback(id => {
+    setToast(t => (typeof id === 'number' && t?.id !== id ? t : null))
   }, [])
 
   const show = useCallback((message, onUndo) => {
@@ -32,7 +32,8 @@ export function useUndoToast(duration = 6000) {
 export default function UndoToast({ toast, onClose, duration = 6000, accent = '#c9a84c' }) {
   const [busy, setBusy] = useState(false)
   const [failed, setFailed] = useState(false)
-  useEffect(() => { setBusy(false); setFailed(false) }, [toast?.id])
+  const showing = useRef(null)
+  useEffect(() => { showing.current = toast?.id; setBusy(false); setFailed(false) }, [toast?.id])
   if (!toast) return null
 
   const undo = async () => {
@@ -40,8 +41,9 @@ export default function UndoToast({ toast, onClose, duration = 6000, accent = '#
     setBusy(true)
     try {
       await toast.onUndo?.()
-      onClose()
+      onClose(toast.id)
     } catch {
+      if (showing.current !== toast.id) return
       setFailed(true)
       setBusy(false)
     }
@@ -55,7 +57,7 @@ export default function UndoToast({ toast, onClose, duration = 6000, accent = '#
           {busy ? 'Restoring…' : 'Undo'}
         </button>
       )}
-      <button type="button" className="ygg-undo-x" onClick={onClose} aria-label="Dismiss">
+      <button type="button" className="ygg-undo-x" onClick={() => onClose(toast.id)} aria-label="Dismiss">
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" /></svg>
       </button>
       <span className="ygg-undo-bar" style={{ animationDuration: `${duration}ms` }} aria-hidden="true" />

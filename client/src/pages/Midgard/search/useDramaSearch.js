@@ -6,6 +6,7 @@ import { useState, useEffect, useMemo, useRef } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { searchDramasWithMeta, searchDramasPage } from '../../../utils/tmdbSearch'
 import { readSnapshot, writeSnapshot, snapKey, detectType } from './searchShared'
+import { paramsNow } from '../../../utils/urlNow'
 
 export function useDramaSearch({ initialQuery, onSearch, recent }) {
   const initialTerm = (initialQuery || '').trim()
@@ -56,16 +57,26 @@ export function useDramaSearch({ initialQuery, onSearch, recent }) {
   }
 
   // Series ⇄ Films: same term, the other catalogue
+  const shownKind = useRef(kind)
   const setKind = k => {
     if (k === kind) return
+    shownKind.current = k
     setSearchParams(prev => {
-      const next = new URLSearchParams(prev)
+      const next = paramsNow(prev)
       if (k === 'movie') next.set('kind', 'movie')
       else next.delete('kind')
       return next
     }, { replace: true })
     if (searched) runSearch(searched, k)
   }
+
+  // Back or Forward to the same words in the other catalogue: search again,
+  // or the cards would open series as films
+  useEffect(() => {
+    if (shownKind.current === kind) return
+    shownKind.current = kind
+    if (searched) runSearch(searched, kind)
+  }, [kind]) // eslint-disable-line react-hooks/exhaustive-deps
 
   // Appends the next TMDB page (ranked within itself, after what's shown).
   // A page with no valid dramas moves straight on to the next one.

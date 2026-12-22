@@ -5,7 +5,7 @@ import { useAniListBusy } from '../../hooks/useAniListBusy'
 import { C, FONT } from './theme'
 import { RuneStone, ElvenStar } from './ornaments'
 
-export function RetryIcon({ size = 14 }) {
+function RetryIcon({ size = 14 }) {
   return (
     <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
       <path d="M20 12a8 8 0 1 1-2.3-5.6M20 4v5h-5" />
@@ -13,7 +13,7 @@ export function RetryIcon({ size = 14 }) {
   )
 }
 
-export function RetryButton({ onClick, label = 'Retry', small = false }) {
+export function RetryButton({ onClick, small = false }) {
   return (
     <button
       type="button"
@@ -28,13 +28,13 @@ export function RetryButton({ onClick, label = 'Retry', small = false }) {
       }}
     >
       <RetryIcon size={small ? 13 : 14} />
-      {label}
+      Retry
     </button>
   )
 }
 
 // Full-size failure block: a red rune, a line of text and a Retry button.
-export function ErrorNotice({ message = 'The mists hide this realm. Could not load.', detail, onRetry, compact = false, style }) {
+export function ErrorNotice({ message = 'The mists hide this realm. Could not load.', onRetry, compact = false, style }) {
   return (
     <div role="alert" style={{
       position: 'relative', gridColumn: '1 / -1',
@@ -49,9 +49,6 @@ export function ErrorNotice({ message = 'The mists hide this realm. Could not lo
       <div style={{ fontFamily: FONT.story, fontStyle: 'italic', fontSize: compact ? 18 : 20, color: C.textMuted, lineHeight: 1.4, maxWidth: 460, overflowWrap: 'anywhere' }}>
         {message}
       </div>
-      {detail && (
-        <div style={{ fontSize: 10, letterSpacing: '0.2em', color: C.textDim, fontFamily: FONT.display, textTransform: 'uppercase' }}>{detail}</div>
-      )}
       {onRetry && <RetryButton onClick={onRetry} />}
     </div>
   )

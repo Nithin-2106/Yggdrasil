@@ -1,9 +1,9 @@
 import mongoose, { Document, Model, Types } from 'mongoose'
 import type { IPlatform } from './Anime.js'
 
-export type DramaStatus = 'Watching' | 'Completed' | 'Dropped' | 'Plan to Watch' | 'On Hold'
-export type DramaType = 'Kdrama' | 'Cdrama' | 'Jdrama'
-export type DramaFormat = 'Series' | 'Movie' | 'Special'
+type DramaStatus = 'Watching' | 'Completed' | 'Dropped' | 'Plan to Watch' | 'On Hold'
+type DramaType = 'Kdrama' | 'Cdrama' | 'Jdrama'
+type DramaFormat = 'Series' | 'Movie' | 'Special'
 
 export interface IDrama extends Document {
   title: string

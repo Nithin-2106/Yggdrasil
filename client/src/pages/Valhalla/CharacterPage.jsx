@@ -89,7 +89,9 @@ export default function CharacterPage({ characterId, onBack }) {
         <SectionHead title="Manga appearances" rune="ᚦ" count={shown.length} isCompact={isCompact} />
         {shown.length === 0 && !data.hasNext ? (
           <div style={{ fontFamily: FONT.story, fontStyle: 'italic', fontSize: 18, color: C.textMuted, padding: '20px 0' }}>
-            No manga appearances on AniList — this character may only appear in anime.
+            {data.edges.length
+              ? 'Their manga appearances are hidden: 18+ titles are off, or they have no cover yet.'
+              : 'No manga appearances on AniList — this character may only appear in anime.'}
           </div>
         ) : (
           <div style={{ display: 'grid', gridTemplateColumns: `repeat(auto-fill, minmax(${isCompact ? 104 : 150}px, 1fr))`, gap: isCompact ? '18px 10px' : '26px 16px' }}>

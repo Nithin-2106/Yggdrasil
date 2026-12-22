@@ -74,14 +74,16 @@ export async function consumeCode(req, email, purpose, code) {
   const doc = await EmailCode.findOne({ email, purpose })
   if (!doc || doc.expiresAt.getTime() < Date.now())
     throw new HttpError(400, 'That code has expired. Ask for a new one.', { expired: true })
-  if (doc.attempts >= CODE_MAX_TRIES) {
+  // Each try is counted in the database before the code is compared, so
+  // guesses sent at the same moment can't share one try
+  const counted = await EmailCode.findOneAndUpdate(
+    { _id: doc._id, attempts: { $lt: CODE_MAX_TRIES } }, { $inc: { attempts: 1 } }, { returnDocument: 'after' })
+  if (!counted) {
     await doc.deleteOne()
     throw new HttpError(400, 'Too many wrong codes. Ask for a new one.', { expired: true })
   }
   if (!sameHash(doc.codeHash, hashCode(email, purpose, code))) {
-    doc.attempts += 1
-    await doc.save()
-    const left = CODE_MAX_TRIES - doc.attempts
+    const left = CODE_MAX_TRIES - counted.attempts
     throw new HttpError(400, left > 0
       ? `That code isn’t right. ${left} ${left === 1 ? 'try' : 'tries'} left.`
       : 'Too many wrong codes. Ask for a new one.', left > 0 ? {} : { expired: true })

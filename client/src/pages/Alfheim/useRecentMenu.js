@@ -44,7 +44,7 @@ export function useRecentMenu({ recents, query, onPick }) {
       return true
     }
     if (e.key === 'Escape') {
-      // Only the menu closes, not the mobile realm menu around it
+      // Only the menu closes, nothing around it
       e.preventDefault(); e.stopPropagation()
       close()
       return true

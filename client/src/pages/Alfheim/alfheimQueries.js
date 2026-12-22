@@ -43,7 +43,7 @@ export async function fetchAiring(ids) {
         coverImage { medium large }
         format
         episodes
-        nextAiringEpisode { episode airingAt timeUntilAiring }
+        nextAiringEpisode { episode airingAt }
         airingSchedule(notYetAired: true, perPage: 8) { nodes { episode airingAt } }
       }
     }`).join('')

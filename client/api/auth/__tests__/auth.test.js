@@ -547,6 +547,14 @@ describe('Email codes', () => {
     expect(await User.countDocuments()).toBe(0)
   })
 
+  it('codes guessed at the same moment each use up a try', async () => {
+    await call('register', details)
+    const wrong = lastCode(details.email, 'signup') === '000000' ? '111111' : '000000'
+    const all = await Promise.all(Array.from({ length: 12 }, () => call('verify-email', { email: details.email, code: wrong })))
+    expect(all.filter(r => /left/.test(r._json.message)).length).toBeLessThanOrEqual(5)
+    expect(all.every(r => r.statusCode === 400)).toBe(true)
+  })
+
   it('an expired code is refused', async () => {
     await call('register', details)
     await EmailCode.updateOne({ email: details.email }, { expiresAt: new Date(Date.now() - 1000) })

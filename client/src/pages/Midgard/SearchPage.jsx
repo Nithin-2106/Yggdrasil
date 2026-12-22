@@ -87,7 +87,7 @@ export default function SearchPage({ query: initialQuery, onSearch, recent }) {
       </div>
 
       {/* Load more: further TMDB pages until total_pages is reached */}
-      {searched && !loading && !failed && results.length > 0 && (nextPage || moreFailed) && (
+      {searched && !loading && !failed && (nextPage || moreFailed) && (
         <LoadMore onLoadMore={loadMore} moreLoading={moreLoading} moreFailed={moreFailed} isCompact={isCompact} />
       )}
 

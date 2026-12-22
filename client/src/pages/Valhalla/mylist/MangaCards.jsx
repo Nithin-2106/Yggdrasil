@@ -193,7 +193,7 @@ export function GridCard({ manga, onEdit, onTag, behind, isCompact }) {
           <span style={{ fontSize: 12, color: C.textDim, fontFamily: FONT.story, fontStyle: 'italic' }}>Edit only — no AniList link</span>
         )}
         {manga.customTags?.length > 0 && (
-          <span style={{ ...FEATURE_VARS, display: 'flex', minWidth: 0 }}>
+          <span style={{ ...FEATURE_VARS, display: 'flex', minWidth: 0, position: 'relative', zIndex: 2 }}>
             <TagLine tags={manga.customTags} max={2} onTagClick={onTag} />
           </span>
         )}

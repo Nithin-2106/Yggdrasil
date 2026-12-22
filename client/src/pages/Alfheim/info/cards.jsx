@@ -13,7 +13,7 @@ import { Placeholder } from './ui'
 // ── Portrait card (characters and staff) ──────────────────────────────────────
 // The portrait and name link to the character's / person's page; the line
 // under it (a voice actor) can link to that person too
-export function PortraitCard({ image, name, sub, subColor, badge, accent = C.primary, italicSub, to, subTo, subLabel }) {
+function PortraitCard({ image, name, sub, subColor, badge, accent = C.primary, italicSub, to, subTo, subLabel }) {
   const [hov, setHov] = useState(false)
   const Top = to ? Link : 'div'
   const Sub = subTo ? Link : 'div'

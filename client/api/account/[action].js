@@ -11,7 +11,7 @@ import { MEDIA_MODELS } from '../_lib/models/mediaModels.js'
 import { MEDIA_SCHEMAS } from '../_lib/schemas/media.js'
 import { requireAuth } from '../_lib/auth.js'
 import { validateBody, ValidationError } from '../_lib/validate.js'
-import { rateLimitKey, countRecentAttempts, recordAttempt } from '../_lib/rateLimit.js'
+import { rateLimitKey, countRecentAttempts, recordAttempt, removeAttempts } from '../_lib/rateLimit.js'
 import { HttpError, issueCode, consumeCode, CODE_TTL_MIN } from '../_lib/codes.js'
 import { EmailNotConfigured, EmailSendFailed } from '../_lib/email.js'
 import { withSentry } from '../_lib/sentry.js'
@@ -96,13 +96,16 @@ const CHECK_MAX = 5
 async function checkPassword(req, user, password) {
   if (!user.password) return true
   const key = `account-password:${user._id}`
-  if (await countRecentAttempts(key, CHECK_WINDOW_MS) >= CHECK_MAX)
+  // Recorded before checking, like the sign-in form, so requests fired at the
+  // same moment can't all slip under the limit; a right password (or a
+  // blocked try) is taken back off
+  const id = await recordAttempt(key, CHECK_WINDOW_MS)
+  if (await countRecentAttempts(key, CHECK_WINDOW_MS) > CHECK_MAX) {
+    await removeAttempts([id])
     throw new HttpError(429, 'Too many wrong passwords. Please try again in 15 minutes.')
-  const ok = await user.comparePassword(password || '')
-  if (!ok) {
-    await recordAttempt(key, CHECK_WINDOW_MS)
-    throw new HttpError(400, 'Your current password isn’t right.')
   }
+  if (!await user.comparePassword(password || '')) throw new HttpError(400, 'Your current password isn’t right.')
+  await removeAttempts([id])
   return true
 }
 

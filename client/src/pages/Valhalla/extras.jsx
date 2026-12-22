@@ -171,12 +171,11 @@ export function RailSkeleton({ count = 7, width = 150, gap = 14 }) {
 }
 
 // ── Portrait link (characters and people) ────────────────────────────────────
-export function PortraitLink({ to, image, name, sub, badge, accent = C.primary, round = false, width }) {
+export function PortraitLink({ to, image, name, sub, width }) {
   return (
-    <Link to={to} className="val-x-portrait" style={{ width: width || 'auto', '--ac': accent }}>
-      <span className={`val-x-portrait-img${round ? ' is-round' : ''}`} data-rail-art="">
+    <Link to={to} className="val-x-portrait" style={{ width: width || 'auto', '--ac': C.primary }}>
+      <span className="val-x-portrait-img" data-rail-art="">
         {image ? <img src={image} alt="" loading="lazy" /> : <PosterPlaceholder size={22} />}
-        {badge && <Badge color={accent} style={{ bottom: 6, left: 6, fontSize: 8.5 }}>{badge}</Badge>}
       </span>
       <span className="val-x-portrait-name">{name}</span>
       {sub && <span className="val-x-portrait-sub">{sub}</span>}

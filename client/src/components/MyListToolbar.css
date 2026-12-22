@@ -132,7 +132,6 @@
 
 /* ── 3. Smart lists and the #tag ─────────────────────────────────────────── */
 .ymt-sub { display: flex; align-items: center; gap: 10px 14px; flex-wrap: wrap; min-width: 0; }
-.ymt-sub:empty { display: none; }
 .ymt-smart { flex: 1 1 320px; min-width: 0; }
 /* Quieter chips than elsewhere: outlined until chosen */
 .ymt-smart .yf-slbar-scroll .yf-chip:not([aria-pressed="true"]) {

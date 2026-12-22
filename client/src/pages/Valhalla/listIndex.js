@@ -17,7 +17,7 @@ function indexList(entries) {
 /**
  * The reader's entry for an AniList title, from the shared list cache:
  * `{ signedIn, ready, entry }`. `ready` is false until the list has loaded
- * (the menu stays hidden until then, so it never offers "Add" for a title
+ * (callers wait for it, so they never offer "Add" for a title
  * that is already in the list).
  */
 export function useListEntry(anilistId) {

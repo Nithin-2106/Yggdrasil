@@ -29,14 +29,15 @@ export function fuzzyDateText(d) {
   return [day || '', MONTHS[month - 1], year || ''].filter(Boolean).join(' ')
 }
 
-/** "in 3 days" / "in 5h" / "tomorrow" / "today" for a time in ms. */
+/** "in 5h" / "tomorrow" / "in 3 days" for a time in ms, counted in calendar days. */
 export function untilText(at, now = Date.now()) {
   const ms = at - now
   if (ms <= 0) return 'out now'
   const h = Math.round(ms / 3600000)
   if (h < 24) return `in ${Math.max(1, h)}h`
-  const d = Math.round(ms / DAY_MS)
-  if (d === 1) return 'tomorrow'
+  const midnight = t => new Date(t).setHours(0, 0, 0, 0)
+  const d = Math.round((midnight(at) - midnight(now)) / DAY_MS)
+  if (d <= 1) return 'tomorrow'
   if (d < 60) return `in ${d} days`
   const mo = Math.round(d / 30.4)
   return `in ${mo} months`
@@ -65,14 +66,6 @@ export function comingText(m, now = Date.now()) {
   return 'TBA'
 }
 
-/** Compact counts: 1234 → "1.2K", 1234567 → "1.2M". */
-export function compactNumber(n) {
-  if (!n) return '0'
-  if (n >= 1e6) return `${(n / 1e6).toFixed(n >= 1e7 ? 0 : 1)}M`
-  if (n >= 1e3) return `${(n / 1e3).toFixed(n >= 1e4 ? 0 : 1)}K`
-  return String(n)
-}
-
 /** Only http(s) links leave the app; anything else is dropped. */
 const safeLink = url => safeHttpUrl(url)
 
@@ -94,12 +87,11 @@ export function buildEpisodes({ schedule = [], streaming = [], now = Date.now() 
     r.airingAt = s.airingAt ? s.airingAt * 1000 : null
     r.aired = r.airingAt ? r.airingAt <= now : null
   }
-  let unnumbered = 0
   for (const s of streaming) {
     if (!s) continue
     const m = /episode\s*(\d+)/i.exec(s.title || '') || /^(\d+)\b/.exec(s.title || '')
     const ep = m ? Number(m[1]) : null
-    if (!ep) { unnumbered++; continue }
+    if (!ep) continue
     const r = row(ep)
     if (r.title) continue // the first source wins
     r.title = String(s.title || '').replace(/^\s*episode\s*\d+\s*[-–:.]?\s*/i, '').trim()
@@ -111,5 +103,5 @@ export function buildEpisodes({ schedule = [], streaming = [], now = Date.now() 
   const rows = [...byEp.values()].sort((a, b) => a.episode - b.episode)
   const next = rows.find(r => r.aired === false)
   if (next) next.next = true
-  return { rows, unnumbered }
+  return { rows }
 }

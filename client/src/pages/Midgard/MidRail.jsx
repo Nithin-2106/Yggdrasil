@@ -118,7 +118,7 @@ export function Rail({ children, isCompact, label }) {
 // ── Poster card ───────────────────────────────────────────────────────────────
 // `item`: a TMDB list item; `kind` 'tv' | 'movie'. `badge` sits on the poster
 // (top right), `sub` replaces the year/origin line.
-export function PosterCard({ item, kind = 'tv', isCompact, badge, badgeColor = C.gold, sub, note, width, showType = true }) {
+export function PosterCard({ item, kind = 'tv', isCompact, badge, sub, note, width, showType = true }) {
   const myList = useMyList()
   const entry = myList.find(kind, item.id)
   const size = isCompact ? CARD.compact : CARD.full
@@ -142,7 +142,7 @@ export function PosterCard({ item, kind = 'tv', isCompact, badge, badgeColor = C
           {showType && type && (
             <span aria-hidden="true" style={{ ...chip(tColor), top: 7, left: 7 }}>{typeLabel(type, true)}</span>
           )}
-          {badge && <span style={{ ...chip(badgeColor), bottom: 7, right: 7, fontSize: 9.5 }}>{badge}</span>}
+          {badge && <span style={{ ...chip(C.gold), bottom: 7, right: 7, fontSize: 9.5 }}>{badge}</span>}
           {!badge && rating && <span aria-hidden="true" style={{ ...chip(C.gold), bottom: 7, right: 7, fontWeight: 700 }}>★ {rating}</span>}
           <ListStatusChip entry={entry} compact style={{ bottom: 7, left: 7 }} />
           <span className="mid-pcard-glow" aria-hidden="true" />
@@ -179,16 +179,16 @@ export function CardSkeleton({ isCompact, width }) {
   )
 }
 
-export function RailSkeleton({ isCompact, count }) {
+export function RailSkeleton({ isCompact }) {
   return (
     <div role="status" aria-label="Loading" style={{ display: 'flex', gap: isCompact ? 10 : 16, overflow: 'hidden' }}>
-      {Array.from({ length: count || (isCompact ? 4 : 7) }).map((_, i) => <CardSkeleton key={i} isCompact={isCompact} />)}
+      {Array.from({ length: isCompact ? 4 : 7 }).map((_, i) => <CardSkeleton key={i} isCompact={isCompact} />)}
     </div>
   )
 }
 
 // ── Notices ───────────────────────────────────────────────────────────────────
-export function Notice({ text, onRetry, tone = 'error', busy = false }) {
+export function Notice({ text, onRetry, tone = 'error' }) {
   const color = tone === 'error' ? C.red : C.gold
   return (
     <div role={tone === 'error' ? 'alert' : 'status'} style={{
@@ -199,21 +199,13 @@ export function Notice({ text, onRetry, tone = 'error', busy = false }) {
     }}>
       <span style={{ fontFamily: FONT.story, fontStyle: 'italic', fontSize: 16, color: C.textMuted, minWidth: 0 }}>{text}</span>
       {onRetry && (
-        <button type="button" onClick={onRetry} disabled={busy} style={{
+        <button type="button" onClick={onRetry} style={{
           fontFamily: FONT.display, fontSize: 10.5, fontWeight: 600, letterSpacing: '0.2em',
           color: C.gold, background: C.goldSoft, border: `1px solid ${C.borderGold}`,
-          borderRadius: 999, padding: '0 18px', minHeight: 44, cursor: busy ? 'wait' : 'pointer', flexShrink: 0,
-        }}>{busy ? 'RETRYING…' : 'RETRY'}</button>
+          borderRadius: 999, padding: '0 18px', minHeight: 44, cursor: 'pointer', flexShrink: 0,
+        }}>RETRY</button>
       )}
     </div>
   )
 }
 
-export function Spinner({ size = 14 }) {
-  return (
-    <svg className="mid-spin" width={size} height={size} viewBox="0 0 24 24" fill="none" aria-hidden="true">
-      <circle cx="12" cy="12" r="9" stroke="currentColor" strokeOpacity=".25" strokeWidth="2.4" />
-      <path d="M21 12a9 9 0 0 0-9-9" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" />
-    </svg>
-  )
-}

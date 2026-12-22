@@ -59,7 +59,8 @@ export async function fetchFranchise(rootId) {
     for (const m of media) {
       seen.set(m.id, m)
       if (m.id === id) rootType = m.type
-      const expand = relationOf.get(m.id) === 'SELF' || FOLLOW.has(relationOf.get(m.id))
+      // Spin-offs and alternatives are shown, but what they link to isn't
+      if (relationOf.get(m.id) !== 'SELF' && !FOLLOW.has(relationOf.get(m.id))) continue
       for (const edge of m.relations?.edges || []) {
         const n = edge.node
         const rel = edge.relationType
@@ -73,7 +74,7 @@ export async function fetchFranchise(rootId) {
         if (relationOf.has(n.id)) continue
         if (relationOf.size >= MAX_NODES) continue
         relationOf.set(n.id, rel)
-        if (expand && (FOLLOW.has(rel) || SHOW_ONLY.has(rel))) next.push(n.id)
+        next.push(n.id)
       }
     }
     frontier = next.filter(x => !seen.has(x))

@@ -1,7 +1,7 @@
 /* Midgard realm: shared keyframes, focus styles and the living backdrop.
    Palette values mirror theme.js. */
 
-.mid-root { --mid-bg: #060C10; --mid-sea: #5CC8FF; --mid-gold: #EEC772; --mid-coral: #FF8A6E; }
+.mid-root { --mid-bg: #060C10; --mid-sea: #5CC8FF; --mid-gold: #EEC772; }
 .mid-root ::selection { background: var(--mid-sea); color: var(--mid-bg); }
 .mid-root :focus-visible { outline: 2px solid var(--mid-gold); outline-offset: 3px; }
 .mid-root [role="link"]:focus-visible, .mid-root a:focus-visible { outline-offset: 4px; }
@@ -149,8 +149,6 @@
 }
 
 /* ---------------- newer sections: rails, person, episodes ---------------- */
-.mid-spin { animation: mid-spin-turn .9s linear infinite; }
-@keyframes mid-spin-turn { to { transform: rotate(360deg); } }
 .mid-pcard-art { transition: transform .4s cubic-bezier(.16,1,.3,1), border-color .25s ease, box-shadow .25s ease; }
 .mid-pcard-title { transition: color .2s ease; }
 @media (hover: hover) {
@@ -181,7 +179,6 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .mid-spin { animation-duration: 2.4s !important; animation-iteration-count: infinite !important; }
   .mid-pcard:hover .mid-pcard-art { transform: none; }
   .mid-pcard-lift:hover { transform: none; }
 }

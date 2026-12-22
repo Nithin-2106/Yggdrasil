@@ -1,8 +1,8 @@
 import { anilistPosterProps } from '../../utils/display'
 
 // Small helpers shared by Valhalla's cards and lists: real link targets for
-// Info pages, safe outbound URLs, right-sized AniList covers and the
-// forgiving text match used by My List's filter.
+// Info pages, safe outbound URLs and right-sized
+// AniList covers.
 
 /** The Info page of an AniList title, as a router path (for <Link to>). */
 export function infoPath(id) {

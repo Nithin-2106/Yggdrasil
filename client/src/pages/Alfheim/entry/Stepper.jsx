@@ -2,7 +2,7 @@
 import { C, FONT } from '../theme'
 
 // ── Rewatch stepper ────────────────────────────────────────────────────────────
-export default function Stepper({ value, onChange, min = 0, labelId, isCompact }) {
+export default function Stepper({ value, onChange, labelId, isCompact }) {
   const btnStyle = {
     width: isCompact ? 44 : 40, height: isCompact ? 44 : 40, borderRadius: '50%', flexShrink: 0,
     display: 'grid', placeItems: 'center',
@@ -14,7 +14,7 @@ export default function Stepper({ value, onChange, min = 0, labelId, isCompact }
   const off = (e) => { e.currentTarget.style.borderColor = C.borderPrimary; e.currentTarget.style.background = C.input }
   return (
     <div role="group" aria-labelledby={labelId} style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
-      <button type="button" aria-label="One fewer" onClick={() => onChange(Math.max(min, (value || 0) - 1))} style={btnStyle} onMouseEnter={on} onMouseLeave={off}>−</button>
+      <button type="button" aria-label="One fewer" onClick={() => onChange(Math.max(0, (value || 0) - 1))} style={btnStyle} onMouseEnter={on} onMouseLeave={off}>−</button>
       <span aria-live="polite" style={{ minWidth: 30, textAlign: 'center', fontFamily: FONT.display, fontSize: 20, fontWeight: 700, color: C.text }}>
         {value || 0}
       </span>

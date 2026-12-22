@@ -58,8 +58,7 @@ export default function MyList({ onNavigate, onDialogChange }) {
     const urlFind = params.get('find') || ''
     if (navType !== 'REPLACE' && urlFind !== searchQuery) setSearchText(urlFind)
   }
-  // Multi-column sort: ?sort=type.asc,rating.desc (old ?sort=&dir= links
-  // still work). The first column picked groups, the next sorts within it.
+  // Multi-column sort: ?sort=type.asc,rating.desc. The first column picked groups, the next sorts within it.
   const sort = useSortChain({ validKeys: SORT_KEYS, defaultChain: DEFAULT_CHAIN, defaultDir })
   const { chain: sortChain, order, isDefault: sortIsDefault, toggle: toggleSort } = sort
   const offlineCopy = useListIsOfflineCopy(user)
@@ -209,7 +208,6 @@ export default function MyList({ onNavigate, onDialogChange }) {
               unit="ch"
               activeId={activeSmart ? activeSmart.id : null}
               onSelect={setSmart}
-              enabled={!!user}
             />
           ) : null}
           tag={tagFilter || null}

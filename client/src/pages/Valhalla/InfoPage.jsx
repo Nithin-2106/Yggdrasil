@@ -3,7 +3,7 @@
 // MangaUpdates ledger, history, franchise, staff, characters and
 // recommendations. The parts live in ./info/.
 import { useState, useEffect, useCallback } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { useLocation, useNavigate } from 'react-router-dom'
 import { useAuth } from '../../context/AuthContext'
 import { useIsCompact } from '../../hooks/useMediaQuery'
 import { usePageTitle } from '../../hooks/usePageTitle'
@@ -26,6 +26,7 @@ import { useInfoEntry } from './info/useInfoEntry'
 
 export default function InfoPage({ anilistId, onBack }) {
   const navigate = useNavigate()
+  const location = useLocation()
   const { user, loading: authLoading } = useAuth()
   const isCompact = useIsCompact()
   // Only a positive whole number is an AniList id; anything else (missing,
@@ -142,7 +143,7 @@ export default function InfoPage({ anilistId, onBack }) {
       <InfoHero
         data={data} existing={existing} entryChecked={entryChecked} numericId={numericId}
         staffEdges={staffEdges} isCompact={isCompact}
-        onAddEdit={() => { if (!user) { navigate('/profile'); return } openModal() }}
+        onAddEdit={() => { if (!user) { navigate('/profile', { state: { from: location.pathname + location.search } }); return } openModal() }}
       />
 
       {/* My Review */}

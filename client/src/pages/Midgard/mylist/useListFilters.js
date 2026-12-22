@@ -8,6 +8,7 @@ import { normaliseTag, hasTag } from '../../../utils/tags'
 import { matchesRules, useSmartLists } from '../../../utils/smartLists'
 import { entryMatchesQuery } from '../../../utils/entryTitles'
 import { STATUS_TABS, ALL_COUNTRY_TYPES, SORT_KEYS, DEFAULT_CHAIN, defaultDir, sortValue, tieBreak } from './listConfig'
+import { paramsNow } from '../../../utils/urlNow'
 
 export function useListFilters(dramas, signedIn) {
   // Tab, title filter, sort and countries live in the URL (?status=&find=
@@ -48,7 +49,7 @@ export function useListFilters(dramas, signedIn) {
 
   const updateParams = useCallback((changes) => {
     setSearchParams(prev => {
-      const next = new URLSearchParams(prev)
+      const next = paramsNow(prev)
       for (const [k, v] of Object.entries(changes)) {
         if (v == null || v === '') next.delete(k)
         else next.set(k, v)

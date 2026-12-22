@@ -14,7 +14,7 @@ const MIN = 60 * 1000
 const HOUR = 60 * MIN
 
 // The fields a cover card needs (same names as the rest of Valhalla).
-export const CARD_FIELDS = `
+const CARD_FIELDS = `
   id
   title { english romaji native }
   coverImage { medium large extraLarge color }

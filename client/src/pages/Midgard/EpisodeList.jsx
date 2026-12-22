@@ -28,9 +28,13 @@ const fetchSeason = (tvId, n) =>
  */
 function watchedIn(n, entry, regular) {
   if (!entry || n === 0) return 0
-  if (entry.status === 'Completed') return Infinity
   const current = Number(entry.episodes?.current) || 0
   const tracked = Number(entry.season?.current) || 0
+  if (entry.status === 'Completed') {
+    // Seasons that came out after you finished aren't watched
+    const finishedUpTo = Math.max(tracked, Number(entry.season?.total) || 0) || Infinity
+    return n <= finishedUpTo ? Infinity : 0
+  }
   if (tracked > 0) {
     if (n < tracked) return Infinity
     if (n === tracked) return current
@@ -48,8 +52,10 @@ export default function EpisodeList({ tvId, seasons, entry, isCompact }) {
   }, [seasons])
   const tracked = Number(entry?.season?.current) || 0
   const initial = list.regular.some(s => s.season_number === tracked) ? tracked : list.all[0]?.season_number
-  const [season, setSeason] = useState(initial)
-  const [loads, setLoads] = useState({}) // { [n]: { status, data } }
+  // Until one is picked, the tracked season (your list may load after this)
+  const [picked, setPicked] = useState(null)
+  const season = picked ?? initial
+  const [loads, setLoads] = useState({}) // { [n]: { status: 'ready' | 'error', data } }
   const [attempt, setAttempt] = useState(0)
   const [showAll, setShowAll] = useState(false)
   const [ref, inView] = useInView('400px')
@@ -71,7 +77,7 @@ export default function EpisodeList({ tvId, seasons, entry, isCompact }) {
 
   if (!list.all.length) return null
 
-  const pick = n => { setSeason(n); setShowAll(false) }
+  const pick = n => { setPicked(n); setShowAll(false) }
   const retry = () => { setLoads(m => { const next = { ...m }; delete next[season]; return next }); setAttempt(a => a + 1) }
   const episodes = current?.status === 'ready' ? current.data.episodes || [] : []
   const shown = showAll ? episodes : episodes.slice(0, FIRST)
@@ -95,7 +101,7 @@ export default function EpisodeList({ tvId, seasons, entry, isCompact }) {
         </div>
       )}
 
-      {(!current || current.status === 'loading') && (
+      {!current && (
         <div role="status" aria-label="Loading episodes" style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
           {Array.from({ length: 3 }).map((_, i) => <div key={i} style={{ height: isCompact ? 96 : 118, borderRadius: 14, ...shimmerBg }} />)}
         </div>

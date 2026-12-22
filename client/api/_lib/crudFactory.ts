@@ -74,7 +74,9 @@ export function createListHandler() {
           return res.status(409).json({ message: 'This title is already in your list' })
         }
         const item = await Model.create({ ...data, userId: user._id })
-        await recordHistory(type as 'anime', null, item.toObject())
+        // Undo after a delete sends the original added date: putting an entry
+        // back isn't new watching, and its history was never removed
+        if (!(data as { createdAt?: Date }).createdAt) await recordHistory(type as 'anime', null, item.toObject())
         return res.status(201).json(item)
       } catch (err) {
         if (err instanceof ValidationError) return res.status(400).json({ message: err.message })

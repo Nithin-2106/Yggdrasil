@@ -1,6 +1,7 @@
 // How My List is sorted, one blueprint for all three realms (only the
 // palette differs): the table's column headers and the options in the Sort
 // sheet. Both cycle a column the same way: sorted, reversed, not sorted.
+import { useRef } from 'react'
 import { sortButtonLabel } from './sortLabels'
 import './SortControls.css'
 
@@ -71,6 +72,7 @@ export function SortOptions({ options, chain, onSort, onReset, C, FONT, dirLabel
     display: 'inline-flex', alignItems: 'center', gap: 7,
     WebkitTapHighlightColor: 'transparent', touchAction: 'manipulation',
   }
+  const group = useRef(null)
   return (
     <>
       <p style={{ margin: '0 0 12px', fontFamily: FONT.story, fontStyle: 'italic', fontSize: 15, color: C.textMuted, lineHeight: 1.4 }}>
@@ -78,7 +80,7 @@ export function SortOptions({ options, chain, onSort, onReset, C, FONT, dirLabel
           ? 'Tap a chosen one to reverse it, and once more to remove it.'
           : 'Tap one to sort by it, then another to sort within it.'}
       </p>
-      <div role="group" aria-label="Sort by" style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
+      <div ref={group} role="group" aria-label="Sort by" style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
         {options.map(opt => {
           const on = chain.find(s => s.key === opt.key)
           return (
@@ -106,7 +108,8 @@ export function SortOptions({ options, chain, onSort, onReset, C, FONT, dirLabel
       {chain.length > 0 && (
         <button
           type="button"
-          onClick={onReset}
+          // This button goes away once reset: keep the keyboard in the sheet
+          onClick={() => { onReset(); group.current?.querySelector('button')?.focus({ preventScroll: true }) }}
           style={{ ...pill, marginTop: 14, color: C.gold, background: C.goldSoft, border: `1px solid ${C.gold}55` }}
         >
           Reset

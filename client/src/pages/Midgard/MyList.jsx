@@ -95,7 +95,7 @@ export default function MyList({ onModalChange }) {
 
   const gaps = useDramaGaps(dramas, myList)
 
-  // The mobile sheet button lights up when the view differs from the default
+  // The Sort & filter button lights up when the view differs from the default
   const tuned = countryFiltered || !sortIsDefault
 
   const tabs = STATUS_TABS.map(tab => ({

@@ -7,11 +7,11 @@ import { progressParts } from './listModel'
 import { scoreColor } from './styleBits'
 import { PencilIcon, StarIcon, RereadIcon } from './icons'
 
-export function ProgressDisplay({ manga, align = 'center' }) {
+export function ProgressDisplay({ manga }) {
   const p = progressParts(manga)
   if (!p) return <span style={{ color: C.textDim, fontFamily: FONT.display, fontSize: 14 }}>—</span>
   return (
-    <span style={{ display: 'inline-flex', flexDirection: 'column', alignItems: align === 'center' ? 'center' : 'flex-start', gap: 5 }}>
+    <span style={{ display: 'inline-flex', flexDirection: 'column', alignItems: 'center', gap: 5 }}>
       <span style={{ fontFamily: FONT.display, fontSize: 13, color: C.textMuted, whiteSpace: 'nowrap' }}>
         {p.total && <span style={{ fontSize: 9.5, letterSpacing: '0.18em', color: C.primary, marginRight: 6 }}>CH</span>}
         <span style={{ color: C.text, fontWeight: 700 }}>{p.cur}</span>
@@ -27,9 +27,8 @@ export function ProgressDisplay({ manga, align = 'center' }) {
 }
 
 // Opens the edit form for one entry. Sits inside a clickable row/card, so
-// clicks and key presses must not reach the row (which opens the Info page).
+// clicks must not reach the row (which opens the Info page).
 export function EditButton({ title, onEdit, size = 40 }) {
-  const stop = e => e.stopPropagation()
   return (
     <button
       type="button"
@@ -37,8 +36,6 @@ export function EditButton({ title, onEdit, size = 40 }) {
       aria-label={`Edit ${title}`}
       title="Edit"
       onClick={e => { e.stopPropagation(); onEdit() }}
-      onKeyDown={stop}
-      onPointerDown={stop}
       style={{
         width: size, height: size, flexShrink: 0, borderRadius: '50%',
         display: 'grid', placeItems: 'center', padding: 0,
@@ -132,9 +129,9 @@ export function ReadCountDisplay({ count }) {
     <span style={{
       display: 'inline-flex', alignItems: 'center', gap: 6,
       fontFamily: FONT.display, fontSize: 14, fontWeight: 700,
-      color: n > 0 ? C.primary : C.textDim,
+      color: C.primary,
     }}>
-      {n > 0 && <span style={{ opacity: 0.75, display: 'inline-flex' }}><RereadIcon size={13} /></span>}
+      <span style={{ opacity: 0.75, display: 'inline-flex' }}><RereadIcon size={13} /></span>
       {n}
     </span>
   )

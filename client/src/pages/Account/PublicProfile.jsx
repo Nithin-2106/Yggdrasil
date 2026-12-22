@@ -7,6 +7,7 @@ import { usePageTitle } from '../../hooks/usePageTitle'
 import WorldBackdrop, { Knot, NAME_RUNES } from '../../components/WorldBackdrop'
 import '../Profile/Profile.css'
 import './Account.css'
+import { radioKeys } from '../../utils/radioKeys'
 
 const REALMS = [
   { id: 'anime', name: 'Alfheim', sub: 'Anime', rune: 'ᚨ', accent: '#9ff5dc', unit: 'episodes' },
@@ -49,7 +50,7 @@ function RealmBlock({ realm, stats, top10 }) {
         <div><dt>Avg rating</dt><dd>{stats.meanRating ?? '—'}</dd></div>
       </dl>
       {realm.id === 'drama' && (
-        <div className="ya-seg is-small" role="radiogroup" aria-label="Top 10 region">
+        <div className="ya-seg is-small" role="radiogroup" onKeyDown={radioKeys} aria-label="Top 10 region">
           {REGIONS.map(r => (
             <button key={r} type="button" role="radio" aria-checked={region === r} className={region === r ? 'is-on' : ''} onClick={() => setRegion(r)}>{r}</button>
           ))}

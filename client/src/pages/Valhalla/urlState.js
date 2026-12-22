@@ -1,5 +1,6 @@
 import { useCallback } from 'react'
 import { useSearchParams } from 'react-router-dom'
+import { paramsNow } from '../../utils/urlNow'
 
 /**
  * Page state kept in the URL query string next to `?page=…`, so Back,
@@ -12,7 +13,7 @@ export function useUrlParams() {
   const [params, setParams] = useSearchParams()
   const update = useCallback(changes => {
     setParams(prev => {
-      const next = new URLSearchParams(prev)
+      const next = paramsNow(prev)
       for (const [k, v] of Object.entries(changes)) {
         if (v == null || v === '') next.delete(k)
         else next.set(k, String(v))

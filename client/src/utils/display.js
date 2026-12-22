@@ -26,6 +26,17 @@ export function relativeTime(date, now = Date.now()) {
   return ''
 }
 
+/**
+ * A date-only value (when a title was started or finished) as that calendar
+ * day here. They are stored as midnight UTC, which west of Greenwich is
+ * still the day before. null for no date.
+ */
+export function calendarDate(date) {
+  if (!date) return null
+  const d = new Date(date)
+  return Number.isNaN(d.getTime()) ? null : new Date(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate())
+}
+
 /** The full date for a tooltip: "16 December 2026". */
 export function fullDate(date) {
   if (!date) return ''

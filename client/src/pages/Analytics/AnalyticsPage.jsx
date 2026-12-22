@@ -1,6 +1,6 @@
 // Analytics, "The Saga Ledger": what you have watched and read, built from
 // your lists and your watch/read history, by realm and time range.
-import { useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
 import axios from 'axios'
 import { Link, useNavigate } from 'react-router-dom'
 import { useAuth } from '../../context/AuthContext'
@@ -9,7 +9,8 @@ import { usePageTitle } from '../../hooks/usePageTitle'
 import ProfileIcon from '../../components/ProfileIcon'
 import Counter from '../../components/Counter'
 import WorldBackdrop, { Knot } from '../../components/WorldBackdrop'
-import { fetchHistory, summariseHistory, dayKey, unitsOf } from '../../utils/history'
+import { fetchHistoryYear, summariseHistory, dayKey, unitsOf } from '../../utils/history'
+import { calendarDate, fullDate } from '../../utils/display'
 import { entryHref } from '../../components/featureTheme'
 import './Analytics.css'
 
@@ -59,7 +60,7 @@ function rangeStart(range, now = new Date()) {
   if (range === '12m') { const d = new Date(now); d.setFullYear(d.getFullYear() - 1); d.setDate(d.getDate() + 1); d.setHours(0, 0, 0, 0); return d }
   return null
 }
-const finishedAt = e => (e.dateCompleted ? new Date(e.dateCompleted) : null)
+const finishedAt = e => calendarDate(e.dateCompleted)
 
 // ── Small pieces ────────────────────────────────────────────────────────────
 function Panel({ title, rune, note, className = '', children, id }) {
@@ -167,15 +168,18 @@ function Heatmap({ days, color, unit }) {
     const end = new Date(); end.setHours(12, 0, 0, 0)
     const start = new Date(end); start.setDate(start.getDate() - 7 * 52 - start.getDay())
     const out = []
+    let i = 0
     for (let d = new Date(start); d <= end; d.setDate(d.getDate() + 1)) {
-      const w = Math.floor((d - start) / (7 * DAY))
+      const w = Math.floor(i++ / 7)
       ;(out[w] ||= []).push({ key: dayKey(d), date: new Date(d) })
     }
     return out
   }, [])
-  const max = Math.max(1, ...[...days.values()].map(v => v.units || v.events))
+  // Only the days drawn: older events are loaded too
+  const drawn = weeks.flat().map(d => days.get(d.key)).filter(Boolean)
+  const max = Math.max(1, ...drawn.map(v => v.units || v.events))
   const level = n => (!n ? 0 : n <= max * 0.25 ? 1 : n <= max * 0.5 ? 2 : n <= max * 0.75 ? 3 : 4)
-  const total = [...days.values()].reduce((s, v) => s + v.units, 0)
+  const total = drawn.reduce((s, v) => s + v.units, 0)
   const cur = on && days.get(on.key)
   return (
     <div className="yz-heat" style={{ '--c': color }}>
@@ -230,7 +234,7 @@ export default function AnalyticsPage() {
   const [failed, setFailed] = useState([]) // realms whose list failed to load
   const [attempt, setAttempt] = useState(0)
   // History events (empty when unavailable) and whose they are, like loadedFor
-  const [histOf, setHistOf] = useState({ key: null, events: [] })
+  const [histOf, setHistOf] = useState({ key: null, events: [], more: false })
   const [realm, setRealm] = useState('all')
   const [range, setRange] = useState('12m')
   const [now] = useState(() => Date.now())
@@ -255,26 +259,12 @@ export default function AnalyticsPage() {
       setFailed(bad)
       setLoadedFor(userKey)
     })
-    // Up to a year and a bit of history, newest first
-    ;(async () => {
-      const out = []
-      let before
-      const stop = Date.now() - 400 * DAY
-      for (let page = 0; page < 6; page++) {
-        try {
-          const r = await fetchHistory({ limit: 500, before })
-          out.push(...r.events)
-          const last = r.events[r.events.length - 1]
-          if (!r.more || !last || new Date(last.at).getTime() < stop) break
-          before = new Date(last.at).toISOString()
-        } catch { break }
-      }
-      if (live) setHistOf({ key: userKey, events: out })
-    })()
+    fetchHistoryYear().catch(() => ({ events: [], more: false }))
+      .then(r => { if (live) setHistOf({ key: userKey, ...r }) })
     return () => { live = false }
   }, [userKey, attempt])
 
-  const retry = () => { setLoadedFor(null); setHistOf({ key: null, events: [] }); setAttempt(n => n + 1) }
+  const retry = () => { setLoadedFor(null); setHistOf({ key: null, events: [], more: false }); setAttempt(n => n + 1) }
 
   const R = realmOf(realm)
   const unit = realm === 'manga' ? 'chapters' : realm === 'all' ? 'episodes & chapters' : 'episodes'
@@ -285,6 +275,13 @@ export default function AnalyticsPage() {
   }, [data, realm])
 
   const events = useMemo(() => hist.filter(e => realm === 'all' || e.realm === realm), [hist, realm])
+  // Minutes a logged change took. Films count as films, not one episode.
+  const films = useMemo(() => new Set(entries.filter(isFilm).map(e => String(e._id))), [entries])
+  const minutesOf = useCallback(ev => {
+    const units = unitsOf(ev)
+    if (units > 0 && MOVIE_MINUTES[ev.realm] && (ev.tmdbKind === 'movie' || films.has(String(ev.entryId)))) return MOVIE_MINUTES[ev.realm]
+    return units * (AVG_MINUTES[ev.realm] || 24)
+  }, [films])
   const from = rangeStart(range)
   const inRange = d => !from || (d && d >= from)
 
@@ -300,11 +297,11 @@ export default function AnalyticsPage() {
     const finishedInRange = finished.filter(e => inRange(finishedAt(e)))
     // Range-based time comes from history when there is some; else the list estimate
     const rangeEvents = events.filter(ev => inRange(new Date(ev.at)))
-    const rangeUnits = rangeEvents.reduce((sum, ev) => sum + unitsOf(ev), 0)
-    const rangeMinutes = rangeEvents.reduce((sum, ev) => sum + unitsOf(ev) * (AVG_MINUTES[ev.realm] || 24), 0)
+    const rangeMinutes = rangeEvents.reduce((sum, ev) => sum + minutesOf(ev), 0)
+    const rangeDays = new Set(rangeEvents.map(ev => dayKey(ev.at))).size
     const summary = summariseHistory(events)
-    return { rated, scores, mean, median, counts, minutes, finished, finishedInRange, rangeEvents, rangeUnits, rangeMinutes, summary }
-  }, [entries, events, range]) // eslint-disable-line react-hooks/exhaustive-deps
+    return { rated, scores, mean, median, counts, minutes, finished, finishedInRange, rangeEvents, rangeMinutes, rangeDays, summary }
+  }, [entries, events, minutesOf, range]) // eslint-disable-line react-hooks/exhaustive-deps
 
   // Completions per month across the chosen range (12 bars, or by year for all time)
   const pace = useMemo(() => {
@@ -383,13 +380,13 @@ export default function AnalyticsPage() {
       const t = totalOf(e)
       return sum + (t ? t * AVG_MINUTES[e.__type] : 12 * AVG_MINUTES[e.__type])
     }, 0)
-    const weeklyMinutes = s.summary.activeDays ? (events.filter(ev => now - new Date(ev.at) < 90 * DAY).reduce((sum, ev) => sum + unitsOf(ev) * (AVG_MINUTES[ev.realm] || 24), 0) / 13) : 0
+    const weeklyMinutes = s.summary.activeDays ? (events.filter(ev => now - new Date(ev.at) < 90 * DAY).reduce((sum, ev) => sum + minutesOf(ev), 0) / 13) : 0
     const stalled = entries
       .filter(e => statusOf(e) === 'active' && e.updatedAt && now - new Date(e.updatedAt) > 30 * DAY)
       .sort((a, b) => new Date(a.updatedAt) - new Date(b.updatedAt))
     const onHold = entries.filter(e => statusOf(e) === 'hold')
     return { planned, planMinutes, weeksToClear: weeklyMinutes > 0 ? Math.ceil(planMinutes / weeklyMinutes) : null, stalled, onHold }
-  }, [entries, events, s.summary.activeDays, now])
+  }, [entries, events, minutesOf, s.summary.activeDays, now])
 
   const fame = useMemo(() => {
     const top = [...s.rated].sort((a, b) => b.rating - a.rating || progressOf(b) - progressOf(a)).slice(0, 6)
@@ -436,6 +433,8 @@ export default function AnalyticsPage() {
   const loadFailed = realm === 'all' ? failed.length === 3 : failed.includes(realm)
 
   const rangeLabel = RANGES.find(r => r.key === range).label.toLowerCase()
+  // Only about a year of history is read, so "all time" says where it starts
+  const loggedNote = range === 'all' && histOf.more && hist.length ? `since ${fullDate(hist[hist.length - 1].at)}` : rangeLabel
   const hoursRange = s.rangeEvents.length ? s.rangeMinutes / 60 : null
   const totalHours = s.minutes / 60
   const statusCounts = STATUS.map(st => ({ ...st, n: s.counts[st.key] }))
@@ -515,12 +514,12 @@ export default function AnalyticsPage() {
             <Panel id="yz-pace" title="Pace" rune="ᚱ" note={range === 'all' ? 'titles finished per year' : 'titles finished per month'} className="ya-span-8">
               <Columns data={pace} color={R.color} unit="finished" label="Titles finished" emptyText="Finish dates appear here once you complete titles." />
             </Panel>
-            <Panel id="yz-logged" title="Logged" rune="ᛞ" note={rangeLabel} className="ya-span-4">
+            <Panel id="yz-logged" title="Logged" rune="ᛞ" note={loggedNote} className="ya-span-4">
               {s.rangeEvents.length ? (
                 <div className="yz-logged">
                   {realm !== 'manga' && <div><b className="ya-num">{fmt(s.rangeEvents.filter(e => e.realm !== 'manga').reduce((a, e) => a + unitsOf(e), 0))}</b><span>episodes watched</span></div>}
                   {(realm === 'all' || realm === 'manga') && <div><b className="ya-num">{fmt(s.rangeEvents.filter(e => e.realm === 'manga').reduce((a, e) => a + unitsOf(e), 0))}</b><span>chapters read</span></div>}
-                  <div><b className="ya-num">{s.summary.activeDays}</b><span>days with activity</span></div>
+                  <div><b className="ya-num">{s.rangeDays}</b><span>days with activity</span></div>
                   {fame.avgDays != null && <div><b className="ya-num">{fame.avgDays}</b><span>days, average start to finish</span></div>}
                 </div>
               ) : <p className="yz-empty">Your history fills this in as you log episodes and chapters.</p>}

@@ -6,9 +6,6 @@ export const shimmerBg = {
   backgroundSize: '200% 100%', animation: 'shimmer 1.6s infinite',
 }
 
-// ── Empty state ───────────────────────────────────────────────────────────────
-// query:  the search that ran (not whatever is in the box now)
-// format: the active format filter, when the results exist but none match it
 export const hintBtn = {
   display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: 8,
   fontFamily: FONT.display, fontSize: 11, fontWeight: 600, letterSpacing: '0.2em', textTransform: 'uppercase',

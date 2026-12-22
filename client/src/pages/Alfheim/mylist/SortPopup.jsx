@@ -13,9 +13,9 @@ export default function SortPopup({ chain, onSort, onReset, onClose, isCompact }
   const headingId = useId()
   const sheetRef  = useRef(null)
 
-  // Focus moves to the first sort level on open and back to the Sort button
+  // Focus moves to the chosen order (or the first option) on open and back to the Sort button
   // on close; Escape closes
-  useDialog(sheetRef, onClose, '[aria-pressed="true"]')
+  useDialog(sheetRef, onClose, '[data-sort][aria-pressed="true"]', '[data-sort]')
 
   return (
     <div

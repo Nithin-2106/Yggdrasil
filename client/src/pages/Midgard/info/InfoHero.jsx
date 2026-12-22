@@ -131,7 +131,6 @@ export default function InfoHero({
           <Link
             to={compareWithHref('drama', data.id, isFilm ? 'movie' : 'tv')}
             state={MID_NAV}
-            className="mid-info-compare"
             style={{ ...heroBtn, color: C.crystal, background: 'rgba(143,227,208,0.08)', border: `1px solid ${C.crystal}55`, textDecoration: 'none', boxSizing: 'border-box' }}
             {...lift}
           >

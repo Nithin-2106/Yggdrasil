@@ -1,7 +1,7 @@
 /* Alfheim realm: shared keyframes, focus styles and the layered backdrop.
    Palette values mirror theme.js. */
 
-.alf-root { --alf-bg: #070B16; --alf-jade: #7DF2C4; --alf-gold: #F2CF7E; --alf-lilac: #B9A6FF; }
+.alf-root { --alf-bg: #070B16; --alf-jade: #7DF2C4; --alf-gold: #F2CF7E; }
 .alf-root ::selection { background: var(--alf-jade); color: var(--alf-bg); }
 .alf-root :focus-visible { outline: 2px solid var(--alf-gold); outline-offset: 3px; }
 .alf-root [role="link"]:focus-visible { outline-offset: 4px; }

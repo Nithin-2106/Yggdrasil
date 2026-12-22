@@ -5,10 +5,11 @@ import { Link, Navigate, useNavigate } from 'react-router-dom'
 import axios from 'axios'
 import { useAuth } from '../../context/AuthContext'
 import { usePageTitle } from '../../hooks/usePageTitle'
-import { ratingColor, ratingLabel } from '../../utils/display'
+import { ratingColor, ratingLabel, calendarDate } from '../../utils/display'
 import WorldBackdrop, { Knot, NAME_RUNES } from '../../components/WorldBackdrop'
 import '../Profile/Profile.css'
 import './Account.css'
+import { radioKeys } from '../../utils/radioKeys'
 
 const REALMS = [
   { id: 'anime', name: 'Alfheim', sub: 'Anime', rune: 'ᚨ', accent: '#9ff5dc', unit: 'episodes', path: '/alfheim', idKey: 'anilistId' },
@@ -39,12 +40,12 @@ function summarise(lists, year) {
 
   for (const realm of REALMS) {
     const list = lists[realm.id] || []
-    const done = list.filter(e => e.status === 'Completed' && yearOf(e.dateCompleted) === year)
+    const done = list.filter(e => e.status === 'Completed' && yearOf(calendarDate(e.dateCompleted)) === year)
     const fresh = list.filter(e => yearOf(e.createdAt) === year)
     perRealm[realm.id] = { finished: done.length, added: fresh.length }
     for (const e of done) {
       finished.push({ ...e, realm })
-      months[new Date(e.dateCompleted).getMonth()]++
+      months[calendarDate(e.dateCompleted).getMonth()]++
       // A finished title counts in full (its total, else what was logged).
       progress[realm.unit] += totalOf(e) ?? progressOf(e)
       for (const g of e.genres || []) genres.set(g, (genres.get(g) || 0) + 1)
@@ -63,12 +64,11 @@ function summarise(lists, year) {
   }
 }
 
-function Stat({ label, value, sub }) {
+function Stat({ label, value }) {
   return (
     <div className="yr-stat">
       <span className="yr-stat-v">{value}</span>
       <span className="yr-stat-l">{label}</span>
-      {sub && <span className="yr-stat-s">{sub}</span>}
     </div>
   )
 }
@@ -95,7 +95,7 @@ export default function YearReview() {
     const set = new Set([new Date().getFullYear()])
     for (const list of Object.values(lists || {})) {
       for (const e of list) {
-        const a = yearOf(e.createdAt); const c = e.status === 'Completed' ? yearOf(e.dateCompleted) : null
+        const a = yearOf(e.createdAt); const c = e.status === 'Completed' ? yearOf(calendarDate(e.dateCompleted)) : null
         if (a) set.add(a); if (c) set.add(c)
       }
     }
@@ -126,7 +126,7 @@ export default function YearReview() {
               <p className="yp-kicker">Year in Review</p>
               <h1 className="yp-title" id="yr-title">Your Saga of {year}</h1>
               {years.length > 1 && (
-                <div className="yr-years" role="radiogroup" aria-label="Year">
+                <div className="yr-years" role="radiogroup" onKeyDown={radioKeys} aria-label="Year">
                   {years.map(y => (
                     <button key={y} type="button" role="radio" aria-checked={y === year} className={y === year ? 'is-on' : ''} onClick={() => setYear(y)}>{y}</button>
                   ))}

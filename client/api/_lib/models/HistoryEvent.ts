@@ -3,7 +3,7 @@ import mongoose, { Document, Model } from 'mongoose'
 // One line in a user's watch/read history: an entry was added, its progress
 // moved, its status changed or it was rated. Written by the server whenever
 // a list entry changes, so every client (and the offline outbox) feeds it.
-export interface IHistoryEvent extends Document {
+interface IHistoryEvent extends Document {
   userId: mongoose.Types.ObjectId
   realm: 'anime' | 'manga' | 'drama'
   entryId: mongoose.Types.ObjectId

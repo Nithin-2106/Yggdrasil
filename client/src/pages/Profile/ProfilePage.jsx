@@ -303,7 +303,7 @@ function RegisterForm({ onSwitch, onCodeSent, draft }) {
 }
 
 // "Send a new code" with its one-minute wait.
-function useResend(email, purpose, setError, setInfo, token) {
+function useResend(email, purpose, setError, setInfo, token, onRestart) {
   const [wait, setWait] = useState(60)
   const [sending, setSending] = useState(false)
   useEffect(() => {
@@ -322,6 +322,7 @@ function useResend(email, purpose, setError, setInfo, token) {
     } catch (err) {
       const after = err.response?.data?.retryAfter
       if (after) setWait(after)
+      if (err.response?.data?.restart) onRestart?.()
       setError(failMessage(err, 'Couldn’t send a new code. Please try again.'))
     } finally {
       setSending(false)
@@ -351,7 +352,7 @@ function VerifyForm({ email, minutes, token, onBack, onRestart }) {
   const [error,   setError]   = useState('')
   const [info,    setInfo]    = useState('')
   const [restart, setRestart] = useState(false)
-  const resend = useResend(email, 'signup', setError, setInfo, token)
+  const resend = useResend(email, 'signup', setError, setInfo, token, () => setRestart(true))
 
   const submit = async value => {
     const c = value ?? code

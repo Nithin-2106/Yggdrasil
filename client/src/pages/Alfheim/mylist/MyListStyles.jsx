@@ -1,5 +1,5 @@
 // client/src/pages/Alfheim/mylist/MyListStyles.jsx
-// Hover, focus and motion rules for the table rows, cards and sort headers
+// Hover, focus and motion rules for the table rows and cards
 import { C } from '../theme'
 
 export default function MyListStyles() {

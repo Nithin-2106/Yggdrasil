@@ -1,6 +1,6 @@
 import mongoose, { Document, Model, Types } from 'mongoose'
 
-export interface IAnimeTop10Entry {
+interface IAnimeTop10Entry {
   position: number
   anilistId: number | null
   title: string
@@ -9,7 +9,7 @@ export interface IAnimeTop10Entry {
   format: string
 }
 
-export interface IAnimeTop10 extends Document {
+interface IAnimeTop10 extends Document {
   entries: IAnimeTop10Entry[]
   userId: Types.ObjectId
 }

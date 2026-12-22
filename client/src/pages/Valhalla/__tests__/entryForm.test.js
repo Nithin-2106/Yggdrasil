@@ -27,6 +27,12 @@ describe('Entry form rules', () => {
     })
     expect(withStatus({ ...f, dateStarted: null }, 'Reading', '2024-06-01').dateStarted).toBe('2024-06-01')
     expect(withStatus(f, 'Dropped', '2024-06-01')).toEqual({ ...f, status: 'Dropped' })
+    // Trying Completed on and going back leaves nothing behind
+    const start = { status: 'Reading', chapters: { current: 5, total: 40 }, dateStarted: '2024-01-01', dateCompleted: null }
+    const auto = {}
+    const done = withStatus(start, 'Completed', '2024-06-01', auto)
+    expect(done.chapters.current).toBe(40)
+    expect(withStatus(done, 'Reading', '2024-06-01', auto)).toEqual(start)
     expect(todayYMD()).toMatch(/^\d{4}-\d{2}-\d{2}$/)
   })
 

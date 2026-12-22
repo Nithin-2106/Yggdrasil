@@ -72,8 +72,8 @@
 }
 .yf-chip > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 button.yf-chip:hover { color: var(--yf-text); border-color: color-mix(in srgb, var(--yf-accent) 55%, transparent); }
-.yf-chip.is-on, .yf-chip[aria-pressed="true"] { color: var(--yf-bg); background: var(--yf-accent); border-color: transparent; }
-.yf-chip.is-gold.is-on, .yf-chip.is-gold[aria-pressed="true"] { background: var(--yf-gold); }
+.yf-chip[aria-pressed="true"] { color: var(--yf-bg); background: var(--yf-accent); border-color: transparent; }
+.yf-chip.is-gold[aria-pressed="true"] { background: var(--yf-gold); }
 .yf-chip b { font-weight: 600; font-variant-numeric: tabular-nums; opacity: .85; }
 .yf-seg { display: inline-flex; flex-wrap: wrap; gap: 4px; padding: 3px; border-radius: 999px; border: 1px solid var(--yf-line); max-width: 100%; }
 .yf-seg button { min-height: 32px; padding: 0 12px; border-radius: 999px; font-size: 12px; color: var(--yf-muted); }

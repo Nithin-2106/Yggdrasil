@@ -51,7 +51,7 @@ export default function CommunityRecs({ anilistId, isCompact, sectionStyle }) {
                 key={m.id} item={m} width={width} isCompact={isCompact}
                 label={`recommended by ${r} reader${r === 1 ? '' : 's'}`}
                 corner={(
-                  <span title={`${r} readers recommend this`} style={{ position: 'absolute', bottom: 8, right: 8, display: 'inline-flex', alignItems: 'center', gap: 4, padding: '3px 8px', borderRadius: 999, background: C.veil, border: `1px solid ${C.green}66`, color: C.green, fontFamily: FONT.display, fontSize: 10, fontWeight: 700 }}>
+                  <span title={r === 1 ? '1 reader recommends this' : `${r} readers recommend this`} style={{ position: 'absolute', bottom: 8, right: 8, display: 'inline-flex', alignItems: 'center', gap: 4, padding: '3px 8px', borderRadius: 999, background: C.veil, border: `1px solid ${C.green}66`, color: C.green, fontFamily: FONT.display, fontSize: 10, fontWeight: 700 }}>
                     <ThumbIcon />{r.toLocaleString()}
                   </span>
                 )}

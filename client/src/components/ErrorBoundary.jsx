@@ -26,12 +26,9 @@ function Corners({ color, size = 14, opacity = 0.5 }) {
 }
 
 function ErrorFallback({ colors: C, realmName, error, onRetry, onReturnHome, returnLabel }) {
-  // Palette-agnostic lookups — each realm names its accent/border keys
-  // differently (Midgard: electric/borderGold, Alfheim: primary/borderPrimary,
-  // Valhalla: primary/borderPrimary), so resolve whichever exists.
-  const accent   = C.electric   || C.primary   || C.goldBright || C.gold
-  const border   = C.borderGold || C.borderPrimary || C.borderElec || 'rgba(255,255,255,0.2)'
-  const accentSoft = C.electricSoft || C.primarySoft || 'transparent'
+  const accent   = C.primary
+  const border   = C.borderGold || C.borderPrimary // the pages outside the realms have no gold border
+  const accentSoft = C.primarySoft
 
   return (
     <div style={{

@@ -84,7 +84,7 @@ function TileHover({ color }) {
  * title (defaults to format · year), `badge` sits on the art (top left),
  * `corner` bottom right (defaults to the score).
  */
-export function MediaTile({ media, width = 140, sub, badge, badgeColor = C.gold, corner, chip = true, style }) {
+export function MediaTile({ media, width = 140, sub, badge, badgeColor = C.gold, corner, style }) {
   const fluid = typeof width !== 'number'
   const title = titleOf(media)
   const format = detectAnimeFormat(media)
@@ -99,7 +99,7 @@ export function MediaTile({ media, width = 140, sub, badge, badgeColor = C.gold,
         {media.coverImage ? <img {...anilistPosterProps(media.coverImage, fluid ? '170px' : `${width}px`)} alt="" loading="lazy" /> : <ImageFallback />}
         <div aria-hidden="true" style={{ position: 'absolute', inset: 0, background: 'linear-gradient(180deg, rgba(7,11,22,0.4), transparent 28%, transparent 65%, rgba(7,11,22,0.7))' }} />
         {badge && <span className="alf-x-badge" style={{ top: 7, left: 7, color: badgeColor, border: `1px solid ${badgeColor}66` }}>{badge}</span>}
-        {chip && <InListChip anilistId={media.id} compact style={{ top: badge ? 30 : 7, left: 7 }} />}
+        <InListChip anilistId={media.id} compact style={{ top: badge ? 30 : 7, left: 7 }} />
         {bottom && <span className="alf-x-badge" style={{ bottom: 7, right: 7, color: C.gold, border: `1px solid ${C.gold}66` }}>{bottom}</span>}
         <TileHover color={tone} />
       </div>
@@ -109,22 +109,17 @@ export function MediaTile({ media, width = 140, sub, badge, badgeColor = C.gold,
   )
 }
 
-/** A person or character portrait as a link (to) with an optional second link under it (subTo). */
-export function PortraitTile({ image, name, sub, to, subTo, subLabel, badge, accent = C.primary, width }) {
+/** A person or character portrait as a link (to), with a line under it. */
+export function PortraitTile({ image, name, sub, to, width }) {
   return (
     <div style={{ minWidth: 0, width, flexShrink: width ? 0 : undefined, scrollSnapAlign: 'start' }}>
       <Link to={to} className="alf-x-tile" style={{ width: '100%' }}>
         <div className="alf-x-tile-art" data-rail-art="" style={{ aspectRatio: '3 / 4' }}>
           {image ? <img src={image} alt="" loading="lazy" /> : <ImageFallback />}
-          {badge && <span className="alf-x-badge" style={{ bottom: 7, left: 7, color: accent, border: `1px solid ${accent}66` }}>{badge}</span>}
         </div>
         <div className="alf-x-tile-title">{name}</div>
       </Link>
-      {sub && (subTo ? (
-        <Link to={subTo} className="alf-x-tile-sub" aria-label={subLabel} style={{ display: 'block', color: C.primary, textDecoration: 'none', fontFamily: FONT.story, fontStyle: 'italic', fontSize: 13, letterSpacing: 0, minHeight: 24 }}>{sub}</Link>
-      ) : (
-        <div className="alf-x-tile-sub" style={{ fontFamily: FONT.story, fontStyle: 'italic', fontSize: 13, letterSpacing: 0 }}>{sub}</div>
-      ))}
+      {sub && <div className="alf-x-tile-sub" style={{ fontFamily: FONT.story, fontStyle: 'italic', fontSize: 13, letterSpacing: 0 }}>{sub}</div>}
     </div>
   )
 }
@@ -177,14 +172,14 @@ export function TileSkeletons({ count = 7, width = 140, ratio = 1.44 }) {
   )
 }
 
-export function MoreButton({ onClick, loading, label = 'Show more' }) {
+export function MoreButton({ onClick, loading }) {
   return (
     <div style={{ display: 'flex', justifyContent: 'center', padding: '22px 0 6px' }}>
       <button type="button" className="alf-x-btn" onClick={onClick} disabled={loading} aria-busy={loading || undefined} style={{ minHeight: 46, minWidth: 200 }}>
         <span className={loading ? 'alf-busy-spin' : undefined} style={{ display: 'inline-flex' }}>
           <ElvenStar size={14} color={C.gold} strokeWidth={1.8} />
         </span>
-        {loading ? 'Loading…' : label}
+        {loading ? 'Loading…' : 'Show more'}
       </button>
     </div>
   )

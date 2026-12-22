@@ -12,8 +12,8 @@ const REALM_PATH = { anime: '/alfheim', manga: '/valhalla', drama: '/midgard' }
 
 // Bayesian weighting: a creator's average is pulled toward your overall
 // average by this many "phantom" titles, so two 10s don't beat twelve 9s.
-export const PRIOR_WEIGHT = 2
-export const MIN_TITLES = 2
+const PRIOR_WEIGHT = 2
+const MIN_TITLES = 2
 export const MIN_RATED = 3
 
 // ── basics ──────────────────────────────────────────────────────────────────
@@ -38,12 +38,6 @@ export function fmtScore(x) {
 }
 export const plural = (n, one, many = `${one}s`) => `${n} ${n === 1 ? one : many}`
 export const capitalise = s => (s ? s[0].toUpperCase() + s.slice(1) : s)
-/** "a", "a and b", "a, b and c" */
-export function listJoin(xs) {
-  if (xs.length < 2) return xs.join('')
-  return `${xs.slice(0, -1).join(', ')} and ${xs[xs.length - 1]}`
-}
-
 /** The lists for a realm switch value ('all' or one realm), tagged with __type. */
 export function entriesFor(data, realm) {
   const types = realm === 'all' ? REALM_KEYS : [realm]
@@ -138,7 +132,7 @@ export function creditCoverage(entries, credits) {
 }
 
 // ── you vs. the crowd ───────────────────────────────────────────────────────
-export const HOT_TAKE = 1.5
+const HOT_TAKE = 1.5
 
 /** Your score beside the community's (AniList average / TMDB vote average). */
 export function crowdModel(entries, credits, { minGenre = 3 } = {}) {
@@ -367,4 +361,3 @@ export function headline({ entries, credits, crowd, creators, prior }) {
   parts.push({ text: '.' })
   return parts
 }
-export const headlineText = parts => (parts || []).map(p => p.text ?? p.em).join('')

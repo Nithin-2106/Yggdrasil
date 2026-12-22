@@ -17,7 +17,7 @@ export default function StatsRow({ manga, loading, isCompact }) {
       <StatCard label="Reading"      value={count('Reading')}      color={STATUS_COLOR.Reading}         rune="ᚹ" isCompact={isCompact} />
       <StatCard label="Completed"    value={count('Completed')}    color={STATUS_COLOR.Completed}       rune="ᚲ" isCompact={isCompact} />
       <StatCard label="Plan to Read" value={count('Plan to Read')} color={STATUS_COLOR['Plan to Read']} rune="ᛈ" isCompact={isCompact} />
-      <StatCard label="On Hold"      value={count('On Hold')}      color={STATUS_COLOR['On Hold']}      rune="ᚺ" isCompact={isCompact} />
+      <StatCard label="On Hold"      value={count('On Hold')}      color={STATUS_COLOR['On Hold']}      rune="ᛁ" isCompact={isCompact} />
       <StatCard label="Dropped"      value={count('Dropped')}      color={STATUS_COLOR.Dropped}         rune="ᛞ" isCompact={isCompact} />
       <StatCard label="Avg Rating"   value={loading ? '—' : avgRating}                                             color={C.gold}                       rune="★" isCompact={isCompact} wide={isCompact} />
     </StatsGrid>

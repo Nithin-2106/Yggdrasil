@@ -8,6 +8,7 @@
 // first).
 import { useCallback, useMemo, useRef } from 'react'
 import { useSearchParams } from 'react-router-dom'
+import { paramsNow } from '../utils/urlNow'
 
 const MAX_SORT_LEVELS = 3
 
@@ -107,15 +108,7 @@ export function useSortChain({ validKeys, defaultChain, defaultDir = () => 'desc
   const [searchParams, setSearchParams] = useSearchParams()
   const fromUrl = searchParams.get(param)
 
-  const chain = useMemo(() => {
-    let parsed = parseSortChain(fromUrl, validKeys)
-    // Old links: ?sort=key&dir=asc
-    if (!parsed.length && fromUrl && validKeys.has(fromUrl)) {
-      const d = searchParams.get('dir')
-      parsed = [{ key: fromUrl, dir: d === 'asc' || d === 'desc' ? d : defaultDir(fromUrl) }]
-    }
-    return parsed
-  }, [fromUrl, searchParams, validKeys, defaultDir])
+  const chain = useMemo(() => parseSortChain(fromUrl, validKeys), [fromUrl, validKeys])
 
   const isDefault = chain.length === 0
   const order = isDefault ? defaultChain : chain
@@ -127,8 +120,7 @@ export function useSortChain({ validKeys, defaultChain, defaultDir = () => 'desc
     const text = formatSortChain(next) || null
     pending.current = { next, text }
     setSearchParams(prev => {
-      const p = new URLSearchParams(prev)
-      p.delete('dir')
+      const p = paramsNow(prev)
       if (text) p.set(param, text)
       else p.delete(param)
       return p

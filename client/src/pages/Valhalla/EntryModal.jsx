@@ -91,7 +91,8 @@ export default function EntryModal({ mangaData = null, existingEntry, onClose, o
   const dialogRef = useModalDialog(requestClose)
 
   // Completed / Reading fill in progress and dates (see withStatus)
-  const setStatus = (newStatus) => setForm((f) => withStatus(f, newStatus))
+  const autoFilled = useRef({})
+  const setStatus = (newStatus) => setForm(withStatus(form, newStatus, undefined, autoFilled.current))
 
   const addPlat = () => {
     if (!platName.trim()) return
