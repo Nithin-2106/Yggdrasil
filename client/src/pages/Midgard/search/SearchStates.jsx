@@ -45,7 +45,7 @@ export function EmptyResults({ query, filterLabel, film, isCompact, onShowAll, o
         <EmptyHint
           compact style={{ padding: '18px 0 0' }}
           action={{ label: film ? 'Search series' : 'Search films', onClick: onSwitchKind }}
-          secondary={{ label: 'Browse', to: `?page=Browse${film ? '&kind=movie' : ''}` }}
+          secondary={{ label: 'Open the Archive', to: `?page=Archive${film ? '&type=films' : ''}` }}
         />
       )}
     </div>

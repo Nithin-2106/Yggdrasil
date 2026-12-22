@@ -1,7 +1,7 @@
 // Inline style helpers shared by Midgard's newer sections
 import { C, FONT } from './theme'
 
-// A segmented-control option (Rankings tabs, season switcher, view toggle)
+// A segmented-control option (season switcher, view toggle)
 export const segStyle = (on, color = C.gold) => ({
   display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: 7, boxSizing: 'border-box',
   minHeight: 38, padding: '0 16px', borderRadius: 999, cursor: 'pointer', whiteSpace: 'nowrap', flexShrink: 0,

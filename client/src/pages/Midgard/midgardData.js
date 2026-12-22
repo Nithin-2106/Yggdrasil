@@ -1,6 +1,6 @@
-// TMDB helpers for Midgard's newer pages (Rankings, Person, Browse shelves,
+// TMDB helpers for Midgard's newer pages (Archive, Person,
 // Coming soon, Search people/trending, Info episodes and recommendations).
-// Every list here goes through the same realm rules as Browse and the
+// Every list here goes through the same realm rules as Search and the
 // Dashboard: Korean / Chinese / Japanese titles only, no animation, reality,
 // talk or news, nothing adult, and posters required for cards.
 import { withCache, Uncached } from '../../utils/apiCache'
@@ -52,16 +52,6 @@ export const MINUTE = 60 * 1000
 export const HOUR = 60 * MINUTE
 
 // ── Realm rules ───────────────────────────────────────────────────────────────
-// The realm's origins, as Browse names them. `langs` drive discover queries
-// (the original language decides the type, as detectDramaType does);
-// `countries` are the origin countries Browse uses.
-export const ORIGINS = [
-  { key: 'Kdrama', label: 'Korean',   short: 'KR', langs: ['ko'],       countries: ['KR'] },
-  { key: 'Cdrama', label: 'Chinese',  short: 'CN', langs: ['zh', 'cn'], countries: ['CN', 'TW', 'HK'] },
-  { key: 'Jdrama', label: 'Japanese', short: 'JP', langs: ['ja'],       countries: ['JP'] },
-]
-export const ORIGIN_KEYS = new Set(ORIGINS.map(o => o.key))
-
 const BLOCKED_PARAM = [...BLOCKED_GENRES].join(',')
 export const WITHOUT_BLOCKED = BLOCKED_PARAM
 
@@ -80,38 +70,6 @@ export function isRealmItem(item, { needPoster = true } = {}) {
 }
 
 // ── Genres ────────────────────────────────────────────────────────────────────
-// Same lists as Browse (animation, reality, talk and news left out)
-export const GENRES = {
-  tv: [
-    { id: 10759, label: 'Action & Adventure' },
-    { id: 35,    label: 'Comedy' },
-    { id: 80,    label: 'Crime' },
-    { id: 18,    label: 'Drama' },
-    { id: 10751, label: 'Family' },
-    { id: 9648,  label: 'Mystery' },
-    { id: 10765, label: 'Sci-Fi & Fantasy' },
-    { id: 10766, label: 'Soap' },
-    { id: 10768, label: 'War & Politics' },
-  ],
-  movie: [
-    { id: 28,    label: 'Action' },
-    { id: 12,    label: 'Adventure' },
-    { id: 35,    label: 'Comedy' },
-    { id: 80,    label: 'Crime' },
-    { id: 18,    label: 'Drama' },
-    { id: 10751, label: 'Family' },
-    { id: 14,    label: 'Fantasy' },
-    { id: 36,    label: 'History' },
-    { id: 27,    label: 'Horror' },
-    { id: 10402, label: 'Music' },
-    { id: 9648,  label: 'Mystery' },
-    { id: 10749, label: 'Romance' },
-    { id: 878,   label: 'Science Fiction' },
-    { id: 53,    label: 'Thriller' },
-    { id: 10752, label: 'War' },
-  ],
-}
-
 // Every TMDB genre id with its name (list items only carry ids)
 export const GENRE_NAME = {
   10759: 'Action & Adventure', 16: 'Animation', 35: 'Comedy', 80: 'Crime', 99: 'Documentary',

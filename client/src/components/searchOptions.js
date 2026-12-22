@@ -18,9 +18,8 @@ export const PAGES = [
     const m = REALM_META[r]
     return [
       { realm: r, page: 'Dashboard', label: `${m.name} Dashboard`, hint: m.sub, to: m.path, rune: m.rune, words: `${m.sub} home` },
-      { realm: r, page: 'Browse', label: `${m.name} Browse`, hint: `Browse ${m.sub.toLowerCase()}`, to: `${m.path}?page=Browse`, rune: m.rune, words: `${m.sub} browse discover top popular airing` },
+      { realm: r, page: 'Archive', label: `${m.name} Archive`, hint: `Trending, top rated and more ${m.sub.toLowerCase()}`, to: `${m.path}?page=Archive`, rune: m.rune, words: `${m.sub} archive browse discover rankings trending top best rated popular airing recent upcoming chart` },
       { realm: r, page: 'My List', label: `${m.name} My List`, hint: `Your ${m.sub.toLowerCase()}`, to: `${m.path}?page=My%20List`, rune: m.rune, words: `${m.sub} list mine library` },
-      { realm: r, page: 'Rankings', label: `${m.name} Rankings`, hint: `Top rated and most popular ${m.sub.toLowerCase()}`, to: `${m.path}?page=Rankings`, rune: m.rune, words: `${m.sub} rankings top best rated popular chart` },
       { realm: r, page: 'Compare', label: `${m.name} Compare`, hint: `${m.sub} side by side`, to: `${m.path}?page=Compare`, rune: m.rune, words: `${m.sub} compare versus vs side by side` },
     ]
   }),
@@ -145,5 +144,5 @@ export function pageOptions(q, navigate, { limit = 20, here, only, strict = fals
     .map(({ p }) => ({ key: `p-${p.to}`, kind: 'page', title: p.label, sub: p.hint, rune: p.rune, run: () => navigate(p.to) }))
 }
 
-/** A realm's own pages by name, for quick links: pagePath('anime', 'Browse'). */
+/** A realm's own pages by name, for quick links: realmPagePath('anime', 'Archive'). */
 export const realmPagePath = (realm, page) => PAGES.find(p => p.realm === realm && p.page === page)?.to

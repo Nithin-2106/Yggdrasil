@@ -4,7 +4,7 @@
 // Every entry lives in a module-level `Map` for the tab's lifetime. Entries
 // cached with `{ persist: true }` are also written to localStorage, so they
 // survive a reload: use that only for public lists that are the same for
-// everyone (dashboard rails, browse pages) — never for anything personal,
+// everyone (dashboard rails, the Archive) — never for anything personal,
 // and not for per-title pages, which would leave a browsing history behind.
 
 const cache = new Map()      // key -> { value, expiresAt }

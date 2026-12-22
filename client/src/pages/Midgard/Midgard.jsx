@@ -5,14 +5,14 @@ import SearchPage  from './SearchPage'
 import InfoPage    from './InfoPage'
 import MyList      from './MyList'
 import Dashboard   from './Dashboard'
-import BrowsePage  from './BrowsePage'
+import ArchivePage from './ArchivePage'
 import PersonPage  from './PersonPage'
-import RankingsPage from './RankingsPage'
 import MidgardCompare from './MidgardCompare'
 import Backdrop    from './Backdrop'
 import RealmNav from '../../components/RealmNav'
 import ErrorBoundary from '../../components/ErrorBoundary'
 import { useAuth } from '../../context/AuthContext'
+import { currentPage } from '../../components/archive/archiveModel'
 import { C, FONT } from './theme'
 import { SerpentEmblem, TreeGlyph, KnotRule } from './ornaments'
 import { MID_NAV } from './entryShared'
@@ -33,7 +33,6 @@ function PageTitle({ activePage, searchQuery, film = false }) {
   const title =
     activePage === 'Search' ? 'SEARCH'     :
     activePage === 'Info'   ? (film ? 'FILM INFO' : 'DRAMA INFO') :
-    activePage === 'Browse' ? 'BROWSE'     :
     activePage === 'Person' ? 'CAST & CREW' :
     activePage.toUpperCase()
 
@@ -148,7 +147,7 @@ function useScrollMemory() {
 
 // ── Root component ────────────────────────────────────────────────────────────
 // Anything else in ?page= (a stale or mistyped link) shows the Dashboard
-const PAGES = new Set(['Dashboard', 'Browse', 'My List', 'Search', 'Info', 'Person', 'Rankings', 'Compare'])
+const PAGES = new Set(['Dashboard', 'Archive', 'My List', 'Search', 'Info', 'Person', 'Compare'])
 
 export default function Midgard() {
   const { user, loading } = useAuth()
@@ -157,7 +156,7 @@ export default function Midgard() {
   const isCompact   = useIsCompact()
   const [searchParams, setSearchParams] = useSearchParams()
 
-  const pageParam       = searchParams.get('page')
+  const pageParam       = currentPage(searchParams.get('page'))
   const activePage      = PAGES.has(pageParam) ? pageParam : 'Dashboard'
   const searchQuery     = searchParams.get('q') || ''
   const selectedDramaId = searchParams.get('id') || null
@@ -206,10 +205,10 @@ export default function Midgard() {
   // New pages start at the top; Back restores the previous scroll position
   useScrollMemory()
 
-  // Which navbar entry is lit (Browse, Rankings and Compare light Discover)
+  // Which navbar entry is lit (Archive and Compare light Discover)
   const navActive =
     activePage === 'My List'  ? 'myList' :
-    ['Dashboard', 'Browse', 'Rankings', 'Compare'].includes(activePage) ? activePage.toLowerCase() :
+    ['Dashboard', 'Archive', 'Compare'].includes(activePage) ? activePage.toLowerCase() :
     null
 
   return (
@@ -231,10 +230,9 @@ export default function Midgard() {
         navState={MID_NAV}
         links={{
           dashboard: { to: pageTo('Dashboard') },
-          browse:    { to: pageTo('Browse') },
+          archive:   { to: pageTo('Archive') },
           // Signed out, My List goes to sign-in (and back here afterwards)
           myList:    { to: pageTo('My List'), onNavigate: () => handleNavigate('My List') },
-          rankings:  { to: pageTo('Rankings') },
         }}
         // On the Search page a new search keeps its Series/Films choice
         search={{ label: 'Search dramas', onSearch: q => handleNavigate('Search', q, activePage === 'Search' ? selectedKind : 'tv'), recents: recentSearches }}
@@ -262,8 +260,8 @@ export default function Midgard() {
           {activePage === 'Dashboard' && (
             <Dashboard isCompact={isCompact} />
           )}
-          {activePage === 'Browse' && (
-            <BrowsePage />
+          {activePage === 'Archive' && (
+            <ArchivePage />
           )}
           {activePage === 'My List' && (user || listModalOpen) && (
             <MyList onModalChange={setListModalOpen} />
@@ -281,9 +279,6 @@ export default function Midgard() {
           )}
           {activePage === 'Person' && (
             <PersonPage key={selectedDramaId} personId={selectedDramaId} onBack={handleBack} />
-          )}
-          {activePage === 'Rankings' && (
-            <RankingsPage />
           )}
           {activePage === 'Compare' && (
             <MidgardCompare />

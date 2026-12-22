@@ -3,7 +3,8 @@
 // own list entries plus, where loaded, each title's credits and community
 // score (see tasteCredits.js). Sentences are templates filled with these
 // numbers: nothing is said that the data doesn't show.
-import { GENRES as TMDB_GENRES } from '../Midgard/midgardData'
+import { archiveGenre } from '../Midgard/archiveSource'
+import { ANILIST_GENRES, archiveHref } from '../../components/archive/archiveModel'
 
 export const REALM_KEYS = ['anime', 'manga', 'drama']
 export const REALM_NAME = { anime: 'Alfheim', manga: 'Valhalla', drama: 'Midgard' }
@@ -280,30 +281,17 @@ export function tagSentence(t) {
 }
 
 // ── blind spots ─────────────────────────────────────────────────────────────
-// AniList's genre names that Alfheim's and Valhalla's Browse accept
-const ANILIST_GENRES = new Set([
-  'Action', 'Adventure', 'Comedy', 'Drama', 'Ecchi', 'Fantasy', 'Horror', 'Mahou Shoujo', 'Mecha',
-  'Music', 'Mystery', 'Psychological', 'Romance', 'Sci-Fi', 'Slice of Life', 'Sports', 'Supernatural', 'Thriller',
-])
-
-/** Browse that genre in its realm, or null when Browse has no such filter. */
-export function browseHref(realm, genre) {
-  if (realm === 'anime') return ANILIST_GENRES.has(genre) ? `/alfheim?page=Browse&genre=${encodeURIComponent(genre)}` : null
-  if (realm === 'manga') return ANILIST_GENRES.has(genre) ? `/valhalla?page=Browse&genres=${encodeURIComponent(genre)}` : null
-  if (realm === 'drama') {
-    const tv = TMDB_GENRES.tv.find(g => g.label === genre)
-    if (tv) return `/midgard?page=Browse&genre=${tv.id}`
-    const film = TMDB_GENRES.movie.find(g => g.label === genre)
-    if (film) return `/midgard?page=Browse&kind=movie&genre=${film.id}`
-  }
-  return null
+/** The Archive with that genre, in its realm; null when it has no such filter. */
+export function genreHref(realm, genre) {
+  const known = realm === 'drama' ? archiveGenre(genre) : ANILIST_GENRES.includes(genre) && genre
+  return known ? archiveHref(realm, { genre: known }) : null
 }
 export const realmPath = realm => REALM_PATH[realm] || '/'
 
 /**
  * Genres you have barely tried (a few titles, under a tenth of that realm's
  * list) but rated well above your average when you did. Counted per realm,
- * since each realm has its own genres and its own Browse.
+ * since each realm has its own genres and its own Archive.
  */
 export function blindSpots(entries, { prior, limit = 4 } = {}) {
   const p = prior ?? overview(entries).mean
@@ -324,7 +312,7 @@ export function blindSpots(entries, { prior, limit = 4 } = {}) {
       if (r.count > cap || !r.rated) continue
       const avg = r.sum / r.rated
       if (avg < Math.max(p + 0.5, 7.5)) continue
-      out.push({ ...r, avg, href: browseHref(realm, r.genre) })
+      out.push({ ...r, avg, href: genreHref(realm, r.genre) })
     }
   }
   return out.sort((a, b) => b.avg - a.avg || b.rated - a.rated || a.genre.localeCompare(b.genre)).slice(0, limit)

@@ -1,5 +1,5 @@
 // Small helpers shared by Alfheim's newer pages (Character, Person,
-// Rankings, the Dashboard spotlight, Browse shelves, Search people).
+// the Dashboard spotlight, Search people).
 // Plain functions only, so the .jsx files can keep exporting components.
 import { safeHttpUrl } from '../../utils/safeUrl'
 
@@ -17,13 +17,7 @@ export const titleOf = m => m?.title?.english || m?.title?.romaji || m?.title?.n
 export const yearOf = m => m?.seasonYear || m?.startDate?.year || null
 export const scoreOf = m => (m?.averageScore > 0 ? (m.averageScore / 10).toFixed(1) : null)
 
-/** The current AniList season (WINTER = Jan–Mar …) and year. */
-export function currentSeason(date = new Date()) {
-  const m = date.getMonth()
-  return { year: date.getFullYear(), season: m < 3 ? 'WINTER' : m < 6 ? 'SPRING' : m < 9 ? 'SUMMER' : 'FALL' }
-}
-
-export const seasonLabel = (season, year) =>
+const seasonLabel = (season, year) =>
   season ? `${season.charAt(0)}${season.slice(1).toLowerCase()}${year ? ` ${year}` : ''}` : (year ? String(year) : '')
 
 /** "5 Dec 2000", "Dec 2000", "5 Dec" (no year), or '' */

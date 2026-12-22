@@ -1,5 +1,5 @@
 // Small helpers shared by Valhalla's newer pages (characters, people,
-// rankings, spotlight, shelves): the reader's 18+ choice, dates, roles.
+// spotlight): the reader's 18+ choice, dates, roles.
 import { useEffect, useRef, useState } from 'react'
 import { readAdultPref } from './adultPref'
 import { getCover } from '../../utils/anilistSearch'
@@ -16,12 +16,6 @@ export function visibleMedia(list, { needCover = true } = {}) {
     return true
   })
 }
-
-// AniList's genres, as Browse offers them (the adult-only one left out)
-export const GENRES = [
-  'Action', 'Adventure', 'Comedy', 'Drama', 'Ecchi', 'Fantasy', 'Horror', 'Mahou Shoujo', 'Mecha',
-  'Music', 'Mystery', 'Psychological', 'Romance', 'Sci-Fi', 'Slice of Life', 'Sports', 'Supernatural', 'Thriller',
-]
 
 const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December']
 
@@ -78,18 +72,6 @@ export function mergeRoles(groups) {
   if (set.has('Story')) return 'Story'
   if (set.has('Art')) return 'Art'
   return 'Other'
-}
-
-/** The main story/art credit of a ranked title: "Name" or "Name & Name". */
-export function authorLine(media) {
-  const edges = media?.staff?.edges || []
-  const names = []
-  for (const e of edges) {
-    if (roleGroup(e.role) === 'Other') continue
-    const n = e.node?.name?.full
-    if (n && !names.includes(n)) names.push(n)
-  }
-  return names.slice(0, 2).join(' & ')
 }
 
 /** "1.2M", "45.3K", "980". */

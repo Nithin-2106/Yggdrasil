@@ -9,17 +9,3 @@ export const linkReset = { color: 'inherit', textDecoration: 'none', WebkitTapHi
 // Character and person (staff / voice actor) pages
 export const characterTo = id => `/alfheim?page=Character&id=${encodeURIComponent(id)}`
 export const personTo    = id => `/alfheim?page=Person&id=${encodeURIComponent(id)}`
-
-/** Rankings with a tab and filters: rankingsTo({ tab: 'season', genre: 'Action' }) */
-export function rankingsTo(params = {}) {
-  const p = new URLSearchParams({ page: 'Rankings' })
-  for (const [k, v] of Object.entries(params)) if (v) p.set(k, v)
-  return `/alfheim?${p}`
-}
-
-/** Browse with its sort/filters: browseTo({ browse: 'popularity', genre: 'Drama' }) */
-export function browseTo(params = {}) {
-  const p = new URLSearchParams({ page: 'Browse' })
-  for (const [k, v] of Object.entries(params)) if (v) p.set(k, v)
-  return `/alfheim?${p}`
-}

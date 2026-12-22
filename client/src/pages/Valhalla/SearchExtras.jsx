@@ -1,14 +1,15 @@
 // Extra parts of Valhalla's Search page: characters and people matching
 // the search (one AniList request for both), and, before anything has been
-// searched, what's trending plus genre shortcuts into Browse.
+// searched, what's trending plus genre shortcuts into the Archive.
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { C, FONT } from './theme'
 import { ErrorNotice } from './StatusNotes'
+import { ANILIST_GENRES, archiveHref } from '../../components/archive/archiveModel'
 import { pagePath } from './links'
 import { readAdultPref } from './adultPref'
 import { searchPeople, fetchTrendingNow } from './anilistExtra'
-import { visibleMedia, GENRES } from './extraUtil'
+import { visibleMedia } from './extraUtil'
 import { SectionHead, CoverCard, Rail, RailSkeleton, PortraitLink } from './extras'
 
 const firstTitle = nodes => {
@@ -94,16 +95,16 @@ export function SearchStart({ isCompact }) {
   return (
     <div className="val-section">
       <section style={{ marginBottom: isCompact ? 32 : 44 }} aria-labelledby="val-search-genres">
-        <SectionHead id="val-search-genres" title="Browse by genre" rune="ᚱ" isCompact={isCompact} />
+        <SectionHead id="val-search-genres" title="Explore by genre" rune="ᚱ" isCompact={isCompact} />
         <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
-          {GENRES.map(g => (
-            <Link key={g} to={`${pagePath('Browse')}&genres=${encodeURIComponent(g)}`} className="val-x-chip">{g}</Link>
+          {ANILIST_GENRES.map(g => (
+            <Link key={g} to={archiveHref('manga', { genre: g })} className="val-x-chip">{g}</Link>
           ))}
         </div>
       </section>
       <section aria-labelledby="val-search-trending">
         <SectionHead id="val-search-trending" title="Trending now" rune="ᚦ" isCompact={isCompact}
-          right={<Link to={`${pagePath('Rankings')}&tab=trending`} className="val-x-more">Rankings</Link>} />
+          right={<Link to={archiveHref('manga', { tab: 'trending' })} className="val-x-more">See all</Link>} />
         {state.status === 'loading' ? <RailSkeleton width={width} count={isCompact ? 3 : 7} /> : state.status === 'error' ? (
           <ErrorNotice compact message="Couldn't load what's trending." onRetry={() => { setState({ status: 'loading', items: [] }); setAttempt(a => a + 1) }} />
         ) : items.length === 0 ? (

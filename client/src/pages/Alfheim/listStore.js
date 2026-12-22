@@ -1,5 +1,5 @@
 // The signed-in user's anime list, fetched once and shared by every Alfheim
-// page (Dashboard, My List, Browse, Search, Info, the entry form). Pages
+// page (Dashboard, My List, Archive, Search, Info, the entry form). Pages
 // read it with useAnimeList(); anything that changes an entry goes through
 // the helpers below so every card, badge and count updates at once.
 //

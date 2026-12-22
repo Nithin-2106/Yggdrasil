@@ -6,19 +6,18 @@ import SearchPage  from './SearchPage'
 import InfoPage    from './InfoPage'
 import MyList      from './MyList'
 import Dashboard   from './Dashboard'
-import BrowsePage  from './BrowsePage'
+import ArchivePage from './ArchivePage'
 import CharacterPage from './CharacterPage'
 import PersonPage  from './PersonPage'
-import RankingsPage from './RankingsPage'
 import AlfheimCompare from './AlfheimCompare'
 import Backdrop    from './Backdrop'
 import RealmNav from '../../components/RealmNav'
 import ErrorBoundary from '../../components/ErrorBoundary'
 import { useAuth } from '../../context/AuthContext'
+import { currentPage } from '../../components/archive/archiveModel'
 import { C, FONT } from './theme'
 import { ElvenStar, TreeGlyph, KnotRule } from './ornaments'
 import { useScrollMemory } from './useScrollMemory'
-import { rankingsTo } from './infoLink'
 import RealmUndo from './RealmUndo'
 import { useRecentSearches } from '../../hooks/useRecentSearches'
 import './alfheim.css'
@@ -35,7 +34,6 @@ function PageTitle({ activePage, searchQuery }) {
   const title =
     activePage === 'Search' ? 'SEARCH'     :
     activePage === 'Info'   ? 'ANIME INFO' :
-    activePage === 'Browse' ? 'BROWSE'     :
     activePage === 'Person' ? 'PERSON'     :
     activePage.toUpperCase()
 
@@ -93,7 +91,7 @@ function SignInPrompt({ onSignIn }) {
 
 // ── Root component ────────────────────────────────────────────────────────────
 // Unknown ?page= values fall back to the Dashboard instead of a blank page
-const PAGES = ['Dashboard', 'Browse', 'My List', 'Search', 'Info', 'Character', 'Person', 'Rankings', 'Compare']
+const PAGES = ['Dashboard', 'Archive', 'My List', 'Search', 'Info', 'Character', 'Person', 'Compare']
 // Pages about one thing (?id=): each id is its own page for scroll memory
 // and the error boundary
 const ID_PAGES = ['Info', 'Character', 'Person']
@@ -107,7 +105,7 @@ export default function Alfheim() {
   // Recent searches (this device only), shared by the navbar and Search page
   const recents = useRecentSearches('alfheim')
 
-  const pageParam       = searchParams.get('page')
+  const pageParam       = currentPage(searchParams.get('page'))
   const activePage      = PAGES.includes(pageParam) ? pageParam : 'Dashboard'
   const searchQuery     = searchParams.get('q') || ''
   const selectedAnimeId = searchParams.get('id') || null
@@ -132,7 +130,7 @@ export default function Alfheim() {
     setSearchParams(next)
   }
 
-  // Back from Info: return to wherever the user came from (Dashboard, Browse,
+  // Back from Info: return to wherever the user came from (Dashboard, Archive,
   // My List, Search) if there is in-app history; otherwise land on Dashboard.
   const handleBack = () => {
     if (window.history.state?.idx > 0) navigate(-1)
@@ -147,10 +145,10 @@ export default function Alfheim() {
     activePage
   useScrollMemory(pageKey)
 
-  // Which navbar entry is lit (Browse, Rankings and Compare light Discover)
+  // Which navbar entry is lit (Archive and Compare light Discover)
   const navActive =
     activePage === 'My List'  ? 'myList' :
-    ['Dashboard', 'Browse', 'Rankings', 'Compare'].includes(activePage) ? activePage.toLowerCase() :
+    ['Dashboard', 'Archive', 'Compare'].includes(activePage) ? activePage.toLowerCase() :
     null
 
   return (
@@ -169,10 +167,9 @@ export default function Alfheim() {
         active={navActive}
         links={{
           dashboard: { to: pageTo('Dashboard') },
-          browse:    { to: pageTo('Browse') },
+          archive:   { to: pageTo('Archive') },
           // Signed out, My List goes to sign-in (and back here afterwards)
           myList:    { to: pageTo('My List'), onNavigate: () => handleNavigate('My List') },
-          rankings:  { to: rankingsTo() },
         }}
         search={{ label: 'Search anime', onSearch: q => handleNavigate('Search', q), recents }}
       />
@@ -199,8 +196,8 @@ export default function Alfheim() {
           {activePage === 'Dashboard' && (
             <Dashboard isCompact={isCompact} />
           )}
-          {activePage === 'Browse' && (
-            <BrowsePage />
+          {activePage === 'Archive' && (
+            <ArchivePage />
           )}
           {activePage === 'My List' && (user || listEditing) && (
             <MyList onNavigate={handleNavigate} onEditingChange={setListEditing} />
@@ -229,7 +226,6 @@ export default function Alfheim() {
           {activePage === 'Person' && (
             <PersonPage key={selectedAnimeId} id={selectedAnimeId} onBack={handleBack} />
           )}
-          {activePage === 'Rankings' && <RankingsPage />}
           {activePage === 'Compare' && <AlfheimCompare />}
         </ErrorBoundary>
       </main>

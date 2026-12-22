@@ -31,7 +31,7 @@ describe('hover preview helpers', () => {
   it('finds the title an Info link points at', () => {
     expect(previewTarget(link('/alfheim?page=Info&id=21'))).toEqual({ realm: 'anime', id: '21', kind: 'tv' })
     expect(previewTarget(link('/midgard?page=Info&id=603&kind=movie'))).toEqual({ realm: 'drama', id: '603', kind: 'movie' })
-    expect(previewTarget(link('/valhalla?page=Browse'))).toBeNull()
+    expect(previewTarget(link('/valhalla?page=Archive'))).toBeNull()
     expect(previewTarget(link('https://other.example/alfheim?page=Info&id=1'))).toBeNull()
     expect(previewTarget(link(null, { 'data-preview': 'manga:30013' }))).toEqual({ realm: 'manga', id: '30013', kind: 'tv' })
   })

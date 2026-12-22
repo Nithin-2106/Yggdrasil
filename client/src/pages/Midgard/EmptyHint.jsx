@@ -1,6 +1,6 @@
 // A short, on-theme hint for an empty area, with one action (and an optional
 // quieter second one). An action is { label, onClick } or { label, to }; `to`
-// is a realm link such as '?page=Browse'.
+// is a realm link such as '?page=Archive'.
 import { Link } from 'react-router-dom'
 import { C, FONT } from './theme'
 import { SerpentEmblem } from './ornaments'

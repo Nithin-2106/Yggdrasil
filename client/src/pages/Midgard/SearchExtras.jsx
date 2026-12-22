@@ -2,7 +2,7 @@
 //   SearchPeople    actors and directors matching the query (TMDB person
 //                   search), linking to their pages
 //   SearchDiscover  for an empty search: what's trending now and genre
-//                   shortcuts that open Browse with that genre
+//                   shortcuts that open the Archive with that genre
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { withCache, Uncached } from '../../utils/apiCache'
@@ -12,7 +12,9 @@ import { C, FONT } from './theme'
 import { SerpentEmblem } from './ornaments'
 import { MID_NAV, tmdbImg, itemTitle } from './entryShared'
 import { RailHeader, Rail, PosterCard, RailSkeleton, Notice } from './MidRail'
-import { tmdbGet, isRealmItem, personPath, GENRES, HOUR, MINUTE } from './midgardData'
+import { tmdbGet, isRealmItem, personPath, HOUR, MINUTE } from './midgardData'
+import { tmdbSource } from './archiveSource'
+import { archiveHref } from '../../components/archive/archiveModel'
 import { shimmerBg } from './midStyles'
 
 // ── People ────────────────────────────────────────────────────────────────────
@@ -150,12 +152,12 @@ export function SearchDiscover({ kind, isCompact }) {
       </section>
 
       <section className="mid-section" aria-labelledby="mid-genres-h" style={{ minWidth: 0 }}>
-        <RailHeader id="mid-genres-h" title="Browse by genre" rune="ᚷ" isCompact={isCompact} />
+        <RailHeader id="mid-genres-h" title="Explore by genre" rune="ᚷ" isCompact={isCompact} />
         <ul style={{ listStyle: 'none', margin: 0, padding: 0, display: 'flex', flexWrap: 'wrap', gap: 8 }}>
-          {GENRES[kind].map(g => (
-            <li key={g.id}>
+          {tmdbSource.genresFor(kind === 'movie' ? 'films' : 'series').map(g => (
+            <li key={g.value}>
               <Link
-                to={`?page=Browse&genre=${g.id}${kind === 'movie' ? '&kind=movie' : ''}`}
+                to={archiveHref('drama', { type: kind === 'movie' ? 'films' : 'series', genre: g.value })}
                 state={MID_NAV}
                 className="mid-pill-link"
                 style={{

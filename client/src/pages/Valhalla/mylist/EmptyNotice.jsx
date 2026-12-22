@@ -4,12 +4,12 @@ import { EmptyHint } from '../ui'
 
 // ── Empty / error states ─────────────────────────────────────────────────────
 // A short hint and one way forward: a filter that matches nothing can be
-// cleared, an empty tab leads back to All, an empty list leads to Browse.
+// cleared, an empty tab leads back to All, an empty list leads to the Archive.
 export function EmptyNotice({ status, searchQuery, typeFiltered, listEmpty, tag, smartName, onClearFilter, onClearTag, onClearSmart, onShowAllTypes, onShowAll, compact }) {
   let message, action
   if (listEmpty) {
-    message = 'Your list is empty — browse trending manhwa'
-    action  = { label: 'Browse', to: pagePath('Browse') }
+    message = 'Your list is empty — find a manga in the Archive to begin your saga'
+    action  = { label: 'Open the Archive', to: pagePath('Archive') }
   } else if (searchQuery) {
     message = <>No titles match “{searchQuery}”{status !== 'All' ? ` in ${status}` : ''}</>
     action  = { label: 'Clear filter', onClick: onClearFilter }

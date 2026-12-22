@@ -72,7 +72,7 @@ export function SectionHeader({ title, rune, count, right, isCompact }) {
 }
 
 // "See all ›" in a section header's right side: a pill link to the fuller
-// list the row is a taste of (Browse, For You, My List)
+// list the row is a taste of (Archive, For You, My List)
 export function SeeAllLink({ to, label }) {
   const { C, FONT, glass } = useDashTheme()
   // A finger needs the bigger target, whatever the screen width

@@ -98,7 +98,7 @@ export function DashboardSpotlight({ extras }) {
 export function ComingSoonSection({ extras, isCompact, Header }) {
   const [now] = useState(() => Date.now())
   const w = isCompact ? 112 : 150
-  const seeAll = <SeeAllLink to="/alfheim?page=Browse&browse=upcoming" label="See all upcoming anime" />
+  const seeAll = <SeeAllLink to="/alfheim?page=Archive&tab=upcoming" label="See all upcoming anime" />
   if (extras.status === 'error') {
     return (
       <section style={{ marginBottom: isCompact ? 44 : 64 }}>

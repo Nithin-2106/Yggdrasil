@@ -1,5 +1,5 @@
 // The signed-in user's drama list, fetched once for the whole realm and
-// shared by every Midgard page (Dashboard, Browse, Search, My List, Info):
+// shared by every Midgard page (Dashboard, Archive, Search, My List, Info):
 // "in my list" badges, quick status changes, quick adds and Undo all read
 // and update this one copy. Midgard.jsx owns it (useMyListState) and hands
 // it down through MyListContext; pages read it with useMyList().

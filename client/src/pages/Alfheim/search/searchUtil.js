@@ -19,7 +19,7 @@ export const EASE = 'cubic-bezier(.16,1,.3,1)'
 export function formatColor(format) { return FORMAT_COLOR[format] || C.primary }
 
 // The last few searches stay in memory for the tab's lifetime (like
-// Browse's lists), so Back from a title finds the same results, the pages
+// the Archive's lists), so Back from a title finds the same results, the pages
 // already loaded and the format filter, and the page is tall enough for
 // the scroll position to come back.
 const memory = new Map() // normalized query -> { query, results, page, hasNext, activeFilter }

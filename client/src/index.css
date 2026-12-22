@@ -3,14 +3,3 @@
    wheel, touch, trackpad and keyboard, only the bar itself is hidden. */
 html, body, * { scrollbar-width: none; -ms-overflow-style: none; }
 html::-webkit-scrollbar, body::-webkit-scrollbar, *::-webkit-scrollbar { display: none; width: 0; height: 0; }
-
-/* Browse sort tabs on phones (a two-column grid): an odd last tab spans the row,
-   so five tabs read 2 + 2 + 1 without a gap beside the last one */
-.browse-sorttabs > :last-child:nth-child(odd) { grid-column: 1 / -1; }
-/* Browse sort tabs on laptops: the long labels need about 1280px for five
-   tabs, so narrower windows show the short ones ("Recent", "Popular") */
-.browse-tab-short { display: none; }
-@media (max-width: 1279px) {
-  .browse-tab-long { display: none; }
-  .browse-tab-short { display: inline; }
-}

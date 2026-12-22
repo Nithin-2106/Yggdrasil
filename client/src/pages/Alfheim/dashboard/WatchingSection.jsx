@@ -128,14 +128,14 @@ export default function CurrentlyWatchingSection({ anime, isCompact, airingMap, 
           <div style={{ flex: '1 1 180px', minWidth: 0, fontFamily: FONT.story, fontStyle: 'italic', fontSize: isCompact ? 17 : 19, color: C.textMuted, lineHeight: 1.35 }}>
             Nothing on the go. Start something new.
           </div>
-          <Link to="/alfheim?page=Browse" style={{
+          <Link to="/alfheim?page=Archive" style={{
             ...linkReset,
             display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: 8,
             fontFamily: FONT.display, fontSize: 11, fontWeight: 600, letterSpacing: '0.2em', textTransform: 'uppercase',
             color: C.primary, background: C.primarySoft, border: `1px solid ${C.primary}55`, borderRadius: 999,
             padding: '0 22px', minHeight: 44, boxSizing: 'border-box', whiteSpace: 'nowrap',
           }}>
-            Browse anime
+            Open the Archive
           </Link>
         </div>
       </section>

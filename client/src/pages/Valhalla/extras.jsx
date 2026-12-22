@@ -38,17 +38,7 @@ export function SectionHead({ title, rune, count, right, isCompact, id, as: H = 
   )
 }
 
-/** A small gold "See all" style link. */
-export function MoreLink({ to, children, label }) {
-  return (
-    <Link to={to} className="val-x-more" aria-label={label}>
-      {children}
-      <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M9 5l7 7-7 7" /></svg>
-    </Link>
-  )
-}
-
-export function PosterPlaceholder({ size = 28 }) {
+function PosterPlaceholder({ size = 28 }) {
   return (
     <div style={{ width: '100%', height: '100%', display: 'grid', placeItems: 'center', background: `radial-gradient(circle at 50% 40%, ${C.surfaceHover}, ${C.bg})` }}>
       <ShieldEmblem size={size} color={C.textDim} strokeWidth={1.2} />

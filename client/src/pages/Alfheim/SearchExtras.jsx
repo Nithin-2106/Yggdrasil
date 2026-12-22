@@ -1,13 +1,14 @@
 // Search additions: characters and people matching the search (one AniList
 // request alongside the title search), and, before anything is searched,
-// what's trending plus genre shortcuts into Browse.
+// what's trending plus genre shortcuts into the Archive.
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { C, FONT } from './theme'
 import { InlineError } from './feedback'
-import { searchPeople, GENRES } from './alfheimExtraQueries'
+import { searchPeople } from './alfheimExtraQueries'
 import { fetchAnimeDashboard } from '../../utils/anilistAnimeSearch'
-import { characterTo, personTo, browseTo } from './infoLink'
+import { ANILIST_GENRES, archiveHref } from '../../components/archive/archiveModel'
+import { characterTo, personTo } from './infoLink'
 import { titleOf } from './extrasUtil'
 import { SectionHead, MediaTile, PortraitTile, Rail, TileSkeletons } from './extrasUi'
 
@@ -98,11 +99,11 @@ export function SearchDiscover({ isCompact }) {
         )}
       </section>
 
-      <section aria-label="Browse by genre">
-        <SectionHead title="Browse by genre" rune="ᚷ" />
+      <section aria-label="Explore by genre">
+        <SectionHead title="Explore by genre" rune="ᚷ" />
         <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
-          {GENRES.map(g => (
-            <Link key={g} to={browseTo({ genre: g })} className="alf-x-btn" style={{ fontFamily: FONT.display, letterSpacing: '0.1em', textTransform: 'none', fontSize: 12, color: C.text, borderColor: 'rgba(255,255,255,0.14)', background: 'rgba(14,21,38,0.6)' }}>
+          {ANILIST_GENRES.map(g => (
+            <Link key={g} to={archiveHref('anime', { genre: g })} className="alf-x-btn" style={{ fontFamily: FONT.display, letterSpacing: '0.1em', textTransform: 'none', fontSize: 12, color: C.text, borderColor: 'rgba(255,255,255,0.14)', background: 'rgba(14,21,38,0.6)' }}>
               {g}
             </Link>
           ))}

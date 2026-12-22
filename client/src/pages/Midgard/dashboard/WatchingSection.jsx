@@ -128,7 +128,7 @@ export default function CurrentlyWatchingSection({ dramas, airing, onEdit, isCom
           text={dramas.some(d => d.status === 'Plan to Watch')
             ? 'Nothing underway. Set sail with one from your Plan to Watch, or find something new.'
             : 'Nothing underway. Find a drama to set sail with.'}
-          action={{ label: 'Browse', to: '?page=Browse' }}
+          action={{ label: 'Open the Archive', to: '?page=Archive' }}
           secondary={dramas.some(d => d.status === 'Plan to Watch') ? { label: 'Plan to Watch', to: '?page=My+List&status=Plan+to+Watch' } : undefined}
           style={{
             borderRadius: 16, border: `1px dashed ${C.borderGold}`,

@@ -16,7 +16,7 @@ export function TrendingSection({ isCompact }) {
 
   return (
     <section className="mid-section" style={sectionGap(isCompact)}>
-      <SectionHeader title="Trending This Week" rune="ᚦ" count={items.length} isCompact={isCompact} right={<SeeAllLink to="/midgard?page=Browse&sort=popularity" label="See all trending dramas" />} />
+      <SectionHeader title="Trending This Week" rune="ᚦ" count={items.length} isCompact={isCompact} right={<SeeAllLink to="/midgard?page=Archive&tab=trending" label="See all trending dramas" />} />
       <HorizontalScroll isCompact={isCompact} gap={isCompact ? '10px' : '16px'}>
         {items.map(item => <DramaCard key={item.id} item={item} isCompact={isCompact} />)}
       </HorizontalScroll>
@@ -35,7 +35,7 @@ export function RecentlyReleasedSection({ isCompact }) {
 
   return (
     <section className="mid-section" style={sectionGap(isCompact)}>
-      <SectionHeader title="Recently Released" rune="ᚾ" count={items.length} isCompact={isCompact} right={<SeeAllLink to="/midgard?page=Browse&sort=recent" label="See all recently released dramas" />} />
+      <SectionHeader title="Recently Released" rune="ᚾ" count={items.length} isCompact={isCompact} right={<SeeAllLink to="/midgard?page=Archive&tab=recent" label="See all recently released dramas" />} />
       <HorizontalScroll isCompact={isCompact} gap={isCompact ? '10px' : '16px'}>
         {items.map(item => <DramaCard key={item.id} item={item} isCompact={isCompact} />)}
       </HorizontalScroll>

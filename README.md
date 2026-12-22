@@ -56,7 +56,7 @@ Yggdrasil tracks status, progress, ratings, reviews, rewatch counts, custom tags
 | **Valhalla** | Manga · Manhwa · Manhua | AniList GraphQL |
 | **Midgard** | K/C/J-Dramas | TMDB |
 
-Every realm ships the same page set: a Dashboard (trending, currently watching, Top 10, explore-and-shuffle), infinite-scroll Browse, live Search, a detail-rich Info page, and a sortable/filterable My List table.
+Every realm ships the same page set: a Dashboard (trending, currently watching, Top 10, explore-and-shuffle), an Archive (airing, trending, most popular, top rated, recent and upcoming, by type, genre and year), live Search, a detail-rich Info page, and a sortable/filterable My List table.
 
 **Authentication** is JWT-based (30-day tokens, renewed automatically while you keep using the app, with a "sign out on all devices" option), gates all write actions (adding to a list, editing Top 10, reviews), and every API route checks the requester actually owns the record before returning or mutating it — never just that a valid token was presented.
 
@@ -85,7 +85,7 @@ client/
 │   ├── auth/[action].js        register / login / me
 │   └── tmdb.js                 server-side TMDB proxy (bypasses geo-block)
 └── src/
-    ├── pages/{Alfheim,Valhalla,Midgard}/   Dashboard · Browse · Search · Info · MyList
+    ├── pages/{Alfheim,Valhalla,Midgard}/   Dashboard · Archive · Search · Info · MyList
     └── components/                          shared UI (Counter, ErrorBoundary, ProfileIcon)
 ```
 
@@ -169,7 +169,7 @@ How it fits together (all in `client/e2e/`):
   and fails it on any page error, `console.error`, 5xx or request to the
   internet that no stub answered.
 - The specs cover the landing page, sign-up/sign-in, each realm's
-  dashboard, Browse, Search → Info → My List (add, edit, delete, undo), Top 10,
+  dashboard, Archive, Search → Info → My List (add, edit, delete, undo), Top 10,
   My List's sort chain, and phone layouts.
 
 The production Content-Security-Policy isn't served by Vite, so it's checked

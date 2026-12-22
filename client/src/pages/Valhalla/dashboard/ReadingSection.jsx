@@ -102,7 +102,7 @@ export default function CurrentlyReadingSection({ manga, isCompact, signedIn }) 
   // Latest released chapters (MangaUpdates / AniList), cached for hours
   const latest = useLatestChapters(reading)
   if (!reading.length) {
-    // Signed in with nothing on the go: a nudge towards Browse
+    // Signed in with nothing on the go: a nudge towards the Archive
     if (!signedIn) return null
     return (
       <section className="val-section" style={sectionGap(isCompact)}>
@@ -111,7 +111,7 @@ export default function CurrentlyReadingSection({ manga, isCompact, signedIn }) 
           compact
           message="Start a new saga"
           sub="Nothing marked as Reading yet — find your next one."
-          action={{ label: 'Browse', to: pagePath('Browse') }}
+          action={{ label: 'Open the Archive', to: pagePath('Archive') }}
           style={{ padding: isCompact ? '20px 12px' : '24px 16px', borderRadius: 16, background: 'rgba(26,18,14,0.35)', border: '1px solid rgba(255,255,255,0.05)' }}
         />
       </section>

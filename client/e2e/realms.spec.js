@@ -1,4 +1,4 @@
-// The same journeys in each realm: dashboard, Browse, Search → Info → My List.
+// The same journeys in each realm: dashboard, Archive, Search → Info → My List.
 import { test, expect, expectImagesLoaded } from './fixtures/test.js'
 import { REALMS } from './fixtures/realms.js'
 
@@ -19,10 +19,20 @@ for (const realm of REALMS) {
       await expectImagesLoaded(explore.locator(POSTERS), { min: 4 })
     })
 
-    test('Browse shows cards and "Show more" adds more', async ({ page }) => {
-      await page.goto(`${realm.path}?page=Browse`)
-      await expect(page.getByRole('heading', { name: 'BROWSE', level: 1 })).toBeVisible()
-      const cards = page.locator('main a[href*="page=Info"]')
+    test('Archive has the shared tabs and filters, and "Show more" adds cards', async ({ page }) => {
+      await page.goto(`${realm.path}?page=Archive`)
+      await expect(page.getByRole('heading', { name: 'ARCHIVE', level: 1 })).toBeVisible()
+      // Every realm: the same tabs and filters, in the same order
+      const tabs = page.getByRole('group', { name: 'Show', exact: true }).getByRole('button')
+      expect(await tabs.evaluateAll(els => els.map(el => el.getAttribute('aria-label')))).toEqual(
+        ['Currently Airing', 'Trending', 'Most Popular', 'Top Rated', 'Recently Released', 'Upcoming'])
+      const filters = page.getByRole('group', { name: 'Filters' })
+      expect(await filters.locator('.yf-pop-label').allTextContents()).toEqual(['Type', 'Genre', 'Year'])
+
+      await tabs.filter({ hasText: 'Popular' }).click()
+      await expect(page).toHaveURL(/tab=popular/)
+      await expect(page.getByRole('heading', { name: 'Most Popular', level: 2 })).toBeVisible()
+      const cards = page.locator('main .ar-card')
       await expect.poll(() => cards.count(), { message: 'first page of cards' }).toBeGreaterThanOrEqual(10)
       await expectImagesLoaded(page.locator('main').locator(POSTERS), { min: 4 })
       const before = await cards.count()
@@ -30,6 +40,23 @@ for (const realm of REALMS) {
       await more.scrollIntoViewIfNeeded()
       await more.click()
       await expect.poll(() => cards.count(), { message: 'cards after Show more' }).toBeGreaterThan(before)
+
+      // Info and Back: the same cards, at the same spot
+      const loaded = await cards.count()
+      await cards.nth(loaded - 1).scrollIntoViewIfNeeded()
+      const y = await page.evaluate(() => window.scrollY)
+      await cards.nth(loaded - 1).click()
+      await expect(page).toHaveURL(/page=Info/)
+      await page.goBack()
+      await expect(cards).toHaveCount(loaded)
+      await expect.poll(async () => Math.abs(await page.evaluate(() => window.scrollY) - y), { message: 'scroll restored' }).toBeLessThan(120)
+    })
+
+    test('an old Browse or Rankings link opens the Archive', async ({ page }) => {
+      for (const old of ['Browse', 'Rankings']) {
+        await page.goto(`${realm.path}?page=${old}`)
+        await expect(page.getByRole('heading', { name: 'ARCHIVE', level: 1 })).toBeVisible()
+      }
     })
 
     test('search → Info → add to My List, edit, delete and undo', async ({ page, signedIn: _ }) => {
@@ -83,6 +110,19 @@ for (const realm of REALMS) {
       await page.getByRole('button', { name: 'Undo' }).click()
       await expect(row).toBeVisible()
       await expect(row).toContainText(/5\s*\/\s*\d+/)
+
+      // The Archive's card for it says it's in the list
+      await page.goto(`${realm.path}?page=Archive&tab=popular`)
+      const card = page.locator(`.ar-card[href*="id=${realm.infoId}"]`)
+      const more = page.getByRole('button', { name: /^Show more/ })
+      await expect(page.locator('.ar-card').first()).toBeVisible()
+      for (let i = 0; i < 6 && !(await card.count()); i++) {
+        const shown = await page.locator('.ar-card').count()
+        await more.click()
+        await expect.poll(() => page.locator('.ar-card').count()).toBeGreaterThan(shown)
+      }
+      await expect(card.first()).toHaveAccessibleName(`${realm.title}, in your list: ${realm.active}`)
+      await expect(card.first().locator('.ar-badge').nth(1)).toBeVisible()
     })
   })
 }

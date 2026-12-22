@@ -179,9 +179,9 @@ export function EmptyResults({ query, format, hasNext, isCompact, onShowAll }) {
         {format ? (
           <button type="button" onClick={onShowAll} style={hintBtn}>Show all formats</button>
         ) : (
-          <Link to="/alfheim?page=Browse" style={hintBtn}>
+          <Link to="/alfheim?page=Archive" style={hintBtn}>
             <ElvenStar size={13} color={C.gold} strokeWidth={1.8} />
-            Browse anime
+            Open the Archive
           </Link>
         )}
       </div>

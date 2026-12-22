@@ -5,9 +5,9 @@
 //
 // Desktop (1024px and up), one 68px glass bar:
 //   [emblem + realm name]  Dashboard · My List · Discover ▾   …   [search      Ctrl K] [tree] [profile]
-// "Discover" opens a two-column panel: Explore (Browse, Rankings, Compare)
-// and Your saga (For You, History, Your taste). It is lit while Browse,
-// Rankings or Compare is the current page.
+// "Discover" opens a two-column panel: Explore (Archive, Compare) and
+// Your saga (For You, History, Your taste). It is lit while Archive or
+// Compare is the current page.
 // The search field (NavSearch.jsx) is the realm's one search: it searches
 // the realm, your three lists and the app's pages, with the realm's recent
 // searches when empty. Ctrl K / ⌘K focuses it (CommandBar.jsx).
@@ -30,9 +30,8 @@ import './RealmNav.css'
 // ── Icons (24px grid, stroked in currentColor) ──────────────────────────────
 const ICON_PATHS = {
   dashboard: <><path d="M4 10.5 12 4l8 6.5" /><path d="M6 9v10h12V9" /><path d="M10 19v-5h4v5" /></>,
-  browse:    <><circle cx="12" cy="12" r="8.5" /><path d="m15.5 8.5-2 5-5 2 2-5z" /></>,
+  archive:   <><path d="M3.5 4.5h17V9h-17z" /><path d="M5 9v10.5h14V9" /><path d="M9.5 13h5" /></>,
   myList:    <><path d="M7 3.5h10a1 1 0 0 1 1 1V20l-6-3.6L6 20V4.5a1 1 0 0 1 1-1z" /><path d="M9.5 8h5M9.5 11h3.5" /></>,
-  rankings:  <><path d="M9 20V9h6v11" /><path d="M3.5 20v-6H9M15 20v-8h5.5v8" /><path d="M2.5 20h19" /><path d="m12 3.2.9 1.8 2 .3-1.45 1.4.35 2-1.8-.95-1.8.95.35-2L9.1 5.3l2-.3z" /></>,
   compare:   <><path d="M12 4v16M8 20h8" /><path d="M5 7h14" /><path d="M5 7 2.5 13a3 3 0 0 0 5 0z" /><path d="m19 7-2.5 6a3 3 0 0 0 5 0z" /></>,
   forYou:    <><path d="M12 3.5 13.9 9l5.6 1.9-5.6 1.9L12 18.5l-1.9-5.7L4.5 10.9 10.1 9z" /><path d="M18.5 16.5v4M16.5 18.5h4" /></>,
   history:   <><path d="M4 12a8 8 0 1 0 2.4-5.7" /><path d="M4 4v3.5h3.5" /><path d="M12 8v4.2l2.8 1.8" /></>,
@@ -50,7 +49,7 @@ function Icon({ name, size = 18, strokeWidth = 1.7 }) {
   )
 }
 
-// The Discover panel's six entries, in order
+// The Discover panel's entries, in order
 const megaItemsIn = el => [...(el?.querySelectorAll('.rn-mega-item') || [])]
 
 // A plain left click (not a new-tab click) can be handled in the app
@@ -114,9 +113,9 @@ function HamburgerIcon({ open }) {
  *   realmKey       'anime' | 'manga' | 'drama' (Compare, the search)
  *   name, runes    "Alfheim", "ᚨᛚᚠᚺᛖᛁᛗ"
  *   Emblem, Tree   the realm's emblem and tree glyph components
- *   links          { dashboard, browse, myList, rankings } as
+ *   links          { dashboard, archive, myList } as
  *                  { to, state?, onNavigate? }
- *   active         'dashboard' | 'browse' | 'myList' | 'rankings' | 'compare' | null
+ *   active         'dashboard' | 'archive' | 'myList' | 'compare' | null
  *   navState       router state for the realm's own links (Midgard's back flag)
  *   isCompact      below 1024px
  *   search         { label, onSearch(q), recents }: the realm's search
@@ -161,8 +160,7 @@ export default function RealmNav({ C, FONT, realmKey, name, runes, Emblem, Tree,
     { key: 'myList',    label: 'My List',   icon: 'myList',    ...own(links.myList) },
   ]
   const explore = [
-    { key: 'browse', label: 'Browse', note: 'Genres, years and the whole catalogue', icon: 'browse', ...own(links.browse) },
-    { key: 'rankings', label: 'Rankings', note: 'Top rated, popular and trending', icon: 'rankings', ...own(links.rankings) },
+    { key: 'archive', label: 'Archive', note: 'Trending, top rated, upcoming and more', icon: 'archive', ...own(links.archive) },
     {
       key: 'compare', label: 'Compare', note: 'Up to three titles side by side', icon: 'compare',
       // Opens with whatever was being compared in this tab
@@ -214,7 +212,7 @@ export default function RealmNav({ C, FONT, realmKey, name, runes, Emblem, Tree,
       else { focusFirstRef.current = true; setDiscoverAt(location.key) }
     }
   }
-  // Up/Down (and Home/End) move through the six entries
+  // Up/Down (and Home/End) move through the entries
   const onMegaKey = e => {
     const items = megaItemsIn(discoverRef.current)
     const i = items.indexOf(document.activeElement)

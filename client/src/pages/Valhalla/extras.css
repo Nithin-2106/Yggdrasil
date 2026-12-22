@@ -1,4 +1,4 @@
-/* Valhalla: cards, rails, portraits, rankings and the list grid
+/* Valhalla: cards, rails, portraits and the list grid
    for the newer pages. Palette values mirror theme.js. */
 
 @keyframes val-x-turn { to { transform: rotate(360deg); } }
@@ -106,28 +106,6 @@
 @media (hover: hover) {
   .val-x-portrait:hover .val-x-portrait-img { border-color: color-mix(in srgb, var(--ac, #FF9F5A) 60%, transparent); transform: translateY(-4px); box-shadow: 0 14px 34px rgba(0,0,0,0.6); }
   .val-x-portrait:hover .val-x-portrait-name { color: #F6EFE8; }
-}
-
-/* ── rankings ── */
-.val-x-rank-row {
-  position: relative; display: grid; grid-template-columns: 56px 64px minmax(0, 1fr) auto; gap: 18px; align-items: center;
-  padding: 12px 16px; border-radius: 14px; background: linear-gradient(90deg, rgba(38,26,19,0.55), rgba(26,18,14,0.35));
-  border: 1px solid rgba(255,255,255,0.06); transition: border-color .2s, background .2s;
-}
-.val-x-rank-row:hover, .val-x-rank-row:focus-within { border-color: rgba(245,207,120,0.35); background: linear-gradient(90deg, rgba(48,33,24,0.7), rgba(26,18,14,0.45)); }
-.val-x-rank-link { color: inherit; text-decoration: none; }
-.val-x-rank-link::after { content: ''; position: absolute; inset: 0; border-radius: 14px; }
-.val-root .val-x-rank-link:focus-visible { outline: none; }
-.val-root .val-x-rank-row:has(.val-x-rank-link:focus-visible) { outline: 2px solid #F5CF78; outline-offset: 3px; }
-.val-x-rank-num { font-family: "Cinzel Decorative", "Cinzel", Georgia, serif; font-weight: 700; font-size: 26px; text-align: center; color: #8C7B6E; }
-.val-x-rank-thumb { width: 64px; aspect-ratio: 2 / 3; border-radius: 8px; overflow: hidden; background: #1A120E; border: 1px solid rgba(255,255,255,0.08); }
-.val-x-rank-thumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
-.val-x-rank-stats { display: flex; gap: 22px; align-items: center; text-align: right; font-family: "Cinzel", Georgia, serif; }
-@media (max-width: 760px) {
-  .val-x-rank-row { grid-template-columns: 34px 52px minmax(0, 1fr); gap: 12px; padding: 10px 12px; }
-  .val-x-rank-num { font-size: 18px; }
-  .val-x-rank-thumb { width: 52px; }
-  .val-x-rank-stats { grid-column: 3; justify-content: flex-start; text-align: left; gap: 14px; flex-wrap: wrap; }
 }
 
 /* ── My List cover grid ── */

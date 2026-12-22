@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest'
 import {
   bayes, fmtScore, listJoin, entriesFor, creditKey, rankGroups, overview, creatorRanks, crowdModel, crowdSentence, crowdLean,
-  genreCrowdSentence, lengthBand, eraOf, originOf, formatOf, sweetSpots, comfortModel, tagSentence, browseHref,
+  genreCrowdSentence, lengthBand, eraOf, originOf, formatOf, sweetSpots, comfortModel, tagSentence, genreHref,
   blindSpots, blindSpotSentence, headline, headlineText, personHref,
 } from '../tasteModel'
 import { cleanRole, fromAniList, fromTmdb, pickTmdb } from '../tasteCredits'
@@ -144,12 +144,15 @@ describe('comfort and blind spots', () => {
     expect(c.tags.map(t => t.label)).toEqual(['cosy'])
     expect(tagSentence(c.tags[0])).toBe('When you tag something #cosy, you rate it 8.5 on average (2 titles).')
   })
-  it('links Browse by genre per realm', () => {
-    expect(browseHref('anime', 'Slice of Life')).toBe('/alfheim?page=Browse&genre=Slice%20of%20Life')
-    expect(browseHref('manga', 'Romance')).toBe('/valhalla?page=Browse&genres=Romance')
-    expect(browseHref('drama', 'Mystery')).toBe('/midgard?page=Browse&genre=9648')
-    expect(browseHref('drama', 'Thriller')).toBe('/midgard?page=Browse&kind=movie&genre=53')
-    expect(browseHref('anime', 'Hentai')).toBe(null)
+  it('links the Archive by genre per realm', () => {
+    expect(genreHref('anime', 'Slice of Life')).toBe('/alfheim?page=Archive&genre=Slice+of+Life')
+    expect(genreHref('manga', 'Romance')).toBe('/valhalla?page=Archive&genre=Romance')
+    // Drama lists carry TMDB's genre names
+    expect(genreHref('drama', 'Mystery')).toBe('/midgard?page=Archive&genre=Mystery')
+    expect(genreHref('drama', 'Action & Adventure')).toBe('/midgard?page=Archive&genre=Action')
+    expect(genreHref('drama', 'Science Fiction')).toBe('/midgard?page=Archive&genre=Sci-Fi')
+    expect(genreHref('drama', 'Western')).toBe(null)
+    expect(genreHref('anime', 'Hentai')).toBe(null)
   })
   it('finds barely-tried genres you rate highly', () => {
     const es = []
@@ -158,7 +161,7 @@ describe('comfort and blind spots', () => {
     es.push(a(101, 6, { genres: ['Horror'] }))
     const b = blindSpots(es)
     expect(b.map(x => x.genre)).toEqual(['Mystery'])
-    expect(b[0].href).toBe('/alfheim?page=Browse&genre=Mystery')
+    expect(b[0].href).toBe('/alfheim?page=Archive&genre=Mystery')
     expect(blindSpotSentence(b[0])).toBe("You've only tried 1 Mystery title in Alfheim, and rated it 9.5.")
   })
 })

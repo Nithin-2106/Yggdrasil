@@ -92,7 +92,7 @@ export function ComingSoon({ extras, isCompact, Header }) {
   if (extras.status === 'error') {
     return (
       <section className="val-section" style={{ marginBottom: isCompact ? 44 : 64 }}>
-        <Header title="Coming Soon" rune="ᚾ" right={<SeeAllLink to="/valhalla?page=Browse&sort=upcoming" label="See all upcoming manga" />} isCompact={isCompact} />
+        <Header title="Coming Soon" rune="ᚾ" right={<SeeAllLink to="/valhalla?page=Archive&tab=upcoming" label="See all upcoming manga" />} isCompact={isCompact} />
         <ErrorNotice compact message="Couldn't load upcoming titles from AniList." onRetry={extras.retry} />
       </section>
     )
@@ -100,7 +100,7 @@ export function ComingSoon({ extras, isCompact, Header }) {
   if (extras.status === 'idle' && !items.length) return null
   return (
     <section className="val-section" style={{ marginBottom: isCompact ? 44 : 64 }} aria-label="Coming soon">
-      <Header title="Coming Soon" rune="ᚾ" count={items.length} right={<SeeAllLink to="/valhalla?page=Browse&sort=upcoming" label="See all upcoming manga" />} isCompact={isCompact} />
+      <Header title="Coming Soon" rune="ᚾ" count={items.length} right={<SeeAllLink to="/valhalla?page=Archive&tab=upcoming" label="See all upcoming manga" />} isCompact={isCompact} />
       {extras.status === 'loading' ? <RailSkeleton width={width} count={isCompact ? 4 : 7} gap={isCompact ? 10 : 14} /> : (
         <Rail label="Coming soon" gap={isCompact ? 10 : 14}>
           {items.map(m => {

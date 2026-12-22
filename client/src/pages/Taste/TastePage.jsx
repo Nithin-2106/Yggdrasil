@@ -481,8 +481,8 @@ export default function TastePage() {
                     <li key={`${b.realm}:${b.genre}`}>
                       <p>{blindSpotSentence(b)}</p>
                       {b.href && (
-                        <Link className="yt-pill" to={b.href} aria-label={`Browse ${b.genre} in ${REALM_NAME[b.realm]}`}>
-                          {Icon.compass}<span>Browse {b.genre}</span>
+                        <Link className="yt-pill" to={b.href} aria-label={`Explore ${b.genre} in ${REALM_NAME[b.realm]}`}>
+                          {Icon.compass}<span>Explore {b.genre}</span>
                         </Link>
                       )}
                     </li>

@@ -32,7 +32,7 @@ export function cardCover(item, size = 'large') {
   return c.large || c.medium || smallerCoverUrl(c.extraLarge, 'large')
 }
 
-/** A top-level Valhalla page (Dashboard, Browse, My List …) as a router path. */
+/** A top-level Valhalla page (Dashboard, Archive, My List …) as a router path. */
 export function pagePath(page) {
   return `/valhalla?page=${encodeURIComponent(page)}`
 }

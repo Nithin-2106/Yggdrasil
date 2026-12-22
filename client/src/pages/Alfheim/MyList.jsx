@@ -41,10 +41,10 @@ const EMPTY_TAB = {
 }
 
 // What to say, and the one thing to do about it:
-// an empty list → Browse; a filter with no match → clear it;
+// an empty list → the Archive; a filter with no match → clear it;
 // an empty status tab → back to All
-function emptyHint({ total, status, searchQuery, tag, smartList, onBrowse, onClearFilter, onShowAll, onClearTag, onClearSmart }) {
-  if (!total) return { rune: 'ᚨ', text: 'Your list is empty — browse trending anime to begin your chronicle', action: 'Browse anime', onAction: onBrowse }
+function emptyHint({ total, status, searchQuery, tag, smartList, onArchive, onClearFilter, onShowAll, onClearTag, onClearSmart }) {
+  if (!total) return { rune: 'ᚨ', text: 'Your list is empty — find an anime in the Archive to begin your chronicle', action: 'Open the Archive', onAction: onArchive }
   if (searchQuery.trim() && (tag || smartList)) return { rune: 'ᚲ', text: <>No titles match <span style={{ color: C.primary }}>“{searchQuery.trim()}”</span> here</>, action: 'Clear filter', onAction: onClearFilter }
   if (tag) return { rune: 'ᛏ', color: C.primary, text: <>Nothing tagged <span style={{ color: C.primary }}>#{tag}</span>{smartList ? ` in ${smartList.name}` : status !== 'All' ? ` in ${status}` : ''}</>, action: 'Clear tag', onAction: onClearTag }
   if (smartList) return { rune: 'ᛊ', text: <>Nothing in <span style={{ color: C.gold }}>{smartList.name}</span> yet</>, action: 'Clear smart list', onAction: onClearSmart }
@@ -137,7 +137,7 @@ export default function MyList({ onNavigate, onEditingChange }) {
   const emptyHintNow = filtered.length === 0
     ? emptyHint({
         total: anime.length, status: activeTab, searchQuery, tag: activeTag, smartList: activeSmart,
-        onBrowse: () => onNavigate('Browse'),
+        onArchive: () => onNavigate('Archive'),
         onClearFilter: clearFilter,
         onShowAll: () => setActiveTab('All'),
         onClearTag: () => setTag(null),

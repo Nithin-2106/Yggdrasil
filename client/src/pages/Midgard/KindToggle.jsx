@@ -1,4 +1,4 @@
-// Series ⇄ Films switch (Search and Browse). A two-button segmented control;
+// Series ⇄ Films switch (Search). A two-button segmented control;
 // the pressed one is the catalogue on show.
 import { C, FONT } from './theme'
 

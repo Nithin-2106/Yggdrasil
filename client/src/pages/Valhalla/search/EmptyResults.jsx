@@ -45,7 +45,7 @@ export default function EmptyResults({ query, isCompact, filter = 'All', hasMore
       {typed && onShowAll ? (
         <button type="button" onClick={onShowAll} style={{ ...hintActionStyle, marginTop: 20 }}>Show all types</button>
       ) : (
-        <Link to={pagePath('Browse')} style={{ ...hintActionStyle, marginTop: 20 }}>Browse instead</Link>
+        <Link to={pagePath('Archive')} style={{ ...hintActionStyle, marginTop: 20 }}>Open the Archive</Link>
       )}
     </div>
   )

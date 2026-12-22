@@ -6,10 +6,9 @@ import SearchPage  from './SearchPage'
 import InfoPage    from './InfoPage'
 import MyList      from './MyList'
 import Dashboard   from './Dashboard'
-import BrowsePage  from './BrowsePage'
+import ArchivePage from './ArchivePage'
 import CharacterPage from './CharacterPage'
 import PersonPage  from './PersonPage'
-import RankingsPage from './RankingsPage'
 import CompareView from './CompareView'
 import Backdrop    from './Backdrop'
 import RealmNav from '../../components/RealmNav'
@@ -17,6 +16,7 @@ import ErrorBoundary from '../../components/ErrorBoundary'
 import UndoToast, { useUndoToast } from '../../components/UndoToast'
 import { registerRealmToast } from './realmToast'
 import { useAuth } from '../../context/AuthContext'
+import { currentPage } from '../../components/archive/archiveModel'
 import { C, FONT } from './theme'
 import { ShieldEmblem, TreeGlyph, KnotRule } from './ornaments'
 import { pagePath } from './links'
@@ -24,7 +24,7 @@ import { useRecentSearches } from '../../hooks/useRecentSearches'
 import './valhalla.css'
 
 // Every page the realm knows; anything else in ?page= falls back to Dashboard
-const PAGES = ['Dashboard', 'Browse', 'My List', 'Search', 'Info', 'Character', 'Person', 'Rankings', 'Compare']
+const PAGES = ['Dashboard', 'Archive', 'My List', 'Search', 'Info', 'Character', 'Person', 'Compare']
 
 // Pages that show one AniList record, keyed by ?id=
 const ID_PAGES = ['Info', 'Character', 'Person']
@@ -39,7 +39,6 @@ function PageTitle({ activePage, searchQuery }) {
   const title =
     activePage === 'Search' ? 'SEARCH'     :
     activePage === 'Info'   ? 'MANGA INFO' :
-    activePage === 'Browse' ? 'BROWSE'     :
     activePage === 'Person' ? 'PERSON'     :
     activePage.toUpperCase()
 
@@ -166,7 +165,7 @@ export default function Valhalla() {
   const isCompact   = useIsCompact()
   const [searchParams, setSearchParams] = useSearchParams()
 
-  const rawPage         = searchParams.get('page')
+  const rawPage         = currentPage(searchParams.get('page'))
   const activePage      = PAGES.includes(rawPage) ? rawPage : 'Dashboard'
   const searchQuery     = searchParams.get('q') || ''
   const selectedMangaId = searchParams.get('id') || null
@@ -204,17 +203,17 @@ export default function Valhalla() {
     setSearchParams(next)
   }
 
-  // Back from Info: return to wherever the user came from (Dashboard, Browse,
+  // Back from Info: return to wherever the user came from (Dashboard, Archive,
   // My List, Search) if there is in-app history; otherwise land on Dashboard.
   const handleBack = () => {
     if (window.history.state?.idx > 0) navigate(-1)
     else handleNavigate('Dashboard')
   }
 
-  // Which navbar entry is lit (Browse, Rankings and Compare light Discover)
+  // Which navbar entry is lit (Archive and Compare light Discover)
   const navActive =
     activePage === 'My List'  ? 'myList' :
-    ['Dashboard', 'Browse', 'Rankings', 'Compare'].includes(activePage) ? activePage.toLowerCase() :
+    ['Dashboard', 'Archive', 'Compare'].includes(activePage) ? activePage.toLowerCase() :
     null
 
   // Each page change starts at the top; Back/Forward return to the spot
@@ -242,12 +241,11 @@ export default function Valhalla() {
         active={navActive}
         links={{
           dashboard: { to: pagePath('Dashboard') },
-          browse:    { to: pagePath('Browse') },
+          archive:   { to: pagePath('Archive') },
           // Signed out, My List goes to sign-in (and back here afterwards)
           myList:    signedOut
             ? { to: '/profile', state: { from: pagePath('My List') } }
             : { to: pagePath('My List') },
-          rankings:  { to: pagePath('Rankings') },
         }}
         search={{ label: 'Search manga', onSearch: runSearch, recents: recentSearches }}
       />
@@ -274,8 +272,8 @@ export default function Valhalla() {
           {activePage === 'Dashboard' && (
             <Dashboard isCompact={isCompact} />
           )}
-          {activePage === 'Browse' && (
-            <BrowsePage />
+          {activePage === 'Archive' && (
+            <ArchivePage />
           )}
           {activePage === 'My List' && (user || listDialogOpen) && (
             <MyList onNavigate={handleNavigate} onDialogChange={setListDialogOpen} />
@@ -304,7 +302,6 @@ export default function Valhalla() {
           {activePage === 'Person' && (
             <PersonPage key={selectedMangaId} personId={selectedMangaId} onBack={handleBack} />
           )}
-          {activePage === 'Rankings' && <RankingsPage />}
           {activePage === 'Compare' && <CompareView />}
         </ErrorBoundary>
       </main>

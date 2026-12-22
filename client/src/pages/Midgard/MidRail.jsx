@@ -1,5 +1,5 @@
 // Small building blocks shared by Midgard's newer sections: a horizontal
-// rail of poster cards (Coming soon, Browse shelves, a person's "Known for",
+// rail of poster cards (Coming soon, a person's "Known for",
 // Info recommendations, Search's trending row), its header, skeleton and
 // error notice. Every card is a real link to the title's Info page, so the
 // app-wide hover preview, middle-click and "open in new tab" all work.

@@ -2,7 +2,6 @@ import { describe, it, expect } from 'vitest'
 import {
   dirLabel, sortValue, tieBreak, tableMinWidth, formatDate, progressText, COLUMNS, NARROW_COLUMNS,
 } from '../mylist/listConfig'
-import { yearRange, buildQuery, validSort, validFormat, validGenre, validYear, getTitle } from '../browse/browseConfig'
 import { anilistDateToString, formatRuntime, relationTo, pickStaff, orderCharacters, sortTags } from '../info/infoUtil'
 import { memoryKey, recall, remember, formatCounts } from '../search/searchUtil'
 import { buildForm, applyStatus, formFieldError } from '../entry/entryForm'
@@ -38,41 +37,6 @@ describe('My List sorting', () => {
     expect(progressText({ current: 3, total: 12 })).toEqual({ text: '3 / 12', pct: 25 })
     expect(progressText({ current: 3 })).toEqual({ text: '3 / ?', pct: null })
     expect(progressText({ current: 0 })).toBeNull()
-  })
-})
-
-describe('Browse query', () => {
-  it('reads years and decades', () => {
-    expect(yearRange('1990s')).toEqual([1990, 1999])
-    expect(yearRange('2024')).toEqual([2024, 2024])
-    expect(yearRange('abc')).toBeNull()
-    expect(yearRange('')).toBeNull()
-  })
-  it('keeps URL values to known ones', () => {
-    expect(validSort('toprated')).toBe('toprated')
-    expect(validSort('nope')).toBe('airing')
-    expect(validFormat('movie')).toBe('movie')
-    expect(validFormat('x')).toBe('all')
-    expect(validGenre('Drama')).toBe('Drama')
-    expect(validGenre('Hentai')).toBe('')
-    expect(validYear('2000s')).toBe('2000s')
-    expect(validYear('20')).toBe('')
-  })
-  it('builds the AniList query with filters as variables', () => {
-    const { query, variables } = buildQuery({ sort: 'upcoming', format: 'movie', genre: 'Drama', year: '1990s' }, 2)
-    expect(query).toContain('status: NOT_YET_RELEASED')
-    expect(query).toContain('format_in: [MOVIE]')
-    expect(query).toContain('sort: [POPULARITY_DESC, ID]')
-    expect(query).toContain('$genre: String')
-    expect(variables).toEqual({ page: 2, genre: 'Drama', from: 19899999, to: 20000000 })
-    const plain = buildQuery({ sort: 'toprated', format: 'all', genre: '', year: '' }, 1)
-    expect(plain.query).toContain('status_not: NOT_YET_RELEASED')
-    expect(plain.query).not.toContain('format_in')
-    expect(plain.variables).toEqual({ page: 1 })
-  })
-  it('picks a title', () => {
-    expect(getTitle({ title: { romaji: 'Shingeki', english: 'Attack on Titan' } })).toBe('Attack on Titan')
-    expect(getTitle({ title: { native: '進撃' } })).toBe('進撃')
   })
 })
 

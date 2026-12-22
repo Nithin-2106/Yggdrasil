@@ -1,5 +1,5 @@
 // "In my list" rune chip that sits on Midgard's poster cards (Search,
-// Browse, Dashboard rails). Signed out it doesn't show.
+// Archive, Dashboard rails). Signed out it doesn't show.
 import { C, FONT } from './theme'
 import { STATUS_CONFIG } from './entryShared'
 

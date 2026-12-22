@@ -1,5 +1,5 @@
 // AniList requests for Valhalla's newer pages and panels: characters,
-// people, rankings, the Dashboard spotlight and Coming soon, community
+// people, the Dashboard spotlight and Coming soon, community
 // recommendations and the Search page's people results.
 //
 // Every call goes through the shared, throttled `anilistFetchCached`
@@ -95,42 +95,6 @@ export function fetchStaff(id, page = 1) {
 function reached(d) {
   if (!d) throw new Error('AniList could not be reached')
   return d
-}
-
-// ── Rankings ─────────────────────────────────────────────────────────────────
-export const RANKINGS_PER_PAGE = 50
-
-const RANKINGS_QUERY = `
-  query ($page: Int, $sort: [MediaSort], $country: CountryCode, $genre: String, $adult: Boolean) {
-    Page(page: $page, perPage: ${RANKINGS_PER_PAGE}) {
-      pageInfo { hasNextPage }
-      media(
-        type: MANGA
-        format_not_in: [NOVEL]
-        status_not: NOT_YET_RELEASED
-        sort: $sort
-        countryOfOrigin: $country
-        genre: $genre
-        isAdult: $adult
-      ) {
-        ${CARD_FIELDS}
-        staff(perPage: 3, sort: [RELEVANCE]) { edges { role node { id name { full } } } }
-      }
-    }
-  }
-`
-
-/** One page of a ranking: `{ media, hasNextPage }`. */
-export function fetchRankings({ sort, country, genre, includeAdult }, page) {
-  const vars = { page, sort: [sort, 'ID_DESC'] }
-  if (country) vars.country = country
-  if (genre) vars.genre = genre
-  if (!includeAdult) vars.adult = false
-  return anilistFetchCached(RANKINGS_QUERY, vars, { ttl: 30 * MIN, persist: page === 1 })
-    .then(d => {
-      reached(d)
-      return { media: d.Page?.media || [], hasNextPage: !!d.Page?.pageInfo?.hasNextPage }
-    })
 }
 
 // ── Dashboard: spotlight + Coming soon, in one request ───────────────────────

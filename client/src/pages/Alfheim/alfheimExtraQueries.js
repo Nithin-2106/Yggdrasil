@@ -1,13 +1,12 @@
 // AniList lookups for Alfheim's newer pages. Every call is ONE request
 // through the shared, rate-limited client (several blocks under aliases
 // where a page needs more than one list), cached in memory, and public lists
-// (rankings, the Dashboard spotlight) are also kept on the device
+// (the Dashboard spotlight) are also kept on the device
 // so they show again after a reload. Per-title / per-person lookups stay in
 // memory only, so no browsing history is left behind.
 // Adult titles are always left out.
 import { anilistFetchCached } from '../../utils/anilistClient'
 import { rankResults, cleanSearchTerm, PERSON_RANK } from '../../utils/searchRank'
-import { currentSeason } from './extrasUtil'
 
 const HOUR = 60 * 60 * 1000
 const DAY = 24 * HOUR
@@ -171,63 +170,6 @@ export async function fetchPersonRoles(id, page) {
 export async function fetchPersonVoiced(id, page) {
   const data = await run(`query ($id: Int, $cp: Int) { Staff(id: $id) { id ${STAFF_VOICED} } }`, { id: Number(id), cp: page }, { ttl: 6 * HOUR })
   return voicedRoles(data.Staff?.characterMedia)
-}
-
-// ── Rankings ───────────────────────────────────────────────────────────────
-const RANK_PER_PAGE = 50
-
-export const RANK_TABS = [
-  { key: 'top',     label: 'Top rated',    short: 'Top',       rune: 'ᛏ' },
-  { key: 'popular', label: 'Most popular', short: 'Popular',   rune: 'ᚦ' },
-  { key: 'season',  label: 'Top this season', short: 'Season', rune: 'ᚹ' },
-  { key: 'year',    label: 'Top this year', short: 'Year',     rune: 'ᛃ' },
-]
-
-// Same keys as Browse's format filter, so links between them agree
-export const RANK_FORMATS = [
-  { key: 'tv',      label: 'Series',  formats: ['TV', 'TV_SHORT', 'ONA'] },
-  { key: 'movie',   label: 'Movie',   formats: ['MOVIE'] },
-  { key: 'ova',     label: 'OVA',     formats: ['OVA'] },
-  { key: 'special', label: 'Special', formats: ['SPECIAL'] },
-]
-
-// AniList's genres (adult-only ones left out), as in Browse
-export const GENRES = [
-  'Action', 'Adventure', 'Comedy', 'Drama', 'Ecchi', 'Fantasy', 'Horror', 'Mahou Shoujo', 'Mecha',
-  'Music', 'Mystery', 'Psychological', 'Romance', 'Sci-Fi', 'Slice of Life', 'Sports', 'Supernatural', 'Thriller',
-]
-
-/** One page of a ranking: { items, hasNext }. */
-export async function fetchRankings({ tab = 'top', genre = '', format = '', length = '', status = '' }, page = 1) {
-  const decl = ['$page: Int']
-  const args = []
-  const vars = { page }
-  let sort = 'SCORE_DESC'
-  if (tab === 'popular') sort = 'POPULARITY_DESC'
-  if (tab === 'season' || tab === 'year') {
-    const { season, year } = currentSeason()
-    decl.push('$year: Int'); args.push('seasonYear: $year'); vars.year = year
-    if (tab === 'season') { decl.push('$season: MediaSeason'); args.push('season: $season'); vars.season = season }
-  }
-  if (tab === 'top' || tab === 'popular') args.push('status_not: NOT_YET_RELEASED')
-  if (genre) { decl.push('$genre: String'); args.push('genre: $genre'); vars.genre = genre }
-  const f = RANK_FORMATS.find(x => x.key === format)
-  if (f) args.push(`format_in: [${f.formats.join(', ')}]`)
-  if (length === 'short') args.push('episodes_lesser: 14')
-  if (status === 'finished') args.push('status: FINISHED')
-  // ID last keeps ties in one order, so nothing repeats across pages
-  const query = `
-    query (${decl.join(', ')}) {
-      Page(page: $page, perPage: ${RANK_PER_PAGE}) {
-        pageInfo { hasNextPage }
-        media(type: ANIME, isAdult: false, format_not_in: [MUSIC], sort: [${sort === 'POPULARITY_DESC' ? 'POPULARITY_DESC, SCORE_DESC' : 'SCORE_DESC, POPULARITY_DESC'}, ID] ${args.join(' ')}) {
-          ${CARD}
-          studios(isMain: true) { nodes { name } }
-        }
-      }
-    }`
-  const data = await run(query, vars, { ttl: 2 * HOUR, persist: page === 1 })
-  return { items: clean(data.Page?.media), hasNext: !!data.Page?.pageInfo?.hasNextPage }
 }
 
 // ── Dashboard: spotlight + coming soon (one request) ───────────────────────

@@ -38,11 +38,11 @@ describe('searchOptions', () => {
 
   it('ranks pages, the current realm first on ties', () => {
     const navigate = vi.fn()
-    const pages = pageOptions('rankings', navigate, { here: 'drama' })
-    expect(pages[0].title).toBe('Midgard Rankings')
-    expect(pages.map(p => p.title)).toContain('Alfheim Rankings')
-    const only = pageOptions('', navigate, { only: [realmPagePath('anime', 'Browse'), '/for-you', '/nope'] })
-    expect(only.map(p => p.title)).toEqual(['Alfheim Browse', 'For You'])
+    const pages = pageOptions('archive', navigate, { here: 'drama' })
+    expect(pages[0].title).toBe('Midgard Archive')
+    expect(pages.map(p => p.title)).toContain('Alfheim Archive')
+    const only = pageOptions('', navigate, { only: [realmPagePath('anime', 'Archive'), '/for-you', '/nope'] })
+    expect(only.map(p => p.title)).toEqual(['Alfheim Archive', 'For You'])
     only[1].run()
     expect(navigate).toHaveBeenCalledWith('/for-you')
   })
