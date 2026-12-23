@@ -70,7 +70,7 @@ export default function BecauseYouLikedSection({ dramas, isCompact }) {
 
   return (
     <section className="mid-section" style={sectionGap(isCompact)}>
-      <SectionHeader title={title} rune="ᚷ" count={state.items.length} isCompact={isCompact} right={<SeeAllLink to="/for-you" label="See all recommendations for you" />} />
+      <SectionHeader title={title} rune="ᚷ" count={state.items.length} isCompact={isCompact} right={<SeeAllLink to="/oracle" label="See all recommendations for you" />} />
       <HorizontalScroll isCompact={isCompact} gap={isCompact ? '10px' : '16px'}>
         {state.items.map(({ item, kind, because }) => (
           <DramaCard key={`${kind}-${item.id}`} item={item} kind={kind} because={because} isCompact={isCompact} />

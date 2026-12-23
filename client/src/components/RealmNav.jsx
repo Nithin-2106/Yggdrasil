@@ -6,7 +6,7 @@
 // Desktop (1024px and up), one 68px glass bar:
 //   [emblem + realm name]  Dashboard · My List · Discover ▾   …   [search  Ctrl K] [tree Yggdrasil] [profile]
 // "Discover" opens a two-column panel: Explore (Archive, Compare) and
-// Your saga (For You, History, Your taste). It is lit while Archive or
+// Your saga (Oracle, Chronicle). It is lit while Archive or
 // Compare is the current page.
 // The search field (NavSearch.jsx) is the realm's one search: it searches
 // the realm, your three lists and the app's pages, with the realm's recent
@@ -33,9 +33,8 @@ const ICON_PATHS = {
   archive:   <><path d="M3.5 4.5h17V9h-17z" /><path d="M5 9v10.5h14V9" /><path d="M9.5 13h5" /></>,
   myList:    <><path d="M7 3.5h10a1 1 0 0 1 1 1V20l-6-3.6L6 20V4.5a1 1 0 0 1 1-1z" /><path d="M9.5 8h5M9.5 11h3.5" /></>,
   compare:   <><path d="M12 4v16M8 20h8" /><path d="M5 7h14" /><path d="M5 7 2.5 13a3 3 0 0 0 5 0z" /><path d="m19 7-2.5 6a3 3 0 0 0 5 0z" /></>,
-  forYou:    <><path d="M12 3.5 13.9 9l5.6 1.9-5.6 1.9L12 18.5l-1.9-5.7L4.5 10.9 10.1 9z" /><path d="M18.5 16.5v4M16.5 18.5h4" /></>,
-  history:   <><path d="M4 12a8 8 0 1 0 2.4-5.7" /><path d="M4 4v3.5h3.5" /><path d="M12 8v4.2l2.8 1.8" /></>,
-  taste:     <path d="M12 20s-7.5-4.6-7.5-10A4.3 4.3 0 0 1 12 7.4 4.3 4.3 0 0 1 19.5 10c0 5.4-7.5 10-7.5 10z" />,
+  oracle:    <><path d="M12 3.5 13.9 9l5.6 1.9-5.6 1.9L12 18.5l-1.9-5.7L4.5 10.9 10.1 9z" /><path d="M18.5 16.5v4M16.5 18.5h4" /></>,
+  chronicle: <><path d="M4 12a8 8 0 1 0 2.4-5.7" /><path d="M4 4v3.5h3.5" /><path d="M12 8v4.2l2.8 1.8" /></>,
   search:    <><circle cx="10.5" cy="10.5" r="6.5" /><path d="M15.5 15.5 21 21" /></>,
   chevron:   <path d="m6 9 6 6 6-6" />,
 }
@@ -168,16 +167,14 @@ export default function RealmNav({ C, FONT, realmKey, name, runes, Emblem, Tree,
       onNavigate: () => navigate(compareHref(realmKey, readCompareSet(realmKey)), { state: navState }),
     },
   ]
-  // For You, History and Your taste need an account: signed out, each one
+  // Oracle and Chronicle need an account: signed out, each one
   // goes to sign-in, which brings you back afterwards
   const signInFor = from => ({ to: '/profile', state: { from } })
   const saga = [
-    { key: 'forYou', label: 'For You', note: 'Picks drawn from your ratings', icon: 'forYou',
-      ...(signedOut ? signInFor('/for-you') : { to: '/for-you' }) },
-    { key: 'history', label: 'History', note: 'Everything you watched and read', icon: 'history',
-      ...(signedOut ? signInFor('/history') : { to: '/history' }) },
-    { key: 'taste', label: 'Your taste', note: 'The creators and stories you love', icon: 'taste',
-      ...(signedOut ? signInFor('/taste') : { to: '/taste' }) },
+    { key: 'oracle', label: 'Oracle', note: 'Your taste, and what to watch next', icon: 'oracle',
+      ...(signedOut ? signInFor('/oracle') : { to: '/oracle' }) },
+    { key: 'chronicle', label: 'Chronicle', note: 'Everything you watched and read', icon: 'chronicle',
+      ...(signedOut ? signInFor('/chronicle') : { to: '/chronicle' }) },
   ]
   for (const item of [...primary, ...explore]) item.active = item.key === active
   const groups = [

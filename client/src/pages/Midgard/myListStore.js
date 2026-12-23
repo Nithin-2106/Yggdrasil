@@ -83,7 +83,7 @@ export function useMyListState() {
       const types = e?.detail?.types
       if (!Array.isArray(types) || !types.length || types.includes('drama')) reload()
     }
-    // A drama added or changed outside the realm (command bar, For You, Pick
+    // A drama added or changed outside the realm (command bar, Oracle, Pick
     // for me): reload quietly so every Midgard page shows it.
     const onListChanged = e => { if (e?.detail?.realm === 'drama') reload() }
     let timer = 0

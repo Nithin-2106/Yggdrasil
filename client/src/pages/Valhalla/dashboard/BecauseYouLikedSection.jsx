@@ -105,7 +105,7 @@ export default function BecauseYouLikedSection({ manga, isCompact }) {
 
   return (
     <section className="val-section" style={sectionGap(isCompact)}>
-      <SectionHeader title="Because You Liked…" rune="ᚷ" count={picks.length} isCompact={isCompact} right={<SeeAllLink to="/for-you" label="See all recommendations for you" />} />
+      <SectionHeader title="Because You Liked…" rune="ᚷ" count={picks.length} isCompact={isCompact} right={<SeeAllLink to="/oracle" label="See all recommendations for you" />} />
       {loading ? <RailSkeleton isCompact={isCompact} /> : state.failed ? (
         <RailError onRetry={() => { setState(s => ({ ...s, key: null })); setAttempt(a => a + 1) }} />
       ) : (

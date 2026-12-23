@@ -66,7 +66,7 @@ if (typeof window !== 'undefined') {
     if (!Array.isArray(types) || !types.length || types.includes('manga')) reloadQuietly()
   })
   window.addEventListener('online', () => { if (cache.offline) setTimeout(reloadQuietly, 2500) })
-  // Something outside the realm (For You, the command bar, another realm's
+  // Something outside the realm (Oracle, the command bar, another realm's
   // franchise view) added to the manga list
   window.addEventListener('ygg:list-changed', e => {
     if (e.detail?.realm === 'manga') reloadQuietly()

@@ -70,7 +70,7 @@ export default function NavSearch({ realmKey, label, onSearch, recents, mobile =
         })
       }
       if (!mobile) {
-        const only = [realmPagePath(realmKey, 'Archive'), '/for-you', '/history']
+        const only = [realmPagePath(realmKey, 'Archive'), '/oracle', '/chronicle']
         out.push({ key: 'pages', label: 'Go to', options: pageOptions('', navigate, { only }) })
       }
       return out

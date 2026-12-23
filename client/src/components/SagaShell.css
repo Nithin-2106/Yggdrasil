@@ -1,0 +1,89 @@
+/* The frame of Chronicle and Oracle. Pages set --sg-bg and --sg-accent.
+   Text is set in an upright cut of the app's story face: the italic used
+   elsewhere is too thin for a page you read. It has its own family name so
+   loading it here doesn't change the italic on other pages. */
+@font-face { font-family: "Saga Text"; font-weight: 500; font-display: swap; src: url("@fontsource/cormorant-garamond/files/cormorant-garamond-latin-ext-500-normal.woff2") format("woff2"); unicode-range: U+0100-02FF, U+1E00-1EFF, U+2C60-2C7F, U+A720-A7FF; }
+@font-face { font-family: "Saga Text"; font-weight: 500; font-display: swap; src: url("@fontsource/cormorant-garamond/files/cormorant-garamond-latin-500-normal.woff2") format("woff2"); unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+2000-206F, U+20AC, U+2122, U+2212; }
+@font-face { font-family: "Saga Text"; font-weight: 700; font-display: swap; src: url("@fontsource/cormorant-garamond/files/cormorant-garamond-latin-ext-700-normal.woff2") format("woff2"); unicode-range: U+0100-02FF, U+1E00-1EFF, U+2C60-2C7F, U+A720-A7FF; }
+@font-face { font-family: "Saga Text"; font-weight: 700; font-display: swap; src: url("@fontsource/cormorant-garamond/files/cormorant-garamond-latin-700-normal.woff2") format("woff2"); unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+2000-206F, U+20AC, U+2122, U+2212; }
+
+.sg {
+  --sg-text: #f1ede4;
+  --sg-soft: color-mix(in srgb, var(--sg-text) 76%, var(--sg-bg));
+  --sg-line: color-mix(in srgb, var(--sg-accent) 20%, transparent);
+  --sg-tint: color-mix(in srgb, var(--sg-accent) 8%, transparent);
+  --ease: cubic-bezier(.16, 1, .3, 1);
+  --head: "Cinzel", Georgia, serif;
+  --gut: max(clamp(18px, 5vw, 72px), env(safe-area-inset-left));
+  position: relative; isolation: isolate; min-height: 100dvh; overflow-x: clip;
+  background: var(--sg-bg); color: var(--sg-text);
+  font: 500 19px/1.45 "Saga Text", Georgia, serif; font-variant-numeric: lining-nums;
+  -webkit-font-smoothing: antialiased;
+}
+.sg *, .sg *::before, .sg *::after { box-sizing: border-box; }
+.sg ::selection { background: var(--sg-accent); color: var(--sg-bg); }
+:where(.sg) :where(button) { font: inherit; color: inherit; background: none; border: 0; padding: 0; cursor: pointer; }
+:where(.sg a) { color: inherit; }
+.sg :focus-visible { outline: 2px solid var(--sg-accent); outline-offset: 3px; border-radius: 6px; }
+:where(.sg) :where(h1, h2, h3, p, ul, ol) { margin: 0; padding: 0; }
+:where(.sg) :where(ul, ol) { list-style: none; }
+.sg h1, .sg h2, .sg h3 { text-wrap: balance; }
+.sg svg { fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+.sg-main { padding: 0 var(--gut) 112px; max-width: 1440px; margin: 0 auto; }
+
+/* ── bar ── */
+.sg-bar {
+  display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 16px;
+  max-width: 1440px; margin: 0 auto; padding: max(16px, env(safe-area-inset-top)) var(--gut) 8px;
+}
+.sg-bar > :last-child { justify-self: end; border-radius: 50%; }
+.sg-home { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; justify-self: start; text-decoration: none; color: var(--sg-soft); transition: color .2s; }
+.sg-home svg { width: 20px; height: 20px; color: var(--sg-accent); }
+.sg-home:hover { color: var(--sg-text); }
+.sg-bar nav { display: flex; gap: clamp(14px, 2.4vw, 32px); }
+.sg-bar nav a {
+  display: inline-flex; align-items: center; min-height: 44px; font-family: var(--head); font-size: 15px;
+  color: var(--sg-soft); text-decoration: none; transition: color .2s;
+}
+.sg-bar nav a:hover { color: var(--sg-text); }
+.sg-bar nav a.active { color: var(--sg-accent); text-decoration: underline; text-underline-offset: 9px; text-decoration-thickness: 1px; }
+
+/* ── realm switch ── */
+.sg-realms { display: flex; flex-wrap: wrap; gap: 5px; }
+.sg .sg-realms button {
+  display: inline-flex; align-items: center; justify-content: center; gap: 9px; min-height: 44px; padding: 0 14px; border-radius: 999px; font-size: 17px; color: var(--sg-soft);
+  border: 1px solid var(--sg-line); transition: color .2s, background-color .2s, border-color .2s;
+}
+.sg-realms i { width: 8px; height: 8px; border-radius: 50%; background: var(--c); }
+.sg-realms [aria-checked="true"] i { background: currentColor; }
+.sg .sg-realms button:hover { color: var(--sg-text); border-color: var(--c); }
+.sg .sg-realms button[aria-checked="true"] { color: var(--sg-bg); background: var(--c); border-color: var(--c); font-weight: 700; }
+
+/* ── covers, buttons, messages ── */
+.sg-cover { position: relative; display: grid; place-items: center; overflow: hidden; aspect-ratio: 2 / 3; border-radius: 6px; background: color-mix(in srgb, var(--c, var(--sg-accent)) 14%, var(--sg-bg)); }
+.sg-cover i { font-style: normal; color: var(--c); opacity: .7; }
+.sg-cover img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.sg-cover img[hidden] { display: none; }
+.sg .sg-btn {
+  display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 46px; padding: 0 22px; border-radius: 999px;
+  font-size: 18px; font-weight: 700; text-decoration: none; color: var(--sg-text); border: 1px solid color-mix(in srgb, var(--sg-accent) 45%, transparent);
+  transition: background-color .2s, border-color .2s, color .2s;
+}
+.sg .sg-btn:hover:not(:disabled) { background: var(--sg-tint); border-color: var(--sg-accent); }
+.sg .sg-btn:disabled { opacity: .6; cursor: default; }
+.sg-btn svg { width: 18px; height: 18px; }
+.sg-note { max-width: 60ch; color: var(--sg-soft); }
+.sg-alert { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 18px; margin: 0 0 24px; padding: 12px 18px; border-radius: 12px; background: #3a171b; color: #ffd9dc; }
+.sg-skel { border-radius: 12px; background: var(--sg-tint); animation: sg-wait 1.6s ease-in-out infinite; }
+@keyframes sg-wait { 50% { opacity: .45; } }
+.sg-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+
+@media (max-width: 640px) {
+  .sg-home span { display: none; }
+  .sg-home { min-width: 36px; }
+  .sg-bar { gap: 8px; }
+  .sg-realms { display: grid; grid-template-columns: repeat(4, auto); gap: 4px; }
+  .sg .sg-realms button { padding: 0 4px; gap: 5px; font-size: 16px; }
+  .sg-realms i { width: 6px; height: 6px; }
+}
+@media (prefers-reduced-motion: reduce) { .sg-skel { animation: none; } .sg * { transition: none !important; } }

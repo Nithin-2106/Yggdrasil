@@ -1,4 +1,4 @@
-// Personal recommendations ("For You"), built from your own ratings:
+// Personal recommendations (the Oracle's picks), built from your own ratings:
 // AniList's and TMDB's "people who liked this also liked" lists for the titles
 // you rated highest, weighted by how much you liked each, nudged towards the
 // genres you rate above your average and away from the ones you drop.
@@ -140,6 +140,8 @@ export async function recommendAniList(lists, hidden = new Set(), perRealm = 12)
         realm,
         reason: realm === 'manga' ? 'Read the story behind' : 'Watch the anime of',
         seedTitle: seed.entry.title,
+        seedCover: seed.entry.coverImage,
+        seedRealm: seed.realm,
         score: seed.weight,
       })
     }

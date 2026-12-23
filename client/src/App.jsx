@@ -1,5 +1,5 @@
 import { Suspense, lazy } from 'react'
-import { BrowserRouter, Routes, Route, useLocation } from 'react-router-dom'
+import { BrowserRouter, Routes, Route, useLocation, Navigate } from 'react-router-dom'
 import { AuthProvider } from './context/AuthContext'
 import ErrorBoundary from './components/ErrorBoundary'
 import StatusBar from './components/StatusBar'
@@ -15,12 +15,11 @@ const Valhalla    = lazy(() => import('./pages/Valhalla/Valhalla'))
 const Midgard     = lazy(() => import('./pages/Midgard/Midgard'))
 const ProfilePage = lazy(() => import('./pages/Profile/ProfilePage'))
 const AnalyticsPage = lazy(() => import('./pages/Analytics/AnalyticsPage'))
-const TastePage = lazy(() => import('./pages/Taste/TastePage'))
+const OraclePage = lazy(() => import('./pages/Oracle/OraclePage'))
 const AccountPage = lazy(() => import('./pages/Account/AccountPage'))
 const PublicProfile = lazy(() => import('./pages/Account/PublicProfile'))
 const YearReview = lazy(() => import('./pages/Account/YearReview'))
-const HistoryPage = lazy(() => import('./pages/Account/HistoryPage'))
-const ForYouPage = lazy(() => import('./pages/Account/ForYouPage'))
+const ChroniclePage = lazy(() => import('./pages/Chronicle/ChroniclePage'))
 
 function RouteLoading() {
   return (
@@ -94,11 +93,14 @@ function App() {
             <Route path="/midgard/*"  element={<Midgard />} />
             <Route path="/profile"    element={<ProfilePage />} />
             <Route path="/analytics"  element={<AnalyticsPage />} />
-            <Route path="/taste"      element={<TastePage />} />
+            <Route path="/oracle"     element={<OraclePage />} />
             <Route path="/account"    element={<AccountPage />} />
             <Route path="/review"     element={<YearReview />} />
-            <Route path="/history"    element={<HistoryPage />} />
-            <Route path="/for-you"    element={<ForYouPage />} />
+            <Route path="/chronicle"  element={<ChroniclePage />} />
+            {/* Saved links to the pages these two replaced */}
+            <Route path="/history"    element={<Navigate to="/chronicle" replace />} />
+            <Route path="/for-you"    element={<Navigate to="/oracle" replace />} />
+            <Route path="/taste"      element={<Navigate to="/oracle" replace />} />
             <Route path="/u/:username" element={<PublicProfile />} />
             <Route path="*"           element={<NotFound />} />
           </Routes>

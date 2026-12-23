@@ -1,5 +1,5 @@
-// Credits and community scores for the titles you rated, for the Taste
-// profile. Kept small (names, ids, roles, one score) and stored on this
+// Credits and community scores for the titles you rated, for the
+// Oracle. Kept small (names, ids, roles, one score) and stored on this
 // device per user in IndexedDB under the offline layer's "u:<id>:" prefix,
 // so it is wiped on sign-out like the rest of your offline copy.
 //

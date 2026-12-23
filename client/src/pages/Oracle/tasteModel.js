@@ -1,4 +1,4 @@
-// The Taste profile's numbers and sentences, kept free of React and the
+// The Oracle's numbers and sentences, kept free of React and the
 // network so they can be tested. Everything here is built from the user's
 // own list entries plus, where loaded, each title's credits and community
 // score (see tasteCredits.js). Sentences are templates filled with these
@@ -7,8 +7,7 @@ import { archiveGenre } from '../Midgard/archiveSource'
 import { ANILIST_GENRES, archiveHref } from '../../components/archive/archiveModel'
 
 export const REALM_KEYS = ['anime', 'manga', 'drama']
-export const REALM_NAME = { anime: 'Alfheim', manga: 'Valhalla', drama: 'Midgard' }
-const REALM_PATH = { anime: '/alfheim', manga: '/valhalla', drama: '/midgard' }
+const REALM_NAME = { anime: 'Alfheim', manga: 'Valhalla', drama: 'Midgard' }
 
 // Bayesian weighting: a creator's average is pulled toward your overall
 // average by this many "phantom" titles, so two 10s don't beat twelve 9s.
@@ -280,7 +279,6 @@ export function genreHref(realm, genre) {
   const known = realm === 'drama' ? archiveGenre(genre) : ANILIST_GENRES.includes(genre) && genre
   return known ? archiveHref(realm, { genre: known }) : null
 }
-export const realmPath = realm => REALM_PATH[realm] || '/'
 
 /**
  * Genres you have barely tried (a few titles, under a tenth of that realm's

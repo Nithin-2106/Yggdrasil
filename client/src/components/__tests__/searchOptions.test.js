@@ -41,10 +41,10 @@ describe('searchOptions', () => {
     const pages = pageOptions('archive', navigate, { here: 'drama' })
     expect(pages[0].title).toBe('Midgard Archive')
     expect(pages.map(p => p.title)).toContain('Alfheim Archive')
-    const only = pageOptions('', navigate, { only: [realmPagePath('anime', 'Archive'), '/for-you', '/nope'] })
-    expect(only.map(p => p.title)).toEqual(['Alfheim Archive', 'For You'])
+    const only = pageOptions('', navigate, { only: [realmPagePath('anime', 'Archive'), '/oracle', '/nope'] })
+    expect(only.map(p => p.title)).toEqual(['Alfheim Archive', 'Oracle'])
     only[1].run()
-    expect(navigate).toHaveBeenCalledWith('/for-you')
+    expect(navigate).toHaveBeenCalledWith('/oracle')
   })
 
   it('knows the realm of a path and scores labels', () => {
@@ -53,7 +53,7 @@ describe('searchOptions', () => {
     expect(realmOrder()).toEqual(['anime', 'manga', 'drama'])
     expect(score('My List', norm('my list'))).toBe(5)
     expect(score('Account settings', 'sett')).toBe(3)
-    expect(score('History', 'zzz')).toBe(0)
+    expect(score('Chronicle', 'zzz')).toBe(0)
   })
 })
 
@@ -62,7 +62,7 @@ describe('pageOptions strict', () => {
     const navigate = () => {}
     expect(pageOptions('ber', navigate).map(p => p.title)).toContain('Analytics')
     expect(pageOptions('ber', navigate, { strict: true })).toEqual([])
-    expect(pageOptions('hist', navigate, { strict: true }).map(p => p.title)).toEqual(['History'])
+    expect(pageOptions('hist', navigate, { strict: true }).map(p => p.title)).toEqual(['Chronicle'])
     expect(pageOptions('stats', navigate, { strict: true }).map(p => p.title)).toEqual(['Analytics'])
   })
 })

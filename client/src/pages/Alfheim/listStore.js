@@ -157,7 +157,7 @@ export async function updateEntry(entry, patch) {
   }
 }
 
-// Something outside the realm (For You, the command bar, the picker) added
+// Something outside the realm (Oracle, the command bar, the picker) added
 // to the anime list: fetch it again quietly
 if (typeof window !== 'undefined') {
   window.addEventListener('ygg:list-changed', e => {
