@@ -1,4 +1,4 @@
-// What the search fields offer as you type: titles from your three lists,
+// What the search fields offer as you type: titles from your lists,
 // "Search <realm> for …", and the app's pages. Shared by the realm navbar's
 // search (NavSearch.jsx) and the Ctrl K command bar (CommandBar.jsx), so the
 // two always find the same things in the same way.
@@ -6,12 +6,11 @@
 // Each option is { key, kind, title, sub?, cover?, tag?, rune?, run }, where
 // kind is 'title' | 'search' | 'page' (the renderers pick icons from it).
 import axios from 'axios'
-import { REALM_META, entryHref } from './featureTheme'
+import { REALM_KEYS, REALM_META, entryHref } from './featureTheme'
 import { matchScore, MATCH_MIN } from '../utils/searchRank'
 import { entryTitles } from '../utils/entryTitles'
+import { isTmdbRealm } from '../utils/tmdbRules'
 import { compareHref, readCompareSet } from '../utils/compare'
-
-export const REALM_KEYS = ['anime', 'manga', 'drama']
 
 export const PAGES = [
   { label: 'Yggdrasil', hint: 'The World Tree', to: '/', rune: 'ᛃ', words: 'home landing tree realms' },
@@ -48,10 +47,10 @@ export function score(text, q) {
   return words.length > 1 && words.every(w => t.includes(w)) ? 1 : 0
 }
 
-/** The realm a path belongs to ('anime' | 'manga' | 'drama'), or undefined. */
+/** The realm a path belongs to (a REALM_META key), or undefined. */
 export const realmOfPath = pathname => REALM_KEYS.find(r => String(pathname || '').startsWith(REALM_META[r].path))
 
-// ── Your three lists, cached for a minute (and forgotten on any change) ─────
+// ── Your lists, cached for a minute (and forgotten on any change) ─────
 let listCache = null
 let listAt = 0
 export function loadLists() {
@@ -112,14 +111,14 @@ export function realmSearchOptions(q, realms, navigate, { here, runHere } = {}) 
       key: `s-${r}`,
       kind: 'search',
       title: `Search ${m.name} for “${text}”`,
-      sub: `${m.sub} on ${r === 'drama' ? 'TMDB' : 'AniList'}`,
+      sub: `${m.sub} on ${isTmdbRealm(r) ? 'TMDB' : 'AniList'}`,
       rune: m.rune,
       run: r === here && runHere ? () => runHere(text) : () => navigate(`${m.path}?page=Search&q=${encodeURIComponent(text)}`),
     }
   })
 }
 
-/** The other realms after `here` (all three, `here` first, when it is set). */
+/** The other realms after `here` (all of them, `here` first, when it is set). */
 export const realmOrder = here => (here ? [here, ...REALM_KEYS.filter(r => r !== here)] : REALM_KEYS)
 
 /**

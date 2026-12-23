@@ -1,4 +1,4 @@
-// The one navbar shared by the three realms (Alfheim, Valhalla, Midgard).
+// The one navbar shared by every realm.
 // Every realm renders the same blueprint; only the palette (`C`), fonts,
 // name, runes and emblem differ, passed in as props and turned into CSS
 // variables (RealmNav.css).
@@ -9,7 +9,7 @@
 // Your saga (Oracle, Chronicle). It is lit while Archive or
 // Compare is the current page.
 // The search field (NavSearch.jsx) is the realm's one search: it searches
-// the realm, your three lists and the app's pages, with the realm's recent
+// the realm, your lists and the app's pages, with the realm's recent
 // searches when empty. Ctrl K / ⌘K focuses it (CommandBar.jsx).
 //
 // Phones and tablets (below 1024px):
@@ -109,13 +109,13 @@ function HamburgerIcon({ open }) {
 /**
  * Props:
  *   C, FONT        the realm's theme
- *   realmKey       'anime' | 'manga' | 'drama' (Compare, the search)
+ *   realmKey       a REALM_META key (Compare, the search)
  *   name, runes    "Alfheim", "ᚨᛚᚠᚺᛖᛁᛗ"
  *   Emblem, Tree   the realm's emblem and tree glyph components
  *   links          { dashboard, archive, myList } as
  *                  { to, state?, onNavigate? }
  *   active         'dashboard' | 'archive' | 'myList' | 'compare' | null
- *   navState       router state for the realm's own links (Midgard's back flag)
+ *   navState       router state for the realm's own links (the TMDB realms' back flag)
  *   isCompact      below 1024px
  *   search         { label, onSearch(q), recents }: the realm's search
  *                  ("Search anime"), its own search runner and its

@@ -3,8 +3,11 @@ vi.mock('../../../utils/anilistClient', () => ({ anilistFetchCached: vi.fn() }))
 import { anilistFetchCached } from '../../../utils/anilistClient'
 import { TABS, readView, withView, viewKey, archiveHref, currentPage, yearRange, yearGroups, loadBatch } from '../archiveModel'
 import { anilistVariables, createAnilistSource } from '../anilistSource'
-import { tmdbSource, tmdbParams, mergeQueues, archiveGenre, isLongRunningShow } from '../../../pages/Midgard/archiveSource'
-import { isoDay } from '../../../pages/Midgard/midgardData'
+import { mergeQueues, archiveGenre, isLongRunningShow } from '../../../pages/TmdbRealm/archiveSource'
+import { isoDay } from '../../../pages/TmdbRealm/tmdb'
+import { midgard } from '../../../pages/Midgard/realm'
+
+const tmdbSource = midgard.source
 
 const params = q => new URLSearchParams(q)
 const view = v => ({ tab: 'airing', type: 'all', genre: '', year: '', ...v })
@@ -85,7 +88,7 @@ describe('AniList', () => {
 describe('TMDB', () => {
   it('asks for each tab', () => {
     const today = isoDay()
-    const p = (kind, v) => tmdbParams(kind, view(v), 1)
+    const p = (kind, v) => tmdbSource.params(kind, view(v), 1)
     expect(p('tv', {})).toMatchObject({ with_original_language: 'ko|zh|cn|ja', sort_by: 'popularity.desc', 'air_date.gte': isoDay(-7), 'first_air_date.lte': today })
     expect(p('movie', {})).toMatchObject({ 'primary_release_date.gte': isoDay(-60), 'primary_release_date.lte': today })
     // Trending: the past year's titles, unless a year is chosen
@@ -101,8 +104,8 @@ describe('TMDB', () => {
     expect(p('tv', { tab: 'recent', year: String(year) })['first_air_date.lte']).toBe(today)
   })
   it('leaves out wrestling and long-running variety shows', () => {
-    expect(tmdbParams('tv', view({}), 1).without_keywords).toBe('367574,221524,191498')
-    expect(tmdbParams('movie', view({}), 1).without_keywords).toBeUndefined()
+    expect(tmdbSource.params('tv', view({}), 1).without_keywords).toBe('367574,221524,191498')
+    expect(tmdbSource.params('movie', view({}), 1).without_keywords).toBeUndefined()
     const show = (first_air_date, genre_ids) => isLongRunningShow({ first_air_date, genre_ids })
     expect([show('2014-04-23', [35]), show('1995-04-15', []), show('2002-04-09', [10762])]).toEqual([true, true, true])
     // Long-running dramas, and new series TMDB hasn't given a genre yet, stay

@@ -4,6 +4,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { COMPARE_MAX, compareRows, fetchCompare, parseCompareIds, compareToken, writeCompareSet } from '../utils/compare'
+import { isTmdbRealm } from '../utils/tmdbRules'
 import { REALM_META, infoHref, themeVars } from './featureTheme'
 import './Features.css'
 import './ComparePage.css'
@@ -11,7 +12,7 @@ import './ComparePage.css'
 const LOWER_IS_BETTER = new Set(['rank'])
 
 /**
- * realm: 'anime' | 'manga' | 'drama'
+ * realm: a REALM_META key
  * theme: the realm's palette `C`
  * search(query, signal): resolves [{ id, kind?, title, cover, year, format }]
  * entries: the user's list for this realm, or null when signed out
@@ -69,7 +70,7 @@ export default function ComparePage({ realm, theme, search, entries = null }) {
   const layout = rowsFor(realm, shown)
   const mine = it => {
     if (!entries) return null
-    const e = entries.find(x => String(x[meta.idKey]) === String(it.id) && (realm !== 'drama' || (x.tmdbKind || 'tv') === it.kind))
+    const e = entries.find(x => String(x[meta.idKey]) === String(it.id) && (!isTmdbRealm(realm) || (x.tmdbKind || 'tv') === it.kind))
     return e || false
   }
 

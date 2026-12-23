@@ -11,18 +11,18 @@ import Counter from '../../components/Counter'
 import WorldBackdrop, { Knot } from '../../components/WorldBackdrop'
 import { fetchHistoryYear, summariseHistory, dayKey, unitsOf } from '../../utils/history'
 import { calendarDate, fullDate } from '../../utils/display'
-import { entryHref } from '../../components/featureTheme'
+import { REALM_KEYS, entryHref } from '../../components/featureTheme'
 import './Analytics.css'
 
-const API = { anime: '/api/media/anime', manga: '/api/media/manga', drama: '/api/media/drama' }
-const AVG_MINUTES = { anime: 24, manga: 5, drama: 65 }
-const MOVIE_MINUTES = { anime: 100, drama: 115 }
+const AVG_MINUTES = { anime: 24, manga: 5, drama: 65, screen: 45 }
+const MOVIE_MINUTES = { anime: 100, drama: 115, screen: 110 }
 
 const REALMS = [
   { key: 'all', label: 'All Realms', short: 'All', rune: 'ᛃ', color: '#E9C46A' },
   { key: 'anime', label: 'Alfheim', short: 'Alfheim', rune: 'ᚨ', color: '#7DF2C4', unit: 'episodes', plan: 'Plan to Watch' },
   { key: 'manga', label: 'Valhalla', short: 'Valhalla', rune: 'ᚹ', color: '#FF9F5A', unit: 'chapters', plan: 'Plan to Read' },
   { key: 'drama', label: 'Midgard', short: 'Midgard', rune: 'ᛗ', color: '#5CC8FF', unit: 'episodes', plan: 'Plan to Watch' },
+  { key: 'screen', label: 'Jotunheim', short: 'Jotunheim', rune: 'ᚦ', color: '#B59BFF', unit: 'episodes', plan: 'Plan to Watch' },
 ]
 // Same validated status colours as the current page
 const STATUS = [
@@ -228,7 +228,7 @@ export default function AnalyticsPage() {
   const isCompact = useIsCompact()
   usePageTitle('Analytics')
 
-  const [data, setData] = useState({ anime: [], manga: [], drama: [] })
+  const [data, setData] = useState({})
   // Whose data is loaded, so switching accounts shows loading, not old numbers
   const [loadedFor, setLoadedFor] = useState(null)
   const [failed, setFailed] = useState([]) // realms whose list failed to load
@@ -246,14 +246,13 @@ export default function AnalyticsPage() {
   useEffect(() => {
     if (!userKey) return undefined
     let live = true
-    const keys = ['anime', 'manga', 'drama']
-    Promise.allSettled(keys.map(k => axios.get(API[k]))).then(rs => {
+    Promise.allSettled(REALM_KEYS.map(k => axios.get(`/api/media/${k}`))).then(rs => {
       if (!live) return
       const next = {}
       const bad = []
       rs.forEach((r, i) => {
-        next[keys[i]] = r.status === 'fulfilled' && Array.isArray(r.value.data) ? r.value.data : []
-        if (r.status === 'rejected') bad.push(keys[i])
+        next[REALM_KEYS[i]] = r.status === 'fulfilled' && Array.isArray(r.value.data) ? r.value.data : []
+        if (r.status === 'rejected') bad.push(REALM_KEYS[i])
       })
       setData(next)
       setFailed(bad)
@@ -270,7 +269,7 @@ export default function AnalyticsPage() {
   const unit = realm === 'manga' ? 'chapters' : realm === 'all' ? 'episodes & chapters' : 'episodes'
 
   const entries = useMemo(() => {
-    const types = realm === 'all' ? ['anime', 'manga', 'drama'] : [realm]
+    const types = realm === 'all' ? REALM_KEYS : [realm]
     return types.flatMap(t => (data[t] || []).map(e => ({ ...e, __type: t })))
   }, [data, realm])
 
@@ -355,6 +354,7 @@ export default function AnalyticsPage() {
     entries.forEach(e => {
       const k = e.__type === 'anime' ? (e.format === 'Movie' ? 'Anime film' : e.format === 'Series' ? 'Anime series' : `Anime ${e.format || ''}`.trim())
         : e.__type === 'manga' ? (e.type || 'Manga')
+        : e.__type === 'screen' ? `English ${e.format === 'Special' ? 'TV movie' : isFilm(e) ? 'movie' : 'series'}`
         : `${e.type || 'Drama'}${isFilm(e) ? ' film' : ''}`
       m[k] = (m[k] || 0) + 1
     })
@@ -420,7 +420,7 @@ export default function AnalyticsPage() {
               <Knot pos="tl" /><Knot pos="tr" /><Knot pos="bl" /><Knot pos="br" />
               <span className="ya-none-rune" aria-hidden="true">ᛊ</span>
               <h1>Analytics</h1>
-              <p>Sign in to see the saga of everything you track, drawn from all three realms.</p>
+              <p>Sign in to see the saga of everything you track, drawn from every realm.</p>
               <button type="button" className="ya-rune-btn" onClick={() => navigate('/profile', { state: { from: '/analytics' } })}>
                 <span className="ya-orn" aria-hidden="true" /><span>Sign In</span><span className="ya-orn" aria-hidden="true" />
               </button>
@@ -430,7 +430,7 @@ export default function AnalyticsPage() {
       </div>
     )
   }
-  const loadFailed = realm === 'all' ? failed.length === 3 : failed.includes(realm)
+  const loadFailed = realm === 'all' ? failed.length === REALM_KEYS.length : failed.includes(realm)
 
   const rangeLabel = RANGES.find(r => r.key === range).label.toLowerCase()
   // Only about a year of history is read, so "all time" says where it starts
@@ -438,7 +438,7 @@ export default function AnalyticsPage() {
   const hoursRange = s.rangeEvents.length ? s.rangeMinutes / 60 : null
   const totalHours = s.minutes / 60
   const statusCounts = STATUS.map(st => ({ ...st, n: s.counts[st.key] }))
-  const perRealmStatus = ['anime', 'manga', 'drama'].map(k => ({
+  const perRealmStatus = REALM_KEYS.map(k => ({
     realm: realmOf(k),
     counts: STATUS.map(st => ({ ...st, n: (data[k] || []).filter(e => statusOf({ ...e, __type: k }) === st.key).length })),
   }))
@@ -460,7 +460,7 @@ export default function AnalyticsPage() {
           <h1 id="yz-h1" className="yz-h1">
             {loadFailed ? <>Couldn&rsquo;t load {realm === 'all' ? 'your lists' : R.label}</> : empty ? <>Nothing tracked in {R.label} yet</> : (
               <>
-                {fmt(entries.length)} titles across {realm === 'all' ? 'three realms' : R.label}.{' '}
+                {fmt(entries.length)} titles across {realm === 'all' ? 'four realms' : R.label}.{' '}
                 <em>{s.finishedInRange.length}</em> finished {range === 'all' ? 'in all' : rangeLabel}
                 {hoursRange != null && range !== 'all' ? <>, about <em>{fmt(hoursRange)}</em> hours spent</> : null}.
               </>

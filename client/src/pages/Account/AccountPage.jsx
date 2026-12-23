@@ -6,6 +6,7 @@ import axios from 'axios'
 import { useAuth } from '../../context/AuthContext'
 import { usePageTitle } from '../../hooks/usePageTitle'
 import WorldBackdrop, { Knot, NAME_RUNES } from '../../components/WorldBackdrop'
+import { REALM_KEYS, REALM_META } from '../../components/featureTheme'
 import { CodeInput, StrengthMeter } from '../Profile/AuthParts'
 import {
   readTextFile, parseMalXml, malRowsToEntries, anilistUserEntries, parseBackup,
@@ -255,7 +256,7 @@ function EmailForm({ summary, onDone }) {
 }
 
 // ── Backup & import ───────────────────────────────────────────────────────────
-const REALM_OF = { anime: 'Alfheim (anime)', manga: 'Valhalla (manga)', drama: 'Midgard (dramas)' }
+const REALM_OF = Object.fromEntries(REALM_KEYS.map(k => [k, `${REALM_META[k].name} (${REALM_META[k].sub.toLowerCase()})`]))
 
 async function sendInChunks(type, entries, onProgress) {
   const total = { added: 0, skipped: 0, invalid: 0 }
@@ -304,7 +305,7 @@ function BackupSection() {
       const text = await readTextFile(file)
       if (source === 'backup') {
         const data = parseBackup(text)
-        const batches = ['anime', 'manga', 'drama'].map(type => ({ type, entries: data[type] })).filter(b => b.entries.length)
+        const batches = REALM_KEYS.map(type => ({ type, entries: data[type] })).filter(b => b.entries.length)
         if (!batches.length) throw new Error('That backup has no entries.')
         setPlan({ batches, unmatched: [] })
       } else {

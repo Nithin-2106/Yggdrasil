@@ -4,6 +4,7 @@ import { useEffect, useId, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { Link } from 'react-router-dom'
 import { findGaps } from '../utils/gaps'
+import { isTmdbRealm } from '../utils/tmdbRules'
 import { themeVars } from './featureTheme'
 import { useFeatureDialog } from './useFeatureDialog'
 import { I } from './FeatureIcons'
@@ -21,7 +22,7 @@ const addKey = node => `a${node.kind || ''}${node.id}`
 
 /**
  * realm: key for remembering results; entries: the realm's list
- * run({ onProgress, signal }): optional custom checker (Midgard); default is
+ * run({ onProgress, signal }): optional custom checker (the TMDB realms); default is
  *   the AniList check over `entries`
  * nodeHref(node) / entryHref(entry): Info links
  * onAdd(node): adds a title to Plan to Watch/Read (resolve on success)
@@ -80,7 +81,7 @@ export default function GapsDialog({ realm, theme, entries, run, nodeHref, entry
         <div className="yf-dialog-b">
           {!res && !progress && (
             <div className="yf-preview">
-              <span>Checks each title in your list against {realm === 'drama' ? 'TMDB' : 'AniList'}. Large lists take a minute.</span>
+              <span>Checks each title in your list against {isTmdbRealm(realm) ? 'TMDB' : 'AniList'}. Large lists take a minute.</span>
               <div><button type="button" className="yf-btn is-primary" data-autofocus onClick={start}>{I.search}<span>Run the check</span></button></div>
             </div>
           )}

@@ -13,6 +13,7 @@ import Yggdrasil   from './pages/Yggdrasil/Yggdrasil'
 const Alfheim     = lazy(() => import('./pages/Alfheim/Alfheim'))
 const Valhalla    = lazy(() => import('./pages/Valhalla/Valhalla'))
 const Midgard     = lazy(() => import('./pages/Midgard/Midgard'))
+const Jotunheim   = lazy(() => import('./pages/Jotunheim/Jotunheim'))
 const ProfilePage = lazy(() => import('./pages/Profile/ProfilePage'))
 const AnalyticsPage = lazy(() => import('./pages/Analytics/AnalyticsPage'))
 const OraclePage = lazy(() => import('./pages/Oracle/OraclePage'))
@@ -91,6 +92,7 @@ function App() {
             <Route path="/alfheim/*"  element={<Alfheim />} />
             <Route path="/valhalla/*" element={<Valhalla />} />
             <Route path="/midgard/*"  element={<Midgard />} />
+            <Route path="/jotunheim/*" element={<Jotunheim />} />
             <Route path="/profile"    element={<ProfilePage />} />
             <Route path="/analytics"  element={<AnalyticsPage />} />
             <Route path="/oracle"     element={<OraclePage />} />

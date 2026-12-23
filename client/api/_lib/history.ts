@@ -2,12 +2,11 @@
 // handlers after a create or update; failures are logged, never surfaced, so
 // history can't break saving.
 import HistoryEvent from './models/HistoryEvent.js'
+import { EXTERNAL_ID, hasTmdbKind, type MediaType as Realm } from './models/mediaModels.js'
 
-type Realm = 'anime' | 'manga' | 'drama'
 type Doc = Record<string, unknown> & { _id: unknown; userId: unknown }
 
-const PROGRESS_FIELD: Record<Realm, string> = { anime: 'episodes', manga: 'chapters', drama: 'episodes' }
-const EXTERNAL_ID: Record<Realm, string> = { anime: 'anilistId', manga: 'anilistId', drama: 'tmdbId' }
+const PROGRESS_FIELD: Record<Realm, string> = { anime: 'episodes', manga: 'chapters', drama: 'episodes', screen: 'episodes' }
 
 const progressOf = (realm: Realm, d: Doc | null | undefined): number => {
   const p = d?.[PROGRESS_FIELD[realm]] as { current?: number } | undefined
@@ -20,7 +19,7 @@ function base(realm: Realm, d: Doc) {
     realm,
     entryId: d._id,
     externalId: (d[EXTERNAL_ID[realm]] as number | null | undefined) ?? null,
-    ...(realm === 'drama' ? { tmdbKind: (d.tmdbKind as string) || 'tv' } : {}),
+    ...(hasTmdbKind(realm) ? { tmdbKind: (d.tmdbKind as string) || 'tv' } : {}),
     title: String(d.title || ''),
     coverImage: String(d.coverImage || ''),
     status: String(d.status || ''),
@@ -40,12 +39,12 @@ function historyEventsFor(realm: Realm, beforeIn: object | null, afterIn: object
     if (typeof after.rating === 'number') events.push({ ...b, kind: 'rating', from: null, to: after.rating, at })
     return events
   }
-  // A new Midgard season restarts episode counts: count it from 0, not as a step back.
+  // A new season (Midgard, Jotunheim) restarts episode counts: count it from 0, not as a step back.
   const seasonOf = (d: Doc) => (d.season as { current?: number } | undefined)?.current ?? null
   // Only naming the season (or going back to the whole show) isn't a new one.
   const s0 = seasonOf(before)
   const s1 = seasonOf(after)
-  const newSeason = realm === 'drama' && s0 != null && s1 != null && s0 !== s1
+  const newSeason = hasTmdbKind(realm) && s0 != null && s1 != null && s0 !== s1
   const p0 = newSeason ? 0 : progressOf(realm, before)
   const p1 = progressOf(realm, after)
   if (p1 !== p0) events.push({ ...b, kind: 'progress', from: p0, to: p1, at })

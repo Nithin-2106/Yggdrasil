@@ -1,6 +1,6 @@
 // The Dashboards' Explore rail: a handful of random titles drawn from a
 // broad pool (each realm builds its own, see the Dashboard bundles). Plain
-// functions only, shared by Alfheim, Valhalla and Midgard.
+// functions only, shared by every realm.
 //
 // What a draw guarantees, in order of importance (each rule is relaxed only
 // when the pool is too small to keep it):

@@ -1,10 +1,13 @@
 import mongoose, { Document, Model, Types } from 'mongoose'
 
-type Top10Region = 'Korean' | 'Chinese' | 'Japanese'
+// Midgard keeps a Top 10 per region, Jotunheim one for series and one for movies
+const REGIONS = ['Korean', 'Chinese', 'Japanese', 'Series', 'Movies'] as const
+type Top10Region = typeof REGIONS[number]
 
 interface ITop10Entry {
   position: number
   tmdbId: number | null
+  tmdbKind?: 'tv' | 'movie'
   title: string
   coverImage: string
   year: number | null
@@ -20,6 +23,7 @@ interface ITop10 extends Document {
 const top10EntrySchema = new mongoose.Schema<ITop10Entry>({
   position:   { type: Number, required: true },
   tmdbId:     { type: Number, default: null },
+  tmdbKind:   { type: String, enum: ['tv', 'movie'] },
   title:      { type: String, default: '' },
   coverImage: { type: String, default: '' },
   year:       { type: Number, default: null },
@@ -27,7 +31,7 @@ const top10EntrySchema = new mongoose.Schema<ITop10Entry>({
 }, { _id: false })
 
 const top10Schema = new mongoose.Schema<ITop10>({
-  region:  { type: String, enum: ['Korean', 'Chinese', 'Japanese'], required: true },
+  region:  { type: String, enum: REGIONS, required: true },
   entries: [top10EntrySchema],
   userId:  { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true },
 }, { timestamps: true })

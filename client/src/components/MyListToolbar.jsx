@@ -1,4 +1,4 @@
-// The controls above My List, one blueprint for all three realms (only the
+// The controls above My List, one blueprint for every realm (only the
 // palette differs):
 //
 //   1. status tabs: one segmented strip with counts (scrolls sideways on

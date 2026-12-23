@@ -1,4 +1,4 @@
-// How My List is sorted, one blueprint for all three realms (only the
+// How My List is sorted, one blueprint for every realm (only the
 // palette differs): the table's column headers and the options in the Sort
 // sheet. Both cycle a column the same way: sorted, reversed, not sorted.
 import { useRef } from 'react'

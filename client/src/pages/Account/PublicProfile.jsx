@@ -12,9 +12,9 @@ import { radioKeys } from '../../utils/radioKeys'
 const REALMS = [
   { id: 'anime', name: 'Alfheim', sub: 'Anime', rune: 'ᚨ', accent: '#9ff5dc', unit: 'episodes' },
   { id: 'manga', name: 'Valhalla', sub: 'Manga', rune: 'ᛏ', accent: '#f3c969', unit: 'chapters' },
-  { id: 'drama', name: 'Midgard', sub: 'Dramas', rune: 'ᛗ', accent: '#7cc4ff', unit: 'episodes' },
+  { id: 'drama', name: 'Midgard', sub: 'Dramas', rune: 'ᛗ', accent: '#7cc4ff', unit: 'episodes', tabs: ['Korean', 'Chinese', 'Japanese'] },
+  { id: 'screen', name: 'Jotunheim', sub: 'Series & movies', rune: 'ᚦ', accent: '#b59bff', unit: 'episodes', tabs: ['Series', 'Movies'] },
 ]
-const REGIONS = ['Korean', 'Chinese', 'Japanese']
 
 function TopRow({ entries, accent }) {
   if (!entries?.length) return <p className="ya-p ya-small">No Top 10 yet.</p>
@@ -32,8 +32,9 @@ function TopRow({ entries, accent }) {
 }
 
 function RealmBlock({ realm, stats, top10 }) {
-  const [region, setRegion] = useState(() => REGIONS.find(r => top10?.[r]?.length) || 'Korean')
-  const entries = realm.id === 'drama' ? top10?.[region] : top10
+  const { tabs } = realm
+  const [tab, setTab] = useState(() => tabs?.find(t => top10?.[t]?.length) || tabs?.[0])
+  const entries = tabs ? top10?.[tab] : top10
   return (
     <section className="ya-card" style={{ '--accent': realm.accent }} aria-labelledby={`ypp-${realm.id}`}>
       <header className="ya-card-h">
@@ -49,10 +50,10 @@ function RealmBlock({ realm, stats, top10 }) {
         <div><dt>{realm.unit === 'chapters' ? 'Chapters' : 'Episodes'}</dt><dd>{Math.round(stats.progress).toLocaleString()}</dd></div>
         <div><dt>Avg rating</dt><dd>{stats.meanRating ?? '—'}</dd></div>
       </dl>
-      {realm.id === 'drama' && (
-        <div className="ya-seg is-small" role="radiogroup" onKeyDown={radioKeys} aria-label="Top 10 region">
-          {REGIONS.map(r => (
-            <button key={r} type="button" role="radio" aria-checked={region === r} className={region === r ? 'is-on' : ''} onClick={() => setRegion(r)}>{r}</button>
+      {tabs && (
+        <div className="ya-seg is-small" role="radiogroup" onKeyDown={radioKeys} aria-label="Top 10 of">
+          {tabs.map(t => (
+            <button key={t} type="button" role="radio" aria-checked={tab === t} className={tab === t ? 'is-on' : ''} onClick={() => setTab(t)}>{t}</button>
           ))}
         </div>
       )}
@@ -121,7 +122,7 @@ export default function PublicProfile() {
                   <div className="yp-braid" aria-hidden="true" />
                 </div>
                 <div className="ya-body">
-                  {REALMS.map(r => <RealmBlock key={r.id} realm={r} stats={data.stats[r.id]} top10={data.top10[r.id]} />)}
+                  {REALMS.filter(r => data.stats[r.id]).map(r => <RealmBlock key={r.id} realm={r} stats={data.stats[r.id]} top10={data.top10[r.id]} />)}
                   <p className="ya-foot-link"><Link to="/">Start your own saga on Yggdrasil</Link></p>
                 </div>
               </>

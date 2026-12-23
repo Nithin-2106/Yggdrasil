@@ -1,4 +1,4 @@
-// What differs between the three realms, for the specs that run in each.
+// What differs between the realms, for the specs that run in each.
 // Titles come from the fixtures (anilistData.js, tmdb.js).
 export const REALMS = [
   {
@@ -45,5 +45,20 @@ export const REALMS = [
     top10Slot: 'Add drama to Top 10 slot 1',
     top10Query: 'Reply 1988',
     top10Title: 'Reply 1988',
+  },
+  {
+    key: 'jotunheim',
+    name: 'Jotunheim',
+    path: '/jotunheim',
+    spotlight: 'Spotlight: trending series',
+    searchBox: ['combobox', 'Search series'],
+    query: 'breaking',
+    title: 'Breaking Bad',
+    infoId: 70065,
+    active: 'Watching',
+    progress: 'Episodes watched',
+    top10Slot: 'Add title to Top 10 slot 1',
+    top10Query: 'Severance',
+    top10Title: 'Severance',
   },
 ]

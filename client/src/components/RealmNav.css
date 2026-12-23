@@ -1,6 +1,6 @@
 /* The realms' shared navbar (RealmNav.jsx) and its search (NavSearch.jsx).
    Colours and fonts come from the realm's theme as --rn-* variables, so the
-   blueprint is identical in Alfheim, Valhalla and Midgard and only the
+   blueprint is identical in every realm and only the
    palette changes.
 
    Desktop (1024px+), one flex row:

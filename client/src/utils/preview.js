@@ -4,6 +4,8 @@
 import { anilistFetchCached } from './anilistClient'
 import { withCache } from './apiCache'
 import { safeFetch } from './tmdbSearch'
+import { isTmdbRealm } from './tmdbRules'
+import { REALM_KEYS, REALM_META, filmWord } from '../components/featureTheme'
 
 const DAY = 24 * 60 * 60 * 1000
 
@@ -63,17 +65,17 @@ function fromAniList(m, realm) {
   }
 }
 
-function fromTmdb(d, kind) {
+function fromTmdb(d, kind, realm) {
   if (!d) return null
   const film = kind === 'movie'
   const date = film ? d.release_date : d.first_air_date
   return {
-    realm: 'drama',
+    realm,
     title: (film ? d.title : d.name) || 'Untitled',
     cover: d.poster_path ? `https://image.tmdb.org/t/p/w342${d.poster_path}` : '',
     color: null,
     year: date ? Number(date.slice(0, 4)) : null,
-    format: film ? 'Film' : 'Series',
+    format: film ? filmWord(realm) : 'Series',
     status: film ? '' : (d.status === 'Returning Series' ? 'Airing' : d.status === 'Ended' ? 'Finished' : d.status || ''),
     count: film
       ? (d.runtime ? `${d.runtime} min` : '')
@@ -87,15 +89,15 @@ function fromTmdb(d, kind) {
   }
 }
 
-/** realm 'anime' | 'manga' | 'drama'; kind 'tv' | 'movie' for dramas. Resolves a summary or null. */
+/** `kind` is 'tv' or 'movie', for the realms on TMDB. Resolves a summary or null. */
 export function fetchPreview(realm, id, kind = 'tv') {
   if (id == null || id === '') return Promise.resolve(null)
-  if (realm === 'drama') {
+  if (isTmdbRealm(realm)) {
     const k = kind === 'movie' ? 'movie' : 'tv'
-    return withCache(`preview:tmdb:${k}:${id}`, DAY, async () => {
+    return withCache(`preview:tmdb:${realm}:${k}:${id}`, DAY, async () => {
       const d = await safeFetch(`/api/tmdb?path=${k}/${encodeURIComponent(id)}`, 8000)
       if (!d) throw new Error('TMDB didn’t answer')
-      return fromTmdb(d, k)
+      return fromTmdb(d, k, realm)
     })
   }
   const n = Number(id)
@@ -104,7 +106,7 @@ export function fetchPreview(realm, id, kind = 'tv') {
     .then(data => fromAniList(data?.Media, realm))
 }
 
-const REALM_OF_PATH = { alfheim: 'anime', valhalla: 'manga', midgard: 'drama' }
+const REALM_OF_PATH = Object.fromEntries(REALM_KEYS.map(r => [REALM_META[r].path, r]))
 
 /**
  * The title a link points at, or null: `/alfheim?page=Info&id=1` or an
@@ -115,16 +117,15 @@ export function previewTarget(el) {
   const data = el.getAttribute?.('data-preview')
   if (data) {
     const [realm, id, kind] = data.split(':')
-    return REALM_META_KEYS.has(realm) && id ? { realm, id, kind: kind || 'tv' } : null
+    return REALM_KEYS.includes(realm) && id ? { realm, id, kind: kind || 'tv' } : null
   }
   const href = el.getAttribute?.('href')
   if (!href) return null
   let url
   try { url = new URL(href, window.location.origin) } catch { return null }
   if (url.origin !== window.location.origin) return null
-  const realm = REALM_OF_PATH[url.pathname.replace(/^\/+|\/+$/g, '')]
+  const realm = REALM_OF_PATH[`/${url.pathname.replace(/^\/+|\/+$/g, '')}`]
   if (!realm || url.searchParams.get('page') !== 'Info') return null
   const id = url.searchParams.get('id')
   return id ? { realm, id, kind: url.searchParams.get('kind') === 'movie' ? 'movie' : 'tv' } : null
 }
-const REALM_META_KEYS = new Set(['anime', 'manga', 'drama'])

@@ -1,6 +1,6 @@
 # Yggdrasil
 
-**A personal media tracker for anime, manga, and Asian dramas — three Norse-themed realms, one consistent design system, and a hardened serverless backend.**
+**A personal media tracker for anime, manga, Asian dramas, and English series and movies — four Norse-themed realms, one consistent design system, and a hardened serverless backend.**
 
 [![CI](https://github.com/Nithin-2106/Yggdrasil/actions/workflows/ci.yml/badge.svg)](https://github.com/Nithin-2106/Yggdrasil/actions/workflows/ci.yml)
 
@@ -12,7 +12,7 @@
 
 *30-second version, for anyone skimming:*
 
-- **Full-stack TypeScript/JavaScript** app — React 19 frontend, Vercel serverless backend, MongoDB Atlas, three realms
+- **Full-stack TypeScript/JavaScript** app — React 19 frontend, Vercel serverless backend, MongoDB Atlas, four realms
 - **JWT authentication** with rate-limited login/register and ownership-scoped data access on every route
 - **Zod-validated, rate-limited, Sentry-monitored API** with a Vitest + GitHub Actions CI pipeline (lint → test → build)
 - **Installable PWA** with a Workbox service worker and a partial TypeScript migration across the backend
@@ -48,13 +48,14 @@ I originally built Yggdrasil because existing trackers split anime, manga, and A
 
 ## What it does
 
-Yggdrasil tracks status, progress, ratings, reviews, rewatch counts, custom tags, and curated Top 10 lists — split across three realms:
+Yggdrasil tracks status, progress, ratings, reviews, rewatch counts, custom tags, and curated Top 10 lists — split across four realms:
 
 | Realm | Content | API |
 |---|---|---|
 | **Alfheim** | Anime | AniList GraphQL |
 | **Valhalla** | Manga · Manhwa · Manhua | AniList GraphQL |
 | **Midgard** | K/C/J-Dramas | TMDB |
+| **Jotunheim** | English series and movies | TMDB |
 
 Every realm ships the same page set: a Dashboard (trending, currently watching, Top 10, explore-and-shuffle), an Archive (airing, trending, most popular, top rated, recent and upcoming, by type, genre and year), live Search, a detail-rich Info page, and a sortable/filterable My List table.
 
@@ -89,7 +90,7 @@ client/
 │   ├── mangaupdates.js         MangaUpdates proxy (latest chapters, releases)
 │   └── tmdb.js                 server-side TMDB proxy (bypasses geo-block)
 └── src/
-    ├── pages/{Alfheim,Valhalla,Midgard}/   Dashboard · Archive · Search · Info · MyList
+    ├── pages/{Alfheim,Valhalla,Midgard,Jotunheim,TmdbRealm}/   Dashboard · Archive · Search · Info · MyList
     └── components/                          shared UI (Counter, ErrorBoundary, ProfileIcon)
 ```
 
@@ -108,7 +109,7 @@ client/
 
 ## Core design decisions
 
-- **Midgard is the reference implementation.** New UX/architecture patterns land there first, then get ported to Alfheim and Valhalla, so the three realms never drift into inconsistent behavior.
+- **One layout, four palettes.** The realms look and work the same; only colours, artwork and titles differ. Midgard and Jotunheim run on the same code (`pages/TmdbRealm`), each adding only its settings, palette and backdrop.
 - **No standalone "add" form** — entries are only created from a real title (an Info page, a quick add, or an import), keeping metadata (cover, id, year) always sourced from the real API record rather than typed by hand.
 - **Top 10 lists are fixed at exactly 10 slots**, never dynamic, matching how the person actually thinks about a "top 10."
 - **Realm navigation lives in the URL** (`useSearchParams`), not just component state, so the browser back button behaves correctly.

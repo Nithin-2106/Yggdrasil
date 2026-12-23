@@ -3,7 +3,8 @@
 // you rated highest, weighted by how much you liked each, nudged towards the
 // genres you rate above your average and away from the ones you drop.
 import { anilistFetchCached } from './anilistClient'
-import { fetchRecommendations, BLOCKED_GENRES } from './tmdbSearch'
+import { fetchRecommendations } from './tmdbSearch'
+import { TMDB_RULES, inRealm } from './tmdbRules'
 
 const MEDIA = `
   id type format status isAdult countryOfOrigin averageScore episodes chapters genres
@@ -165,10 +166,8 @@ export async function recommendAniList(lists, hidden = new Set(), perRealm = 12)
   }
 }
 
-const DRAMA_LANGS = new Set(['ko', 'zh', 'cn', 'ja'])
-
-/** Drama and film picks from TMDB recommendations of your top-rated titles. */
-export async function recommendDramas(list, hidden = new Set(), perRealm = 12) {
+/** Series and film picks for a TMDB realm, from the recommendations of your top-rated titles there. */
+export async function recommendTmdb(realm, list, hidden = new Set(), perRealm = 12) {
   const owned = new Set((list || []).map(e => `${e.tmdbKind || 'tv'}:${e.tmdbId}`))
   const seeds = pickSeeds(list || [], 'tmdbId', 6)
   const pool = new Map()
@@ -179,9 +178,8 @@ export async function recommendDramas(list, hidden = new Set(), perRealm = 12) {
     for (const r of results) {
       const k = r.media_type === 'movie' || r.media_type === 'tv' ? r.media_type : kind
       const key = `${k}:${r.id}`
-      if (owned.has(key) || hidden.has(`drama:${key}`)) continue
-      if (!DRAMA_LANGS.has(String(r.original_language || '').toLowerCase())) continue
-      if ((r.genre_ids || []).some(g => BLOCKED_GENRES.has(g))) continue
+      if (owned.has(key) || hidden.has(`${realm}:${key}`)) continue
+      if (!inRealm(TMDB_RULES[realm], r)) continue
       const cur = pool.get(key) || { item: { ...r, kind: k }, score: 0, because: [] }
       const add = s.weight * (0.6 + (Number(r.vote_average) || 0) / 20)
       cur.score += add
@@ -191,7 +189,7 @@ export async function recommendDramas(list, hidden = new Set(), perRealm = 12) {
   }
   const items = [...pool.entries()].map(([key, c]) => {
     const top = c.because.sort((a, b) => b.add - a.add)[0]
-    return { key, realm: 'drama', item: c.item, total: c.score + Math.min(0.3, (Number(c.item.popularity) || 0) / 500), seedTitle: top?.title, seeds: c.because.length }
+    return { key, realm, item: c.item, total: c.score + Math.min(0.3, (Number(c.item.popularity) || 0) / 500), seedTitle: top?.title, seeds: c.because.length }
   }).sort((a, b) => b.total - a.total).slice(0, perRealm)
   return { items, seeds: seeds.length, failed: failed > 0 && failed === seeds.length }
 }

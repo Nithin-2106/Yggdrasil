@@ -1,6 +1,6 @@
 import mongoose from 'mongoose'
 import { requireAuth } from './auth.js'
-import { MEDIA_MODELS, isMediaType } from './models/mediaModels.js'
+import { MEDIA_MODELS, EXTERNAL_ID, hasTmdbKind, isMediaType, type MediaType } from './models/mediaModels.js'
 import { validateBody, ValidationError } from './validate.js'
 import { MEDIA_SCHEMAS, MEDIA_UPDATE_SCHEMAS } from './schemas/media.js'
 import type { ApiRequest, ApiResponse } from './httpTypes.js'
@@ -10,9 +10,6 @@ import { moveHistory, recordHistory } from './history.js'
 function isDuplicateKey(err: unknown): boolean {
   return typeof err === 'object' && err !== null && (err as { code?: number }).code === 11000
 }
-
-// The external API id each media type is keyed by.
-const EXTERNAL_ID_FIELD = { anime: 'anilistId', manga: 'anilistId', drama: 'tmdbId' } as const
 
 // Resolves the Mongoose model for the current request's `type` param.
 // Writes a 404 and returns null if the type isn't recognized.
@@ -48,7 +45,7 @@ export function createListHandler() {
       // Optional ?anilistId= / ?tmdbId= narrows the list to that title, so an
       // Info page can check "is this in my list?" without downloading it all.
       const filter: Record<string, unknown> = { userId: user._id }
-      const idField = EXTERNAL_ID_FIELD[type as keyof typeof EXTERNAL_ID_FIELD]
+      const idField = EXTERNAL_ID[type as MediaType]
       const externalId = req.query[idField]
       if (typeof externalId === 'string' && externalId !== '') {
         const n = Number(externalId)
@@ -56,7 +53,7 @@ export function createListHandler() {
         filter[idField] = n
         // A film and a series can share a TMDB number.
         // (Dramas saved before films existed have no tmdbKind: they are series.)
-        if (type === 'drama') filter.tmdbKind = req.query.tmdbKind === 'movie' ? 'movie' : { $in: ['tv', null] }
+        if (hasTmdbKind(type as MediaType)) filter.tmdbKind = req.query.tmdbKind === 'movie' ? 'movie' : { $in: ['tv', null] }
       }
       const items = await Model.find(filter).sort({ title: 1 })
       return res.json(items)
@@ -65,11 +62,11 @@ export function createListHandler() {
     if (req.method === 'POST') {
       try {
         const data = validateBody(MEDIA_SCHEMAS[type as keyof typeof MEDIA_SCHEMAS], req.body)
-        const idField = EXTERNAL_ID_FIELD[type as keyof typeof EXTERNAL_ID_FIELD]
+        const idField = EXTERNAL_ID[type as MediaType]
         const externalId = (data as Record<string, unknown>)[idField]
         const wanted = (data as { tmdbKind?: string }).tmdbKind ?? 'tv'
         // Older dramas with no tmdbKind are series, so they count as 'tv' here
-        const kind = type === 'drama' ? { tmdbKind: wanted === 'tv' ? { $in: ['tv', null] } : wanted } : {}
+        const kind = hasTmdbKind(type as MediaType) ? { tmdbKind: wanted === 'tv' ? { $in: ['tv', null] } : wanted } : {}
         if (externalId != null && await Model.exists({ userId: user._id, [idField]: externalId, ...kind })) {
           return res.status(409).json({ message: 'This title is already in your list' })
         }
@@ -77,8 +74,8 @@ export function createListHandler() {
         // Undo after a delete sends the original added date: putting an entry
         // back isn't new watching. Its history was never removed, so it only
         // has to follow the entry to its new id.
-        if (!(data as { createdAt?: Date }).createdAt) await recordHistory(type as 'anime', null, item.toObject())
-        else await moveHistory(type as 'anime', item.toObject())
+        if (!(data as { createdAt?: Date }).createdAt) await recordHistory(type as MediaType, null, item.toObject())
+        else await moveHistory(type as MediaType, item.toObject())
         return res.status(201).json(item)
       } catch (err) {
         if (err instanceof ValidationError) return res.status(400).json({ message: err.message })
@@ -126,7 +123,7 @@ export function createItemHandler() {
           { returnDocument: 'after', runValidators: true }
         )
         if (!item) return res.status(404).json({ message: 'Not found' })
-        await recordHistory(type as 'anime', before as never, item.toObject())
+        await recordHistory(type as MediaType, before as never, item.toObject())
         return res.json(item)
       } catch (err) {
         if (err instanceof ValidationError) return res.status(400).json({ message: err.message })

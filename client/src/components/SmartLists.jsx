@@ -66,7 +66,7 @@ function useSlidingPill(activeId, enabled, chipKeys) {
 }
 
 /**
- * realm: 'anime' | 'manga' | 'drama'
+ * realm: a REALM_META key
  * entries: the realm's list
  * statuses / formats: the choices that realm uses (formats may include types
  *   such as Manhwa or Kdrama: either field matches)

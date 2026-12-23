@@ -15,6 +15,7 @@ const REALMS = [
   { id: 'anime', name: 'Alfheim', sub: 'Anime', rune: 'ᚨ', accent: '#9ff5dc', unit: 'episodes', path: '/alfheim', idKey: 'anilistId' },
   { id: 'manga', name: 'Valhalla', sub: 'Manga', rune: 'ᛏ', accent: '#f3c969', unit: 'chapters', path: '/valhalla', idKey: 'anilistId' },
   { id: 'drama', name: 'Midgard', sub: 'Dramas', rune: 'ᛗ', accent: '#7cc4ff', unit: 'episodes', path: '/midgard', idKey: 'tmdbId' },
+  { id: 'screen', name: 'Jotunheim', sub: 'Series & movies', rune: 'ᚦ', accent: '#b59bff', unit: 'episodes', path: '/jotunheim', idKey: 'tmdbId' },
 ]
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
 
@@ -25,7 +26,7 @@ const totalOf = e => (e.episodes?.total ?? e.chapters?.total ?? null)
 function infoLink(realm, e) {
   const id = e[realm.idKey]
   if (!id) return null
-  const kind = realm.id === 'drama' && e.tmdbKind === 'movie' ? '&kind=movie' : ''
+  const kind = realm.idKey === 'tmdbId' && e.tmdbKind === 'movie' ? '&kind=movie' : ''
   return `${realm.path}?page=Info&id=${id}${kind}`
 }
 

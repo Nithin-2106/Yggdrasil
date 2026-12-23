@@ -1,4 +1,4 @@
-// The Archive's tabs, filters and URL, shared by the three realms (no React
+// The Archive's tabs, filters and URL, shared by every realm (no React
 // or network here). Every realm has the same six tabs in the same order and
 // the same three filters; only the choices inside Type and Genre are its own.
 import { REALM_META } from '../featureTheme'

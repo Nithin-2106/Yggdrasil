@@ -4,7 +4,7 @@
 //              pages to jump to (desktop only)
 //   typing     "Search <this realm> for “q”" (what Enter does: the realm's
 //              own search, which records the recent search), titles from
-//              your three lists, the other two realms, and matching pages
+//              your lists, the other realms, and matching pages
 // The options come from searchOptions.js, shared with the Ctrl K palette.
 //
 // Keyboard: the input keeps focus (combobox + listbox with
@@ -15,9 +15,9 @@
 import { useEffect, useId, useMemo, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useAuth } from '../context/AuthContext'
-import { REALM_META } from './featureTheme'
+import { REALM_KEYS, REALM_META } from './featureTheme'
 import { commandShortcutLabel } from '../utils/globalUi'
-import { loadLists, listOptions, realmSearchOptions, REALM_KEYS, pageOptions, realmPagePath } from './searchOptions'
+import { loadLists, listOptions, realmSearchOptions, pageOptions, realmPagePath } from './searchOptions'
 
 const PATHS = {
   search: <><circle cx="10.5" cy="10.5" r="6.5" /><path d="M15.5 15.5 21 21" /></>,
@@ -36,7 +36,7 @@ function Glyph({ name, size = 16, strokeWidth = 1.8 }) {
 
 /**
  * Props:
- *   realmKey   'anime' | 'manga' | 'drama'
+ *   realmKey   a REALM_META key
  *   label      the field's accessible name ("Search anime")
  *   onSearch   q => runs the realm's own search
  *   recents    the realm's useRecentSearches() object

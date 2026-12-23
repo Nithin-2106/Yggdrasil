@@ -2,14 +2,14 @@
 // same stories told in another realm. Hiding a pick brings up the next one.
 import { useEffect, useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { recommendAniList, recommendDramas } from '../../utils/recommend'
+import { recommendAniList, recommendTmdb } from '../../utils/recommend'
+import { TMDB_REALMS, isTmdbRealm } from '../../utils/tmdbRules'
 import { addToPlan } from '../../utils/quickAdd'
 import { tmdbPosterProps } from '../../utils/display'
-import { REALM_META, infoHref } from '../../components/featureTheme'
+import { REALM_KEYS, REALM_META, filmWord, infoHref } from '../../components/featureTheme'
 import { Cover } from '../../components/SagaShell'
 
 const HIDDEN_KEY = 'ygg:fy-hidden:'
-const REALMS = Object.keys(REALM_META)
 
 const readHidden = uid => {
   try { return new Set(JSON.parse(localStorage.getItem(HIDDEN_KEY + uid) || '[]')) } catch { return new Set() }
@@ -29,15 +29,17 @@ function fromAniList(realm, c) {
   }
 }
 function fromTmdb(c) {
-  const { item } = c
+  const { item, realm } = c
   const poster = tmdbPosterProps(item.poster_path, '300px')
   return {
-    key: `drama:${c.key}`, realm: 'drama', item, kind: item.kind, title: item.name || item.title || item.original_name || 'Untitled',
-    cover: poster.src, srcSet: poster.srcSet, href: infoHref('drama', item.id, item.kind),
-    facts: facts([String(item.first_air_date || item.release_date || '').slice(0, 4), item.kind === 'movie' ? 'Film' : 'Series', item.vote_average && `★\u00a0${item.vote_average.toFixed(1)}`]),
+    key: `${realm}:${c.key}`, realm, item, kind: item.kind, title: item.name || item.title || item.original_name || 'Untitled',
+    cover: poster.src, srcSet: poster.srcSet, href: infoHref(realm, item.id, item.kind),
+    facts: facts([String(item.first_air_date || item.release_date || '').slice(0, 4), item.kind === 'movie' ? filmWord(realm) : 'Series', item.vote_average && `★\u00a0${item.vote_average.toFixed(1)}`]),
     from: c.seedTitle, others: c.seeds - 1,
   }
 }
+
+const fromRealm = tv => tv && { cards: tv.items.map(fromTmdb), seeds: tv.seeds, failed: tv.failed }
 
 const NONE = { anime: [], manga: [], cross: [], seeds: { anime: 0, manga: 0 }, failed: true }
 
@@ -50,17 +52,20 @@ function usePicks(lists, uid) {
     const hidden = readHidden(uid)
     const set = patch => { if (live) setFound(f => ({ ...(f.lists === lists && f.attempt === attempt ? f : {}), lists, attempt, ...patch })) }
     recommendAniList(lists, hidden).catch(() => NONE).then(al => set({ al }))
-    recommendDramas(lists.drama, hidden).catch(() => ({ items: [], seeds: 0, failed: true })).then(tv => set({ tv }))
+    for (const r of TMDB_REALMS) {
+      recommendTmdb(r, lists[r], hidden).catch(() => ({ items: [], seeds: 0, failed: true })).then(tv => set({ [r]: tv }))
+    }
     return () => { live = false }
   }, [lists, uid, attempt])
-  const { al, tv } = found.lists === lists && found.attempt === attempt ? found : {}
+  const { al, drama, screen } = found.lists === lists && found.attempt === attempt ? found : {}
   return useMemo(() => ({
     retry: () => setAttempt(n => n + 1),
     anime: al && { cards: al.anime.map(c => fromAniList('anime', c)), seeds: al.seeds.anime, failed: al.failed && !al.anime.length },
     manga: al && { cards: al.manga.map(c => fromAniList('manga', c)), seeds: al.seeds.manga, failed: al.failed && !al.manga.length },
-    drama: tv && { cards: tv.items.map(fromTmdb), seeds: tv.seeds, failed: tv.failed },
+    drama: fromRealm(drama),
+    screen: fromRealm(screen),
     cross: al ? al.cross.map(c => fromAniList(c.realm, c)) : [],
-  }), [al, tv])
+  }), [al, drama, screen])
 }
 
 export default function Picks({ lists, uid, realm, compact }) {
@@ -90,7 +95,7 @@ export default function Picks({ lists, uid, realm, compact }) {
     }
   }
 
-  const here = realm === 'all' ? REALMS : [realm]
+  const here = realm === 'all' ? REALM_KEYS : [realm]
   const waiting = here.some(r => !picks[r])
   const failed = here.filter(r => picks[r]?.failed)
   const open = r => (picks[r]?.cards || []).filter(c => !hidden.has(c.key))
@@ -119,7 +124,7 @@ export default function Picks({ lists, uid, realm, compact }) {
 
       {!waiting && failed.length > 0 && (
         <div className="sg-alert" role="alert">
-          <span>Couldn’t reach {[...new Set(failed.map(r => (r === 'drama' ? 'TMDB' : 'AniList')))].join(' or ')} for {failed.map(r => REALM_META[r].name).join(' and ')} picks.</span>
+          <span>Couldn’t reach {[...new Set(failed.map(r => (isTmdbRealm(r) ? 'TMDB' : 'AniList')))].join(' or ')} for {failed.map(r => REALM_META[r].name).join(' and ')} picks.</span>
           <button type="button" className="sg-btn" onClick={picks.retry}>Try again</button>
         </div>
       )}

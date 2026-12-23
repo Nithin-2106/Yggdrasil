@@ -86,7 +86,8 @@ function buildSchemas(withDefaults) {
     rereadCount: opt(z.number().int().nonnegative(), 0),
   })
 
-  const drama = z.object({
+  // Jotunheim's entries; Midgard's add their origin
+  const screen = z.object({
     ...base,
     tmdbId: z.number().int().nullable().optional(),
     tmdbKind: opt(z.enum(['tv', 'movie']), 'tv'),
@@ -95,13 +96,14 @@ function buildSchemas(withDefaults) {
       total: z.number().int().min(1).max(100).nullable().optional(),
     }).optional(),
     status: z.enum(['Watching', 'Completed', 'Dropped', 'Plan to Watch', 'On Hold']),
-    type: z.enum(['Kdrama', 'Cdrama', 'Jdrama']),
     format: z.enum(['Series', 'Movie', 'Special']),
     episodes: opt(progressSchema(), {}),
     rewatchCount: opt(z.number().int().nonnegative(), 0),
   })
 
-  return { anime, manga, drama }
+  const drama = screen.extend({ type: z.enum(['Kdrama', 'Cdrama', 'Jdrama']) })
+
+  return { anime, manga, drama, screen }
 }
 
 export const MEDIA_SCHEMAS = buildSchemas(true)
@@ -112,4 +114,5 @@ export const MEDIA_UPDATE_SCHEMAS = {
   anime: updateBase.anime.partial(),
   manga: updateBase.manga.partial(),
   drama: updateBase.drama.partial(),
+  screen: updateBase.screen.partial(),
 }

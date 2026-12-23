@@ -3,15 +3,15 @@
 import axios from 'axios'
 import { detectAnimeFormat } from './anilistAnimeSearch'
 import { detectMangaType, detectMangaFormat } from './anilistSearch'
-import { quickAddPayload } from '../pages/Midgard/entryShared'
-
-const PLAN_STATUS = { anime: 'Plan to Watch', manga: 'Plan to Read', drama: 'Plan to Watch' }
+import { quickAddPayload } from '../pages/TmdbRealm/entryShared'
+import { REALM_META } from '../components/featureTheme'
+import { TMDB_RULES } from './tmdbRules'
 
 /**
  * AniList-shaped item: { id, title, cover, format, episodes, chapters, year,
  * genres, countryOfOrigin }. Returns the request body for that realm.
  */
-export function anilistPayload(realm, item, status = PLAN_STATUS[realm]) {
+export function anilistPayload(realm, item, status = REALM_META[realm].plan) {
   const base = {
     title: item.title,
     anilistId: item.id,
@@ -38,13 +38,13 @@ function announceListChange(realm) {
 
 /**
  * realm 'anime' | 'manga': item is AniList-shaped (above).
- * realm 'drama': item is a TMDB result and `kind` is 'tv' or 'movie'.
+ * realm 'drama' | 'screen': item is a TMDB result and `kind` is 'tv' or 'movie'.
  * Resolves the created entry; rejects with a readable message.
  */
-export async function addToPlan(realm, item, { kind = 'tv', status } = {}) {
-  const body = realm === 'drama'
-    ? quickAddPayload(item, kind, status || PLAN_STATUS.drama)
-    : anilistPayload(realm, item, status || PLAN_STATUS[realm])
+export async function addToPlan(realm, item, { kind = 'tv', status = REALM_META[realm].plan } = {}) {
+  const body = TMDB_RULES[realm]
+    ? quickAddPayload(item, kind, status, TMDB_RULES[realm])
+    : anilistPayload(realm, item, status)
   try {
     const res = await axios.post(`/api/media/${realm}`, body)
     announceListChange(realm)

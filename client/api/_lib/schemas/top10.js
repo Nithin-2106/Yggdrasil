@@ -1,6 +1,6 @@
 import { z } from 'zod'
 
-// Shared across all three Top10 variants (anime/manga/drama-region)
+// Shared across the Top10 variants (anime, manga, TMDB regions)
 const baseSlotFields = {
   title: z.string().trim().max(500).optional().default(''),
   coverImage: z.string().trim().max(2048).optional().default(''),
@@ -20,9 +20,10 @@ export const mangaSlotSchema = z.object({
   format: z.string().trim().optional().default(''),
 })
 
-export const dramaSlotSchema = z.object({
+export const tmdbSlotSchema = z.object({
   ...baseSlotFields,
   tmdbId: z.number().int().nullable().optional(),
+  tmdbKind: z.enum(['tv', 'movie']).optional(),
   type: z.string().trim().optional().default(''),
 })
 
@@ -35,9 +36,20 @@ export const positionSchema = z
   .min(1, 'Position must be between 1 and 10')
   .max(10, 'Position must be between 1 and 10')
 
-// Midgard Top 10 regions (must match the Top10 model's enum).
-const TOP10_REGIONS = ['Korean', 'Chinese', 'Japanese']
-export const isTop10Region = (value) => TOP10_REGIONS.includes(value)
+// The Top 10 regions of the realms TMDB fills (must match the Top10 model's
+// enum).
+const TOP10_REGIONS = {
+  drama: ['Korean', 'Chinese', 'Japanese'],
+  screen: ['Series', 'Movies'],
+}
+export const isTop10Region = (value) => Object.values(TOP10_REGIONS).flat().includes(value)
+
+// A user's Top10 documents → { drama: { Korean: entries, … }, screen: { … } }
+export const byRealmAndRegion = (docs, entriesOf = d => d.entries) => Object.fromEntries(
+  Object.entries(TOP10_REGIONS).map(([realm, regions]) => [
+    realm,
+    Object.fromEntries(docs.filter(d => regions.includes(d.region)).map(d => [d.region, entriesOf(d)])),
+  ]))
 
 // A new Top 10 order: the current slot positions, listed in their new order
 // (e.g. [2, 1, 3, …] swaps the first two). Each position exactly once.

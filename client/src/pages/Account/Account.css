@@ -140,7 +140,7 @@
 }
 .yr-stat-v { font-size: clamp(24px, 5vw, 34px); color: var(--gold-hi); font-variant-numeric: tabular-nums; }
 .yr-stat-l { font-size: 9px; letter-spacing: .26em; text-transform: uppercase; color: var(--muted); }
-.yr-realms { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+.yr-realms { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; }
 .yr-realm { display: grid; gap: 4px; justify-items: center; padding: 14px 8px; border-radius: 14px; border: 1px solid color-mix(in srgb, var(--accent) 35%, transparent); background: color-mix(in srgb, var(--accent) 7%, transparent); min-width: 0; }
 .yr-realm-rune { font-size: 20px; color: var(--accent); }
 .yr-realm-name { font-size: 11px; letter-spacing: .22em; text-transform: uppercase; color: var(--text); }

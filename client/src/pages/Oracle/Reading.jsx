@@ -3,13 +3,14 @@
 // have barely tried.
 import { Link } from 'react-router-dom'
 import { REALM_META, entryHref } from '../../components/featureTheme'
+import { isTmdbRealm } from '../../utils/tmdbRules'
 import { Cover } from '../../components/SagaShell'
 import {
   MIN_RATED, blindSpots, blindSpotSentence, capitalise, comfortModel, creditCoverage, crowdSentence, fmtScore,
   genreCrowdSentence, plural, ratingOf, repeatsOf, sweetSpots, tagSentence,
 } from './tasteModel'
 
-const SOURCES = { all: ['al', 'tmdb'], anime: ['al'], manga: ['al'], drama: ['tmdb'] }
+const sourcesOf = realm => (realm === 'all' ? ['al', 'tmdb'] : isTmdbRealm(realm) ? ['tmdb'] : ['al'])
 const SOURCE_NAME = { al: 'AniList', tmdb: 'TMDB' }
 
 function Name({ e }) {
@@ -81,7 +82,7 @@ export default function Reading({ entries, overview, creators, crowd, credits, s
   const blind = blindSpots(entries, { prior })
   const coverage = creditCoverage(entries, credits)
 
-  const sources = SOURCES[realm].map(k => ({ name: SOURCE_NAME[k], ...status[k] }))
+  const sources = sourcesOf(realm).map(k => ({ name: SOURCE_NAME[k], ...status[k] }))
   const loading = sources.filter(s => s.state === 'loading')
   const offline = sources.some(s => s.state === 'offline')
   const bad = sources.filter(s => s.state === 'failed' || s.state === 'partial')
@@ -105,7 +106,7 @@ export default function Reading({ entries, overview, creators, crowd, credits, s
         <div className="or-cols">
           {(realm === 'all' || realm === 'anime') && <Makers title="Studios" rows={creators.studios} empty={nobody('No studio has two anime you rated yet.')} />}
           <Makers title={realm === 'manga' ? 'Authors and artists' : 'Directors and writers'} rows={creators.makers} empty={nobody('No one has two titles you rated yet.')} />
-          {(realm === 'all' || realm === 'drama') && <Makers title="Actors" rows={creators.cast} empty={nobody('No lead actor has two dramas you rated yet.')} />}
+          {(realm === 'all' || isTmdbRealm(realm)) && <Makers title="Actors" rows={creators.cast} empty={nobody('No lead actor has two titles you rated yet.')} />}
         </div>
       </Section>
 

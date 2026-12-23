@@ -6,7 +6,7 @@ import { usePageTitle } from '../../hooks/usePageTitle'
 import './Yggdrasil.css'
 
 // Landing page. Page 1 is the living World Tree; "Enter the Tree" dives into
-// the gate at its foot and reveals page 2, the realm choice: three arched
+// the gate at its foot and reveals page 2, the realm choice: four arched
 // gates on laptops, realms hanging down the trunk on phones. Choosing a realm
 // grows its painting to fill the screen, then routes into it.
 
@@ -25,6 +25,13 @@ const REALMS = [
     id: 'midgard', name: 'Midgard', subtitle: 'Realm of Drama', path: '/midgard', accent: '#38BDF8',
     image: '/landing/midgard.webp', runes: 'ᛗ ᛁ ᛞ ᚷ ᚨ ᚱ ᛞ', nature: 'Mortals · Fire · Truth',
     description: 'The world of mortals, where stories burn brightest of all',
+  },
+  {
+    // Midgard's painting until Jotunheim has its own: add it as
+    // /landing/jotunheim.webp and jotunheim_thumb.webp (see ProfilePage)
+    id: 'jotunheim', name: 'Jotunheim', subtitle: 'Realm of Cinema', path: '/jotunheim', accent: '#CDD6F0',
+    image: '/landing/midgard.webp', runes: 'ᛃ ᚢ ᛏ ᚢ ᚾ ᚺ ᛖ ᛁ ᛗ', nature: 'Giants · Ice · Legend',
+    description: 'Land of the giants, where the tallest tales are told',
   },
 ]
 
@@ -74,6 +81,11 @@ function Emblem({ id }) {
         <path d="M39.5 28c2.6-.6 4.6-2.6 4.6-5.2s-2.4-4.2-5-3.6c-1.6.4-2.4 1.8-2.2 3.4M37 13.5l-2.6-3.8M37 13.5l1.6-4.2" />
         <circle cx="24" cy="24" r="7" />
         <path d="M17.5 24h13M24 17v14" />
+      </>}
+      {id === 'jotunheim' && <>
+        <path d="M3 40 17 15l7 11 6-9 15 23zM12.5 23l4.5 4 3.5-5M26.5 22l3.5 3.5 4-2.5" />
+        <circle cx="33" cy="8" r="3.6" />
+        <path d="M9 45h30" />
       </>}
     </svg>
   )

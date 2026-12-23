@@ -1,0 +1,147 @@
+// TMDB data behind the Dashboard's rails: the cached rail loaders, kept to a
+// realm's own titles by its rules, and the hook that loads a rail.
+import { useState, useEffect, useRef, useCallback } from 'react'
+import { safeFetch } from '../../../utils/tmdbSearch'
+import { withCache, Uncached } from '../../../utils/apiCache'
+import { EXPLORE_COUNT } from '../../../utils/explorePick'
+import { ASIAN, isRealmItem, withoutBlocked } from '../../../utils/tmdbRules'
+import { itemDate } from '../entryShared'
+import { loadExplorePool, isoDay } from '../tmdb'
+
+const TMDB_BASE  = '/api/tmdb'
+
+// TMDB list helpers. A single page rejects on failure; settledResults() then
+// keeps whatever pages did load and only rejects when every one failed, so a
+// rail can tell "TMDB is unreachable" apart from "nothing matched". A page
+// that stalls is given up after 8s, so a rail shows Retry instead of
+// shimmering forever.
+const TMDB_TIMEOUT = 8000
+const tmdbList = (path, query) =>
+  safeFetch(`${TMDB_BASE}?path=${path}&${query}`, TMDB_TIMEOUT)
+    .then(d => d.results || [])
+const discover = (query, kind = 'tv') => tmdbList(`discover/${kind}`, query)
+
+async function settledResults(promises) {
+  const settled = await Promise.allSettled(promises)
+  if (settled.length && settled.every(p => p.status === 'rejected')) {
+    throw new Error('Could not reach TMDB', { cause: settled[0].reason })
+  }
+  return settled.flatMap(p => (p.status === 'fulfilled' ? p.value : []))
+}
+
+function dedupeById(items) {
+  const seen = new Set()
+  return items.filter(item => {
+    if (seen.has(item.id)) return false
+    seen.add(item.id)
+    return true
+  })
+}
+
+// Each rail's finished list is kept in the browser for a few hours, so a
+// reload doesn't refire its dozen TMDB requests. An empty result (every
+// request failed) is never cached.
+const RAIL_TTL = 3 * 60 * 60 * 1000
+// An empty list (genuinely nothing matched) isn't cached either; a total
+// failure rejects so the rail can offer Retry.
+const cachedRail = (key, build) =>
+  withCache(key, RAIL_TTL, async () => {
+    const list = await build()
+    if (!list.length) throw new Uncached([])
+    return list
+  }, { persist: true })
+
+// Loads a cached rail; `retry` re-runs it after a failure.
+export function useRail(load) {
+  const [state, setState] = useState({ items: [], loading: true, error: false })
+  const [attempt, setAttempt] = useState(0)
+  const loadRef = useRef(load)
+  useEffect(() => {
+    let cancelled = false
+    loadRef.current()
+      .then(items => { if (!cancelled) setState({ items, loading: false, error: false }) })
+      .catch(err => {
+        console.error(err)
+        if (!cancelled) setState({ items: [], loading: false, error: true })
+      })
+    return () => { cancelled = true }
+  }, [attempt])
+  const retry = useCallback(() => {
+    setState({ items: [], loading: true, error: false })
+    setAttempt(a => a + 1)
+  }, [])
+  return { ...state, retry }
+}
+
+const byPopularity = (a, b) => (b.popularity || 0) - (a.popularity || 0)
+const newestFirst = (a, b) => itemDate(b).localeCompare(itemDate(a))
+const RAIL_SIZE = 45
+
+// Midgard's rails hold series. TMDB's chart is global, so several pages are
+// read; if it still yields only a handful, popular dramas that first aired
+// in the last ~60 days top it up.
+async function asianTrending(valid) {
+  let list = dedupeById(await settledResults([1, 2, 3, 4, 5, 6].map(page => tmdbList('trending/tv/week', `page=${page}`)))).filter(valid)
+  if (list.length < 12) {
+    const extra = await settledResults(ASIAN.languages.map(lang =>
+      discover(`with_original_language=${lang}&first_air_date.gte=${isoDay(-60)}&first_air_date.lte=${isoDay()}&sort_by=popularity.desc`)
+    )).catch(() => [])
+    list = dedupeById([...list, ...extra.filter(valid).sort(byPopularity)])
+  }
+  return list
+}
+
+// The last ~three months of first episodes
+const asianRecent = async valid => {
+  const results = await settledResults(['KR', 'CN', 'JP', 'TW'].flatMap(country =>
+    [1, 2, 3].map(page =>
+      discover(`with_origin_country=${country}&first_air_date.gte=${isoDay(-90)}&first_air_date.lte=${isoDay()}&sort_by=first_air_date.desc&page=${page}`)
+    )
+  ))
+  return dedupeById(results).filter(valid).sort(newestFirst)
+}
+
+// Jotunheim's hold series and movies, taken in turn: their charts can't be
+// compared by number.
+async function englishTrending(valid) {
+  const charts = await Promise.allSettled(['tv', 'movie'].map(kind =>
+    settledResults([1, 2, 3].map(page => tmdbList(`trending/${kind}/week`, `page=${page}`)))))
+  if (charts.every(c => c.status === 'rejected')) throw charts[0].reason
+  const [series, movies] = charts.map(c => (c.status === 'fulfilled' ? c.value.filter(valid) : []))
+  const mixed = Array.from({ length: Math.max(series.length, movies.length) }, (_, i) => [series[i], movies[i]]).flat().filter(Boolean)
+  return dedupeById(mixed)
+}
+
+// The newest of the last three months' better-known titles: most English
+// releases are uploads nobody has heard of
+async function englishRecent(valid, rules) {
+  const results = await settledResults(['tv', 'movie'].flatMap(kind => {
+    const date = kind === 'movie' ? 'primary_release_date' : 'first_air_date'
+    return [1, 2].map(page =>
+      discover(`with_original_language=en&${date}.gte=${isoDay(-90)}&${date}.lte=${isoDay()}&without_genres=${withoutBlocked(rules)}&sort_by=popularity.desc&page=${page}`, kind))
+  }))
+  return dedupeById(results).filter(valid).sort(newestFirst)
+}
+
+export function createRails(rules) {
+  const valid = item => isRealmItem(rules, item)
+  const asian = rules === ASIAN
+  // Trending: TMDB's weekly chart, kept to the realm's titles
+  const loadTrending = () => cachedRail(`tmdb:dash:${rules.cachePart}trending-week:${isoDay()}`, async () =>
+    (await (asian ? asianTrending : englishTrending)(valid)).slice(0, RAIL_SIZE))
+  const loadRecentlyReleased = () => cachedRail(`tmdb:dash:${rules.cachePart}recent:${isoDay()}`, async () =>
+    (await (asian ? asianRecent : englishRecent)(valid, rules)).slice(0, RAIL_SIZE))
+  // Explore's pool (tmdb.js, loadExplorePool), minus what Trending and
+  // Recently Released already show
+  const loadExplore = async () => {
+    const [pool, trending, recent] = await Promise.all([
+      loadExplorePool(rules),
+      loadTrending().catch(() => []),
+      loadRecentlyReleased().catch(() => []),
+    ])
+    const onRails = new Set([...trending, ...recent].map(i => i.id))
+    const fresh = pool.filter(i => !onRails.has(i.id))
+    return fresh.length >= EXPLORE_COUNT * 2 ? fresh : pool
+  }
+  return { loadTrending, loadRecentlyReleased, loadExplore }
+}

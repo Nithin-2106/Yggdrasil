@@ -39,6 +39,12 @@ const TV = [
 // A second run of each series, so every origin has more than one page.
 TV.push(...TV.map(([n, o, l, c]) => [`${n} 2`, `${o} 2`, l, c]))
 
+// Jotunheim's, after the rest so no other id moves
+const ENGLISH_TV = ['Breaking Bad', 'The Wire', 'Chernobyl', 'Succession', 'Severance', 'The Crown', 'Dark Matter', 'Slow Horses',
+  'Fleabag', 'The Expanse', 'Better Call Saul', 'Black Sails', 'Mindhunter', 'The Bear', 'Andor', 'Arcane',
+  'Broadchurch', 'Deadwood', 'Fargo', 'Halt and Catch Fire', 'Justified', 'Peaky Blinders', 'Sherlock', 'Station Eleven']
+TV.push(...ENGLISH_TV.map((n, i) => [n, n, 'en', i % 3 ? 'US' : 'GB']))
+
 const MOVIES = [
   ['Parasite', '기생충', 'ko'],
   ['Decision to Leave', '헤어질 결심', 'ko'],
@@ -50,6 +56,8 @@ const MOVIES = [
   ['Perfect Days', 'PERFECT DAYS', 'ja'],
   ['Train to Busan', '부산행', 'ko'],
   ['Train to Busan 2: Peninsula', '반도', 'ko'],
+  ...['Interstellar', 'Arrival', 'The Matrix', 'Inception', 'Whiplash', 'Knives Out', 'Dune', 'Heat',
+    'Coco', 'Gladiator', 'Paddington 2', 'Ex Machina'].map(t => [t, t, 'en']),
 ]
 
 const PEOPLE = ['Son Ye-jin', 'Hyun Bin', 'Lee Ji-eun', 'Hu Ge', 'Xiao Zhan', 'Arata Iura', 'Masami Nagasawa', 'Park Chan-wook', 'Bong Joon-ho', 'Kim Tae-ri']
@@ -93,8 +101,8 @@ function tvItem(id) {
     genre_ids: [GENRE_POOL[h(id, 2) % GENRE_POOL.length], 18].filter((g, k, a) => a.indexOf(g) === k),
     first_air_date: day(year, 1 + (h(id, 3) % 12), 1 + (h(id, 4) % 28)),
     vote_average: 7 + (h(id, 5) % 20) / 10,
-    vote_count: 3000 - i * 60,
-    popularity: 300 - i * 5,
+    vote_count: Math.max(400, 3000 - i * 60),
+    popularity: Math.max(20, 300 - i * 5),
     media_type: 'tv',
   }
 }
@@ -137,7 +145,7 @@ function personItem(id) {
 
 const allTv = () => TV.map((_, i) => tvItem(TV_BASE + i + 1))
 const allMovies = () => MOVIES.map((_, i) => movieItem(MOVIE_BASE + i + 1))
-const LANG_OF = { ko: ['ko'], zh: ['zh', 'cn'], cn: ['zh', 'cn'], ja: ['ja'] }
+const LANG_OF = { ko: ['ko'], zh: ['zh', 'cn'], cn: ['zh', 'cn'], ja: ['ja'], en: ['en'] }
 
 function listPage(items, params, perPage = 20) {
   const page = Math.max(1, Number(params.page) || 1)
@@ -168,6 +176,8 @@ function discover(kind, params) {
   if (countries.length && kind === 'tv') items = items.filter(it => it.origin_country.some(c => countries.includes(c)))
   return listPage(rotate(items, params.sort_by || ''), params)
 }
+
+const sameRealm = (a, b) => (a.original_language === 'en') === (b.original_language === 'en')
 
 function credits(id, n = 6) {
   return {
@@ -225,7 +235,7 @@ function tvDetail(id, append = []) {
     images: media('tv', id),
     videos: { results: [] },
     keywords: { results: [{ id: 1, name: 'friendship' }, { id: 2, name: 'workplace' }] },
-    recommendations: listPage(allTv().filter(t => t.id !== id).slice(id % 6, (id % 6) + 8), {}),
+    recommendations: listPage(allTv().filter(t => t.id !== id && sameRealm(t, item)).slice(id % 6, (id % 6) + 8), {}),
     'watch/providers': providers,
     content_ratings: { results: [{ iso_3166_1: 'KR', rating: '15' }] },
   }
@@ -247,7 +257,7 @@ function movieDetail(id, append = []) {
     budget: 0,
     revenue: 0,
     imdb_id: null,
-    origin_country: [{ ko: 'KR', cn: 'HK', ja: 'JP' }[item.original_language]],
+    origin_country: [{ ko: 'KR', cn: 'HK', ja: 'JP', en: 'US' }[item.original_language]],
     production_companies: [],
     production_countries: [],
     spoken_languages: [{ iso_639_1: item.original_language, english_name: item.original_language, name: item.original_language }],
@@ -258,7 +268,7 @@ function movieDetail(id, append = []) {
     images: media('movie', id),
     videos: { results: [] },
     keywords: { keywords: [{ id: 3, name: 'family' }] },
-    recommendations: listPage(allMovies().filter(m => m.id !== id), {}),
+    recommendations: listPage(allMovies().filter(m => m.id !== id && sameRealm(m, item)), {}),
     'watch/providers': providers,
     release_dates: { results: [] },
   }

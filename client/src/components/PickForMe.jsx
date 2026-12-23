@@ -7,13 +7,13 @@ import { createPortal } from 'react-dom'
 import { Link } from 'react-router-dom'
 import axios from 'axios'
 import { useAuth } from '../context/AuthContext'
-import { themeVars, WORLD_THEME, REALM_META, entryHref } from './featureTheme'
+import { themeVars, WORLD_THEME, REALM_KEYS, REALM_META, entryHref } from './featureTheme'
 import { useFeatureDialog } from './useFeatureDialog'
 import { useSmartLists, describeRules } from '../utils/smartLists'
 import { collectTags } from '../utils/tags'
 import PopSelect from './PopSelect'
 import {
-  PICK_REALMS, STATUS_KEYS, LENGTHS, LENGTH_LABEL, DEFAULT_SOURCE,
+  STATUS_KEYS, LENGTHS, LENGTH_LABEL, DEFAULT_SOURCE,
   statusLabel, statusValue, smartValue, inSource, sourcePool, narrowPool,
   lengthHint, lengthText, topGenres, drawFrom, readShown, rememberShown,
 } from './pickForMeModel'
@@ -53,16 +53,15 @@ function Picker({ realm, onClose }) {
   const slAnime = useSmartLists('anime', !!user)
   const slManga = useSmartLists('manga', !!user)
   const slDrama = useSmartLists('drama', !!user)
-  const realms = realm ? [realm] : PICK_REALMS
-  const inRealm = l => !realm || l.realm === realm
+  const slScreen = useSmartLists('screen', !!user)
+  const smart = [slAnime, slManga, slDrama, slScreen]
+  const realms = realm ? [realm] : REALM_KEYS
   // A string key, so the lists only count as changed when their content does
-  const smartKey = JSON.stringify([...slAnime.lists, ...slManga.lists, ...slDrama.lists].filter(inRealm))
+  const smartKey = JSON.stringify(smart.flatMap(s => s.lists).filter(l => !realm || l.realm === realm))
   const smartLists = useMemo(() => parseLists(smartKey), [smartKey])
-  const smartReady = (!realm || realm === 'anime' ? slAnime.ready : true)
-    && (!realm || realm === 'manga' ? slManga.ready : true)
-    && (!realm || realm === 'drama' ? slDrama.ready : true)
-  // All three hooks share one load, so one failure covers them all
-  const smartFailed = slAnime.failed || slManga.failed || slDrama.failed
+  // The hooks share one load, so they are ready, or fail, together
+  const smartReady = smart.every(s => s.ready)
+  const smartFailed = smart.some(s => s.failed)
 
   useEffect(() => {
     if (!user) return undefined
@@ -142,7 +141,7 @@ function Picker({ realm, onClose }) {
           <span className="yf-rune" aria-hidden="true">{I.dice}</span>
           <div>
             <h2 id={`${id}-t`}>Pick something for me</h2>
-            <p>{realm ? `From your ${REALM_META[realm].name} list` : 'From all three realms'}</p>
+            <p>{realm ? `From your ${REALM_META[realm].name} list` : 'From every realm'}</p>
           </div>
           {ready && (
             <span className="yf-pick-count" role="status" aria-live="polite" aria-atomic="true">

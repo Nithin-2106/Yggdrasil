@@ -3,11 +3,10 @@
 // own list entries plus, where loaded, each title's credits and community
 // score (see tasteCredits.js). Sentences are templates filled with these
 // numbers: nothing is said that the data doesn't show.
-import { archiveGenre } from '../Midgard/archiveSource'
+import { archiveGenre } from '../TmdbRealm/archiveSource'
+import { REALM_KEYS, REALM_META } from '../../components/featureTheme'
+import { TMDB_RULES, isTmdbRealm } from '../../utils/tmdbRules'
 import { ANILIST_GENRES, archiveHref } from '../../components/archive/archiveModel'
-
-export const REALM_KEYS = ['anime', 'manga', 'drama']
-const REALM_NAME = { anime: 'Alfheim', manga: 'Valhalla', drama: 'Midgard' }
 
 // Bayesian weighting: a creator's average is pulled toward your overall
 // average by this many "phantom" titles, so two 10s don't beat twelve 9s.
@@ -46,7 +45,7 @@ export function entriesFor(data, realm) {
 /** The key a title's credits are stored under. */
 export function creditKey(e) {
   if (!e) return null
-  if (e.__type === 'drama') return e.tmdbId ? `drama:${e.tmdbKind === 'movie' ? 'movie' : 'tv'}:${e.tmdbId}` : null
+  if (isTmdbRealm(e.__type)) return e.tmdbId ? `${e.__type}:${e.tmdbKind === 'movie' ? 'movie' : 'tv'}:${e.tmdbId}` : null
   return e.anilistId ? `${e.__type}:${e.anilistId}` : null
 }
 
@@ -83,22 +82,21 @@ export function overview(entries) {
 }
 
 // ── creators ────────────────────────────────────────────────────────────────
-const PERSON_PATH = { anime: '/alfheim', manga: '/valhalla', drama: '/midgard' }
 export function personHref(realm, id) {
-  if (id == null || !PERSON_PATH[realm]) return null
-  return `${PERSON_PATH[realm]}?page=Person&id=${encodeURIComponent(id)}`
+  if (id == null || !REALM_META[realm]) return null
+  return `${REALM_META[realm].path}?page=Person&id=${encodeURIComponent(id)}`
 }
 
 /**
  * Creators ranked by your Bayesian-weighted score, in three groups:
  * studios (anime), makers (directors, writers, authors, artists) and cast
- * (lead actors in dramas). `credits` maps creditKey → record (see
+ * (lead actors, from TMDB). `credits` maps creditKey → record (see
  * tasteCredits.js). Only titles you rated count; at least MIN_TITLES each.
  */
 export function creatorRanks(entries, credits, { prior, limit = 6 } = {}) {
   const p = prior ?? overview(entries).mean
   const get = e => credits?.[creditKey(e)] || null
-  const src = e => (e.__type === 'drama' ? 'tmdb' : 'al')
+  const src = e => (isTmdbRealm(e.__type) ? 'tmdb' : 'al')
   const studios = rankGroups(entries, e => (get(e)?.studios || []).map(s => ({
     key: `studio:${s.id}`, label: s.name, id: s.id, kind: 'studio',
   })), { prior: p })
@@ -198,6 +196,12 @@ const LENGTH_BANDS = {
     { max: 40, label: 'long dramas (21 to 40 episodes)' },
     { max: Infinity, label: 'marathon dramas (41+ episodes)' },
   ],
+  screen: [
+    { max: 10, label: 'short series (up to 10 episodes)' },
+    { max: 30, label: 'mid-length series (11 to 30 episodes)' },
+    { max: 100, label: 'long series (31 to 100 episodes)' },
+    { max: Infinity, label: 'marathon series (101+ episodes)' },
+  ],
 }
 /** The length band of a series (films have none). */
 export function lengthBand(e) {
@@ -223,9 +227,13 @@ export function formatOf(e) {
     return { key: `anime:${f}`, label }
   }
   if (e.__type === 'drama') return isFilm(e) ? { key: 'drama:movie', label: 'live-action films' } : { key: 'drama:tv', label: 'drama series' }
+  if (e.__type === 'screen') {
+    if (e.format === 'Special') return { key: 'screen:special', label: 'TV movies' }
+    return isFilm(e) ? { key: 'screen:movie', label: 'English-language movies' } : { key: 'screen:tv', label: 'English-language series' }
+  }
   return null // manga's kind is its country, under origin
 }
-const COUNTRY = { JP: 'Japan', KR: 'Korea', CN: 'China', TW: 'Taiwan', HK: 'Hong Kong', TH: 'Thailand', PH: 'the Philippines', US: 'the US', GB: 'the UK' }
+const COUNTRY = { JP: 'Japan', KR: 'Korea', CN: 'China', TW: 'Taiwan', HK: 'Hong Kong', TH: 'Thailand', PH: 'the Philippines', US: 'the US', GB: 'the UK', CA: 'Canada', AU: 'Australia', NZ: 'New Zealand', IE: 'Ireland' }
 const TYPE_COUNTRY = { Manga: 'JP', Manhwa: 'KR', Manhua: 'CN', Kdrama: 'KR', Cdrama: 'CN', Jdrama: 'JP', Thai: 'TH', Tdrama: 'TH' }
 export function originOf(e) {
   if (e.__type === 'anime') return null // nearly always Japan: says nothing
@@ -276,7 +284,7 @@ export function tagSentence(t) {
 // ── blind spots ─────────────────────────────────────────────────────────────
 /** The Archive with that genre, in its realm; null when it has no such filter. */
 export function genreHref(realm, genre) {
-  const known = realm === 'drama' ? archiveGenre(genre) : ANILIST_GENRES.includes(genre) && genre
+  const known = isTmdbRealm(realm) ? archiveGenre(genre, TMDB_RULES[realm]) : ANILIST_GENRES.includes(genre) && genre
   return known ? archiveHref(realm, { genre: known }) : null
 }
 
@@ -310,7 +318,7 @@ export function blindSpots(entries, { prior, limit = 4 } = {}) {
   return out.sort((a, b) => b.avg - a.avg || b.rated - a.rated || a.genre.localeCompare(b.genre)).slice(0, limit)
 }
 export function blindSpotSentence(b) {
-  return `You've only tried ${plural(b.count, `${b.genre} title`)} in ${REALM_NAME[b.realm]}, and rated ${b.rated === 1 ? 'it' : 'them'} ${fmtScore(b.avg)}${b.rated > 1 ? ' on average' : ''}.`
+  return `You've only tried ${plural(b.count, `${b.genre} title`)} in ${REALM_META[b.realm].name}, and rated ${b.rated === 1 ? 'it' : 'them'} ${fmtScore(b.avg)}${b.rated > 1 ? ' on average' : ''}.`
 }
 
 // ── headline ────────────────────────────────────────────────────────────────

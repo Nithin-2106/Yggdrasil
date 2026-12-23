@@ -61,6 +61,7 @@ for (const { realm, api, id, type } of [
   { realm: 'alfheim', api: 'anime', id: 'anilistId' },
   { realm: 'valhalla', api: 'manga', id: 'anilistId', type: 'Manga' },
   { realm: 'midgard', api: 'drama', id: 'tmdbId', type: 'Kdrama' },
+  { realm: 'jotunheim', api: 'screen', id: 'tmdbId' },
 ]) {
   test(`${realm}: a third click on a column stops sorting by it`, async ({ page, request, baseURL, signedIn }) => {
     const status = realm === 'valhalla' ? 'Reading' : 'Watching'
@@ -103,6 +104,7 @@ for (const { realm, api, id, types, extra } of [
   { realm: 'alfheim', api: 'anime', id: 'anilistId', types: ['Series', 'Movie', 'OVA', 'Special'], extra: [{ format: 'Series' }, { format: 'Movie' }] },
   { realm: 'valhalla', api: 'manga', id: 'anilistId', types: ['Manga', 'Manhwa', 'Manhua'], extra: [{ type: 'Manga', status: 'Reading' }, { type: 'Manhwa', status: 'Reading' }] },
   { realm: 'midgard', api: 'drama', id: 'tmdbId', types: ['Korean', 'Chinese', 'Japanese'], extra: [{ type: 'Kdrama' }, { type: 'Cdrama' }] },
+  { realm: 'jotunheim', api: 'screen', id: 'tmdbId', types: ['Series', 'Movie', 'Special'], extra: [{ format: 'Series' }, { format: 'Movie', tmdbKind: 'movie' }] },
 ]) {
   test(`${realm}: the Sort & filter window filters by type`, async ({ page, request, baseURL, signedIn }) => {
     await seed(request, baseURL, signedIn.token, api, [
@@ -131,6 +133,7 @@ for (const { realm, api, id, types, extra } of [
 for (const { realm, api, id, type } of [
   { realm: 'alfheim', api: 'anime', id: 'anilistId' },
   { realm: 'midgard', api: 'drama', id: 'tmdbId', type: 'Kdrama' },
+  { realm: 'jotunheim', api: 'screen', id: 'tmdbId' },
 ]) {
   test(`${realm}: This Week's "See all" lists what you're watching and plan to`, async ({ page, request, baseURL, signedIn }) => {
     await seed(request, baseURL, signedIn.token, api, [

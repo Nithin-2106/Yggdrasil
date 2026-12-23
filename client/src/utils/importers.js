@@ -161,7 +161,7 @@ export async function anilistUserEntries(userName, type) {
 }
 
 // ── Yggdrasil backup ─────────────────────────────────────────────────────────
-/** Reads a file made by "Download backup". Returns { anime, manga, drama }. */
+/** Reads a file made by "Download backup". Returns { anime, manga, drama, screen }. */
 export function parseBackup(text) {
   let data
   try { data = JSON.parse(text) } catch { throw new Error('That file isn’t a Yggdrasil backup (it isn’t valid JSON).') }
@@ -171,5 +171,5 @@ export function parseBackup(text) {
     for (const k of ['dateStarted', 'dateCompleted']) if (rest[k]) rest[k] = String(rest[k]).slice(0, 10)
     return rest
   })
-  return { anime: clean(data.anime), manga: clean(data.manga), drama: clean(data.drama) }
+  return { anime: clean(data.anime), manga: clean(data.manga), drama: clean(data.drama), screen: clean(data.screen) }
 }

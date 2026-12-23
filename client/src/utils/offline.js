@@ -16,11 +16,11 @@
 import axios from 'axios'
 import { idbGet, idbSet, idbClearPrefix } from './offlineStore'
 
-const MEDIA = /^\/api\/media\/(anime|manga|drama)(?:\/([^/?#]+))?$/
+const MEDIA = /^\/api\/media\/(anime|manga|drama|screen)(?:\/([^/?#]+))?$/
 const READ_ONLY = /^\/api\/(animetop10|mangatop10|top10)(\/|$)|^\/api\/account\/(summary|history|smart-lists)$/
 const TOP10_WRITE = /^\/api\/(animetop10|mangatop10|top10)(\/|$)/
 // Lookups on a list by AniList/TMDB id: answered from the cached list
-const ID_FIELDS = { anime: 'anilistId', manga: 'anilistId', drama: 'tmdbId' }
+const ID_FIELDS = { anime: 'anilistId', manga: 'anilistId', drama: 'tmdbId', screen: 'tmdbId' }
 
 const OFFLINE_ID_PREFIX = 'offline-'
 export const isOfflineId = id => typeof id === 'string' && id.startsWith(OFFLINE_ID_PREFIX)
@@ -122,7 +122,7 @@ async function writeOutbox(uid, ops) {
 const sameTitle = (type, a, b) => {
   const idField = ID_FIELDS[type]
   return a[idField] != null && String(a[idField]) === String(b[idField])
-    && (type !== 'drama' || (a.tmdbKind || 'tv') === (b.tmdbKind || 'tv'))
+    && (idField !== 'tmdbId' || (a.tmdbKind || 'tv') === (b.tmdbKind || 'tv'))
 }
 
 /** The cached list with changes still waiting in the outbox applied. */
@@ -146,7 +146,7 @@ function pick(list, type, params) {
   const idField = ID_FIELDS[type]
   if (params[idField] != null) {
     data = data.filter(e => String(e[idField]) === String(params[idField]))
-    if (type === 'drama' && params.tmdbKind) data = data.filter(e => (e.tmdbKind || 'tv') === params.tmdbKind)
+    if (idField === 'tmdbId' && params.tmdbKind) data = data.filter(e => (e.tmdbKind || 'tv') === params.tmdbKind)
   }
   return params.count === '1' ? { count: data.length } : data
 }

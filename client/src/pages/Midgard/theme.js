@@ -1,7 +1,6 @@
 // Midgard palette: the world of mortals by night, ringed by the sea and the
 // world serpent. Deep fjord slate, Bifröst sea-blue, serpent coral, sea-foam
-// and lamplight amber. Every Midgard page imports this one palette instead
-// of keeping its own copy. Keys match the other realms' themes so all three
+// and lamplight amber. Keys match the other realms' themes so they all
 // share the same components.
 
 export const C = {
@@ -28,14 +27,14 @@ export const C = {
   borderAurora:  'rgba(255,138,110,0.22)',
   borderGold:    'rgba(238,199,114,0.28)',
   veil:          'rgba(6,12,16,0.86)', // dark glass behind badges on posters
-}
-
-// Drama origins as the rest of Midgard names them
-export const TYPE_COLOR = {
-  Kdrama: C.primary,
-  Cdrama: C.aurora,
-  Jdrama: C.crystal,
-  Drama:  C.primary,
+  goldEnd:       '#D9A856', // where gold buttons shade to
+  goldDeep:      '#D39A55',
+  sheen:         '#D8F2FF', // the gleam across page titles
+  // Surfaces used see-through, as rgb triplets
+  rgb: {
+    raised: '21,35,46', panel: '14,24,32', glass: '9,16,21', shade: '6,12,16', deep: '3,7,10',
+    crystal: '143,227,208', gold: '238,199,114',
+  },
 }
 
 export const STATUS_COLOR = {
@@ -47,9 +46,3 @@ export const STATUS_COLOR = {
 }
 
 export const RANK_COLOR = ['#FFE6A6', '#EEC772', '#D39A55']
-
-export const FONT = {
-  display: '"Cinzel", Georgia, serif',
-  deco:    '"Cinzel Decorative", "Cinzel", Georgia, serif',
-  story:   '"Cormorant Garamond", Georgia, serif',
-}

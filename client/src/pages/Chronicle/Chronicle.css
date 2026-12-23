@@ -12,7 +12,7 @@
 .ch-lede { margin: 26px 0 0; max-width: 24em; font-size: clamp(21px, 1.75vw, 26px); line-height: 1.4; color: var(--sg-soft); }
 .ch-lede b, .ch-streak b { font-weight: 700; color: var(--sg-text); }
 .ch-streak { margin: 14px 0 0; color: var(--sg-soft); }
-.ch-hero .sg-realms { margin-top: 32px; }
+.ch-hero .sg-realms { margin-top: 32px; max-width: 390px; }
 .ch-start { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 22px; }
 
 /* ── wheel ── */

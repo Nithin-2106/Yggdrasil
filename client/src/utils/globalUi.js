@@ -1,6 +1,6 @@
 // Opens the app-wide overlays mounted in App.jsx (they listen for these).
 
-/** "Pick something for me", optionally preset to one realm ('anime' | 'manga' | 'drama'). */
+/** "Pick something for me", optionally preset to one realm (a REALM_META key). */
 export function openPickForMe({ realm } = {}) {
   window.dispatchEvent(new CustomEvent('ygg:pick', { detail: { realm: realm || null } }))
 }

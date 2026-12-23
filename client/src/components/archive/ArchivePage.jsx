@@ -1,7 +1,7 @@
 // The Archive: every title of a realm, in six tabs (airing, trending,
 // popular, top rated, recent, upcoming) with Type, Genre and Year filters.
 //
-// This one page serves Alfheim, Valhalla and Midgard, so their layout can't
+// This one page serves every realm, so their layout can't
 // differ. A realm passes only:
 //   realm, name   'anime', "Alfheim"
 //   C             its palette

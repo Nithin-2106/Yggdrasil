@@ -1,4 +1,4 @@
-// /oracle: reads your scores across the three realms, tells you what to
+// /oracle: reads your scores across every realm, tells you what to
 // watch or read next, and shows what it saw in them.
 import { useEffect, useMemo, useState } from 'react'
 import axios from 'axios'
@@ -7,8 +7,8 @@ import { useAuth } from '../../context/AuthContext'
 import { useIsCompact } from '../../hooks/useMediaQuery'
 import { usePageTitle } from '../../hooks/usePageTitle'
 import SagaShell, { RealmSwitch } from '../../components/SagaShell'
-import { REALM_META } from '../../components/featureTheme'
-import { MIN_RATED, REALM_KEYS, creatorRanks, crowdModel, entriesFor, headline, overview, plural } from './tasteModel'
+import { REALM_KEYS, REALM_META } from '../../components/featureTheme'
+import { MIN_RATED, creatorRanks, crowdModel, entriesFor, headline, overview, plural } from './tasteModel'
 import { loadCredits } from './tasteCredits'
 import StarMap from './StarMap'
 import Picks from './Picks'
@@ -17,7 +17,7 @@ import './Oracle.css'
 
 const IDLE = { state: 'idle', done: 0, total: 0 }
 
-/** Your three lists; `failed` names the realms that didn't load. */
+/** Your lists; `failed` names the realms that didn't load. */
 function useLists(uid) {
   const [state, setState] = useState({ uid: null })
   const [attempt, setAttempt] = useState(0)

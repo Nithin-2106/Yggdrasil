@@ -7,8 +7,9 @@ import Top10 from '../_lib/models/Top10.js'
 import AnimeTop10 from '../_lib/models/AnimeTop10.js'
 import MangaTop10 from '../_lib/models/MangaTop10.js'
 import HistoryEvent from '../_lib/models/HistoryEvent.js'
-import { MEDIA_MODELS } from '../_lib/models/mediaModels.js'
+import { MEDIA_MODELS, MEDIA_TYPES, EXTERNAL_ID, hasTmdbKind } from '../_lib/models/mediaModels.js'
 import { MEDIA_SCHEMAS } from '../_lib/schemas/media.js'
+import { byRealmAndRegion } from '../_lib/schemas/top10.js'
 import { requireAuth } from '../_lib/auth.js'
 import { validateBody, ValidationError } from '../_lib/validate.js'
 import { rateLimitKey, countRecentAttempts, recordAttempt, removeAttempts } from '../_lib/rateLimit.js'
@@ -47,7 +48,7 @@ const deleteSchema = z.object({ password: z.string().max(72).optional().default(
 const num = (min, max) => z.number().min(min).max(max).nullable().optional()
 const smartListSchema = z.object({
   id: z.string().trim().min(1).max(40),
-  realm: z.enum(['anime', 'manga', 'drama']),
+  realm: z.enum(MEDIA_TYPES),
   name: z.string().trim().min(1, 'Give the list a name').max(40, 'Names can be at most 40 characters'),
   rules: z.object({
     statuses: z.array(z.string().trim().min(1).max(30)).max(5).optional().default([]),
@@ -78,14 +79,14 @@ const smartListsSchema = z.object({ lists: z.array(smartListSchema).max(30, 'You
 const HISTORY_EXPORT_CAP = 8000
 
 const historyQuery = z.object({
-  realm: z.enum(['anime', 'manga', 'drama']).optional(),
+  realm: z.enum(MEDIA_TYPES).optional(),
   entryId: z.string().regex(/^[a-f\d]{24}$/i).optional(),
   before: z.string().refine(v => !Number.isNaN(Date.parse(v)), 'Invalid date').optional(),
   limit: z.coerce.number().int().min(1).max(500).optional().default(100),
 })
 
 const importSchema = z.object({
-  type: z.enum(['anime', 'manga', 'drama']),
+  type: z.enum(MEDIA_TYPES),
   entries: z.array(z.record(z.string(), z.unknown())).max(1000, 'Import at most 1,000 entries at a time'),
 })
 
@@ -109,7 +110,6 @@ async function checkPassword(req, user, password) {
   return true
 }
 
-const EXTERNAL_ID = { anime: 'anilistId', manga: 'anilistId', drama: 'tmdbId' }
 const strip = ({ _id, __v, userId, ...rest }) => rest // eslint-disable-line no-unused-vars
 
 async function handler(req, res) {
@@ -251,10 +251,8 @@ async function handler(req, res) {
 
     // GET /api/account/export — everything, as one JSON backup.
     if (action === 'export' && req.method === 'GET') {
-      const [anime, manga, drama, animeTop10, mangaTop10, dramaTop10, history] = await Promise.all([
-        MEDIA_MODELS.anime.find({ userId: user._id }).sort({ title: 1 }).lean(),
-        MEDIA_MODELS.manga.find({ userId: user._id }).sort({ title: 1 }).lean(),
-        MEDIA_MODELS.drama.find({ userId: user._id }).sort({ title: 1 }).lean(),
+      const [lists, animeTop10, mangaTop10, tmdbTop10, history] = await Promise.all([
+        Promise.all(MEDIA_TYPES.map(type => MEDIA_MODELS[type].find({ userId: user._id }).sort({ title: 1 }).lean())),
         AnimeTop10.findOne({ userId: user._id }).lean(),
         MangaTop10.findOne({ userId: user._id }).lean(),
         Top10.find({ userId: user._id }).lean(),
@@ -267,13 +265,11 @@ async function handler(req, res) {
         version: 1,
         exportedAt: new Date().toISOString(),
         username: user.username,
-        anime: anime.map(strip),
-        manga: manga.map(strip),
-        drama: drama.map(strip),
+        ...Object.fromEntries(MEDIA_TYPES.map((type, i) => [type, lists[i].map(strip)])),
         top10: {
           anime: animeTop10?.entries ?? [],
           manga: mangaTop10?.entries ?? [],
-          drama: Object.fromEntries(dramaTop10.map(d => [d.region, d.entries])),
+          ...byRealmAndRegion(tmdbTop10),
         },
         smartLists: user.smartLists || [],
         history: history.slice(0, HISTORY_EXPORT_CAP),
@@ -294,7 +290,7 @@ async function handler(req, res) {
       const idField = EXTERNAL_ID[type]
       const existing = await Model.find({ userId: user._id }).select({ [idField]: 1, tmdbKind: 1, title: 1 }).lean()
       // Dramas saved before films existed have no tmdbKind: they are series
-      const seen = new Set(existing.map(e => e[idField] != null ? `${type === 'drama' ? (e.tmdbKind ?? 'tv') : ''}:${e[idField]}` : `t:${String(e.title).toLowerCase()}`))
+      const seen = new Set(existing.map(e => e[idField] != null ? `${hasTmdbKind(type) ? (e.tmdbKind ?? 'tv') : ''}:${e[idField]}` : `t:${String(e.title).toLowerCase()}`))
       const toAdd = []
       let skipped = 0
       let invalid = 0
@@ -307,7 +303,7 @@ async function handler(req, res) {
           return
         }
         const d = parsed.data
-        const k = d[idField] != null ? `${type === 'drama' ? (d.tmdbKind ?? 'tv') : ''}:${d[idField]}` : `t:${d.title.toLowerCase()}`
+        const k = d[idField] != null ? `${hasTmdbKind(type) ? (d.tmdbKind ?? 'tv') : ''}:${d[idField]}` : `t:${d.title.toLowerCase()}`
         if (seen.has(k)) { skipped++; return }
         seen.add(k)
         toAdd.push({ ...d, userId: user._id })

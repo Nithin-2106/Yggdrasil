@@ -2,12 +2,10 @@
 // a realm (or every realm), a source (a status or a smart list), a length
 // band, moods (your tags) and a genre, and which of them is drawn.
 // PickForMe.jsx is the UI around it.
-import { REALM_META } from './featureTheme'
+import { REALM_KEYS, REALM_META, filmWord } from './featureTheme'
 import { matchesRules } from '../utils/smartLists'
 import { hasTag } from '../utils/tags'
 import { franchiseKeys } from '../utils/explorePick'
-
-export const PICK_REALMS = ['anime', 'manga', 'drama']
 
 // Length bands per realm (episodes or chapters): `short` is the most a short
 // title has, `medium` the most a medium one has; above that is long.
@@ -15,6 +13,7 @@ const BANDS = {
   anime: { short: 13, medium: 26 },
   manga: { short: 50, medium: 200 },
   drama: { short: 12, medium: 24 },
+  screen: { short: 10, medium: 30 },
 }
 export const LENGTHS = ['any', 'short', 'medium', 'long']
 export const LENGTH_LABEL = { any: 'Any length', short: 'Short', medium: 'Medium', long: 'Long' }
@@ -70,15 +69,15 @@ export function lengthHint(band, realm) {
   if (!['short', 'medium', 'long'].includes(band)) return ''
   if (realm && BANDS[realm]) {
     const range = bandRange(band, realm)
-    return band === 'short' && realm !== 'manga' ? `${range} or a film` : range
+    return band === 'short' && realm !== 'manga' ? `${range} or a ${filmWord(realm).toLowerCase()}` : range
   }
-  // Every realm: anime and dramas in episodes, manga in chapters
-  return PICK_REALMS.map(r => `${REALM_META[r].sub} ${bandRange(band, r)}`).join(' · ')
+  // Every realm: manga in chapters, the others in episodes
+  return REALM_KEYS.map(r => `${REALM_META[r].sub} ${bandRange(band, r)}`).join(' · ')
 }
 
-/** "24 eps", "Film", "" */
+/** "24 eps", "Film" (or "Movie"), "" */
 export function lengthText(e, realm) {
-  if (isFilm(e, realm)) return 'Film'
+  if (isFilm(e, realm)) return filmWord(realm)
   const total = totalOf(e)
   return total ? `${total} ${REALM_META[realm]?.short || ''}`.trim() : ''
 }

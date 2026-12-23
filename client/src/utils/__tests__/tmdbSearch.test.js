@@ -1,5 +1,6 @@
 import { describe, it, expect, vi, afterEach } from 'vitest'
-import { detectDramaType, BLOCKED_GENRES, normalizeSearchQuery, safeFetch } from '../tmdbSearch'
+import { normalizeSearchQuery, safeFetch } from '../tmdbSearch'
+import { detectDramaType, BLOCKED_GENRES } from '../tmdbRules'
 
 describe('detectDramaType', () => {
   it('classifies by origin country', () => {

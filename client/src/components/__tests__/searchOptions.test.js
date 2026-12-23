@@ -26,7 +26,7 @@ describe('searchOptions', () => {
     const navigate = vi.fn()
     const runHere = vi.fn()
     const opts = realmSearchOptions('  one piece ', realmOrder('manga'), navigate, { here: 'manga', runHere })
-    expect(opts.map(o => o.key)).toEqual(['s-manga', 's-anime', 's-drama'])
+    expect(opts.map(o => o.key)).toEqual(['s-manga', 's-anime', 's-drama', 's-screen'])
     expect(opts[0].title).toBe('Search Valhalla for “one piece”')
     opts[0].run()
     expect(runHere).toHaveBeenCalledWith('one piece')
@@ -50,7 +50,7 @@ describe('searchOptions', () => {
   it('knows the realm of a path and scores labels', () => {
     expect(realmOfPath('/valhalla')).toBe('manga')
     expect(realmOfPath('/profile')).toBeUndefined()
-    expect(realmOrder()).toEqual(['anime', 'manga', 'drama'])
+    expect(realmOrder()).toEqual(['anime', 'manga', 'drama', 'screen'])
     expect(score('My List', norm('my list'))).toBe(5)
     expect(score('Account settings', 'sett')).toBe(3)
     expect(score('Chronicle', 'zzz')).toBe(0)

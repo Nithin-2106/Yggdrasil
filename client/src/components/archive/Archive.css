@@ -1,4 +1,4 @@
-/* The Archive (ArchivePage.jsx), one layout for the three realms. Colours
+/* The Archive (ArchivePage.jsx), one layout for every realm. Colours
    come from the realm's --yf-* variables (featureTheme.js); a card's own
    colour is --tc. */
 .ar {
@@ -82,8 +82,8 @@
   margin-top: 10px; padding: 0 2px; font-size: 13.5px; font-weight: 600; line-height: 1.35; color: var(--yf-muted); transition: color .2s;
 }
 .ar-meta { display: flex; align-items: center; gap: 8px; margin-top: 5px; padding: 0 2px; font-size: 11px; color: var(--yf-dim); }
-.ar-dot { width: 3px; height: 3px; border-radius: 50%; background: currentColor; }
-.ar-detail { font-family: var(--yf-head); font-size: 10px; letter-spacing: .08em; white-space: nowrap; color: var(--tc); opacity: .85; }
+.ar-dot { flex: none; width: 3px; height: 3px; border-radius: 50%; background: currentColor; }
+.ar-detail { min-width: 0; overflow: hidden; text-overflow: ellipsis; font-family: var(--yf-head); font-size: 10px; letter-spacing: .08em; white-space: nowrap; color: var(--tc); opacity: .85; }
 
 .ar-card:focus-visible .ar-art { border-color: color-mix(in srgb, var(--tc) 67%, transparent); }
 .ar-card:focus-visible .ar-glow, .ar-card:focus-visible .ar-corners { opacity: 1; }

@@ -1,7 +1,7 @@
 // The Top 10 section every realm Dashboard shows: ten ranked slots to fill
 // from a search picker, reorder by dragging (or the arrow keys on the
 // grip), edit, and clear with Undo. Signed out, the slots lead to
-// sign-in. Midgard keeps one Top 10 per region, with tabs to switch.
+// sign-in. The TMDB realms keep more than one Top 10, with tabs to switch.
 //
 // The realm's adapter (pages/<Realm>/dashboard/top10Adapter.js) says what
 // differs:

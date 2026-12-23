@@ -9,7 +9,7 @@ import './Features.css'
 
 /**
  * Give one of:
- *   tmdb={{ kind: 'tv' | 'movie', id }}               a TMDB title (Midgard)
+ *   tmdb={{ kind: 'tv' | 'movie', id }}               a TMDB title
  *   anime={{ titles: [..], year, isMovie }}           looked up on TMDB (Alfheim)
  * plus optional links: AniList official links (anilistLinks()).
  * verb: 'Watch' or 'Read'.

@@ -1,4 +1,6 @@
 import { useEffect, useRef } from 'react'
+import { rng, ridge, ridgePath, glowSprite, runSky } from '../TmdbRealm/landscape'
+import './backdrop.css'
 
 // Living, code-drawn night over the world of mortals (no photo or painting):
 //   1. slate night sky, a half moon with a breathing halo, and the faint arc
@@ -17,26 +19,6 @@ import { useEffect, useRef } from 'react'
 
 const W = 1600, H = 420
 
-// Small seeded RNG so the landscape is the same on every visit
-function rng(seed) {
-  return () => {
-    seed |= 0; seed = (seed + 0x6D2B79F5) | 0
-    let t = Math.imul(seed ^ (seed >>> 15), 1 | seed)
-    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t
-    return ((t ^ (t >>> 14)) >>> 0) / 4294967296
-  }
-}
-
-function peaks(seed, base, amp, step) {
-  const r = rng(seed)
-  let d = `M0 ${H} L0 ${base - r() * amp}`
-  for (let x = step; x <= W + step; x += step) {
-    const jitter = (r() - 0.5) * step * 0.6
-    d += ` L${Math.min(W, x + jitter).toFixed(0)} ${(base - r() * amp).toFixed(0)}`
-  }
-  return d + ` L${W} ${H} Z`
-}
-
 // A fjord cliff: a tall jagged wall falling to the water, drawn for the left
 // flank (the right one is the same shape mirrored).
 function cliff(seed) {
@@ -49,7 +31,7 @@ function cliff(seed) {
   return d + 'L340 400 Z'
 }
 const CLIFF_D = cliff(17)
-const FAR_PEAKS = peaks(37, 330, 150, 70)
+const FAR_PEAKS = ridgePath(ridge(37, 330, 150, 70, W), W, H)
 
 // one wave tile, 800 wide, crest near the top; tiles repeat seamlessly
 const waveTile = (fill, crest) => `url("data:image/svg+xml;utf8,${encodeURIComponent(
@@ -100,30 +82,10 @@ export default function Backdrop() {
 
   // Stars, and moonlight glinting on the water below the moon
   useEffect(() => {
-    const cv = skyRef.current
-    if (!cv) return
-    const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches
-    const ctx = cv.getContext('2d')
-    const sprite = color => {
-      const c = document.createElement('canvas'); c.width = c.height = 48
-      const g = c.getContext('2d'), grad = g.createRadialGradient(24, 24, 0, 24, 24, 24)
-      grad.addColorStop(0, 'rgba(255,255,255,1)'); grad.addColorStop(.2, color); grad.addColorStop(1, 'rgba(0,0,0,0)')
-      g.fillStyle = grad; g.fillRect(0, 0, 48, 48)
-      return c
-    }
-    const starSprite = sprite('rgba(210,230,255,.8)')
+    const starSprite = glowSprite('rgba(210,230,255,.8)')
     let stars = [], glints = []
-    let raf = 0, w = 0, h = 0, phone = false, laidOutFor = -1
-
-    // Stars and glints are stored as fractions of the viewport and only
-    // re-scattered when the width changes. A height-only resize (a phone's
-    // address bar showing or hiding) just stretches them, so nothing jumps.
-    const size = () => {
-      w = window.innerWidth; h = window.innerHeight
-      cv.width = w; cv.height = h
-      phone = w < 760
-      if (w !== laidOutFor) {
-        laidOutFor = w
+    return runSky(skyRef.current, {
+      scatter(w, phone) {
         stars = Array.from({ length: phone ? 70 : 140 }, () => {
           const big = Math.random() < 0.07
           return { fx: Math.random(), fy: Math.pow(Math.random(), 1.4) * 0.66, s: big ? 5 + Math.random() * 3 : 1.6 + Math.random() * 2, ph: Math.random() * 6.28, sp: .4 + Math.random() * 1.3, base: big ? .7 : .25 + Math.random() * .45 }
@@ -132,43 +94,25 @@ export default function Backdrop() {
           const t = Math.random()
           return { t, spread: Math.random() - 0.5, l: 4 + t * 16, ph: Math.random() * 6.28, sp: 1 + Math.random() * 2.5 }
         })
-      }
-      if (reduced) draw(performance.now())
-    }
-    const draw = now => {
-      ctx.clearRect(0, 0, w, h)
-      ctx.globalCompositeOperation = 'lighter'
-      for (const s of stars) {
-        ctx.globalAlpha = s.base * (0.55 + 0.45 * Math.sin(now * 0.001 * s.sp + s.ph))
-        ctx.drawImage(starSprite, s.fx * w - s.s / 2, s.fy * h - s.s / 2, s.s, s.s)
-      }
-      // the moon sits at 74vw (phones: 80vw); its light spreads wider nearer the shore
-      const mx = w * (phone ? 0.88 : 0.74), top = h - h * 0.19
-      ctx.fillStyle = 'rgb(255,244,214)'
-      for (const g of glints) {
-        const a = Math.sin(now * 0.001 * g.sp + g.ph)
-        if (a <= 0.2) continue
-        ctx.globalAlpha = (a - 0.2) * 0.55
-        const x = mx + g.spread * (30 + g.t * w * 0.22)
-        ctx.fillRect(x - g.l / 2, top + g.t * h * 0.19, g.l, 1.2)
-      }
-    }
-    const frame = now => { draw(now); raf = requestAnimationFrame(frame) }
-    const run = () => { cancelAnimationFrame(raf); raf = requestAnimationFrame(frame) }
-    const onVis = () => (document.hidden ? cancelAnimationFrame(raf) : run())
-    let t
-    const onResize = () => { clearTimeout(t); t = setTimeout(size, 150) }
-    size()
-    if (!reduced) {
-      run()
-      document.addEventListener('visibilitychange', onVis)
-    }
-    window.addEventListener('resize', onResize)
-    return () => {
-      cancelAnimationFrame(raf); clearTimeout(t)
-      document.removeEventListener('visibilitychange', onVis)
-      window.removeEventListener('resize', onResize)
-    }
+      },
+      draw(ctx, now, { w, h, phone }) {
+        ctx.globalCompositeOperation = 'lighter'
+        for (const s of stars) {
+          ctx.globalAlpha = s.base * (0.55 + 0.45 * Math.sin(now * 0.001 * s.sp + s.ph))
+          ctx.drawImage(starSprite, s.fx * w - s.s / 2, s.fy * h - s.s / 2, s.s, s.s)
+        }
+        // the moon sits at 74vw (phones: 80vw); its light spreads wider nearer the shore
+        const mx = w * (phone ? 0.88 : 0.74), top = h - h * 0.19
+        ctx.fillStyle = 'rgb(255,244,214)'
+        for (const g of glints) {
+          const a = Math.sin(now * 0.001 * g.sp + g.ph)
+          if (a <= 0.2) continue
+          ctx.globalAlpha = (a - 0.2) * 0.55
+          const x = mx + g.spread * (30 + g.t * w * 0.22)
+          ctx.fillRect(x - g.l / 2, top + g.t * h * 0.19, g.l, 1.2)
+        }
+      },
+    })
   }, [])
 
   return (

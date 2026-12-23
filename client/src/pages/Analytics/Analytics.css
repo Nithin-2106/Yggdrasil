@@ -317,6 +317,7 @@ a.yz-card:hover, a.yz-card:focus-visible { border-color: color-mix(in oklab, var
   .yz-cards.is-fame .yz-card img, .yz-cards.is-fame .yz-card-blank { width: 100%; height: auto; aspect-ratio: 2 / 3; }
   .yz-logged { grid-template-columns: repeat(2, 1fr); }
   .yz-seg:not(.is-small) { display: grid; grid-template-columns: repeat(2, 1fr); border-radius: 22px; }
+  .yz-seg:not(.is-small) button:first-child { grid-column: 1 / -1; justify-content: center; }
 }
 @media (prefers-reduced-motion: reduce) {
   .yz-col-bar, .yz-bars-fill, .yz-sbar-track span { transition: none; }

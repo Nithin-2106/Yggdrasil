@@ -1,7 +1,7 @@
 import Top10 from "../../_lib/models/Top10.js";
 import { requireAuth } from "../../_lib/auth.js";
 import { validateBody, ValidationError } from "../../_lib/validate.js";
-import { dramaSlotSchema, positionSchema, isTop10Region } from "../../_lib/schemas/top10.js";
+import { tmdbSlotSchema, positionSchema, isTop10Region } from "../../_lib/schemas/top10.js";
 import { withSentry } from "../../_lib/sentry.js";
 
 async function handler(req, res) {
@@ -38,7 +38,7 @@ async function handler(req, res) {
   if (req.method === "PUT") {
     let data;
     try {
-      data = validateBody(dramaSlotSchema, req.body);
+      data = validateBody(tmdbSlotSchema, req.body);
     } catch (err) {
       if (err instanceof ValidationError) return res.status(400).json({ message: err.message });
       throw err;
@@ -51,6 +51,7 @@ async function handler(req, res) {
           [field]: {
             position: pos,
             tmdbId:     data.tmdbId     ?? null,
+            ...(data.tmdbKind ? { tmdbKind: data.tmdbKind } : {}),
             title:      data.title      ?? "",
             coverImage: data.coverImage ?? "",
             year:       data.year       ?? null,

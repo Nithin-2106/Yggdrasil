@@ -4,17 +4,18 @@
 import { anilistFetchCached } from './anilistClient'
 import { withCache } from './apiCache'
 import { safeFetch } from './tmdbSearch'
-import { REALM_META } from '../components/featureTheme'
+import { REALM_META, filmWord } from '../components/featureTheme'
+import { isTmdbRealm } from './tmdbRules'
 
 export const COMPARE_MAX = 3
 const DAY = 24 * 60 * 60 * 1000
 
-// ── The selection: `?page=Compare&ids=1,2` (dramas: `tv:1396,movie:603`) ──
+// ── The selection: `?page=Compare&ids=1,2` (TMDB realms: `tv:1396,movie:603`) ──
 const keyOf = realm => `ygg:compare:${realm}`
 
-/** One item as written in the address: '123' or, for dramas, 'tv:123'. */
+/** One item as written in the address: '123' or, in a TMDB realm, 'tv:123'. */
 export function compareToken(realm, id, kind = 'tv') {
-  return realm === 'drama' ? `${kind === 'movie' ? 'movie' : 'tv'}:${id}` : String(id)
+  return isTmdbRealm(realm) ? `${kind === 'movie' ? 'movie' : 'tv'}:${id}` : String(id)
 }
 /** Parses `ids` from the address. Unknown bits are dropped; at most three. */
 export function parseCompareIds(realm, raw) {
@@ -22,7 +23,7 @@ export function parseCompareIds(realm, raw) {
   for (const part of String(raw || '').split(',')) {
     const t = part.trim()
     if (!t) continue
-    if (realm === 'drama') {
+    if (isTmdbRealm(realm)) {
       const m = /^(tv|movie):(\d+)$/.exec(t) || /^(\d+)$/.exec(t)
       if (!m) continue
       const item = m.length === 3 ? { kind: m[1], id: m[2] } : { kind: 'tv', id: m[1] }
@@ -76,7 +77,7 @@ query ($ids: [Int]) {
 const FORMAT = { TV: 'TV series', TV_SHORT: 'TV short', MOVIE: 'Film', SPECIAL: 'Special', OVA: 'OVA', ONA: 'ONA', MUSIC: 'Music', MANGA: 'Manga', NOVEL: 'Light novel', ONE_SHOT: 'One-shot' }
 const STATUS = { FINISHED: 'Finished', RELEASING: 'Releasing', NOT_YET_RELEASED: 'Not yet released', CANCELLED: 'Cancelled', HIATUS: 'On hiatus' }
 const SOURCE = { ORIGINAL: 'Original', MANGA: 'Manga', LIGHT_NOVEL: 'Light novel', NOVEL: 'Novel', VISUAL_NOVEL: 'Visual novel', VIDEO_GAME: 'Video game', WEB_NOVEL: 'Web novel', WEB_COMIC: 'Webcomic', OTHER: 'Other' }
-const COUNTRY = { JP: 'Japan', KR: 'South Korea', CN: 'China', TW: 'Taiwan', HK: 'Hong Kong', TH: 'Thailand', US: 'United States', GB: 'United Kingdom', PH: 'Philippines' }
+const COUNTRY = { JP: 'Japan', KR: 'South Korea', CN: 'China', TW: 'Taiwan', HK: 'Hong Kong', TH: 'Thailand', US: 'United States', GB: 'United Kingdom', CA: 'Canada', AU: 'Australia', NZ: 'New Zealand', IE: 'Ireland', PH: 'Philippines' }
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
 
 const fuzzyDate = d => (d?.year ? [d.month ? MONTHS[d.month - 1] : '', d.year].filter(Boolean).join(' ') : '')
@@ -135,7 +136,7 @@ function fromAniList(m, realm) {
   }
 }
 
-function fromTmdb(d, kind) {
+function fromTmdb(d, kind, realm) {
   const film = kind === 'movie'
   const runtime = film ? d.runtime : (d.episode_run_time || [])[0]
   const total = film ? d.runtime : (runtime && d.number_of_episodes ? runtime * d.number_of_episodes : null)
@@ -145,7 +146,7 @@ function fromTmdb(d, kind) {
     cover: d.poster_path ? `https://image.tmdb.org/t/p/w342${d.poster_path}` : '',
     adult: !!d.adult,
     facts: {
-      format: film ? 'Film' : 'Series',
+      format: film ? filmWord(realm) : 'Series',
       status: film ? (d.status || '') : (d.status === 'Returning Series' ? 'Airing' : d.status || ''),
       length: film ? '' : [d.number_of_seasons ? `${d.number_of_seasons} season${d.number_of_seasons === 1 ? '' : 's'}` : '', d.number_of_episodes ? `${d.number_of_episodes} episodes` : ''].filter(Boolean).join(' · '),
       episodeLength: runtime ? `${runtime} min` : '',
@@ -179,7 +180,7 @@ function fromTmdb(d, kind) {
 /** Resolves the titles in the order given; a title that can't load becomes { id, kind, error: true }. */
 export async function fetchCompare(realm, items) {
   if (!items.length) return []
-  if (realm === 'drama') {
+  if (isTmdbRealm(realm)) {
     return Promise.all(items.map(async ({ id, kind }) => {
       const k = kind === 'movie' ? 'movie' : 'tv'
       try {
@@ -188,7 +189,7 @@ export async function fetchCompare(realm, items) {
           if (!r) throw new Error('TMDB didn’t answer')
           return r
         })
-        return fromTmdb(d, k)
+        return fromTmdb(d, k, realm)
       } catch {
         return { id: String(id), kind: k, error: true }
       }
@@ -206,7 +207,7 @@ export async function fetchCompare(realm, items) {
 
 /** The rows to show for a realm: [key, label, best?] — best: 'high' | 'low'. */
 export function compareRows(realm) {
-  if (realm === 'drama') {
+  if (isTmdbRealm(realm)) {
     return [
       ['format', 'Type'], ['status', 'Status'], ['length', 'Length'], ['episodeLength', 'Episode length'],
       ['totalTime', 'Total time'], ['aired', 'Aired'], ['score', 'TMDB score', 'score'], ['votes', 'Votes', 'votes'],

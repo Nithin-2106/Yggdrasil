@@ -1,7 +1,7 @@
 import { describe, it, expect, vi } from 'vitest'
 
 vi.mock('../anilistClient', () => ({ anilistFetchCached: vi.fn() }))
-vi.mock('../tmdbSearch', () => ({ fetchRecommendations: vi.fn(), BLOCKED_GENRES: new Set([10764]) }))
+vi.mock('../tmdbSearch', () => ({ fetchRecommendations: vi.fn() }))
 
 const { normaliseTag, addTag, collectTags, tagSuggestions, hasTag, MAX_TAGS } = await import('../tags')
 const { matchesRules, describeRules } = await import('../smartLists')

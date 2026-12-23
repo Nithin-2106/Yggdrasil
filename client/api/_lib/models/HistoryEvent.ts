@@ -5,7 +5,7 @@ import mongoose, { Document, Model } from 'mongoose'
 // a list entry changes, so every client (and the offline outbox) feeds it.
 interface IHistoryEvent extends Document {
   userId: mongoose.Types.ObjectId
-  realm: 'anime' | 'manga' | 'drama'
+  realm: 'anime' | 'manga' | 'drama' | 'screen'
   entryId: mongoose.Types.ObjectId
   externalId: number | null
   tmdbKind?: 'tv' | 'movie'
@@ -22,7 +22,7 @@ interface IHistoryEvent extends Document {
 
 const historySchema = new mongoose.Schema<IHistoryEvent>({
   userId:     { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true },
-  realm:      { type: String, enum: ['anime', 'manga', 'drama'], required: true },
+  realm:      { type: String, enum: ['anime', 'manga', 'drama', 'screen'], required: true },
   entryId:    { type: mongoose.Schema.Types.ObjectId, required: true },
   externalId: { type: Number, default: null },
   tmdbKind:   { type: String, enum: ['tv', 'movie'] },

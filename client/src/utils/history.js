@@ -6,6 +6,7 @@ const REALM_UNIT = {
   anime: { one: 'episode', many: 'episodes', verb: 'Watched', short: 'ep' },
   manga: { one: 'chapter', many: 'chapters', verb: 'Read', short: 'ch' },
   drama: { one: 'episode', many: 'episodes', verb: 'Watched', short: 'ep' },
+  screen: { one: 'episode', many: 'episodes', verb: 'Watched', short: 'ep' },
 }
 
 export async function fetchHistory({ realm, entryId, before, limit = 100 } = {}) {

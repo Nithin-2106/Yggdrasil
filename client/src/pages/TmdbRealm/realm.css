@@ -1,0 +1,114 @@
+/* The TMDB realms' (Midgard, Jotunheim) shared keyframes, focus styles and
+   hover rules. RealmApp sets the realm's colours as --mid-* on .mid-root. */
+
+.mid-root ::selection { background: var(--mid-sea); color: var(--mid-bg); }
+.mid-root :focus-visible { outline: 2px solid var(--mid-gold); outline-offset: 3px; }
+.mid-root [role="link"]:focus-visible, .mid-root a:focus-visible { outline-offset: 4px; }
+
+@keyframes shimmer { 0% { background-position: -200% 0; } 100% { background-position: 200% 0; } }
+@keyframes fadeIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+@keyframes mid-rise { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: none; } }
+.hide-scroll::-webkit-scrollbar { display: none; }
+.hide-scroll { -ms-overflow-style: none; scrollbar-width: none; }
+
+/* sections wash in as the page loads */
+.mid-section { animation: mid-rise .8s cubic-bezier(.16, 1, .3, 1) backwards; }
+.mid-section:nth-child(2) { animation-delay: .06s; }
+.mid-section:nth-child(3) { animation-delay: .12s; }
+.mid-section:nth-child(4) { animation-delay: .18s; }
+.mid-section:nth-child(5) { animation-delay: .24s; }
+
+/* ---------------- page title ---------------- */
+.mid-title-glow {
+  background: linear-gradient(100deg, var(--mid-text) 0%, var(--mid-text) 40%, var(--mid-sheen) 50%, var(--mid-text) 60%, var(--mid-text) 100%);
+  background-size: 250% 100%; background-position: 100% 0;
+  -webkit-background-clip: text; background-clip: text; color: transparent;
+  animation: mid-title-sheen 2.4s ease-out .4s both;
+}
+@keyframes mid-title-sheen { from { background-position: 100% 0; } to { background-position: 0% 0; } }
+
+/* Top 10: the grip and edit/clear actions (shown on hover, focus or a long
+   press) stay up while the keyboard is inside them */
+.mid-top10 .mid-top10-actions:focus-within { display: flex !important; }
+/* no "save image" sheet or drag ghost on a long press over the posters */
+.mid-top10, .mid-top10 img { -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }
+
+/* Recent searches dropdown */
+.mid-recent-item:focus-visible, .mid-recent-x:focus-visible, .mid-recent-clear:focus-visible { outline-offset: -2px; background: color-mix(in srgb, var(--mid-gold) 10%, transparent) !important; }
+
+/* hover-only feedback stays off touch screens (no sticky hover states) */
+@media (hover: hover) {
+  .mid-recent-item:hover { background: rgba(255,255,255,.05) !important; }
+  .mid-recent-x:hover, .mid-recent-clear:hover { color: var(--mid-text) !important; background: rgba(255,255,255,.05) !important; }
+  .mid-rating-clear:hover { color: var(--mid-red) !important; }
+}
+
+/* Form fields are at least 16px on small screens, so iOS doesn't zoom in */
+@media (max-width: 760px) {
+  .mid-root input, .mid-root select, .mid-root textarea { font-size: 16px !important; }
+}
+
+
+/* ---------------- newer sections: rails, person, episodes ---------------- */
+.mid-pcard-art { transition: transform .4s cubic-bezier(.16,1,.3,1), border-color .25s ease, box-shadow .25s ease; }
+.mid-pcard-title { transition: color .2s ease; }
+@media (hover: hover) {
+  .mid-pcard:hover .mid-pcard-art { transform: translateY(-5px); border-color: color-mix(in srgb, var(--pc, var(--mid-sea)) 65%, transparent) !important; box-shadow: 0 18px 40px rgba(0,0,0,.6), 0 0 24px color-mix(in srgb, var(--pc, var(--mid-sea)) 22%, transparent) !important; }
+  .mid-pcard:hover .mid-pcard-title { color: var(--mid-text) !important; }
+  .mid-hover-row:hover { background: rgba(255,255,255,.035) !important; }
+  .mid-pill-link:hover { border-color: currentColor !important; background: rgba(var(--mid-raised),.92) !important; }
+  .mid-rail-arrow:hover { border-color: var(--mid-gold) !important; }
+}
+.mid-pcard a:focus-visible .mid-pcard-art { border-color: var(--mid-gold) !important; }
+/* Poster cards in rails (PosterCard): the whole card lifts, the art glows from
+   below in the card colour (--pc) and the corner filigree shows, as the
+   Dashboard cards do */
+.mid-pcard-lift { transition: transform .45s cubic-bezier(.16,1,.3,1); }
+.mid-pcard-glow, .mid-pcard-corners { position: absolute; inset: 0; pointer-events: none; opacity: 0; transition: opacity .3s; }
+.mid-pcard-glow { background: linear-gradient(to top, color-mix(in srgb, var(--pc, var(--mid-sea)) 25%, transparent), transparent 55%); }
+.mid-pcard-lift a:focus-visible .mid-pcard-corners { opacity: 1; }
+@media (hover: hover) {
+  .mid-pcard-lift:hover { transform: translateY(-8px); }
+  .mid-pcard.mid-pcard-lift:hover .mid-pcard-art { transform: none; }
+  .mid-pcard-lift:hover .mid-pcard-glow, .mid-pcard-lift:hover .mid-pcard-corners { opacity: 1; }
+}
+
+/* Touch screens: every control at least 44px */
+@media (pointer: coarse) {
+  .mid-tap { min-height: 44px !important; min-width: 44px; }
+  .mid-rail-arrow { display: none !important; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .mid-pcard:hover .mid-pcard-art { transform: none; }
+  .mid-pcard-lift:hover { transform: none; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .mid-root *, .mid-backdrop * { animation-duration: .01ms !important; animation-iteration-count: 1 !important; animation-delay: 0s !important; transition-duration: .01ms !important; }
+}
+
+/* My List cover grid: the Dashboard cards' hover (the whole card lifts,
+   status-coloured glow, filigree corners fading in); touch screens skip
+   the lift */
+.mid-mlg { transition: transform .45s cubic-bezier(.16,1,.3,1); }
+.mid-mlg-img { transition: transform .6s cubic-bezier(.16,1,.3,1); }
+.mid-mlg-tint, .mid-mlg-corners { position: absolute; inset: 0; opacity: 0; pointer-events: none; transition: opacity .3s; }
+.mid-mlg > :first-child:focus-visible .mid-mlg-tint, .mid-mlg > :first-child:focus-visible .mid-mlg-corners { opacity: 1; }
+@media (hover: hover) and (pointer: fine) {
+  .mid-mlg:hover { transform: translateY(-8px); }
+  .mid-pcard.mid-mlg:hover .mid-pcard-art {
+    transform: none;
+    border-color: color-mix(in srgb, var(--pc, var(--mid-sea)) 67%, transparent) !important;
+    box-shadow: 0 22px 50px rgba(0,0,0,.65), 0 0 30px color-mix(in srgb, var(--pc, var(--mid-sea)) 20%, transparent) !important;
+  }
+  .mid-mlg:hover .mid-mlg-img { transform: scale(1.06); }
+  .mid-mlg:hover .mid-mlg-tint, .mid-mlg:hover .mid-mlg-corners { opacity: 1; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .mid-mlg:hover, .mid-mlg:hover .mid-mlg-img { transform: none; }
+}
+
+/* My List covers skip the art's own lift: the whole card lifts instead
+   (and touch screens that also report hover get neither) */
+.mid-pcard.mid-mlg:hover .mid-pcard-art { transform: none; }

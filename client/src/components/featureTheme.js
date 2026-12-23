@@ -1,6 +1,7 @@
 // The shared feature panels (tags, smart lists, history, franchise, where to
 // watch, gaps) take a realm's palette `C` and turn it into CSS variables, so
-// one component looks native in Alfheim, Valhalla and Midgard.
+// one component looks native in every realm.
+import { isTmdbRealm } from '../utils/tmdbRules'
 
 // Used on pages outside the realms (gold and jade, like Profile).
 export const WORLD_THEME = {
@@ -37,14 +38,19 @@ export function themeVars(C = WORLD_THEME) {
 export const REALM_META = {
   anime: { name: 'Alfheim', sub: 'Anime', rune: 'ᚨ', accent: '#7DF2C4', path: '/alfheim', idKey: 'anilistId', plan: 'Plan to Watch', active: 'Watching', unit: 'episodes', short: 'eps' },
   manga: { name: 'Valhalla', sub: 'Manga', rune: 'ᛏ', accent: '#F3C969', path: '/valhalla', idKey: 'anilistId', plan: 'Plan to Read', active: 'Reading', unit: 'chapters', short: 'ch' },
-  drama: { name: 'Midgard', sub: 'Dramas', rune: 'ᛗ', accent: '#5CC8FF', path: '/midgard', idKey: 'tmdbId', plan: 'Plan to Watch', active: 'Watching', unit: 'episodes', short: 'eps' },
+  drama: { name: 'Midgard', sub: 'Dramas', rune: 'ᛗ', accent: '#5CC8FF', path: '/midgard', idKey: 'tmdbId', plan: 'Plan to Watch', active: 'Watching', unit: 'episodes', short: 'eps', film: 'Film' },
+  screen: { name: 'Jotunheim', sub: 'Series & movies', rune: 'ᚦ', accent: '#B59BFF', path: '/jotunheim', idKey: 'tmdbId', plan: 'Plan to Watch', active: 'Watching', unit: 'episodes', short: 'eps', film: 'Movie' },
 }
+export const REALM_KEYS = Object.keys(REALM_META)
+
+/** What a realm calls a film on its cards. */
+export const filmWord = realm => REALM_META[realm]?.film || 'Film'
 
 /** The Info page for a list entry or a raw id: `/alfheim?page=Info&id=1`. */
 export function infoHref(realm, id, kind) {
   const m = REALM_META[realm]
   if (!m || id == null || id === '') return null
-  return `${m.path}?page=Info&id=${encodeURIComponent(id)}${realm === 'drama' && kind === 'movie' ? '&kind=movie' : ''}`
+  return `${m.path}?page=Info&id=${encodeURIComponent(id)}${isTmdbRealm(realm) && kind === 'movie' ? '&kind=movie' : ''}`
 }
 export function entryHref(realm, entry) {
   const m = REALM_META[realm]

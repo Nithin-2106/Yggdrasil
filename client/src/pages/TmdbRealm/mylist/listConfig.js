@@ -1,0 +1,148 @@
+// My List's tabs, columns and sort keys, plus the pure helpers that sort and
+// describe entries (no React here, so they can be unit-tested).
+import { kindOf, progressLabel, STATUS_RUNE } from '../entryShared'
+
+export const STATUS_TABS = ['All', 'Watching', 'Completed', 'Plan to Watch', 'On Hold', 'Dropped']
+
+// Everything the list can be sorted by (the Sort & filter sheet lists them all; the
+// table's column headers sort by most of them too).
+// Same order in every realm; the realm's own come last
+const SORT_OPTIONS = [
+  { key: 'createdAt',     label: 'Date Added' },
+  { key: 'title',         label: 'Title' },
+  { key: 'rating',        label: 'My Score' },
+  { key: 'progress',      label: 'Progress' },
+  { key: 'year',          label: 'Year' },
+  { key: 'format',        label: 'Format' },
+  { key: 'dateCompleted', label: 'Date Completed' },
+  { key: 'rewatchCount',  label: 'Rewatches' },
+  { key: 'updatedAt',     label: 'Last Updated' },
+  { key: 'country',       label: 'Country' },
+]
+// The poster thumbnail sits inside the Title cell. Every realm's table has
+// the same order: #, Title, Progress, (realm column), Year, Added,
+// Completed, Format, Rewatches, My Score, Actions. (Country is Midgard's;
+// a realm without origins has no such column.)
+const COLUMNS = [
+  { key: 'index',         label: '#',         sortable: false, width: 48,     align: 'center' },
+  { key: 'title',         label: 'Title',     sortable: true,  width: 'auto', align: 'left'   },
+  { key: 'progress',      label: 'Progress',  sortable: true,  width: 124,    align: 'center' },
+  { key: 'country',       label: 'Country',   sortable: true,  width: 104,    align: 'center' },
+  { key: 'year',          label: 'Year',      sortable: true,  width: 72,     align: 'center' },
+  { key: 'createdAt',     label: 'Added',     sortable: true,  width: 124,    align: 'left'   },
+  { key: 'dateCompleted', label: 'Completed', sortable: true,  width: 124,    align: 'left'   },
+  { key: 'format',        label: 'Format',    sortable: true,  width: 104,    align: 'center' },
+  { key: 'rewatchCount',  label: 'Rewatches', sortable: true,  width: 108,    align: 'center' },
+  { key: 'rating',        label: 'My Score',  sortable: true,  width: 136,    align: 'center' },
+  { key: 'edit',          label: 'Actions',   sortable: false, width: 72,     align: 'center' },
+]
+// Narrower desktops (below 1340px) drop the lowest-value columns so the
+// table fits without sideways scrolling; their sorts stay in the Sort & filter sheet.
+const NARROW_HIDDEN = new Set(['dateCompleted', 'format', 'rewatchCount'])
+export const NARROW_QUERY  = '(max-width: 1339px)'
+// The table never squeezes the title below 230px
+export const tableMinWidth = cols => cols.reduce((sum, c) => sum + (typeof c.width === 'number' ? c.width : 230), 0)
+
+// Text columns read A→Z first; dates, scores, counts and years start with
+// the newest / highest.
+const ASC_FIRST = new Set(['title', 'country', 'format'])
+export const defaultDir = key => (ASC_FIRST.has(key) ? 'asc' : 'desc')
+export const DEFAULT_CHAIN = [{ key: 'createdAt', dir: 'desc' }]
+
+// How each direction reads in the column headers and the Sort & filter sheet
+export function dirLabel(key, dir) {
+  const asc = dir === 'asc'
+  switch (key) {
+    case 'title': case 'country': case 'format': return asc ? 'A → Z' : 'Z → A'
+    case 'rating':        return asc ? 'low → high' : 'high → low'
+    case 'progress':
+    case 'rewatchCount':  return asc ? 'fewest first' : 'most first'
+    default:              return asc ? 'oldest first' : 'newest first' // years and dates
+  }
+}
+
+// The value a column sorts by; null when the entry has none (those always
+// sink to the bottom, whichever way the column is sorted).
+const time = v => (v ? new Date(v).getTime() || null : null)
+function sortValue(d, key, country) {
+  switch (key) {
+    case 'title':         return (d.title || '').trim() || null
+    case 'country':       return country(d)
+    case 'rating':        return Number(d.rating) || null
+    case 'rewatchCount':  return Number(d.rewatchCount) || null
+    case 'dateCompleted': return time(d.dateCompleted)
+    case 'year':          return Number(d.year) || null
+    case 'createdAt':     return time(d.createdAt)
+    case 'updatedAt':     return time(d.updatedAt || d.createdAt)
+    case 'format':        return d.format || (kindOf(d) === 'movie' ? 'Movie' : null)
+    case 'progress': {
+      const n = Number(d.episodes?.current ?? NaN)
+      return Number.isFinite(n) ? n : null
+    }
+    default:              return null
+  }
+}
+
+// Ties at every level: title A→Z, then the most recently added
+const titleCollator = new Intl.Collator(undefined, { sensitivity: 'base', numeric: true })
+export function tieBreak(a, b) {
+  return titleCollator.compare(a.title || '', b.title || '') || (time(b.createdAt) || 0) - (time(a.createdAt) || 0)
+}
+
+export function formatDate(iso) {
+  if (!iso) return '—'
+  return new Date(iso).toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric', timeZone: 'UTC' })
+}
+
+export function emptyMessage(status, searchQuery, typesNarrowed = false) {
+  if (searchQuery) return `No results for "${searchQuery}"${typesNarrowed ? ' in the selected types' : ''}`
+  if (typesNarrowed) {
+    return status === 'All'
+      ? 'No entries match the selected types'
+      : `Nothing under "${status}" in the selected types`
+  }
+  if (status === 'All') return 'No entries yet in this realm'
+  return `Nothing under "${status}" yet`
+}
+
+// Empty status tabs, in plain words ("Nothing On Hold")
+export const EMPTY_TAB_TITLE = {
+  'Watching':      'Nothing being watched',
+  'Completed':     'Nothing completed yet',
+  'Plan to Watch': 'Nothing planned yet',
+  'On Hold':       'Nothing On Hold',
+  'Dropped':       'Nothing dropped',
+}
+
+// Episode progress: "S2 · Ep 5/16" (a tracked season), "Ep 8/16", "Ep 8"
+// (total unknown) or null (none, and films).
+export function progressText(drama) {
+  return progressLabel(drama)
+}
+
+/** The parts of My List that depend on the realm. */
+export function createListConfig({ C, STATUS_COLOR, types, hasOrigin, myRatingColor }) {
+  const TYPE_COUNTRY = Object.fromEntries(types.filter(t => t.country).map(t => [t.key, t.country]))
+  const countryOf = entry => TYPE_COUNTRY[entry.type] || null
+  const own = list => (hasOrigin ? list : list.filter(c => c.key !== 'country'))
+  const columns = own(COLUMNS)
+  const sortOptions = own(SORT_OPTIONS)
+  return {
+    // Same runes as the Info page's status chips
+    STATUS_CONFIG: {
+      'All': { color: C.text, rune: 'ᚨ' },
+      ...Object.fromEntries(STATUS_TABS.slice(1).map(s => [s, { color: STATUS_COLOR[s], rune: STATUS_RUNE[s] }])),
+    },
+    // Smart-list rules match either the origin (type) or the format
+    SMART_FORMATS: [...new Set([...types.map(t => t.key), 'Series', 'Movie', 'Special'])],
+    TYPE_FILTERS: types.map(({ key, label, color }) => ({ type: key, label, color })),
+    ALL_TYPE_VALUES: types.map(t => t.key),
+    SORT_OPTIONS: sortOptions,
+    COLUMNS: columns,
+    NARROW_COLUMNS: columns.filter(c => !NARROW_HIDDEN.has(c.key)),
+    SORT_KEYS: new Set([...sortOptions.map(o => o.key), ...columns.filter(c => c.sortable).map(c => c.key)]),
+    countryOf,
+    sortValue: (entry, key) => sortValue(entry, key, countryOf),
+    scoreColor: myRatingColor,
+  }
+}

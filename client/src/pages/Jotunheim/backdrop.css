@@ -1,0 +1,91 @@
+/* Jotunheim's living backdrop (Backdrop.jsx). Colours mirror theme.js. */
+.jot-backdrop { position: fixed; inset: 0; z-index: 0; pointer-events: none; overflow: hidden; background: var(--mid-bg); }
+.jot-sky {
+  position: absolute; inset: 0;
+  background:
+    radial-gradient(80% 46% at 26% 84%, rgba(181,155,255,.16), transparent 62%),
+    linear-gradient(180deg, #06040d 0%, #110c24 40%, #261d47 72%, #171130 84%, #0a0812 100%);
+}
+
+/* curtains of northern light: soft vertical folds, swaying */
+.jot-aurora { position: absolute; will-change: transform, opacity; }
+.jot-aurora-a {
+  left: -10%; top: -6vh; width: 80vw; height: 52vh; opacity: .55;
+  background:
+    radial-gradient(12% 60% at 22% 50%, rgba(147,221,242,.20), transparent),
+    radial-gradient(16% 72% at 42% 44%, rgba(181,155,255,.30), transparent),
+    radial-gradient(12% 60% at 62% 54%, rgba(147,221,242,.16), transparent),
+    radial-gradient(14% 64% at 80% 46%, rgba(242,154,200,.14), transparent);
+  animation: jot-sway 26s ease-in-out infinite alternate;
+}
+.jot-aurora-b {
+  right: -16%; top: -2vh; width: 72vw; height: 46vh; opacity: .4;
+  background:
+    radial-gradient(14% 62% at 24% 46%, rgba(181,155,255,.26), transparent),
+    radial-gradient(11% 54% at 46% 54%, rgba(147,221,242,.20), transparent),
+    radial-gradient(16% 66% at 70% 46%, rgba(181,155,255,.22), transparent);
+  animation: jot-sway 34s ease-in-out -12s infinite alternate-reverse;
+}
+@keyframes jot-sway { from { transform: translate3d(-4vw,0,0) skewX(-7deg); opacity: .32; } to { transform: translate3d(4vw,0,0) skewX(7deg); opacity: .62; } }
+
+.jot-moon { position: absolute; left: 63vw; top: 8vh; width: 92px; height: 92px; }
+.jot-moon-disc {
+  position: absolute; inset: 0; border-radius: 50%;
+  background: radial-gradient(circle at 38% 36%, #ffffff 0%, #e6e8f8 44%, #c3c5e2 74%, #9a97c4 100%);
+  box-shadow: 0 0 40px rgba(205,214,240,.38);
+}
+.jot-moon-halo {
+  position: absolute; inset: -150px; border-radius: 50%;
+  background: radial-gradient(closest-side, rgba(222,222,255,.22), rgba(181,155,255,.09) 55%, transparent);
+  will-change: transform, opacity; animation: jot-breathe 10s ease-in-out infinite alternate;
+}
+@keyframes jot-breathe { from { transform: scale(.92); opacity: .75; } to { transform: scale(1.06); opacity: 1; } }
+
+.jot-ring {
+  position: absolute; left: 50%; top: 42%; width: min(720px, 120vw); height: min(720px, 120vw);
+  margin: calc(min(720px, 120vw) / -2) 0 0 calc(min(720px, 120vw) / -2);
+  opacity: .05; overflow: visible; will-change: transform;
+  animation: jot-turn 260s linear infinite;
+}
+.jot-ring circle, .jot-ring path { fill: none; stroke: var(--mid-gold); stroke-width: .8; }
+.jot-ring text { fill: var(--mid-gold); font-family: "Cinzel", serif; font-size: 7px; letter-spacing: 1px; }
+@keyframes jot-turn { to { transform: rotate(360deg); } }
+
+.jot-range { position: absolute; left: -2%; width: 104%; }
+.jot-far  { bottom: 20vh; height: 40vh; opacity: .85; }
+.jot-mid  { bottom: 13vh; height: 34vh; }
+.jot-near { bottom: 6vh;  height: 26vh; }
+
+/* the giants: one breathes as it watches, one walks across and is gone */
+.jot-giant { position: absolute; }
+.jot-giant-watch { right: 9vw; bottom: 29vh; width: 25vh; height: 35.5vh; opacity: .8; animation: jot-watch 13s ease-in-out infinite alternate; will-change: transform; transform-origin: 50% 100%; }
+@keyframes jot-watch { from { transform: scale(1, .985); } to { transform: scale(1.01, 1.015); } }
+.jot-walk { position: absolute; left: 0; bottom: 14vh; will-change: transform; animation: jot-walk 210s linear -96s infinite; }
+.jot-giant-walk { position: static; width: 17vh; height: 24vh; opacity: .92; will-change: transform; transform-origin: 50% 100%; animation: jot-stride 3.8s ease-in-out infinite alternate; }
+@keyframes jot-walk { from { transform: translate3d(-22vh,0,0); } 80%, to { transform: translate3d(calc(100vw + 4vh),0,0); } }
+@keyframes jot-stride { from { transform: rotate(-1.8deg) translateY(0); } 50% { transform: rotate(0) translateY(-5px); } to { transform: rotate(1.8deg) translateY(0); } }
+.jot-eyes { animation: jot-gaze 7s ease-in-out infinite; }
+@keyframes jot-gaze { 0%, 100% { opacity: .5; } 46%, 56% { opacity: 1; } 51% { opacity: .1; } }
+
+.jot-field { position: absolute; left: 0; bottom: 0; width: 100%; height: 17vh; }
+.jot-shards { position: absolute; bottom: 0; height: 46vh; width: 20vw; min-width: 150px; }
+.jot-shards-left { left: 0; }
+.jot-shards-right { right: 0; transform: scaleX(-1); }
+
+.jot-snow { position: absolute; inset: 0; width: 100%; height: 100%; }
+.jot-vignette { position: absolute; inset: 0; background: radial-gradient(ellipse at 50% 40%, transparent 50%, rgba(5,3,11,.7) 100%), linear-gradient(180deg, rgba(5,3,11,.35), transparent 22%); }
+
+@media (max-width: 760px) {
+  .jot-ring { opacity: .035; animation-duration: 420s; }
+  .jot-moon { left: calc(84vw - 20px); top: 11vh; width: 40px; height: 40px; }
+  .jot-moon-halo { inset: -90px; }
+  .jot-moon-disc { box-shadow: 0 0 26px rgba(205,214,240,.35); }
+  .jot-aurora-b { display: none; }
+  .jot-aurora-a { width: 130vw; }
+  .jot-range { left: -45%; width: 190%; }
+  .jot-far { height: 30vh; } .jot-mid { height: 25vh; } .jot-near { height: 19vh; }
+  .jot-giant-watch { right: 6vw; bottom: 25vh; width: 17vh; height: 24vh; }
+  .jot-giant-walk { width: 12vh; height: 17vh; }
+  .jot-field { height: 14vh; }
+  .jot-shards { height: 32vh; width: 26vw; min-width: 0; }
+}

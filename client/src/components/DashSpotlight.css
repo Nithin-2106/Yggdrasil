@@ -1,4 +1,4 @@
-/* The Dashboard spotlight, one layout for all three realms (DashSpotlight.jsx).
+/* The Dashboard spotlight, one layout for every realm (DashSpotlight.jsx).
    Colours come in as custom properties from the realm's theme:
    --hero-gold / --hero-primary / --hero-bg (r, g, b), --hero-gold-deep,
    --hero-text, --hero-muted, --hero-surface.

@@ -14,7 +14,7 @@ export default defineConfig({
       manifest: {
         name: 'Yggdrasil',
         short_name: 'Yggdrasil',
-        description: 'Personal tracker for anime, manga, and Asian dramas across three Norse realms.',
+        description: 'Personal tracker for anime, manga, Asian dramas, and English series and movies across four Norse realms.',
         theme_color: '#080D1A',
         background_color: '#080D1A',
         display: 'standalone',

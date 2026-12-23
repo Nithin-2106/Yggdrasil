@@ -1,21 +1,14 @@
 // client/src/utils/tmdbSearch.js
-// TMDB drama search (Asian series and films only), ranked by the shared
-// search brain in searchRank.js, with a looser retry when nothing matches
+// TMDB search for the realms it fills, kept to a realm's own titles (its
+// `rules`, see tmdbRules.js) and ranked by the shared search brain in
+// searchRank.js, with a looser retry when nothing matches
 import { withCache } from './apiCache'
 import { rankResults, fallbackTerms, keepRelevant } from './searchRank'
+import { ASIAN, inRealm } from './tmdbRules'
 
 const TTL_SEARCH = 5 * 60 * 1000
 
 const BASE = '/api/tmdb'
-
-// ── Country / language allowlist ──────────────────────────────────────────────
-const ALLOWED_COUNTRIES = new Set(['KR', 'CN', 'TW', 'HK', 'JP'])
-const ALLOWED_LANGUAGES = new Set(['ko', 'zh', 'ja'])
-
-// ── Genre blocklist (non-drama content) ──────────────────────────────────────
-// 16 = Animation, 10764 = Reality, 10767 = Talk Show, 10763 = News.
-// 10766 (Soap) is NOT blocked: TMDB tags many long-running dramas with it.
-export const BLOCKED_GENRES = new Set([16, 10764, 10767, 10763])
 
 // ── Safe fetch with timeout ───────────────────────────────────────────────────
 // Resolves the JSON body; rejects on a non-2xx status or when the request
@@ -53,24 +46,6 @@ export function normalizeSearchQuery(query) {
   return String(query ?? '').trim().replace(/\s+/g, ' ').toLowerCase()
 }
 
-// ── Check if an item is a valid Asian drama ───────────────────────────────────
-// Film results usually carry no origin_country, so films are judged by their
-// original language, Cantonese ('cn') included.
-function isValidDrama(item, kind = 'tv') {
-  const countries = (item.origin_country || []).map(c => c.toUpperCase())
-  const lang      = (item.original_language || '').toLowerCase()
-  const genres    = item.genre_ids || []
-
-  const validOrigin =
-    countries.some(c => ALLOWED_COUNTRIES.has(c)) ||
-    ALLOWED_LANGUAGES.has(lang) ||
-    (kind === 'movie' && lang === 'cn')
-
-  if (!validOrigin || item.adult) return false
-  if (genres.some(g => BLOCKED_GENRES.has(g))) return false
-  return true
-}
-
 // ── Deduplicate by TMDB id ────────────────────────────────────────────────────
 function dedupe(items) {
   const seen = new Set()
@@ -95,34 +70,33 @@ const MAX_TMDB_PAGE = 500
 // At most this many TMDB requests for one search (page 1, maybe page 2 or a
 // looser retry)
 const MAX_SEARCH_REQUESTS = 3
-// Page 1 is mostly Western titles the origin filter removes: with fewer
-// Asian dramas than this left, page 2 is loaded straight away
+// The realm's rules can remove most of page 1: with fewer titles than this
+// left, page 2 is loaded straight away
 const FEW_VALID = 8
 
 const nextPageAfter = (page, totalPages) => (page < Math.min(totalPages, MAX_TMDB_PAGE) ? page + 1 : null)
 
 // ── Main exported search function ─────────────────────────────────────────────
 // Resolves { results, totalPages, nextPage, term }: TMDB's first page (and the
-// second when the first held few Asian dramas), filtered to Korean, Chinese
-// (incl. Taiwan and Hong Kong) and Japanese titles without animation, reality,
-// talk or news, and re-ranked by how well the titles match what was typed.
+// second when the first held few of the realm's titles), filtered by the
+// realm's rules and re-ranked by how well the titles match what was typed.
 // When nothing turns up it retries with a looser form of the query
 // ("crash landing on u" → "crash landing"). At most three requests. TMDB's
 // search also matches alternative titles ("goblin" finds "Guardian: The
 // Lonely and Great God"); those stay in, placed by TMDB's own order and
 // popularity after any title that matches what was typed by name.
-// `nextPage` is the next page searchDramasPage() can load (null when none);
+// `nextPage` is the next page searchTmdbPage() can load (null when none);
 // `term` is the query that found them. `kind` 'movie' searches films.
 // Rejects when TMDB couldn't be reached (never cached), so callers show an
 // error rather than "no results".
-const searchKey = (q, kind) => (kind === 'movie' ? `tmdb:search:movie:${q}` : `tmdb:search:${q}`)
+const searchKey = (q, kind, rules) => `tmdb:search:${rules.cachePart}${kind === 'movie' ? 'movie:' : ''}${q}`
 const tmdbTermFor = new Map()
 
-export async function searchDramasWithMeta(query, kind = 'tv') {
+export async function searchTmdbWithMeta(query, kind = 'tv', rules = ASIAN) {
   const q = normalizeSearchQuery(query)
   if (!q) return { results: [], totalPages: 0, nextPage: null, term: '' }
 
-  return withCache(searchKey(q, kind), TTL_SEARCH, async () => {
+  return withCache(searchKey(q, kind, rules), TTL_SEARCH, async () => {
     let requests = 0
     let firstTry = null
     for (const term of [q, ...fallbackTerms(q)]) {
@@ -139,43 +113,43 @@ export async function searchDramasWithMeta(query, kind = 'tv') {
       }
       let raw = first.results
       let loaded = 1
-      const validCount = raw.filter(item => isValidDrama(item, kind)).length
+      const validCount = raw.filter(item => inRealm(rules, item)).length
       if (validCount < FEW_VALID && first.totalPages > 1 && requests < MAX_SEARCH_REQUESTS) {
         requests++
         // A failed second page just means fewer results
         const second = await fetchPage(term, 2, kind).catch(() => null)
         if (second) { raw = [...raw, ...second.results]; loaded = 2 }
       }
-      const valid = dedupe(raw).filter(item => isValidDrama(item, kind))
+      const valid = dedupe(raw).filter(item => inRealm(rules, item))
       const out = { totalPages: first.totalPages, nextPage: nextPageAfter(loaded, first.totalPages), term }
       if (!firstTry) firstTry = out
       if (!valid.length) continue
-      tmdbTermFor.set(searchKey(q, kind), term)
+      tmdbTermFor.set(searchKey(q, kind, rules), term)
       const ranked = rankResults(q, valid, TMDB_RANK)
       return { ...out, results: term === q ? ranked : keepRelevant(q, ranked, TMDB_RANK.titles) }
     }
     // Nothing anywhere: later pages of the query itself may still hold some
-    tmdbTermFor.set(searchKey(q, kind), q)
+    tmdbTermFor.set(searchKey(q, kind, rules), q)
     return { results: [], ...(firstTry || { totalPages: 0, nextPage: null, term: q }), term: q }
   })
 }
 
-// Same results as searchDramasWithMeta, as a plain array (Top 10 picker etc.)
-export async function searchDramas(query) {
-  const { results } = await searchDramasWithMeta(query)
+// Same results as searchTmdbWithMeta, as a plain array (Top 10 picker etc.)
+export async function searchTmdb(query, kind = 'tv', rules = ASIAN) {
+  const { results } = await searchTmdbWithMeta(query, kind, rules)
   return results
 }
 
 // One further TMDB page of a search ("Load more"), for the same term the
 // first page was found with. Resolves { results, totalPages, nextPage } with
-// that page's valid dramas, ranked against what was typed.
-export async function searchDramasPage(query, page, kind = 'tv') {
+// that page's valid titles, ranked against what was typed.
+export async function searchTmdbPage(query, page, kind = 'tv', rules = ASIAN) {
   const q = normalizeSearchQuery(query)
   if (!q || !(page > 0) || page > MAX_TMDB_PAGE) return { results: [], totalPages: 0, nextPage: null }
-  const term = tmdbTermFor.get(searchKey(q, kind)) || (await searchDramasWithMeta(q, kind)).term || q
-  return withCache(`${searchKey(q, kind)}:p${page}`, TTL_SEARCH, async () => {
+  const term = tmdbTermFor.get(searchKey(q, kind, rules)) || (await searchTmdbWithMeta(q, kind, rules)).term || q
+  return withCache(`${searchKey(q, kind, rules)}:p${page}`, TTL_SEARCH, async () => {
     const { results, totalPages } = await fetchPage(term, page, kind)
-    const valid = rankResults(q, dedupe(results).filter(item => isValidDrama(item, kind)), TMDB_RANK)
+    const valid = rankResults(q, dedupe(results).filter(item => inRealm(rules, item)), TMDB_RANK)
     return {
       results: term === q ? valid : keepRelevant(q, valid, TMDB_RANK.titles),
       totalPages,
@@ -184,23 +158,7 @@ export async function searchDramasPage(query, page, kind = 'tv') {
   })
 }
 
-// ── Helper to detect drama type from a result item ────────────────────────────
-// The original language wins (a Korean-language co-production with a Chinese
-// studio is a Kdrama); origin country is only the fallback.
-export function detectDramaType(item) {
-  const countries = (item.origin_country || []).map(c => c.toUpperCase())
-  const lang      = (item.original_language || '').toLowerCase()
-
-  if (lang === 'ko') return 'Kdrama'
-  if (lang === 'zh' || lang === 'cn') return 'Cdrama'
-  if (lang === 'ja') return 'Jdrama'
-  if (countries.includes('KR')) return 'Kdrama'
-  if (['CN', 'TW', 'HK'].some(c => countries.includes(c))) return 'Cdrama'
-  if (countries.includes('JP')) return 'Jdrama'
-  return 'Drama'
-}
-
-// ── Per-title helpers for Midgard's Dashboard and entry editor ───────────────
+// ── Per-title helpers for the Dashboard and entry editor ───────────────
 
 // Runs `fn` over `items` with at most `limit` calls in flight; resolves the
 // settled results in order (like Promise.allSettled).

@@ -1,4 +1,4 @@
-// My List's Sort & filter sheet, one blueprint for all three realms (only
+// My List's Sort & filter sheet, one blueprint for every realm (only
 // the palette, the ornaments and the type names differ): what to sort by, and
 // which types to show. A sheet from the bottom on phones, a centred panel on
 // wider screens.

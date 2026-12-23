@@ -14,6 +14,8 @@ const REALMS = [
   { id: 'anime', name: 'Alfheim',  sub: 'Anime', rune: 'ᚨ', path: '/alfheim',  image: '/landing/alfheim_thumb.webp',  accent: '#7DF2C4' },
   { id: 'manga', name: 'Valhalla', sub: 'Manga', rune: 'ᚹ', path: '/valhalla', image: '/landing/valhalla_thumb.webp', accent: '#FF9F5A' },
   { id: 'drama', name: 'Midgard',  sub: 'Drama', rune: 'ᛗ', path: '/midgard',  image: '/landing/midgard_thumb.webp',  accent: '#5CC8FF' },
+  // Midgard's painting until Jotunheim has its own
+  { id: 'screen', name: 'Jotunheim', sub: 'Series & Movies', rune: 'ᚦ', path: '/jotunheim', image: '/landing/midgard_thumb.webp', accent: '#B59BFF' },
 ]
 
 // ── Icons ─────────────────────────────────────────────────────────────────────

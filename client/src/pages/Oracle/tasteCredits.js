@@ -4,14 +4,15 @@
 // so it is wiped on sign-out like the rest of your offline copy.
 //
 // AniList: one request per 50 titles (anime and manga together), through
-// the shared rate-limited client. TMDB: one request per drama or film
+// the shared rate-limited client. TMDB: one request per series or film
 // (details + credits in one call), only for up to TMDB_LIMIT rated titles
 // not already stored, three at a time.
 import { anilistFetch } from '../../utils/anilistClient'
 import { idbGet, idbSet } from '../../utils/offlineStore'
 import { userId as signedInId } from '../../utils/offline'
+import { isTmdbRealm } from '../../utils/tmdbRules'
 import { mapLimit } from '../../utils/tmdbSearch'
-import { tmdbGet } from '../Midgard/midgardData'
+import { tmdbGet } from '../TmdbRealm/tmdb'
 import { creditKey, ratingOf } from './tasteModel'
 
 const TTL = 30 * 24 * 60 * 60 * 1000
@@ -95,7 +96,7 @@ export function fromTmdb(d) {
 /** Which TMDB titles to look up: your highest and lowest rated (for hot takes). */
 export function pickTmdb(entries, have, limit = TMDB_LIMIT) {
   const rated = entries
-    .filter(e => e.__type === 'drama' && e.tmdbId && ratingOf(e) != null && !have(creditKey(e)))
+    .filter(e => isTmdbRealm(e.__type) && e.tmdbId && ratingOf(e) != null && !have(creditKey(e)))
     .sort((a, b) => ratingOf(b) - ratingOf(a))
   if (rated.length <= limit) return rated
   const low = Math.round(limit * 0.3)

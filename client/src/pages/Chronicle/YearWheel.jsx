@@ -2,7 +2,7 @@
 // from a year ago to today at the top. A longer ray is a busier day, and its
 // colours are the realms. Point, drag or use the arrow keys to read a day.
 import { useMemo, useState } from 'react'
-import { REALM_META } from '../../components/featureTheme'
+import { REALM_KEYS, REALM_META } from '../../components/featureTheme'
 import { Cover } from '../../components/SagaShell'
 import { fullDate } from '../../utils/display'
 import { amountText } from './chronicleModel'
@@ -11,7 +11,6 @@ const SIZE = 700
 const MID = SIZE / 2
 const INNER = 178
 const REACH = 122
-const REALMS = Object.keys(REALM_META)
 
 // The wood in the middle: closed, slightly uneven rings
 const GROWTH = [34, 56, 74, 97, 114, 136, 160].map((r, k) => {
@@ -41,13 +40,13 @@ export default function YearWheel({ days, onOpenDay }) {
     // The scale tops out at a very busy day, so one binge doesn't flatten the year
     const busy = days.map(d => d.units).filter(Boolean).sort((a, b) => a - b)
     const top = busy[Math.floor(busy.length * 0.97)] || 1
-    const paths = { rest: '', quiet: '', anime: '', manga: '', drama: '' }
+    const paths = { rest: '', quiet: '', ...Object.fromEntries(REALM_KEYS.map(k => [k, ''])) }
     days.forEach((d, i) => {
       if (!d.events) { paths.rest += ray(i, n, INNER, INNER + 4); return }
       if (!d.units) { paths.quiet += ray(i, n, INNER, INNER + 11); return }
       const length = 14 + Math.sqrt(Math.min(1, d.units / top)) * (REACH - 14)
       let r = INNER
-      for (const k of REALMS) {
+      for (const k of REALM_KEYS) {
         if (!d[k]) continue
         const next = r + length * (d[k] / d.units)
         paths[k] += ray(i, n, r, next)
@@ -91,7 +90,7 @@ export default function YearWheel({ days, onOpenDay }) {
         <g className="ch-rays">
           <path className="is-rest" d={drawn.paths.rest} />
           <path className="is-quiet" d={drawn.paths.quiet} />
-          {REALMS.map(k => <path key={k} d={drawn.paths[k]} style={{ stroke: REALM_META[k].accent }} />)}
+          {REALM_KEYS.map(k => <path key={k} d={drawn.paths[k]} style={{ stroke: REALM_META[k].accent }} />)}
         </g>
         <path className="ch-hand" d={ray(at, n, INNER - 12, INNER + REACH + 10)} />
         {drawn.months.map(m => {

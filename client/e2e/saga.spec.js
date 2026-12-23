@@ -1,4 +1,4 @@
-// Chronicle and Oracle: your own pages, fed by all three realms.
+// Chronicle and Oracle: your own pages, fed by every realm.
 import { test, expect } from './fixtures/test.js'
 
 async function add(request, baseURL, token, realm, entry) {
@@ -12,6 +12,7 @@ async function seed(request, baseURL, token) {
     ['anime', { title: 'Mob Psycho 100', anilistId: 1005, status: 'Watching', rating: 8, genres, episodes: { current: 4, total: 12 } }],
     ['manga', { title: 'Berserk', anilistId: 5001, type: 'Manga', status: 'Reading', rating: 10, genres, chapters: { current: 5, total: 40 } }],
     ['drama', { title: 'Signal', tmdbId: 70005, type: 'Kdrama', status: 'Completed', rating: 9, genres: ['Drama', 'Mystery'], episodes: { current: 16, total: 16 } }],
+    ['screen', { title: 'Breaking Bad', tmdbId: 70065, status: 'Completed', rating: 9, genres: ['Drama'], episodes: { current: 62, total: 62 } }],
   ]) await add(request, baseURL, token, realm, e)
 }
 const noSideways = page => page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)
@@ -23,7 +24,7 @@ test('Chronicle: the year wheel, the story, realms and removing a line', async (
   await expect(page.getByRole('heading', { name: 'Chronicle', level: 1 })).toBeVisible()
 
   const wheel = page.getByRole('slider')
-  await expect(wheel).toHaveAttribute('aria-valuetext', /46 episodes and 5 chapters/)
+  await expect(wheel).toHaveAttribute('aria-valuetext', /108 episodes and 5 chapters/)
   await wheel.focus()
   await page.keyboard.press('ArrowLeft')
   await expect(wheel).toHaveAttribute('aria-valuetext', /Nothing logged/)
@@ -67,6 +68,9 @@ test('Oracle: picks can be planned, hidden and brought back; realms switch', asy
   await page.getByRole('radio', { name: 'Valhalla' }).click()
   await expect(large.first()).toContainText('Manga')
   await expect(page.getByRole('heading', { name: 'Actors' })).toHaveCount(0)
+
+  await page.getByRole('radio', { name: 'Jotunheim' }).click()
+  await expect(large.first()).toContainText('Series & movies')
 
   await page.setViewportSize({ width: 375, height: 812 })
   expect(await noSideways(page)).toBeLessThanOrEqual(0)

@@ -82,7 +82,9 @@
   .sg-home span { display: none; }
   .sg-home { min-width: 36px; }
   .sg-bar { gap: 8px; }
-  .sg-realms { display: grid; grid-template-columns: repeat(4, auto); gap: 4px; }
+  .sg-realms { display: grid; grid-template-columns: repeat(6, 1fr); gap: 6px; }
+  .sg-realms button { grid-column: span 2; }
+  .sg-realms button:nth-child(n + 4) { grid-column: span 3; }
   .sg .sg-realms button { padding: 0 4px; gap: 5px; font-size: 16px; }
   .sg-realms i { width: 6px; height: 6px; }
 }

@@ -1,5 +1,6 @@
 // What the Chronicle draws, worked out from the history events and kept free
 // of React so it can be tested.
+import { REALM_KEYS } from '../../components/featureTheme'
 import { dayKey, groupByDay, mergeRuns, unitsOf } from '../../utils/history'
 
 export const WHEEL_DAYS = 365
@@ -22,14 +23,15 @@ export function totals(events) {
 
 /**
  * The last 365 days, oldest first and ending today. Each: { key, date,
- * anime, manga, drama (units), units, events, episodes, chapters, titles }.
+ * a count of units per realm key, units, events, episodes, chapters, titles }.
  */
 export function wheelDays(events, now = new Date()) {
   const days = []
   const at = new Map()
   for (let i = WHEEL_DAYS - 1; i >= 0; i--) {
     const date = new Date(now.getFullYear(), now.getMonth(), now.getDate() - i, 12)
-    const day = { key: dayKey(date), date, anime: 0, manga: 0, drama: 0, units: 0, events: 0, episodes: 0, chapters: 0, titles: [] }
+    const day = { key: dayKey(date), date, units: 0, events: 0, episodes: 0, chapters: 0, titles: [] }
+    for (const r of REALM_KEYS) day[r] = 0
     days.push(day)
     at.set(day.key, day)
   }

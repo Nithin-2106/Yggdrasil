@@ -6,6 +6,7 @@ import Top10 from '../_lib/models/Top10.js'
 import AnimeTop10 from '../_lib/models/AnimeTop10.js'
 import MangaTop10 from '../_lib/models/MangaTop10.js'
 import { MEDIA_MODELS } from '../_lib/models/mediaModels.js'
+import { byRealmAndRegion } from '../_lib/schemas/top10.js'
 import { withSentry } from '../_lib/sentry.js'
 
 const escapeRegex = (str) => str.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
@@ -37,6 +38,7 @@ const filled = entries => (entries || [])
   .map(e => ({
     position: e.position, title: e.title, coverImage: e.coverImage, year: e.year,
     anilistId: e.anilistId ?? undefined, tmdbId: e.tmdbId ?? undefined,
+    tmdbKind: e.tmdbKind ?? undefined,
   }))
 
 async function handler(req, res) {
@@ -50,10 +52,11 @@ async function handler(req, res) {
   }).select('username profileImage createdAt').lean()
   if (!user) return res.status(404).json({ message: 'Profile not found' })
 
-  const [anime, manga, drama, animeTop10, mangaTop10, dramaTop10] = await Promise.all([
+  const [anime, manga, drama, screen, animeTop10, mangaTop10, tmdbTop10] = await Promise.all([
     realmStats(MEDIA_MODELS.anime, user._id, 'episodes'),
     realmStats(MEDIA_MODELS.manga, user._id, 'chapters'),
     realmStats(MEDIA_MODELS.drama, user._id, 'episodes'),
+    realmStats(MEDIA_MODELS.screen, user._id, 'episodes'),
     AnimeTop10.findOne({ userId: user._id }).lean(),
     MangaTop10.findOne({ userId: user._id }).lean(),
     Top10.find({ userId: user._id }).lean(),
@@ -64,11 +67,11 @@ async function handler(req, res) {
     username: user.username,
     profileImage: user.profileImage,
     joined: user.createdAt,
-    stats: { anime, manga, drama },
+    stats: { anime, manga, drama, screen },
     top10: {
       anime: filled(animeTop10?.entries),
       manga: filled(mangaTop10?.entries),
-      drama: Object.fromEntries(dramaTop10.map(d => [d.region, filled(d.entries)])),
+      ...byRealmAndRegion(tmdbTop10, d => filled(d.entries)),
     },
   })
 }

@@ -4,7 +4,7 @@
 import { describe, it, expect, vi, afterEach } from 'vitest'
 import { searchAnimePage, searchAnime } from '../anilistAnimeSearch'
 import { searchMangaPage } from '../anilistSearch'
-import { searchDramasWithMeta, searchDramasPage } from '../tmdbSearch'
+import { searchTmdbWithMeta, searchTmdbPage } from '../tmdbSearch'
 import { fallbackTerms, keepRelevant, rankResults, cleanSearchTerm, anilistTitles, ANILIST_RANK, MATCH_MIN, matchScore } from '../searchRank'
 
 afterEach(() => vi.unstubAllGlobals())
@@ -137,7 +137,7 @@ describe('TMDB drama search', () => {
         show(4, 'Crash Landing: Variety Special', { genre_ids: [10764] }),
       ],
     }))
-    const res = await searchDramasWithMeta('crash landing')
+    const res = await searchTmdbWithMeta('crash landing')
     expect(res.results.map(r => r.id)).toEqual([3, 2])
     // Page 1 held few Asian dramas, but there's no page 2: one request
     expect(calls).toHaveLength(1)
@@ -146,7 +146,7 @@ describe('TMDB drama search', () => {
 
   it('keeps an alternative-title match TMDB returned ("goblin")', async () => {
     mockTmdb(() => ({ results: [show(5, 'Guardian: The Lonely and Great God', { original_name: '쓸쓸하고 찬란하神-도깨비', popularity: 60 })] }))
-    const res = await searchDramasWithMeta('goblin')
+    const res = await searchTmdbWithMeta('goblin')
     expect(res.results.map(r => r.id)).toEqual([5])
   })
 
@@ -154,7 +154,7 @@ describe('TMDB drama search', () => {
     const calls = mockTmdb((q, page) => (page === 1
       ? { results: [show(6, 'The Untamed', { origin_country: ['CN'], original_language: 'zh' })], total: 7 }
       : { results: [show(7, 'Untamed Love')], total: 7 }))
-    const res = await searchDramasWithMeta('the untamed')
+    const res = await searchTmdbWithMeta('the untamed')
     expect(calls.map(c => c.page)).toEqual([1, 2])
     expect(res.results[0].id).toBe(6)
     expect(res.nextPage).toBe(3)
@@ -164,7 +164,7 @@ describe('TMDB drama search', () => {
     const calls = mockTmdb(q => (q === 'crash landing'
       ? { results: [show(3, 'Crash Landing on You')] }
       : { results: [] }))
-    const res = await searchDramasWithMeta('Crash Landing on Yu!')
+    const res = await searchTmdbWithMeta('Crash Landing on Yu!')
     expect(calls.length).toBeLessThanOrEqual(3)
     expect(calls.at(-1).query).toBe('crash landing')
     expect(res.term).toBe('crash landing')
@@ -177,16 +177,16 @@ describe('TMDB drama search', () => {
       return { results: [] }
     })
     // Same request shape for a films search: page 1 of the typed term only
-    const first = await searchDramasWithMeta('hospital playlist', 'movie')
+    const first = await searchTmdbWithMeta('hospital playlist', 'movie')
     expect(calls[0].path).toBe('search/movie')
     expect(first.nextPage).toBeNull()
-    const none = await searchDramasPage('hospital playlist', 600)
+    const none = await searchTmdbPage('hospital playlist', 600)
     expect(none.results).toEqual([])
   })
 
   it('rejects when TMDB cannot be reached', async () => {
     mockTmdb(() => 'fail')
-    await expect(searchDramasWithMeta('offline drama query')).rejects.toThrow()
+    await expect(searchTmdbWithMeta('offline drama query')).rejects.toThrow()
   })
 })
 
