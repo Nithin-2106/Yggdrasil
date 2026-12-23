@@ -95,7 +95,7 @@ export default function SearchPage({ query: initialQuery, onSearch, recentSearch
           {FILTERS.map(f => (
             <FilterPill
               key={f.label}
-              label={f.display}
+              label={f.label}
               color={f.color}
               count={counts[f.label] || 0}
               active={activeFilter === f.label}

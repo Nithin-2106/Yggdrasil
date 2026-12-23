@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { initialEntryForm, applyStatus, applySeason, formError, realSeasons } from '../entry/entryForm'
+import { initialEntryForm, applyStatus, applySeason, formError, keepEdits, realSeasons } from '../entry/entryForm'
 
 const TODAY = '2026-12-19'
 const base = { title: 'X', status: 'Plan to Watch', episodes: { current: 3, total: 16 }, dateStarted: null, dateCompleted: null }
@@ -32,24 +32,42 @@ describe('initialEntryForm', () => {
 
 describe('applyStatus', () => {
   it('ignores the current status', () => {
-    expect(applyStatus(base, 'Plan to Watch', null, TODAY)).toBeNull()
+    expect(applyStatus(base, 'Plan to Watch', {}, TODAY)).toBe(base)
   })
 
   it('fills in Completed, and puts the old values back when left', () => {
-    const done = applyStatus(base, 'Completed', null, TODAY)
-    expect(done.next).toMatchObject({ status: 'Completed', episodes: { current: 16, total: 16 }, dateCompleted: TODAY, dateStarted: TODAY })
-    const back = applyStatus(done.next, 'Watching', done.fill, TODAY)
-    expect(back.fill).toBeNull()
-    expect(back.next).toMatchObject({ status: 'Watching', episodes: { current: 3, total: 16 }, dateCompleted: null })
+    const auto = {}
+    const done = applyStatus(base, 'Completed', auto, TODAY)
+    expect(done).toMatchObject({ status: 'Completed', episodes: { current: 16, total: 16 }, dateCompleted: TODAY, dateStarted: TODAY })
+    const back = applyStatus(done, 'Watching', auto, TODAY)
     // The restored start date is empty again, so Watching fills it
-    expect(back.next.dateStarted).toBe(TODAY)
+    expect(back).toMatchObject({ status: 'Watching', episodes: { current: 3, total: 16 }, dateCompleted: null, dateStarted: TODAY })
+    // ...and trying Watching on leaves no start date behind
+    expect(applyStatus(back, 'On Hold', auto, TODAY).dateStarted).toBeNull()
   })
 
   it('keeps what was edited after choosing Completed', () => {
-    const done = applyStatus({ ...base, dateStarted: '2026-01-01' }, 'Completed', null, TODAY)
-    const edited = { ...done.next, dateCompleted: '2026-06-01' }
-    const back = applyStatus(edited, 'On Hold', done.fill, TODAY)
-    expect(back.next).toMatchObject({ dateCompleted: '2026-06-01', dateStarted: '2026-01-01', episodes: { current: 3 } })
+    const auto = {}
+    const done = applyStatus({ ...base, dateStarted: '2026-01-01' }, 'Completed', auto, TODAY)
+    const edited = { ...done, dateCompleted: '2026-06-01', episodes: { current: 16, total: 20 } }
+    expect(applyStatus(edited, 'On Hold', auto, TODAY)).toMatchObject({ dateCompleted: '2026-06-01', dateStarted: '2026-01-01', episodes: { current: 3, total: 20 } })
+  })
+
+  it('leaves nothing watched of a season picked while Completed', () => {
+    const auto = {}
+    const seasons = [{ season_number: 1, episode_count: 16 }, { season_number: 2, episode_count: 10 }]
+    const done = applyStatus({ ...base, season: { current: 1 } }, 'Completed', auto, TODAY)
+    const other = applySeason(done, 2, seasons, 26, false)
+    expect(applyStatus(other, 'Watching', auto, TODAY).episodes).toEqual({ current: 0, total: 10 })
+  })
+})
+
+describe('keepEdits', () => {
+  it('puts only what was changed on top of the stored entry', () => {
+    const stored = { ...base, _id: '1', rating: 6, review: 'old' }
+    const kept = keepEdits({ ...base, review: 'new' }, base, stored)
+    expect(kept).toEqual({ form: { ...stored, review: 'new' }, any: true })
+    expect(keepEdits(base, base, stored)).toEqual({ form: stored, any: false })
   })
 })
 
@@ -63,6 +81,11 @@ describe('applySeason', () => {
     expect(applySeason(f, 1, seasons, 22, false)).toBe(f)
     const done = applySeason({ ...f, status: 'Completed' }, 2, seasons, 22, false)
     expect(done.episodes.current).toBe(done.episodes.total)
+    // Back on the season it was saved with: its count returns
+    const saved = { season: 1, current: 5 }
+    const away = applySeason(f, 2, seasons, 22, false, saved)
+    expect(away.episodes.current).toBe(0)
+    expect(applySeason(away, 1, seasons, 22, false, saved).episodes.current).toBe(5)
   })
 
   it('uses the whole show total for "Whole show"', () => {

@@ -63,5 +63,5 @@ export const MID_TOP10 = {
     searching:     'Sounding…',
     subtitle:      region => ({ text: `${word(region)} only`, color: typeColor(REGION_TYPE[region]) }),
   },
-  modal: { closeFull: 44, inputFontCompact: 14, buttonPadCompact: '0 16px', errorSize: 12 },
+  modal: { closeFull: 44, inputFontCompact: 16, buttonPadCompact: '0 16px', errorSize: 12 },
 }

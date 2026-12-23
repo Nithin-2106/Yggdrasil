@@ -43,8 +43,7 @@ const characterQuery = withInfo => `
       description(asHtml: false)
       gender age bloodType
       dateOfBirth { year month day }
-      favourites
-      siteUrl` : ''}
+      favourites` : ''}
       media(type: MANGA, sort: [POPULARITY_DESC], page: $page, perPage: ${DETAIL_PAGE}) {
         pageInfo { hasNextPage }
         edges { characterRole node { ${CARD_FIELDS} } }
@@ -74,8 +73,7 @@ const staffQuery = withInfo => `
       dateOfDeath { year month day }
       yearsActive
       homeTown
-      favourites
-      siteUrl` : ''}
+      favourites` : ''}
       staffMedia(type: MANGA, sort: [POPULARITY_DESC], page: $page, perPage: ${DETAIL_PAGE}) {
         pageInfo { hasNextPage }
         edges { staffRole node { ${CARD_FIELDS} } }

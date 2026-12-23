@@ -10,7 +10,7 @@ export function useFieldStyles(isCompact) {
   const inputStyle = (field) => ({
     width: '100%', minHeight: 42, padding: '9px 14px', background: C.input, borderRadius: 10,
     border: `1px solid ${focusedField === field ? C.primary + '99' : C.borderPrimary}`,
-    color: C.text, fontSize: 14, fontFamily: 'inherit', outline: 'none', colorScheme: 'dark',
+    color: C.text, fontSize: isCompact ? 16 : 14, fontFamily: 'inherit', outline: 'none', colorScheme: 'dark',
     boxSizing: 'border-box', transition: 'border-color .2s, box-shadow .2s',
     boxShadow: focusedField === field ? `0 0 0 3px ${C.primary}1a` : 'none',
     MozAppearance: 'textfield',

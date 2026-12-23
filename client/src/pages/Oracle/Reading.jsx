@@ -37,7 +37,7 @@ function Makers({ title, rows, empty }) {
         <>
           <div className="or-best">
             <div className="or-fan" aria-hidden="true">
-              {best.entries.toSorted((a, b) => ratingOf(b) - ratingOf(a)).slice(0, 4).map(e => <Cover key={e._id || e.title} src={e.coverImage} realm={e.__type} />)}
+              {[...best.entries].sort((a, b) => ratingOf(b) - ratingOf(a)).slice(0, 4).map(e => <Cover key={e._id || e.title} src={e.coverImage} realm={e.__type} />)}
             </div>
             <p className="or-best-name">{named(best)}</p>
             <p>You average <b>{fmtScore(best.avg)}</b> across {plural(best.n, 'title')}{best.role && !best.role.startsWith('as ') ? ` (${best.role.toLowerCase()})` : ''}.</p>

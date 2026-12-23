@@ -4,7 +4,7 @@ import { MEDIA_MODELS, isMediaType } from './models/mediaModels.js'
 import { validateBody, ValidationError } from './validate.js'
 import { MEDIA_SCHEMAS, MEDIA_UPDATE_SCHEMAS } from './schemas/media.js'
 import type { ApiRequest, ApiResponse } from './httpTypes.js'
-import { recordHistory } from './history.js'
+import { moveHistory, recordHistory } from './history.js'
 
 // MongoDB's error for a unique-index clash (the same title added twice).
 function isDuplicateKey(err: unknown): boolean {
@@ -75,8 +75,10 @@ export function createListHandler() {
         }
         const item = await Model.create({ ...data, userId: user._id })
         // Undo after a delete sends the original added date: putting an entry
-        // back isn't new watching, and its history was never removed
+        // back isn't new watching. Its history was never removed, so it only
+        // has to follow the entry to its new id.
         if (!(data as { createdAt?: Date }).createdAt) await recordHistory(type as 'anime', null, item.toObject())
+        else await moveHistory(type as 'anime', item.toObject())
         return res.status(201).json(item)
       } catch (err) {
         if (err instanceof ValidationError) return res.status(400).json({ message: err.message })

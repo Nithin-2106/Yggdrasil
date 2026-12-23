@@ -88,6 +88,16 @@ export function applyStatus(form, newStatus, auto, today) {
   return next
 }
 
+// The fields the user edits in the form
+const EDITABLE = ['status', 'rating', 'episodes', 'rewatchCount', 'dateStarted', 'dateCompleted', 'review', 'platforms', 'customTags']
+
+// What was changed in a form (`from` its starting values), on top of the
+// entry the list turned out to have already
+export function keepEdits(form, from, stored) {
+  const kept = EDITABLE.filter(k => JSON.stringify(form[k] ?? null) !== JSON.stringify(from[k] ?? null))
+  return { form: { ...stored, ...Object.fromEntries(kept.map(k => [k, form[k]])) }, any: kept.length > 0 }
+}
+
 // The first problem with the form's own fields, or '' when there is none
 export function formFieldError(form) {
   if (!form.title?.trim()) return 'Title is required'

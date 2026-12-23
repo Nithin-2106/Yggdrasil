@@ -22,11 +22,10 @@ export function useInfoEntry({ user, authLoading, anilistId, numericId, attempt 
   const entryChecked  = !authLoading && (!user || lookupFresh || !!cachedList)
   const setExisting   = useCallback(entry => setLookup({ user, id: anilistId, entry }), [user, anilistId])
 
-  // Resolves to the reader's entry, or null (none, or the lookup failed —
-  // the page still works without it and the entry form finds a duplicate
-  // on save).
+  // Resolves to the reader's entry, null (none), or undefined when the
+  // lookup failed (the page still works, and says it couldn't check).
   const lookUpEntry = useCallback(
-    () => axios.get(API, { params: { anilistId: numericId } }).then(r => (Array.isArray(r.data) ? (r.data[0] ?? null) : null), () => null),
+    () => axios.get(API, { params: { anilistId: numericId } }).then(r => (Array.isArray(r.data) ? (r.data[0] ?? null) : null), () => undefined),
     [numericId],
   )
   const fetchExisting = () => {
@@ -44,5 +43,7 @@ export function useInfoEntry({ user, authLoading, anilistId, numericId, attempt 
     return () => { cancelled = true }
   }, [authLoading, user, anilistId, numericId, lookUpEntry, attempt])
 
-  return { existing, entryChecked, setExisting, fetchExisting, cachedList }
+  const lookupFailed = lookupFresh && lookup.entry === undefined && !cachedList
+
+  return { existing, entryChecked, lookupFailed, setExisting, fetchExisting, cachedList }
 }

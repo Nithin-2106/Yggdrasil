@@ -1,6 +1,6 @@
 // Short summaries of a title for the hover preview (and anything else that
-// needs "the gist" of a title from just its id). Cached for a day on the
-// device, so hovering the same card twice costs nothing.
+// needs "the gist" of a title from just its id). Kept for a day while the
+// app is open, so hovering the same card twice costs nothing.
 import { anilistFetchCached } from './anilistClient'
 import { withCache } from './apiCache'
 import { safeFetch } from './tmdbSearch'

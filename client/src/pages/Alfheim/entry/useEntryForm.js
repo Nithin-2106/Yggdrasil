@@ -14,7 +14,7 @@ import {
 import { useDialog } from '../useDialog'
 import { upsertEntry, reloadList, removeEntryLocal, restoreEntry, showUndo, resolveId, useAnimeList } from '../listStore'
 import { safeHttpUrl } from '../../../utils/safeUrl'
-import { API, DISCARD_PROMPT, todayString, buildForm as buildFormFor, applyStatus, formFieldError } from './entryForm'
+import { API, DISCARD_PROMPT, todayString, buildForm as buildFormFor, applyStatus, formFieldError, keepEdits } from './entryForm'
 
 export function useEntryForm({ animeData, existingEntry: existingProp, onClose, onSaved, onDeleted, onFoundExisting }) {
   // Normally the prop; replaced by the stored entry if adding finds a duplicate
@@ -124,16 +124,17 @@ export function useEntryForm({ animeData, existingEntry: existingProp, onClose, 
       else reloadList({ quiet: true })
       onSaved(res?.data)
     } catch (err) {
-      if (!existingEntry?._id && err.response?.status === 409 && await switchToStored()) return
+      if (!existingEntry?._id && err.response?.status === 409 && await switchToStored({ ...form, platforms })) return
       setError(err.response?.data?.message || 'Save failed')
       setSaving(false)
     }
   }
 
   // Adding found the title already in the list (the page's own check must
-  // have failed): load the stored entry and turn this into its edit form.
+  // have failed): load the stored entry and turn this into its edit form,
+  // with what was changed here kept on top.
   // Returns false if it can't be loaded, so the caller shows the error.
-  const switchToStored = async () => {
+  const switchToStored = async typed => {
     const id = form.anilistId ?? animeData?.id
     if (id == null) return false
     try {
@@ -141,15 +142,17 @@ export function useEntryForm({ animeData, existingEntry: existingProp, onClose, 
       const stored = r.data?.[0]
       if (!stored?._id) return false
       const next = buildForm(stored)
+      const kept = keepEdits(typed, initialForm, next)
       autoDates.current = {}
       setExistingEntry(stored)
       upsertEntry(stored)
       setInitialForm(next)
-      setForm(next)
-      setCover(''); setPlatName(''); setPlatUrl('')
+      setForm(kept.form)
       setConfirm(false)
       setError('')
-      setNotice('This was already in your list — showing your entry.')
+      setNotice(kept.any || coverTyped
+        ? 'This was already in your list — your changes are kept on top of your saved entry. Press Update to save them.'
+        : 'This was already in your list — showing your entry.')
       setSaving(false)
       onFoundExisting?.(stored)
       return true

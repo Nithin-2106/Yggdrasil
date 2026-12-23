@@ -1,5 +1,6 @@
 import { StatsGrid, StatCard } from '../../../components/dashboard/DashUI'
 import { C, STATUS_COLOR } from '../theme'
+import { myRatingColor } from '../entryStatus'
 
 // ── 1. STATS ROW ──────────────────────────────────────────────────────────────
 export default function StatsRow({ manga, loading, isCompact }) {
@@ -19,7 +20,7 @@ export default function StatsRow({ manga, loading, isCompact }) {
       <StatCard label="Plan to Read" value={count('Plan to Read')} color={STATUS_COLOR['Plan to Read']} rune="ᛈ" isCompact={isCompact} />
       <StatCard label="On Hold"      value={count('On Hold')}      color={STATUS_COLOR['On Hold']}      rune="ᛁ" isCompact={isCompact} />
       <StatCard label="Dropped"      value={count('Dropped')}      color={STATUS_COLOR.Dropped}         rune="ᛞ" isCompact={isCompact} />
-      <StatCard label="Avg Rating"   value={loading ? '—' : avgRating}                                             color={C.gold}                       rune="★" isCompact={isCompact} wide={isCompact} />
+      <StatCard label="Avg Rating"   value={loading ? '—' : avgRating}                                             color={rated.length ? myRatingColor(avgRating) : C.gold} rune="★" isCompact={isCompact} wide={isCompact} />
     </StatsGrid>
   )
 }

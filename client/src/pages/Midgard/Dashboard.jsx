@@ -12,10 +12,8 @@ import { useMyList } from './myListStore'
 import DashHero from './DashHero'
 import ComingSoon from './ComingSoon'
 import { MID_DASH } from './dashboard/theme'
-import { loadTrending } from './dashboard/dramaRails'
 import { useAiring } from './dashboard/useAiring'
 import { InlineError } from './dashboard/RailStates'
-import SignInNote from './dashboard/SignInNote'
 import StatsRow from './dashboard/StatsRow'
 import { TrendingSection, RecentlyReleasedSection } from './dashboard/Rails'
 import CurrentlyWatchingSection from './dashboard/WatchingSection'
@@ -35,7 +33,7 @@ export default function Dashboard({ isCompact = false }) {
   const listError = myList.error
   const retryList = myList.retry
   const listReady = myList.ready && !!user
-  const airing    = useAiring(dramas, listReady)
+  const { airing, error: airingError, retry: retryAiring } = useAiring(dramas, listReady)
 
   // Entries without a TMDB link can't open the Info page, so they open the
   // editor here; the modal updates the shared list itself.
@@ -48,24 +46,19 @@ export default function Dashboard({ isCompact = false }) {
     <DashThemeContext.Provider value={MID_DASH}>
       <div style={{ width: '100%', minWidth: 0 }}>
         {/* Spotlight: this week's trending dramas (same cached request as the rail) */}
-        <DashHero load={loadTrending} isCompact={isCompact} />
+        <DashHero isCompact={isCompact} />
         {/* Stats render while loading (zeros fill in); a failed load shows an
             error with Retry instead of misleading zero counts. */}
         {listError ? (
           <div className="mid-section" style={{ marginBottom: isCompact ? 40 : 60 }}>
             <InlineError text="Couldn’t load your list, so your stats and Currently Watching are hidden." onRetry={retryList} isCompact={isCompact} />
           </div>
-        ) : !authLoading && !user ? (
-          // Signed out: no list, so no row of zeros
-          <div className="mid-section" style={{ marginBottom: isCompact ? 40 : 60 }}>
-            <SignInNote text="Sign in to see your drama stats here." isCompact={isCompact} />
-          </div>
         ) : (
           <StatsRow dramas={dramas} loading={loading || authLoading} isCompact={isCompact} />
         )}
         <TrendingSection isCompact={isCompact} />
         {listReady && <CurrentlyWatchingSection dramas={dramas} airing={airing} onEdit={setEditing} isCompact={isCompact} />}
-        {listReady && <ThisWeekSection dramas={dramas} airing={airing} isCompact={isCompact} />}
+        {listReady && <ThisWeekSection dramas={dramas} airing={airing} error={airingError} onRetry={retryAiring} isCompact={isCompact} />}
         <Top10Section isCompact={isCompact} />
         {listReady && <BecauseYouLikedSection dramas={dramas} isCompact={isCompact} />}
         <RecentlyReleasedSection isCompact={isCompact} />

@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeAll, beforeEach } from 'vitest'
+import { describe, it, expect, beforeAll, beforeEach, vi } from 'vitest'
 import axios from 'axios'
 import { installOffline, flushOutbox, getOfflineStatus, clearOfflineData } from '../offline'
 
@@ -179,6 +179,53 @@ describe('offline lists', () => {
     await flushOutbox()
     expect(server.some(e => e.anilistId === 6)).toBe(false)
     expect(getOfflineStatus().pending).toBe(0)
+  })
+
+  // One request failed, but the browser never went "offline"
+  it('a later edit joins one still waiting, and is not overwritten by it', async () => {
+    await axios.get('/api/media/anime')
+    online = false
+    await axios.put('/api/media/anime/real0', { status: 'On Hold', rating: 5 })
+    online = true
+    // The server's list shows the waiting change
+    expect((await axios.get('/api/media/anime')).data[0]).toMatchObject({ status: 'On Hold', pendingSync: true })
+    const later = await axios.put('/api/media/anime/real0', { status: 'Dropped' })
+    expect(later.offlineQueued).toBe(true)
+    expect(getOfflineStatus().pending).toBe(1)
+    await flushOutbox()
+    expect(server.find(e => e._id === 'real0')).toMatchObject({ status: 'Dropped', rating: 5 })
+  })
+
+  it('sends by itself after a failed save', async () => {
+    vi.useFakeTimers()
+    try {
+      online = false
+      await axios.put('/api/media/anime/real0', { status: 'On Hold' })
+      online = true
+      await vi.advanceTimersByTimeAsync(61000)
+      expect(server.find(e => e._id === 'real0').status).toBe('On Hold')
+      expect(getOfflineStatus().pending).toBe(0)
+    } finally { vi.useRealTimers() }
+  })
+
+  it('keeps every change when several fail together', async () => {
+    await axios.get('/api/media/anime')
+    online = false
+    await Promise.all([11, 12, 13].map(anilistId => axios.post('/api/media/anime', { anilistId, title: `T${anilistId}` })))
+    expect(getOfflineStatus().pending).toBe(3)
+  })
+
+  it('an entry added offline can be changed under its old id once sent', async () => {
+    await axios.get('/api/media/anime')
+    online = false
+    const { data } = await axios.post('/api/media/anime', { anilistId: 7, title: 'Early', status: 'Watching' })
+    online = true
+    await flushOutbox()
+    await axios.put(`/api/media/anime/${data._id}`, { status: 'Dropped' })
+    expect(server.find(e => e.anilistId === 7).status).toBe('Dropped')
+    // The device copy has it too, without loading the list again
+    online = false
+    expect((await axios.get('/api/media/anime')).data.find(e => e.anilistId === 7).status).toBe('Dropped')
   })
 
   it('keeps the device copy in step with online changes', async () => {

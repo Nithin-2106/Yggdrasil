@@ -34,7 +34,7 @@ export default function CoverColumn({ entry, fid, isCompact, inputStyle, focusPr
           value={coverOverride}
           onChange={(e) => { setCover(e.target.value); setCoverBroken(false) }}
           {...focusProps('cover')}
-          style={{ ...inputStyle('cover'), fontSize: 12 }}
+          style={{ ...inputStyle('cover'), fontSize: isCompact ? 16 : 12 }}
         />
         {canRestorePoster && (
           <button

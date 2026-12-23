@@ -26,7 +26,7 @@ export function useUndoToast(duration = 6000) {
 
   useEffect(() => () => clearTimeout(timer.current), [])
 
-  return { show, close, props: { toast, onClose: close, duration } }
+  return { show, props: { toast, onClose: close, duration } }
 }
 
 export default function UndoToast({ toast, onClose, duration = 6000, accent = '#c9a84c' }) {

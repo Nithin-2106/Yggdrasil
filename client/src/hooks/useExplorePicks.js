@@ -13,7 +13,7 @@ import { EXPLORE_COUNT, pickExplore, readExploreMemory, recallExplore, writeExpl
  *   keysOf, weightOf  see pickExplore
  * Returns { items, ready, refresh }.
  */
-export function useExplorePicks({ pool, ready, memoryKey: baseKey, exclude, avoidKeys, keysOf, weightOf, count = EXPLORE_COUNT }) {
+export function useExplorePicks({ pool, ready, memoryKey: baseKey, exclude, avoidKeys, keysOf, weightOf }) {
   const { user } = useAuth()
   const memoryKey = `${baseKey}:${user ? (user.id ?? user._id ?? 'me') : 'guest'}`
   const [state, setState] = useState({ pool: null, key: null, items: [], seen: new Set() })
@@ -22,8 +22,8 @@ export function useExplorePicks({ pool, ready, memoryKey: baseKey, exclude, avoi
   // the list since), or a fresh one (worked out during render, not in an
   // effect, so there's no empty pass)
   if (ready && pool && (state.pool !== pool || state.key !== memoryKey)) {
-    const kept = recallExplore(readExploreMemory(memoryKey), pool, count, { exclude, avoidKeys, keysOf, weightOf })
-    const next = kept || pickExplore(pool, { count, exclude, avoidKeys, keysOf, weightOf })
+    const kept = recallExplore(readExploreMemory(memoryKey), pool, EXPLORE_COUNT, { exclude, avoidKeys, keysOf, weightOf })
+    const next = kept || pickExplore(pool, { count: EXPLORE_COUNT, exclude, avoidKeys, keysOf, weightOf })
     setState({ pool, key: memoryKey, items: next.items, seen: next.seen })
   }
 
@@ -35,11 +35,11 @@ export function useExplorePicks({ pool, ready, memoryKey: baseKey, exclude, avoi
     setState(s => {
       if (!s.pool?.length) return s
       const next = pickExplore(s.pool, {
-        count, exclude, avoidKeys, keysOf, weightOf, seen: s.seen, current: s.items.map(i => i.id),
+        count: EXPLORE_COUNT, exclude, avoidKeys, keysOf, weightOf, seen: s.seen, current: s.items.map(i => i.id),
       })
       return { ...s, items: next.items, seen: next.seen }
     })
-  }, [count, exclude, avoidKeys, keysOf, weightOf])
+  }, [exclude, avoidKeys, keysOf, weightOf])
 
   const current = state.pool === pool && state.key === memoryKey
   return { items: current ? state.items : [], ready: !!(ready && pool && current), refresh }

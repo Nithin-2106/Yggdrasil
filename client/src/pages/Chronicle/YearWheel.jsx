@@ -31,7 +31,7 @@ const ray = (i, n, from, to) => `M${point(i, n, from).map(v => v.toFixed(1)).joi
 
 export default function YearWheel({ days, onOpenDay }) {
   const n = days.length
-  const latest = useMemo(() => { const i = days.findLastIndex(d => d.events); return i < 0 ? n - 1 : i }, [days, n])
+  const latest = useMemo(() => { const i = days.map(d => d.events > 0).lastIndexOf(true); return i < 0 ? n - 1 : i }, [days, n])
   const [pinned, setPinned] = useState(null)
   const [hover, setHover] = useState(null)
   const at = hover ?? pinned ?? latest

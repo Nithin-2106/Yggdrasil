@@ -3,10 +3,17 @@
 // season change does to the form, and the checks before saving (no React
 // here, so they can be unit-tested).
 
-export const IMG_BASE = 'https://image.tmdb.org/t/p'
+// The fields the user edits in the form
+const EDITABLE = ['status', 'rating', 'season', 'episodes', 'rewatchCount', 'dateStarted', 'dateCompleted', 'review', 'platforms', 'customTags']
 
-// Fields that choosing Completed may fill in (and leaving it may restore)
-const AUTO_KEYS = ['episodes', 'dateCompleted', 'dateStarted']
+// What was changed in a form (`from` its starting values), on top of the
+// entry the list turned out to have already
+export function keepEdits(form, from, stored) {
+  const kept = EDITABLE.filter(k => JSON.stringify(form[k] ?? null) !== JSON.stringify(from[k] ?? null))
+  return { form: { ...stored, ...Object.fromEntries(kept.map(k => [k, form[k]])) }, any: kept.length > 0 }
+}
+
+export const IMG_BASE = 'https://image.tmdb.org/t/p'
 
 // The show's real seasons (season 0 = specials is left out), in order
 export const realSeasons = seasons => (seasons || [])
@@ -53,46 +60,61 @@ export function initialEntryForm({ existingEntry, tmdb, tmdbSeasons, isFilm, ent
   }
 }
 
-// Completed maxes out the episode count and fills an empty completion date
-// (and an empty start date) with today; Watching fills an empty start date.
-// Dates the user already set are never overwritten. Times-watched is left
-// alone (it counts rewatches). Leaving Completed again (before saving)
-// restores whatever Completed changed, unless it was edited since.
-// `fill` is what Completed last filled in ({ prev, filled }) or null.
-// Returns null when the status doesn't change, else { next, fill }.
-export function applyStatus(f, newStatus, fill, today) {
-  if (newStatus === f.status) return null
+// Completed maxes out the episode count and fills in today as the
+// completion (and, if empty, start) date; Watching fills in the start date.
+// Dates the user set are never overwritten. Times-watched is left alone (it
+// counts rewatches).
+// auto: what this form filled in by itself (not typed by the user), updated
+// in place. Switching to another status takes it back out, so trying a
+// status on doesn't leave stray dates or episodes behind.
+export function applyStatus(f, newStatus, auto, today) {
+  if (newStatus === f.status) return f
   const next = { ...f, status: newStatus }
-  let nextFill = fill
-  if (f.status === 'Completed' && fill) {
-    for (const k of AUTO_KEYS) if (f[k] === fill.filled[k]) next[k] = fill.prev[k]
-    nextFill = null
+  for (const k of ['dateStarted', 'dateCompleted']) {
+    if (auto[k] && next[k] === auto[k]) next[k] = null
+    delete auto[k]
   }
+  if (auto.episodes) {
+    const { before, filled, season } = auto.episodes
+    const now = next.episodes?.current
+    if ((next.season?.current ?? null) !== season) {
+      // Another season was picked since: none of it is watched yet
+      if (now === next.episodes?.total) next.episodes = { ...next.episodes, current: 0 }
+    } else if (now === filled) next.episodes = { ...next.episodes, current: before }
+    delete auto.episodes
+  }
+  const fill = k => { if (!next[k]) { next[k] = today; auto[k] = today } }
   if (newStatus === 'Completed') {
-    if (f.episodes?.total) next.episodes = { ...f.episodes, current: f.episodes.total }
-    if (!f.dateCompleted) next.dateCompleted = today
-    if (!f.dateStarted) next.dateStarted = today
-    nextFill = {
-      prev:   Object.fromEntries(AUTO_KEYS.map(k => [k, f[k]])),
-      filled: Object.fromEntries(AUTO_KEYS.map(k => [k, next[k]])),
+    const total = next.episodes?.total
+    if (total && next.episodes.current !== total) {
+      auto.episodes = { before: next.episodes.current ?? 0, filled: total, season: next.season?.current ?? null }
+      next.episodes = { ...next.episodes, current: total }
     }
+    fill('dateStarted')
+    fill('dateCompleted')
+  } else if (newStatus === 'Watching') {
+    fill('dateStarted')
   }
-  if (newStatus === 'Watching' && !next.dateStarted) next.dateStarted = today
-  return { next, fill: nextFill }
+  return next
 }
 
 // Season n (null = the whole show): the total becomes that season's episode
 // count and watched resets to 0 (all of it when Completed), unless it was
-// typed (`keepCurrent`).
-export function applySeason(f, n, seasonList, showEpisodes, keepCurrent) {
+// typed (`keepCurrent`). `saved` ({ season, current }) is what the entry had
+// when the form opened: coming back to that season brings its count back.
+export function applySeason(f, n, seasonList, showEpisodes, keepCurrent, saved) {
   const s = n == null ? null : seasonList.find(x => x.season_number === n)
   if ((f.season?.current ?? null) === (n ?? null)) return f
   const total = s ? (Number(s.episode_count) || null)
     : (Number(showEpisodes) || seasonList.reduce((sum, x) => sum + (Number(x.episode_count) || 0), 0) || f.episodes?.total || null)
+  const current = keepCurrent ? (f.episodes?.current ?? 0)
+    : f.status === 'Completed' ? total ?? 0
+    : saved && saved.season === (n ?? null) ? saved.current
+    : 0
   return {
     ...f,
     season: { current: n ?? null, total: seasonList.length || null },
-    episodes: { ...f.episodes, total, current: keepCurrent ? (f.episodes?.current ?? 0) : f.status === 'Completed' ? total ?? 0 : 0 },
+    episodes: { ...f.episodes, total, current },
   }
 }
 

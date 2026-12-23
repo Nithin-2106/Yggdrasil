@@ -76,19 +76,12 @@ export function dayKey(date) {
  */
 export function summariseHistory(events, now = new Date()) {
   const days = new Map()
-  let episodes = 0
-  let chapters = 0
-  let finished = 0
   for (const ev of events) {
     const k = dayKey(ev.at)
     const d = days.get(k) || { units: 0, events: 0 }
-    const n = unitsOf(ev)
-    d.units += n
+    d.units += unitsOf(ev)
     d.events += 1
     days.set(k, d)
-    if (ev.realm === 'manga') chapters += n
-    else episodes += n
-    if (ev.kind === 'status' && ev.to === 'Completed') finished++
   }
   // Streaks count days with any activity.
   const active = new Set(days.keys())
@@ -106,7 +99,7 @@ export function summariseHistory(events, now = new Date()) {
     while (active.has(dayKey(c))) { len++; c = step(c, 1) }
     longest = Math.max(longest, len)
   }
-  return { days, episodes, chapters, finished, activeDays: active.size, current, longest }
+  return { days, activeDays: active.size, current, longest }
 }
 
 /** Groups events by local day, newest day first. */

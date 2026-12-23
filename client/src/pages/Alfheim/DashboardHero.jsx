@@ -44,7 +44,7 @@ function HeroListButton({ slide, onAdded }) {
             await axios.delete(`/api/media/anime/${id}`)
             removeEntryLocal(id)
           })
-        }
+        } else showUndo(`“${fields.title}” was already in your list`)
       })
       .catch(() => showUndo(`Couldn’t add “${fields.title}”. Try again.`))
       .finally(() => setBusy(false))

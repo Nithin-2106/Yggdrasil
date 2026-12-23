@@ -78,9 +78,6 @@ describe('history', () => {
       ev({ from: 0, to: 1, at: at(9) }),
     ]
     const s = summariseHistory(events, now)
-    expect(s.episodes).toBe(5)
-    expect(s.chapters).toBe(10)
-    expect(s.finished).toBe(1)
     expect(s.current).toBe(3)
     expect(s.longest).toBe(3)
     expect(s.activeDays).toBe(5)

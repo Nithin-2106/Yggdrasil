@@ -109,7 +109,7 @@ export default function OraclePage() {
           <button type="button" className="sg-btn" onClick={retry}>Try again</button>
         </div>
       )}
-      {ready && entries.length > 0 && <Picks key={realm} lists={lists} uid={uid} realm={realm} compact={compact} />}
+      {ready && entries.length > 0 && <Picks lists={lists} uid={uid} realm={realm} compact={compact} />}
       {ready && seen.enough && (
         <Reading entries={entries} overview={seen} creators={creators} crowd={crowd} credits={cred.credits} status={cred} realm={realm} onRetryCredits={cred.retry} />
       )}

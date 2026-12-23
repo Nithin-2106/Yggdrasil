@@ -29,18 +29,18 @@ export function useInfoPage({ tmdbId, kind, validId }) {
   const [showModal,    setShowModal]    = useState(false)
   // The entry the modal was opened for. Captured on open so the modal keeps
   // its form (and its key) if the session ends mid-edit and myEntry drops
-  // to null; it only changes when a duplicate add switches it to edit mode.
+  // to null.
   const [modalEntry,   setModalEntry]   = useState(null)
   const [showTrailers, setShowTrailers] = useState(false)
   const [attempt, setAttempt]   = useState(0)
-  // Shown in the modal after a duplicate add switched it to edit mode
-  const [modalNote, setModalNote] = useState('')
   // { text, lang } when the English overview is empty
   const [origSynopsis, setOrigSynopsis] = useState(null)
   // The signed-in user whose list was last checked for this drama. Until
   // that check finishes the list button shows a neutral placeholder rather
   // than flashing "Add to My List" (signed out: no check, Add right away).
   const [checkedFor, setCheckedFor] = useState(undefined)
+  // The check itself failed: not the same as "not in your list"
+  const [checkFailed, setCheckFailed] = useState(false)
 
   usePageTitle(data ? `${data.name || data.original_name} · Midgard` : 'Midgard')
 
@@ -51,8 +51,9 @@ export function useInfoPage({ tmdbId, kind, validId }) {
     try {
       const r = await axios.get(API, { params: { tmdbId: tmdbIdToMatch, tmdbKind: kind } })
       setExisting(Array.isArray(r.data) ? (r.data[0] ?? null) : null)
+      setCheckFailed(false)
     } catch {
-      // list lookup failed — the page still works without it
+      setCheckFailed(true)
     }
     setCheckedFor(user)
   }, [user, kind])
@@ -66,8 +67,8 @@ export function useInfoPage({ tmdbId, kind, validId }) {
     if (!validId || authLoading || !user) return
     let cancelled = false
     axios.get(API, { params: { tmdbId: Number(tmdbId) || tmdbId, tmdbKind: kind } })
-      .then(r => { if (!cancelled) setExisting(Array.isArray(r.data) ? (r.data[0] ?? null) : null) })
-      .catch(() => { /* list lookup failed — the page still works without it */ })
+      .then(r => { if (!cancelled) { setExisting(Array.isArray(r.data) ? (r.data[0] ?? null) : null); setCheckFailed(false) } })
+      .catch(() => { if (!cancelled) setCheckFailed(true) })
       .finally(() => { if (!cancelled) setCheckedFor(user) })
     return () => { cancelled = true }
   }, [tmdbId, kind, validId, authLoading, user, attempt])
@@ -110,22 +111,23 @@ export function useInfoPage({ tmdbId, kind, validId }) {
   // elsewhere show here too. Signing out drops the entry from view.
   const myEntry = !user ? null : myList.ready ? myList.find(kind, tmdbId) : existing
 
+  const lookupFailed = !!user && checkFailed && !myList.ready && !existing
+  const retryLookup = () => { myList.retry(); fetchExisting(Number(tmdbId) || tmdbId) }
+
   const retry = () => { setLoading(true); setAttempt(a => a + 1) }
 
   const openModal  = () => { setModalEntry(myEntry); setShowModal(true) }
-  const closeModal = useCallback(() => { setShowModal(false); setModalNote('') }, [])
+  const closeModal = useCallback(() => setShowModal(false), [])
 
-  // Adding a title that's already in the list (409): show the stored entry
-  // in edit mode instead of failing.
+  // Adding a title that's already in the list (409): the form asks for the
+  // stored entry, to edit that instead of failing.
   const handleConflict = async () => {
     const r = await axios.get(API, { params: { tmdbId: data?.id ?? tmdbId, tmdbKind: kind } })
     const entry = Array.isArray(r.data) ? (r.data[0] ?? null) : null
-    if (!entry) return false
+    if (!entry) return null
     setExisting(entry)
     myList.upsert(entry)
-    setModalEntry(entry)
-    setModalNote('This was already in your list — showing your entry.')
-    return true
+    return entry
   }
 
   const toggleTrailers = () => {
@@ -141,17 +143,16 @@ export function useInfoPage({ tmdbId, kind, validId }) {
   // After a save, use the entry the API sent back (or look it up again)
   const handleSaved = (saved, matchId) => {
     setShowModal(false)
-    setModalNote('')
     if (saved) setExisting(saved)
     else fetchExisting(Number(matchId) || matchId)
   }
-  const handleDeleted = () => { setShowModal(false); setModalNote(''); setExisting(null) }
+  const handleDeleted = () => { setShowModal(false); setExisting(null) }
 
   return {
     myList, user, signIn, trailerSectionRef,
     data, credits, images, videos, keywords, loading, origSynopsis,
-    entryKnown, myEntry, retry,
-    showModal, modalEntry, modalNote, openModal, closeModal, handleConflict, handleSaved, handleDeleted,
+    entryKnown, myEntry, retry, lookupFailed, retryLookup,
+    showModal, modalEntry, openModal, closeModal, handleConflict, handleSaved, handleDeleted,
     showTrailers, toggleTrailers,
   }
 }

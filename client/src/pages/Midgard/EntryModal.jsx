@@ -17,15 +17,15 @@ import EntryFields from './entry/EntryFields'
 // ── Add/Edit modal ────────────────────────────────────────────────────────────
 // `tmdbData` may be null: the modal then edits the entry with what it already
 // stores. onSaved receives the saved entry (from the API) when available.
-// `notice` is a note shown above the form; `onConflict` (optional) is called
-// when adding fails because the title is already in the list (409) and
-// resolves true if it switched to the stored entry.
+// `onConflict` (optional) is called when adding fails because the title is
+// already in the list (409) and resolves to the stored entry, or null; the
+// form then switches to editing that one.
 // `kind` is 'movie' for a film (tmdbData is then the film's details, with the
 // series field names: name, first_air_date…); entries carry their own tmdbKind.
 // Saves and deletes also update the realm's shared list; a delete offers Undo.
-export default function EntryModal({ tmdbData = null, existingEntry = null, kind, notice = '', onConflict, onClose, onSaved, onDeleted, isCompact }) {
-  const entry = useEntryForm({ tmdbData, existingEntry, kind, onConflict, onClose, onSaved, onDeleted })
-  const { saving, deleting, confirmDelete, requestClose, handleSave, handleDelete } = entry
+export default function EntryModal({ tmdbData = null, existingEntry: existingProp = null, kind, onConflict, onClose, onSaved, onDeleted, isCompact }) {
+  const entry = useEntryForm({ tmdbData, existingEntry: existingProp, kind, onConflict, onClose, onSaved, onDeleted })
+  const { existingEntry, notice, saving, deleting, confirmDelete, requestClose, handleSave, handleDelete } = entry
   const uid    = useId()
   const fid    = name => `${uid}-${name}`
   const styles = useFieldStyles(isCompact)

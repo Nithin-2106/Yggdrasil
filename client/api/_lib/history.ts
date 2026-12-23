@@ -42,7 +42,10 @@ function historyEventsFor(realm: Realm, beforeIn: object | null, afterIn: object
   }
   // A new Midgard season restarts episode counts: count it from 0, not as a step back.
   const seasonOf = (d: Doc) => (d.season as { current?: number } | undefined)?.current ?? null
-  const newSeason = realm === 'drama' && seasonOf(before) !== seasonOf(after)
+  // Only naming the season (or going back to the whole show) isn't a new one.
+  const s0 = seasonOf(before)
+  const s1 = seasonOf(after)
+  const newSeason = realm === 'drama' && s0 != null && s1 != null && s0 !== s1
   const p0 = newSeason ? 0 : progressOf(realm, before)
   const p1 = progressOf(realm, after)
   if (p1 !== p0) events.push({ ...b, kind: 'progress', from: p0, to: p1, at })
@@ -51,6 +54,17 @@ function historyEventsFor(realm: Realm, beforeIn: object | null, afterIn: object
   const r1 = typeof after.rating === 'number' ? after.rating : null
   if (r0 !== r1) events.push({ ...b, kind: 'rating', from: r0, to: r1, at })
   return events
+}
+
+/** Points a title's earlier events at its entry, which got a new id when it was put back. */
+export async function moveHistory(realm: Realm, doc: object) {
+  const { userId, entryId, externalId, tmdbKind } = base(realm, doc as Doc) as ReturnType<typeof base> & { tmdbKind?: 'tv' | 'movie' }
+  if (externalId == null) return
+  try {
+    await HistoryEvent.updateMany({ userId, realm, externalId, ...(tmdbKind ? { tmdbKind } : {}) }, { entryId })
+  } catch (err) {
+    console.error('History move failed:', err)
+  }
 }
 
 export async function recordHistory(realm: Realm, before: object | null, after: object) {

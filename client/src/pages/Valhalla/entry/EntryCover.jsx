@@ -33,7 +33,7 @@ export default function EntryCover({ title, year, coverSrc, coverTyped, setCover
           value={coverOverride}
           onChange={(e) => { setCover(e.target.value); setCoverBroken(false) }}
           {...focusProps('cover')}
-          style={{ ...inputStyle('cover'), fontSize: 12 }}
+          style={{ ...inputStyle('cover'), fontSize: isCompact ? 16 : 12 }}
         />
       </div>
     </div>

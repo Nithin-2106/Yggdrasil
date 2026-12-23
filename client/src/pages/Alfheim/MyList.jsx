@@ -144,7 +144,7 @@ export default function MyList({ onNavigate, onEditingChange }) {
 
   // "Pick for me" (the app-wide picker, set to anime): on All or Plan to Watch
   const hasPlanned = useMemo(() => anime.some((a) => a.status === 'Plan to Watch'), [anime])
-  const canPick   = list.signedIn && !loading && (activeTab === 'All' || activeTab === 'Plan to Watch') && hasPlanned
+  const canPick   = list.signedIn && !loading && !loadError && (activeTab === 'All' || activeTab === 'Plan to Watch') && hasPlanned
   const canGaps   = list.signedIn && !loading && !loadError && anime.length > 0
 
   const tabs = STATUS_TABS.map((tab) => ({

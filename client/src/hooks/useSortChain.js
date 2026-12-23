@@ -92,9 +92,10 @@ export function chainToBuildOn(rendered, pending, urlNow) {
   return urlNow === pending.text ? pending.next : rendered
 }
 
-const urlParam = param => {
+const PARAM = 'sort'
+const urlParam = () => {
   if (typeof window === 'undefined' || !window.location) return undefined
-  return new URLSearchParams(window.location.search).get(param)
+  return new URLSearchParams(window.location.search).get(PARAM)
 }
 
 /**
@@ -104,9 +105,9 @@ const urlParam = param => {
  * `chain` is what the reader sorted by (empty: nothing); `order` is what to
  * sort the list with, the default order when nothing is chosen.
  */
-export function useSortChain({ validKeys, defaultChain, defaultDir = () => 'desc', param = 'sort' }) {
+export function useSortChain({ validKeys, defaultChain, defaultDir = () => 'desc' }) {
   const [searchParams, setSearchParams] = useSearchParams()
-  const fromUrl = searchParams.get(param)
+  const fromUrl = searchParams.get(PARAM)
 
   const chain = useMemo(() => parseSortChain(fromUrl, validKeys), [fromUrl, validKeys])
 
@@ -114,18 +115,18 @@ export function useSortChain({ validKeys, defaultChain, defaultDir = () => 'desc
   const order = isDefault ? defaultChain : chain
 
   const pending = useRef(null)
-  const latest = useCallback(() => chainToBuildOn(chain, pending.current, urlParam(param)), [chain, param])
+  const latest = useCallback(() => chainToBuildOn(chain, pending.current, urlParam()), [chain])
 
   const write = useCallback(next => {
     const text = formatSortChain(next) || null
     pending.current = { next, text }
     setSearchParams(prev => {
       const p = paramsNow(prev)
-      if (text) p.set(param, text)
-      else p.delete(param)
+      if (text) p.set(PARAM, text)
+      else p.delete(PARAM)
       return p
     }, { replace: true })
-  }, [param, setSearchParams])
+  }, [setSearchParams])
 
   const toggle = useCallback(key => write(toggleChain(latest(), key, defaultDir)), [latest, defaultDir, write])
 

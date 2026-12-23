@@ -3,7 +3,7 @@
 // so every page that shows the entry updates at once.
 import axios from 'axios'
 import { getTitle, getYear, getCover, detectMangaType, detectMangaFormat } from '../../utils/anilistSearch'
-import { upsertCachedEntry, refreshMangaList } from './listCache'
+import { upsertCachedEntry, removeCachedEntry, refreshMangaList, resolveEntryId } from './listCache'
 import { announce } from './realmToast'
 
 const API = '/api/media/manga'
@@ -38,14 +38,19 @@ export async function addFromMedia(media, status, user) {
   const payload = entryFromMedia(media, status)
   try {
     const res = await axios.post(API, payload)
-    if (res?.data?._id) upsertCachedEntry(res.data)
-    else await refreshMangaList(user)
-    announce(`Added “${payload.title}” as ${status}`)
+    const saved = res?.data
+    if (saved?._id) upsertCachedEntry(saved)
+    else await refreshMangaList(user, { fresh: true })
+    announce(`Added “${payload.title}” as ${status}`, saved?._id ? async () => {
+      const id = await resolveEntryId(saved) // added offline and synced since
+      await axios.delete(`${API}/${id}`)
+      removeCachedEntry(id)
+    } : undefined)
     return true
   } catch (err) {
     if (err.response?.status === 409) {
-      await refreshMangaList(user).catch(() => {})
-      announce(`“${payload.title}” is already in your list`)
+      await refreshMangaList(user, { fresh: true }).catch(() => {})
+      announce(`“${payload.title}” was already in your list`)
       return true
     }
     console.error('Quick add error:', err)

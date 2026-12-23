@@ -1,10 +1,13 @@
 // The Dashboard's spotlight: five of this week's trending dramas, laid out
 // by the shared DashSpotlight (the same banner as in the other realms, in
 // Midgard's colours). It shares the Trending rail's (cached) request.
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useState } from 'react'
+import axios from 'axios'
 import { C } from './theme'
-import { MID_NAV, STATUS_CONFIG, infoPath, itemTitle, itemDate, tmdbImg, typeLabel } from './entryShared'
+import { API, MID_NAV, STATUS_CONFIG, infoPath, itemTitle, itemDate, tmdbImg, typeLabel } from './entryShared'
 import { useMyList } from './myListStore'
+import { loadTrending } from './dashboard/dramaRails'
+import { isOfflineId } from '../../utils/offline'
 import { Notice } from './MidRail'
 import { GENRE_NAME, realmType } from './midgardData'
 import DashSpotlight, { SpotlightSkeleton, PlusIcon } from '../../components/DashSpotlight'
@@ -31,7 +34,13 @@ function HeroListButton({ slide, onAdded }) {
     try {
       const saved = await list.add(slide.media, 'tv', 'Plan to Watch')
       onAdded?.()
-      list.showMessage(saved ? `Added “${slide.title}” as Plan to Watch` : `“${slide.title}” was already in your list`)
+      if (saved?._id) {
+        list.showUndo(`Added “${slide.title}” as Plan to Watch`, async () => {
+          await axios.delete(`${API}/${saved._id}`)
+          list.removeLocal(saved._id)
+          if (isOfflineId(saved._id)) list.reload() // synced since, under its real id
+        })
+      } else list.showMessage(`“${slide.title}” was already in your list`)
     } catch (err) {
       console.error('Spotlight add error:', err)
       list.showMessage(err.response?.data?.message || `Couldn’t add “${slide.title}”. Try again.`)
@@ -46,14 +55,13 @@ function HeroListButton({ slide, onAdded }) {
   )
 }
 
-export default function DashHero({ load, isCompact }) {
+export default function DashHero({ isCompact }) {
   const [state, setState] = useState({ status: 'loading', items: [] })
   const [attempt, setAttempt] = useState(0)
-  const loadRef = useRef(load)
 
   useEffect(() => {
     let live = true
-    loadRef.current()
+    loadTrending()
       .then(list => { if (live) setState({ status: 'ready', items: list || [] }) })
       .catch(err => {
         console.error('Spotlight load error:', err)

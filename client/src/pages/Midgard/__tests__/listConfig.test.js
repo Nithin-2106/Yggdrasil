@@ -15,18 +15,17 @@ describe('My List sort values', () => {
     expect(sortValue(d, 'country')).toBe('Korea')
     expect(sortValue(d, 'status')).toBeNull() // a tab, not a sort
     expect(sortValue(d, 'rating')).toBe(9)
-    expect(sortValue(d, 'progress')).toBe(0.5)
+    expect(sortValue(d, 'progress')).toBe(8)
     expect(sortValue(d, 'updatedAt')).toBe(new Date('2026-01-02T00:00:00Z').getTime())
     expect(sortValue({}, 'title')).toBeNull()
     expect(sortValue({ type: 'Drama' }, 'country')).toBeNull()
-    expect(sortValue({ rewatchCount: 0 }, 'rewatchCount')).toBe(0)
-    expect(sortValue({}, 'rewatchCount')).toBeNull()
+    expect(sortValue({ rewatchCount: 0 }, 'rewatchCount')).toBeNull()
+    expect(sortValue({}, 'progress')).toBeNull()
   })
 
-  it('treats films as Movie format with no episode progress', () => {
+  it('treats films as Movie format', () => {
     const film = { tmdbKind: 'movie', episodes: { current: 1, total: 1 } }
     expect(sortValue(film, 'format')).toBe('Movie')
-    expect(sortValue(film, 'progress')).toBeNull()
   })
 
   it('breaks ties by title, then the most recently added', () => {

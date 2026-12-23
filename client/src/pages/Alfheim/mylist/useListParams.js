@@ -21,7 +21,7 @@ export function useListParams(signedIn) {
   const smart       = useSmartLists('anime', signedIn)
   const activeSmart = signedIn && slParam ? smart.lists.find(l => l.id === slParam) || null : null
   const activeTab   = slParam ? 'All' : STATUS_TABS.includes(statusParam) ? statusParam : 'All'
-  // The text field keeps its own state and reaches the URL after a pause
+  // The text field keeps its own state and is mirrored into the URL
   const [searchQuery, setSearch]      = useState(() => searchParams.get('filter') || '')
   // A new visit from outside (the My List nav link, Back/Forward) brings its
   // own filter text; our own edits replace the entry, so they're skipped.
@@ -57,10 +57,10 @@ export function useListParams(signedIn) {
     if (slParam && smart.ready && signedIn && !smart.lists.some(l => l.id === slParam)) setParams({ sl: null })
   }, [slParam, smart.ready, smart.lists, signedIn, setParams])
 
-  // The typed filter reaches the URL after a short pause, not every keystroke
+  // The typed filter follows into the URL at once: opening a title straight
+  // after typing must not lose it
   useEffect(() => {
-    const t = setTimeout(() => setParams({ filter: searchQuery.trim() ? searchQuery : null }), 300)
-    return () => clearTimeout(t)
+    setParams({ filter: searchQuery.trim() ? searchQuery : null })
   }, [searchQuery, setParams])
 
   return {

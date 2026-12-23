@@ -64,8 +64,6 @@
 @keyframes ya-rise { from { opacity: 0; transform: translateY(22px); } }
 .ya-kicker { margin: 0 0 10px; font-size: 10px; letter-spacing: .55em; text-indent: .55em; text-transform: uppercase; color: rgba(201, 168, 76, .85); }
 
-/* realm switch: one gliding highlight */
-
 /* ---------------- panels ---------------- */
 .ya-panel {
   --cut: 16px;
@@ -92,20 +90,7 @@
 .ya-span-5 { grid-column: span 5; }
 .ya-span-6 { grid-column: span 6; }
 
-/* ---------------- stat tiles ---------------- */
-
 /* ---------------- bars ---------------- */
-
-
-/* realm split: one row per realm */
-
-/* ---------------- donut ---------------- */
-
-/* ---------------- curve & columns ---------------- */
-
-/* ---------------- heatmap ---------------- */
-
-/* ---------------- on this day ---------------- */
 
 /* ---------------- empty, loading, signed out ---------------- */
 

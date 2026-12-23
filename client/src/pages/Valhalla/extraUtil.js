@@ -5,13 +5,13 @@ import { readAdultPref } from './adultPref'
 import { getCover } from '../../utils/anilistSearch'
 
 /** Titles the reader may see: adult ones only if they opted in, and only ones with a cover. */
-export function visibleMedia(list, { needCover = true } = {}) {
+export function visibleMedia(list) {
   const adult = readAdultPref()
   const seen = new Set()
   return (list || []).filter(m => {
     if (!m || seen.has(m.id)) return false
     if (m.isAdult && !adult) return false
-    if (needCover && !getCover(m)) return false
+    if (!getCover(m)) return false
     seen.add(m.id)
     return true
   })

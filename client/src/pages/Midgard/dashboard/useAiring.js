@@ -5,7 +5,8 @@ import { kindOf } from '../entryShared'
 // ── 8. AIRING: next episodes of listed shows ─────────────────────────────────
 // tv/{id} for each listed series that is Watching or Plan to Watch, at most
 // four requests at a time, kept for the browser session. Resolves to
-// { [tmdbId]: next_episode_to_air | null }.
+// `airing`: { [tmdbId]: next_episode_to_air | null }; `error` when none could
+// be loaded.
 export const AIRING_STATUSES = new Set(['Watching', 'Plan to Watch'])
 
 export function useAiring(dramas, enabled) {
@@ -17,6 +18,8 @@ export function useAiring(dramas, enabled) {
     return [...ids].sort().join(',')
   }, [dramas])
   const [airing, setAiring] = useState({})
+  const [error, setError] = useState(false)
+  const [attempt, setAttempt] = useState(0)
 
   useEffect(() => {
     if (!enabled || !idsKey) return
@@ -24,9 +27,10 @@ export function useAiring(dramas, enabled) {
     const ids = idsKey.split(',')
     mapLimit(ids, 4, id => fetchTvSlim(id).then(d => {
       if (!cancelled) setAiring(a => (a[id] === d.next_episode_to_air ? a : { ...a, [id]: d.next_episode_to_air }))
-    })).catch(() => { /* each show fails on its own */ })
+    })).then(done => { if (!cancelled) setError(done.every(d => d.status === 'rejected')) })
     return () => { cancelled = true }
-  }, [idsKey, enabled])
+  }, [idsKey, enabled, attempt])
 
-  return airing
+  const retry = () => { setError(false); setAttempt(n => n + 1) }
+  return { airing, error: error && !!idsKey, retry }
 }

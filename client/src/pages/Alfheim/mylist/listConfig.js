@@ -37,6 +37,7 @@ export const SORT_OPTIONS = [
   { key: 'progress',      label: 'Progress' },
   { key: 'dateCompleted', label: 'Date Completed' },
   { key: 'rewatchCount',  label: 'Rewatches' },
+  { key: 'updatedAt',     label: 'Last Updated' },
 ]
 export const SORT_KEYS   = new Set(SORT_OPTIONS.map(o => o.key))
 export const DEFAULT_CHAIN = [{ key: 'createdAt', dir: 'desc' }]
@@ -49,7 +50,10 @@ export function dirLabel(key, dir) {
     case 'format':        return asc ? 'A → Z' : 'Z → A'
     case 'year':
     case 'createdAt':
+    case 'updatedAt':
     case 'dateCompleted': return asc ? 'oldest first' : 'newest first'
+    case 'progress':
+    case 'rewatchCount':  return asc ? 'fewest first' : 'most first'
     default:              return asc ? 'low → high' : 'high → low'
   }
 }
@@ -68,9 +72,10 @@ export function sortValue(a, key) {
     case 'rating':        return Number(a.rating) || null
     case 'rewatchCount':  return Number(a.rewatchCount) || null
     case 'progress': {
-      const n = Number(a.episodes?.current)
+      const n = Number(a.episodes?.current ?? NaN)
       return Number.isFinite(n) ? n : null
     }
+    case 'updatedAt':     return timeOf(a.updatedAt || a.createdAt)
     case 'createdAt':
     case 'dateCompleted': return timeOf(a[key])
     default:              return null

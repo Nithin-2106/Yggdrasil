@@ -12,7 +12,7 @@ import { paramsNow } from '../../../utils/urlNow'
 
 export function useListFilters(dramas, signedIn) {
   // Tab, title filter, sort and countries live in the URL (?status=&find=
-  // &sort=&dir=&countries=) so Back restores them. Defaults are left out.
+  // &sort=&countries=) so Back restores them. Defaults are left out.
   const [searchParams, setSearchParams] = useSearchParams()
   const statusParam = searchParams.get('status')
   const activeTab   = STATUS_TABS.includes(statusParam) ? statusParam : 'All'
@@ -114,7 +114,7 @@ export function useListFilters(dramas, signedIn) {
 
   return {
     sort, sortChain, sortIsDefault,
-    activeTab, effectiveTab, setActiveTab,
+    effectiveTab, setActiveTab,
     searchQuery, setSearch,
     tagFilter, setTagFilter,
     activeSmart, selectSmart,

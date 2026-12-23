@@ -31,8 +31,8 @@ export default function InfoPage({ tmdbId, kind = 'tv', onBack }) {
   const {
     myList, user, signIn, trailerSectionRef,
     data, credits, images, videos, keywords, loading, origSynopsis,
-    entryKnown, myEntry,
-    showModal, modalEntry, modalNote, openModal, closeModal, handleConflict, handleSaved, handleDeleted,
+    entryKnown, myEntry, lookupFailed, retryLookup,
+    showModal, modalEntry, openModal, closeModal, handleConflict, handleSaved, handleDeleted,
     showTrailers, toggleTrailers,
   } = info
 
@@ -59,26 +59,24 @@ export default function InfoPage({ tmdbId, kind = 'tv', onBack }) {
     <div style={{ animation: 'fadeIn .45s ease' }}>
       <style>{'.mid-info-slot:empty { display: none; }'}</style>
       {/* Back button */}
-      {onBack && (
-        <div style={{ marginBottom: 26 }}>
-          <button
-            type="button"
-            onClick={onBack}
-            style={{ fontFamily: FONT.display, fontSize: 11, fontWeight: 600, letterSpacing: '0.24em', color: C.textMuted, background: 'rgba(14,24,32,0.6)', border: '1px solid rgba(255,255,255,0.08)', borderRadius: 999, cursor: 'pointer', padding: '0 18px 0 14px', minHeight: isCompact ? 44 : 38, display: 'inline-flex', alignItems: 'center', gap: 8, transition: 'all .2s' }}
-            onMouseEnter={(e) => { e.currentTarget.style.color = C.gold; e.currentTarget.style.borderColor = C.borderGold }}
-            onMouseLeave={(e) => { e.currentTarget.style.color = C.textMuted; e.currentTarget.style.borderColor = 'rgba(255,255,255,0.08)' }}
-          >
-            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true"><path d="M15 5l-7 7 7 7" /></svg>
-            BACK
-          </button>
-        </div>
-      )}
+      <div style={{ marginBottom: 26 }}>
+        <button
+          type="button"
+          onClick={onBack}
+          style={{ fontFamily: FONT.display, fontSize: 11, fontWeight: 600, letterSpacing: '0.24em', color: C.textMuted, background: 'rgba(14,24,32,0.6)', border: '1px solid rgba(255,255,255,0.08)', borderRadius: 999, cursor: 'pointer', padding: '0 18px 0 14px', minHeight: isCompact ? 44 : 38, display: 'inline-flex', alignItems: 'center', gap: 8, transition: 'all .2s' }}
+          onMouseEnter={(e) => { e.currentTarget.style.color = C.gold; e.currentTarget.style.borderColor = C.borderGold }}
+          onMouseLeave={(e) => { e.currentTarget.style.color = C.textMuted; e.currentTarget.style.borderColor = 'rgba(255,255,255,0.08)' }}
+        >
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true"><path d="M15 5l-7 7 7 7" /></svg>
+          BACK
+        </button>
+      </div>
 
       {/* Hero — layered: TMDB backdrop, night-sea wash, then poster + details */}
       <InfoHero
         data={data} credits={credits} isFilm={isFilm} isCompact={isCompact}
         runtime={runtime} videoCount={videoList.length} trailerCount={trailerCount}
-        myEntry={myEntry} entryKnown={entryKnown} user={user} signIn={signIn} openModal={openModal}
+        myEntry={myEntry} entryKnown={entryKnown} lookupFailed={lookupFailed} retryLookup={retryLookup} user={user} signIn={signIn} openModal={openModal}
         showTrailers={showTrailers} toggleTrailers={toggleTrailers}
       />
 
@@ -154,7 +152,6 @@ export default function InfoPage({ tmdbId, kind = 'tv', onBack }) {
           tmdbData={data}
           existingEntry={myList.resolve(modalEntry)}
           kind={kind}
-          notice={modalNote}
           onConflict={handleConflict}
           onClose={closeModal}
           onSaved={(saved) => handleSaved(saved, data.id)}

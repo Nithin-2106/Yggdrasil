@@ -7,10 +7,10 @@ import { C, TYPE_COLOR } from '../theme'
 export const MAX_RESTORE_PAGES = 10
 
 export const FILTERS = [
-  { label: 'All',    display: 'All',    color: C.primary },
-  { label: 'Manhwa', display: 'Manhwa', color: TYPE_COLOR.Manhwa },
-  { label: 'Manga',  display: 'Manga',  color: TYPE_COLOR.Manga },
-  { label: 'Manhua', display: 'Manhua', color: TYPE_COLOR.Manhua },
+  { label: 'All',    color: C.primary },
+  { label: 'Manhwa', color: TYPE_COLOR.Manhwa },
+  { label: 'Manga',  color: TYPE_COLOR.Manga },
+  { label: 'Manhua', color: TYPE_COLOR.Manhua },
 ]
 
 export const RADIUS = 12

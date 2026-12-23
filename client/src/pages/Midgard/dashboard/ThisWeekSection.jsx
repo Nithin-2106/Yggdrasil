@@ -5,6 +5,7 @@ import { C, FONT } from '../theme'
 import { kindOf, localDay, dayDiff } from '../entryShared'
 import InfoLink from '../InfoLink'
 import { AIRING_STATUSES } from './useAiring'
+import { InlineError } from './RailStates'
 
 function ThisWeekDay({ day, items, isCompact }) {
   const diff = dayDiff(day)
@@ -16,8 +17,8 @@ function ThisWeekDay({ day, items, isCompact }) {
 
   return (
     <div style={{
-      flexShrink: 0, width: isCompact ? 156 : 196, scrollSnapAlign: 'start', boxSizing: 'border-box',
-      position: 'relative', borderRadius: 14, padding: isCompact ? '12px 10px' : '14px 12px',
+      flexShrink: 0, width: isCompact ? 168 : 'auto', minWidth: 0, scrollSnapAlign: 'start', boxSizing: 'border-box',
+      position: 'relative', borderRadius: 14, padding: '12px 10px',
       background: isToday
         ? `radial-gradient(120% 70% at 50% 0%, ${C.gold}1c, transparent 70%), linear-gradient(180deg, rgba(21,35,46,0.78), rgba(14,24,32,0.62))`
         : 'linear-gradient(180deg, rgba(21,35,46,0.62), rgba(14,24,32,0.5))',
@@ -62,9 +63,17 @@ function ThisWeekDay({ day, items, isCompact }) {
   )
 }
 
-// A 7-day strip of upcoming episodes for listed Watching / Plan to Watch
+// The next 7 days' upcoming episodes for listed Watching / Plan to Watch
 // series. Hidden when nothing airs this week.
-export default function ThisWeekSection({ dramas, airing, isCompact }) {
+export default function ThisWeekSection({ dramas, airing, error, onRetry, isCompact }) {
+  if (error) {
+    return (
+      <section style={sectionGap(isCompact)}>
+        <SectionHeader title="This Week" rune="ᛃ" isCompact={isCompact} />
+        <InlineError text="Couldn’t load the airing schedule from TMDB." onRetry={onRetry} isCompact={isCompact} />
+      </section>
+    )
+  }
   const days = Array.from({ length: 7 }, (_, i) => localDay(i))
   const byDay = new Map(days.map(d => [d, []]))
   for (const drama of dramas) {
@@ -76,12 +85,16 @@ export default function ThisWeekSection({ dramas, airing, isCompact }) {
   if (!total) return null
   for (const d of days) byDay.get(d).sort((a, b) => (a.drama.status === 'Watching' ? -1 : 0) - (b.drama.status === 'Watching' ? -1 : 0))
 
+  const columns = days.map(day => <ThisWeekDay key={day} day={day} items={byDay.get(day)} isCompact={isCompact} />)
+
   return (
     <section className="mid-section" style={sectionGap(isCompact)} aria-label="This week">
       <SectionHeader title="This Week" rune="ᛃ" count={total} isCompact={isCompact} right={<SeeAllLink to="/midgard?page=My+List&status=Watching" label="See all: dramas you’re watching" />} />
-      <HorizontalScroll isCompact={isCompact} gap={isCompact ? '8px' : '12px'} paddingTop="4px" paddingBottom="6px" scrollAmount={420}>
-        {days.map(day => <ThisWeekDay key={day} day={day} items={byDay.get(day)} isCompact={isCompact} />)}
-      </HorizontalScroll>
+      {isCompact ? (
+        <HorizontalScroll isCompact gap="8px" paddingTop="2px" paddingBottom="6px">{columns}</HorizontalScroll>
+      ) : (
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(7, minmax(0, 1fr))', gap: 8, alignItems: 'start' }}>{columns}</div>
+      )}
     </section>
   )
 }

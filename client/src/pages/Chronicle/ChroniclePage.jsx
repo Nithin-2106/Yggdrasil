@@ -61,9 +61,15 @@ export default function ChroniclePage() {
     setBusy(true)
     setError('')
     try {
-      const r = await fetchHistory({ before: events[events.length - 1].at, limit: 300 })
-      setEvents(ev => [...ev, ...r.events])
-      setMore(r.more)
+      // Keeps going until there's something from the realm being shown
+      let last = events[events.length - 1]?.at
+      for (let page = 0; page < 5; page++) {
+        const r = await fetchHistory({ before: last, limit: 500 })
+        setEvents(ev => [...ev, ...r.events])
+        setMore(r.more)
+        last = r.events[r.events.length - 1]?.at
+        if (!r.more || !last || r.events.some(e => realm === 'all' || e.realm === realm)) break
+      }
     } catch {
       setError('Couldn’t load older days. Please try again.')
     } finally {
@@ -98,7 +104,9 @@ export default function ChroniclePage() {
           {events && (has ? (
             <>
               <p className="ch-lede">
-                Over the last year you kept your story going on <b>{year.active}</b> {year.active === 1 ? 'day' : 'days'}
+                {year.active > 0
+                  ? <>Over the last year you kept your story going on <b>{year.active}</b> {year.active === 1 ? 'day' : 'days'}</>
+                  : 'Nothing in the last year, but your older story is below'}
                 {amountText(year) && <>: <b>{amountText(year)}</b></>}
                 {year.finished > 0 && <>, with <b>{year.finished}</b> {year.finished === 1 ? 'title' : 'titles'} finished</>}.
               </p>
@@ -111,7 +119,7 @@ export default function ChroniclePage() {
             <p className="ch-lede">
               {realm === 'all'
                 ? 'Your story starts with the next thing you watch or read. Update a title in any realm and that day appears here.'
-                : `Nothing from ${REALM_META[realm].name} yet. Update a title there and that day appears here.`}
+                : `Nothing from ${REALM_META[realm].name} ${more ? 'in the last year' : 'yet'}. Update a title there and that day appears here.`}
             </p>
           ))}
           <RealmSwitch value={realm} onChange={setRealm} />
@@ -136,7 +144,7 @@ export default function ChroniclePage() {
         </section>
       )}
 
-      {has && (
+      {(has || more) && (
         <section aria-label="Your story, newest first">
           {story.months.map(m => (
             <section key={m.key} className="ch-month" aria-labelledby={`m-${m.key}`}>

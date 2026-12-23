@@ -23,6 +23,7 @@ import InfoHero from './info/InfoHero'
 import InfoFailure from './info/InfoFailure'
 import { MyReview, Synopsis, Overview, StaffSection, CharactersSection, RelationsSection } from './info/sections'
 import { useInfoEntry } from './info/useInfoEntry'
+import { useMangaList } from './listCache'
 
 export default function InfoPage({ anilistId, onBack }) {
   const navigate = useNavigate()
@@ -43,7 +44,9 @@ export default function InfoPage({ anilistId, onBack }) {
   const [attempt,      setAttempt]      = useState(0)
 
   // The reader's own entry for this title (see useInfoEntry)
-  const { existing, entryChecked, setExisting, fetchExisting, cachedList } =
+  // Loads the shared list too, for a link opened straight to this page
+  useMangaList(user, authLoading)
+  const { existing, entryChecked, lookupFailed, setExisting, fetchExisting, cachedList } =
     useInfoEntry({ user, authLoading, anilistId, numericId, attempt })
 
   // The shell keys this page by id (ErrorBoundary key `Info:<id>`), so a new
@@ -125,23 +128,21 @@ export default function InfoPage({ anilistId, onBack }) {
   return (
     <div style={{ animation: 'fadeIn .45s ease' }}>
       {/* Back button */}
-      {onBack && (
-        <div style={{ marginBottom: 26 }}>
-          <button
-            type="button"
-            onClick={onBack}
-            style={{ fontFamily: FONT.display, fontSize: 11, fontWeight: 600, letterSpacing: '0.24em', color: C.textMuted, background: 'rgba(26,18,14,0.6)', border: '1px solid rgba(255,255,255,0.08)', borderRadius: 999, cursor: 'pointer', padding: '0 18px 0 14px', minHeight: isCompact ? 44 : 38, display: 'inline-flex', alignItems: 'center', gap: 8, transition: 'all .2s' }}
-            onMouseEnter={(e) => { e.currentTarget.style.color = C.gold; e.currentTarget.style.borderColor = C.borderGold }}
-            onMouseLeave={(e) => { e.currentTarget.style.color = C.textMuted; e.currentTarget.style.borderColor = 'rgba(255,255,255,0.08)' }}
-          >
-            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true"><path d="M15 5l-7 7 7 7" /></svg>
-            BACK
-          </button>
-        </div>
-      )}
+      <div style={{ marginBottom: 26 }}>
+        <button
+          type="button"
+          onClick={onBack}
+          style={{ fontFamily: FONT.display, fontSize: 11, fontWeight: 600, letterSpacing: '0.24em', color: C.textMuted, background: 'rgba(26,18,14,0.6)', border: '1px solid rgba(255,255,255,0.08)', borderRadius: 999, cursor: 'pointer', padding: '0 18px 0 14px', minHeight: isCompact ? 44 : 38, display: 'inline-flex', alignItems: 'center', gap: 8, transition: 'all .2s' }}
+          onMouseEnter={(e) => { e.currentTarget.style.color = C.gold; e.currentTarget.style.borderColor = C.borderGold }}
+          onMouseLeave={(e) => { e.currentTarget.style.color = C.textMuted; e.currentTarget.style.borderColor = 'rgba(255,255,255,0.08)' }}
+        >
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true"><path d="M15 5l-7 7 7 7" /></svg>
+          BACK
+        </button>
+      </div>
 
       <InfoHero
-        data={data} existing={existing} entryChecked={entryChecked} numericId={numericId}
+        data={data} existing={existing} entryChecked={entryChecked} lookupFailed={lookupFailed} onRetryLookup={fetchExisting} numericId={numericId}
         staffEdges={staffEdges} isCompact={isCompact}
         onAddEdit={() => { if (!user) { navigate('/profile', { state: { from: location.pathname + location.search } }); return } openModal() }}
       />

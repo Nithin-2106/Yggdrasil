@@ -2,7 +2,7 @@
 // My List's tabs, columns and sort keys, plus the pure helpers that sort and
 // describe entries (no React here, so they can be unit-tested).
 import { C, STATUS_COLOR } from '../theme'
-import { episodeProgress, kindOf, progressLabel, myRatingColor } from '../entryShared'
+import { kindOf, progressLabel, myRatingColor } from '../entryShared'
 
 // Smart-list rules match either the origin (type) or the format
 export const SMART_FORMATS = ['Kdrama', 'Cdrama', 'Jdrama', 'Series', 'Movie', 'Special']
@@ -79,8 +79,8 @@ export function dirLabel(key, dir) {
   switch (key) {
     case 'title': case 'country': case 'format': return asc ? 'A → Z' : 'Z → A'
     case 'rating':        return asc ? 'low → high' : 'high → low'
+    case 'progress':
     case 'rewatchCount':  return asc ? 'fewest first' : 'most first'
-    case 'progress':      return asc ? 'least first' : 'furthest first'
     default:              return asc ? 'oldest first' : 'newest first' // years and dates
   }
 }
@@ -93,17 +93,15 @@ export function sortValue(d, key) {
     case 'title':         return (d.title || '').trim() || null
     case 'country':       return TYPE_COUNTRY[d.type] || null
     case 'rating':        return Number(d.rating) || null
-    case 'rewatchCount':  return d.rewatchCount == null ? null : Number(d.rewatchCount) || 0
+    case 'rewatchCount':  return Number(d.rewatchCount) || null
     case 'dateCompleted': return time(d.dateCompleted)
     case 'year':          return Number(d.year) || null
     case 'createdAt':     return time(d.createdAt)
     case 'updatedAt':     return time(d.updatedAt || d.createdAt)
     case 'format':        return d.format || (kindOf(d) === 'movie' ? 'Movie' : null)
     case 'progress': {
-      // Share of the episodes watched (films and unknown totals have none)
-      if (kindOf(d) === 'movie') return null
-      const ep = episodeProgress(d.episodes)
-      return ep.hasTotal ? ep.current / ep.total : null
+      const n = Number(d.episodes?.current ?? NaN)
+      return Number.isFinite(n) ? n : null
     }
     default:              return null
   }

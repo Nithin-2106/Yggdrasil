@@ -79,7 +79,8 @@ if (typeof window !== 'undefined') {
     if (!Array.isArray(types) || types.length === 0 || types.includes('anime')) reloadList({ quiet: true })
   })
   window.addEventListener('online', () => {
-    if (state.offline) reloadList({ quiet: true })
+    // A moment for the outbox to go first (it reloads again when done)
+    if (state.offline) setTimeout(() => { if (state.offline) reloadList({ quiet: true }) }, 2500)
   })
 }
 

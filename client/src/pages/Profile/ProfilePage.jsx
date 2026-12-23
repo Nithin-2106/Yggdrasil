@@ -1,8 +1,9 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { useNavigate, useLocation } from 'react-router-dom'
 import axios from 'axios'
 import { useAuth } from '../../context/AuthContext'
 import { usePageTitle } from '../../hooks/usePageTitle'
+import { flushOutbox, getOfflineStatus, subscribeOffline } from '../../utils/offline'
 import WorldBackdrop, { Knot, NAME_RUNES, FUTHARK } from '../../components/WorldBackdrop'
 import { CodeInput, StrengthMeter, GoogleButton } from './AuthParts'
 import './Profile.css'
@@ -21,7 +22,6 @@ const Icon = {
   eye: <svg className="yp-i" viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z" /><circle cx="12" cy="12" r="3" /></svg>,
   eyeOff: <svg className="yp-i" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 3l18 18" /><path d="M10.6 5.1A10.7 10.7 0 0 1 12 5c6.4 0 10 7 10 7a17 17 0 0 1-3.1 4M6.6 6.6A17 17 0 0 0 2 12s3.6 7 10 7a10 10 0 0 0 5.4-1.6" /><path d="M9.9 9.9a3 3 0 0 0 4.2 4.2" /></svg>,
   warn: <svg className="yp-i" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l10 18H2z" /><path d="M12 10v5" /><path d="M12 18h.01" /></svg>,
-  chart: <svg className="yp-i" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2" /></svg>,
   tree: <svg className="yp-i" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 22V9" /><path d="M12 13l-4-3M12 11l4-3M12 16l-5 2M12 16l5 2" /><circle cx="12" cy="6" r="3" /></svg>,
   check: <svg className="yp-i" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12.5l5 5L20 6.5" /></svg>,
   gear: <svg className="yp-i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3" /><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1L7 17M17 7l2.1-2.1" /></svg>,
@@ -519,6 +519,9 @@ function ProfileView() {
   // A profile-picture link that no longer works falls back to the initial.
   const [avatarBroken, setAvatarBroken] = useState(false)
   const [armed, setArmed] = useState(false)
+  // Changes the server doesn't have yet are lost on sign-out: say so first
+  const { pending } = useSyncExternalStore(subscribeOffline, getOfflineStatus)
+  const armedFor = pending ? 9000 : 3500
   const disarm = useRef(null)
   const disarmEverywhere = useRef(null)
   useEffect(() => () => { clearTimeout(disarm.current); clearTimeout(disarmEverywhere.current) }, [])
@@ -543,8 +546,9 @@ function ProfileView() {
   const handleLogout = () => {
     if (!armed) {
       setArmed(true)
+      flushOutbox()
       clearTimeout(disarm.current)
-      disarm.current = setTimeout(() => setArmed(false), 3500)
+      disarm.current = setTimeout(() => setArmed(false), armedFor)
       return
     }
     clearTimeout(disarm.current)
@@ -556,10 +560,11 @@ function ProfileView() {
   const handleEverywhere = async () => {
     if (everywhere !== 'armed') {
       setEverywhere('armed')
+      flushOutbox()
       // Disarm after a few seconds (iPhones don't fire blur on tap), so a
       // much later stray tap can't sign out every device.
       clearTimeout(disarmEverywhere.current)
-      disarmEverywhere.current = setTimeout(() => setEverywhere(s => (s === 'armed' ? 'idle' : s)), 3500)
+      disarmEverywhere.current = setTimeout(() => setEverywhere(s => (s === 'armed' ? 'idle' : s)), armedFor)
       return
     }
     clearTimeout(disarmEverywhere.current)
@@ -677,6 +682,9 @@ function ProfileView() {
               : 'Sign out on all devices'}
           </span>
         </button>
+        {pending > 0 && (armed || everywhere === 'armed') && (
+          <ErrorNote>{pending === 1 ? '1 change hasn’t' : `${pending} changes haven’t`} been saved to your account yet. Signing out now loses {pending === 1 ? 'it' : 'them'}.</ErrorNote>
+        )}
       </div>
     </div>
   )

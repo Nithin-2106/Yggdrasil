@@ -117,13 +117,13 @@ async function saveSmartLists(next) {
   }
 }
 
-/** Applies a change to the real, loaded set (loading it first if needed). */
+/** Applies a change to the newest set, loaded first: saving replaces it
+ * whole, so one from earlier would undo changes made on another device. */
 async function changeSmartLists(fn) {
-  if (lists === null) {
-    try { await loadSmartLists(true) } catch (err) {
-      throw new Error('Couldn’t load your smart lists, so nothing was changed. Please try again.', { cause: err })
-    }
+  try { await loadSmartLists(true) } catch (err) {
+    throw new Error('Couldn’t load your smart lists, so nothing was changed. Please try again.', { cause: err })
   }
+  if (lists === null) throw new Error('You’re signed in to another account now, so nothing was changed.')
   return saveSmartLists(fn(lists))
 }
 
@@ -141,8 +141,10 @@ export function useSmartLists(realm, enabled = true) {
     const fn = v => { setAll(v); if (v !== null) setFailed(false) }
     listeners.add(fn)
     setAll(lists) // in case a load finished between render and now
-    if (enabled) loadSmartLists().catch(() => { if (alive) setFailed(true) })
-    return () => { alive = false; listeners.delete(fn) }
+    const load = () => { if (enabled) loadSmartLists().catch(() => { if (alive) setFailed(true) }) }
+    load()
+    window.addEventListener('ygg:account-changed', load)
+    return () => { alive = false; listeners.delete(fn); window.removeEventListener('ygg:account-changed', load) }
   }, [enabled])
   const mine = (all || []).filter(l => l.realm === realm)
   const upsert = list => changeSmartLists(cur => (cur.some(l => l.id === list.id)

@@ -7,13 +7,17 @@ import { API, detectType, todayInputDate, normKind } from '../entryShared'
 import { safeHttpUrl } from '../../../utils/safeUrl'
 import { fetchTvSlim } from '../../../utils/tmdbSearch'
 import { useMyList } from '../myListStore'
-import { IMG_BASE, initialEntryForm, applyStatus, applySeason, formError } from './entryForm'
+import { IMG_BASE, initialEntryForm, applyStatus, applySeason, formError, keepEdits } from './entryForm'
 
-export function useEntryForm({ tmdbData, existingEntry, kind, onConflict, onClose, onSaved, onDeleted }) {
+export function useEntryForm({ tmdbData, existingEntry: existingProp, kind, onConflict, onClose, onSaved, onDeleted }) {
   const tmdb   = tmdbData || null
+  const myList = useMyList()
+  // Normally the prop; replaced by the stored entry if adding finds a duplicate
+  const [found, setFound] = useState(null)
+  const existingEntry = found ? myList.resolve(found) : existingProp
+  const [notice, setNotice] = useState('')
   const entryKind = normKind(kind ?? existingEntry?.tmdbKind)
   const isFilm = entryKind === 'movie'
-  const myList = useMyList()
   const type   = tmdb ? detectType(tmdb) : (existingEntry?.type || 'Kdrama')
   const year   = tmdb?.first_air_date ? tmdb.first_air_date.split('-')[0] : (existingEntry?.year ? String(existingEntry.year) : null)
   // TMDB's own poster (when TMDB data is available), to restore after a custom cover
@@ -42,7 +46,8 @@ export function useEntryForm({ tmdbData, existingEntry, kind, onConflict, onClos
   const multiSeason = !isFilm && seasonList.length > 1
 
   // Built once (see initialEntryForm for the episode-total fix)
-  const [initialForm] = useState(() => initialEntryForm({ existingEntry, tmdb, tmdbSeasons, isFilm, entryKind, title, poster, type, year }))
+  const build = entry => initialEntryForm({ existingEntry: entry, tmdb, tmdbSeasons, isFilm, entryKind, title, poster, type, year })
+  const [initialForm, setInitialForm] = useState(() => build(existingEntry))
   // Dirty-check snapshot, taken after the total fix above so that alone
   // doesn't count as an unsaved change.
   const initialSnapshot = useMemo(() => JSON.stringify(initialForm), [initialForm])
@@ -62,9 +67,10 @@ export function useEntryForm({ tmdbData, existingEntry, kind, onConflict, onClos
   const typedCurrent = useRef(false)
   const markCurrentTyped = () => { typedCurrent.current = true }
   // Season n (null = the whole show): the total becomes that season's episode
-  // count and watched resets to 0, unless it was typed.
+  // count and watched resets to 0, unless it was typed (see applySeason).
   const pickSeason = (n) => {
-    setForm(f => applySeason(f, n, seasonList, tmdb?.number_of_episodes, typedCurrent.current))
+    setForm(f => applySeason(f, n, seasonList, tmdb?.number_of_episodes, typedCurrent.current,
+      { season: initialForm.season?.current ?? null, current: initialForm.episodes?.current ?? 0 }))
   }
   // A typed cover must be a web address that actually loads an image.
   const [coverBroken, setCoverBroken] = useState(false)
@@ -82,21 +88,14 @@ export function useEntryForm({ tmdbData, existingEntry, kind, onConflict, onClos
 
   // Every close path (Escape, backdrop, ×, Cancel) goes through here.
   const requestClose = useCallback(() => {
+    if (saving || deleting) return
     if (isDirty && !window.confirm('Discard your unsaved changes?')) return
     onClose()
-  }, [isDirty, onClose])
+  }, [isDirty, saving, deleting, onClose])
 
-  // What Completed filled in, and what was there before, so tapping it by
-  // mistake and then another status puts the old values back.
-  const completedFill = useRef(null)
-
-  // See applyStatus for what each status fills in or restores
-  const setStatus = (newStatus) => {
-    const change = applyStatus(form, newStatus, completedFill.current, todayInputDate())
-    if (!change) return
-    completedFill.current = change.fill
-    setForm(change.next)
-  }
+  // What a status filled in by itself (see applyStatus)
+  const autoFilled = useRef({})
+  const setStatus = (newStatus) => setForm(applyStatus(form, newStatus, autoFilled.current, todayInputDate()))
 
   const addPlat = () => {
     if (!platName.trim()) return
@@ -132,10 +131,24 @@ export function useEntryForm({ tmdbData, existingEntry, kind, onConflict, onClos
       else myList.reload()
       onSaved(saved)
     } catch (err) {
-      // Already in the list: let the page switch to the stored entry
+      // Already in the list: switch to editing the stored entry, with what
+      // was changed in this form kept on top of it
       if (err.response?.status === 409 && !existingEntry?._id && onConflict) {
         try {
-          if (await onConflict()) return
+          const entry = await onConflict()
+          if (entry) {
+            const stored = build(entry)
+            const kept = keepEdits({ ...form, platforms }, initialForm, stored)
+            autoFilled.current = {}
+            setFound(entry)
+            setInitialForm(stored)
+            setForm(kept.form)
+            setNotice(kept.any || coverTyped
+              ? 'This was already in your list — your changes are kept on top of your saved entry. Press Update to save them.'
+              : 'This was already in your list — showing your entry.')
+            setSaving(false)
+            return
+          }
         } catch { /* fall through to the error below */ }
       }
       setError(err.response?.data?.message || 'Save failed')
@@ -160,7 +173,7 @@ export function useEntryForm({ tmdbData, existingEntry, kind, onConflict, onClos
   }
 
   return {
-    myList, isFilm, title, year,
+    existingEntry, notice, myList, isFilm, title, year,
     form, set, setEp, markCurrentTyped, seasonList, multiSeason, pickSeason, setStatus,
     coverOverride, setCover, coverTyped, coverSrc, setCoverBroken, canRestorePoster, restoreTmdbPoster,
     platName, setPlatName, platUrl, setPlatUrl, addPlat, removePlat,

@@ -17,6 +17,8 @@ const API = '/api/media/manga'
 let cache    = { key: null, entries: null, offline: false }
 let inflight = null
 let lastUser = null
+let changes  = 0 // a request sent before a change made here is out of date
+let newest   = 0 // the latest request wins
 const listeners = new Set()
 
 function userKey(user) {
@@ -35,20 +37,27 @@ function subscribe(fn) {
 }
 const getSnapshot = () => cache
 
-/** Fetches the list (one request at a time per user) and caches it. */
-export function refreshMangaList(user) {
+/**
+ * Fetches the list and caches it. A request already on its way is shared,
+ * unless `fresh`: something changed on the server just now.
+ */
+export function refreshMangaList(user, { fresh = false } = {}) {
   const key = userKey(user)
   if (!key) return Promise.resolve([])
   lastUser = user
-  if (inflight?.key === key) return inflight.promise
+  if (!fresh && inflight?.key === key && inflight.changes === changes) return inflight.promise
+  const id = ++newest
+  const startedAt = changes
   const promise = axios.get(API)
     .then(r => {
       const list = Array.isArray(r.data) ? r.data : []
+      if (id !== newest) return inflight?.key === key ? inflight.promise : list
+      if (startedAt !== changes) return refreshMangaList(user)
       store(key, list, !!r.fromOfflineCopy)
       return list
     })
     .finally(() => { if (inflight?.promise === promise) inflight = null })
-  inflight = { key, promise }
+  inflight = { key, promise, changes }
   return promise
 }
 
@@ -58,7 +67,7 @@ export function refreshMangaList(user) {
 // manga list (`ygg:list-changed` with realm 'manga').
 function reloadQuietly() {
   if (!lastUser || userKey(lastUser) !== cache.key) return
-  refreshMangaList(lastUser).catch(() => {})
+  refreshMangaList(lastUser, { fresh: true }).catch(() => {})
 }
 if (typeof window !== 'undefined') {
   window.addEventListener('ygg:offline-synced', e => {
@@ -85,7 +94,7 @@ export async function resolveEntryId(entry) {
   if (typeof navigator !== 'undefined' && navigator.onLine === false) return id
   try {
     await flushOutbox()
-    if (lastUser) await refreshMangaList(lastUser)
+    if (lastUser) await refreshMangaList(lastUser, { fresh: true })
   } catch { /* fall back to the stand-in id */ }
   const list = cache.entries || []
   const real = list.find(m => !isOfflineId(m._id) && (
@@ -102,6 +111,7 @@ export function liveCachedEntry(entry) {
 
 /** A saved entry (add or edit) replaces its old copy, or joins the list. */
 export function upsertCachedEntry(entry) {
+  changes++
   if (!entry?._id || !cache.entries) return
   const has = cache.entries.some(m => m._id === entry._id)
   store(cache.key, has
@@ -110,6 +120,7 @@ export function upsertCachedEntry(entry) {
 }
 
 export function removeCachedEntry(id) {
+  changes++
   if (!id || !cache.entries) return
   store(cache.key, cache.entries.filter(m => m._id !== id))
 }

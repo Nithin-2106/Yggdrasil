@@ -156,6 +156,36 @@ describe('createListHandler — POST /api/media/anime', () => {
     expect(stored.createdAt.toISOString()).toBe(was)
   })
 
+  it('an entry put back by Undo gets its history back', async () => {
+    const { default: HistoryEvent } = await import('../../_lib/models/HistoryEvent.js')
+    await HistoryEvent.deleteMany({})
+    const send = async body => {
+      const { req, res } = mockReqRes({ method: 'POST', query: { type: 'anime' }, headers: authHeader(tokenA), body })
+      await listHandler(req, res)
+      return res._json
+    }
+    const title = { ...sampleAnime, anilistId: 4242 }
+    const first = await send(title)
+    const count = await HistoryEvent.countDocuments({ entryId: first._id })
+    expect(count).toBeGreaterThan(0)
+    await Anime.deleteOne({ _id: first._id })
+    const back = await send({ ...title, createdAt: '2023-04-05T06:07:08.000Z' })
+    expect(String(back._id)).not.toBe(String(first._id))
+    expect(await HistoryEvent.countDocuments({ entryId: back._id })).toBe(count)
+    expect(await HistoryEvent.countDocuments({})).toBe(count)
+  })
+
+  it('naming the season of a watched drama logs no new episodes; a new season does', async () => {
+    const { recordHistory } = await import('../../_lib/history.js')
+    const { default: HistoryEvent } = await import('../../_lib/models/HistoryEvent.js')
+    await HistoryEvent.deleteMany({})
+    const drama = (season, current) => ({ _id: new mongoose.Types.ObjectId(), userId: new mongoose.Types.ObjectId(), title: 'D', tmdbId: 1, status: 'Completed', season: { current: season }, episodes: { current } })
+    await recordHistory('drama', drama(null, 16), drama(1, 16))
+    expect(await HistoryEvent.countDocuments({})).toBe(0)
+    await recordHistory('drama', drama(1, 16), drama(2, 3))
+    expect((await HistoryEvent.find({}).lean()).map(e => [e.kind, e.from, e.to])).toEqual([['progress', 0, 3]])
+  })
+
   it('ignores a future or invalid createdAt and uses now', async () => {
     for (const [title, createdAt] of [['Future', new Date(Date.now() + 864e5).toISOString()], ['Junk', 'not-a-date'], ['Number', 12345]]) {
       const before = Date.now()

@@ -197,6 +197,7 @@ export function AuthProvider({ children }) {
       for (const delay of [0, 1500, 4000]) {
         if (delay) await new Promise(r => setTimeout(r, delay))
         if (cancelled) return
+        const token = localStorage.getItem(TOKEN_KEY)
         try {
           const profile = await checkLogin()
           if (profile && !cancelled) setUser(profile)
@@ -204,6 +205,9 @@ export function AuthProvider({ children }) {
         } catch (err) {
           const status = err.response?.status
           if (status === 401 || status === 404) {
+            // Another tab signed in while this was on its way: that login stands
+            const now = localStorage.getItem(TOKEN_KEY)
+            if (now && now !== token) { if (!cancelled) setUser(readCachedUser()); return }
             forgetLogin()
             setSessionExpired(true)
             return

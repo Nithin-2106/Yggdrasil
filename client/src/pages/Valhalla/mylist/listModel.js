@@ -99,7 +99,10 @@ export function sortValue(m, key, latest) {
     case 'rating':        return Number(m.rating) > 0 ? Number(m.rating) : null
     case 'rereadCount':   return m.rereadCount > 0 ? m.rereadCount : null
     case 'year':          return Number(m.year) || null
-    case 'progress':      return Number(m.chapters?.current) > 0 ? Number(m.chapters.current) : null
+    case 'progress': {
+      const n = Number(m.chapters?.current ?? NaN)
+      return Number.isFinite(n) ? n : null
+    }
     case 'behind':        return behindOf(m, latest)
     case 'dateCompleted': return time(m.dateCompleted)
     case 'createdAt':     return time(m.createdAt)

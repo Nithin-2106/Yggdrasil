@@ -26,7 +26,7 @@ import './midgard.css'
 const SAFE_TOP = 'env(safe-area-inset-top, 0px)'
 
 // The navbar's destinations (RealmNav builds Compare and the account pages)
-const pageTo = (page, extra = {}) => `/midgard?${new URLSearchParams({ page, ...extra })}`
+const pageTo = page => `/midgard?${new URLSearchParams({ page })}`
 
 // ── Page title bar ────────────────────────────────────────────────────────────
 function PageTitle({ activePage, searchQuery, film = false }) {

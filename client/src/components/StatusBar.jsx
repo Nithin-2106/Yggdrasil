@@ -2,7 +2,7 @@
 // a brief "Saved" tick after any change the server accepted. Mounted once in
 // App; the tick listens to axios, so pages don't need to call anything.
 // It also sends the app-wide `ygg:saved` event.
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import axios from 'axios'
 import { getOfflineStatus, subscribeOffline } from '../utils/offline'
 import './StatusBar.css'
@@ -25,15 +25,9 @@ function useOnline() {
   return online
 }
 
-function useOfflineStatus() {
-  const [s, setS] = useState(getOfflineStatus)
-  useEffect(() => subscribeOffline(setS), [])
-  return s
-}
-
 export default function StatusBar() {
   const online = useOnline()
-  const sync = useOfflineStatus()
+  const sync = useSyncExternalStore(subscribeOffline, getOfflineStatus)
   const [saved, setSaved] = useState(0) // bumps on each save
   const [savedOffline, setSavedOffline] = useState(false)
   const [report, setReport] = useState(null) // after an outbox sync
@@ -87,7 +81,7 @@ export default function StatusBar() {
 
   return (
     <>
-      <div className={`ygg-net${!online ? ' is-off' : (back || sync.syncing || report) ? ' is-back' : ''}${report?.failed?.length ? ' is-warn' : ''}`} role="status" aria-live="polite">
+      <div className={`ygg-net${!online ? ' is-off' : (back || sync.pending || sync.syncing || report) ? ' is-back' : ''}${report?.failed?.length ? ' is-warn' : ''}`} role="status" aria-live="polite">
         {!online && (
           <>
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 8.5a15 15 0 0 1 4.2-2.6M9.6 5.1A15 15 0 0 1 22 8.5M5 12a10 10 0 0 1 3.6-2.2M15.4 9.8A10 10 0 0 1 19 12M8.5 15.5a5 5 0 0 1 7 0M12 19h.01M3 3l18 18" /></svg>
@@ -104,7 +98,8 @@ export default function StatusBar() {
             {report.failed.length ? `${report.failed.length} couldn’t be saved: ${report.failed[0].message}` : ''}
           </span>
         )}
-        {online && !sync.syncing && !report && back && <span>Back online</span>}
+        {online && !sync.syncing && !report && sync.pending > 0 && <span>{sync.pending} change{sync.pending === 1 ? '' : 's'} waiting to sync…</span>}
+        {online && !sync.syncing && !report && !sync.pending && back && <span>Back online</span>}
       </div>
       <div className={`ygg-saved${saved ? ' is-on' : ''}`} role="status" aria-live="polite">
         {saved ? (

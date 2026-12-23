@@ -19,10 +19,11 @@ describe('My List sort helpers', () => {
   })
 
   it('gives missing values null so they sort last', () => {
-    const m = { title: '  ', rating: 0, rereadCount: 0, year: '', chapters: { current: 0 }, status: 'Nope' }
+    const m = { title: '  ', rating: 0, rereadCount: 0, year: '', chapters: { current: null }, status: 'Nope' }
     for (const key of ['title', 'rating', 'rereadCount', 'year', 'progress', 'dateCompleted', 'format']) {
       expect(sortValue(m, key, {})).toBeNull()
     }
+    expect(sortValue({ chapters: { current: 0 } }, 'progress')).toBe(0)
   })
 
   it('reads the value each sort uses', () => {

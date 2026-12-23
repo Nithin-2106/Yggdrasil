@@ -13,6 +13,7 @@ import {
 import { anilistPosterProps } from '../../../utils/display'
 import { compareWithHref } from '../../../utils/compare'
 import { C, FONT } from '../theme'
+import { RetryButton } from '../StatusNotes'
 import { Filigree } from '../ornaments'
 import { STATUS_CONFIG, myRatingColor } from '../entryStatus'
 import { RelTime } from '../ui'
@@ -21,7 +22,7 @@ import { typeColor } from './infoUtils'
 import { placeholder, shimmerBg } from './styleBits'
 import { HeroStat } from './infoUi'
 
-export default function InfoHero({ data, existing, entryChecked, numericId, staffEdges, onAddEdit, isCompact }) {
+export default function InfoHero({ data, existing, entryChecked, lookupFailed, onRetryLookup, numericId, staffEdges, onAddEdit, isCompact }) {
   const type         = detectMangaType(data)
   const tColor       = typeColor(type)
   const year         = getYear(data)
@@ -155,7 +156,12 @@ export default function InfoHero({ data, existing, entryChecked, numericId, staf
             )}
             <HeroStat
               label="Mine" rune="★"
-              sub={entryChecked && !existing ? 'Not in list'
+              sub={lookupFailed ? (
+                <span role="alert" style={{ display: 'flex', flexDirection: 'column', alignItems: isCompact ? 'center' : 'flex-start', gap: 8 }}>
+                  <span style={{ color: C.red }}>Couldn’t check your list</span>
+                  <RetryButton small onClick={onRetryLookup} />
+                </span>
+              ) : entryChecked && !existing ? 'Not in list'
                 : existing?.updatedAt && existing.updatedAt !== existing.createdAt ? <RelTime date={existing.updatedAt} prefix="Updated " />
                 : existing?.createdAt ? <RelTime date={existing.createdAt} prefix="Added " />
                 : null}

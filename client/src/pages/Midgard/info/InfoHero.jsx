@@ -16,7 +16,7 @@ function typeColor(type) { return TYPE_COLOR[type] || C.primary }
 
 export default function InfoHero({
   data, credits, isFilm, isCompact, runtime, videoCount, trailerCount,
-  myEntry, entryKnown, user, signIn, openModal, showTrailers, toggleTrailers,
+  myEntry, entryKnown, lookupFailed, retryLookup, user, signIn, openModal, showTrailers, toggleTrailers,
 }) {
   const type         = detectType(data)
   const tColor       = typeColor(type)
@@ -176,7 +176,12 @@ export default function InfoHero({
                 </div>
               </HeroStat>
             )}
-            <HeroStat label="Mine" rune="★" sub={myEntry?.rating
+            <HeroStat label="Mine" rune="★" sub={lookupFailed ? (
+                <span role="alert" style={{ display: 'flex', flexDirection: 'column', alignItems: isCompact ? 'center' : 'flex-start', gap: 8 }}>
+                  <span style={{ color: C.red }}>Couldn’t check your list</span>
+                  <button type="button" onClick={retryLookup} style={{ minHeight: 44, padding: '0 16px', borderRadius: 999, cursor: 'pointer', color: C.primary, background: `${C.primary}14`, border: `1px solid ${C.primary}55`, fontFamily: FONT.display, fontSize: 10, fontWeight: 600, letterSpacing: '0.2em' }}>RETRY</button>
+                </span>
+              ) : myEntry?.rating
               ? <span style={{ color: myRatingColor(myEntry.rating), fontFamily: FONT.display, letterSpacing: '0.1em' }}>{ratingLabel(myEntry.rating)}</span>
               : !myEntry && entryKnown ? 'Not in list' : null}
             >

@@ -84,6 +84,7 @@ export default function EntryModal({ mangaData = null, existingEntry, onClose, o
 
   // Every close path (Escape, backdrop, close button, Cancel) comes here
   const requestClose = () => {
+    if (saving || deleting) return
     if (isDirty() && !window.confirm('Discard your unsaved changes?')) return
     onClose()
   }
@@ -136,8 +137,9 @@ export default function EntryModal({ mangaData = null, existingEntry, onClose, o
           if (found?._id) {
             const stored = buildInitial(found)
             const merged = { ...stored }
-            const kept = EDITABLE.filter(k => !same(form[k], initial[k]))
-            kept.forEach(k => { merged[k] = form[k] })
+            const typed = { ...form, platforms }
+            const kept = EDITABLE.filter(k => !same(typed[k], initial[k]))
+            kept.forEach(k => { merged[k] = typed[k] })
             setEntry(found)
             setInitial(stored)
             setForm(merged)
@@ -178,7 +180,7 @@ export default function EntryModal({ mangaData = null, existingEntry, onClose, o
   const inputStyle = (field) => ({
     width: '100%', minHeight: 42, padding: '9px 14px', background: C.input, borderRadius: 10,
     border: `1px solid ${focusedField === field ? C.primary + '99' : C.borderPrimary}`,
-    color: C.text, fontSize: 14, fontFamily: 'inherit', outline: 'none', colorScheme: 'dark',
+    color: C.text, fontSize: isCompact ? 16 : 14, fontFamily: 'inherit', outline: 'none', colorScheme: 'dark',
     boxSizing: 'border-box', transition: 'border-color .2s, box-shadow .2s',
     boxShadow: focusedField === field ? `0 0 0 3px ${C.primary}1a` : 'none',
     MozAppearance: 'textfield',

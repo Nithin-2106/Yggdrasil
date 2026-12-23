@@ -7,7 +7,8 @@
 //
 // Writing: adding, editing and deleting list entries while offline is saved
 // to an outbox on this device and the page carries on as if it had saved.
-// When the connection returns the outbox is sent in order; entries created
+// When the connection returns (or, if it only dropped for a moment, after a
+// short wait) the outbox is sent in order; entries created
 // offline get their real ids then. Top 10 and account changes still need a
 // connection.
 //
@@ -83,6 +84,17 @@ function parseBody(config) {
   return d
 }
 
+// Changes to the copy and the outbox read, then write: one at a time, across
+// tabs too where the browser can, so two at once can't undo each other.
+const locks = () => (typeof navigator === 'undefined' ? undefined : navigator.locks)
+let chain = Promise.resolve()
+function exclusive(fn) {
+  if (locks()) return locks().request('ygg-offline', fn)
+  const run = chain.then(fn)
+  chain = run.catch(() => {})
+  return run
+}
+
 // ── the cached lists ─────────────────────────────────────────────────────────
 async function readList(uid, type) {
   const hit = await idbGet(prefix(uid) + `/api/media/${type}`)
@@ -91,9 +103,11 @@ async function readList(uid, type) {
 async function writeList(uid, type, list) {
   await idbSet(prefix(uid) + `/api/media/${type}`, { data: list, at: Date.now() })
 }
-async function patchList(uid, type, fn) {
-  const list = await readList(uid, type)
-  if (list) await writeList(uid, type, fn(list))
+function patchList(uid, type, fn) {
+  return exclusive(async () => {
+    const list = await readList(uid, type)
+    if (list) await writeList(uid, type, fn(list))
+  })
 }
 
 async function readOutbox(uid) {
@@ -105,16 +119,36 @@ async function writeOutbox(uid, ops) {
   setStatus({ pending: ops.length })
 }
 
+const sameTitle = (type, a, b) => {
+  const idField = ID_FIELDS[type]
+  return a[idField] != null && String(a[idField]) === String(b[idField])
+    && (type !== 'drama' || (a.tmdbKind || 'tv') === (b.tmdbKind || 'tv'))
+}
+
 /** The cached list with changes still waiting in the outbox applied. */
 function applyOutbox(list, ops, type) {
   let out = list.slice()
   for (const op of ops) {
     if (op.type !== type) continue
-    if (op.method === 'post') out = [op.entry, ...out.filter(e => e._id !== op.entry._id)]
+    if (op.method === 'post') {
+      // Already there: its add was answered a moment ago
+      if (!out.some(e => sameTitle(type, e, op.entry))) out = [op.entry, ...out]
+    }
     else if (op.method === 'put') out = out.map(e => (e._id === op.id ? { ...e, ...op.data, updatedAt: op.at, pendingSync: true } : e))
     else if (op.method === 'delete') out = out.filter(e => e._id !== op.id)
   }
   return out
+}
+
+/** What a list request asked for: the whole list, one title or a count. */
+function pick(list, type, params) {
+  let data = list
+  const idField = ID_FIELDS[type]
+  if (params[idField] != null) {
+    data = data.filter(e => String(e[idField]) === String(params[idField]))
+    if (type === 'drama' && params.tmdbKind) data = data.filter(e => (e.tmdbKind || 'tv') === params.tmdbKind)
+  }
+  return params.count === '1' ? { count: data.length } : data
 }
 
 // ── answering from the device ────────────────────────────────────────────────
@@ -125,14 +159,7 @@ async function answerRead(config, path, params, uid) {
     const list = await readList(uid, type)
     if (!list) return null
     const ops = await readOutbox(uid)
-    let data = applyOutbox(list, ops, type)
-    const idField = ID_FIELDS[type]
-    if (params[idField] != null) {
-      data = data.filter(e => String(e[idField]) === String(params[idField]))
-      if (type === 'drama' && params.tmdbKind) data = data.filter(e => (e.tmdbKind || 'tv') === params.tmdbKind)
-    }
-    if (params.count === '1') return { count: data.length }
-    return data
+    return pick(applyOutbox(list, ops, type), type, params)
   }
   if (m && m[2]) {
     const list = await readList(uid, m[1])
@@ -178,12 +205,9 @@ async function saveForLater(config, path, uid) {
   if (method === 'post' && !m[2]) {
     // The same title can't be added twice
     const list = applyOutbox((await readList(uid, type)) || [], ops, type)
-    const idField = ID_FIELDS[type]
-    if (data[idField] != null && list.some(e => String(e[idField]) === String(data[idField])
-      && (type !== 'drama' || (e.tmdbKind || 'tv') === (data.tmdbKind || 'tv')))) {
-      return { conflict: true }
-    }
-    const entry = { ...data, _id: OFFLINE_ID_PREFIX + Math.random().toString(36).slice(2, 10), createdAt: at, updatedAt: at, pendingSync: true }
+    if (list.some(e => sameTitle(type, e, data))) return { conflict: true }
+    // Undo after a delete sends the original added date
+    const entry = { ...data, _id: OFFLINE_ID_PREFIX + Math.random().toString(36).slice(2, 10), createdAt: data.createdAt || at, updatedAt: at, pendingSync: true }
     ops = queue(ops, { method, type, path, data, entry, at })
     response = fakeResponse(config, entry, 201, { offlineQueued: true })
   } else if (method === 'put' && m[2]) {
@@ -201,8 +225,25 @@ async function saveForLater(config, path, uid) {
   return { response }
 }
 
+// A change to an entry with older changes still waiting has to join them:
+// sent on its own, the older ones would later be saved over it.
+async function mustWait(uid, method, m) {
+  const ops = (await readOutbox(uid)).filter(o => o.type === m[1])
+  return method === 'post' ? ops.length > 0 : ops.some(o => o.id === m[2] || o.entry?._id === m[2])
+}
+
 // ── sending the outbox ───────────────────────────────────────────────────────
 let flushing = null
+const RETRY = 5000
+let retryIn = RETRY
+let retryTimer = null
+// The browser only says "online" when the whole connection comes back, not
+// after one failed request, so whatever is waiting is tried again by itself.
+function retryLater() {
+  if (retryTimer) return
+  retryTimer = setTimeout(() => { retryTimer = null; flushOutbox() }, retryIn)
+  retryIn = Math.min(retryIn * 2, 60000)
+}
 const idMap = {} // offline id → the real one, for entries sent from this tab
 
 // The outbox once `op`, its first entry, has been answered. It is read again
@@ -225,12 +266,13 @@ function withoutSent(ops, op) {
 /** Send everything saved offline. Safe to call any time. */
 export function flushOutbox() {
   if (flushing) return flushing
-  flushing = (async () => {
+  // One tab at a time: two would send everything twice
+  const send = async () => {
     const uid = userId()
     if (!uid) return
     let ops = await readOutbox(uid)
+    setStatus({ pending: ops.length, syncing: ops.length > 0 })
     if (!ops.length) return
-    setStatus({ syncing: true })
     const failed = []
     const types = new Set()
     let synced = 0
@@ -245,27 +287,40 @@ export function flushOutbox() {
         types.add(op.type)
       } catch (err) {
         const s = err.response?.status
-        if (!err.response || s === 401 || s >= 500) break // try again later
+        if (!err.response || s === 401 || s >= 500) { // try again later
+          if (s !== 401) retryLater()
+          break
+        }
         // The server said no (already in your list, removed elsewhere, ...)
         failed.push({ op, message: err.response?.data?.message || `Error ${s}` })
         types.add(op.type)
       }
-      if (userId() !== uid) break // signed out meanwhile: the outbox is gone
-      ops = withoutSent(await readOutbox(uid), op)
-      await writeOutbox(uid, ops)
+      const left = await exclusive(async () => {
+        if (userId() !== uid) return null // signed out meanwhile: the outbox is gone
+        const next = withoutSent(await readOutbox(uid), op)
+        await writeOutbox(uid, next)
+        return next
+      })
+      if (!left) break
+      ops = left
     }
+    if (!ops.length) retryIn = RETRY
     setStatus({ syncing: false })
     if (synced || failed.length) {
       window.dispatchEvent(new CustomEvent('ygg:offline-synced', { detail: { synced, failed, types: [...types] } }))
     }
-  })().finally(() => { flushing = null })
+  }
+  flushing = (locks() ? locks().request('ygg-outbox', send) : send()).finally(() => { flushing = null })
   return flushing
 }
 
 /** Forget everything kept on this device for the signed-in user. */
 export async function clearOfflineData(uid = userId()) {
   if (!uid) return
-  await idbClearPrefix(prefix(uid))
+  await exclusive(() => idbClearPrefix(prefix(uid)))
+  clearTimeout(retryTimer)
+  retryTimer = null
+  retryIn = RETRY
   setStatus({ pending: 0 })
 }
 
@@ -275,6 +330,20 @@ let installed = false
 export function installOffline() {
   if (installed) return
   installed = true
+
+  axios.interceptors.request.use(async config => {
+    const uid = userId()
+    const m = pathOf(config)?.match(MEDIA)
+    const method = (config.method || 'get').toLowerCase()
+    if (!uid || !m || method === 'get' || config._ygReplay) return config
+    if (!await mustWait(uid, method, m)) {
+      // Added offline and sent since: the entry has its real id now
+      const real = m[2] && idMap[m[2]]
+      return real ? { ...config, url: config.url.replace(m[2], real) } : config
+    }
+    // Answered below like any request that got no reply: saved to the outbox
+    return { ...config, adapter: c => Promise.reject(Object.assign(new Error('Waiting for older changes'), { config: c })) }
+  })
 
   axios.interceptors.response.use(
     async res => {
@@ -292,8 +361,17 @@ export function installOffline() {
           if (!olderPage && (!m || (!m[2] && !Object.keys(params).length) || READ_ONLY.test(path))) {
             await idbSet(prefix(uid) + cacheKey(path, params), { data: res.data, at: Date.now() })
           }
-        } else if (m && !res.config._ygReplay) {
-          // Keep the device copy in step with changes made online
+          // Changes still waiting to be sent show in what the server returns too
+          if (m && !m[2] && Array.isArray(res.data)) {
+            const ops = await readOutbox(uid)
+            if (ops.some(o => o.type === m[1])) res.data = pick(applyOutbox(res.data, ops, m[1]), m[1], params)
+          }
+        } else if (TOP10_WRITE.test(path) && Array.isArray(res.data?.entries)) {
+          // The answer is the whole board: keep it under the address it's read from
+          const [, , kind, region] = path.split('/')
+          await idbSet(`${prefix(uid)}/api/${kind}/${kind === 'top10' ? region : 'list'}`, { data: res.data, at: Date.now() })
+        } else if (m) {
+          // Keep the device copy in step with changes the server accepted
           const type = m[1]
           if (method === 'post' && !m[2] && res.data?._id) await patchList(uid, type, l => [res.data, ...l.filter(e => e._id !== res.data._id)])
           if (method === 'put' && m[2] && res.data?._id) await patchList(uid, type, l => l.map(e => (e._id === m[2] ? res.data : e)))
@@ -316,14 +394,14 @@ export function installOffline() {
         return fakeResponse(config, data, 200, { fromOfflineCopy: true })
       }
       if (m && ['post', 'put', 'delete'].includes(method)) {
-        const saved = await saveForLater(config, path, uid)
+        const saved = await exclusive(() => saveForLater(config, path, uid))
         if (saved?.conflict) {
           const e = new Error('This title is already in your list')
           e.response = { status: 409, data: { message: 'This title is already in your list' } }
           e.config = config
           throw e
         }
-        if (saved?.response) return saved.response
+        if (saved?.response) { retryLater(); return saved.response }
       }
       if (TOP10_WRITE.test(path) && method !== 'get') {
         err.response = { status: 503, data: { message: 'You’re offline. Top 10 changes need a connection.' } }
@@ -335,6 +413,6 @@ export function installOffline() {
   // Load the outbox size for the status bar, then try to send it.
   const uid = userId()
   if (uid) readOutbox(uid).then(ops => setStatus({ pending: ops.length }))
-  window.addEventListener('online', () => { setTimeout(flushOutbox, 1500) })
+  window.addEventListener('online', () => { retryIn = RETRY; setTimeout(flushOutbox, 1500) })
   if (typeof navigator === 'undefined' || navigator.onLine !== false) setTimeout(flushOutbox, 3000)
 }

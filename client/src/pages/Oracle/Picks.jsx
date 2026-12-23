@@ -69,7 +69,8 @@ export default function Picks({ lists, uid, realm, compact }) {
   const [hidden, setHidden] = useState(() => readHidden(uid))
   const [lastHidden, setLastHidden] = useState(null)
   const [added, setAdded] = useState({}) // key -> 'busy' | 'ok' | what went wrong
-  const [count, setCount] = useState(page)
+  const [shown, setShown] = useState({}) // how many small picks, per realm
+  const count = shown[realm] || page
 
   const keep = change => {
     const next = new Set(hidden)
@@ -134,7 +135,7 @@ export default function Picks({ lists, uid, realm, compact }) {
       {rest.length > 0 && (
         <>
           <ul className="or-grid">{rest.slice(0, count).map(c => <Small key={c.key} c={c} showRealm={realm === 'all'} {...act} />)}</ul>
-          {rest.length > count && <p className="or-more"><button type="button" className="sg-btn" onClick={() => setCount(n => n + page)}>Show more picks</button></p>}
+          {rest.length > count && <p className="or-more"><button type="button" className="sg-btn" onClick={() => setShown(s => ({ ...s, [realm]: count + page }))}>Show more picks</button></p>}
         </>
       )}
 

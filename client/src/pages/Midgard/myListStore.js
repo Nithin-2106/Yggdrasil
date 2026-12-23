@@ -41,13 +41,29 @@ export function useMyListState() {
   const { show: showToast } = undo
   // Bumped on every user change, so a late response for a previous user is dropped
   const generation = useRef(0)
+  const target = useRef({ user: null, attempt: -1 }) // whose list is being loaded
+  const newest = useRef(0)  // the latest request wins
+  const changes = useRef(0) // a request sent before a change made here is out of date
+
+  // The server's answer, asked again if something changed meanwhile;
+  // null when a newer request has taken over
+  const fetchList = useCallback(async () => {
+    const id = ++newest.current
+    for (;;) {
+      const startedAt = changes.current
+      const r = await axios.get(API)
+      if (id !== newest.current) return null
+      if (startedAt === changes.current) return r
+    }
+  }, [])
 
   useEffect(() => {
     const gen = ++generation.current
+    target.current = { user, attempt }
     if (authLoading || !user) return
-    axios.get(API)
+    fetchList()
       .then(r => {
-        if (gen !== generation.current) return
+        if (!r || gen !== generation.current) return
         // Anything but a list (an HTML error page, a proxy reply) is a failed load
         if (isList(r.data)) setState({ entries: r.data, status: 'ready', user, attempt, offline: !!r.fromOfflineCopy })
         else setState({ entries: [], status: 'error', user, attempt, offline: false })
@@ -57,7 +73,7 @@ export function useMyListState() {
         console.error('Midgard list load error:', err)
         setState({ entries: [], status: 'error', user, attempt, offline: false })
       })
-  }, [user, authLoading, attempt])
+  }, [user, authLoading, attempt, fetchList])
 
   const retry = useCallback(() => setAttempt(a => a + 1), [])
 
@@ -65,12 +81,15 @@ export function useMyListState() {
   const reload = useCallback(async () => {
     const gen = generation.current
     try {
-      const r = await axios.get(API)
-      if (gen === generation.current && isList(r.data)) setState(s => ({ ...s, entries: r.data, status: 'ready', offline: !!r.fromOfflineCopy }))
+      const r = await fetchList()
+      if (r && gen === generation.current && isList(r.data)) setState({ entries: r.data, status: 'ready', ...target.current, offline: !!r.fromOfflineCopy })
     } catch (err) {
       console.error('Midgard list reload error:', err)
+      // It took over from the first load: there's no list to keep
+      const { user: who, attempt: n } = target.current
+      if (gen === generation.current) setState(s => (s.user === who && s.attempt === n ? s : { entries: [], status: 'error', user: who, attempt: n, offline: false }))
     }
-  }, [])
+  }, [fetchList])
 
   // Changes made offline have just been sent: reload quietly so entries
   // added offline get their real ids (and anything the server refused goes).
@@ -106,6 +125,7 @@ export function useMyListState() {
 
   const upsert = useCallback(saved => {
     if (!saved?._id) return
+    changes.current++
     setState(s => {
       const has = s.entries.some(e => e._id === saved._id)
       return { ...s, entries: has ? s.entries.map(e => (e._id === saved._id ? saved : e)) : [...s.entries, saved] }
@@ -113,6 +133,7 @@ export function useMyListState() {
   }, [])
 
   const removeLocal = useCallback(id => {
+    changes.current++
     setState(s => ({ ...s, entries: s.entries.filter(e => e._id !== id) }))
   }, [])
 

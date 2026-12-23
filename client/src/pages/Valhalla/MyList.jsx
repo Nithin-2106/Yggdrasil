@@ -70,8 +70,12 @@ export default function MyList({ onNavigate, onDialogChange }) {
   // A #tag filter (?tag=) and a smart list (?sl=) also live in the URL
   const tagFilter = normaliseTag(params.get('tag'))
   const smartId   = params.get('sl') || null
-  const { lists: smartLists } = useSmartLists('manga', !!user)
+  const { lists: smartLists, ready: smartReady } = useSmartLists('manga', !!user)
   const activeSmart = smartId ? smartLists.find(l => l.id === smartId) || null : null
+  // A smart list that no longer exists (deleted elsewhere) drops out of the URL
+  useEffect(() => {
+    if (smartId && smartReady && user && !activeSmart) updateParams({ sl: null })
+  }, [smartId, smartReady, user, activeSmart]) // eslint-disable-line react-hooks/exhaustive-deps
   // While a smart list is showing, the status tab counts as All
   const activeTab   = activeSmart ? 'All' : tabParam
   const setTagFilter = t => updateParams({ tag: normaliseTag(t) || null })

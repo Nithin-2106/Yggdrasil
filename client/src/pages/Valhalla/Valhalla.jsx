@@ -156,6 +156,7 @@ function useScrollMemory(activePage) {
     }
     // A new page starts at the top (filter changes on the same page don't)
     if (pageChanged) window.scrollTo({ top: 0, behavior: 'instant' })
+    scrollPositions.set(location.key, window.scrollY)
   }, [location.key, navType, activePage])
 }
 
