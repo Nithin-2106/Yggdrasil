@@ -1,5 +1,5 @@
 // Focus handling shared by Alfheim's dialogs and sheets (EntryModal, the
-// Top 10 picker, the Sort sheet): on open, focus moves into the dialog and
+// Top 10 picker): on open, focus moves into the dialog and
 // the page behind stops scrolling; Tab and Shift+Tab loop inside it; Escape
 // closes it; on close, focus returns to whatever opened it.
 import { useEffect, useRef } from 'react'
@@ -28,8 +28,7 @@ function loopFocus(e, el) {
 // ref:          the dialog element (give it tabIndex={-1} as a fallback target)
 // onClose:      called on Escape
 // initialFocus: optional CSS selector for the element to focus first
-// orElse:       optional selector to try when that matches nothing
-export function useDialog(ref, onClose, initialFocus, orElse) {
+export function useDialog(ref, onClose, initialFocus) {
   const closeRef = useRef(onClose)
   useEffect(() => { closeRef.current = onClose })
 
@@ -39,7 +38,7 @@ export function useDialog(ref, onClose, initialFocus, orElse) {
     document.body.style.overflow = 'hidden'
 
     const el = ref.current
-    const target = (initialFocus && el?.querySelector(initialFocus)) || (orElse && el?.querySelector(orElse)) || el
+    const target = (initialFocus && el?.querySelector(initialFocus)) || el
     target?.focus({ preventScroll: true })
 
     const onKey = e => {
@@ -57,5 +56,5 @@ export function useDialog(ref, onClose, initialFocus, orElse) {
         prevFocus.focus({ preventScroll: true })
       }
     }
-  }, [ref, initialFocus, orElse])
+  }, [ref, initialFocus])
 }

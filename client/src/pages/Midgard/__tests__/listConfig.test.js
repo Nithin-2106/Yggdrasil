@@ -54,8 +54,8 @@ describe('My List labels', () => {
 
   it('words empty results', () => {
     expect(emptyMessage('All', 'xyz')).toBe('No results for "xyz"')
-    expect(emptyMessage('All', 'xyz', true)).toBe('No results for "xyz" in the selected countries')
-    expect(emptyMessage('Dropped', '', true)).toBe('Nothing under "Dropped" in the selected countries')
+    expect(emptyMessage('All', 'xyz', true)).toBe('No results for "xyz" in the selected types')
+    expect(emptyMessage('Dropped', '', true)).toBe('Nothing under "Dropped" in the selected types')
     expect(emptyMessage('All', '')).toBe('No entries yet in this realm')
     expect(emptyMessage('On Hold', '')).toBe('Nothing under "On Hold" yet')
   })

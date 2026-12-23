@@ -48,8 +48,8 @@ test('My List: header clicks build a sort chain the headers show', async ({ page
   await expect(header(page, /^Title/)).toHaveText('Title')
   expect(await titleOrder(page)).toEqual(['Cowboy Bebop', 'Mob Psycho 100'])
 
-  // Reset (in the Sort sheet) goes back to the default order
-  await page.getByRole('button', { name: 'Sort (changed)' }).click()
+  // Reset (in the Sort & filter sheet) goes back to the default order
+  await page.getByRole('button', { name: 'Sort & filter (changed)' }).click()
   await page.getByRole('dialog').getByRole('button', { name: 'Reset' }).click()
   await page.getByRole('dialog').getByRole('button', { name: 'Close' }).click()
   await expect(header(page, /^Sort by Added/)).toBeVisible()
@@ -95,5 +95,56 @@ for (const { realm, api, id, type } of [
     })
     await expect(header(page, /^Title: A → Z\./)).toBeVisible()
     expect(await titleOrder(page)).toEqual(['Cowboy Bebop', 'Mob Psycho 100'])
+  })
+}
+
+// Same window, same parts, in every realm
+for (const { realm, api, id, types, extra } of [
+  { realm: 'alfheim', api: 'anime', id: 'anilistId', types: ['Series', 'Movie', 'OVA', 'Special'], extra: [{ format: 'Series' }, { format: 'Movie' }] },
+  { realm: 'valhalla', api: 'manga', id: 'anilistId', types: ['Manga', 'Manhwa', 'Manhua'], extra: [{ type: 'Manga', status: 'Reading' }, { type: 'Manhwa', status: 'Reading' }] },
+  { realm: 'midgard', api: 'drama', id: 'tmdbId', types: ['Korean', 'Chinese', 'Japanese'], extra: [{ type: 'Kdrama' }, { type: 'Cdrama' }] },
+]) {
+  test(`${realm}: the Sort & filter window filters by type`, async ({ page, request, baseURL, signedIn }) => {
+    await seed(request, baseURL, signedIn.token, api, [
+      { title: 'Cowboy Bebop', [id]: 1004, ...extra[0] },
+      { title: 'Mob Psycho 100', [id]: 1005, ...extra[1] },
+    ])
+    await page.goto(`/${realm}?page=My+List`)
+    const rows = page.getByRole('main').getByRole('row')
+    await expect(rows.filter({ hasText: 'Cowboy Bebop' })).toBeVisible()
+    const open = page.getByRole('button', { name: 'Sort & filter' })
+    await open.click()
+    const sheet = page.getByRole('dialog', { name: 'Sort & filter' })
+    await expect(sheet.getByRole('button', { name: /^Sort by Date Added$/ })).toBeFocused()
+    const group = sheet.getByRole('group', { name: 'Type' })
+    await expect(group.getByRole('button')).toHaveText(types)
+    await group.getByRole('button', { name: types[0] }).click()
+    await expect(group.getByRole('button', { name: types[0] })).toHaveAttribute('aria-pressed', 'false')
+    await page.keyboard.press('Escape')
+    await expect(sheet).toHaveCount(0)
+    await expect(open).toBeFocused()
+    await expect(rows.filter({ hasText: 'Mob Psycho 100' })).toBeVisible()
+    await expect(rows.filter({ hasText: 'Cowboy Bebop' })).toHaveCount(0)
+  })
+}
+
+for (const { realm, api, id, type } of [
+  { realm: 'alfheim', api: 'anime', id: 'anilistId' },
+  { realm: 'midgard', api: 'drama', id: 'tmdbId', type: 'Kdrama' },
+]) {
+  test(`${realm}: This Week's "See all" lists what you're watching and plan to`, async ({ page, request, baseURL, signedIn }) => {
+    await seed(request, baseURL, signedIn.token, api, [
+      { title: 'Cowboy Bebop', [id]: 1004, type },
+      { title: 'Mob Psycho 100', [id]: 1005, type, status: 'Plan to Watch' },
+      { title: 'Finished Show', [id]: 1006, type, status: 'Completed' },
+    ])
+    // The link's address (utils/listFilters); the section itself needs airing titles
+    await page.goto(`/${realm}?page=My+List&status=Watching%2CPlan+to+Watch`)
+    const rows = page.getByRole('main').getByRole('row')
+    await expect(rows.filter({ hasText: 'Cowboy Bebop' })).toBeVisible()
+    await expect(rows.filter({ hasText: 'Mob Psycho 100' })).toBeVisible()
+    await expect(rows.filter({ hasText: 'Finished Show' })).toHaveCount(0)
+    await page.getByRole('button', { name: /Show every status/ }).click()
+    await expect(rows.filter({ hasText: 'Finished Show' })).toBeVisible()
   })
 }

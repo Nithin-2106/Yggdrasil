@@ -1,12 +1,12 @@
 // client/src/pages/Alfheim/MyList.jsx
 // The page puts together pieces from ./mylist: config and sort helpers
-// (listConfig), URL state (useListParams), table rows and phone cards (rows),
-// the sort sheet and the empty / loading / error states.
+// (listConfig), URL state (useListParams), table rows and phone cards (rows)
+// and the empty / loading / error states.
 import { useState, useEffect, useMemo, useCallback } from 'react'
 import { useIsCompact, useMediaQuery } from '../../hooks/useMediaQuery'
 import { usePageTitle } from '../../hooks/usePageTitle'
 import { C, FONT } from './theme'
-import { Filigree } from './ornaments'
+import { Filigree, RuneStone, KnotRule } from './ornaments'
 import EntryModal from './EntryModal'
 import { useAnimeList } from './listStore'
 import { OfflineNote } from './SyncMarker'
@@ -20,15 +20,16 @@ import { openPickForMe } from '../../utils/globalUi'
 import { entryMatchesQuery } from '../../utils/entryTitles'
 import { SortHeaderCell } from '../../components/SortControls'
 import MyListToolbar from '../../components/MyListToolbar'
+import SortFilterSheet from '../../components/SortFilterSheet'
+import { WEEK_STATUSES, WEEK_LABEL } from '../../utils/listFilters'
 import { ListGrid } from './MyListGrid'
 import {
-  VIEW_KEY, readView, FORMATS, STATUS_TABS, STATUS_CONFIG, defaultDir, dirLabel, SORT_KEYS,
+  VIEW_KEY, readView, FORMATS, TYPE_FILTERS, STATUS_TABS, STATUS_CONFIG, defaultDir, dirLabel, SORT_KEYS, SORT_OPTIONS,
   DEFAULT_CHAIN, sortValue, tieBreak, COLUMNS, NARROW_QUERY, NARROW_COLUMNS, tableMinWidth, glass,
 } from './mylist/listConfig'
 import { useListParams } from './mylist/useListParams'
 import { addGap, fixGapTotal } from './mylist/gapActions'
 import { AnimeRow, MobileAnimeCard } from './mylist/rows'
-import SortPopup from './mylist/SortPopup'
 import { EmptyNotice, EmptyState, ListLoading, ListLoadError } from './mylist/ListStates'
 import MyListStyles from './mylist/MyListStyles'
 
@@ -44,12 +45,14 @@ const EMPTY_TAB = {
 // What to say, and the one thing to do about it:
 // an empty list → the Archive; a filter with no match → clear it;
 // an empty status tab → back to All
-function emptyHint({ total, status, searchQuery, tag, smartList, onArchive, onClearFilter, onShowAll, onClearTag, onClearSmart }) {
+function emptyHint({ total, status, searchQuery, tag, smartList, typesNarrowed, weekOnly, onArchive, onClearFilter, onShowAll, onClearTag, onClearSmart, onShowAllTypes }) {
   if (!total) return { rune: 'ᚨ', text: 'Your list is empty — find an anime in the Archive to begin your chronicle', action: 'Open the Archive', onAction: onArchive }
   if (searchQuery.trim() && (tag || smartList)) return { rune: 'ᚲ', text: <>No titles match <span style={{ color: C.primary }}>“{searchQuery.trim()}”</span> here</>, action: 'Clear filter', onAction: onClearFilter }
   if (tag) return { rune: 'ᛏ', color: C.primary, text: <>Nothing tagged <span style={{ color: C.primary }}>#{tag}</span>{smartList ? ` in ${smartList.name}` : status !== 'All' ? ` in ${status}` : ''}</>, action: 'Clear tag', onAction: onClearTag }
   if (smartList) return { rune: 'ᛊ', text: <>Nothing in <span style={{ color: C.gold }}>{smartList.name}</span> yet</>, action: 'Clear smart list', onAction: onClearSmart }
   if (searchQuery.trim()) return { rune: 'ᚲ', text: <>No titles match <span style={{ color: C.primary }}>“{searchQuery.trim()}”</span>{status !== 'All' ? ` in ${status}` : ''}</>, action: 'Clear filter', onAction: onClearFilter }
+  if (typesNarrowed) return { rune: 'ᚱ', text: 'No titles match the selected types', action: 'Show all types', onAction: onShowAllTypes }
+  if (weekOnly) return { rune: 'ᛃ', text: 'Nothing being watched or planned right now', action: 'Show all', onAction: onShowAll }
   return { rune: STATUS_CONFIG[status]?.rune || 'ᚨ', color: STATUS_CONFIG[status]?.color, text: EMPTY_TAB[status] || 'Nothing here yet', action: 'Show all', onAction: onShowAll }
 }
 
@@ -65,12 +68,14 @@ export default function MyList({ onNavigate, onEditingChange }) {
   // Tab, tag, smart list and title filter live in the URL (useListParams);
   // the sort chain too (useSortChain)
   const {
-    activeTab, activeTag, activeSmart, searchQuery,
-    setSearch, setActiveTab, selectSmart, setTag, clearFilter,
+    activeTab, activeTag, activeSmart, searchQuery, weekOnly, selectedTypes,
+    setSearch, setActiveTab, selectSmart, setTag, clearFilter, toggleType, showAllTypes,
   } = useListParams(list.signedIn)
-  const { chain, order, isDefault, toggle: handleSort, reset: resetSort } = useSortChain({
+  const typesNarrowed = selectedTypes.length < FORMATS.length
+  const sort = useSortChain({
     validKeys: SORT_KEYS, defaultChain: DEFAULT_CHAIN, defaultDir,
   })
+  const { chain, order, isDefault, toggle: handleSort } = sort
   const [sortOpen,    setSortOpen]    = useState(false)
   const [view, setViewState] = useState(readView)
   const setView = v => { setViewState(v); try { localStorage.setItem(VIEW_KEY, v) } catch { /* private mode */ } }
@@ -105,12 +110,13 @@ export default function MyList({ onNavigate, onEditingChange }) {
   const narrowedList = useMemo(() => {
     let list = anime
     if (activeTag) list = list.filter((a) => hasTag(a, activeTag))
+    if (typesNarrowed) list = list.filter((a) => selectedTypes.includes(a.format))
     // The app-wide matcher: accents, punctuation and word order don't
     // matter, small typos are forgiven, "aot" finds Attack on Titan; every
     // title the entry stores counts
     if (searchQuery.trim()) list = list.filter((a) => entryMatchesQuery(a, searchQuery))
     return list
-  }, [anime, activeTag, searchQuery])
+  }, [anime, activeTag, typesNarrowed, selectedTypes, searchQuery])
 
   const counts = useMemo(() => {
     const map = { All: narrowedList.length }
@@ -118,27 +124,27 @@ export default function MyList({ onNavigate, onEditingChange }) {
     return map
   }, [narrowedList])
 
-  // Closing the sort sheet hands focus back to the button that opened it
-  // (useDialog in the sheet does that)
   const closeSort = useCallback(() => setSortOpen(false), [])
 
   const filtered = useMemo(() => {
     let list = narrowedList
 
     if (activeSmart) list = list.filter((a) => matchesRules(a, activeSmart.rules))
+    else if (weekOnly) list = list.filter((a) => WEEK_STATUSES.includes(a.status))
     else if (activeTab !== 'All') list = list.filter((a) => a.status === activeTab)
 
     return [...list].sort(compareByChain(order, sortValue, tieBreak))
-  }, [narrowedList, activeTab, activeSmart, order])
+  }, [narrowedList, activeTab, activeSmart, weekOnly, order])
 
   const emptyHintNow = filtered.length === 0
     ? emptyHint({
-        total: anime.length, status: activeTab, searchQuery, tag: activeTag, smartList: activeSmart,
+        total: anime.length, status: activeTab, searchQuery, tag: activeTag, smartList: activeSmart, typesNarrowed, weekOnly,
         onArchive: () => onNavigate('Archive'),
         onClearFilter: clearFilter,
         onShowAll: () => setActiveTab('All'),
         onClearTag: () => setTag(null),
         onClearSmart: () => selectSmart(null),
+        onShowAllTypes: showAllTypes,
       })
     : null
 
@@ -165,7 +171,7 @@ export default function MyList({ onNavigate, onEditingChange }) {
           onTab={setActiveTab}
           search={searchQuery}
           onSearch={setSearch}
-          sort={{ onOpen: () => setSortOpen(true), open: sortOpen, lit: !isDefault, label: 'Sort' }}
+          sort={{ onOpen: () => setSortOpen(true), open: sortOpen, lit: typesNarrowed || !isDefault }}
           view={view}
           onView={setView}
           pick={canPick ? { onClick: () => openPickForMe({ realm: 'anime' }) } : null}
@@ -185,6 +191,7 @@ export default function MyList({ onNavigate, onEditingChange }) {
           ) : null}
           tag={activeTag}
           onClearTag={() => setTag(null)}
+          week={weekOnly ? { label: WEEK_LABEL, onClear: () => setActiveTab('All') } : null}
           note={list.offline && !loading ? <OfflineNote /> : null}
           count={loadError ? null : { loading, n: filtered.length }}
         />
@@ -239,10 +246,12 @@ export default function MyList({ onNavigate, onEditingChange }) {
       )}
 
       {sortOpen && (
-        <SortPopup
-          chain={chain}
-          onSort={handleSort}
-          onReset={resetSort}
+        <SortFilterSheet
+          theme={{ C, FONT }}
+          ornaments={{ Filigree, RuneStone, KnotRule }}
+          sort={sort}
+          options={SORT_OPTIONS} dirLabel={dirLabel} defaultDir={defaultDir}
+          types={TYPE_FILTERS} selected={selectedTypes} onToggleType={toggleType}
           onClose={closeSort}
           isCompact={isCompact}
         />

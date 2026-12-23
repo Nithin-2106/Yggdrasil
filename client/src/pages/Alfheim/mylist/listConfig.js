@@ -11,6 +11,13 @@ export const VIEW_KEY = 'ygg:alfheim:listView'
 export const readView = () => { try { return localStorage.getItem(VIEW_KEY) === 'grid' ? 'grid' : 'list' } catch { return 'list' } }
 
 export const FORMATS = ['Series', 'Movie', 'OVA', 'Special']
+// The Sort & filter sheet's types
+export const TYPE_FILTERS = [
+  { type: 'Series',  label: 'Series',  color: C.primary },
+  { type: 'Movie',   label: 'Movie',   color: C.gold },
+  { type: 'OVA',     label: 'OVA',     color: C.crystal },
+  { type: 'Special', label: 'Special', color: C.aurora },
+]
 
 export const STATUS_TABS = ['All', 'Watching', 'Completed', 'Plan to Watch', 'On Hold', 'Dropped']
 
@@ -28,13 +35,14 @@ export const STATUS_CONFIG = {
 // (dates, year, score, progress, rewatches) starts with the newest / highest
 export const defaultDir = key => (key === 'title' || key === 'format' ? 'asc' : 'desc')
 
+// Same order in every realm; the realm's own come last
 export const SORT_OPTIONS = [
   { key: 'createdAt',     label: 'Date Added' },
   { key: 'title',         label: 'Title' },
-  { key: 'format',        label: 'Format' },
-  { key: 'year',          label: 'Year' },
   { key: 'rating',        label: 'My Score' },
   { key: 'progress',      label: 'Progress' },
+  { key: 'year',          label: 'Year' },
+  { key: 'format',        label: 'Format' },
   { key: 'dateCompleted', label: 'Date Completed' },
   { key: 'rewatchCount',  label: 'Rewatches' },
   { key: 'updatedAt',     label: 'Last Updated' },
@@ -103,7 +111,7 @@ export const COLUMNS = [
   { key: 'edit',          label: 'Actions',   sortable: false, width: 72,   align: 'center' },
 ]
 // Narrower desktops (below 1340px) drop the lowest-value columns so the
-// table fits without sideways scrolling; their sorts stay in the Sort sheet.
+// table fits without sideways scrolling; their sorts stay in the Sort & filter sheet.
 const NARROW_HIDDEN = new Set(['dateCompleted', 'format', 'rewatchCount'])
 export const NARROW_QUERY  = '(max-width: 1339px)'
 export const NARROW_COLUMNS = COLUMNS.filter(c => !NARROW_HIDDEN.has(c.key))

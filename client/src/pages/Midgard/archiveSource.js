@@ -74,6 +74,21 @@ const dateField = kind => (kind === 'movie' ? 'primary_release_date' : 'first_ai
 // A score only counts once enough people have voted
 const MIN_VOTES = { tv: 100, movie: 150 }
 
+// TMDB lists pro wrestling as scripted series. Its keywords for the real
+// shows (joshi puroresu, puroresu, sports entertainment); plain "pro
+// wrestling" would also catch dramas about it.
+const WRESTLING = '367574,221524,191498'
+/**
+ * TMDB lists many variety and children's shows as scripted too. Among
+ * series still running, one that began over three years ago and has no story
+ * genre at all (nothing, or only Comedy, Family or Kids) is one of those.
+ */
+const STORYLESS = new Set([35, 10751, 10762])
+export function isLongRunningShow(item) {
+  return !!item.first_air_date && item.first_air_date < isoDay(-3 * 365)
+    && (item.genre_ids || []).every(g => STORYLESS.has(g))
+}
+
 /** discover/tv or discover/movie params for a page of a view. */
 export function tmdbParams(kind, view, page) {
   const date = dateField(kind)
@@ -85,7 +100,7 @@ export function tmdbParams(kind, view, page) {
     sort_by: 'popularity.desc',
   }
   // Scripted series and miniseries (TMDB's types 4 and 2)
-  if (kind === 'tv') p.with_type = '2|4'
+  if (kind === 'tv') { p.with_type = '2|4'; p.without_keywords = WRESTLING }
   let from = null
   let to = view.tab === 'upcoming' ? null : today
   switch (view.tab) {
@@ -179,7 +194,7 @@ export const tmdbSource = {
         kind: q.kind,
         next: q.next + 1,
         done: !results.length || q.next >= Math.min(Number(data.total_pages) || 1, MAX_PAGES),
-        items: results.filter(i => isRealmItem(i)).map(i => ({ rank: rankOf(view.tab, i), item: toItem(i, q.kind) })),
+        items: results.filter(i => isRealmItem(i) && !(q.kind === 'tv' && view.tab === 'airing' && isLongRunningShow(i))).map(i => ({ rank: rankOf(view.tab, i), item: toItem(i, q.kind) })),
       }
     }))
     const { out, left } = mergeQueues(filled)

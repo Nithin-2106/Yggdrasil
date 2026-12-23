@@ -1,7 +1,7 @@
 // client/src/pages/Valhalla/mylist/listModel.js
 // My List's tabs, filters, columns and sort orders, and the small pure
 // helpers behind them (no React here, so they can be unit tested).
-import { C, STATUS_COLOR } from '../theme'
+import { C, STATUS_COLOR, TYPE_COLOR } from '../theme'
 import { behindOf } from '../chaptersBehind'
 
 export const STATUS_TABS = ['All', 'Reading', 'Completed', 'Plan to Read', 'On Hold', 'Dropped']
@@ -17,9 +17,9 @@ export const STATUS_CONFIG = {
 }
 
 export const TYPE_FILTERS = [
-  { type: 'Manhwa', label: 'Manhwa' },
-  { type: 'Manga',  label: 'Manga' },
-  { type: 'Manhua', label: 'Manhua' },
+  { type: 'Manga',  label: 'Manga',  color: TYPE_COLOR.Manga },
+  { type: 'Manhwa', label: 'Manhwa', color: TYPE_COLOR.Manhwa },
+  { type: 'Manhua', label: 'Manhua', color: TYPE_COLOR.Manhua },
 ]
 export const ALL_TYPE_VALUES = TYPE_FILTERS.map(t => t.type)
 
@@ -29,18 +29,19 @@ export const SMART_FORMATS  = ['Manga', 'Manhwa', 'Manhua', 'Series', 'Special']
 
 // Every order the list can be put in. The Sort & filter sheet offers them
 // all; on desktop most are also table columns.
+// Same order in every realm; the realm's own come last
 export const SORT_OPTIONS = [
   { key: 'createdAt',     label: 'Date Added' },
   { key: 'title',         label: 'Title' },
   { key: 'rating',        label: 'My Score' },
-  { key: 'type',          label: 'Type' },
+  { key: 'progress',      label: 'Progress' },
   { key: 'year',          label: 'Year' },
-  { key: 'progress',      label: 'Chapters Read' },
-  { key: 'behind',        label: 'Most behind' },
-  { key: 'dateCompleted', label: 'Date Completed' },
-  { key: 'updatedAt',     label: 'Last Updated' },
   { key: 'format',        label: 'Format' },
-  { key: 'rereadCount',   label: 'Times Read' },
+  { key: 'dateCompleted', label: 'Date Completed' },
+  { key: 'rereadCount',   label: 'Rereads' },
+  { key: 'updatedAt',     label: 'Last Updated' },
+  { key: 'type',          label: 'Type' },
+  { key: 'behind',        label: 'Most behind' },
 ]
 
 // The cover thumbnail sits inside the Title cell. Every realm's table has

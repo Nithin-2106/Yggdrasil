@@ -3,8 +3,8 @@
 //
 //   1. status tabs: one segmented strip with counts (scrolls sideways on
 //      phones, no visible scrollbar)
-//   2. title filter on the left; on the right Sort, List/Covers, Pick for me
-//      and Find gaps (phones: Sort and the view switch sit beside the
+//   2. title filter on the left; on the right Sort & filter, List/Covers, Pick for me
+//      and Find gaps (phones: Sort & filter and the view switch sit beside the
 //      filter, Pick for me / Find gaps get a row of their own)
 //   3. smart lists (quiet chips) and the active #tag
 //   4. the offline note and the entry count
@@ -187,6 +187,17 @@ function SearchField({ value, onChange, placeholder }) {
   )
 }
 
+/** A filter that is on, with an × to clear it: "Tagged #cosy". */
+function FilterChip({ kind, value, label, onClear }) {
+  return (
+    <button type="button" className="ymt-tag" onClick={onClear} aria-label={label} title="Clear this filter">
+      <span className="ymt-tag-k" aria-hidden="true">{kind}</span>
+      <span className="ymt-tag-v">{value}</span>
+      <span className="ymt-tag-x" aria-hidden="true"><CloseIcon size={11} /></span>
+    </button>
+  )
+}
+
 function ViewSwitch({ view, onChange }) {
   return (
     <div className="ymt-seg" role="group" aria-label="Layout">
@@ -204,21 +215,21 @@ function ViewSwitch({ view, onChange }) {
  * <MyListToolbar theme={C}
  *   tabs={[{ key, label, count, color, rune }]} activeTab onTab
  *   search onSearch
- *   sort={{ onOpen, lit, open, label }} sortRef
+ *   sort={{ onOpen, lit, open }}
  *   view onView                       ('list' | 'grid')
  *   pick={{ onClick } | null} gaps={{ onClick, open, title } | null} gapsRef
  *   smart={<SmartListBar …/> | null} tag onClearTag
+ *   week={{ label, onClear } | null}  (This Week's statuses, shown together)
  *   note={<OfflineNote/> | null}
  *   count={{ loading, n } | null} />
  */
 export default function MyListToolbar({
   theme, tabs, activeTab, onTab,
   search, onSearch,
-  sort, sortRef, view, onView, pick, gaps, gapsRef,
-  smart, tag, onClearTag,
+  sort, view, onView, pick, gaps, gapsRef,
+  smart, tag, onClearTag, week,
   note, count,
 }) {
-  const sortLabel = sort?.label || 'Sort'
   return (
     <section className="ymt" style={vars(theme)} aria-label="List controls">
       <StatusStrip tabs={tabs} active={activeTab} onChange={onTab} />
@@ -228,16 +239,15 @@ export default function MyListToolbar({
         <div className="ymt-tools">
           {sort && (
             <button
-              ref={sortRef}
               type="button"
               className={`ymt-btn ymt-sort${sort.lit ? ' is-lit' : ''}`}
               onClick={sort.onOpen}
               aria-haspopup="dialog"
               aria-expanded={!!sort.open}
-              aria-label={`${sortLabel}${sort.lit ? ' (changed)' : ''}`}
-              title={sortLabel}
+              aria-label={`Sort & filter${sort.lit ? ' (changed)' : ''}`}
+              title="Sort & filter"
             >
-              <SortIcon /><span className="ymt-btn-text">{sortLabel}</span>
+              <SortIcon /><span className="ymt-btn-text">Sort &amp; filter</span>
               {sort.lit && <span className="ymt-dot" aria-hidden="true" />}
             </button>
           )}
@@ -267,16 +277,11 @@ export default function MyListToolbar({
         </div>
       </div>
 
-      {(smart || tag) && (
+      {(smart || tag || week) && (
         <div className="ymt-sub">
           {smart && <div className="ymt-smart">{smart}</div>}
-          {tag && (
-            <button type="button" className="ymt-tag" onClick={onClearTag} aria-label={`Showing titles tagged ${tag}. Clear the tag filter`} title="Clear the tag filter">
-              <span className="ymt-tag-k" aria-hidden="true">Tagged</span>
-              <span className="ymt-tag-v">#{tag}</span>
-              <span className="ymt-tag-x" aria-hidden="true"><CloseIcon size={11} /></span>
-            </button>
-          )}
+          {week && <FilterChip kind="Showing" value={week.label} label={`Showing ${week.label}. Show every status`} onClear={week.onClear} />}
+          {tag && <FilterChip kind="Tagged" value={`#${tag}`} label={`Showing titles tagged ${tag}. Clear the tag filter`} onClear={onClearTag} />}
         </div>
       )}
 

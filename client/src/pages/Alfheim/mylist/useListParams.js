@@ -1,11 +1,12 @@
 // client/src/pages/Alfheim/mylist/useListParams.js
-// My List's view state that lives in the URL: status tab, tag, smart list and
-// the typed title filter.
-import { useState, useEffect, useCallback } from 'react'
+// My List's view state that lives in the URL: status tab, types, tag, smart
+// list and the typed title filter.
+import { useState, useEffect, useMemo, useCallback } from 'react'
 import { useLocation, useNavigationType, useSearchParams } from 'react-router-dom'
 import { normaliseTag } from '../../../utils/tags'
 import { useSmartLists } from '../../../utils/smartLists'
-import { STATUS_TABS } from './listConfig'
+import { readTypes, toggleTypeParam, isWeekParam } from '../../../utils/listFilters'
+import { STATUS_TABS, FORMATS } from './listConfig'
 import { paramsNow } from '../../../utils/urlNow'
 
 export function useListParams(signedIn) {
@@ -21,6 +22,11 @@ export function useListParams(signedIn) {
   const smart       = useSmartLists('anime', signedIn)
   const activeSmart = signedIn && slParam ? smart.lists.find(l => l.id === slParam) || null : null
   const activeTab   = slParam ? 'All' : STATUS_TABS.includes(statusParam) ? statusParam : 'All'
+  // This Week's "See all" shows two statuses at once (the tab reads All)
+  const weekOnly    = !slParam && isWeekParam(statusParam)
+  // The types to show (?types=Series,Movie), chosen in the Sort & filter sheet
+  const typesParam  = searchParams.get('types')
+  const selectedTypes = useMemo(() => readTypes(typesParam, FORMATS), [typesParam])
   // The text field keeps its own state and is mirrored into the URL
   const [searchQuery, setSearch]      = useState(() => searchParams.get('filter') || '')
   // A new visit from outside (the My List nav link, Back/Forward) brings its
@@ -50,6 +56,8 @@ export function useListParams(signedIn) {
   const setActiveTab = tab => setParams({ status: tab === 'All' ? null : tab, sl: null })
   const selectSmart  = id => setParams({ sl: id || null, status: null })
   const setTag       = tag => setParams({ tag: tag ? normaliseTag(tag) : null })
+  const toggleType   = type => setParams({ types: toggleTypeParam(type, selectedTypes, FORMATS) })
+  const showAllTypes = () => setParams({ types: null })
   const clearFilter  = () => { setSearch(''); setParams({ filter: null }) }
 
   // A smart list that no longer exists (deleted elsewhere) drops out of the URL
@@ -64,7 +72,7 @@ export function useListParams(signedIn) {
   }, [searchQuery, setParams])
 
   return {
-    activeTab, activeTag, activeSmart, searchQuery,
-    setSearch, setActiveTab, selectSmart, setTag, clearFilter,
+    activeTab, activeTag, activeSmart, searchQuery, weekOnly, selectedTypes,
+    setSearch, setActiveTab, selectSmart, setTag, clearFilter, toggleType, showAllTypes,
   }
 }

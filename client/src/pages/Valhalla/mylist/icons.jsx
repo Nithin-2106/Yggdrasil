@@ -3,26 +3,10 @@
 
 const svgBase = { fill: 'none', stroke: 'currentColor', strokeLinecap: 'round', strokeLinejoin: 'round', 'aria-hidden': true }
 
-export function CloseIcon({ size = 14 }) {
-  return (
-    <svg width={size} height={size} viewBox="0 0 24 24" {...svgBase} strokeWidth="2">
-      <path d="M6 6l12 12M18 6L6 18" />
-    </svg>
-  )
-}
-
 export function RereadIcon({ size = 13 }) {
   return (
     <svg width={size} height={size} viewBox="0 0 24 24" {...svgBase} strokeWidth="1.9">
       <path d="M20 12a8 8 0 1 1-2.3-5.6M20 4v5h-5" />
-    </svg>
-  )
-}
-
-export function CheckIcon({ size = 12 }) {
-  return (
-    <svg width={size} height={size} viewBox="0 0 24 24" {...svgBase} strokeWidth="2.4">
-      <path d="M5 12.5l4.5 4.5L19 7" />
     </svg>
   )
 }

@@ -1,5 +1,5 @@
 // client/src/pages/Midgard/mylist/useListFilters.js
-// My List's view state (tab, title filter, sort, countries, tag and smart
+// My List's view state (tab, title filter, sort, types, tag and smart
 // list) and the entries it leaves, in order.
 import { useState, useEffect, useMemo, useCallback } from 'react'
 import { useLocation, useNavigationType, useSearchParams } from 'react-router-dom'
@@ -7,12 +7,13 @@ import { useSortChain, compareByChain } from '../../../hooks/useSortChain'
 import { normaliseTag, hasTag } from '../../../utils/tags'
 import { matchesRules, useSmartLists } from '../../../utils/smartLists'
 import { entryMatchesQuery } from '../../../utils/entryTitles'
-import { STATUS_TABS, ALL_COUNTRY_TYPES, SORT_KEYS, DEFAULT_CHAIN, defaultDir, sortValue, tieBreak } from './listConfig'
+import { STATUS_TABS, ALL_TYPE_VALUES, SORT_KEYS, DEFAULT_CHAIN, defaultDir, sortValue, tieBreak } from './listConfig'
+import { readTypes, toggleTypeParam, isWeekParam, WEEK_STATUSES } from '../../../utils/listFilters'
 import { paramsNow } from '../../../utils/urlNow'
 
 export function useListFilters(dramas, signedIn) {
-  // Tab, title filter, sort and countries live in the URL (?status=&find=
-  // &sort=&countries=) so Back restores them. Defaults are left out.
+  // Tab, title filter, sort and types live in the URL (?status=&find=
+  // &sort=&types=) so Back restores them. Defaults are left out.
   const [searchParams, setSearchParams] = useSearchParams()
   const statusParam = searchParams.get('status')
   const activeTab   = STATUS_TABS.includes(statusParam) ? statusParam : 'All'
@@ -32,12 +33,8 @@ export function useListFilters(dramas, signedIn) {
   // Multi-level sort (?sort=country.asc,rating.desc), kept in the URL
   const sort = useSortChain({ validKeys: SORT_KEYS, defaultChain: DEFAULT_CHAIN, defaultDir })
   const { chain: sortChain, order, isDefault: sortIsDefault } = sort
-  const countriesParam = searchParams.get('countries')
-  const selectedCountries = useMemo(() => (
-    countriesParam == null
-      ? ALL_COUNTRY_TYPES
-      : countriesParam.split(',').filter(t => ALL_COUNTRY_TYPES.includes(t))
-  ), [countriesParam])
+  const typesParam = searchParams.get('types')
+  const selectedTypes = useMemo(() => readTypes(typesParam, ALL_TYPE_VALUES), [typesParam])
 
   // A tag clicked on a row (?tag=) and the active smart list (?sl=)
   const tagFilter = normaliseTag(searchParams.get('tag') || '')
@@ -46,6 +43,8 @@ export function useListFilters(dramas, signedIn) {
   const activeSmart = slParam ? smartLists.find(l => l.id === slParam) || null : null
   // While a smart list is showing, its rules decide and the tab reads as All
   const effectiveTab = activeSmart ? 'All' : activeTab
+  // This Week's "See all" shows two statuses at once (the tab reads All)
+  const weekOnly = !activeSmart && isWeekParam(statusParam)
 
   const updateParams = useCallback((changes) => {
     setSearchParams(prev => {
@@ -66,21 +65,21 @@ export function useListFilters(dramas, signedIn) {
     if (slParam && smartReady && !activeSmart) updateParams({ sl: null })
   }, [slParam, smartReady, activeSmart, updateParams])
 
-  // The country filter (in the Sort & filter sheet, every screen size)
-  const countryFiltered = selectedCountries.length < ALL_COUNTRY_TYPES.length
+  // The type filter (in the Sort & filter sheet, every screen size)
+  const typesNarrowed = selectedTypes.length < ALL_TYPE_VALUES.length
 
   // Every filter but the status tab and smart list (picking a tab leaves the
   // smart list): the tab counts are what each tab would show
   const narrowedList = useMemo(() => {
     let list = dramas
     if (tagFilter) list = list.filter(d => hasTag(d, tagFilter))
-    if (countryFiltered) list = list.filter(d => selectedCountries.includes(d.type))
+    if (typesNarrowed) list = list.filter(d => selectedTypes.includes(d.type))
     // The app-wide matcher: accents, punctuation and word order don't
     // matter, small typos are forgiven, initials work; original-language
     // and alternative names count too when the entry stores them
     if (searchQuery.trim()) list = list.filter(d => entryMatchesQuery(d, searchQuery))
     return list
-  }, [dramas, tagFilter, countryFiltered, selectedCountries, searchQuery])
+  }, [dramas, tagFilter, typesNarrowed, selectedTypes, searchQuery])
 
   const counts = useMemo(() => {
     const map = { All: narrowedList.length }
@@ -88,25 +87,22 @@ export function useListFilters(dramas, signedIn) {
     return map
   }, [narrowedList])
 
-  const toggleCountry = (type) => {
-    const next = selectedCountries.includes(type)
-      ? selectedCountries.filter(t => t !== type)
-      : [...selectedCountries, type]
-    updateParams({ countries: next.length === ALL_COUNTRY_TYPES.length ? null : next.join(',') || 'none' })
-  }
+  const toggleType = type => updateParams({ types: toggleTypeParam(type, selectedTypes, ALL_TYPE_VALUES) })
 
   const filtered = useMemo(() => {
     let list = narrowedList
 
     if (activeSmart) {
       list = list.filter(d => matchesRules(d, activeSmart.rules))
+    } else if (weekOnly) {
+      list = list.filter(d => WEEK_STATUSES.includes(d.status))
     } else if (activeTab !== 'All') {
       list = list.filter(d => d.status === activeTab)
     }
 
     // Level by level; entries without a value go last at that level
     return [...list].sort(compareByChain(order, sortValue, tieBreak))
-  }, [narrowedList, activeTab, activeSmart, order])
+  }, [narrowedList, activeTab, activeSmart, weekOnly, order])
 
   const narrowed = tagFilter
     ? `Nothing tagged #${tagFilter}${activeSmart ? ` in “${activeSmart.name}”` : effectiveTab !== 'All' ? ` under “${effectiveTab}”` : ''}`
@@ -118,7 +114,7 @@ export function useListFilters(dramas, signedIn) {
     searchQuery, setSearch,
     tagFilter, setTagFilter,
     activeSmart, selectSmart,
-    selectedCountries, countryFiltered, toggleCountry, updateParams,
+    selectedTypes, typesNarrowed, toggleType, weekOnly, updateParams,
     counts, filtered, narrowed,
   }
 }

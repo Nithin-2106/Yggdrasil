@@ -1,7 +1,7 @@
 // client/src/pages/Midgard/mylist/listConfig.js
 // My List's tabs, columns and sort keys, plus the pure helpers that sort and
 // describe entries (no React here, so they can be unit-tested).
-import { C, STATUS_COLOR } from '../theme'
+import { C, STATUS_COLOR, TYPE_COLOR } from '../theme'
 import { kindOf, progressLabel, myRatingColor } from '../entryShared'
 
 // Smart-list rules match either the origin (type) or the format
@@ -21,26 +21,27 @@ export const STATUS_CONFIG = {
 
 export const TYPE_COUNTRY = { Kdrama: 'Korea', Cdrama: 'China', Jdrama: 'Japan' }
 
-export const COUNTRY_FILTERS = [
-  { type: 'Kdrama', label: 'Korean' },
-  { type: 'Cdrama', label: 'Chinese' },
-  { type: 'Jdrama', label: 'Japanese' },
+export const TYPE_FILTERS = [
+  { type: 'Kdrama', label: 'Korean',   color: TYPE_COLOR.Kdrama },
+  { type: 'Cdrama', label: 'Chinese',  color: TYPE_COLOR.Cdrama },
+  { type: 'Jdrama', label: 'Japanese', color: TYPE_COLOR.Jdrama },
 ]
-export const ALL_COUNTRY_TYPES = COUNTRY_FILTERS.map(c => c.type)
+export const ALL_TYPE_VALUES = TYPE_FILTERS.map(t => t.type)
 
-// Everything the list can be sorted by (the Sort sheet lists them all; the
+// Everything the list can be sorted by (the Sort & filter sheet lists them all; the
 // table's column headers sort by most of them too).
+// Same order in every realm; the realm's own come last
 export const SORT_OPTIONS = [
   { key: 'createdAt',     label: 'Date Added' },
   { key: 'title',         label: 'Title' },
-  { key: 'country',       label: 'Country' },
   { key: 'rating',        label: 'My Score' },
-  { key: 'year',          label: 'Year' },
-  { key: 'dateCompleted', label: 'Date Completed' },
-  { key: 'format',        label: 'Format' },
   { key: 'progress',      label: 'Progress' },
+  { key: 'year',          label: 'Year' },
+  { key: 'format',        label: 'Format' },
+  { key: 'dateCompleted', label: 'Date Completed' },
   { key: 'rewatchCount',  label: 'Rewatches' },
   { key: 'updatedAt',     label: 'Last Updated' },
+  { key: 'country',       label: 'Country' },
 ]
 // The poster thumbnail sits inside the Title cell. Every realm's table has
 // the same order: #, Title, Progress, (realm column), Year, Added,
@@ -59,7 +60,7 @@ export const COLUMNS = [
   { key: 'edit',          label: 'Actions',   sortable: false, width: 72,     align: 'center' },
 ]
 // Narrower desktops (below 1340px) drop the lowest-value columns so the
-// table fits without sideways scrolling; their sorts stay in the Sort sheet.
+// table fits without sideways scrolling; their sorts stay in the Sort & filter sheet.
 const NARROW_HIDDEN = new Set(['dateCompleted', 'format', 'rewatchCount'])
 export const NARROW_QUERY  = '(max-width: 1339px)'
 export const NARROW_COLUMNS = COLUMNS.filter(c => !NARROW_HIDDEN.has(c.key))
@@ -122,12 +123,12 @@ export function formatDate(iso) {
   return new Date(iso).toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric', timeZone: 'UTC' })
 }
 
-export function emptyMessage(status, searchQuery, countryFiltered = false) {
-  if (searchQuery) return `No results for "${searchQuery}"${countryFiltered ? ' in the selected countries' : ''}`
-  if (countryFiltered) {
+export function emptyMessage(status, searchQuery, typesNarrowed = false) {
+  if (searchQuery) return `No results for "${searchQuery}"${typesNarrowed ? ' in the selected types' : ''}`
+  if (typesNarrowed) {
     return status === 'All'
-      ? 'No entries match the selected countries'
-      : `Nothing under "${status}" in the selected countries`
+      ? 'No entries match the selected types'
+      : `Nothing under "${status}" in the selected types`
   }
   if (status === 'All') return 'No entries yet in this realm'
   return `Nothing under "${status}" yet`

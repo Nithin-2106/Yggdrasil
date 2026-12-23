@@ -3,7 +3,7 @@ vi.mock('../../../utils/anilistClient', () => ({ anilistFetchCached: vi.fn() }))
 import { anilistFetchCached } from '../../../utils/anilistClient'
 import { TABS, readView, withView, viewKey, archiveHref, currentPage, yearRange, yearGroups, loadBatch } from '../archiveModel'
 import { anilistVariables, createAnilistSource } from '../anilistSource'
-import { tmdbSource, tmdbParams, mergeQueues, archiveGenre } from '../../../pages/Midgard/archiveSource'
+import { tmdbSource, tmdbParams, mergeQueues, archiveGenre, isLongRunningShow } from '../../../pages/Midgard/archiveSource'
 import { isoDay } from '../../../pages/Midgard/midgardData'
 
 const params = q => new URLSearchParams(q)
@@ -99,6 +99,14 @@ describe('TMDB', () => {
     expect(p('tv', { tab: 'popular', year: '1990s', genre: 'Sci-Fi' })).toMatchObject({ 'first_air_date.gte': '1990-01-01', 'first_air_date.lte': '1999-12-31', with_genres: 10765 })
     // This year still ends today
     expect(p('tv', { tab: 'recent', year: String(year) })['first_air_date.lte']).toBe(today)
+  })
+  it('leaves out wrestling and long-running variety shows', () => {
+    expect(tmdbParams('tv', view({}), 1).without_keywords).toBe('367574,221524,191498')
+    expect(tmdbParams('movie', view({}), 1).without_keywords).toBeUndefined()
+    const show = (first_air_date, genre_ids) => isLongRunningShow({ first_air_date, genre_ids })
+    expect([show('2014-04-23', [35]), show('1995-04-15', []), show('2002-04-09', [10762])]).toEqual([true, true, true])
+    // Long-running dramas, and new series TMDB hasn't given a genre yet, stay
+    expect([show('2002-06-03', [18, 80]), show(isoDay(-5), []), show(isoDay(-400), [35]), show('', [])]).toEqual([false, false, false, false])
   })
   it('names genres for each type', () => {
     const names = type => tmdbSource.genresFor(type).map(g => g.value)

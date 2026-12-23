@@ -1,6 +1,7 @@
 import { useMemo } from 'react'
 import { Link } from 'react-router-dom'
 import { SectionHeader, HorizontalScroll, Placeholder, SeeAllLink } from '../../../components/dashboard/DashUI'
+import { weekListPath } from '../../../utils/listFilters'
 import { sectionGap } from '../../../components/dashboard/dashKit'
 import { C, FONT, STATUS_COLOR } from '../theme'
 import { infoTo, linkReset } from '../infoLink'
@@ -130,7 +131,7 @@ export default function ThisWeekSection({ anime, airing, isCompact, now }) {
         .alf-week-item:hover, .alf-week-item:focus-visible { background: rgba(21,32,57,0.8) !important; border-color: ${C.primary}55 !important; }
         .alf-week-item:hover .alf-week-title, .alf-week-item:focus-visible .alf-week-title { color: ${C.text} !important; }
       `}</style>
-      <SectionHeader title="This Week" rune="ᛃ" count={total} isCompact={isCompact} right={<SeeAllLink to="/alfheim?page=My+List&status=Watching" label="See all: anime you’re watching" />} />
+      <SectionHeader title="This Week" rune="ᛃ" count={total} isCompact={isCompact} right={<SeeAllLink to={weekListPath('alfheim')} label="See all: anime you’re watching or plan to" />} />
       {isCompact ? (
         <div role="list">
           <HorizontalScroll isCompact gap="8px" paddingTop="2px" paddingBottom="6px">

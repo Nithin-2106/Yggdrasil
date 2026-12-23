@@ -64,7 +64,7 @@ export function SortHeaderCell({ col, chain, onSort, C, FONT, dirLabel, defaultD
   )
 }
 
-/** The Sort sheet's options: hint, one pill per order, and Reset. */
+/** The Sort & filter sheet's options: hint, one pill per order, and Reset. */
 export function SortOptions({ options, chain, onSort, onReset, C, FONT, dirLabel, defaultDir }) {
   const pill = {
     fontFamily: FONT.display, fontSize: 11, fontWeight: 600, letterSpacing: '0.1em',
@@ -81,13 +81,14 @@ export function SortOptions({ options, chain, onSort, onReset, C, FONT, dirLabel
           : 'Tap one to sort by it, then another to sort within it.'}
       </p>
       <div ref={group} role="group" aria-label="Sort by" style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
-        {options.map(opt => {
+        {options.map((opt, i) => {
           const on = chain.find(s => s.key === opt.key)
           return (
             <button
               key={opt.key}
               type="button"
-              data-sort=""
+              // Where the sheet's focus starts: the chosen order, or the first
+              data-autofocus={on || (!chain.length && i === 0) ? '' : undefined}
               onClick={() => onSort(opt.key)}
               aria-pressed={!!on}
               aria-label={sortButtonLabel(opt.label, opt.key, chain, dirLabel, defaultDir)}

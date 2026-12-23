@@ -2,14 +2,6 @@
 // Small line icons used across My List
 const svgBase = { fill: 'none', stroke: 'currentColor', strokeLinecap: 'round', strokeLinejoin: 'round', 'aria-hidden': true }
 
-export function CloseIcon({ size = 14 }) {
-  return (
-    <svg width={size} height={size} viewBox="0 0 24 24" {...svgBase} strokeWidth="2">
-      <path d="M6 6l12 12M18 6L6 18" />
-    </svg>
-  )
-}
-
 export function RewatchIcon({ size = 13 }) {
   return (
     <svg width={size} height={size} viewBox="0 0 24 24" {...svgBase} strokeWidth="1.9">

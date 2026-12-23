@@ -1,5 +1,5 @@
 // Shared behaviour for Midgard's dialogs and sheets (EntryModal, the Top 10
-// picker, My List's Sort & Filter sheet, the image viewer): focus moves into
+// picker, the image viewer): focus moves into
 // the dialog on open and returns to whatever opened it on close, Tab and
 // Shift+Tab loop inside the dialog instead of escaping to the page behind,
 // Escape closes, and the page behind doesn't scroll.

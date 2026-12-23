@@ -1,10 +1,11 @@
 // client/src/pages/Midgard/MyList.jsx
 // The realm's list: status tabs, filters and sort over a table (cards on
 // phones) or a cover grid. The pieces live in ./mylist/.
-import { useState, useEffect, useMemo, useRef, useCallback } from 'react'
+import { useState, useEffect, useMemo, useCallback } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useIsCompact, useMediaQuery } from '../../hooks/useMediaQuery'
-import { C } from './theme'
+import { C, FONT } from './theme'
+import { Filigree, RuneStone, KnotRule } from './ornaments'
 import EntryModal from './EntryModal'
 import { STATUSES, infoPath, MID_NAV, kindOf } from './entryShared'
 import { usePageTitle } from '../../hooks/usePageTitle'
@@ -13,10 +14,12 @@ import { SmartListBar } from '../../components/SmartLists'
 import GapsDialog from '../../components/GapsDialog'
 import { openPickForMe } from '../../utils/globalUi'
 import MyListToolbar from '../../components/MyListToolbar'
+import SortFilterSheet from '../../components/SortFilterSheet'
+import { WEEK_LABEL } from '../../utils/listFilters'
 import ListGrid from './ListGrid'
 import { useListView } from './listView'
 import {
-  SMART_FORMATS, STATUS_TABS, STATUS_CONFIG,
+  SMART_FORMATS, STATUS_TABS, STATUS_CONFIG, TYPE_FILTERS, SORT_OPTIONS, dirLabel, defaultDir,
   COLUMNS, NARROW_COLUMNS, NARROW_QUERY,
 } from './mylist/listConfig'
 import { useListFilters } from './mylist/useListFilters'
@@ -26,7 +29,6 @@ import { ListLoading, ListError, OfflineNote } from './mylist/ListStates'
 import { EmptyNotice } from './mylist/EmptyNotice'
 import { MobileDramaCard } from './mylist/DramaRows'
 import DramaTable from './mylist/DramaTable'
-import FilterPopup from './mylist/FilterPopup'
 
 // ── Main MyList ───────────────────────────────────────────────────────────────
 // `onModalChange(open)` tells the shell an edit is open, so it can keep this
@@ -49,10 +51,9 @@ export default function MyList({ onModalChange }) {
     searchQuery, setSearch,
     tagFilter, setTagFilter,
     activeSmart, selectSmart,
-    selectedCountries, countryFiltered, toggleCountry, updateParams,
+    selectedTypes, typesNarrowed, toggleType, weekOnly, updateParams,
     counts, filtered, narrowed,
   } = useListFilters(dramas, myList.signedIn)
-  const filterBtnRef = useRef(null)
   const isCompact = useIsCompact()
   const narrow    = useMediaQuery(NARROW_QUERY)
   const columns   = narrow ? NARROW_COLUMNS : COLUMNS
@@ -73,11 +74,7 @@ export default function MyList({ onModalChange }) {
 
   const handleSort = sort.toggle
 
-  // Closing the sheet hands focus back to the button that opened it
-  const closeFilter = useCallback(() => {
-    setFilterOpen(false)
-    filterBtnRef.current?.focus()
-  }, [])
+  const closeFilter = useCallback(() => setFilterOpen(false), [])
 
   // "Pick one for me" opens the app-wide picker, preset to dramas; offered
   // on All and Plan to Watch while something is planned
@@ -85,18 +82,18 @@ export default function MyList({ onModalChange }) {
   const listShown = !loading && !loadError
   const canPick = listShown && (effectiveTab === 'All' || effectiveTab === 'Plan to Watch') && hasPlanned
   const emptyProps = {
-    status: effectiveTab, searchQuery, countryFiltered, narrowed, tag: tagFilter, smart: !!activeSmart, total: dramas.length,
+    status: effectiveTab, searchQuery, typesNarrowed, narrowed, tag: tagFilter, smart: !!activeSmart, weekOnly, total: dramas.length,
     onClearFilter: () => setSearch(''),
     onClearTag: () => setTagFilter(null),
     onClearSmart: () => selectSmart(null),
-    onShowAllCountries: () => updateParams({ countries: null }),
+    onShowAllTypes: () => updateParams({ types: null }),
     onShowAll: () => setActiveTab('All'),
   }
 
   const gaps = useDramaGaps(dramas, myList)
 
   // The Sort & filter button lights up when the view differs from the default
-  const tuned = countryFiltered || !sortIsDefault
+  const tuned = typesNarrowed || !sortIsDefault
 
   const tabs = STATUS_TABS.map(tab => ({
     key: tab, label: tab, count: counts[tab] || 0,
@@ -116,8 +113,7 @@ export default function MyList({ onModalChange }) {
           onTab={setActiveTab}
           search={searchQuery}
           onSearch={setSearch}
-          sort={{ onOpen: () => setFilterOpen(true), open: filterOpen, lit: tuned, label: 'Sort & filter' }}
-          sortRef={filterBtnRef}
+          sort={{ onOpen: () => setFilterOpen(true), open: filterOpen, lit: tuned }}
           view={listView === 'grid' ? 'grid' : 'list'}
           onView={v => setListView(v === 'grid' ? 'grid' : 'table')}
           pick={canPick ? { onClick: () => openPickForMe({ realm: 'drama' }) } : null}
@@ -140,6 +136,7 @@ export default function MyList({ onModalChange }) {
           ) : null}
           tag={tagFilter || null}
           onClearTag={() => setTagFilter(null)}
+          week={weekOnly ? { label: WEEK_LABEL, onClear: () => setActiveTab('All') } : null}
           note={myList.offlineCopy && !loading && !loadError ? <OfflineNote /> : null}
           count={loadError ? null : { loading, n: filtered.length }}
         />
@@ -175,12 +172,12 @@ export default function MyList({ onModalChange }) {
       )}
 
       {filterOpen && (
-        <FilterPopup
-          chain={sortChain}
-          onSort={handleSort}
-          onReset={sort.reset}
-          selectedCountries={selectedCountries}
-          onToggleCountry={toggleCountry}
+        <SortFilterSheet
+          theme={{ C, FONT }}
+          ornaments={{ Filigree, RuneStone, KnotRule }}
+          sort={sort}
+          options={SORT_OPTIONS} dirLabel={dirLabel} defaultDir={defaultDir}
+          types={TYPE_FILTERS} selected={selectedTypes} onToggleType={toggleType}
           onClose={closeFilter}
           isCompact={isCompact}
         />

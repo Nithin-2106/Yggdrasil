@@ -7,7 +7,8 @@ import { useLocation, useNavigationType } from 'react-router-dom'
 import { useIsCompact, useMediaQuery } from '../../hooks/useMediaQuery'
 import { usePageTitle } from '../../hooks/usePageTitle'
 import { useAuth } from '../../context/AuthContext'
-import { C } from './theme'
+import { C, FONT } from './theme'
+import { Filigree, RuneStone, KnotRule } from './ornaments'
 import { useUrlParams, pick } from './urlState'
 import EntryModal from './EntryModal'
 import { OfflineCopyNote } from './ui'
@@ -19,14 +20,15 @@ import { matchesRules, useSmartLists } from '../../utils/smartLists'
 import { openPickForMe } from '../../utils/globalUi'
 import { entryMatchesQuery } from '../../utils/entryTitles'
 import MyListToolbar from '../../components/MyListToolbar'
+import SortFilterSheet from '../../components/SortFilterSheet'
+import { readTypes, toggleTypeParam } from '../../utils/listFilters'
 import { useSortChain, compareByChain } from '../../hooks/useSortChain'
 import { useLatestChapters } from './chaptersBehind'
 import {
-  STATUS_TABS, STATUS_CONFIG, ALL_TYPE_VALUES, SMART_STATUSES, SMART_FORMATS, COLUMNS, NARROW_QUERY,
-  NARROW_COLUMNS, SORT_KEYS, DEFAULT_CHAIN, defaultDir, sortValue, tieBreak,
+  STATUS_TABS, STATUS_CONFIG, TYPE_FILTERS, ALL_TYPE_VALUES, SMART_STATUSES, SMART_FORMATS, COLUMNS, NARROW_QUERY,
+  NARROW_COLUMNS, SORT_KEYS, SORT_OPTIONS, DEFAULT_CHAIN, defaultDir, dirLabel, sortValue, tieBreak,
   readListView, writeListView,
 } from './mylist/listModel'
-import FilterPopup from './mylist/FilterPopup'
 import ListBody from './mylist/ListBody'
 import MyListStyles from './mylist/MyListStyles'
 import { useListGaps } from './mylist/useListGaps'
@@ -63,10 +65,7 @@ export default function MyList({ onNavigate, onDialogChange }) {
   const { chain: sortChain, order, isDefault: sortIsDefault, toggle: toggleSort } = sort
   const offlineCopy = useListIsOfflineCopy(user)
   const typesParam  = params.get('types')
-  const selectedTypes = useMemo(
-    () => (typesParam == null ? ALL_TYPE_VALUES : typesParam.split(',').filter(t => ALL_TYPE_VALUES.includes(t))),
-    [typesParam],
-  )
+  const selectedTypes = useMemo(() => readTypes(typesParam, ALL_TYPE_VALUES), [typesParam])
   // A #tag filter (?tag=) and a smart list (?sl=) also live in the URL
   const tagFilter = normaliseTag(params.get('tag'))
   const smartId   = params.get('sl') || null
@@ -88,7 +87,6 @@ export default function MyList({ onNavigate, onDialogChange }) {
   const [editing,       setEditing]       = useState(null)
   const [listView, setListViewState] = useState(readListView)
   const setListView = v => { setListViewState(v); writeListView(v) }
-  const filterBtnRef = useRef(null)
   const isCompact = useIsCompact()
   const narrow    = useMediaQuery(NARROW_QUERY)
   const columns   = narrow ? NARROW_COLUMNS : COLUMNS
@@ -122,12 +120,7 @@ export default function MyList({ onNavigate, onDialogChange }) {
     return map
   }, [narrowedList])
 
-  const toggleType = (type) => {
-    const next = selectedTypes.includes(type)
-      ? selectedTypes.filter(t => t !== type)
-      : ALL_TYPE_VALUES.filter(t => t === type || selectedTypes.includes(t))
-    updateParams({ types: next.length === ALL_TYPE_VALUES.length ? null : (next.join(',') || 'none') })
-  }
+  const toggleType = type => updateParams({ types: toggleTypeParam(type, selectedTypes, ALL_TYPE_VALUES) })
 
   // Edit form: changes land in the list in place (the form updates the
   // shared copy), without reloading it
@@ -196,8 +189,7 @@ export default function MyList({ onNavigate, onDialogChange }) {
           onTab={setActiveTab}
           search={searchQuery}
           onSearch={setSearch}
-          sort={{ onOpen: () => setFilterOpen(true), open: filterOpen, lit: filterLit, label: 'Sort & filter' }}
-          sortRef={filterBtnRef}
+          sort={{ onOpen: () => setFilterOpen(true), open: filterOpen, lit: filterLit }}
           view={listView === 'grid' ? 'grid' : 'list'}
           onView={v => setListView(v === 'grid' ? 'grid' : 'table')}
           pick={showPick ? { onClick: () => openPickForMe({ realm: 'manga' }) } : null}
@@ -231,10 +223,12 @@ export default function MyList({ onNavigate, onDialogChange }) {
       />
 
       {filterOpen && (
-        <FilterPopup
+        <SortFilterSheet
+          theme={{ C, FONT }}
+          ornaments={{ Filigree, RuneStone, KnotRule }}
           sort={sort}
-          selectedTypes={selectedTypes}
-          onToggleType={toggleType}
+          options={SORT_OPTIONS} dirLabel={dirLabel} defaultDir={defaultDir}
+          types={TYPE_FILTERS} selected={selectedTypes} onToggleType={toggleType}
           onClose={closeFilter}
           isCompact={isCompact}
         />
