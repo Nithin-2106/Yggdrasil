@@ -18,9 +18,9 @@ function Name({ e }) {
   return href ? <Link to={href} className="or-name">{e.title}</Link> : <strong className="or-name">{e.title}</strong>
 }
 
-function Section({ id, title, note, className = '', children }) {
+function Section({ id, title, note, children }) {
   return (
-    <section className={className} aria-labelledby={id}>
+    <section aria-labelledby={id}>
       <header className="or-head"><h2 id={id}>{title}</h2>{note && <p>{note}</p>}</header>
       {children}
     </section>
@@ -80,14 +80,14 @@ export default function Reading({ entries, overview, creators, crowd, credits, s
   const spots = sweetSpots(entries, { prior }).filter(s => s.best)
   const comfort = comfortModel(entries, { prior })
   const blind = blindSpots(entries, { prior })
-  const coverage = creditCoverage(entries, credits)
+  const covered = creditCoverage(entries, credits)
 
   const sources = sourcesOf(realm).map(k => ({ name: SOURCE_NAME[k], ...status[k] }))
   const loading = sources.filter(s => s.state === 'loading')
   const offline = sources.some(s => s.state === 'offline')
   const bad = sources.filter(s => s.state === 'failed' || s.state === 'partial')
   const busy = loading.length > 0
-  const nobody = what => (busy ? 'Reading the credits…' : offline && !coverage.have ? 'This needs a connection.' : what)
+  const nobody = what => (busy ? 'Reading the credits…' : offline && !covered ? 'This needs a connection.' : what)
 
   const takes = crowd.ready ? [...crowd.above.slice(0, 3), ...crowd.below.slice(0, 3).reverse()] : []
   const from = Math.max(0, Math.floor(Math.min(9, ...takes.flatMap(t => [t.you, t.crowd]))) - 1)

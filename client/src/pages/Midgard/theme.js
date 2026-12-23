@@ -11,10 +11,7 @@ export const C = {
   primary:       '#5CC8FF', // Bifröst sea-blue
   primarySoft:   'rgba(92,200,255,0.12)',
   aurora:        '#FF8A6E', // serpent coral
-  auroraSoft:    'rgba(255,138,110,0.14)',
   crystal:       '#8FE3D0', // sea-foam
-  green:         '#A8D98A', // fjord meadow
-  greenSoft:     'rgba(168,217,138,0.12)',
   gold:          '#EEC772', // lamplight amber
   goldSoft:      'rgba(238,199,114,0.14)',
   red:           '#FF5D73', // storm red
@@ -24,7 +21,6 @@ export const C = {
   textMuted:     '#A6B6C2',
   textDim:       '#738593',
   borderPrimary: 'rgba(92,200,255,0.18)',
-  borderAurora:  'rgba(255,138,110,0.22)',
   borderGold:    'rgba(238,199,114,0.28)',
   veil:          'rgba(6,12,16,0.86)', // dark glass behind badges on posters
   goldEnd:       '#D9A856', // where gold buttons shade to

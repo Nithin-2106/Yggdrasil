@@ -31,7 +31,7 @@ import { FONT } from './fonts'
 // `onModalChange(open)` tells the shell an edit is open, so it can keep this
 // page mounted if the session ends mid-edit.
 export default function MyList({ onModalChange }) {
-  const { C, Filigree, nav, name, key: realmKey, words } = useRealm()
+  const { slug, C, Filigree, nav, name, key: realmKey, words } = useRealm()
   const { SMART_FORMATS, STATUS_CONFIG, TYPE_FILTERS, SORT_OPTIONS, COLUMNS, NARROW_COLUMNS } = useRealm().list
   usePageTitle(`My List · ${name}`)
   const navigate = useNavigate()
@@ -57,7 +57,7 @@ export default function MyList({ onModalChange }) {
   const narrow    = useMediaQuery(NARROW_QUERY)
   const columns   = narrow ? NARROW_COLUMNS : COLUMNS
   // Table (cards on phones) or cover grid, remembered on this device
-  const [listView, setListView] = useListView()
+  const [listView, setListView] = useListView(slug)
 
   // Entry being edited in the modal (opened from a row's Edit button, or by
   // clicking a row that has no TMDB link). The modal updates the shared list

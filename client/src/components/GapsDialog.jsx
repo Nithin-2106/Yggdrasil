@@ -10,7 +10,6 @@ import { useFeatureDialog } from './useFeatureDialog'
 import { I } from './FeatureIcons'
 import './Features.css'
 
-// The last result per realm survives closing the dialog (until reload).
 // The last check per realm, with what you already acted on, so reopening the
 // dialog is instant and doesn't offer the same "Add" twice.
 const lastResult = new Map()

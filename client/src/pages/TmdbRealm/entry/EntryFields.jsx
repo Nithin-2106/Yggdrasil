@@ -43,7 +43,7 @@ export default function EntryFields({ entry, fid, isCompact, notice, signedOut, 
         }}>{notice}</div>
       )}
 
-      {/* Status as rune chips (same five options as before) */}
+      {/* Status as rune chips */}
       <div>
         <div id={fid('status')} style={lbl}>{runeMark('ᛊ')} Status</div>
         <div role="radiogroup" onKeyDown={radioKeys} aria-labelledby={fid('status')} style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
@@ -131,7 +131,7 @@ export default function EntryFields({ entry, fid, isCompact, notice, signedOut, 
       )}
 
       <div>
-        <div id={fid('rewatch')} style={lbl}>{runeMark('ᚲ')} No. of Times Watched</div>
+        <div id={fid('rewatch')} style={lbl}>{runeMark('ᚲ')} No. of Times Rewatched</div>
         <Stepper labelId={fid('rewatch')} value={form.rewatchCount} onChange={(v) => set('rewatchCount', v)} isCompact={isCompact} />
       </div>
 

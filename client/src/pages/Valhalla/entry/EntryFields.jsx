@@ -16,7 +16,7 @@ export default function EntryFields({
   return (
     <div style={{ flex: 1, minWidth: isCompact ? 0 : 280, display: 'flex', flexDirection: 'column', gap: 20 }}>
 
-      {/* Status as rune chips (same five options as before) */}
+      {/* Status as rune chips */}
       <div>
         <div id={fid('status')} style={lbl}>{runeMark('ᛊ')} Status</div>
         <div role="radiogroup" onKeyDown={radioKeys} aria-labelledby={fid('status')} style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
@@ -62,7 +62,7 @@ export default function EntryFields({
       </div>
 
       <div>
-        <div id={fid('reread')} style={lbl}>{runeMark('ᚲ')} No. of Times Read</div>
+        <div id={fid('reread')} style={lbl}>{runeMark('ᚲ')} No. of Times Reread</div>
         <Stepper labelId={fid('reread')} value={form.rereadCount} onChange={(v) => set('rereadCount', v)} />
       </div>
 
@@ -100,17 +100,17 @@ export default function EntryFields({
         </div>
       </div>
 
-      <div>
-        <label htmlFor={fid('review')} style={lbl}>{runeMark('ᚾ')} Review / Notes</label>
-        <textarea id={fid('review')} value={form.review ?? ''} onChange={(e) => set('review', e.target.value)} {...focusProps('review')} placeholder="Your thoughts on this title…" style={{ ...inputStyle('review'), resize: 'vertical', minHeight: 96, fontFamily: FONT.story, fontSize: 16, lineHeight: 1.55 }} />
-      </div>
-
       <div className="yf" style={themeVars(C)}>
         <TagInput
           value={Array.isArray(form.customTags) ? form.customTags : []}
           onChange={tags => set('customTags', tags)}
           entries={listEntries || []}
         />
+      </div>
+
+      <div>
+        <label htmlFor={fid('review')} style={lbl}>{runeMark('ᚾ')} Review / Notes</label>
+        <textarea id={fid('review')} value={form.review ?? ''} onChange={(e) => set('review', e.target.value)} {...focusProps('review')} placeholder="Your thoughts on this title…" style={{ ...inputStyle('review'), resize: 'vertical', minHeight: 96, fontFamily: FONT.story, fontSize: 16, lineHeight: 1.55 }} />
       </div>
 
       {error && <div role="alert" style={{ fontSize: 13, color: C.red }}>{error}</div>}

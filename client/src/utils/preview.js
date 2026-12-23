@@ -14,8 +14,8 @@ query ($id: Int) {
   Media(id: $id) {
     id type format status episodes chapters volumes duration seasonYear startDate { year }
     title { userPreferred english }
-    coverImage { large color }
-    averageScore popularity genres isAdult
+    coverImage { large }
+    averageScore popularity genres
     description(asHtml: false)
     studios(isMain: true) { nodes { name } }
     staff(perPage: 1, sort: RELEVANCE) { edges { role node { name { full } } } }
@@ -51,7 +51,6 @@ function fromAniList(m, realm) {
     realm,
     title: m.title?.english || m.title?.userPreferred || 'Untitled',
     cover: m.coverImage?.large || '',
-    color: m.coverImage?.color || null,
     year: m.seasonYear || m.startDate?.year || null,
     format: FORMAT[m.format] || m.format || '',
     status: (manga && m.status === 'RELEASING' ? 'Publishing' : STATUS[m.status]) || '',
@@ -60,7 +59,6 @@ function fromAniList(m, realm) {
     genres: (m.genres || []).slice(0, 3),
     maker: maker || '',
     synopsis: plainText(m.description),
-    adult: !!m.isAdult,
     next: m.nextAiringEpisode ? { ep: m.nextAiringEpisode.episode, at: m.nextAiringEpisode.airingAt * 1000 } : null,
   }
 }
@@ -73,18 +71,16 @@ function fromTmdb(d, kind, realm) {
     realm,
     title: (film ? d.title : d.name) || 'Untitled',
     cover: d.poster_path ? `https://image.tmdb.org/t/p/w342${d.poster_path}` : '',
-    color: null,
     year: date ? Number(date.slice(0, 4)) : null,
     format: film ? filmWord(realm) : 'Series',
     status: film ? '' : (d.status === 'Returning Series' ? 'Airing' : d.status === 'Ended' ? 'Finished' : d.status || ''),
     count: film
       ? (d.runtime ? `${d.runtime} min` : '')
-      : [d.number_of_seasons > 1 ? `${d.number_of_seasons} seasons` : '', d.number_of_episodes ? `${d.number_of_episodes} eps` : ''].filter(Boolean).join(' · '),
+      : [d.number_of_seasons > 1 ? `${d.number_of_seasons} seasons` : '', d.number_of_episodes ? `${d.number_of_episodes} ep${d.number_of_episodes === 1 ? '' : 's'}` : ''].filter(Boolean).join(' · '),
     score: d.vote_count >= 5 && d.vote_average ? Math.round(d.vote_average * 10) / 10 : null,
     genres: (d.genres || []).map(g => g.name).slice(0, 3),
     maker: film ? '' : (d.networks?.[0]?.name || ''),
     synopsis: plainText(d.overview),
-    adult: !!d.adult,
     next: d.next_episode_to_air?.air_date ? { ep: d.next_episode_to_air.episode_number, at: Date.parse(`${d.next_episode_to_air.air_date}T12:00:00`) } : null,
   }
 }

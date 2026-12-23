@@ -13,7 +13,6 @@ const abortError = () => {
   e.name = 'AbortError'
   return e
 }
-export const isAbort = err => err?.name === 'AbortError'
 
 /**
  * GET /api/tmdb with `path` and query params. The caller's `signal` cancels
@@ -103,9 +102,10 @@ export function ageFrom(birthday, until) {
   if (!birthday) return null
   const [y, m, d] = birthday.split('-').map(Number)
   if (!y) return null
-  const end = until ? new Date(until) : new Date()
-  let age = end.getFullYear() - y
-  const before = end.getMonth() + 1 < (m || 1) || (end.getMonth() + 1 === (m || 1) && end.getDate() < (d || 1))
+  // By calendar day: `new Date('2020-05-10')` is the 9th west of Greenwich
+  const [endY, endM, endD] = (until || isoDay()).split('-').map(Number)
+  let age = endY - y
+  const before = endM < (m || 1) || (endM === (m || 1) && endD < (d || 1))
   if (before) age -= 1
   return age >= 0 && age < 130 ? age : null
 }

@@ -92,7 +92,14 @@ function loadSmartLists(force = false) {
   // would replace the whole set on the server.
   const gen = generation
   const load = axios.get('/api/account/smart-lists')
-    .then(res => { if (gen !== generation) return []; lists = Array.isArray(res.data?.lists) ? res.data.lists : []; emit(); return lists })
+    .then(res => {
+      if (gen !== generation) return []
+      // The device's old copy will do to read, never to build a save on
+      if (force && res.fromOfflineCopy) throw new Error('Offline')
+      lists = Array.isArray(res.data?.lists) ? res.data.lists : []
+      emit()
+      return lists
+    })
     .finally(() => { if (loading === load) loading = null })
   loading = load
   return load

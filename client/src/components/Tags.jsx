@@ -7,9 +7,9 @@ import './Features.css'
 
 /**
  * value: string[]; onChange(next); entries: the realm's list (for your own
- * tags as suggestions). label is shown above the box.
+ * tags as suggestions).
  */
-export function TagInput({ value, onChange, entries = [], label = 'Tags & moods', hint = 'Press Enter or comma to add. Try a mood like “cosy” or “cried”.' }) {
+export function TagInput({ value, onChange, entries = [] }) {
   const id = useId()
   const [text, setText] = useState('')
   const tags = useMemo(() => (Array.isArray(value) ? value.map(normaliseTag).filter(Boolean) : []), [value])
@@ -27,7 +27,7 @@ export function TagInput({ value, onChange, entries = [], label = 'Tags & moods'
 
   return (
     <div className="yf-tags">
-      <label className="yf-tags-label" htmlFor={id}>{label}</label>
+      <label className="yf-tags-label" htmlFor={id}>Tags & moods</label>
       <div className="yf-tags-box">
         {tags.map(t => (
           <span key={t} className="yf-tag">
@@ -66,7 +66,7 @@ export function TagInput({ value, onChange, entries = [], label = 'Tags & moods'
           ))}
         </div>
       )}
-      <p className="yf-tags-count" id={`${id}-hint`}>{hint}</p>
+      <p className="yf-tags-count" id={`${id}-hint`}>Press Enter or comma to add. Try a mood like “cosy” or “cried”.</p>
     </div>
   )
 }

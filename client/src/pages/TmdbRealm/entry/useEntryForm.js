@@ -6,7 +6,7 @@ import { todayInputDate, normKind } from '../entryShared'
 import { safeHttpUrl } from '../../../utils/safeUrl'
 import { fetchTvSlim } from '../../../utils/tmdbSearch'
 import { useMyList } from '../myListStore'
-import { IMG_BASE, initialEntryForm, applyStatus, applySeason, formError, keepEdits } from './entryForm'
+import { IMG_BASE, initialEntryForm, applyStatus, applySeason, formError, keepEdits, realSeasons } from './entryForm'
 import { useRealm } from '../realmContext'
 
 export function useEntryForm({ tmdbData, existingEntry: existingProp, kind, onConflict, onClose, onSaved, onDeleted }) {
@@ -42,11 +42,7 @@ export function useEntryForm({ tmdbData, existingEntry: existingProp, kind, onCo
       .catch(() => { /* no season picker without TMDB */ })
     return () => { cancelled = true }
   }, [lookupId])
-  const seasonList = useMemo(() => (
-    (tmdbSeasons || fetchedSeasons || [])
-      .filter(s => s.season_number > 0)
-      .sort((a, b) => a.season_number - b.season_number)
-  ), [tmdbSeasons, fetchedSeasons])
+  const seasonList = useMemo(() => realSeasons(tmdbSeasons || fetchedSeasons), [tmdbSeasons, fetchedSeasons])
   const multiSeason = !isFilm && seasonList.length > 1
 
   // Built once (see initialEntryForm for the episode-total fix)
@@ -177,7 +173,7 @@ export function useEntryForm({ tmdbData, existingEntry: existingProp, kind, onCo
   }
 
   return {
-    existingEntry, notice, myList, isFilm, title, year,
+    existingEntry, notice, myList, isDirty, isFilm, title, year,
     form, set, setEp, markCurrentTyped, seasonList, multiSeason, pickSeason, setStatus,
     coverOverride, setCover, coverTyped, coverSrc, setCoverBroken, canRestorePoster, restoreTmdbPoster,
     platName, setPlatName, platUrl, setPlatUrl, addPlat, removePlat,

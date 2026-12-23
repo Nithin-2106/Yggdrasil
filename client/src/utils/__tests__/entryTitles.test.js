@@ -1,17 +1,9 @@
 import { describe, it, expect } from 'vitest'
-import { entryTitles, entryMatchesQuery } from '../entryTitles'
-
-describe('entryTitles', () => {
-  it('collects every stored name once', () => {
-    const e = { title: 'Shingeki no Kyojin', englishTitle: 'Attack on Titan', synonyms: ['AoT', 'Attack on Titan'], altTitles: [null, ''] }
-    expect(entryTitles(e)).toEqual(['Shingeki no Kyojin', 'Attack on Titan', 'AoT'])
-    expect(entryTitles(null)).toEqual([])
-  })
-})
+import { entryMatchesQuery } from '../entryTitles'
 
 describe('entryMatchesQuery', () => {
-  const aot = { title: 'Shingeki no Kyojin', englishTitle: 'Attack on Titan' }
-  it('matches alternative titles, word order, typos and initials', () => {
+  const aot = { title: 'Attack on Titan' }
+  it('matches word order, typos, initials and accents', () => {
     expect(entryMatchesQuery(aot, 'titan attack')).toBe(true)
     expect(entryMatchesQuery(aot, 'atack on titan')).toBe(true)
     expect(entryMatchesQuery(aot, 'aot')).toBe(true)

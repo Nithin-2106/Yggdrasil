@@ -9,7 +9,7 @@ import { relationPath } from './infoUtils'
 import { placeholder } from './styleBits'
 
 // ── Portrait card (characters and staff) ──────────────────────────────────────
-function PortraitCard({ image, name, sub, subColor, badge, accent = C.primary, italicSub, to }) {
+function PortraitCard({ image, name, sub, subColor, badge, accent = C.primary, to }) {
   const [hov, setHov] = useState(false)
   // With a page of their own (character or person), the card is a real link
   const Shell = to ? Link : 'div'
@@ -29,7 +29,7 @@ function PortraitCard({ image, name, sub, subColor, badge, accent = C.primary, i
         {name}
       </div>
       {sub && (
-        <div style={{ fontSize: italicSub ? 13 : 10, color: subColor || C.textDim, marginTop: 3, lineHeight: 1.3, overflow: 'hidden', display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', fontStyle: italicSub ? 'italic' : 'normal', fontFamily: italicSub ? FONT.story : FONT.display, letterSpacing: italicSub ? 0 : '0.05em' }}>
+        <div style={{ fontSize: 10, color: subColor || C.textDim, marginTop: 3, lineHeight: 1.3, overflow: 'hidden', display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', fontFamily: FONT.display, letterSpacing: '0.05em' }}>
           {sub}
         </div>
       )}

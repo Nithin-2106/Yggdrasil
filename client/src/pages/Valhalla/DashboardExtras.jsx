@@ -18,7 +18,6 @@ import { SeeAllLink } from '../../components/dashboard/DashUI'
 
 const SLIDES = 5
 
-const FORMAT_LABEL = { MANGA: 'Manga', ONE_SHOT: 'One-shot', NOVEL: 'Novel' }
 
 // "+ Plan to read", or the title's status when it's already in the list
 function HeroListButton({ slide, onAdded }) {
@@ -67,7 +66,7 @@ export function HeroBanner({ extras, isCompact }) {
       artIsCover: !m.bannerImage,
       poster: cardCover(m),
       score: m.averageScore > 0 ? formatScore(m.averageScore) : null,
-      meta: [detectMangaType(m), m.format === 'ONE_SHOT' ? FORMAT_LABEL.ONE_SHOT : null, m.startDate?.year, m.chapters ? `${m.chapters} ch` : null].filter(Boolean),
+      meta: [detectMangaType(m), m.format === 'ONE_SHOT' ? 'One-shot' : null, m.startDate?.year, m.chapters ? `${m.chapters} ch` : null].filter(Boolean),
       genres: (m.genres || []).slice(0, 4),
       synopsis: plainText(m.description),
     }))

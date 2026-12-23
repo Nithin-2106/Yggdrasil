@@ -1,6 +1,6 @@
 // My List's tabs, columns and sort keys, plus the pure helpers that sort and
 // describe entries (no React here, so they can be unit-tested).
-import { kindOf, progressLabel, STATUS_RUNE } from '../entryShared'
+import { kindOf, STATUS_RUNE } from '../entryShared'
 
 export const STATUS_TABS = ['All', 'Watching', 'Completed', 'Plan to Watch', 'On Hold', 'Dropped']
 
@@ -112,12 +112,6 @@ export const EMPTY_TAB_TITLE = {
   'Plan to Watch': 'Nothing planned yet',
   'On Hold':       'Nothing On Hold',
   'Dropped':       'Nothing dropped',
-}
-
-// Episode progress: "S2 · Ep 5/16" (a tracked season), "Ep 8/16", "Ep 8"
-// (total unknown) or null (none, and films).
-export function progressText(drama) {
-  return progressLabel(drama)
 }
 
 /** The parts of My List that depend on the realm. */

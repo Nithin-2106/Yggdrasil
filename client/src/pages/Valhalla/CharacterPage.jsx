@@ -29,7 +29,14 @@ export default function CharacterPage({ characterId, onBack }) {
   const info = data.info
   usePageTitle(info?.name?.full ? `${info.name.full} · Valhalla` : 'Character · Valhalla')
 
-  if (!id) return <ErrorNotice message="That character link isn't valid." />
+  if (!id) {
+    return (
+      <div>
+        <BackButton onBack={onBack} />
+        <ErrorNotice message="That character link isn't valid." />
+      </div>
+    )
+  }
   if (data.status === 'loading') {
     return (
       <div>

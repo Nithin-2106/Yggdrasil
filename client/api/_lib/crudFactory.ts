@@ -4,7 +4,7 @@ import { MEDIA_MODELS, EXTERNAL_ID, hasTmdbKind, isMediaType, type MediaType } f
 import { validateBody, ValidationError } from './validate.js'
 import { MEDIA_SCHEMAS, MEDIA_UPDATE_SCHEMAS } from './schemas/media.js'
 import type { ApiRequest, ApiResponse } from './httpTypes.js'
-import { moveHistory, recordHistory } from './history.js'
+import { changedAt, moveHistory, recordHistory } from './history.js'
 
 // MongoDB's error for a unique-index clash (the same title added twice).
 function isDuplicateKey(err: unknown): boolean {
@@ -74,7 +74,7 @@ export function createListHandler() {
         // Undo after a delete sends the original added date: putting an entry
         // back isn't new watching. Its history was never removed, so it only
         // has to follow the entry to its new id.
-        if (!(data as { createdAt?: Date }).createdAt) await recordHistory(type as MediaType, null, item.toObject())
+        if (!(data as { createdAt?: Date }).createdAt) await recordHistory(type as MediaType, null, item.toObject(), changedAt(req.headers?.['x-changed-at']))
         else await moveHistory(type as MediaType, item.toObject())
         return res.status(201).json(item)
       } catch (err) {
@@ -123,7 +123,7 @@ export function createItemHandler() {
           { returnDocument: 'after', runValidators: true }
         )
         if (!item) return res.status(404).json({ message: 'Not found' })
-        await recordHistory(type as MediaType, before as never, item.toObject())
+        await recordHistory(type as MediaType, before as never, item.toObject(), changedAt(req.headers?.['x-changed-at']))
         return res.json(item)
       } catch (err) {
         if (err instanceof ValidationError) return res.status(400).json({ message: err.message })

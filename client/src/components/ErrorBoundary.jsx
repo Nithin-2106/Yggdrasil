@@ -3,8 +3,7 @@ import * as Sentry from '@sentry/react'
 
 // ─────────────────────────────────────────────────────────────────────────
 // Shared error boundary — themed via `colors` prop so each realm can pass
-// its own C palette (Midgard first, per source-of-truth convention; port
-// to Alfheim/Valhalla by just passing their C objects in).
+// its own C palette.
 //
 // Usage:
 //   <ErrorBoundary colors={C} realmName="Midgard" onReturnHome={() => onNavigate('Dashboard')}>

@@ -55,7 +55,7 @@ export function PeopleResults({ query, isCompact }) {
           <Rail label="Characters" gap={12}>
             {characters.map(c => (
               <PortraitLink key={c.id} width={width} to={`${pagePath('Character')}&id=${c.id}`}
-                image={c.image?.large || c.image?.medium} name={c.name?.full} sub={firstTitle(c.media?.nodes)} accent={C.primary} />
+                image={c.image?.large || c.image?.medium} name={c.name?.full} sub={firstTitle(c.media?.nodes)} />
             ))}
           </Rail>
         </section>
@@ -67,7 +67,7 @@ export function PeopleResults({ query, isCompact }) {
             {staff.map(s => (
               <PortraitLink key={s.id} width={width} to={`${pagePath('Person')}&id=${s.id}`}
                 image={s.image?.large || s.image?.medium} name={s.name?.full}
-                sub={(s.primaryOccupations || []).slice(0, 2).join(', ') || firstTitle(s.staffMedia?.nodes)} accent={C.gold} />
+                sub={(s.primaryOccupations || []).slice(0, 2).join(', ') || firstTitle(s.staffMedia?.nodes)} />
             ))}
           </Rail>
         </section>

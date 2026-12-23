@@ -235,4 +235,41 @@ describe('offline lists', () => {
     const res = await axios.get('/api/media/anime')
     expect(res.data[0].status).toBe('Completed')
   })
+
+  it('never keeps an answer for whoever signed in after it was asked for', async () => {
+    const answer = axios.defaults.adapter
+    axios.defaults.adapter = config => {
+      localStorage.setItem('ygg:user', JSON.stringify({ id: 'u2' })) // signs in meanwhile
+      return answer(config)
+    }
+    await axios.get('/api/media/anime')
+    axios.defaults.adapter = answer
+    online = false
+    await expect(axios.get('/api/media/anime')).rejects.toThrow('Network Error')
+    localStorage.setItem('ygg:user', JSON.stringify({ id: 'u1' }))
+  })
+
+  it('sends when each change was made along with it', async () => {
+    await axios.get('/api/media/anime')
+    online = false
+    await axios.put('/api/media/anime/real0', { status: 'Completed' })
+    online = true
+    const answer = axios.defaults.adapter
+    let sent = null
+    axios.defaults.adapter = config => { if (config.method === 'put') sent = config.headers['X-Changed-At']; return answer(config) }
+    await flushOutbox()
+    axios.defaults.adapter = answer
+    expect(Date.now() - Date.parse(sent)).toBeLessThan(60000)
+  })
+
+  it('learns from another tab what it sent, and tells the page to reload', async () => {
+    const other = new BroadcastChannel('ygg-offline')
+    const synced = new Promise(resolve => window.addEventListener('ygg:offline-synced', e => resolve(e.detail), { once: true }))
+    other.postMessage({ uid: 'u1', sent: { 'offline-abc': 'real0' } })
+    other.postMessage({ uid: 'u1', synced: { synced: 1, failed: [], types: ['anime'] } })
+    expect(await synced).toMatchObject({ synced: 1, types: ['anime'] })
+    await axios.put('/api/media/anime/offline-abc', { status: 'Dropped' })
+    expect(server.find(e => e._id === 'real0').status).toBe('Dropped')
+    other.close()
+  })
 })

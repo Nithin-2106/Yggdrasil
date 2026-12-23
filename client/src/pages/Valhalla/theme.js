@@ -1,7 +1,7 @@
 // Valhalla palette: Odin's hall of the chosen at dusk. Smoke-dark timber,
 // hearth-fire ember, shield gold, valkyrie steel and raven sheen. Every
 // Valhalla page imports this one palette instead of keeping its own copy.
-// Keys match Alfheim's theme so both realms share the same components.
+// Keys match Alfheim's theme so the realms share the same components.
 
 export const C = {
   bg:            '#0C0806',
@@ -14,7 +14,6 @@ export const C = {
   auroraSoft:    'rgba(157,184,230,0.14)',
   crystal:       '#C7A6FF', // raven-wing sheen
   green:         '#B9D98A', // mead-hall herbs
-  greenSoft:     'rgba(185,217,138,0.12)',
   gold:          '#F5CF78', // shield gold
   goldSoft:      'rgba(245,207,120,0.14)',
   red:           '#FF6B7A', // blood oath

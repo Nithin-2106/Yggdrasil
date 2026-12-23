@@ -60,10 +60,10 @@ const ANILIST_QUERY = `
 query ($ids: [Int]) {
   Page(perPage: 3) {
     media(id_in: $ids) {
-      id type format status episodes chapters volumes duration source countryOfOrigin isAdult
+      id type format status episodes chapters volumes duration source countryOfOrigin
       season seasonYear startDate { year month day } endDate { year month day }
       title { userPreferred english romaji }
-      coverImage { large color }
+      coverImage { large }
       averageScore meanScore popularity favourites
       rankings { rank type allTime context }
       genres
@@ -104,7 +104,6 @@ function fromAniList(m, realm) {
     id: String(m.id), kind: 'tv',
     title: m.title?.english || m.title?.userPreferred || m.title?.romaji || 'Untitled',
     cover: m.coverImage?.large || '',
-    adult: !!m.isAdult,
     facts: {
       format: FORMAT[m.format] || m.format || '',
       status: STATUS[m.status] || '',
@@ -144,28 +143,21 @@ function fromTmdb(d, kind, realm) {
     id: String(d.id), kind,
     title: (film ? d.title : d.name) || 'Untitled',
     cover: d.poster_path ? `https://image.tmdb.org/t/p/w342${d.poster_path}` : '',
-    adult: !!d.adult,
     facts: {
       format: film ? filmWord(realm) : 'Series',
       status: film ? (d.status || '') : (d.status === 'Returning Series' ? 'Airing' : d.status || ''),
-      length: film ? '' : [d.number_of_seasons ? `${d.number_of_seasons} season${d.number_of_seasons === 1 ? '' : 's'}` : '', d.number_of_episodes ? `${d.number_of_episodes} episodes` : ''].filter(Boolean).join(' · '),
+      length: film ? '' : [d.number_of_seasons ? `${d.number_of_seasons} season${d.number_of_seasons === 1 ? '' : 's'}` : '', d.number_of_episodes ? `${d.number_of_episodes} episode${d.number_of_episodes === 1 ? '' : 's'}` : ''].filter(Boolean).join(' · '),
       episodeLength: runtime ? `${runtime} min` : '',
       totalTime: hoursText(total),
       aired: film ? isoDate(d.release_date) : [isoDate(d.first_air_date), d.last_air_date && d.last_air_date !== d.first_air_date ? isoDate(d.last_air_date) : ''].filter(Boolean).join(' – '),
-      season: '',
       score: d.vote_count >= 5 && d.vote_average ? `${d.vote_average.toFixed(1)} / 10` : '',
       votes: d.vote_count ? d.vote_count.toLocaleString() : '',
-      rank: '',
       popularity: d.popularity ? Math.round(d.popularity).toLocaleString() : '',
-      popularRank: '',
-      favourites: '',
       genres: (d.genres || []).map(g => g.name).join(', '),
-      themes: '',
       maker: film
         ? (d.production_companies || []).map(c => c.name).slice(0, 2).join(', ')
         : [...(d.networks || []).map(n => n.name).slice(0, 2)].join(', '),
       creators: (d.created_by || []).map(c => c.name).slice(0, 2).join(', '),
-      source: '',
       country: (d.origin_country || d.production_countries?.map(c => c.iso_3166_1) || []).map(c => COUNTRY[c] || c).slice(0, 2).join(', '),
       language: d.original_language ? (new Intl.DisplayNames(['en'], { type: 'language' }).of(d.original_language) || d.original_language) : '',
     },

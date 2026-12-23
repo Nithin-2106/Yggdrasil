@@ -13,7 +13,7 @@ export function RetryIcon({ size = 14 }) {
   )
 }
 
-export function RetryButton({ onClick, small = false, label = 'RETRY' }) {
+export function RetryButton({ onClick, small = false }) {
   return (
     <button
       type="button"
@@ -28,7 +28,7 @@ export function RetryButton({ onClick, small = false, label = 'RETRY' }) {
       }}
     >
       <RetryIcon size={small ? 13 : 14} />
-      {label}
+      RETRY
     </button>
   )
 }

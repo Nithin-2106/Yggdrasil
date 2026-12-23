@@ -26,7 +26,7 @@ import { FONT } from './fonts'
 export default function EntryModal({ tmdbData = null, existingEntry: existingProp = null, kind, onConflict, onClose, onSaved, onDeleted, isCompact }) {
   const { C } = useRealm()
   const entry = useEntryForm({ tmdbData, existingEntry: existingProp, kind, onConflict, onClose, onSaved, onDeleted })
-  const { existingEntry, notice, saving, deleting, confirmDelete, requestClose, handleSave, handleDelete } = entry
+  const { existingEntry, notice, saving, deleting, confirmDelete, isDirty, requestClose, handleSave, handleDelete } = entry
   const uid    = useId()
   const fid    = name => `${uid}-${name}`
   const styles = useFieldStyles(isCompact)
@@ -48,7 +48,10 @@ export default function EntryModal({ tmdbData = null, existingEntry: existingPro
   const signedOut = !authLoading && !user
   const navigate = useNavigate()
   const location = useLocation()
-  const signIn = () => navigate('/profile', { state: { from: location.pathname + location.search } })
+  const signIn = () => {
+    if (isDirty && !window.confirm('Discard your unsaved changes?')) return
+    navigate('/profile', { state: { from: location.pathname + location.search } })
+  }
 
   return (
     <>
@@ -90,7 +93,7 @@ export default function EntryModal({ tmdbData = null, existingEntry: existingPro
           {/* Header */}
           <div style={{ padding: isCompact ? '16px 18px 14px' : '20px 28px 16px', borderBottom: `1px solid ${C.borderGold}`, display: 'flex', alignItems: 'center', justifyContent: 'space-between', position: 'sticky', top: 0, background: C.surfaceHover, zIndex: 10, borderRadius: '20px 20px 0 0' }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
-              <RuneStone rune="ᛚ" color={C.gold} size={28} />
+              <RuneStone rune="ᚨ" color={C.gold} size={28} />
               <span id={fid('heading')} style={{ fontFamily: FONT.display, fontSize: 13, letterSpacing: '0.28em', color: C.gold, textTransform: 'uppercase', fontWeight: 700 }}>
                 {existingEntry ? 'Edit Entry' : 'Add to My List'}
               </span>

@@ -83,21 +83,22 @@ function Spoiler({ children }) {
   )
 }
 
+const CLAMP_AT = 900
+
 /**
  * The description as safe text. Long ones are clamped with "Read more".
  */
-export default function RichText({ text: raw, clampAt = 900, style }) {
+export default function RichText({ text: raw }) {
   const [open, setOpen] = useState(false)
   const text = toPlain(raw)
   if (!text) return null
-  const long = text.length > clampAt
+  const long = text.length > CLAMP_AT
   const parts = segments(text)
   return (
     <div>
       <div style={{
         fontSize: 15.5, color: C.textMuted, lineHeight: 1.85, whiteSpace: 'pre-line', overflowWrap: 'anywhere', maxWidth: '78ch',
         ...(long && !open ? { maxHeight: '15em', overflow: 'hidden', WebkitMaskImage: 'linear-gradient(180deg, #000 70%, transparent)', maskImage: 'linear-gradient(180deg, #000 70%, transparent)' } : {}),
-        ...style,
       }}>
         {parts.map((p, i) => (p.spoiler
           ? <Spoiler key={i}>{inline(p.text, `s${i}`)}</Spoiler>

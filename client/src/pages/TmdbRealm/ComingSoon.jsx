@@ -7,7 +7,7 @@ import { withCache, Uncached } from '../../utils/apiCache'
 import { Rail, PosterCard, CardSkeleton, Notice } from './MidRail'
 import { tmdbGet, isoDay, countdownText, formatDay, HOUR } from './tmdb'
 import { itemDate } from './entryShared'
-import { ASIAN, isRealmItem, itemKind, withoutBlocked } from '../../utils/tmdbRules'
+import { ASIAN, isRealmItem, itemKey, itemKind, withoutBlocked } from '../../utils/tmdbRules'
 import { useInView } from './useInView'
 import { SeeAllLink } from '../../components/dashboard/DashUI'
 import { useRealm } from './realmContext'
@@ -28,8 +28,8 @@ function loadComingSoon(rules) {
     const list = settled
       .flatMap(r => (r.status === 'fulfilled' ? (r.value.results || []).slice(0, 12) : []))
       .filter(it => {
-        if (seen.has(it.id) || !itemDate(it) || itemDate(it) < today) return false
-        seen.add(it.id)
+        if (seen.has(itemKey(it)) || !itemDate(it) || itemDate(it) < today) return false
+        seen.add(itemKey(it))
         return isRealmItem(rules, it)
       })
       .sort((a, b) => itemDate(a).localeCompare(itemDate(b)) || (b.popularity || 0) - (a.popularity || 0))
@@ -76,7 +76,7 @@ export default function ComingSoon({ isCompact, Header }) {
         <Rail isCompact={isCompact} label={`Upcoming ${words.all}`}>
           {state.items.map(item => (
             <PosterCard
-              key={item.id}
+              key={itemKey(item)}
               item={item}
               kind={itemKind(item)}
               isCompact={isCompact}

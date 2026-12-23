@@ -1,4 +1,4 @@
-// The three realm Dashboards share one blueprint (components in this
+// The realm Dashboards share one blueprint (components in this
 // folder); each realm hands its look to them through this context: its
 // palette, fonts and ornaments plus a few realm tones (see
 // pages/<Realm>/dashboard/theme.js). Shared components never import a
@@ -18,10 +18,8 @@
 //   overlay                            the Top 10 picker's backdrop
 //   searchEnd                          end colour of its Search button
 //   statMemory                         Counter memory key prefix
-//   statSkeleton                       { w: [compact, full], radius }
 //   railMemory                         sessionStorage prefix for rail
 //                                      scroll positions (null: none)
-//   headerWrapCompact                  long section titles may wrap on phones
 import { createContext, useContext } from 'react'
 
 export const DashThemeContext = createContext(null)

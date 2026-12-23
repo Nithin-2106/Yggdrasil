@@ -66,11 +66,16 @@ export async function moveHistory(realm: Realm, doc: object) {
   }
 }
 
-export async function recordHistory(realm: Realm, before: object | null, after: object) {
+/** When a change made offline really happened (sent along when it syncs), if believable. */
+export function changedAt(header: unknown, now = Date.now()): number {
+  const t = typeof header === 'string' ? Date.parse(header) : NaN
+  return t <= now && t > now - 90 * 86400000 ? t : now
+}
+
+export async function recordHistory(realm: Realm, before: object | null, after: object, t = Date.now()) {
   try {
     // One save can make several events: a millisecond apart, so paging by time
     // never splits them and they keep their order (newest last).
-    const t = Date.now()
     const events = historyEventsFor(realm, before, after, new Date(t)).map((e, i) => ({ ...e, at: new Date(t + i) }))
     if (events.length) await HistoryEvent.insertMany(events, { ordered: false })
   } catch (err) {

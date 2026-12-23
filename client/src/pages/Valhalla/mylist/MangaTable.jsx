@@ -1,5 +1,5 @@
 // client/src/pages/Valhalla/mylist/MangaTable.jsx
-// The desktop table: sortable header cells and one row per entry.
+// The desktop table: one row per entry.
 import { Link } from 'react-router-dom'
 import { C, FONT, STATUS_COLOR } from '../theme'
 import CoverImg from '../CoverImg'

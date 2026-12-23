@@ -76,7 +76,6 @@ export function useRecentDropdown({ recent, forget, clear, query, onPick }) {
   return {
     open,
     onKeyDown,
-    dismiss: close,
     inputProps: {
       role: 'combobox',
       'aria-expanded': open,

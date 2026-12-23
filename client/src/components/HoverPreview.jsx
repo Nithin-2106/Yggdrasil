@@ -67,8 +67,8 @@ export default function HoverPreview() {
       const target = previewTarget(el)
       if (!target) return
       // Not for a link to the page you're already on
-      const here = new URLSearchParams(window.location.search)
-      if (here.get('page') === 'Info' && here.get('id') === String(target.id)) return
+      const here = previewTarget({ getAttribute: name => (name === 'href' ? window.location.href : null) })
+      if (here && here.realm === target.realm && here.id === String(target.id) && here.kind === target.kind) return
       clearTimeout(timer.current)
       current.current = el
       const n = ++seq.current

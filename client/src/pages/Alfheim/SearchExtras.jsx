@@ -63,7 +63,7 @@ export function PeopleResults({ query, isCompact }) {
           <Rail label="People">
             {staff.map(p => (
               <PortraitTile key={p.id} width={w} to={personTo(p.id)} image={p.image?.large || p.image?.medium} name={p.name?.full}
-                sub={(p.primaryOccupations || []).slice(0, 2).join(', ') || p.name?.native} accent={C.aurora} />
+                sub={(p.primaryOccupations || []).slice(0, 2).join(', ') || p.name?.native} />
             ))}
           </Rail>
         </section>

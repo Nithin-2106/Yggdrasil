@@ -186,6 +186,25 @@ describe('createListHandler — POST /api/media/anime', () => {
     expect((await HistoryEvent.find({}).lean()).map(e => [e.kind, e.from, e.to])).toEqual([['progress', 0, 3]])
   })
 
+  it('dates a change synced later by when it was made, when that is believable', async () => {
+    const { changedAt } = await import('../../_lib/history.js')
+    const { default: HistoryEvent } = await import('../../_lib/models/HistoryEvent.js')
+    const now = Date.parse('2026-12-20T12:00:00Z')
+    expect(changedAt('2026-12-17T08:00:00.000Z', now)).toBe(Date.parse('2026-12-17T08:00:00Z'))
+    for (const odd of [undefined, 'junk', '2027-01-01T00:00:00Z', '2020-01-01T00:00:00Z']) expect(changedAt(odd, now)).toBe(now)
+
+    const at = new Date(Date.now() - 3 * 864e5).toISOString()
+    const { req, res } = mockReqRes({
+      method: 'POST', query: { type: 'anime' },
+      headers: { ...authHeader(tokenA), 'x-changed-at': at },
+      body: { ...sampleAnime, anilistId: null, title: 'Watched on the train' },
+    })
+    await listHandler(req, res)
+    expect(res.statusCode).toBe(201)
+    const ev = await HistoryEvent.findOne({ entryId: res._json._id, kind: 'added' })
+    expect(ev.at.toISOString()).toBe(at)
+  })
+
   it('ignores a future or invalid createdAt and uses now', async () => {
     for (const [title, createdAt] of [['Future', new Date(Date.now() + 864e5).toISOString()], ['Junk', 'not-a-date'], ['Number', 12345]]) {
       const before = Date.now()

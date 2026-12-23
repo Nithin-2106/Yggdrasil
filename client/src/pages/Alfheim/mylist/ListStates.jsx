@@ -59,7 +59,7 @@ export function ListLoadError({ onRetry }) {
     <div role="alert" style={{ padding: '64px 24px', textAlign: 'center', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 16 }}>
       <RuneStone rune="ᚾ" color={C.red} size={44} />
       <div style={{ fontFamily: FONT.story, fontStyle: 'italic', fontSize: 20, color: C.textMuted }}>
-        Could not load your list
+        Couldn’t load your list
       </div>
       <button
         type="button"

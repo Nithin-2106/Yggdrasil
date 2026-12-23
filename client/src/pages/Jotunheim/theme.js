@@ -11,10 +11,7 @@ export const C = {
   primary:       '#B59BFF', // polar-night violet
   primarySoft:   'rgba(181,155,255,0.13)',
   aurora:        '#F29AC8', // rose of the far dawn
-  auroraSoft:    'rgba(242,154,200,0.14)',
   crystal:       '#93DDF2', // glacier ice
-  green:         '#9FDDB4', // winter pine
-  greenSoft:     'rgba(159,221,180,0.12)',
   gold:          '#CDD6F0', // silver frost
   goldSoft:      'rgba(205,214,240,0.13)',
   red:           '#FF6680',
@@ -24,7 +21,6 @@ export const C = {
   textMuted:     '#B3AEC8',
   textDim:       '#8580A0',
   borderPrimary: 'rgba(181,155,255,0.18)',
-  borderAurora:  'rgba(242,154,200,0.22)',
   borderGold:    'rgba(205,214,240,0.26)',
   veil:          'rgba(11,8,20,0.86)', // dark glass behind badges on posters
   goldEnd:       '#A3AFD6', // where silver buttons shade to

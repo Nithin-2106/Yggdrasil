@@ -62,7 +62,7 @@ export default function SearchPage({ query: initialQuery, onSearch, recentSearch
               fontFamily: FONT.display, fontSize: isCompact ? 13 : 15, fontWeight: 700,
               letterSpacing: isCompact ? '0.16em' : '0.26em', color: C.text, margin: 0,
               textTransform: 'uppercase', whiteSpace: 'nowrap',
-            }}>Sagas Found</h2>
+            }}>Results</h2>
             {!loading && !failed && (
               <span aria-live="polite" style={{
                 fontSize: 11, color: C.primary, fontFamily: FONT.display, fontWeight: 600,

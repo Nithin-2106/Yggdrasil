@@ -1,4 +1,4 @@
-// Ctrl+K (⌘K) from anywhere: jump to any page, find any title in your three
+// Ctrl+K (⌘K) from anywhere: jump to any page, find any title in your
 // lists, search a realm, or ask for a pick.
 //
 // On a realm page at desktop width the navbar has the same search as a field

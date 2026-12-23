@@ -12,7 +12,5 @@ export const ALF_DASH = {
   overlay:      'rgba(4,6,14,0.88)',
   searchEnd:    '#5FD3AA',
   statMemory:   'alf-stat-',
-  statSkeleton: { w: [30, 46], radius: 8 },
   railMemory:   null,
-  headerWrapCompact: false,
 }

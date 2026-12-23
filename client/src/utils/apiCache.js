@@ -1,5 +1,5 @@
 // client/src/utils/apiCache.js
-// Lightweight TTL cache shared across the three realm search utils.
+// Lightweight TTL cache shared across the realms' search utils.
 //
 // Every entry lives in a module-level `Map` for the tab's lifetime. Entries
 // cached with `{ persist: true }` are also written to localStorage, so they

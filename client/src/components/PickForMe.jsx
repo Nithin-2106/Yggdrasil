@@ -153,7 +153,7 @@ function Picker({ realm, onClose }) {
 
         {ready && (
           <div className="yf-pick-filters" role="group" aria-label="Filters">
-            <PopSelect label="From" groups={sourceGroups} value={effSource} onChange={withDraw(setSource)} display={sourceDisplay} className="is-source" />
+            <PopSelect label="From" groups={sourceGroups} value={effSource} onChange={withDraw(setSource)} display={sourceDisplay} />
             <PopSelect label="Length" groups={lengthGroups} value={length} onChange={withDraw(setLength)} display={LENGTH_LABEL[length]} />
             {moodChoices.length > 0 && <PopSelect label="Mood" groups={moodGroups} value={moods} onChange={withDraw(setMoods)} multiple display={moodDisplay} />}
             {genreChoices.length > 0 && <PopSelect label="Genre" groups={genreGroups} value={genre} onChange={withDraw(setGenre)} display={genre || 'Any genre'} />}

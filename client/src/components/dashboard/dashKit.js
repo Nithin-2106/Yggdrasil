@@ -1,4 +1,4 @@
-// Constants and helpers shared by the three realm Dashboards.
+// Constants and helpers shared by the realm Dashboards.
 
 // Canonical poster card size for the whole dashboard — Top10Card mirrors
 // these exact dimensions so every horizontal rail feels consistent.

@@ -29,7 +29,7 @@ export default function ComparePage({ realm, theme, search, entries = null }) {
 
   useEffect(() => {
     let live = true
-    if (!items.length) { setRows([]); return undefined }
+    if (!items.length) { setRows([]); setLoading(false); return undefined }
     setLoading(true)
     fetchCompare(realm, items)
       .then(r => { if (live) setRows(r) })
@@ -102,7 +102,7 @@ export default function ComparePage({ realm, theme, search, entries = null }) {
             </div>
           ))}
           {shown.length < COMPARE_MAX && (
-            <div className="ycmp-col-head is-add">
+            <div className="ycmp-col-head">
               <AddTitle realm={realm} search={search} onAdd={add} taken={items} autoFocus={!items.length} />
             </div>
           )}
@@ -158,7 +158,7 @@ function Row({ label, cells, best, padTo }) {
           <span className="ycmp-cell-val">{c || '—'}{best?.[i] && <span className="ycmp-best" aria-label="best of these">★</span>}</span>
         </div>
       ))}
-      {Array.from({ length: pad }, (_, i) => <div key={`p${i}`} className="ycmp-cell is-pad" aria-hidden="true" />)}
+      {Array.from({ length: pad }, (_, i) => <div key={`p${i}`} className="ycmp-cell" aria-hidden="true" />)}
     </>
   )
 }

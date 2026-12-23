@@ -42,7 +42,7 @@ export default defineConfig({
             options: {
               cacheName: 'yggdrasil-tmdb-cache',
               networkTimeoutSeconds: 4,
-              // A week, so Midgard's pages still open offline
+              // A week, so Midgard's and Jotunheim's pages still open offline
               expiration: { maxEntries: 250, maxAgeSeconds: 60 * 60 * 24 * 7, purgeOnQuotaError: true },
               cacheableResponse: { statuses: [0, 200] },
             },

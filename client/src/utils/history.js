@@ -51,6 +51,7 @@ export function describeEvent(ev) {
   if (ev.kind === 'progress') {
     const from = Number(ev.from) || 0
     const to = Number(ev.to) || 0
+    if (ev.tmdbKind === 'movie') return to > from ? 'Watched it' : 'Marked it not watched'
     if (to < from) return `Went back to ${u.one} ${to}`
     if (to > from && to - from <= 1) return `${u.verb} ${u.one} ${to}`
     if (from === 0) return `${u.verb} ${u.many} 1–${to}`

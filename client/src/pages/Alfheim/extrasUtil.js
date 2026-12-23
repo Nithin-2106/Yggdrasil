@@ -67,7 +67,6 @@ export function comingText(m, now = Date.now()) {
 }
 
 /** Only http(s) links leave the app; anything else is dropped. */
-const safeLink = url => safeHttpUrl(url)
 
 /**
  * The episode list for the Info page: AniList's airing schedule (what aired
@@ -95,8 +94,8 @@ export function buildEpisodes({ schedule = [], streaming = [], now = Date.now() 
     const r = row(ep)
     if (r.title) continue // the first source wins
     r.title = String(s.title || '').replace(/^\s*episode\s*\d+\s*[-–:.]?\s*/i, '').trim()
-    r.thumbnail = safeLink(s.thumbnail)
-    r.url = safeLink(s.url)
+    r.thumbnail = safeHttpUrl(s.thumbnail)
+    r.url = safeHttpUrl(s.url)
     r.site = s.site || ''
     if (r.aired == null) r.aired = true // a streaming episode is out
   }

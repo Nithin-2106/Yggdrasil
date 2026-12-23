@@ -92,6 +92,9 @@ export function SpotlightSkeleton({ theme }) {
   return <div className="ygg-hero ygg-hero-skeleton" aria-hidden="true" style={heroVars(theme)} />
 }
 
+// A film and a series can share a TMDB id
+const slideKey = s => `${s.kind || ''}:${s.id}`
+
 export default function DashSpotlight({ theme, slides, label, linkState, renderAction }) {
   const reduced = useReducedMotion()
   const visible = usePageVisible()
@@ -151,7 +154,7 @@ export default function DashSpotlight({ theme, slides, label, linkState, renderA
       onTouchStart={onTouchStart}
       onTouchEnd={onTouchEnd}
     >
-      <div className={`ygg-hero-bg${m.artIsCover ? ' cover' : ''}`} aria-hidden="true" key={`bg-${m.id}`}>
+      <div className={`ygg-hero-bg${m.artIsCover ? ' cover' : ''}`} aria-hidden="true" key={`bg-${slideKey(m)}`}>
         {m.art && <img src={m.art} alt="" />}
       </div>
       <div className="ygg-hero-shade" aria-hidden="true" />
@@ -166,7 +169,7 @@ export default function DashSpotlight({ theme, slides, label, linkState, renderA
         <Link to={m.to} state={linkState} className="ygg-hero-poster" tabIndex={-1} aria-hidden="true" data-no-preview="">
           {m.poster && <img src={m.poster} alt="" />}
         </Link>
-        <div className="ygg-hero-text" key={m.id}>
+        <div className="ygg-hero-text" key={slideKey(m)}>
           <div className="ygg-hero-eyebrow">Spotlight · #{i + 1} trending</div>
           <h2 className="ygg-hero-title" title={m.title}><Link to={m.to} state={linkState}>{m.title}</Link></h2>
           <div className="ygg-hero-meta">
@@ -189,7 +192,7 @@ export default function DashSpotlight({ theme, slides, label, linkState, renderA
           <button type="button" onClick={() => go(-1)} aria-label="Previous title"><Chevron dir={-1} /></button>
           <div className="ygg-hero-dots" role="group" aria-label="Choose a title">
             {slides.map((s, n) => (
-              <button key={s.id} type="button" className="ygg-hero-dot" onClick={() => setIndex(n)} aria-current={n === i ? 'true' : undefined} aria-label={`Show ${s.title}`}>
+              <button key={slideKey(s)} type="button" className="ygg-hero-dot" onClick={() => setIndex(n)} aria-current={n === i ? 'true' : undefined} aria-label={`Show ${s.title}`}>
                 <span aria-hidden="true" />
               </button>
             ))}

@@ -12,14 +12,11 @@ import {
   EditButton, StatusChip, FormatBadge, CountryPill, PosterBadge,
   ScoreDisplay, RewatchDisplay, ProgressDisplay, AddedCell,
 } from './cells'
-import { formatDate, progressText } from './listConfig'
+import { formatDate } from './listConfig'
+import { progressLabel } from '../entryShared'
+import { srOnly } from '../../../components/dashboard/dashKit'
 import { useRealm } from '../realmContext'
 import { FONT } from '../fonts'
-
-const srOnly = {
-  position: 'absolute', width: 1, height: 1, padding: 0, margin: -1,
-  overflow: 'hidden', clip: 'rect(0 0 0 0)', whiteSpace: 'nowrap', border: 0,
-}
 
 // A whole row that opens the editor. Enter/Space only count when the row
 // itself has focus: on a button inside it (a tag) they do that button's job,
@@ -248,9 +245,9 @@ export function MobileDramaCard({ drama, onEdit, onTag }) {
           )}
         </div>
 
-        {progressText(drama) && (
+        {progressLabel(drama) && (
           <span style={{ fontSize: 11, color: C.textMuted, fontFamily: FONT.display, letterSpacing: '0.06em' }}>
-            {progressText(drama)}
+            {progressLabel(drama)}
           </span>
         )}
 

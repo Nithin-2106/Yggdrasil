@@ -1,5 +1,5 @@
 // client/src/pages/Valhalla/mylist/icons.jsx
-// The line icons My List draws (sort arrows, re-read, edit…).
+// The line icons My List draws (re-read, edit…).
 
 const svgBase = { fill: 'none', stroke: 'currentColor', strokeLinecap: 'round', strokeLinejoin: 'round', 'aria-hidden': true }
 

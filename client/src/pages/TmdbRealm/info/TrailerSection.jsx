@@ -8,7 +8,6 @@ export default function TrailerSection({ videos, isCompact }) {
   const trailers = playableVideos(videos)
   const [activeKey, setActiveKey] = useState(trailers[0]?.key ?? null)
   const [playing, setPlaying]     = useState(false)
-  if (!trailers.length) return <div style={{ color: C.textDim, fontSize: 13 }}>No trailers available</div>
 
   const featured = trailers.find(v => v.key === activeKey) || trailers[0]
   const thumb = `https://img.youtube.com/vi/${featured.key}/hqdefault.jpg`

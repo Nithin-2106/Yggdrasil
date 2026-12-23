@@ -34,7 +34,7 @@ export function RetryButton({ onClick, small = false }) {
 }
 
 // Full-size failure block: a red rune, a line of text and a Retry button.
-export function ErrorNotice({ message = 'The mists hide this realm. Could not load.', onRetry, compact = false, style }) {
+export function ErrorNotice({ message = 'The mists hide this realm. Couldn’t load.', onRetry, compact = false, style }) {
   return (
     <div role="alert" style={{
       position: 'relative', gridColumn: '1 / -1',

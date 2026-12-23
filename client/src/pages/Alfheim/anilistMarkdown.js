@@ -87,7 +87,7 @@ function inline(s, depth = 0) {
 }
 
 /** Tokens for a piece of text, spoilers first, then inline marks. */
-export function tokenize(text) {
+function tokenize(text) {
   const out = []
   const re = /~!([\s\S]*?)!~/g
   let last = 0

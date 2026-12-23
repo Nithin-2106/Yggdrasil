@@ -2,7 +2,7 @@
 // (components/dashboard/Top10Board.jsx, which documents each field). Midgard
 // keeps one Top 10 per region, Jotunheim one for series and one for movies.
 // realm.top10 (its settings) lists the tabs:
-//   { name, type, kind?, word, one }   'Korean', 'Kdrama'; `kind` is what to
+//   { name, type, kind?, one, many }   'Korean', 'Kdrama'; `kind` is what to
 //                                      search and stored with each slot
 import { searchTmdb } from '../../../utils/tmdbSearch'
 import { itemKind } from '../../../utils/tmdbRules'

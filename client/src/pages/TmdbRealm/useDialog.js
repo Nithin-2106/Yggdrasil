@@ -16,18 +16,17 @@ function tabbables(root) {
   return [...root.querySelectorAll(FOCUSABLE)].filter(el => el.getClientRects().length > 0)
 }
 
-export function useDialog(onClose, { initialFocus = null, lockScroll = true } = {}) {
+export function useDialog(onClose, { initialFocus = null } = {}) {
   const ref = useRef(null)
   // Latest onClose without re-binding the listener on every render
   const closeRef = useRef(onClose)
   useEffect(() => { closeRef.current = onClose }, [onClose])
-  // Options are read once, on open
-  const opts = useRef({ initialFocus, lockScroll })
+  // Read once, on open
+  const focusFirst = useRef(initialFocus)
 
   useEffect(() => {
     const opener = document.activeElement
-    const { initialFocus: focusRef, lockScroll: lock } = opts.current
-    const target = focusRef?.current || ref.current
+    const target = focusFirst.current?.current || ref.current
     target?.focus({ preventScroll: true })
 
     const onKey = e => {
@@ -54,11 +53,11 @@ export function useDialog(onClose, { initialFocus = null, lockScroll = true } = 
     }
     window.addEventListener('keydown', onKey)
     const prev = document.body.style.overflow
-    if (lock) document.body.style.overflow = 'hidden'
+    document.body.style.overflow = 'hidden'
 
     return () => {
       window.removeEventListener('keydown', onKey)
-      if (lock) document.body.style.overflow = prev
+      document.body.style.overflow = prev
       if (opener && opener.isConnected && typeof opener.focus === 'function') {
         opener.focus({ preventScroll: true })
       }

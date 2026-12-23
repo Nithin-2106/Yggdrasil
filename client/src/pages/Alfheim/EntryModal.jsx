@@ -163,7 +163,7 @@ export default function EntryModal({ animeData, existingEntry, onClose, onSaved,
                 </div>
               )}
 
-              {/* Status as rune chips (same five options as before) */}
+              {/* Status as rune chips */}
               <div>
                 <div id={fid('status')} style={lbl}>{runeMark('ᛊ')} Status</div>
                 <div role="radiogroup" onKeyDown={radioKeys} aria-labelledby={fid('status')} style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>

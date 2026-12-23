@@ -9,12 +9,12 @@ import { hintActionStyle } from './uiShared'
 
 // ── Dates ────────────────────────────────────────────────────────────────────
 /** "Added 3 days ago", with the full date as a tooltip and for screen readers. */
-export function RelTime({ date, prefix = '', style, className }) {
+export function RelTime({ date, prefix = '', style }) {
   const rel = relativeTime(date)
   if (!rel) return null
   const full = fullDate(date)
   return (
-    <time dateTime={new Date(date).toISOString()} title={full} className={className} style={style}>
+    <time dateTime={new Date(date).toISOString()} title={full} style={style}>
       {prefix}{rel}
       {full && <span className="val-sr"> ({full})</span>}
     </time>
@@ -51,14 +51,13 @@ export function PendingSyncMark({ entry, small = false, style }) {
 }
 
 /** The small note shown when the list on screen is this device's offline copy. */
-export function OfflineCopyNote({ style }) {
+export function OfflineCopyNote() {
   return (
     <span
       style={{
         display: 'inline-flex', alignItems: 'center', gap: 6, maxWidth: '100%',
         fontFamily: FONT.story, fontStyle: 'italic', fontSize: 13.5, lineHeight: 1.3,
         letterSpacing: 0, textTransform: 'none', color: C.textMuted,
-        ...style,
       }}
     >
       <CloudWaitIcon size={13} />
@@ -95,18 +94,18 @@ export function EmptyHint({ message, sub, action, compact = false, style }) {
 }
 
 // ── Recent searches ──────────────────────────────────────────────────────────
-function ClockIcon({ size = 14 }) {
+function ClockIcon() {
   return (
-    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" style={{ flexShrink: 0 }}>
+    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" style={{ flexShrink: 0 }}>
       <circle cx="12" cy="12" r="8.5" />
       <path d="M12 7.5V12l3 2" />
     </svg>
   )
 }
 
-function XIcon({ size = 12 }) {
+function XIcon() {
   return (
-    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true">
+    <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true">
       <path d="M6 6l12 12M18 6L6 18" />
     </svg>
   )

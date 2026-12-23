@@ -192,7 +192,6 @@ export default function CharacterPage({ id, onBack }) {
                 image={va.image?.large || va.image?.medium}
                 name={va.name?.full}
                 sub={count > 1 ? `${count} titles` : (first?.title?.english || first?.title?.romaji)}
-                accent={C.aurora}
               />
             ))}
           </div>

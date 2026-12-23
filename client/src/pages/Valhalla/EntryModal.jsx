@@ -48,7 +48,10 @@ export default function EntryModal({ mangaData = null, existingEntry, onClose, o
   const signedOut = !user && !authLoading
   const navigate  = useNavigate()
   const location  = useLocation()
-  const signInAgain = () => navigate('/profile', { state: { from: location.pathname + location.search } })
+  const signInAgain = () => {
+    if (isDirty() && !window.confirm('Discard your unsaved changes?')) return
+    navigate('/profile', { state: { from: location.pathname + location.search } })
+  }
   // The reader's own tags are offered as suggestions in the tag box
   const listEntries = useCachedList(user)
 

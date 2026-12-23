@@ -16,6 +16,9 @@ const countriesOf = item => (item?.origin_country || []).map(c => String(c).toUp
 // A TMDB list item's kind: only films have a `title`
 export const itemKind = item => (item?.media_type === 'movie' || item?.tmdbKind === 'movie' || item?.title != null ? 'movie' : 'tv')
 
+// TMDB numbers films and series separately, so an id alone isn't one title
+export const itemKey = item => `${itemKind(item)}:${item.id}`
+
 // The original language wins (a Korean-language co-production with a Chinese
 // studio is a Kdrama); origin country is only the fallback.
 export function detectDramaType(item) {

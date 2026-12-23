@@ -24,7 +24,7 @@ const REALMS = [
   { key: 'drama', label: 'Midgard', short: 'Midgard', rune: 'ᛗ', color: '#5CC8FF', unit: 'episodes', plan: 'Plan to Watch' },
   { key: 'screen', label: 'Jotunheim', short: 'Jotunheim', rune: 'ᚦ', color: '#B59BFF', unit: 'episodes', plan: 'Plan to Watch' },
 ]
-// Same validated status colours as the current page
+// Status colours checked for colour-blind readers
 const STATUS = [
   { key: 'active', label: 'In progress', match: ['watching', 'reading'], color: '#3A8FD9' },
   { key: 'done', label: 'Completed', match: ['completed'], color: '#2FA872' },
@@ -57,7 +57,8 @@ const realmOf = k => REALMS.find(r => r.key === k)
 
 function rangeStart(range, now = new Date()) {
   if (range === 'year') return new Date(now.getFullYear(), 0, 1)
-  if (range === '12m') { const d = new Date(now); d.setFullYear(d.getFullYear() - 1); d.setDate(d.getDate() + 1); d.setHours(0, 0, 0, 0); return d }
+  // Whole months, the same twelve as the bars
+  if (range === '12m') return new Date(now.getFullYear(), now.getMonth() - 11, 1)
   return null
 }
 const finishedAt = e => calendarDate(e.dateCompleted)
@@ -434,7 +435,7 @@ export default function AnalyticsPage() {
 
   const rangeLabel = RANGES.find(r => r.key === range).label.toLowerCase()
   // Only about a year of history is read, so "all time" says where it starts
-  const loggedNote = range === 'all' && histOf.more && hist.length ? `since ${fullDate(hist[hist.length - 1].at)}` : rangeLabel
+  const loggedNote = histOf.more && hist.length && (!from || new Date(hist[hist.length - 1].at) > from) ? `since ${fullDate(hist[hist.length - 1].at)}` : rangeLabel
   const hoursRange = s.rangeEvents.length ? s.rangeMinutes / 60 : null
   const totalHours = s.minutes / 60
   const statusCounts = STATUS.map(st => ({ ...st, n: s.counts[st.key] }))
@@ -546,7 +547,7 @@ export default function AnalyticsPage() {
               <div className="yz-backlog">
                 <div><b className="ya-num">{backlog.planned.length}</b><span>planned</span></div>
                 <div><b className="ya-num">{fmt(backlog.planMinutes / 60)}</b><span>hours to clear</span></div>
-                <div><b className="ya-num">{backlog.weeksToClear ?? '—'}</b><span>{backlog.weeksToClear ? 'weeks at your pace' : 'log more to estimate'}</span></div>
+                <div><b className="ya-num">{backlog.weeksToClear ?? '—'}</b><span>{backlog.weeksToClear ? `${backlog.weeksToClear === 1 ? 'week' : 'weeks'} at your pace` : 'log more to estimate'}</span></div>
               </div>
               {backlog.stalled.length > 0 && (
                 <>
@@ -588,7 +589,7 @@ export default function AnalyticsPage() {
                 <div className="yz-feats">
                   {fame.longest && <div><span>Longest finished</span><TitleCard e={fame.longest}>{fmt(minutesFor(fame.longest) / 60)} hours</TitleCard></div>}
                   {fame.repeat && <div><span>Most revisited</span><TitleCard e={fame.repeat}>{repeatsOf(fame.repeat)}× again</TitleCard></div>}
-                  {fame.fastest && <div><span>Quickest pace</span><TitleCard e={fame.fastest.e}>{progressOf(fame.fastest.e)} {fame.fastest.e.__type === 'manga' ? 'chapters' : 'episodes'} in {fame.fastest.days} days</TitleCard></div>}
+                  {fame.fastest && <div><span>Quickest pace</span><TitleCard e={fame.fastest.e}>{progressOf(fame.fastest.e)} {fame.fastest.e.__type === 'manga' ? 'chapters' : 'episodes'} in {fame.fastest.days} {fame.fastest.days === 1 ? 'day' : 'days'}</TitleCard></div>}
                 </div>
               </Panel>
             )}

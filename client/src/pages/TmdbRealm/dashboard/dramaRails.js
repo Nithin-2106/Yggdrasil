@@ -4,7 +4,7 @@ import { useState, useEffect, useRef, useCallback } from 'react'
 import { safeFetch } from '../../../utils/tmdbSearch'
 import { withCache, Uncached } from '../../../utils/apiCache'
 import { EXPLORE_COUNT } from '../../../utils/explorePick'
-import { ASIAN, isRealmItem, withoutBlocked } from '../../../utils/tmdbRules'
+import { ASIAN, isRealmItem, withoutBlocked, itemKey } from '../../../utils/tmdbRules'
 import { itemDate } from '../entryShared'
 import { loadExplorePool, isoDay } from '../tmdb'
 
@@ -29,11 +29,12 @@ async function settledResults(promises) {
   return settled.flatMap(p => (p.status === 'fulfilled' ? p.value : []))
 }
 
-function dedupeById(items) {
+function dedupe(items) {
   const seen = new Set()
   return items.filter(item => {
-    if (seen.has(item.id)) return false
-    seen.add(item.id)
+    const key = itemKey(item)
+    if (seen.has(key)) return false
+    seen.add(key)
     return true
   })
 }
@@ -81,12 +82,12 @@ const RAIL_SIZE = 45
 // read; if it still yields only a handful, popular dramas that first aired
 // in the last ~60 days top it up.
 async function asianTrending(valid) {
-  let list = dedupeById(await settledResults([1, 2, 3, 4, 5, 6].map(page => tmdbList('trending/tv/week', `page=${page}`)))).filter(valid)
+  let list = dedupe(await settledResults([1, 2, 3, 4, 5, 6].map(page => tmdbList('trending/tv/week', `page=${page}`)))).filter(valid)
   if (list.length < 12) {
     const extra = await settledResults(ASIAN.languages.map(lang =>
       discover(`with_original_language=${lang}&first_air_date.gte=${isoDay(-60)}&first_air_date.lte=${isoDay()}&sort_by=popularity.desc`)
     )).catch(() => [])
-    list = dedupeById([...list, ...extra.filter(valid).sort(byPopularity)])
+    list = dedupe([...list, ...extra.filter(valid).sort(byPopularity)])
   }
   return list
 }
@@ -98,7 +99,7 @@ const asianRecent = async valid => {
       discover(`with_origin_country=${country}&first_air_date.gte=${isoDay(-90)}&first_air_date.lte=${isoDay()}&sort_by=first_air_date.desc&page=${page}`)
     )
   ))
-  return dedupeById(results).filter(valid).sort(newestFirst)
+  return dedupe(results).filter(valid).sort(newestFirst)
 }
 
 // Jotunheim's hold series and movies, taken in turn: their charts can't be
@@ -109,7 +110,7 @@ async function englishTrending(valid) {
   if (charts.every(c => c.status === 'rejected')) throw charts[0].reason
   const [series, movies] = charts.map(c => (c.status === 'fulfilled' ? c.value.filter(valid) : []))
   const mixed = Array.from({ length: Math.max(series.length, movies.length) }, (_, i) => [series[i], movies[i]]).flat().filter(Boolean)
-  return dedupeById(mixed)
+  return dedupe(mixed)
 }
 
 // The newest of the last three months' better-known titles: most English
@@ -120,7 +121,7 @@ async function englishRecent(valid, rules) {
     return [1, 2].map(page =>
       discover(`with_original_language=en&${date}.gte=${isoDay(-90)}&${date}.lte=${isoDay()}&without_genres=${withoutBlocked(rules)}&sort_by=popularity.desc&page=${page}`, kind))
   }))
-  return dedupeById(results).filter(valid).sort(newestFirst)
+  return dedupe(results).filter(valid).sort(newestFirst)
 }
 
 export function createRails(rules) {
@@ -139,8 +140,8 @@ export function createRails(rules) {
       loadTrending().catch(() => []),
       loadRecentlyReleased().catch(() => []),
     ])
-    const onRails = new Set([...trending, ...recent].map(i => i.id))
-    const fresh = pool.filter(i => !onRails.has(i.id))
+    const onRails = new Set([...trending, ...recent].map(itemKey))
+    const fresh = pool.filter(i => !onRails.has(itemKey(i)))
     return fresh.length >= EXPLORE_COUNT * 2 ? fresh : pool
   }
   return { loadTrending, loadRecentlyReleased, loadExplore }

@@ -8,7 +8,6 @@
 import axios from 'axios'
 import { REALM_KEYS, REALM_META, entryHref } from './featureTheme'
 import { matchScore, MATCH_MIN } from '../utils/searchRank'
-import { entryTitles } from '../utils/entryTitles'
 import { isTmdbRealm } from '../utils/tmdbRules'
 import { compareHref, readCompareSet } from '../utils/compare'
 
@@ -76,7 +75,7 @@ if (typeof window !== 'undefined') {
 export function listOptions(q, titles, navigate, limit = 8) {
   if (!String(q || '').trim() || !titles?.length) return []
   return titles
-    .map(e => ({ e, s: matchScore(q, entryTitles(e)) }))
+    .map(e => ({ e, s: matchScore(q, [e.title]) }))
     .filter(x => x.s >= MATCH_MIN)
     .sort((a, b) => b.s - a.s || String(a.e.title).localeCompare(String(b.e.title)))
     .slice(0, limit)

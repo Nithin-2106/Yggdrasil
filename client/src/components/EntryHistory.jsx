@@ -12,7 +12,7 @@ const SHOWN = 8
 
 /** realm, entryId: the list entry's _id. Renders nothing without one. */
 export default function EntryHistory({ realm, entryId, theme }) {
-  const [state, setState] = useState({ loading: true, events: [], error: '' })
+  const [state, setState] = useState({ loading: true, events: [], more: false, error: '' })
   const [all, setAll] = useState(false)
   const [armed, setArmed] = useState(null)
   const [tick, setTick] = useState(0)
@@ -22,8 +22,8 @@ export default function EntryHistory({ realm, entryId, theme }) {
     if (!usable) return undefined
     let live = true
     setState(s => (s.loading ? s : { ...s, loading: true, error: '' }))
-    fetchHistory({ realm, entryId, limit: 200 })
-      .then(r => { if (live) setState({ loading: false, events: r.events, error: '' }) })
+    fetchHistory({ realm, entryId, limit: 500 })
+      .then(r => { if (live) setState({ loading: false, events: r.events, more: r.more, error: '' }) })
       .catch(() => { if (live) setState(s => ({ ...s, loading: false, error: 'Couldn’t load your history.' })) })
     return () => { live = false }
   }, [realm, entryId, usable, tick])
@@ -39,13 +39,14 @@ export default function EntryHistory({ realm, entryId, theme }) {
   const events = useMemo(() => mergeRuns(state.events), [state.events])
   const summary = useMemo(() => {
     const ev = state.events
-    if (!ev.length) return null
+    // With older ones missing, the first isn't known
+    if (!ev.length || state.more) return null
     const oldest = ev[ev.length - 1]
     const finished = ev.find(e => e.kind === 'status' && e.to === 'Completed')
     const days = finished ? Math.max(1, Math.round((new Date(finished.at) - new Date(oldest.at)) / 86400000)) : null
     const sessions = new Set(ev.filter(e => e.kind === 'progress').map(e => new Date(e.at).toDateString())).size
     return { first: oldest.at, finished: finished?.at || null, days, sessions }
-  }, [state.events])
+  }, [state.events, state.more])
 
   if (!usable) return null
 

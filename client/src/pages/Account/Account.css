@@ -24,7 +24,6 @@
 .ya-p strong { color: var(--gold-hi); font-weight: 600; word-break: break-all; }
 .ya-p em { color: var(--text); }
 .ya-small { font-size: 14px; color: var(--dim); }
-.ya-hint { margin: 0; font-family: var(--story); font-size: 13px; color: var(--dim); }
 .ya-divider { height: 1px; background: linear-gradient(90deg, transparent, rgba(201, 168, 76, .3), transparent); }
 .ya-row-end { display: flex; justify-content: flex-end; flex-wrap: wrap; gap: 10px; }
 .ya-inline { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 14px; align-items: end; }

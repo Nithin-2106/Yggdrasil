@@ -1,11 +1,7 @@
 // "Added 3 days ago", with the full date as a tooltip and for screen readers.
 // `short` shows just "3 days ago" (screen readers still hear the label).
 import { relativeTime, fullDate } from '../../utils/display'
-
-const srOnly = {
-  position: 'absolute', width: 1, height: 1, padding: 0, margin: -1,
-  overflow: 'hidden', clip: 'rect(0 0 0 0)', whiteSpace: 'nowrap', border: 0,
-}
+import { srOnly } from '../../components/dashboard/dashKit'
 
 export default function RelTime({ date, label = 'Added', short = false, style }) {
   const rel = relativeTime(date)

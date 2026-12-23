@@ -39,8 +39,7 @@ export function PosterBadge({ color, children, style }) {
 // viewport is genuinely too narrow) so region tabs / refresh buttons sit
 // next to the title on mobile instead of stacking below it.
 export function SectionHeader({ title, rune, count, right, isCompact }) {
-  const { C, FONT, RuneStone, KnotRule, headerWrapCompact } = useDashTheme()
-  const wrap = headerWrapCompact && isCompact
+  const { C, FONT, RuneStone, KnotRule } = useDashTheme()
   return (
     <div style={{ marginBottom: isCompact ? 14 : 20 }}>
       <div style={{
@@ -54,7 +53,7 @@ export function SectionHeader({ title, rune, count, right, isCompact }) {
             fontFamily: FONT.display, fontSize: isCompact ? 13 : 15, fontWeight: 700,
             letterSpacing: isCompact ? '0.16em' : '0.26em', color: C.text, margin: 0,
             textTransform: 'uppercase',
-            ...(headerWrapCompact ? { whiteSpace: wrap ? 'normal' : 'nowrap', minWidth: 0 } : { whiteSpace: 'nowrap' }),
+            whiteSpace: isCompact ? 'normal' : 'nowrap', minWidth: 0, // "Trending Manhwa & Manhua" needs two lines on a phone
           }}>{title}</h2>
           {count > 0 && (
             <span style={{
@@ -262,7 +261,7 @@ export function StatsGrid({ isCompact, children }) {
 }
 
 export function StatCard({ label, value, color, rune, isCompact, wide = false, loading = false }) {
-  const { C, FONT, Filigree, RuneStone, panel, statMemory, statSkeleton } = useDashTheme()
+  const { C, FONT, Filigree, RuneStone, panel, statMemory } = useDashTheme()
   // Rolls from the number shown last time this visit, not from 0
   const memoryKey = `${statMemory}${label.toLowerCase().replace(/[^a-z0-9]+/g, '-')}`
   const [hovered, setHovered] = useState(false)
@@ -304,7 +303,7 @@ export function StatCard({ label, value, color, rune, isCompact, wide = false, l
         {loading ? (
           // Until the list is in, a quiet placeholder of the counter's size:
           // a 0 here would be remembered and the real count would roll up from it
-          <span aria-hidden="true" style={{ display: 'block', width: statSkeleton.w[isCompact ? 0 : 1], height: isCompact ? 28 : 40, borderRadius: statSkeleton.radius, ...shimmerBg(C) }} />
+          <span aria-hidden="true" style={{ display: 'block', width: isCompact ? 30 : 46, height: isCompact ? 28 : 40, borderRadius: 8, ...shimmerBg(C) }} />
         ) : isNumeric ? (
           <Counter
             memoryKey={memoryKey}

@@ -4,7 +4,7 @@ import { episodeProgress } from '../entryShared'
 import { ratingLabel } from '../../../utils/display'
 import RelTime from '../RelTime'
 import { PencilIcon, StarIcon, RewatchIcon } from './icons'
-import { progressText } from './listConfig'
+import { progressLabel } from '../entryShared'
 import { useRealm } from '../realmContext'
 import { FONT } from '../fonts'
 
@@ -136,7 +136,7 @@ export function RewatchDisplay({ count }) {
 
 export function ProgressDisplay({ drama }) {
   const { C } = useRealm()
-  const text = progressText(drama)
+  const text = progressLabel(drama)
   if (!text) return <span style={{ color: C.textDim, fontSize: 14, fontFamily: FONT.display }}>—</span>
   const ep = episodeProgress(drama.episodes)
   return (

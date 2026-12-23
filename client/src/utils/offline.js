@@ -244,7 +244,19 @@ function retryLater() {
   retryTimer = setTimeout(() => { retryTimer = null; flushOutbox() }, retryIn)
   retryIn = Math.min(retryIn * 2, 60000)
 }
-const idMap = {} // offline id → the real one, for entries sent from this tab
+const idMap = {} // offline id → the real one, for entries sent since this page opened
+// One tab sends for all of them; it tells the others the new ids and that
+// their lists are out of date
+let tabs = null
+const tellTabs = message => { try { tabs?.postMessage({ uid: userId(), ...message }) } catch { /* no other tab hears it */ } }
+function onTabMessage({ data }) {
+  if (!data || data.uid !== userId()) return
+  if (data.sent) Object.assign(idMap, data.sent)
+  if (data.synced) {
+    readOutbox(data.uid).then(ops => setStatus({ pending: ops.length }))
+    window.dispatchEvent(new CustomEvent('ygg:offline-synced', { detail: data.synced }))
+  }
+}
 
 // The outbox once `op`, its first entry, has been answered. It is read again
 // first, because an edit can be saved offline while `op` is on its way, and
@@ -281,8 +293,11 @@ export function flushOutbox() {
       const id = op.id && (idMap[op.id] || op.id)
       const url = op.method === 'post' ? op.path : op.path.replace(/[^/]+$/, id)
       try {
-        const res = await axios({ method: op.method, url, data: op.method === 'delete' ? undefined : op.data, _ygReplay: true })
-        if (op.method === 'post' && res.data?._id) idMap[op.entry._id] = res.data._id
+        const res = await axios({ method: op.method, url, data: op.method === 'delete' ? undefined : op.data, _ygReplay: true, headers: { 'X-Changed-At': op.at } })
+        if (op.method === 'post' && res.data?._id) {
+          idMap[op.entry._id] = res.data._id
+          tellTabs({ sent: { [op.entry._id]: res.data._id } })
+        }
         synced++
         types.add(op.type)
       } catch (err) {
@@ -307,7 +322,9 @@ export function flushOutbox() {
     if (!ops.length) retryIn = RETRY
     setStatus({ syncing: false })
     if (synced || failed.length) {
-      window.dispatchEvent(new CustomEvent('ygg:offline-synced', { detail: { synced, failed, types: [...types] } }))
+      const detail = { synced, failed, types: [...types] }
+      window.dispatchEvent(new CustomEvent('ygg:offline-synced', { detail }))
+      tellTabs({ synced: detail })
     }
   }
   flushing = (locks() ? locks().request('ygg-outbox', send) : send()).finally(() => { flushing = null })
@@ -330,9 +347,15 @@ let installed = false
 export function installOffline() {
   if (installed) return
   installed = true
+  if (typeof BroadcastChannel !== 'undefined') {
+    tabs = new BroadcastChannel('ygg-offline')
+    tabs.onmessage = onTabMessage
+  }
 
   axios.interceptors.request.use(async config => {
     const uid = userId()
+    // Whose request it is: an answer after someone else signs in isn't theirs
+    config._ygUid = uid
     const m = pathOf(config)?.match(MEDIA)
     const method = (config.method || 'get').toLowerCase()
     if (!uid || !m || method === 'get' || config._ygReplay) return config
@@ -349,7 +372,7 @@ export function installOffline() {
     async res => {
       const uid = userId()
       const path = pathOf(res.config)
-      if (!uid || !path || res.offlineQueued) return res
+      if (!uid || uid !== res.config._ygUid || !path || res.offlineQueued) return res
       const method = (res.config.method || 'get').toLowerCase()
       const m = path.match(MEDIA)
       try {
@@ -370,6 +393,8 @@ export function installOffline() {
           // The answer is the whole board: keep it under the address it's read from
           const [, , kind, region] = path.split('/')
           await idbSet(`${prefix(uid)}/api/${kind}/${kind === 'top10' ? region : 'list'}`, { data: res.data, at: Date.now() })
+        } else if (method === 'put' && path === '/api/account/smart-lists' && Array.isArray(res.data?.lists)) {
+          await idbSet(prefix(uid) + path, { data: res.data, at: Date.now() })
         } else if (m) {
           // Keep the device copy in step with changes the server accepted
           const type = m[1]
@@ -384,7 +409,7 @@ export function installOffline() {
       const config = err?.config
       const uid = userId()
       const path = pathOf(config)
-      if (!config || !uid || !path || config._ygReplay || !isNetworkError(err)) throw err
+      if (!config || !uid || uid !== config._ygUid || !path || config._ygReplay || !isNetworkError(err)) throw err
       const method = (config.method || 'get').toLowerCase()
       const m = path.match(MEDIA)
 

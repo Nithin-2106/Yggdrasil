@@ -8,6 +8,9 @@ const TOKEN_KEY = 'mimir_token'
 // Last known profile, so a network blip at startup doesn't make you look
 // signed out. Cleared whenever the login ends.
 const USER_KEY = 'ygg:user'
+// Whose login ran out here, so only that person finds their searches again
+const EXPIRED_USER_KEY = 'ygg:expired-user'
+const idOf = u => String(u?.id ?? u?._id ?? '')
 
 function readCachedUser() {
   try { return JSON.parse(localStorage.getItem(USER_KEY)) } catch { return null }
@@ -18,6 +21,13 @@ function rememberUser(u) {
 function forgetLogin() {
   localStorage.removeItem(TOKEN_KEY)
   localStorage.removeItem(USER_KEY)
+}
+// The login ran out by itself: keep what this person was doing for when
+// they're back (see login)
+function loginRanOut() {
+  const id = idOf(readCachedUser())
+  forgetLogin()
+  if (id) localStorage.setItem(EXPIRED_USER_KEY, id)
 }
 
 // What the person signed in was doing, kept on this device by the search
@@ -83,7 +93,7 @@ export function AuthProvider({ children }) {
 
   const expireSession = useCallback(() => {
     if (!localStorage.getItem(TOKEN_KEY)) return
-    forgetLogin()
+    loginRanOut()
     setUser(null)
     setSessionExpired(true)
   }, [setSessionExpired])
@@ -208,7 +218,7 @@ export function AuthProvider({ children }) {
             // Another tab signed in while this was on its way: that login stands
             const now = localStorage.getItem(TOKEN_KEY)
             if (now && now !== token) { if (!cancelled) setUser(readCachedUser()); return }
-            forgetLogin()
+            loginRanOut()
             setSessionExpired(true)
             return
           }
@@ -221,6 +231,9 @@ export function AuthProvider({ children }) {
   }, [setSessionExpired])
 
   const login = (token, userData) => {
+    const before = localStorage.getItem(EXPIRED_USER_KEY)
+    if (before && before !== idOf(userData)) forgetActivity()
+    localStorage.removeItem(EXPIRED_USER_KEY)
     localStorage.setItem(TOKEN_KEY, token)
     rememberUser(userData)
     setUser(userData)
@@ -240,6 +253,7 @@ export function AuthProvider({ children }) {
   const logout = () => {
     clearOfflineData()
     forgetLogin()
+    localStorage.removeItem(EXPIRED_USER_KEY)
     forgetActivity()
     setUser(null)
   }

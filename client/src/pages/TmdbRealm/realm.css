@@ -85,7 +85,7 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .mid-root *, .mid-backdrop * { animation-duration: .01ms !important; animation-iteration-count: 1 !important; animation-delay: 0s !important; transition-duration: .01ms !important; }
+  .mid-root * { animation-duration: .01ms !important; animation-iteration-count: 1 !important; animation-delay: 0s !important; transition-duration: .01ms !important; }
 }
 
 /* My List cover grid: the Dashboard cards' hover (the whole card lifts,

@@ -12,8 +12,6 @@ export const C = {
   aurora:        '#B9A6FF', // lilac aurora
   auroraSoft:    'rgba(185,166,255,0.14)',
   crystal:       '#9AD8FF', // ice light
-  green:         '#C3F08A', // spring leaf
-  greenSoft:     'rgba(195,240,138,0.12)',
   gold:          '#F2CF7E', // Freyr's sunlight
   goldSoft:      'rgba(242,207,126,0.14)',
   red:           '#FF8A9A', // rose
@@ -23,7 +21,6 @@ export const C = {
   textMuted:     '#A9B8CC',
   textDim:       '#74839C',
   borderPrimary: 'rgba(125,242,196,0.18)',
-  borderAurora:  'rgba(185,166,255,0.2)',
   borderGold:    'rgba(242,207,126,0.28)',
   veil:          'rgba(7,11,22,0.86)', // dark glass behind badges on posters
 }

@@ -54,7 +54,14 @@ export default function PersonPage({ personId, onBack }) {
       .map(w => ({ ...w, group: mergeRoles(w.roles) }))
   }, [data.edges])
 
-  if (!id) return <ErrorNotice message="That person link isn't valid." />
+  if (!id) {
+    return (
+      <div>
+        <BackButton onBack={onBack} />
+        <ErrorNotice message="That person link isn't valid." />
+      </div>
+    )
+  }
   if (data.status === 'loading') {
     return (
       <div>

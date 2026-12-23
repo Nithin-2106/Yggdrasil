@@ -29,5 +29,5 @@ export function SearchError({ onRetry, sidePad }) {
 }
 
 export function LoadError({ onRetry, isCompact }) {
-  return <ErrorNotice message="Could not load your Top 10." onRetry={onRetry} compact={isCompact} />
+  return <ErrorNotice message="Couldn’t load your Top 10." onRetry={onRetry} compact={isCompact} />
 }

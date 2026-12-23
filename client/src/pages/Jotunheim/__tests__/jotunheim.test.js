@@ -3,12 +3,14 @@
 import { describe, it, expect, vi, afterEach } from 'vitest'
 import { jotunheim } from '../realm'
 import { midgard } from '../../Midgard/realm'
-import { ASIAN, ENGLISH, inRealm, isRealmItem } from '../../../utils/tmdbRules'
+import { ASIAN, ENGLISH, inRealm, isRealmItem, itemKey } from '../../../utils/tmdbRules'
 import { quickAddPayload } from '../../TmdbRealm/entryShared'
 import { REALM_KEYS, REALM_META, entryHref } from '../../../components/featureTheme'
 import { compareToken, parseCompareIds } from '../../../utils/compare'
 import { previewTarget } from '../../../utils/preview'
 import { parseBackup } from '../../../utils/importers'
+import { describeEvent } from '../../../utils/history'
+import { ageFrom } from '../../TmdbRealm/tmdb'
 import { creditKey, formatOf, genreHref, lengthBand } from '../../Oracle/tasteModel'
 
 const series = { id: 1396, name: 'Breaking Bad', original_language: 'en', origin_country: ['US'], genre_ids: [18], poster_path: '/a.jpg' }
@@ -76,6 +78,17 @@ describe('the shared helpers', () => {
     vi.stubGlobal('window', { location: { origin: 'http://localhost' } })
     const link = { getAttribute: name => (name === 'href' ? '/jotunheim?page=Info&id=603&kind=movie' : null) }
     expect(previewTarget(link)).toEqual({ realm: 'screen', id: '603', kind: 'movie' })
+  })
+  it('tells a series and a movie with the same number apart', () => {
+    expect(itemKey({ id: 5, name: 'A' })).not.toBe(itemKey({ id: 5, title: 'B' }))
+  })
+  it('describes a movie as watched, not as an episode', () => {
+    expect(describeEvent({ realm: 'screen', tmdbKind: 'movie', kind: 'progress', from: 0, to: 1 })).toBe('Watched it')
+    expect(describeEvent({ realm: 'screen', tmdbKind: 'tv', kind: 'progress', from: 0, to: 1 })).toBe('Watched episode 1')
+  })
+  it('counts an age by calendar day', () => {
+    expect(ageFrom('1940-05-10', '2020-05-10')).toBe(80)
+    expect(ageFrom('1940-05-10', '2020-05-09')).toBe(79)
   })
   it('reads its list from a backup, and copes with one made before it existed', () => {
     const file = data => JSON.stringify({ app: 'Yggdrasil', ...data })

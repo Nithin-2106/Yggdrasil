@@ -121,7 +121,7 @@ export function MobileMangaCard({ manga, onEdit, behind, onTag }) {
 
         {manga.customTags?.length > 0 && (
           <span style={{ ...FEATURE_VARS, position: 'relative', zIndex: 2, display: 'flex', minWidth: 0 }}>
-            <TagLine tags={manga.customTags} max={2} onTagClick={onTag} />
+            <TagLine tags={manga.customTags} max={3} onTagClick={onTag} />
           </span>
         )}
 

@@ -1,6 +1,6 @@
 // Account settings: profile, public profile link, sign-in & security,
 // backup / import, and deleting the account. Same look as the Profile page.
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Link, Navigate, useNavigate } from 'react-router-dom'
 import axios from 'axios'
 import { useAuth } from '../../context/AuthContext'
@@ -36,12 +36,11 @@ function Note({ kind = 'error', children }) {
     : <div className="yp-error" role="alert">{Icon.warn}<span>{children}</span></div>
 }
 
-function Input({ id, label, rune, hint, ...rest }) {
+function Input({ id, label, rune, ...rest }) {
   return (
     <div className="yp-field">
       <label className="yp-label" htmlFor={id}><b aria-hidden="true">{rune}</b>{label}</label>
       <input id={id} className="yp-input" {...rest} />
-      {hint && <p className="ya-hint">{hint}</p>}
     </div>
   )
 }
@@ -276,7 +275,6 @@ function BackupSection() {
   const [anilistType, setAnilistType] = useState('anime')
   const [plan, setPlan] = useState(null) // { batches: [{type, entries}], unmatched: [] }
   const [status, setStatus] = useState({}) // { busy, step, error, done }
-  const fileRef = useRef(null)
 
   const download = async () => {
     setDownloading(true); setDlError('')
@@ -296,7 +294,7 @@ function BackupSection() {
     }
   }
 
-  const reset = () => { setPlan(null); setStatus({}); if (fileRef.current) fileRef.current.value = '' }
+  const reset = () => { setPlan(null); setStatus({}) }
 
   const readFile = async file => {
     if (!file) return
@@ -344,7 +342,6 @@ function BackupSection() {
       }
       setStatus({ done: results })
       setPlan(null)
-      if (fileRef.current) fileRef.current.value = ''
     } catch (err) {
       setStatus({ error: fail(err, 'The import stopped partway. Entries already added are kept; running it again skips them.') })
     }
@@ -367,7 +364,7 @@ function BackupSection() {
       <h3 className="ya-h3">Import</h3>
       <div className="ya-seg" role="radiogroup" onKeyDown={radioKeys} aria-label="Import from">
         {[['backup', 'Yggdrasil backup'], ['mal', 'MyAnimeList'], ['anilist', 'AniList']].map(([k, label]) => (
-          <button key={k} type="button" role="radio" aria-checked={source === k} className={source === k ? 'is-on' : ''}
+          <button key={k} type="button" role="radio" aria-checked={source === k} className={source === k ? 'is-on' : ''} disabled={status.busy}
             onClick={() => { setSource(k); reset() }}>{label}</button>
         ))}
       </div>
@@ -380,8 +377,9 @@ function BackupSection() {
               : <>On MyAnimeList go to <em>Profile → Export</em>, export your anime or manga list, then choose that file here (.xml or .xml.gz). Titles are matched to AniList.</>}
           </p>
           <label className="ya-file">
-            <input ref={fileRef} type="file" accept={source === 'backup' ? '.json,application/json' : '.xml,.gz,application/xml,text/xml'}
-              onChange={e => readFile(e.target.files?.[0])} disabled={status.busy} />
+            <input type="file" accept={source === 'backup' ? '.json,application/json' : '.xml,.gz,application/xml,text/xml'}
+              // Emptied at once, so choosing the same file again tries again
+              onChange={e => { const file = e.target.files?.[0]; e.target.value = ''; readFile(file) }} disabled={status.busy} />
             <span>Choose file</span>
           </label>
         </div>
@@ -395,7 +393,7 @@ function BackupSection() {
               <span className="yp-label"><b aria-hidden="true">ᛚ</b>List</span>
               <div className="ya-seg is-small" role="radiogroup" onKeyDown={radioKeys} aria-label="Which list">
                 {[['anime', 'Anime'], ['manga', 'Manga']].map(([k, l]) => (
-                  <button key={k} type="button" role="radio" aria-checked={anilistType === k} className={anilistType === k ? 'is-on' : ''} onClick={() => setAnilistType(k)}>{l}</button>
+                  <button key={k} type="button" role="radio" aria-checked={anilistType === k} className={anilistType === k ? 'is-on' : ''} disabled={status.busy} onClick={() => setAnilistType(k)}>{l}</button>
                 ))}
               </div>
             </div>
@@ -403,7 +401,7 @@ function BackupSection() {
           <div className="ya-row-end"><Btn busy={status.busy} busyLabel="Reading…" disabled={!anilistName.trim()}>Read list</Btn></div>
         </form>
       )}
-      <p className="ya-p ya-small">MyDramaList has no export, so dramas can only come from a Yggdrasil backup.</p>
+      <p className="ya-p ya-small">MyDramaList has no export, so dramas, and English series and movies, can only come from a Yggdrasil backup.</p>
 
       {status.busy && <p className="ya-progress" role="status">{status.step}</p>}
       <Note>{status.error}</Note>

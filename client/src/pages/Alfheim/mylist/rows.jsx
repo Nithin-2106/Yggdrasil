@@ -88,7 +88,7 @@ export function AnimeRow({ anime, index, onNavigate, onEdit, onTag, narrow }) {
         </TitleWrap>
         {anime.customTags?.length > 0 && (
           <div className="yf" style={{ ...themeVars(C), paddingLeft: 62, marginTop: 8 }}>
-            <TagLine tags={anime.customTags} max={4} onTagClick={onTag} />
+            <TagLine tags={anime.customTags} max={3} onTagClick={onTag} />
           </div>
         )}
       </td>

@@ -1,4 +1,4 @@
-// Alfheim's Dashboard: the same blueprint as Valhalla's and Midgard's, built
+// Alfheim's Dashboard: the same blueprint as every realm's, built
 // from the shared pieces in components/dashboard (themed by ./dashboard/theme)
 // and Alfheim's own sections in ./dashboard.
 import { usePageTitle } from '../../hooks/usePageTitle'
@@ -41,7 +41,7 @@ export default function Dashboard({ isCompact = false }) {
         {/* A failed list load must not read as an empty list (all zeros) */}
         {error ? (
           <ErrorNotice
-            message="Could not load your list, so your stats can’t be counted."
+            message="Couldn’t load your list, so your stats can’t be counted."
             onRetry={list.reload}
             compact={isCompact}
             style={{ marginBottom: isCompact ? 40 : 60 }}

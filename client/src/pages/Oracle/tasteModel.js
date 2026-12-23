@@ -98,11 +98,11 @@ export function creatorRanks(entries, credits, { prior, limit = 6 } = {}) {
   const get = e => credits?.[creditKey(e)] || null
   const src = e => (isTmdbRealm(e.__type) ? 'tmdb' : 'al')
   const studios = rankGroups(entries, e => (get(e)?.studios || []).map(s => ({
-    key: `studio:${s.id}`, label: s.name, id: s.id, kind: 'studio',
+    key: `studio:${s.id}`, label: s.name, id: s.id,
   })), { prior: p })
   const people = (field) => rankGroups(entries, e => (get(e)?.[field] || []).map(x => ({
     // Same AniList staff id in anime and manga is the same person
-    key: `${src(e)}:${x.id}`, label: x.name, id: x.id, realm: e.__type, kind: field,
+    key: `${src(e)}:${x.id}`, label: x.name, id: x.id, realm: e.__type,
   })), { prior: p })
   const withRoles = (rows, field) => rows.map(r => {
     const roles = new Map()
@@ -122,11 +122,7 @@ export function creatorRanks(entries, credits, { prior, limit = 6 } = {}) {
 }
 
 /** Has any rated entry got credits loaded? */
-export function creditCoverage(entries, credits) {
-  const rated = entries.filter(e => ratingOf(e) != null)
-  const have = rated.filter(e => credits?.[creditKey(e)]).length
-  return { rated: rated.length, have }
-}
+export const creditCoverage = (entries, credits) => entries.some(e => ratingOf(e) != null && credits?.[creditKey(e)])
 
 // ── you vs. the crowd ───────────────────────────────────────────────────────
 const HOT_TAKE = 1.5
@@ -156,7 +152,7 @@ export function crowdModel(entries, credits, { minGenre = 3 } = {}) {
     .map(r => ({ genre: r.genre, n: r.diffs.length, offset: mean(r.diffs) }))
     .filter(r => Math.abs(r.offset - offset) >= 0.4)
     .sort((a, b) => Math.abs(b.offset - offset) - Math.abs(a.offset - offset))
-  return { n, ready: true, pairs, offset, above, below, agree, byGenre }
+  return { n, ready: true, offset, above, below, agree, byGenre }
 }
 
 /** 'kinder', 'harder' or 'even': the same call for the headline and the panel. */
@@ -243,22 +239,22 @@ export function originOf(e) {
 }
 
 const SPOT_DIMS = [
-  { key: 'length', title: 'Length', of: lengthBand, say: (b, p) => `Your sweet spot is ${b.label}: ${fmtScore(b.avg)} on average across ${plural(b.n, 'title')}, against ${fmtScore(p)} overall.` },
-  { key: 'era', title: 'Era', of: e => eraOf(e), say: b => `The ${b.label} suit you best: ${fmtScore(b.avg)} across ${plural(b.n, 'title')}.` },
-  { key: 'format', title: 'Format', of: formatOf, say: b => `${capitalise(b.label)} land best with you, at ${fmtScore(b.avg)} across ${plural(b.n, 'title')}.` },
-  { key: 'origin', title: 'Origin', of: originOf, say: b => `Stories from ${b.label} score highest with you: ${fmtScore(b.avg)} across ${plural(b.n, 'title')}.` },
+  { key: 'length', title: 'Length', of: lengthBand },
+  { key: 'era', title: 'Era', of: e => eraOf(e) },
+  { key: 'format', title: 'Format', of: formatOf },
+  { key: 'origin', title: 'Origin', of: originOf },
 ]
 /**
  * For each dimension (length, era, format, origin): the groups by your
  * average and, when two or more groups have enough titles to compare, the
- * best one in a sentence.
+ * best one.
  */
 export function sweetSpots(entries, { prior } = {}) {
   const p = prior ?? overview(entries).mean
   return SPOT_DIMS.map(d => {
     const rows = rankGroups(entries, e => [d.of(e)], { prior: p })
     const best = rows.length >= 2 ? rows[0] : null
-    return { key: d.key, title: d.title, rows, best, sentence: best ? d.say(best, p) : null }
+    return { key: d.key, title: d.title, rows, best }
   })
 }
 
@@ -274,8 +270,7 @@ export function comfortModel(entries, { prior } = {}) {
     const k = normTag(t)
     return k ? { key: k, label: k } : null
   }), { prior: p }).filter(t => t.avg >= p)
-  const tagged = entries.some(e => (e.customTags || []).some(t => normTag(t)))
-  return { rewatched, tags, tagged }
+  return { rewatched, tags }
 }
 export function tagSentence(t) {
   return `When you tag something #${t.label}, you rate it ${fmtScore(t.avg)} on average (${plural(t.n, 'title')}).`
@@ -326,7 +321,7 @@ export function blindSpotSentence(b) {
  * One sentence about you, as parts ({ text } or { em }) so the page can
  * highlight the names. Each clause appears only when the data backs it.
  */
-export function headline({ entries, credits, crowd, creators, prior }) {
+export function headline({ entries, crowd, creators, prior }) {
   const ov = overview(entries)
   if (!ov.enough) return null
   const p = prior ?? ov.mean
@@ -348,7 +343,7 @@ export function headline({ entries, credits, crowd, creators, prior }) {
   }
   if (trusted) clauses.push([{ text: 'trust ' }, { em: trusted.label }, { text: ' above all' }])
   if (!clauses.length) clauses.push([{ text: 'average ' }, { em: fmtScore(ov.mean) }, { text: ` across ${plural(ov.n, 'rated title')}` }])
-  const c = crowd ?? (credits ? crowdModel(entries, credits) : null)
+  const c = crowd
   if (c?.ready) {
     const lean = crowdLean(c.offset)
     if (lean === 'harder') clauses.push([{ text: 'rate harder than most' }])

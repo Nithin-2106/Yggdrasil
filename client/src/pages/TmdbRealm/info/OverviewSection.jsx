@@ -44,7 +44,7 @@ export default function OverviewSection({ data, isFilm, runtime, keywords, myEnt
           const myRows = [
             myEntry.dateStarted   && { label: 'My Start Date', value: formatDate(myEntry.dateStarted),   rune: 'ᛞ' },
             myEntry.dateCompleted && { label: 'My End Date',   value: formatDate(myEntry.dateCompleted), rune: 'ᛞ' },
-            myEntry.rewatchCount > 0 && { label: 'Times Watched', value: `${myEntry.rewatchCount}×`,     rune: 'ᚲ' },
+            myEntry.rewatchCount > 0 && { label: 'Rewatched', value: `${myEntry.rewatchCount}×`,     rune: 'ᚲ' },
             myEntry.platforms?.length > 0 && { label: 'Watching On', value: myEntry.platforms.map((p) => p.name).join(', '), rune: 'ᛚ' },
           ].filter(Boolean)
           if (!myRows.length) return null

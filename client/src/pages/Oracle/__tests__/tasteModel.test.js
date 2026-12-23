@@ -128,8 +128,7 @@ describe('sweet spot', () => {
     const spots = sweetSpots(es)
     const len = spots.find(s => s.key === 'length')
     expect(len.best.label).toMatch(/^short anime/)
-    expect(len.sentence).toBe('Your sweet spot is short anime (up to 13 episodes): 9 on average across 2 titles, against 7.5 overall.')
-    expect(spots.find(s => s.key === 'era').sentence).toBe(null) // one decade only
+    expect(spots.find(s => s.key === 'era').best).toBe(null) // one decade only
   })
 })
 

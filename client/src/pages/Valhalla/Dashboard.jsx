@@ -1,4 +1,4 @@
-// Valhalla's Dashboard: the same blueprint as Alfheim's and Midgard's (only
+// Valhalla's Dashboard: the same blueprint as every realm's (only
 // the realm's colours and wording differ), built from the shared pieces in
 // components/dashboard (themed by ./dashboard/theme) and Valhalla's own
 // sections in ./dashboard.

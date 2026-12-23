@@ -4,14 +4,14 @@
 //   key, name, slug, short   'drama', 'Midgard', 'midgard', 'mid' (storage keys)
 //   rules                    what belongs in it (utils/tmdbRules.js)
 //   C, STATUS_COLOR, RANK_COLOR, searchEnd   its colours
-//   Emblem, Filigree, Backdrop, runes        its ornaments
+//   Emblem, Filigree, Backdrop, rune, runes  its ornaments
 //   types      [{ key, label, short, country?, color }]
 //   hasOrigin  whether entries have an origin besides their format
 //   filters    Search's filter pills after "All": { list, of(item) }
 //   top10      its Top 10 tabs
 //   words      its wording
 import { ratingColor } from '../../utils/display'
-import { inRealm, isRealmItem } from '../../utils/tmdbRules'
+import { isRealmItem } from '../../utils/tmdbRules'
 import { kindOf, quickAddPayload, STATUS_RUNE } from './entryShared'
 import { createListConfig } from './mylist/listConfig'
 import { createTmdbSource } from './archiveSource'
@@ -50,7 +50,6 @@ export function createRealm(config) {
     detectType: item => rules.typeOf(item) || rules.fallbackType(item),
     // An entry's type: its origin, or its format in a realm without origins
     entryType: entry => (hasOrigin ? entry?.type : entry?.format || (kindOf(entry) === 'movie' ? 'Movie' : 'Series')),
-    inRealm: item => inRealm(rules, item),
     isRealmItem: item => isRealmItem(rules, item),
     quickAddPayload: (item, kind, status) => quickAddPayload(item, kind, status, rules),
 
@@ -74,9 +73,7 @@ export function createRealm(config) {
     overlay:      `rgba(${C.rgb.deep},0.88)`,
     searchEnd:    config.searchEnd,
     statMemory:   `${short}-stat-`,
-    statSkeleton: { w: [28, 40], radius: 6 },
     railMemory:   null,
-    headerWrapCompact: false,
   }
   return realm
 }

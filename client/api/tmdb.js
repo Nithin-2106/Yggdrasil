@@ -24,10 +24,10 @@ const ALLOWED_PATHS = [
   /^tv\/\d+(\/(credits|images|videos|keywords|recommendations|watch\/providers))?$/,
   /^tv\/\d+\/season\/\d+$/,
   /^movie\/\d+(\/(credits|images|videos|keywords|recommendations|watch\/providers))?$/,
-  // Film series (Midgard's franchise view) and the genre names for filters
+  // Film series (the franchise view) and the genre names for filters
   /^collection\/\d+$/,
   /^genre\/(tv|movie)\/list$/,
-  // Actor pages (Midgard) and episode details
+  // Actor pages and episode details
   /^person\/\d+$/,
   /^tv\/\d+\/season\/\d+\/episode\/\d+$/,
 ];

@@ -81,7 +81,7 @@ export function Overview({ data, existing, isCompact, sectionStyle }) {
           const myRows = [
             existing.dateStarted   && { label: 'My Start Date', value: formatDate(existing.dateStarted),   rune: 'ᛞ' },
             existing.dateCompleted && { label: 'My End Date',   value: formatDate(existing.dateCompleted), rune: 'ᛞ' },
-            existing.rereadCount > 0 && { label: 'Times Read', value: `${existing.rereadCount}×`,         rune: 'ᚲ' },
+            existing.rereadCount > 0 && { label: 'Reread', value: `${existing.rereadCount}×`,         rune: 'ᚲ' },
             existing.platforms?.length > 0 && { label: 'Reading On', value: <PlatformList platforms={existing.platforms} isCompact={isCompact} />, rune: 'ᛚ' },
           ].filter(Boolean)
           if (!myRows.length) return null

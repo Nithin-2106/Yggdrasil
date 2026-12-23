@@ -49,12 +49,12 @@ function Seal({ rune }) {
 }
 
 // ── Shared field ──────────────────────────────────────────────────────────────
-function Field({ id, rune, label, optional, invalid, hint, password, ...input }) {
+function Field({ id, rune, label, invalid, hint, password, ...input }) {
   const [shown, setShown] = useState(false)
   return (
     <div className="yp-field">
       <label className="yp-label" htmlFor={id}>
-        <b aria-hidden="true">{rune}</b>{label}{optional && <em>(optional)</em>}
+        <b aria-hidden="true">{rune}</b>{label}
       </label>
       <div className="yp-control">
         <input
@@ -619,7 +619,7 @@ function ProfileView() {
             className="yp-gate"
             style={{ '--accent': r.accent, '--i': i }}
             onClick={() => navigate(r.path)}
-            aria-label={`Enter ${r.name}, realm of ${r.sub}${counts[r.id] != null ? `, ${counts[r.id]} titles` : ''}`}
+            aria-label={`Enter ${r.name}, realm of ${r.sub}${counts[r.id] != null ? `, ${counts[r.id]} ${counts[r.id] === 1 ? 'title' : 'titles'}` : ''}`}
           >
             <span className="yp-gate-art"><img src={r.image} alt="" loading="lazy" /></span>
             <svg className="yp-gate-frame" viewBox="0 0 100 136" preserveAspectRatio="none" aria-hidden="true">
@@ -629,7 +629,7 @@ function ProfileView() {
               <span className="yp-gate-rune">{r.rune}</span>
               <span className="yp-gate-name">{r.name}</span>
               <span className="yp-gate-sub">{r.sub}</span>
-              <span className="yp-gate-count">{counts[r.id] != null ? <><b>{counts[r.id]}</b> titles</> : '·'}</span>
+              <span className="yp-gate-count">{counts[r.id] != null ? <><b>{counts[r.id]}</b> {counts[r.id] === 1 ? 'title' : 'titles'}</> : '·'}</span>
             </span>
           </button>
         ))}
