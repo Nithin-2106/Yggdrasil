@@ -323,7 +323,6 @@ export default function Top10Board({ adapter, showUndo, isCompact }) {
         <HorizontalScroll
           memoryKey={adapter.railMemoryKey}
           isCompact={isCompact}
-          scrollAmount={isCompact ? 380 : 480}
           gap="6px" paddingTop="18px" paddingBottom="6px"
         >
           {entries.map((entry, i) => (

@@ -1,12 +1,14 @@
-// "Readers also recommend": AniList's community recommendations for a
+// "You may also like": AniList's community recommendations for a
 // title, best-rated first, as a rail of cover links. Loaded only once the
 // section comes near the screen; adult titles follow the reader's choice.
 import { useEffect, useState } from 'react'
+import Section from '../../components/info/Section'
 import { C, FONT } from './theme'
+import { look } from './look'
 import { ErrorNotice } from './StatusNotes'
 import { fetchRecommendations } from './anilistExtra'
 import { visibleMedia, useWhenVisible } from './extraUtil'
-import { SectionHead, CoverCard, Rail, RailSkeleton } from './extras'
+import { CoverCard, Rail, RailSkeleton } from './extras'
 
 function ThumbIcon() {
   return (
@@ -16,7 +18,7 @@ function ThumbIcon() {
   )
 }
 
-export default function CommunityRecs({ anilistId, isCompact, sectionStyle }) {
+export default function CommunityRecs({ anilistId, isCompact }) {
   const [ref, visible] = useWhenVisible('400px')
   const [state, setState] = useState({ status: 'loading', nodes: [] })
   const [attempt, setAttempt] = useState(0)
@@ -38,8 +40,7 @@ export default function CommunityRecs({ anilistId, isCompact, sectionStyle }) {
 
   if (state.status === 'idle' && !items.length) return <div ref={ref} />
   return (
-    <section ref={ref} className="val-section" style={sectionStyle} aria-labelledby="val-recs-h">
-      <SectionHead id="val-recs-h" as="h3" title="Readers also recommend" rune="ᚷ" count={items.length} isCompact={isCompact} />
+    <Section ref={ref} look={look} title="You may also like" rune="ᚷ" count={items.length}>
       {state.status === 'loading' ? <RailSkeleton width={width} count={isCompact ? 3 : 7} /> : state.status === 'error' ? (
         <ErrorNotice compact message="Couldn't load recommendations." onRetry={() => { setState({ status: 'loading', nodes: [] }); setAttempt(a => a + 1) }} />
       ) : (
@@ -61,6 +62,6 @@ export default function CommunityRecs({ anilistId, isCompact, sectionStyle }) {
           })}
         </Rail>
       )}
-    </section>
+    </Section>
   )
 }

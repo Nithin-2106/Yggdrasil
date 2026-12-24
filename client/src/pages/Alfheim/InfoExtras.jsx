@@ -2,10 +2,12 @@
 // with its streaming episodes) and community recommendations. Both come
 // from one request (useInfoExtras), separate from the main title query.
 import { useMemo, useState, useId } from 'react'
+import Section from '../../components/info/Section'
 import { C, FONT } from './theme'
+import { look } from './look'
 import { InlineError } from './feedback'
 import { buildEpisodes, untilText } from './extrasUtil'
-import { SectionHead, MediaTile, Rail, TileSkeletons, ChevronIcon } from './extrasUi'
+import { MediaTile, Rail, TileSkeletons, ChevronIcon } from './extrasUi'
 
 const FIRST = 12
 
@@ -31,7 +33,7 @@ function EpisodeRow({ r, now }) {
             : <span style={{ color: r.next ? C.primary : C.textMuted }}>Airs {airText(r.airingAt)} · {untilText(r.airingAt, now)}</span>)}
           {r.url && (
             <a href={r.url} target="_blank" rel="noopener noreferrer" aria-label={`Watch episode ${r.episode} on ${r.site || 'the streaming site'} (opens a new tab)`} style={{ textDecoration: 'none' }}>
-              Watch on {r.site || 'site'} ↗
+              Watch on {r.site || 'site'}
             </a>
           )}
         </div>
@@ -40,7 +42,7 @@ function EpisodeRow({ r, now }) {
   )
 }
 
-export function EpisodeList({ extras, sectionStyle }) {
+export function EpisodeList({ extras }) {
   const [open, setOpen] = useState(true)
   const [all, setAll] = useState(false)
   const listId = useId()
@@ -59,16 +61,15 @@ export function EpisodeList({ extras, sectionStyle }) {
   const shown = all ? rows : rows.slice(start, start + FIRST)
 
   return (
-    <section className="alf-section" style={sectionStyle} aria-labelledby={`${listId}-h`}>
-      <SectionHead
-        id={`${listId}-h`} title="Episodes" rune="ᛖ" count={rows.length}
-        right={(
-          <button type="button" className="alf-x-btn" onClick={() => setOpen(o => !o)} aria-expanded={open} aria-controls={listId}>
-            {open ? 'Hide' : 'Show'}
-            <span style={{ display: 'inline-flex', transform: `rotate(${open ? -90 : 90}deg)` }}><ChevronIcon size={11} /></span>
-          </button>
-        )}
-      />
+    <Section
+      look={look} title="Episodes" rune="ᛖ" count={rows.length}
+      right={(
+        <button type="button" className="alf-x-btn" onClick={() => setOpen(o => !o)} aria-expanded={open} aria-controls={listId}>
+          {open ? 'Hide' : 'Show'}
+          <span style={{ display: 'inline-flex', transform: `rotate(${open ? -90 : 90}deg)` }}><ChevronIcon size={11} /></span>
+        </button>
+      )}
+    >
       {open && (
         <div id={listId}>
           {start > 0 && !all && <div style={{ fontSize: 12, color: C.textDim, marginBottom: 10, fontFamily: FONT.display, letterSpacing: '0.06em' }}>Showing episodes {shown[0].episode}–{shown[shown.length - 1].episode}</div>}
@@ -85,25 +86,23 @@ export function EpisodeList({ extras, sectionStyle }) {
           {cut && all && <div style={{ fontSize: 12, color: C.textDim, marginTop: 10, textAlign: 'center' }}>AniList lists more aired episodes than shown here.</div>}
         </div>
       )}
-    </section>
+    </Section>
   )
 }
 
-export function CommunityRecs({ extras, isCompact, sectionStyle }) {
+export function CommunityRecs({ extras, isCompact }) {
   const w = isCompact ? 112 : 140
   if (extras.status === 'error') {
     return (
-      <section style={sectionStyle}>
-        <SectionHead title="Fans Also Like" rune="ᚷ" />
+      <Section look={look} title="You may also like" rune="ᚷ">
         <InlineError message="Couldn’t load episodes and recommendations from AniList." onRetry={extras.retry} />
-      </section>
+      </Section>
     )
   }
   const items = extras.data?.recommendations || []
   if (extras.status === 'ready' && !items.length) return null
   return (
-    <section className="alf-section" style={sectionStyle} aria-label="Community recommendations">
-      <SectionHead title="Fans Also Like" rune="ᚷ" count={items.length} />
+    <Section look={look} title="You may also like" rune="ᚷ" count={items.length}>
       {extras.status !== 'ready'
         ? <TileSkeletons count={isCompact ? 3 : 7} width={w} />
         : (
@@ -114,6 +113,6 @@ export function CommunityRecs({ extras, isCompact, sectionStyle }) {
           </Rail>
         )}
       {extras.status === 'ready' && <div style={{ fontSize: 12, color: C.textDim, fontFamily: FONT.story, fontStyle: 'italic' }}>Recommended by AniList members; the number is how many agreed.</div>}
-    </section>
+    </Section>
   )
 }

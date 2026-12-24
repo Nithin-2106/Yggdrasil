@@ -14,7 +14,6 @@ import ComingSoon from './ComingSoon'
 import { useRealm } from './realmContext'
 import { useAiring } from './dashboard/useAiring'
 import { InlineError } from './dashboard/RailStates'
-import StatsRow from './dashboard/StatsRow'
 import { TrendingSection, RecentlyReleasedSection } from './dashboard/Rails'
 import CurrentlyWatchingSection from './dashboard/WatchingSection'
 import ThisWeekSection from './dashboard/ThisWeekSection'
@@ -50,14 +49,10 @@ export default function Dashboard({ isCompact = false }) {
       <div style={{ width: '100%', minWidth: 0 }}>
         {/* Spotlight: this week's trending dramas (same cached request as the rail) */}
         <DashHero isCompact={isCompact} />
-        {/* Stats render while loading (zeros fill in); a failed load shows an
-            error with Retry instead of misleading zero counts. */}
-        {listError ? (
+        {listError && (
           <div className="mid-section" style={{ marginBottom: isCompact ? 40 : 60 }}>
-            <InlineError text="Couldn’t load your list, so your stats and Currently Watching are hidden." onRetry={retryList} isCompact={isCompact} />
+            <InlineError text="Couldn’t load your list, so the rows made from it are hidden." onRetry={retryList} isCompact={isCompact} />
           </div>
-        ) : (
-          <StatsRow dramas={dramas} loading={loading || authLoading} isCompact={isCompact} />
         )}
         <TrendingSection isCompact={isCompact} />
         {listReady && <CurrentlyWatchingSection dramas={dramas} airing={airing} onEdit={setEditing} isCompact={isCompact} />}

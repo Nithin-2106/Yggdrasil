@@ -78,8 +78,6 @@ export const ENGLISH = {
   entryFields: (item, kind) => ({ format: screenFormat(item, kind) }),
 }
 
-export const isAnimated = item => genreIds(item).includes(ANIMATION)
-
 /** Is this TMDB list item one of the realm's (poster or not)? */
 export function inRealm(rules, item) {
   if (!item || item.id == null || item.adult) return false

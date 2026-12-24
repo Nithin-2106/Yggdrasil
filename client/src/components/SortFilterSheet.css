@@ -1,0 +1,58 @@
+/* My List's Sort & filter window (SortFilterSheet.jsx), on a carved board */
+.sfs-back { position: fixed; inset: 0; z-index: 1200; display: grid; place-items: center; padding: 24px; background: rgba(4, 4, 8, .76); animation: sfs-in .2s ease-out; }
+.sfs { display: flex; flex-direction: column; width: min(720px, 100%); max-height: min(780px, 100dvh - 48px); padding-top: 18px; border-radius: 6px; outline: none; animation: sfs-up .3s cubic-bezier(.16, 1, .3, 1); }
+.sfs header { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 16px 16px 4px 28px; }
+.sfs h2 { margin: 0; font-size: 27px; line-height: 1.15; }
+.sfs-x { display: grid; place-items: center; width: 44px; height: 44px; padding: 0; border: 0; border-radius: 50%; background: none; color: var(--yf-muted); cursor: pointer; }
+.sfs-x:hover { color: var(--yf-gold); background: var(--yf-gold-soft); }
+.sfs-scroll { min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 0 28px 26px; }
+/* The order the list is in, as a sentence */
+.sfs-say { margin: 0; min-height: 28px; font: 500 20px/1.4 "Cormorant Garamond", Georgia, serif; color: var(--yf-muted); }
+.sfs-say b { font-weight: 700; color: var(--yf-gold); }
+.sfs section { margin-top: 24px; }
+.sfs h3 { margin: 0; font: 700 16px/1.3 "Cinzel", Georgia, serif; color: var(--yf-text); }
+.sfs-hint { margin: 3px 0 14px; font: 500 17px/1.35 "Cormorant Garamond", Georgia, serif; color: var(--yf-muted); }
+
+/* Planks: what to sort by */
+.sfs-planks { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.sfs-planks button {
+  position: relative; display: flex; align-items: center; gap: 12px; min-height: 58px; padding: 8px 14px; border-radius: 4px; cursor: pointer; text-align: left;
+  border: 1px solid rgba(255, 255, 255, .09); background: linear-gradient(180deg, rgba(255, 255, 255, .055), rgba(0, 0, 0, .12)); color: var(--yf-muted);
+  font: 600 13.500px/1.25 "Cinzel", Georgia, serif; transition: border-color .2s, background-color .2s; -webkit-tap-highlight-color: transparent; touch-action: manipulation;
+}
+.sfs-planks button > svg:first-child { flex: none; opacity: .75; }
+.sfs-planks button > svg:last-child:not(:first-child) { flex: none; width: 16px; height: 16px; margin-left: auto; }
+.sfs-planks span { min-width: 0; }
+.sfs small { display: block; margin-top: 2px; font: 500 15px/1.15 "Cormorant Garamond", Georgia, serif; letter-spacing: 0; color: var(--yf-muted); }
+.sfs-planks button:hover { border-color: rgba(255, 255, 255, .3); color: var(--yf-text); }
+.sfs-planks button[aria-pressed="true"] { border-color: var(--yf-gold); color: var(--yf-gold); background: linear-gradient(180deg, color-mix(in srgb, var(--yf-gold) 17%, transparent), color-mix(in srgb, var(--yf-gold) 5%, transparent)); }
+.sfs-planks button[aria-pressed="true"] small { color: color-mix(in srgb, var(--yf-gold) 78%, var(--yf-text)); }
+
+/* Shields: which types to show, painted when they do */
+.sfs-types { display: flex; flex-wrap: wrap; gap: 6px 14px; margin-top: 12px; }
+.sfs-types button { display: flex; align-items: center; gap: 11px; min-height: 54px; padding: 6px 12px 6px 6px; border: 0; border-radius: 30px; background: none; cursor: pointer; text-align: left; font: 600 13.500px/1.2 "Cinzel", Georgia, serif; color: var(--yf-text); -webkit-tap-highlight-color: transparent; }
+.sfs-types button:hover { background: rgba(255, 255, 255, .06); }
+.sfs-types button[aria-pressed="false"] { color: var(--yf-dim); }
+.sfs-types button[aria-pressed="false"] small { color: var(--yf-dim); }
+.sfs-paint { fill: var(--c); }
+.sfs-rim { fill: none; stroke: var(--c); stroke-width: 2.4; }
+.sfs-boss { fill: #15131a; stroke: var(--c); stroke-width: 1.8; }
+
+.sfs footer { display: flex; justify-content: flex-end; gap: 10px; padding: 14px 28px; border-top: 1px solid var(--cv-line); background: rgba(0, 0, 0, .22); border-radius: 0 0 6px 6px; }
+.sfs button:focus-visible { outline: 2px solid var(--yf-gold); outline-offset: 2px; }
+
+@keyframes sfs-in { from { opacity: 0; } }
+@keyframes sfs-up { from { transform: translateY(24px); } }
+@media (max-width: 639px) {
+  .sfs-back { place-items: end stretch; padding: 0; }
+  .sfs { width: 100%; max-height: 92dvh; border-radius: 10px 10px 0 0; }
+  .sfs header { padding: 12px 8px 2px 18px; }
+  .sfs h2 { font-size: 23px; }
+  .sfs-scroll { padding: 0 18px 22px; }
+  .sfs-planks { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 7px; }
+  .sfs-planks button { gap: 9px; padding: 8px 10px; font-size: 12.500px; }
+  .sfs-planks button > svg:first-child { width: 17px; height: 17px; }
+  .sfs footer { padding: 12px 18px max(12px, env(safe-area-inset-bottom)); border-radius: 0; }
+  .sfs footer .is-main { flex: 1; }
+}
+@media (prefers-reduced-motion: reduce) { .sfs-back, .sfs { animation: none; } .sfs-planks button { transition: none; } }

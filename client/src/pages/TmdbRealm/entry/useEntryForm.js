@@ -1,7 +1,9 @@
 // The add/edit form's state and actions: fields, season and status rules,
 // the cover override, platforms, the dirty check, save and delete.
 import { useState, useMemo, useRef, useCallback, useEffect } from 'react'
+import { useNavigate, useLocation } from 'react-router-dom'
 import axios from 'axios'
+import { useAuth } from '../../../context/AuthContext'
 import { todayInputDate, normKind } from '../entryShared'
 import { safeHttpUrl } from '../../../utils/safeUrl'
 import { fetchTvSlim } from '../../../utils/tmdbSearch'
@@ -65,7 +67,6 @@ export function useEntryForm({ tmdbData, existingEntry: existingProp, kind, onCo
   const setEp = (k, v) => setForm((f) => ({ ...f, episodes: { ...f.episodes, [k]: v === '' ? null : Number(v) } }))
   // Whether episodes watched was typed in this session (a season change keeps it then)
   const typedCurrent = useRef(false)
-  const markCurrentTyped = () => { typedCurrent.current = true }
   // Season n (null = the whole show): the total becomes that season's episode
   // count and watched resets to 0, unless it was typed (see applySeason).
   const pickSeason = (n) => {
@@ -92,6 +93,16 @@ export function useEntryForm({ tmdbData, existingEntry: existingProp, kind, onCo
     if (isDirty && !window.confirm('Discard your unsaved changes?')) return
     onClose()
   }, [isDirty, saving, deleting, onClose])
+
+  // The session can end while the form is open (a 401 elsewhere signs the
+  // user out). The form stays as typed; this offers a way back in.
+  const { user, loading: authLoading } = useAuth()
+  const navigate = useNavigate()
+  const location = useLocation()
+  const signIn = () => {
+    if (isDirty && !window.confirm('Discard your unsaved changes?')) return
+    navigate('/profile', { state: { from: location.pathname + location.search } })
+  }
 
   // What a status filled in by itself (see applyStatus)
   const autoFilled = useRef({})
@@ -144,7 +155,7 @@ export function useEntryForm({ tmdbData, existingEntry: existingProp, kind, onCo
             setInitialForm(stored)
             setForm(kept.form)
             setNotice(kept.any || coverTyped
-              ? 'This was already in your list — your changes are kept on top of your saved entry. Press Update to save them.'
+              ? 'This was already in your list — your changes are kept on top of your saved entry. Press Save changes to keep them.'
               : 'This was already in your list — showing your entry.')
             setSaving(false)
             return
@@ -173,11 +184,16 @@ export function useEntryForm({ tmdbData, existingEntry: existingProp, kind, onCo
   }
 
   return {
-    existingEntry, notice, myList, isDirty, isFilm, title, year,
-    form, set, setEp, markCurrentTyped, seasonList, multiSeason, pickSeason, setStatus,
-    coverOverride, setCover, coverTyped, coverSrc, setCoverBroken, canRestorePoster, restoreTmdbPoster,
-    platName, setPlatName, platUrl, setPlatUrl, addPlat, removePlat,
+    entry: existingEntry, notice, title, year, form, set, setStatus, setDate: set,
+    counter: isFilm ? null : {
+      ...form.episodes, setCurrent: v => { typedCurrent.current = true; setEp('current', v) }, setTotal: v => setEp('total', v),
+      fill: () => setEp('current', form.episodes.total),
+    },
+    seasonList: multiSeason ? seasonList : [], pickSeason,
+    times: [form.rewatchCount, v => set('rewatchCount', v)],
+    coverOverride, setCover, coverTyped, coverSrc, setCoverBroken, restoreCover: canRestorePoster ? restoreTmdbPoster : null,
+    platName, setPlatName, platUrl, setPlatUrl, addPlat, removePlat, tagEntries: myList.entries,
     saving, deleting, confirmDelete, error,
-    requestClose, handleSave, handleDelete,
+    requestClose, signedOut: !authLoading && !user, signIn, save: handleSave, remove: handleDelete,
   }
 }

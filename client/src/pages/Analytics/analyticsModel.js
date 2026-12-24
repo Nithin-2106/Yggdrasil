@@ -16,7 +16,7 @@ const LAYERS = [
   { key: 'screen', color: '#b77cf0' },
 ]
 // Checked for colour-blind readers too
-export const STATUS = [
+const STATUS = [
   { key: 'active', label: 'In progress', match: ['watching', 'reading'], color: '#3A8FD9' },
   { key: 'done', label: 'Completed', match: ['completed'], color: '#2FA872' },
   { key: 'hold', label: 'On hold', match: ['on hold'], color: '#C08A1E' },
@@ -24,11 +24,11 @@ export const STATUS = [
   { key: 'plan', label: 'Planned', match: ['plan to watch', 'plan to read'], color: '#9B7BEA' },
 ]
 
-export const statusOf = e => STATUS.find(s => s.match.includes(String(e.status || '').toLowerCase()))?.key || 'plan'
+const statusOf = e => STATUS.find(s => s.match.includes(String(e.status || '').toLowerCase()))?.key || 'plan'
 export const progressOf = e => (e.__type === 'manga' ? e.chapters?.current : e.episodes?.current) || 0
 export const totalOf = e => (e.__type === 'manga' ? e.chapters?.total : e.episodes?.total) || null
 export const repeatsOf = e => (e.__type === 'manga' ? e.rereadCount : e.rewatchCount) || 0
-const isFilm = e => e.format === 'Movie' || e.tmdbKind === 'movie'
+export const isFilm = e => e.format === 'Movie' || e.tmdbKind === 'movie'
 const finishedAt = e => calendarDate(e.dateCompleted)
 
 export function minutesFor(e) {

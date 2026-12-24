@@ -11,7 +11,6 @@ export const VAL_DASH = {
   shade:        '12,8,6',
   overlay:      'rgba(7,4,3,0.88)',
   searchEnd:    '#E8803C',
-  statMemory:   'val-stat-',
   // How far each rail was scrolled, for this tab, so Back from an Info page
   // lands on the same posters
   railMemory:   'val:rail:',

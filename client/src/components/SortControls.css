@@ -1,9 +1,14 @@
-/* My List's sort headers and options (SortControls.jsx) */
-.yms-th:hover { color: var(--yms-text) !important; }
-.yms-th-hint { opacity: .35; transition: opacity .2s; }
-.yms-th:hover .yms-th-hint, .yms-th:focus-visible .yms-th-hint { opacity: 1; }
-
-/* The Sort & filter sheet (SortFilterSheet.jsx) */
-.yms-sheet { animation: yms-rise .35s cubic-bezier(.16, 1, .3, 1); }
-@keyframes yms-rise { from { opacity: 0; transform: translateY(14px); } }
-@media (prefers-reduced-motion: reduce) { .yms-th-hint { transition: none; } .yms-sheet { animation: none; } }
+/* My List's sortable column headers (SortControls.jsx) */
+.yms-th { padding: 0; border-bottom: 1px solid var(--yf-line-gold); text-align: left; }
+.yms-th button, .yms-th span {
+  display: flex; align-items: center; gap: 6px; width: 100%; min-height: 52px; padding: 0 12px; border: 0; background: none;
+  font: 700 12px/1 "Cinzel", Georgia, serif; letter-spacing: .04em; white-space: nowrap; color: var(--yf-muted);
+}
+.yms-th.is-center button, .yms-th.is-center span { justify-content: center; }
+.yms-th button { cursor: pointer; }
+.yms-th button:hover { color: var(--yf-text); }
+.yms-th svg { flex: none; opacity: .35; transition: opacity .2s; }
+.yms-th button:hover svg, .yms-th button:focus-visible svg, .yms-th[data-on] svg { opacity: 1; }
+.yms-th[data-on] { border-color: var(--yf-gold); background: linear-gradient(180deg, transparent, var(--yf-gold-soft)); }
+.yms-th[data-on] button { color: var(--yf-gold); }
+@media (prefers-reduced-motion: reduce) { .yms-th svg { transition: none; } }

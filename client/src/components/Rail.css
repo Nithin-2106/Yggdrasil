@@ -1,0 +1,22 @@
+.rail { position: relative; min-width: 0; }
+.rail-row {
+  display: flex; gap: 16px; width: 100%; box-sizing: border-box; padding: 14px 2px;
+  overflow-x: auto; overflow-y: hidden; overscroll-behavior-x: contain;
+  scrollbar-width: none;
+  /* Drawn once onto its own layer and slid, instead of drawn again each frame */
+  will-change: transform; isolation: isolate;
+}
+.rail-row::-webkit-scrollbar { display: none; }
+/* Nothing lights up under the pointer while the row is on the move */
+.rail-row[data-moving] > * { pointer-events: none; }
+.rail-arrow {
+  position: absolute; z-index: 10; translate: 0 -50%; display: grid; place-items: center; width: 40px; height: 40px; padding: 0;
+  border-radius: 50%; border: 1px solid var(--rl-line); color: var(--rl-c); cursor: pointer;
+  background: color-mix(in srgb, var(--rl-glass) 92%, transparent); box-shadow: 0 6px 20px rgba(0, 0, 0, .6);
+  transition: border-color .2s;
+}
+.rail-arrow.is-left { left: 6px; }
+.rail-arrow.is-right { right: 6px; }
+.rail-arrow:hover { border-color: var(--rl-c); }
+@media (hover: none), (pointer: coarse) { .rail-arrow { display: none; } }
+@media (max-width: 767px) { .rail-row { gap: 10px; } }

@@ -20,7 +20,7 @@ function ThisWeekDay({ day, items, isCompact }) {
 
   return (
     <div style={{
-      flexShrink: 0, width: isCompact ? 168 : 'auto', minWidth: 0, scrollSnapAlign: 'start', boxSizing: 'border-box',
+      flexShrink: 0, width: isCompact ? 168 : 'auto', minWidth: 0, boxSizing: 'border-box',
       position: 'relative', borderRadius: 14, padding: '12px 10px',
       background: isToday
         ? `radial-gradient(120% 70% at 50% 0%, ${C.gold}1c, transparent 70%), linear-gradient(180deg, rgba(${C.rgb.raised},0.78), rgba(${C.rgb.panel},0.62))`

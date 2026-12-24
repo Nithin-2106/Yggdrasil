@@ -6,8 +6,9 @@ import { C, FONT } from '../theme'
 import { RetryIcon } from '../StatusNotes'
 import { readHiddenLedgers, setLedgerHidden, ledgerDate } from './infoUtils'
 import { forgetLatest } from '../chaptersBehind'
-import { tinyLabel } from './styleBits'
-import { SectionDivider, Panel, SkeletonBlock } from './infoUi'
+import { tinyLabel, shimmerBg } from './styleBits'
+import Section from '../../../components/info/Section'
+import { look } from '../look'
 
 function LedgerTile({ label, rune, value, sub, color = C.text }) {
   return (
@@ -27,7 +28,7 @@ function LedgerTile({ label, rune, value, sub, color = C.text }) {
 // has no confident match, or when the reader says the match is the wrong
 // series (remembered per AniList id on this device). When MangaUpdates
 // can't be reached, a one-line notice offers a retry.
-export default function ReleaseLedger({ media, isCompact, sectionStyle }) {
+export default function ReleaseLedger({ media, isCompact }) {
   const [state, setState] = useState({ id: null, match: null, loading: true })
   const [attempt, setAttempt] = useState(0)
   const [hidden, setHidden] = useState(() => readHiddenLedgers().includes(media.id))
@@ -75,7 +76,7 @@ export default function ReleaseLedger({ media, isCompact, sectionStyle }) {
 
   if (hidden) {
     return (
-      <div className="val-section" style={{ ...noteLine, ...sectionStyle }}>
+      <div style={noteLine}>
         <span>The MangaUpdates ledger is hidden for this title.</span>
         <button ref={showAgain} type="button" onClick={unhide} style={smallBtn}>SHOW IT AGAIN</button>
       </div>
@@ -88,7 +89,7 @@ export default function ReleaseLedger({ media, isCompact, sectionStyle }) {
   if (m === MU_UNAVAILABLE) {
     if (offline) return null
     return (
-      <div className="val-section" role="status" style={{ ...noteLine, ...sectionStyle }}>
+      <div role="status" style={noteLine}>
         <span>MangaUpdates unavailable</span>
         <button type="button" onClick={retry} style={{ ...smallBtn, color: C.primary, borderColor: `${C.primary}55` }}>
           <RetryIcon size={12} />
@@ -100,12 +101,11 @@ export default function ReleaseLedger({ media, isCompact, sectionStyle }) {
 
   if (loading) {
     return (
-      <section className="val-section" style={sectionStyle} aria-busy="true">
-        <SectionDivider title="Release Ledger" rune="ᚲ" right="MangaUpdates" />
+      <Section look={look} title="Release ledger" rune="ᚲ" right="From MangaUpdates">
         <div style={{ display: 'grid', gridTemplateColumns: `repeat(auto-fill, minmax(${isCompact ? 140 : 168}px, 1fr))`, gap: 10 }}>
-          {Array.from({ length: isCompact ? 4 : 6 }).map((_, i) => <SkeletonBlock key={i} h="66px" style={{ borderRadius: 12 }} />)}
+          {Array.from({ length: isCompact ? 4 : 6 }).map((_, i) => <div key={i} style={{ height: 66, borderRadius: 12, ...shimmerBg }} />)}
         </div>
-      </section>
+      </Section>
     )
   }
   if (!m) return null
@@ -129,8 +129,7 @@ export default function ReleaseLedger({ media, isCompact, sectionStyle }) {
   const matchedLabel = `${m.title || 'Unknown title'}${m.year ? ` (${m.year})` : ''}`
 
   return (
-    <section className="val-section" style={sectionStyle}>
-      <SectionDivider title="Release Ledger" rune="ᚲ" right="MangaUpdates" />
+    <Section look={look} title="Release ledger" rune="ᚲ" right="From MangaUpdates">
       <div style={{ display: 'flex', flexDirection: 'column', gap: 26 }}>
         <div style={{ marginTop: -10, fontSize: 13, color: C.textDim, overflowWrap: 'anywhere' }}>
           <span style={{ fontFamily: FONT.display, fontSize: 10, letterSpacing: '0.2em', color: C.textMuted, marginRight: 8 }}>MATCHED:</span>
@@ -191,7 +190,7 @@ export default function ReleaseLedger({ media, isCompact, sectionStyle }) {
           {m.releases.length > 0 && (
             <div style={{ minWidth: 0 }}>
               <div style={{ ...tinyLabel, marginBottom: 10 }}>ᚾ Latest Releases</div>
-              <Panel accent={C.primary} style={{ padding: '6px 0' }}>
+              <div style={{ padding: '6px 0', borderRadius: 12, border: '1px solid rgba(255,255,255,0.07)', background: 'rgba(26,18,14,0.6)' }}>
                 <ul style={{ margin: 0, padding: 0, listStyle: 'none' }}>
                   {m.releases.map((r, i) => (
                     <li key={`${r.chapter}-${r.date}-${i}`} style={{ display: 'grid', gridTemplateColumns: 'minmax(0,auto) minmax(0,1fr) auto', alignItems: 'baseline', gap: isCompact ? 10 : 14, padding: isCompact ? '11px 14px' : '11px 18px', borderTop: i ? '1px solid rgba(255,255,255,0.06)' : 'none' }}>
@@ -205,7 +204,7 @@ export default function ReleaseLedger({ media, isCompact, sectionStyle }) {
                     </li>
                   ))}
                 </ul>
-              </Panel>
+              </div>
             </div>
           )}
         </div>
@@ -221,6 +220,6 @@ export default function ReleaseLedger({ media, isCompact, sectionStyle }) {
           </div>
         )}
       </div>
-    </section>
+    </Section>
   )
 }

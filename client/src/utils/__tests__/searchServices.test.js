@@ -1,10 +1,10 @@
-// The realm searches (AniList anime + manga, TMDB dramas) with fetch mocked:
+// The Top 10 pickers' searches (AniList anime + manga, TMDB dramas) with fetch mocked:
 // re-ranking, looser retries when nothing matched, the request budget, and
 // "couldn't reach the service" kept apart from "no results".
 import { describe, it, expect, vi, afterEach } from 'vitest'
-import { searchAnimePage, searchAnime } from '../anilistAnimeSearch'
-import { searchMangaPage } from '../anilistSearch'
-import { searchTmdbWithMeta, searchTmdbPage } from '../tmdbSearch'
+import { searchAnime } from '../anilistAnimeSearch'
+import { searchManga } from '../anilistSearch'
+import { searchTmdb } from '../tmdbSearch'
 import { fallbackTerms, keepRelevant, rankResults, cleanSearchTerm, anilistTitles, ANILIST_RANK, MATCH_MIN, matchScore } from '../searchRank'
 
 afterEach(() => vi.unstubAllGlobals())
@@ -13,17 +13,17 @@ afterEach(() => vi.unstubAllGlobals())
 const media = (id, english, romaji, popularity = 100, synonyms = []) =>
   ({ id, title: { english, romaji, native: null }, synonyms, popularity, coverImage: { large: `c${id}` } })
 
-// `pages(search, page)` gives the media for one request; records every call
+// `pages(search)` gives the media for one request; records every call
 function mockAniList(pages) {
   const calls = []
   vi.stubGlobal('fetch', vi.fn(async (url, init) => {
     const body = JSON.parse(init.body)
     calls.push({ query: body.query, ...body.variables })
-    const res = pages(body.variables.search, body.variables.page)
+    const res = pages(body.variables.search)
     if (res === 'fail') return { status: 500, ok: false, headers: { get: () => null }, json: async () => ({}) }
     return {
       status: 200, ok: true, headers: { get: () => null },
-      json: async () => ({ data: { Page: { pageInfo: { hasNextPage: !!res.next }, media: res.media } } }),
+      json: async () => ({ data: { Page: { media: res.media } } }),
     }
   }))
   return calls
@@ -38,13 +38,13 @@ describe('AniList anime search', () => {
         media(3, 'Demon Slayer: Kimetsu no Yaiba Mugen Train Arc', 'Kimetsu no Yaiba: Mugen Ressha-hen', 370000),
       ],
     }))
-    const res = await searchAnimePage('  Demon   SLAYER ')
+    const res = await searchAnime('  Demon   SLAYER ')
     expect(calls).toHaveLength(1)
     expect(calls[0].query).toContain('synonyms')
     expect(calls[0].query).toContain('isAdult: false')
     expect(calls[0].search).toBe('demon slayer')
-    expect(res.items[0].id).toBe(2)
-    expect(res.items.map(m => m.id).indexOf(1)).toBeGreaterThan(0)
+    expect(res[0].id).toBe(2)
+    expect(res.map(m => m.id).indexOf(1)).toBeGreaterThan(0)
   })
 
   it('sends accents folded away', async () => {
@@ -53,32 +53,23 @@ describe('AniList anime search', () => {
     expect(calls[0].search).toBe('pokemon')
   })
 
-  it('retries with a looser term when nothing matched, and pages through that term', async () => {
-    const calls = mockAniList((search, page) => {
-      if (search === 'jujutsu' && page === 1) return { media: [media(10, 'Jujutsu Kaisen 0', 'Jujutsu Kaisen 0', 200), media(11, 'JUJUTSU KAISEN', 'Jujutsu Kaisen', 1000)], next: true }
-      if (search === 'jujutsu' && page === 2) return { media: [media(12, 'Jujutsu Kaisen Season 2', 'Jujutsu Kaisen 2nd Season', 500)] }
-      return { media: [] }
-    })
-    const res = await searchAnimePage('jujutsu kaisn')
+  it('retries with a looser term when nothing matched', async () => {
+    const calls = mockAniList(search => ({ media: search === 'jujutsu' ? [media(10, 'Jujutsu Kaisen 0', 'Jujutsu Kaisen 0', 200), media(11, 'JUJUTSU KAISEN', 'Jujutsu Kaisen', 1000)] : [] }))
+    const res = await searchAnime('jujutsu kaisn')
     expect(calls.map(c => c.search)).toEqual(['jujutsu kaisn', 'jujutsu'])
-    expect(res.term).toBe('jujutsu')
-    expect(res.items[0].id).toBe(11)
-    expect(res.hasNextPage).toBe(true)
-    const more = await searchAnimePage('jujutsu kaisn', 2)
-    expect(calls.at(-1)).toMatchObject({ search: 'jujutsu', page: 2 })
-    expect(more.items.map(m => m.id)).toEqual([12])
+    expect(res[0].id).toBe(11)
   })
 
   it('gives up after two looser tries (three requests at most)', async () => {
     const calls = mockAniList(() => ({ media: [] }))
-    const res = await searchAnimePage('qwxzv plorth snarfle')
+    const res = await searchAnime('qwxzv plorth snarfle')
     expect(calls.length).toBeLessThanOrEqual(3)
-    expect(res.items).toEqual([])
+    expect(res).toEqual([])
   })
 
   it('rejects when AniList cannot be reached (an error, not "no results")', async () => {
     mockAniList(() => 'fail')
-    await expect(searchAnimePage('offline anime query')).rejects.toThrow()
+    await expect(searchAnime('offline anime query')).rejects.toThrow()
   })
 })
 
@@ -87,24 +78,24 @@ describe('AniList manga search', () => {
     const calls = mockAniList(search => (search === 'solo'
       ? { media: [media(20, 'Kotaro Lives Alone', 'Kotarou wa Hitorigurashi', 50000), media(21, 'Solo Leveling', 'Na Honjaman Level Up', 290000), media(22, 'Solo Camping for Two', 'Futari Solo Camp', 20000)] }
       : { media: [] }))
-    const res = await searchMangaPage('solo levling')
+    const res = await searchManga('solo levling')
     expect(calls[0].query).toContain('format_not_in: [NOVEL, MUSIC]')
     expect(calls.map(c => c.search)).toEqual(['solo levling', 'levling', 'solo'])
-    expect(res.media[0].id).toBe(21)
+    expect(res[0].id).toBe(21)
     // Found by a looser term: titles that don't match what was typed at all go
-    expect(res.media.map(m => m.id)).not.toContain(20)
+    expect(res.map(m => m.id)).not.toContain(20)
   })
 
   it('resolves null when AniList cannot be reached', async () => {
     mockAniList(() => 'fail')
-    await expect(searchMangaPage('offline manga query')).resolves.toBeNull()
+    await expect(searchManga('offline manga query')).resolves.toBeNull()
   })
 
   it('keeps 18+ titles out unless asked for', async () => {
     const calls = mockAniList(() => ({ media: [{ ...media(30, 'Adult one', 'Adult one'), isAdult: true }, media(31, 'Adult two', 'Adult two')] }))
-    const res = await searchMangaPage('adult')
+    const res = await searchManga('adult')
     expect(calls[0].query).toContain('isAdult: false')
-    expect(res.media.map(m => m.id)).toEqual([31])
+    expect(res.map(m => m.id)).toEqual([31])
   })
 })
 
@@ -137,56 +128,46 @@ describe('TMDB drama search', () => {
         show(4, 'Crash Landing: Variety Special', { genre_ids: [10764] }),
       ],
     }))
-    const res = await searchTmdbWithMeta('crash landing')
-    expect(res.results.map(r => r.id)).toEqual([3, 2])
+    const res = await searchTmdb('crash landing')
+    expect(res.map(r => r.id)).toEqual([3, 2])
     // Page 1 held few Asian dramas, but there's no page 2: one request
     expect(calls).toHaveLength(1)
-    expect(res.nextPage).toBeNull()
   })
 
   it('keeps an alternative-title match TMDB returned ("goblin")', async () => {
     mockTmdb(() => ({ results: [show(5, 'Guardian: The Lonely and Great God', { original_name: '쓸쓸하고 찬란하神-도깨비', popularity: 60 })] }))
-    const res = await searchTmdbWithMeta('goblin')
-    expect(res.results.map(r => r.id)).toEqual([5])
+    const res = await searchTmdb('goblin')
+    expect(res.map(r => r.id)).toEqual([5])
   })
 
   it('loads page 2 when page 1 held few Asian dramas, and stays within three requests', async () => {
     const calls = mockTmdb((q, page) => (page === 1
       ? { results: [show(6, 'The Untamed', { origin_country: ['CN'], original_language: 'zh' })], total: 7 }
       : { results: [show(7, 'Untamed Love')], total: 7 }))
-    const res = await searchTmdbWithMeta('the untamed')
+    const res = await searchTmdb('the untamed')
     expect(calls.map(c => c.page)).toEqual([1, 2])
-    expect(res.results[0].id).toBe(6)
-    expect(res.nextPage).toBe(3)
+    expect(res[0].id).toBe(6)
   })
 
   it('retries with a looser term when nothing Asian turned up', async () => {
     const calls = mockTmdb(q => (q === 'crash landing'
       ? { results: [show(3, 'Crash Landing on You')] }
       : { results: [] }))
-    const res = await searchTmdbWithMeta('Crash Landing on Yu!')
+    const res = await searchTmdb('Crash Landing on Yu!')
     expect(calls.length).toBeLessThanOrEqual(3)
     expect(calls.at(-1).query).toBe('crash landing')
-    expect(res.term).toBe('crash landing')
-    expect(res.results.map(r => r.id)).toEqual([3])
+    expect(res.map(r => r.id)).toEqual([3])
   })
 
-  it('pages "Load more" through the term that found the results', async () => {
-    const calls = mockTmdb((q, page) => {
-      if (q === 'hospital playlist') return page === 1 ? { results: [show(8, 'Hospital Playlist')], total: 1 } : { results: [] }
-      return { results: [] }
-    })
-    // Same request shape for a films search: page 1 of the typed term only
-    const first = await searchTmdbWithMeta('hospital playlist', 'movie')
+  it('searches films when asked', async () => {
+    const calls = mockTmdb(() => ({ results: [show(8, 'Hospital Playlist')] }))
+    await searchTmdb('hospital playlist', 'movie')
     expect(calls[0].path).toBe('search/movie')
-    expect(first.nextPage).toBeNull()
-    const none = await searchTmdbPage('hospital playlist', 600)
-    expect(none.results).toEqual([])
   })
 
   it('rejects when TMDB cannot be reached', async () => {
     mockTmdb(() => 'fail')
-    await expect(searchTmdbWithMeta('offline drama query')).rejects.toThrow()
+    await expect(searchTmdb('offline drama query')).rejects.toThrow()
   })
 })
 

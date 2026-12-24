@@ -1,0 +1,25 @@
+/* The carved look the realms' own windows and pages share: dark planed wood
+   under a plaited border, in the realm's colours (--yf-*, featureTheme.js). */
+:root {
+  --plait: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='40' height='16'%3E%3Cg fill='none'%3E%3Cpath d='M0 12C10 12 10 4 20 4S30 12 40 12' stroke='%230d0d12' stroke-width='6.4'/%3E%3Cpath d='M0 12C10 12 10 4 20 4S30 12 40 12' stroke='%23a98f62' stroke-width='3'/%3E%3Cpath d='M0 4C10 4 10 12 20 12S30 4 40 4' stroke='%230d0d12' stroke-width='6.4'/%3E%3Cpath d='M0 4C10 4 10 12 20 12S30 4 40 4' stroke='%23a98f62' stroke-width='3'/%3E%3Cpath d='M22 4.3C27 5.5 29 11 38 11.9' stroke='%230d0d12' stroke-width='6.4'/%3E%3Cpath d='M20 4C30 4 30 12 40 12' stroke='%23a98f62' stroke-width='3'/%3E%3C/g%3E%3C/svg%3E");
+  --plait-up: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='40'%3E%3Cg fill='none' transform='matrix(0 1 1 0 0 0)'%3E%3Cpath d='M0 12C10 12 10 4 20 4S30 12 40 12' stroke='%230d0d12' stroke-width='6.4'/%3E%3Cpath d='M0 12C10 12 10 4 20 4S30 12 40 12' stroke='%23a98f62' stroke-width='3'/%3E%3Cpath d='M0 4C10 4 10 12 20 12S30 4 40 4' stroke='%230d0d12' stroke-width='6.4'/%3E%3Cpath d='M0 4C10 4 10 12 20 12S30 4 40 4' stroke='%23a98f62' stroke-width='3'/%3E%3Cpath d='M22 4.3C27 5.5 29 11 38 11.9' stroke='%230d0d12' stroke-width='6.4'/%3E%3Cpath d='M20 4C30 4 30 12 40 12' stroke='%23a98f62' stroke-width='3'/%3E%3C/g%3E%3C/svg%3E");
+}
+.cv-board {
+  --cv-line: color-mix(in srgb, var(--yf-gold) 34%, transparent);
+  position: relative; color: var(--yf-text);
+  background: repeating-linear-gradient(90deg, rgba(0, 0, 0, .22) 0 1px, rgba(255, 255, 255, .014) 1px 2px, transparent 2px 74px), linear-gradient(180deg, var(--yf-surface-2), var(--yf-surface) 40%, var(--yf-bg));
+  box-shadow: 0 0 0 1px #08080c, 0 0 0 2px var(--cv-line), 0 30px 80px rgba(0, 0, 0, .7);
+}
+.cv-board::before { content: ""; position: absolute; z-index: 1; inset: 0 0 auto; height: 18px; border-radius: inherit; border-bottom-left-radius: 0; border-bottom-right-radius: 0; background: var(--plait) center / 40px 16px repeat-x, #0d0d12; border-bottom: 1px solid var(--cv-line); pointer-events: none; }
+.cv-head { font-family: "Metamorphous", "Cinzel", Georgia, serif; font-weight: 400; color: var(--yf-text); }
+/* A plank to press; `is-main` is the one thing to do */
+.cv-btn {
+  display: inline-flex; align-items: center; justify-content: center; gap: 9px; min-height: 48px; padding: 0 22px; border-radius: 5px; cursor: pointer; text-decoration: none; text-align: center;
+  border: 1px solid rgba(255, 255, 255, .16); background: rgba(255, 255, 255, .035); font: 700 13.500px/1.2 "Cinzel", Georgia, serif; letter-spacing: .03em; color: var(--yf-text);
+  transition: border-color .2s, background-color .2s, color .2s; -webkit-tap-highlight-color: transparent; touch-action: manipulation;
+}
+.cv-btn:hover { border-color: var(--yf-gold); }
+.cv-btn.is-main { border-color: var(--yf-gold); background: var(--yf-gold); color: #14100a; }
+.cv-btn.is-main:hover { background: color-mix(in srgb, var(--yf-gold) 84%, #fff); }
+.cv-btn:disabled { opacity: .55; cursor: default; }
+@media (prefers-reduced-motion: reduce) { .cv-btn { transition: none; } }

@@ -13,9 +13,9 @@ const KINDS = ['tv', 'movie']
 // ── Midgard's types: a country, series or films, or both at once ─────────────
 const COUNTRIES = [
   { key: 'all',      label: 'All',      langs: ['ko', 'zh', 'cn', 'ja'] },
-  { key: 'korean',   label: 'Korean',   langs: ['ko'] },
-  { key: 'chinese',  label: 'Chinese',  langs: ['zh', 'cn'] },
-  { key: 'japanese', label: 'Japanese', langs: ['ja'] },
+  { key: 'korean',   label: 'Korean',   langs: ['ko'],       typeKey: 'Kdrama' },
+  { key: 'chinese',  label: 'Chinese',  langs: ['zh', 'cn'], typeKey: 'Cdrama' },
+  { key: 'japanese', label: 'Japanese', langs: ['ja'],       typeKey: 'Jdrama' },
 ]
 const GROUPS = [
   { id: 'both',   label: 'Series and films', kinds: KINDS,     noun: '' },
@@ -30,7 +30,7 @@ const ASIAN_GROUPS = GROUPS.map(g => ({
     label: c.label,
     // The closed dropdown says both: "Korean films"
     full: g.noun ? `${c.label} ${g.noun}` : c.label,
-    kinds: g.kinds, langs: c.langs,
+    kinds: g.kinds, langs: c.langs, typeKey: c.typeKey,
   })),
 }))
 
@@ -41,8 +41,8 @@ const ENGLISH_GROUPS = [{
   types: [
     { value: 'all',      label: 'All',     kinds: KINDS },
     { value: 'series',   label: 'Series',  kinds: ['tv'] },
-    { value: 'films',    label: 'Movie',   kinds: ['movie'], without: TV_MOVIE },
-    { value: 'specials', label: 'Special', kinds: ['movie'], genre: TV_MOVIE },
+    { value: 'films',    label: 'Movie',   kinds: ['movie'], typeKey: 'Movie', without: TV_MOVIE },
+    { value: 'specials', label: 'Special', kinds: ['movie'], typeKey: 'Special', genre: TV_MOVIE },
   ].map(t => ({ ...t, langs: ['en'] })),
 }]
 
@@ -105,10 +105,8 @@ export function isLongRunningShow(item) {
     && (item.genre_ids || []).every(g => STORYLESS.has(g))
 }
 
-/** discover/tv or discover/movie params for a page of a view of `type`. */
-function tmdbParams(rules, type, kind, view, page) {
-  const date = dateField(kind)
-  const today = isoDay()
+/** What every discover request of a realm asks: its language, type and genres. */
+function baseParams(rules, type, kind, genres) {
   const p = {
     with_original_language: type.langs.join('|'),
     without_genres: [withoutBlocked(rules), type.without].filter(Boolean).join(','),
@@ -117,6 +115,16 @@ function tmdbParams(rules, type, kind, view, page) {
   }
   // Scripted series and miniseries (TMDB's types 4 and 2)
   if (kind === 'tv') { p.with_type = '2|4'; p.without_keywords = WRESTLING }
+  const ids = [type.genre, ...genres.map(g => genreOf(g)[kind])].filter(Boolean)
+  if (ids.length) p.with_genres = ids.length > 1 ? ids.join(',') : ids[0]
+  return p
+}
+
+/** discover/tv or discover/movie params for a page of a view of `type`. */
+function tmdbParams(rules, type, kind, view, page) {
+  const date = dateField(kind)
+  const today = isoDay()
+  const p = baseParams(rules, type, kind, view.genre ? [view.genre] : [])
   let from = null
   let to = view.tab === 'upcoming' ? null : today
   switch (view.tab) {
@@ -144,8 +152,6 @@ function tmdbParams(rules, type, kind, view, page) {
   }
   if (from) p[`${date}.gte`] = from
   if (to) p[`${date}.lte`] = to
-  const genres = [type.genre, view.genre && genreOf(view.genre)[kind]].filter(Boolean)
-  if (genres.length) p.with_genres = genres.length > 1 ? genres.join(',') : genres[0]
   p.page = page
   return p
 }
@@ -200,15 +206,21 @@ export function createTmdbSource(rules, { path, typeLabel }) {
     to: `${path}?page=Info&id=${item.id}${kind === 'movie' ? '&kind=movie' : ''}`,
   })
 
+  const kindsOf = (type, genres = []) => types.get(type).kinds.filter(k => genres.every(g => genreOf(g)[k]))
   return {
     site: 'TMDB',
+    toItem,
+    kindsOf,
+    baseParams: (kind, type, genres) => baseParams(rules, types.get(type), kind, genres),
+    // The Genre filter's names for a title's TMDB genres
+    genresIn: (item, kind) => genresIn(rules).filter(g => g[kind] && (item.genre_ids || []).includes(g[kind])).map(g => g.value),
+    isType: (item, value) => { const t = types.get(value); return t.kinds.includes(item.kind) && (!t.typeKey || t.typeKey === item.typeKey) },
     typeGroups: groups.map(g => ({ id: g.id, label: g.label, options: g.types.map(({ value, label, full }) => ({ value, label, full })) })),
     genresFor: type => genresOf(rules, (types.get(type) || types.get('all')).kinds),
     params,
     // cursor: one queue per kind, { kind, next, done, items: [{ rank, item }] }
     async loadPage(view, cursor, signal) {
-      const queues = cursor || types.get(view.type).kinds
-        .filter(k => !view.genre || genreOf(view.genre)[k])
+      const queues = cursor || kindsOf(view.type, view.genre ? [view.genre] : [])
         .map(kind => ({ kind, next: 1, done: false, items: [] }))
       const filled = await Promise.all(queues.map(async q => {
         if (q.items.length || q.done) return q

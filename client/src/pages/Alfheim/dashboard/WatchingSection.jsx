@@ -43,7 +43,7 @@ function WatchingCard({ anime, isCompact, airing, now }) {
       onMouseLeave={() => setHovered(false)}
       style={{
         ...linkReset, display: 'block',
-        flexShrink: 0, width: w, borderRadius: RADIUS, scrollSnapAlign: 'start',
+        flexShrink: 0, width: w, borderRadius: RADIUS, 
         cursor: canNav ? 'pointer' : 'default',
         transform: hovered ? 'translateY(-8px)' : 'none',
         transition: 'transform .45s cubic-bezier(.16,1,.3,1)',

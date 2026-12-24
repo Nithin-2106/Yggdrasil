@@ -20,8 +20,3 @@ export function useInView(margin = '300px') {
   }, [seen, margin])
   return [ref, seen]
 }
-
-/** prefers-reduced-motion, read once per call (for scroll behaviour). */
-export function reducedMotion() {
-  return typeof window !== 'undefined' && !!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
-}

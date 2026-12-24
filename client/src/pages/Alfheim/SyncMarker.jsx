@@ -11,14 +11,6 @@ function ClockIcon({ size = 11 }) {
   )
 }
 
-function CloudOffIcon() {
-  return (
-    <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" style={{ flexShrink: 0 }}>
-      <path d="M7 18h10.5a3.5 3.5 0 0 0 .6-6.95A5.5 5.5 0 0 0 7.6 9.1 4.5 4.5 0 0 0 7 18z" /><path d="M4 4l16 16" />
-    </svg>
-  )
-}
-
 export function SyncMarker({ entry, compact = false }) {
   if (!entry?.pendingSync) return null
   return (
@@ -33,23 +25,6 @@ export function SyncMarker({ entry, compact = false }) {
     >
       <ClockIcon size={compact ? 10 : 11} />
       Waiting to sync
-    </span>
-  )
-}
-
-export function OfflineNote() {
-  return (
-    <span
-      role="status"
-      title="No connection: this is the copy kept on this device"
-      style={{
-        display: 'inline-flex', alignItems: 'center', gap: 6,
-        fontFamily: FONT.story, fontStyle: 'italic', fontSize: 14, letterSpacing: 0,
-        textTransform: 'none', color: C.textMuted, whiteSpace: 'nowrap',
-      }}
-    >
-      <span style={{ display: 'inline-flex', color: C.crystal }}><CloudOffIcon /></span>
-      Offline copy — changes will sync
     </span>
   )
 }

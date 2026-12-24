@@ -83,8 +83,20 @@ export function createAnilistSource({ mediaType, types, typeOf, hrefOf }) {
   const count = m => (mediaType === 'ANIME'
     ? (m.episodes > 0 ? `${m.episodes} ep${m.episodes === 1 ? '' : 's'}` : null)
     : (m.chapters > 0 ? `${m.chapters} ch` : null))
+  const toItem = m => ({
+    key: String(m.id),
+    id: m.id,
+    title: m.title?.english || m.title?.romaji || m.title?.native || '',
+    cover: m.coverImage,
+    type: typeOf(m),
+    year: m.startDate?.year || null,
+    score: m.averageScore ? (m.averageScore / 10).toFixed(1) : null,
+    detail: count(m),
+    to: hrefOf(m.id),
+  })
   return {
     site: 'AniList',
+    toItem,
     typeGroups: [{ id: 'type', options: types.map(({ value, label }) => ({ value, label })) }],
     genresFor: () => GENRE_OPTIONS,
     async loadPage(view, cursor) {
@@ -96,17 +108,7 @@ export function createAnilistSource({ mediaType, types, typeOf, hrefOf }) {
         cursor: page + 1,
         // AniList can promise a next page and then send an empty one
         done: !media.length || !data.Page.pageInfo?.hasNextPage,
-        items: media.filter(m => m?.id && (m.coverImage?.large || m.coverImage?.extraLarge)).map(m => ({
-          key: String(m.id),
-          id: m.id,
-          title: m.title?.english || m.title?.romaji || m.title?.native || '',
-          cover: m.coverImage,
-          type: typeOf(m),
-          year: m.startDate?.year || null,
-          score: m.averageScore ? (m.averageScore / 10).toFixed(1) : null,
-          detail: count(m),
-          to: hrefOf(m.id),
-        })),
+        items: media.filter(m => m?.id && (m.coverImage?.large || m.coverImage?.extraLarge)).map(toItem),
       }
     },
   }

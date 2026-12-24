@@ -1,0 +1,147 @@
+// What the Search page asks of TMDB, for Midgard and Jotunheim: the same
+// finder as components/search/anilistFinder.js describes. TMDB keeps series
+// and films apart and sends 20 titles a page, so a search reads every page of
+// both and shows them as one list.
+import { withCache } from '../../utils/apiCache'
+import { fetchTvSlim, mapLimit } from '../../utils/tmdbSearch'
+import { inRealm, itemKind } from '../../utils/tmdbRules'
+import { cleanSearchTerm, fallbackTerms, matchScore, MATCH_MIN } from '../../utils/searchRank'
+import { hasPortrait, splitYear, yearSpan } from '../../components/search/searchModel'
+import { itemTitle, tmdbImg } from './entryShared'
+import { tmdbGet, personPath, isoDay, MINUTE } from './tmdb'
+
+const TTL = 10 * MINUTE
+const KINDS = ['tv', 'movie']
+const AT_ONCE = 6          // requests in flight
+const FIND_PAGES = 12      // per kind and batch: 480 titles read
+const DISCOVER_PAGES = 5
+const MAX_PAGES = 500      // TMDB's own limit
+const GEM_SCORE = 7.5
+// TMDB found it by a name it doesn't send us ("goblin" → Guardian)
+const HIDDEN_NAME = 560
+const RAN_OUT = new Set(['Ended', 'Canceled', 'Cancelled'])
+
+const dateOf = i => i.first_air_date || i.release_date || ''
+
+const page = (path, params) => withCache(`tmdb:find:${path}:${new URLSearchParams(params)}`, TTL, () => tmdbGet(path, params))
+
+// Pages `from`..`to` of a list; one that fails just means fewer titles
+async function readPages(path, params, from, to) {
+  const wanted = Array.from({ length: Math.max(0, to - from + 1) }, (_, i) => from + i)
+  const read = await mapLimit(wanted, AT_ONCE, n => page(path, { ...params, page: n }))
+  return read.flatMap(r => (r.status === 'fulfilled' ? r.value?.results || [] : []))
+}
+
+export function createTmdbFinder(rules, source, { votes }) {
+  const toItem = (raw, kind, place, floor = 0) => ({
+    ...source.toItem(raw, kind),
+    names: [raw.name || raw.title, raw.original_name || raw.original_title].filter(Boolean),
+    altNames: [],
+    genres: source.genresIn(raw, kind),
+    rating: raw.vote_average > 0 ? raw.vote_average : null,
+    // Votes are the steady sign of a following; popularity adds what's new
+    fame: (raw.vote_count || 0) + (raw.popularity || 0) * 3,
+    trusted: (raw.vote_count || 0) >= votes.trusted,
+    date: dateOf(raw),
+    run: !dateOf(raw) || dateOf(raw) > isoDay() ? 'upcoming' : kind === 'movie' ? 'finished' : '',
+    place, floor, raw,
+  })
+  const unique = items => { const seen = new Set(); return items.filter(i => !seen.has(i.key) && seen.add(i.key)) }
+
+  // Every page of `term` in both catalogues, from page `from` on
+  async function sweep(term, from, floor, count = FIND_PAGES) {
+    let next = null
+    const parts = await Promise.all(KINDS.map(async kind => {
+      const params = { query: term, include_adult: 'false' }
+      const first = await page(`search/${kind}`, { ...params, page: from })
+      const total = Math.min(first?.total_pages || 1, MAX_PAGES), last = Math.min(total, from + count - 1)
+      if (last < total) next = from + count
+      const raw = [...(first?.results || []), ...await readPages(`search/${kind}`, params, from + 1, last)]
+      return raw.map((r, i) => ({ r, i })).filter(({ r }) => inRealm(rules, r)).map(({ r, i }) => toItem(r, kind, Math.min(1, ((from - 1) * 20 + i) / 60), floor))
+    }))
+    return { items: unique(parts.flat()), next }
+  }
+
+  async function people(term) {
+    const found = await readPages('search/person', { query: term, include_adult: 'false' }, 1, 2)
+    // Known for something of this realm: a Hollywood actor has no page in Midgard
+    const belongs = p => !p.known_for?.length || p.known_for.some(rules.isOrigin)
+    const seen = new Set()
+    return found.filter(p => p?.id != null && !seen.has(p.id) && seen.add(p.id) && !p.adult && hasPortrait(p.profile_path) && belongs(p)).map(p => ({
+      id: p.id, name: p.name, image: tmdbImg(p.profile_path, 'w185'), to: personPath(p.id), fame: p.popularity || 0,
+      sub: (p.known_for || []).map(itemTitle).filter(Boolean).slice(0, 1)[0] || p.known_for_department,
+      names: [p.name, p.original_name].filter(Boolean), altNames: [],
+    }))
+  }
+
+  return {
+    ...source,
+    isFame: (item, value) => (value === 'known' ? item.raw.vote_count >= votes.known
+      : item.trusted && item.raw.vote_count < votes.gem && item.rating >= GEM_SCORE),
+
+    async find(q, { cursor, quick = false } = {}) {
+      const { text, year } = splitYear(q)
+      const term = cleanSearchTerm(q)
+      if (cursor) return { ...await sweep(cursor.term, cursor.page, HIDDEN_NAME).then(r => ({ ...r, next: r.next && { term: cursor.term, page: r.next } })), characters: [], people: [] }
+      const [titles, persons] = await Promise.all([sweep(term, 1, HIDDEN_NAME, quick ? 1 : FIND_PAGES), quick ? [] : people(term).catch(() => [])])
+      let { items } = titles
+      let next = titles.next && { term, page: titles.next }
+      // Little or nothing: the same words more loosely, and without the year
+      const loose = [...new Set([...(year ? [cleanSearchTerm(text)] : []), ...(items.length < 4 ? fallbackTerms(text) : [])])].filter(t => t !== term).slice(0, 2)
+      for (const words of loose) {
+        const more = await sweep(words, 1, 0, quick ? 1 : FIND_PAGES).catch(() => ({ items: [] }))
+        const near = more.items.filter(i => matchScore(text, i.names) >= MATCH_MIN)
+        items = unique([...items, ...(near.length || items.length ? near : more.items)])
+        if (items.length >= 4 && !year) break
+      }
+      if (!items.length) next = null
+      return { items, characters: [], people: persons, next }
+    },
+
+    async discover(v, cursor) {
+      const from = cursor || 1
+      let next = null
+      const parts = await Promise.all(source.kindsOf(v.type, v.genres).map(async kind => {
+        const params = discoverParams(source, votes, kind, v)
+        if (!params) return []
+        const first = await page(`discover/${kind}`, { ...params, page: from })
+        const total = Math.min(first?.total_pages || 1, MAX_PAGES), last = Math.min(total, from + DISCOVER_PAGES - 1)
+        if (last < total) next = from + DISCOVER_PAGES
+        const raw = [...(first?.results || []), ...await readPages(`discover/${kind}`, params, from + 1, last)]
+        // Asked for by status already, so TMDB's word is taken for it
+        return raw.filter(r => inRealm(rules, r)).map(r => ({ ...toItem(r, kind, 0), ...(v.status && { run: v.status }) }))
+      }))
+      return { items: unique(parts.flat()), next }
+    },
+
+    /** Whether each series is still running, which TMDB's lists don't say. */
+    async runs(items) {
+      const unknown = items.filter(i => !i.run).slice(0, 160)
+      const read = await mapLimit(unknown, AT_ONCE, i => fetchTvSlim(i.id))
+      return new Map(unknown.map((i, n) => [i.key, read[n].status !== 'fulfilled' ? '' : RAN_OUT.has(read[n].value.status) ? 'finished' : 'running']))
+    },
+    kindOf: itemKind,
+  }
+}
+
+/** discover/tv or discover/movie params for the advanced choices; null when that kind has none. */
+export function discoverParams(source, votes, kind, v) {
+  if (kind === 'movie' && v.status === 'running') return null
+  const p = source.baseParams(kind, v.type, v.genres)
+  const date = kind === 'movie' ? 'primary_release_date' : 'first_air_date'
+  const today = isoDay()
+  const [from, to] = yearSpan(v)
+  let gte = from ? `${from}-01-01` : '', lte = to ? `${to}-12-31` : ''
+  if (v.status === 'upcoming') { if (gte < today) gte = isoDay(1) } else if (v.status || v.sort === 'newest') { if (!lte || lte > today) lte = today }
+  if (gte) p[`${date}.gte`] = gte
+  if (lte) p[`${date}.lte`] = lte
+  // TMDB's numbers: 0 returning, 1 planned, 2 in production; 3 ended, 4 cancelled
+  if (kind === 'tv' && v.status === 'running') p.with_status = '0|2'
+  if (kind === 'tv' && v.status === 'finished') p.with_status = '3|4'
+  if (v.score) { p['vote_average.gte'] = v.score; p['vote_count.gte'] = 10 }
+  if (v.fame === 'known') p['vote_count.gte'] = votes.known
+  if (v.fame === 'gem') { p['vote_count.gte'] = votes.trusted; p['vote_count.lte'] = votes.gem - 1; p['vote_average.gte'] = Math.max(Number(v.score) || 0, GEM_SCORE) }
+  if (v.sort === 'rated') p['vote_count.gte'] = Math.max(p['vote_count.gte'] || 0, votes.trusted)
+  p.sort_by = { popular: 'vote_count.desc', rated: 'vote_average.desc', newest: `${date}.desc` }[v.sort] || 'popularity.desc'
+  return p
+}

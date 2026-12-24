@@ -9,6 +9,7 @@ import ProfileIcon from './ProfileIcon'
 import { REALM_META } from './featureTheme'
 import { radioKeys } from '../utils/radioKeys'
 import '@fontsource/metamorphous/400.css'
+import './carved.css'
 import './SagaShell.css'
 
 const PAGES = [['/chronicle', 'Chronicle'], ['/oracle', 'Oracle'], ['/analytics', 'Analytics']]

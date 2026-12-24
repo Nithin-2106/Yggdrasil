@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { detectMangaType, normaliseSearchQuery } from '../anilistSearch'
+import { detectMangaType } from '../anilistSearch'
 
 describe('detectMangaType', () => {
   it('classifies by country of origin', () => {
@@ -16,12 +16,5 @@ describe('detectMangaType', () => {
   it('falls back to Manga', () => {
     expect(detectMangaType({})).toBe('Manga')
     expect(detectMangaType({ countryOfOrigin: 'US' })).toBe('Manga')
-  })
-})
-
-describe('normaliseSearchQuery', () => {
-  it('trims, collapses spaces and lowercases', () => {
-    expect(normaliseSearchQuery('  SOLO   Leveling ')).toBe('solo leveling')
-    expect(normaliseSearchQuery(null)).toBe('')
   })
 })

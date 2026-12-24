@@ -34,7 +34,7 @@ function ReadingCard({ manga, isCompact, behind }) {
     <div
       onMouseEnter={() => setHovered(true)}
       onMouseLeave={() => setHovered(false)}
-      style={{ position: 'relative', flexShrink: 0, width: w, scrollSnapAlign: 'start' }}
+      style={{ position: 'relative', flexShrink: 0, width: w, }}
     >
       <Shell
         {...(canNav ? { to: infoPath(manga.anilistId), className: 'val-card', 'aria-label': manga.title + behindLabel } : {})}
@@ -112,7 +112,7 @@ export default function CurrentlyReadingSection({ manga, isCompact, signedIn }) 
           text={manga.some(m => m.status === 'Plan to Read')
             ? 'Nothing underway. Open one from your Plan to Read, or find something new.'
             : 'Nothing underway. Find a manga to open first.'}
-          planned={manga.some(m => m.status === 'Plan to Read') && { label: 'Plan to Read', to: '?page=My+List&tab=Plan+to+Read' }}
+          planned={manga.some(m => m.status === 'Plan to Read') && { label: 'Plan to Read', to: '?page=My+List&status=Plan+to+Read' }}
         />
       </section>
     )

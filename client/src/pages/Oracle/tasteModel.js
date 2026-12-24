@@ -20,9 +20,9 @@ export const ratingOf = e => {
   return Number.isFinite(r) && r > 0 ? r : null
 }
 export const repeatsOf = e => Number((e?.__type === 'manga' ? e.rereadCount : e?.rewatchCount) || 0) || 0
-export const isFilm = e => e?.format === 'Movie' || e?.tmdbKind === 'movie'
+const isFilm = e => e?.format === 'Movie' || e?.tmdbKind === 'movie'
 
-export function mean(xs) {
+function mean(xs) {
   return xs.length ? xs.reduce((a, b) => a + b, 0) / xs.length : 0
 }
 /** (sum + m·prior) / (n + m) */

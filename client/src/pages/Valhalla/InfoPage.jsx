@@ -1,31 +1,37 @@
-// client/src/pages/Valhalla/InfoPage.jsx
-// One title's page: AniList details, the reader's own entry, the
-// MangaUpdates ledger, history, franchise, staff, characters and
-// recommendations. The parts live in ./info/.
+// One manga's page: AniList's title, MangaUpdates' release ledger and your own
+// entry, laid out by the shared Info page (components/info).
 import { useState, useEffect, useCallback } from 'react'
-import { useLocation, useNavigate } from 'react-router-dom'
+import { useNavigate, useLocation } from 'react-router-dom'
 import { useAuth } from '../../context/AuthContext'
 import { useIsCompact } from '../../hooks/useMediaQuery'
 import { usePageTitle } from '../../hooks/usePageTitle'
-import { fetchMangaDetail, getTitle } from '../../utils/anilistSearch'
-import { C, FONT } from './theme'
+import { fetchMangaDetail, detectMangaType, getTitle, getYear, getCover, formatScore, formatStatus } from '../../utils/anilistSearch'
+import { anilistPosterProps } from '../../utils/display'
+import { anilistLinks } from '../../utils/whereToWatch'
+import { compareWithHref } from '../../utils/compare'
+import InfoView from '../../components/info/InfoView'
+import { InfoSkeleton, InfoLost } from '../../components/info/InfoStates'
+import { anilistDateToString, cleanDescription, orderCharacters, anilistTags, relatedTitles, progressOf } from '../../components/info/infoFormat'
+import EntryHistory from '../../components/EntryHistory'
+import WhereToWatch from '../../components/WhereToWatch'
+import { AniListFranchise } from '../../components/Franchise'
+import { C, TYPE_COLOR } from './theme'
+import { ShieldEmblem } from './ornaments'
+import { look } from './look'
 import EntryModal from './EntryModal'
 import { AniListBusyNote } from './StatusNotes'
-import EntryHistory from '../../components/EntryHistory'
-import { AniListFranchise } from '../../components/Franchise'
-import WhereToWatch from '../../components/WhereToWatch'
-import { anilistLinks } from '../../utils/whereToWatch'
-import CommunityRecs from './CommunityRecs'
-import { cleanDescription } from './info/infoUtils'
-import { Spinner } from './info/infoUi'
-import ReleaseLedger from './info/ReleaseLedger'
-import InfoHero from './info/InfoHero'
-import InfoFailure from './info/InfoFailure'
-import { MyReview, Synopsis, Overview, StaffSection, CharactersSection, RelationsSection } from './info/sections'
-import { useInfoEntry } from './info/useInfoEntry'
+import { STATUS_CONFIG } from './entryStatus'
+import { pagePath } from './links'
 import { useMangaList } from './listCache'
+import CommunityRecs from './CommunityRecs'
+import ReleaseLedger from './info/ReleaseLedger'
+import { useInfoEntry } from './info/useInfoEntry'
 
-export default function InfoPage({ anilistId, onBack }) {
+const MAKERS = ['Story', 'Art', 'Story & Art', 'Original Story', 'Character Design', 'Original Character Design']
+const COUNTRY = { JP: 'Japan', KR: 'South Korea', CN: 'China', TW: 'Taiwan' }
+const personTo = id => `${pagePath('Person')}&id=${id}`
+
+export default function InfoPage({ anilistId }) {
   const navigate = useNavigate()
   const location = useLocation()
   const { user, loading: authLoading } = useAuth()
@@ -35,172 +41,109 @@ export default function InfoPage({ anilistId, onBack }) {
   // that never ends or a random title.
   const numericId = /^[1-9]\d{0,9}$/.test(String(anilistId ?? '')) ? Number(anilistId) : null
 
-  const [data,         setData]         = useState(null)
-  const [loading,      setLoading]      = useState(true)
-  const [showModal,    setShowModal]    = useState(false)
-  // The entry the form was opened with: kept as it was, so the form (and
-  // what was typed) survives the session ending while it is open
-  const [modalEntry,   setModalEntry]   = useState(null)
-  const [attempt,      setAttempt]      = useState(0)
+  const [data, setData] = useState(null)
+  const [loading, setLoading] = useState(true)
+  // The open form with the entry it was opened for: kept as it was, so the
+  // form (and what was typed) survives the session ending while it is open
+  const [modal, setModal] = useState(null)
+  const [attempt, setAttempt] = useState(0)
 
-  // The reader's own entry for this title (see useInfoEntry)
   // Loads the shared list too, for a link opened straight to this page
   useMangaList(user, authLoading)
   const { existing, entryChecked, lookupFailed, setExisting, fetchExisting, cachedList } =
     useInfoEntry({ user, authLoading, anilistId, numericId, attempt })
 
-  // The shell keys this page by id (ErrorBoundary key `Info:<id>`), so a new
-  // title always remounts with fresh state — no manual reset needed here.
+  // The shell keys this page by id, so a new title always starts afresh
   useEffect(() => {
-    if (!numericId) return
+    if (!numericId) return undefined
     window.scrollTo({ top: 0, behavior: 'instant' })
-
-    let cancelled = false
-    const run = async () => {
-      let d = null
-      try {
-        d = await fetchMangaDetail(numericId)
-      } catch (err) {
-        if (!cancelled) console.error('InfoPage fetch error:', err)
-      }
-      if (cancelled) return
-      setData(d)
-      setLoading(false)
-    }
-    run()
-    return () => { cancelled = true }
+    let live = true
+    fetchMangaDetail(numericId)
+      .catch(err => { if (live) console.error('InfoPage fetch error:', err); return null })
+      .then(d => { if (live) { setData(d); setLoading(false) } })
+    return () => { live = false }
   }, [numericId, attempt])
 
   usePageTitle(data ? `${getTitle(data)} · Valhalla` : 'Valhalla')
 
-  const closeModal = useCallback(() => setShowModal(false), [])
-  const openModal  = () => { setModalEntry(existing); setShowModal(true) }
-  const retry = () => { setLoading(true); setAttempt(a => a + 1) }
-
-  if (numericId && loading) return (
-    <>
-      <AniListBusyNote style={{ marginBottom: 18 }} />
-      <Spinner isCompact={isCompact} />
-    </>
+  const closeModal = useCallback(() => setModal(null), [])
+  const openModal = () => setModal({ entry: existing })
+  const entryModal = modal && (data || modal.entry) && (
+    <EntryModal
+      mangaData={data}
+      existingEntry={modal.entry}
+      onClose={closeModal}
+      onSaved={saved => { setModal(null); if (saved?._id) setExisting(saved); else fetchExisting() }}
+      onDeleted={() => { setModal(null); setExisting(null) }}
+      onFoundExisting={setExisting}
+      isCompact={isCompact}
+    />
   )
 
-  if (!data) {
-    return (
-      <InfoFailure numericId={numericId} existing={existing} onBack={onBack} onRetry={retry} onEdit={openModal}>
-        {showModal && modalEntry && (
-          <EntryModal
-            mangaData={null}
-            existingEntry={modalEntry}
-            onClose={closeModal}
-            onSaved={(saved) => { setShowModal(false); if (saved?._id) setExisting(saved); else fetchExisting() }}
-            onDeleted={() => { setShowModal(false); setExisting(null) }}
-            isCompact={isCompact}
-          />
-        )}
-      </InfoFailure>
-    )
-  }
+  if (numericId && loading) return <InfoSkeleton C={C} note={<AniListBusyNote style={{ marginBottom: 18 }} />} />
+  if (!data) return (
+    <InfoLost C={C} Emblem={ShieldEmblem} path="/valhalla" valid={!!numericId} entry={existing} onRetry={() => { setLoading(true); setAttempt(a => a + 1) }} onEdit={openModal}>{entryModal}</InfoLost>
+  )
 
-  // ── Derived values ──────────────────────────────────────────────────────────
-  const synopsis     = cleanDescription(data.description)
-
+  const type = detectMangaType(data)
+  const accent = TYPE_COLOR[type] || C.primary
+  const title = getTitle(data)
+  const cover = getCover(data)
+  const score = formatScore(data.averageScore)
+  const progress = progressOf(existing?.chapters)
   // Unnamed people are left out (AniList sometimes has no name for one)
-  const staffEdges = (data.staff?.edges || []).filter(e => e?.node?.name?.full &&
-    ['Story', 'Art', 'Story & Art', 'Original Story', 'Character Design', 'Original Character Design'].includes(e.role)
-  ).slice(0, 8)
+  const staff = (data.staff?.edges || []).filter(e => e?.node?.name?.full && MAKERS.includes(e.role)).slice(0, 8)
+  const links = anilistLinks(data.externalLinks)
 
-  const charEdges = [...(data.characters?.edges || [])]
-    .sort((a, b) => {
-      const order = { MAIN: 0, SUPPORTING: 1, BACKGROUND: 2 }
-      return (order[a.role] ?? 2) - (order[b.role] ?? 2)
-    })
-    .slice(0, 24)
-
-  const relationEdges = data.relations?.edges || []
-
-  // Official reading links (AniList), shown in the shared "Where to read" panel
-  const readLinks = anilistLinks(data.externalLinks)
-
-  const gridCols  = `repeat(auto-fill, minmax(${isCompact ? 96 : 112}px, 1fr))`
-
-  const sectionStyle = { marginBottom: isCompact ? 44 : 60 }
-
-  return (
-    <div style={{ animation: 'fadeIn .45s ease' }}>
-      {/* Back button */}
-      <div style={{ marginBottom: 26 }}>
-        <button
-          type="button"
-          onClick={onBack}
-          style={{ fontFamily: FONT.display, fontSize: 11, fontWeight: 600, letterSpacing: '0.24em', color: C.textMuted, background: 'rgba(26,18,14,0.6)', border: '1px solid rgba(255,255,255,0.08)', borderRadius: 999, cursor: 'pointer', padding: '0 18px 0 14px', minHeight: isCompact ? 44 : 38, display: 'inline-flex', alignItems: 'center', gap: 8, transition: 'all .2s' }}
-          onMouseEnter={(e) => { e.currentTarget.style.color = C.gold; e.currentTarget.style.borderColor = C.borderGold }}
-          onMouseLeave={(e) => { e.currentTarget.style.color = C.textMuted; e.currentTarget.style.borderColor = 'rgba(255,255,255,0.08)' }}
-        >
-          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true"><path d="M15 5l-7 7 7 7" /></svg>
-          BACK
-        </button>
-      </div>
-
-      <InfoHero
-        data={data} existing={existing} entryChecked={entryChecked} lookupFailed={lookupFailed} onRetryLookup={fetchExisting} numericId={numericId}
-        staffEdges={staffEdges} isCompact={isCompact}
-        onAddEdit={() => { if (!user) { navigate('/profile', { state: { from: location.pathname + location.search } }); return } openModal() }}
-      />
-
-      {/* My Review */}
-      {existing?.review && <MyReview review={existing.review} isCompact={isCompact} sectionStyle={sectionStyle} />}
-
-      {/* Synopsis */}
-      {synopsis && <Synopsis synopsis={synopsis} isCompact={isCompact} sectionStyle={sectionStyle} />}
-
-      {/* Overview */}
-      <Overview data={data} existing={existing} isCompact={isCompact} sectionStyle={sectionStyle} />
-
-      {/* Where to read: AniList's official links (replaces "Read Online") */}
-      {readLinks.length > 0 && (
-        <div className="val-section val-feat" style={sectionStyle}>
-          <WhereToWatch theme={C} links={readLinks} verb="Read" />
-        </div>
-      )}
-
-      <ReleaseLedger media={data} isCompact={isCompact} sectionStyle={sectionStyle} />
-
-      {/* Your history with this title (only when it's in your list) */}
-      {existing?._id && (
-        <div className="val-section val-feat" style={sectionStyle}>
-          <EntryHistory realm="manga" entryId={existing._id} theme={C} />
-        </div>
-      )}
-
-      {/* The whole saga: sequels, side stories and the anime adaptation */}
-      <div className="val-section val-feat" style={sectionStyle}>
-        <AniListFranchise realm="manga" anilistId={data.id ?? anilistId} theme={C} entries={user ? cachedList || undefined : undefined} signedIn={!!user} />
-      </div>
-
-      {/* Staff */}
-      {staffEdges.length > 0 && <StaffSection staffEdges={staffEdges} gridCols={gridCols} sectionStyle={sectionStyle} />}
-
-      {/* Characters */}
-      {charEdges.length > 0 && <CharactersSection charEdges={charEdges} gridCols={gridCols} sectionStyle={sectionStyle} />}
-
-      {/* Relations */}
-      {relationEdges.length > 0 && <RelationsSection relationEdges={relationEdges} isCompact={isCompact} sectionStyle={sectionStyle} />}
-
-      {/* Readers' recommendations (AniList), loaded when scrolled near */}
-      <CommunityRecs anilistId={data.id ?? numericId} isCompact={isCompact} sectionStyle={sectionStyle} />
-
-      {/* Add/Edit modal */}
-      {showModal && (
-        <EntryModal
-          mangaData={data}
-          existingEntry={modalEntry}
-          onClose={closeModal}
-          onSaved={(saved) => { setShowModal(false); if (saved?._id) setExisting(saved); else fetchExisting() }}
-          onDeleted={() => { setShowModal(false); setExisting(null) }}
-          onFoundExisting={setExisting}
-          isCompact={isCompact}
-        />
-      )}
-    </div>
-  )
+  const view = {
+    look, accent, title, year: getYear(data),
+    art: { src: data.bannerImage || cover, soft: !data.bannerImage },
+    cover: cover ? (data.coverImage?.large ? anilistPosterProps(data.coverImage, '268px') : { src: cover }) : null,
+    subtitles: [data.title?.romaji !== title && data.title?.romaji, data.title?.native].filter(Boolean),
+    badges: [
+      { text: type, color: accent },
+      data.status && { text: formatStatus(data.status), live: data.status === 'RELEASING', color: data.status === 'FINISHED' ? undefined : C.primary },
+    ].filter(Boolean),
+    crowd: { from: 'AniList score', score: Number(score) > 0 && score, note: data.favourites > 0 && `${data.favourites.toLocaleString()} favourites` },
+    numbers: [
+      data.popularity > 0 && { label: 'Readers', value: data.popularity.toLocaleString() },
+      data.chapters > 0 && { label: 'Chapters', value: data.chapters },
+      data.volumes > 0 && { label: 'Volumes', value: data.volumes },
+    ].filter(Boolean),
+    genres: (data.genres || []).map(g => ({ label: g, to: `/valhalla?${new URLSearchParams({ page: 'Search', genre: g })}` })),
+    credits: [{ label: 'By', people: staff.map(e => ({ name: e.node.name.full, role: e.role, to: e.node.id && personTo(e.node.id) })) }],
+    mine: {
+      state: lookupFailed ? 'failed' : !entryChecked ? 'checking' : existing ? 'in' : 'out',
+      entry: existing, status: STATUS_CONFIG[existing?.status], progress: progress && { label: 'Chapter', ...progress },
+      times: { label: 'Reread', count: existing?.rereadCount }, on: 'Reading on',
+      onOpen: () => (user ? openModal() : navigate('/profile', { state: { from: location.pathname + location.search } })), onRetry: fetchExisting,
+    },
+    compareTo: compareWithHref('manga', data.id ?? numericId),
+    synopsis: { text: cleanDescription(data.description) },
+    facts: [
+      { label: 'Format', value: data.format === 'ONE_SHOT' ? 'One shot' : null },
+      { label: 'Country', value: COUNTRY[data.countryOfOrigin] || data.countryOfOrigin },
+      { label: 'Started', value: anilistDateToString(data.startDate) },
+      { label: 'Ended', value: anilistDateToString(data.endDate) },
+    ],
+    tags: { label: 'Tags', list: anilistTags(data) },
+    where: links.length > 0 && <WhereToWatch theme={C} links={links} verb="Read" />,
+    parts: <ReleaseLedger media={data} isCompact={isCompact} />,
+    saga: <AniListFranchise realm="manga" anilistId={data.id ?? anilistId} theme={C} entries={user ? cachedList || undefined : undefined} signedIn={!!user} />,
+    people: [
+      {
+        title: 'Characters', rune: 'ᛗ',
+        // Manga characters have no voice actors: the native name sits underneath
+        items: orderCharacters(data).map(({ node, role }, i) => ({
+          key: `${node?.id}-${i}`, image: node?.image?.large, name: node?.name?.full || node?.name?.native || 'Unknown', sub: node?.name?.full && node?.name?.native,
+          main: role === 'MAIN', to: node?.id && `${pagePath('Character')}&id=${node.id}`,
+        })),
+      },
+      { title: 'Staff', rune: 'ᚾ', items: staff.map(({ node, role }, i) => ({ key: `${node.id}-${i}`, image: node.image?.large, name: node.name.full, sub: role, to: node.id && personTo(node.id) })) },
+    ],
+    related: relatedTitles(data),
+    history: existing?._id && <EntryHistory realm="manga" entryId={existing._id} theme={C} />,
+    recs: <CommunityRecs anilistId={data.id ?? numericId} isCompact={isCompact} />,
+  }
+  return <InfoView view={view}>{entryModal}</InfoView>
 }

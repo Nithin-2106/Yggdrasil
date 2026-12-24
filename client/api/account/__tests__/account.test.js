@@ -65,10 +65,10 @@ describe('account settings', () => {
     expect(res._json.password).toBeUndefined()
   })
 
-  it('changes username and picture, refusing a taken name', async () => {
+  it('changes the username, refusing a taken name', async () => {
     await User.create({ username: 'Taken', email: 't@example.com', password: 'hunter22' })
     expect((await act('profile', 'PUT', { username: 'taken' })).statusCode).toBe(400)
-    const ok = await act('profile', 'PUT', { username: 'Runa Fjord', profileImage: 'https://example.com/a.png', isPublic: true })
+    const ok = await act('profile', 'PUT', { username: 'Runa Fjord', isPublic: true })
     expect(ok.statusCode).toBe(200)
     expect(ok._json.user.username).toBe('Runa Fjord')
     expect(ok._json.isPublic).toBe(true)

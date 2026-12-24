@@ -31,6 +31,8 @@ export function anilistPayload(realm, item, status = REALM_META[realm].plan) {
   }
 }
 
+const today = () => { const d = new Date(); return [d.getFullYear(), d.getMonth() + 1, d.getDate()].map(n => String(n).padStart(2, '0')).join('-') }
+
 /** Notifies realm pages that a list changed elsewhere. */
 export function announceListChange(realm) {
   window.dispatchEvent(new CustomEvent('ygg:list-changed', { detail: { realm } }))
@@ -42,9 +44,10 @@ export function announceListChange(realm) {
  * Resolves the created entry; rejects with a readable message.
  */
 export async function addToPlan(realm, item, { kind = 'tv', status = REALM_META[realm].plan } = {}) {
+  const starting = status === REALM_META[realm].active ? { dateStarted: today() } : null
   const body = TMDB_RULES[realm]
     ? quickAddPayload(item, kind, status, TMDB_RULES[realm])
-    : anilistPayload(realm, item, status)
+    : { ...anilistPayload(realm, item, status), ...starting }
   try {
     const res = await axios.post(`/api/media/${realm}`, body)
     announceListChange(realm)
@@ -52,5 +55,16 @@ export async function addToPlan(realm, item, { kind = 'tv', status = REALM_META[
   } catch (err) {
     const msg = err?.response?.status === 409 ? 'Already in your list.' : (err?.response?.data?.message || 'Couldn’t add it. Please try again.')
     throw new Error(msg, { cause: err })
+  }
+}
+
+/** Moves a planned or paused entry to Watching / Reading. Rejects with a readable message. */
+export async function startEntry(realm, entry) {
+  try {
+    const res = await axios.put(`/api/media/${realm}/${entry._id}`, { status: REALM_META[realm].active, dateStarted: entry.dateStarted || today() })
+    announceListChange(realm)
+    return res.data
+  } catch (err) {
+    throw new Error(err?.response?.data?.message || 'Couldn’t change it. Please try again.', { cause: err })
   }
 }

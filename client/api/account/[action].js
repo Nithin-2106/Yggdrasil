@@ -23,7 +23,7 @@ const escapeRegex = (str) => str.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
 const signToken = (user) =>
   jwt.sign({ id: user._id, tv: user.tokenVersion ?? 0 }, process.env.JWT_SECRET, { expiresIn: '365d' })
 const publicUser = (user) =>
-  ({ id: user._id, username: user.username, email: user.email, profileImage: user.profileImage })
+  ({ id: user._id, username: user.username, email: user.email })
 
 const usernameField = z.string().trim().min(1, 'Username is required').max(30, 'Username must be at most 30 characters')
   .regex(/^[\p{L}\p{N}](?:[\p{L}\p{N} ._-]*[\p{L}\p{N}])?$/u, 'Username can use letters, numbers, spaces, dots, dashes and underscores')
@@ -32,8 +32,6 @@ const emailField = z.string().trim().min(1, 'Email is required').max(254).email(
 
 const profileSchema = z.object({
   username: usernameField.optional(),
-  profileImage: z.string().trim().max(2048)
-    .refine(v => v === '' || /^https:\/\/\S+$/i.test(v), 'Profile image must be an https:// URL').optional(),
   isPublic: z.boolean().optional(),
 })
 const passwordSchema = z.object({
@@ -125,7 +123,6 @@ async function handler(req, res) {
       return res.json({
         username: user.username,
         email: user.email,
-        profileImage: user.profileImage,
         hasPassword: !!user.password,
         googleConnected: !!user.googleId,
         isPublic: !!user.isPublic,
@@ -133,7 +130,7 @@ async function handler(req, res) {
       })
     }
 
-    // PUT /api/account/profile — username, picture, public profile switch
+    // PUT /api/account/profile — username, public profile switch
     if (action === 'profile' && req.method === 'PUT') {
       const data = validateBody(profileSchema, req.body)
       if (data.username !== undefined && data.username !== user.username) {
@@ -144,7 +141,6 @@ async function handler(req, res) {
         if (taken) return res.status(400).json({ message: 'That username is taken — try another' })
         user.username = data.username
       }
-      if (data.profileImage !== undefined) user.profileImage = data.profileImage
       if (data.isPublic !== undefined) user.isPublic = data.isPublic
       try {
         await user.save()

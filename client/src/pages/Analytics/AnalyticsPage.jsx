@@ -13,9 +13,10 @@ import { fetchHistoryYear, dayKey } from '../../utils/history'
 import { fullDate } from '../../utils/display'
 import { radioKeys } from '../../utils/radioKeys'
 import {
-  backlogOf, buildStones, decadeColumns, fameOf, genresOf, groupBy, kindOf, minutesFor, overview,
-  progressOf, repeatsOf, scoreColumns, statusCounts, stoneColumns, tagsOf, totalOf,
+  backlogOf, buildStones, decadeColumns, fameOf, genresOf, groupBy, isFilm, kindOf, minutesFor, overview,
+  progressOf, repeatsOf, scoreColumns, stoneColumns, tagsOf, totalOf,
 } from './analyticsModel'
+import Tally from './Tally'
 import './Analytics.css'
 
 const RANGES = [['year', 'This year'], ['12m', 'Last 12 months'], ['all', 'All time']]
@@ -104,20 +105,6 @@ function Bars({ rows, limit = 8, score = true }) {
         ))}
       </tbody>
     </table>
-  )
-}
-
-function StatusBar({ name, counts }) {
-  const total = counts.reduce((n, c) => n + c.n, 0)
-  if (!total) return null
-  const some = counts.filter(c => c.n)
-  return (
-    <div className="an-status">
-      {name && <h3>{name}<span>{count(total, 'title')}</span></h3>}
-      <div role="img" aria-label={`${name || 'Titles'}: ${some.map(c => `${c.label} ${c.n}`).join(', ')}`}>
-        {some.map(c => <i key={c.key} style={{ flexGrow: c.n, background: c.color }} title={`${c.label}: ${c.n}`} />)}
-      </div>
-    </div>
   )
 }
 
@@ -279,16 +266,12 @@ export default function AnalyticsPage() {
             {partial && <p className="sg-note an-partial">Your loaded history begins {fullDate(hist[hist.length - 1].at)}. Hours for all time are estimated from your lists.</p>}
           </section>
 
-          <div className="an-two is-wide">
-            <section className="sg-board" aria-labelledby="an-stand">
-              <h2 id="an-stand">Where things stand</h2>
-              <div className="an-statuses">
-                {realm === 'all'
-                  ? REALM_KEYS.map(k => <StatusBar key={k} name={REALM_META[k].name} counts={statusCounts((data[k] || []).map(e => ({ ...e, __type: k })))} />)
-                  : <StatusBar counts={statusCounts(entries)} />}
-              </div>
-              <ul className="an-key">{statusCounts(entries).map(c => <li key={c.key} style={{ '--c': c.color }}>{c.label} <b>{c.n}</b></li>)}</ul>
-            </section>
+          <section className="sg-board" aria-labelledby="an-stand">
+            <h2 id="an-stand">Where things stand</h2>
+            <Tally realms={(realm === 'all' ? REALM_KEYS : [realm]).map(key => ({ key, entries: entries.filter(e => e.__type === key) }))} />
+          </section>
+
+          <div className="an-two">
             <section className="sg-board" aria-labelledby="an-wait">
               <h2 id="an-wait">Still waiting</h2>
               {backlog.planned > 0
@@ -299,15 +282,12 @@ export default function AnalyticsPage() {
                   <h3>Untouched for a month</h3>
                   <div className="an-list">
                     {backlog.stalled.slice(0, 3).map(({ e, days }) => (
-                      <Title key={`${e.__type}:${e._id}`} e={e}>{progressOf(e)}{totalOf(e) ? ` of ${totalOf(e)}` : ''} {unitOf(e.__type)}s, left {days} days ago</Title>
+                      <Title key={`${e.__type}:${e._id}`} e={e}>{isFilm(e) ? 'Movie not finished' : `${progressOf(e)}${totalOf(e) ? ` of ${totalOf(e)}` : ''} ${unitOf(e.__type)}s`}, left {days} days ago</Title>
                     ))}
                   </div>
                 </>
               )}
             </section>
-          </div>
-
-          <div className="an-two">
             <section className="sg-board" aria-labelledby="an-scores">
               <h2 id="an-scores">How you score</h2>
               {s.rated > 0 ? (
@@ -317,6 +297,9 @@ export default function AnalyticsPage() {
                 </>
               ) : <p className="an-say">Rate a title to see how you score.</p>}
             </section>
+          </div>
+
+          <div className="an-two">
             <section className="sg-board" aria-labelledby="an-genres">
               <h2 id="an-genres">Genres</h2>
               {genres.length > 0 ? (
@@ -325,6 +308,10 @@ export default function AnalyticsPage() {
                   <Bars rows={genres} />
                 </>
               ) : <p className="an-say">No genres recorded yet.</p>}
+            </section>
+            <section className="sg-board" aria-labelledby="an-kinds">
+              <h2 id="an-kinds">What you follow</h2>
+              <Bars rows={kinds} />
             </section>
           </div>
 
@@ -354,17 +341,13 @@ export default function AnalyticsPage() {
                 <Columns data={decades} label="Titles by the decade they came out" unit="titles" height={isCompact ? 150 : 200} />
               </section>
             )}
-            <section className="sg-board" aria-labelledby="an-kinds">
-              <h2 id="an-kinds">What you follow</h2>
-              <Bars rows={kinds} />
-            </section>
+            {tags.length > 0 && (
+              <section className="sg-board" aria-labelledby="an-tags">
+                <h2 id="an-tags">Your tags</h2>
+                <ul className="an-tags">{tags.slice(0, 16).map(t => <li key={t.label}>{t.label}<b>{t.value}</b>{t.score != null && <span>{t.score.toFixed(1)} average</span>}</li>)}</ul>
+              </section>
+            )}
           </div>
-          {tags.length > 0 && (
-            <section className="sg-board" aria-labelledby="an-tags">
-              <h2 id="an-tags">Your tags</h2>
-              <ul className="an-tags">{tags.slice(0, 16).map(t => <li key={t.label}>{t.label}<b>{t.value}</b>{t.score != null && <span>{t.score.toFixed(1)} average</span>}</li>)}</ul>
-            </section>
-          )}
         </>
       )}
     </SagaShell>

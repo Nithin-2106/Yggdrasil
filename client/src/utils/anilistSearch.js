@@ -83,27 +83,10 @@ export function formatStatus(status) {
   return map[status] || status
 }
 
-// ── Search ────────────────────────────────────────────────────────────────────
-const SEARCH_PER_PAGE = 24
-
-// "Solo", " solo " and "SOLO  leveling" are one search as far as AniList is
-// concerned, so they share one cache entry (and one request).
-export function normaliseSearchQuery(query) {
-  return cleanSearchTerm(query)
-}
-
-// One page of results: `{ media, hasNextPage }`, or `null` when AniList
-// couldn't be reached (so callers can tell "no results" from "search
-// failed"). Adult titles are left out unless `includeAdult` is set.
-//
-// Results are re-ranked by how well every title (English, romaji, native,
-// synonyms) matches what was typed. When page 1 finds nothing, it retries
-// once or twice with looser forms of the query ("solo levling" → "solo"):
-// at most three requests. Novels are left out.
+// ── Search (the Top 10 picker's; the Search page has its own finder) ──────────
 const mangaSearchGql = includeAdult => `
-  query ($search: String, $page: Int) {
-    Page(page: $page, perPage: ${SEARCH_PER_PAGE}) {
-      pageInfo { hasNextPage }
+  query ($search: String) {
+    Page(perPage: 24) {
       media(
         search: $search
         type: MANGA
@@ -119,60 +102,23 @@ const mangaSearchGql = includeAdult => `
   }
 `
 
-// One AniList request for `term`; null when AniList couldn't be reached.
-async function fetchMangaSearch(term, page, includeAdult) {
-  const data = await anilistFetch(mangaSearchGql(includeAdult), { search: term, page })
-  if (!data) return null
-  return {
-    media: (data.Page?.media || []).filter(m => m && (includeAdult || !m.isAdult)),
-    hasNextPage: !!data.Page?.pageInfo?.hasNextPage,
-  }
-}
-
-// The term that actually found something for a typed query, so "Load
-// more" pages through the same list.
-const mangaTermFor = new Map()
-
-export async function searchMangaPage(query, { includeAdult = false, page = 1 } = {}) {
-  const q = normaliseSearchQuery(query)
-  if (!q) return { media: [], hasNextPage: false, term: '' }
-  const adultKey = includeAdult ? 'adult:' : ''
-  const ranked = (term, res) => {
-    const media = rankResults(q, res.media, ANILIST_RANK)
-    return { media: term === q ? media : keepRelevant(q, media, anilistTitles), hasNextPage: res.hasNextPage, term }
-  }
-
-  if (page > 1) {
-    let term = mangaTermFor.get(adultKey + q)
-    if (!term) {
-      const first = await searchMangaPage(q, { includeAdult, page: 1 })
-      if (!first) return null
-      term = first.term || q
-    }
-    return withCache(`anilist:search:${adultKey}p${page}:${q}`, TTL_SEARCH, async () => {
-      const res = await fetchMangaSearch(term, page, includeAdult)
-      if (!res) throw new Uncached(null)
-      return ranked(term, res)
-    })
-  }
-
-  return withCache(`anilist:search:${adultKey}p1:${q}`, TTL_SEARCH, async () => {
+// The first matches, re-ranked by how well every title (English, romaji,
+// native, synonyms) matches what was typed; [] when nothing did, `null` when
+// AniList couldn't be reached. With no match it retries once or twice with
+// looser forms of the query ("solo levling" → "solo"): at most three
+// requests. Adult titles are left out unless `includeAdult` is set.
+export async function searchManga(query, { includeAdult = false } = {}) {
+  const q = cleanSearchTerm(query)
+  if (!q) return []
+  return withCache(`anilist:search:${includeAdult ? 'adult:' : ''}${q}`, TTL_SEARCH, async () => {
     for (const term of [q, ...fallbackTerms(q)]) {
-      const res = await fetchMangaSearch(term, 1, includeAdult)
-      if (!res) throw new Uncached(null)
-      if (!res.media.length) continue
-      mangaTermFor.set(adultKey + q, term)
-      return ranked(term, res)
+      const data = await anilistFetch(mangaSearchGql(includeAdult), { search: term })
+      if (!data) throw new Uncached(null)
+      const media = rankResults(q, (data.Page?.media || []).filter(m => m && (includeAdult || !m.isAdult)), ANILIST_RANK)
+      if (media.length) return term === q ? media : keepRelevant(q, media, anilistTitles)
     }
-    mangaTermFor.set(adultKey + q, q)
-    return { media: [], hasNextPage: false, term: q }
+    return []
   })
-}
-
-// First page only, as a plain list (or `null` when AniList is unreachable).
-export async function searchManga(query, opts = {}) {
-  const res = await searchMangaPage(query, { ...opts, page: 1 })
-  return res ? res.media : null
 }
 
 // ── Dashboard bundle ──────────────────────────────────────────────────────────

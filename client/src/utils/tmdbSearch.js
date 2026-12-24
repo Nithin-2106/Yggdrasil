@@ -37,15 +37,6 @@ async function fetchPage(query, page = 1, kind = 'tv') {
   return { results: data.results || [], totalPages: Number(data.total_pages) || 0 }
 }
 
-// ── Cache-key normalisation ──────────────────────────────────────────────────
-// "Goblin", " goblin " and "GOBLIN  " are the same search: trim, collapse
-// runs of whitespace and lowercase, so they share one cache entry (and one
-// set of requests). TMDB's search is case-insensitive, so the normalised
-// form is also what gets sent.
-export function normalizeSearchQuery(query) {
-  return String(query ?? '').trim().replace(/\s+/g, ' ').toLowerCase()
-}
-
 // ── Deduplicate by TMDB id ────────────────────────────────────────────────────
 function dedupe(items) {
   const seen = new Set()
@@ -65,8 +56,6 @@ const TMDB_RANK = {
   popularity: item => Math.log10(1 + (Number(item.popularity) || 0)) + Math.log10(1 + (Number(item.vote_count) || 0)),
 }
 
-// TMDB never serves a page past 500
-const MAX_TMDB_PAGE = 500
 // At most this many TMDB requests for one search (page 1, maybe page 2 or a
 // looser retry)
 const MAX_SEARCH_REQUESTS = 3
@@ -74,31 +63,20 @@ const MAX_SEARCH_REQUESTS = 3
 // left, page 2 is loaded straight away
 const FEW_VALID = 8
 
-const nextPageAfter = (page, totalPages) => (page < Math.min(totalPages, MAX_TMDB_PAGE) ? page + 1 : null)
-
-// ── Main exported search function ─────────────────────────────────────────────
-// Resolves { results, totalPages, nextPage, term }: TMDB's first page (and the
-// second when the first held few of the realm's titles), filtered by the
-// realm's rules and re-ranked by how well the titles match what was typed.
-// When nothing turns up it retries with a looser form of the query
-// ("crash landing on u" → "crash landing"). At most three requests. TMDB's
-// search also matches alternative titles ("goblin" finds "Guardian: The
-// Lonely and Great God"); those stay in, placed by TMDB's own order and
-// popularity after any title that matches what was typed by name.
-// `nextPage` is the next page searchTmdbPage() can load (null when none);
-// `term` is the query that found them. `kind` 'movie' searches films.
-// Rejects when TMDB couldn't be reached (never cached), so callers show an
-// error rather than "no results".
-const searchKey = (q, kind, rules) => `tmdb:search:${rules.cachePart}${kind === 'movie' ? 'movie:' : ''}${q}`
-const tmdbTermFor = new Map()
-
-export async function searchTmdbWithMeta(query, kind = 'tv', rules = ASIAN) {
-  const q = normalizeSearchQuery(query)
-  if (!q) return { results: [], totalPages: 0, nextPage: null, term: '' }
-
-  return withCache(searchKey(q, kind, rules), TTL_SEARCH, async () => {
+// ── Search (the Top 10 picker's; the Search page has its own finder) ─────────
+// TMDB's first page (and the second when the first held few of the realm's
+// titles), filtered by the realm's rules and re-ranked by how well the titles
+// match what was typed; [] when nothing did. With no match it retries with a
+// looser form of the query ("crash landing on u" → "crash landing"): at most
+// three requests. TMDB's search also matches alternative titles ("goblin"
+// finds "Guardian: The Lonely and Great God"); those stay in, placed by TMDB's
+// own order and popularity after any title that matches by name.
+// `kind` 'movie' searches films. Rejects when TMDB couldn't be reached.
+export async function searchTmdb(query, kind = 'tv', rules = ASIAN) {
+  const q = String(query ?? '').trim().replace(/\s+/g, ' ').toLowerCase()
+  if (!q) return []
+  return withCache(`tmdb:search:${rules.cachePart}${kind === 'movie' ? 'movie:' : ''}${q}`, TTL_SEARCH, async () => {
     let requests = 0
-    let firstTry = null
     for (const term of [q, ...fallbackTerms(q)]) {
       if (requests >= MAX_SEARCH_REQUESTS) break
       requests++
@@ -112,49 +90,17 @@ export async function searchTmdbWithMeta(query, kind = 'tv', rules = ASIAN) {
         break
       }
       let raw = first.results
-      let loaded = 1
-      const validCount = raw.filter(item => inRealm(rules, item)).length
-      if (validCount < FEW_VALID && first.totalPages > 1 && requests < MAX_SEARCH_REQUESTS) {
+      if (raw.filter(item => inRealm(rules, item)).length < FEW_VALID && first.totalPages > 1 && requests < MAX_SEARCH_REQUESTS) {
         requests++
         // A failed second page just means fewer results
-        const second = await fetchPage(term, 2, kind).catch(() => null)
-        if (second) { raw = [...raw, ...second.results]; loaded = 2 }
+        raw = [...raw, ...(await fetchPage(term, 2, kind).catch(() => ({ results: [] }))).results]
       }
       const valid = dedupe(raw).filter(item => inRealm(rules, item))
-      const out = { totalPages: first.totalPages, nextPage: nextPageAfter(loaded, first.totalPages), term }
-      if (!firstTry) firstTry = out
       if (!valid.length) continue
-      tmdbTermFor.set(searchKey(q, kind, rules), term)
       const ranked = rankResults(q, valid, TMDB_RANK)
-      return { ...out, results: term === q ? ranked : keepRelevant(q, ranked, TMDB_RANK.titles) }
+      return term === q ? ranked : keepRelevant(q, ranked, TMDB_RANK.titles)
     }
-    // Nothing anywhere: later pages of the query itself may still hold some
-    tmdbTermFor.set(searchKey(q, kind, rules), q)
-    return { results: [], ...(firstTry || { totalPages: 0, nextPage: null, term: q }), term: q }
-  })
-}
-
-// Same results as searchTmdbWithMeta, as a plain array (Top 10 picker etc.)
-export async function searchTmdb(query, kind = 'tv', rules = ASIAN) {
-  const { results } = await searchTmdbWithMeta(query, kind, rules)
-  return results
-}
-
-// One further TMDB page of a search ("Load more"), for the same term the
-// first page was found with. Resolves { results, totalPages, nextPage } with
-// that page's valid titles, ranked against what was typed.
-export async function searchTmdbPage(query, page, kind = 'tv', rules = ASIAN) {
-  const q = normalizeSearchQuery(query)
-  if (!q || !(page > 0) || page > MAX_TMDB_PAGE) return { results: [], totalPages: 0, nextPage: null }
-  const term = tmdbTermFor.get(searchKey(q, kind, rules)) || (await searchTmdbWithMeta(q, kind, rules)).term || q
-  return withCache(`${searchKey(q, kind, rules)}:p${page}`, TTL_SEARCH, async () => {
-    const { results, totalPages } = await fetchPage(term, page, kind)
-    const valid = rankResults(q, dedupe(results).filter(item => inRealm(rules, item)), TMDB_RANK)
-    return {
-      results: term === q ? valid : keepRelevant(q, valid, TMDB_RANK.titles),
-      totalPages,
-      nextPage: nextPageAfter(page, totalPages),
-    }
+    return []
   })
 }
 

@@ -1,13 +1,12 @@
 // The Info page's data: the TMDB title (with its extras), the user's own
-// entry, and the add/edit modal and trailer toggle that act on them.
-import { useState, useEffect, useCallback, useRef } from 'react'
+// entry, and the add/edit form that acts on them.
+import { useState, useEffect, useCallback } from 'react'
 import axios from 'axios'
 import { useNavigate, useLocation } from 'react-router-dom'
 import { useAuth } from '../../../context/AuthContext'
 import { useMyList } from '../myListStore'
 import { usePageTitle } from '../../../hooks/usePageTitle'
 import { fetchTitle, fetchOriginalOverview, ORIGINAL_SYNOPSIS_LANGS } from './infoData'
-import { reducedMotion } from '../useInView'
 import { useRealm } from '../realmContext'
 
 export function useInfoPage({ tmdbId, kind, validId }) {
@@ -17,7 +16,6 @@ export function useInfoPage({ tmdbId, kind, validId }) {
   const location = useLocation()
   const signIn = () => navigate('/profile', { state: { from: location.pathname + location.search } })
   const { user, loading: authLoading } = useAuth()
-  const trailerSectionRef = useRef(null)
 
   const [data, setData]         = useState(null)
   const [credits, setCredits]   = useState(null)
@@ -31,7 +29,6 @@ export function useInfoPage({ tmdbId, kind, validId }) {
   // its form (and its key) if the session ends mid-edit and myEntry drops
   // to null.
   const [modalEntry,   setModalEntry]   = useState(null)
-  const [showTrailers, setShowTrailers] = useState(false)
   const [attempt, setAttempt]   = useState(0)
   // { text, lang } when the English overview is empty
   const [origSynopsis, setOrigSynopsis] = useState(null)
@@ -130,16 +127,6 @@ export function useInfoPage({ tmdbId, kind, validId }) {
     return entry
   }
 
-  const toggleTrailers = () => {
-    const next = !showTrailers
-    setShowTrailers(next)
-    if (next) {
-      setTimeout(() => {
-        trailerSectionRef.current?.scrollIntoView({ behavior: reducedMotion() ? 'auto' : 'smooth', block: 'start' })
-      }, 60)
-    }
-  }
-
   // After a save, use the entry the API sent back (or look it up again)
   const handleSaved = (saved, matchId) => {
     setShowModal(false)
@@ -149,10 +136,9 @@ export function useInfoPage({ tmdbId, kind, validId }) {
   const handleDeleted = () => { setShowModal(false); setExisting(null) }
 
   return {
-    myList, user, signIn, trailerSectionRef,
+    myList, user, signIn,
     data, credits, images, videos, keywords, loading, origSynopsis,
     entryKnown, myEntry, retry, lookupFailed, retryLookup,
     showModal, modalEntry, openModal, closeModal, handleConflict, handleSaved, handleDeleted,
-    showTrailers, toggleTrailers,
   }
 }

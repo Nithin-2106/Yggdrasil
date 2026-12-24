@@ -10,7 +10,6 @@ import { DashboardSpotlight, ComingSoonSection } from './DashboardHero'
 import { useDashboardExtras } from './useAlfheimExtras'
 import { ALF_DASH } from './dashboard/theme'
 import { useDashboardRails, useAiring, useNow } from './dashboard/hooks'
-import StatsRow from './dashboard/StatsRow'
 import { TrendingSection, RecentlyReleasedSection } from './dashboard/Rails'
 import CurrentlyWatchingSection from './dashboard/WatchingSection'
 import ThisWeekSection from './dashboard/ThisWeekSection'
@@ -38,16 +37,13 @@ export default function Dashboard({ isCompact = false }) {
     <DashThemeContext.Provider value={ALF_DASH}>
       <div style={{ width: '100%', minWidth: 0 }}>
         <DashboardSpotlight extras={extras} />
-        {/* A failed list load must not read as an empty list (all zeros) */}
-        {error ? (
+        {error && (
           <ErrorNotice
-            message="Couldn’t load your list, so your stats can’t be counted."
+            message="Couldn’t load your list, so the rows made from it are hidden."
             onRetry={list.reload}
             compact={isCompact}
             style={{ marginBottom: isCompact ? 40 : 60 }}
           />
-        ) : (
-          <StatsRow anime={anime} isCompact={isCompact} loading={loading} />
         )}
         <TrendingSection rails={rails} isCompact={isCompact} />
         {!loading && !error && <CurrentlyWatchingSection anime={anime} isCompact={isCompact} airingMap={airing.map} now={now} signedIn={ready} />}

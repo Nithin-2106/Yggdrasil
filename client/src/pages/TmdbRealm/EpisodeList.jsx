@@ -6,7 +6,8 @@
 import { useEffect, useMemo, useState } from 'react'
 import { withCache } from '../../utils/apiCache'
 import { tmdbImg } from './entryShared'
-import { RailHeader, Notice } from './MidRail'
+import Section from '../../components/info/Section'
+import { Notice } from './MidRail'
 import { tmdbGet, daysUntil, formatDay, countdownText, HOUR } from './tmdb'
 import { useInView } from './useInView'
 import { useRealm } from './realmContext'
@@ -45,7 +46,7 @@ function watchedIn(n, entry, regular) {
 }
 
 export default function EpisodeList({ tvId, seasons, entry, isCompact }) {
-  const { C } = useRealm()
+  const { C, look } = useRealm()
   const { segGroup, segStyle, shimmerBg } = useRealm().styles
   const list = useMemo(() => {
     const regular = (seasons || []).filter(s => s.season_number > 0 && (s.episode_count > 0 || s.air_date)).sort((a, b) => a.season_number - b.season_number)
@@ -88,11 +89,7 @@ export default function EpisodeList({ tvId, seasons, entry, isCompact }) {
   const seasonName = s => (s.season_number === 0 ? 'Specials' : `Season ${s.season_number}`)
 
   return (
-    <section ref={ref} aria-labelledby="mid-episodes-h" style={{ minWidth: 0 }}>
-      <RailHeader
-        id="mid-episodes-h" as="h3" title="Episodes" rune="ᚹ" isCompact={isCompact}
-        sub={entry && watchedCount > 0 && season !== 0 ? `${watchedCount} watched this season` : null}
-      />
+    <Section ref={ref} look={look} title="Episodes" rune="ᛖ" right={entry && watchedCount > 0 && season !== 0 ? `${watchedCount} watched this season` : null}>
       {list.all.length > 1 && (
         <div role="group" aria-label="Season" className="hide-scroll" style={{ ...segGroup, display: 'flex', width: 'fit-content', marginBottom: 16 }}>
           {list.all.map(s => (
@@ -128,7 +125,7 @@ export default function EpisodeList({ tvId, seasons, entry, isCompact }) {
           </button>
         </div>
       )}
-    </section>
+    </Section>
   )
 }
 

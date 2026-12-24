@@ -30,7 +30,7 @@ export default function AnimeCard({ item, isCompact, note }) {
       onMouseEnter={() => setHovered(true)}
       onMouseLeave={() => setHovered(false)}
       style={{
-        position: 'relative', flexShrink: 0, width: w, scrollSnapAlign: 'start', borderRadius: RADIUS,
+        position: 'relative', flexShrink: 0, width: w, borderRadius: RADIUS,
         transform: hovered ? 'translateY(-8px)' : 'none',
         transition: 'transform .45s cubic-bezier(.16,1,.3,1)',
       }}

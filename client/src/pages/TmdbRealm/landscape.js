@@ -1,5 +1,7 @@
 // Drawing helpers for the realms' backdrops
 
+import { onTheMove } from '../../utils/moving'
+
 // Small seeded RNG so a landscape is the same on every visit
 export function rng(seed) {
   return () => {
@@ -60,7 +62,7 @@ export function runSky(cv, { scatter, draw }) {
   }
   const frame = now => {
     raf = requestAnimationFrame(frame)
-    if (lowPower && now - last < 30) return
+    if ((lowPower && now - last < 30) || onTheMove()) return
     last = now
     paint(now)
   }

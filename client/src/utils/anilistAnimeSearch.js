@@ -115,20 +115,10 @@ function getCurrentSeason() {
   return { year: y, season }
 }
 
-// ── Search ────────────────────────────────────────────────────────────────────
-const SEARCH_PER_PAGE = 24
-
-// "  Naruto " and "naruto" are the same search (AniList ignores case), so
-// they share one cache entry and one request; accents are dropped too
-// ("Pokémon" finds far more on AniList as "pokemon").
-export function normaliseSearchQuery(query) {
-  return cleanSearchTerm(query)
-}
-
+// ── Search (the Top 10 picker's; the Search page has its own finder) ──────────
 const ANIME_SEARCH_GQL = `
-  query ($search: String, $page: Int) {
-    Page(page: $page, perPage: ${SEARCH_PER_PAGE}) {
-      pageInfo { hasNextPage }
+  query ($search: String) {
+    Page(perPage: 24) {
       media(
         search: $search
         type: ANIME
@@ -143,57 +133,23 @@ const ANIME_SEARCH_GQL = `
   }
 `
 
-// One AniList request for `term`; rejects when AniList couldn't be reached.
-async function fetchAnimeSearch(term, page) {
-  const data = await anilistFetch(ANIME_SEARCH_GQL, { search: term, page })
-  if (!data) throw new Error('AniList search failed')
-  return {
-    items: (data.Page?.media || []).filter(Boolean),
-    hasNextPage: !!data.Page?.pageInfo?.hasNextPage,
-  }
-}
-
-// The term that actually found something for a typed query (the query
-// itself, or a looser fallback), so "Load more" asks for the same list.
-const animeTermFor = new Map()
-
-// One page of matches: { items, hasNextPage, term }, re-ranked by how well
-// every title (English, romaji, native, synonyms) matches what was typed.
-// When page 1 finds nothing, it retries once or twice with looser forms of
-// the query ("re:zero!" → "re zero", "jujutsu kaisn" → "jujutsu"): at most
-// three requests. Rejects when AniList couldn't be reached, so callers can
-// tell "couldn't search" apart from "nothing matched" (never cached).
-export async function searchAnimePage(query, page = 1) {
-  const q = normaliseSearchQuery(query)
-  if (!q) return { items: [], hasNextPage: false, term: '' }
-
-  if (page > 1) {
-    const term = animeTermFor.get(q) || (await searchAnimePage(q, 1)).term || q
-    return withCache(`anilist:anime:search:${q}:p${page}`, TTL_SEARCH, async () => {
-      const res = await fetchAnimeSearch(term, page)
-      const items = rankResults(q, res.items, ANILIST_RANK)
-      return { items: term === q ? items : keepRelevant(q, items, anilistTitles), hasNextPage: res.hasNextPage, term }
-    })
-  }
-
-  return withCache(`anilist:anime:search:${q}:p1`, TTL_SEARCH, async () => {
-    for (const term of [q, ...fallbackTerms(q)]) {
-      const res = await fetchAnimeSearch(term, 1)
-      if (!res.items.length) continue
-      animeTermFor.set(q, term)
-      const items = rankResults(q, res.items, ANILIST_RANK)
-      return { items: term === q ? items : keepRelevant(q, items, anilistTitles), hasNextPage: res.hasNextPage, term }
-    }
-    animeTermFor.set(q, q)
-    return { items: [], hasNextPage: false, term: q }
-  })
-}
-
-// First page of matches ([] when nothing matched); rejects when AniList
-// couldn't be reached.
+// The first matches, re-ranked by how well every title (English, romaji,
+// native, synonyms) matches what was typed; [] when nothing did. With no
+// match it retries once or twice with looser forms of the query ("jujutsu
+// kaisn" → "jujutsu"): at most three requests. Rejects when AniList couldn't
+// be reached, so "couldn't search" isn't taken for "nothing matched".
 export async function searchAnime(query) {
-  const { items } = await searchAnimePage(query, 1)
-  return items
+  const q = cleanSearchTerm(query)
+  if (!q) return []
+  return withCache(`anilist:anime:search:${q}`, TTL_SEARCH, async () => {
+    for (const term of [q, ...fallbackTerms(q)]) {
+      const data = await anilistFetch(ANIME_SEARCH_GQL, { search: term })
+      if (!data) throw new Error('AniList search failed')
+      const items = rankResults(q, (data.Page?.media || []).filter(Boolean), ANILIST_RANK)
+      if (items.length) return term === q ? items : keepRelevant(q, items, anilistTitles)
+    }
+    return []
+  })
 }
 
 // ── Dashboard bundle ──────────────────────────────────────────────────────────

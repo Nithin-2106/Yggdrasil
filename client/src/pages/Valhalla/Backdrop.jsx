@@ -1,4 +1,5 @@
 import { memo, useEffect, useRef } from 'react'
+import { onTheMove } from '../../utils/moving'
 
 // Living, code-drawn dusk behind the whole realm (no photo or painting):
 //   1. smoke-dark sky with a fire-glow on the horizon that slowly breathes
@@ -240,9 +241,10 @@ function Backdrop() {
       }
     }
     const frame = now => {
+      raf = requestAnimationFrame(frame)
+      if ((w < 760 && now - last < 30) || onTheMove()) return
       const dt = Math.min(48, now - last) / 16.7; last = now
       draw(now, dt)
-      raf = requestAnimationFrame(frame)
     }
     const run = () => { cancelAnimationFrame(raf); last = performance.now(); raf = requestAnimationFrame(frame) }
     const onVis = () => (document.hidden ? cancelAnimationFrame(raf) : run())

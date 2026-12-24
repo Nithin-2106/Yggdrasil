@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach } from 'vitest'
-import { parseCompareIds, compareHref, compareToken, compareRows } from '../compare'
+import { parseCompareIds, compareHref, compareToken } from '../compare'
 import { plainText, previewTarget } from '../preview'
 
 describe('compare selection', () => {
@@ -15,11 +15,6 @@ describe('compare selection', () => {
     expect(compareHref('drama', [{ id: '1', kind: 'movie' }, { id: '2', kind: 'tv' }])).toBe('/midgard?page=Compare&ids=movie:1,tv:2')
     expect(compareHref('manga', [])).toBe('/valhalla?page=Compare')
     expect(compareToken('anime', 5, 'movie')).toBe('5')
-  })
-  it('has realm-specific rows', () => {
-    expect(compareRows('manga').map(r => r[0])).not.toContain('episodeLength')
-    expect(compareRows('anime').map(r => r[0])).toContain('episodeLength')
-    expect(compareRows('drama').map(r => r[0])).toContain('language')
   })
 })
 

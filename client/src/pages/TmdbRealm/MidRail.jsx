@@ -3,15 +3,13 @@
 // Info recommendations, Search's trending row), its header, skeleton and
 // error notice. Every card is a real link to the title's Info page, so the
 // app-wide hover preview, middle-click and "open in new tab" all work.
-import { Children, useCallback, useEffect, useRef, useState } from 'react'
 import { RuneStone, KnotRule } from './ornaments'
 import InfoLink from './InfoLink'
 import { itemTitle, itemDate, cardLabel } from './entryShared'
 import { tmdbPosterProps } from '../../utils/display'
 import { useMyList } from './myListStore'
 import { ListStatusChip } from './ListChips'
-import { reducedMotion } from './useInView'
-import { useRailArrowTop } from '../../components/dashboard/railArrows'
+import SharedRail from '../../components/Rail'
 import { useRealm } from './realmContext'
 import { FONT } from './fonts'
 
@@ -48,72 +46,10 @@ export function RailHeader({ title, rune, count, action, sub, isCompact, as: Tag
   )
 }
 
-function Chevron({ dir }) {
-  return (
-    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-      <path d={dir < 0 ? 'M15 5l-7 7 7 7' : 'M9 5l7 7-7 7'} />
-    </svg>
-  )
-}
-
 // ── Rail ──────────────────────────────────────────────────────────────────────
-// Swipe on touch; arrow buttons on desktop while there's more to either side.
 export function Rail({ children, isCompact, label }) {
   const { C } = useRealm()
-  const ref = useRef(null)
-  const count = Children.count(children)
-  const [edges, setEdges] = useState({ left: false, right: false })
-  // Level with the middle of the posters (see railArrows.js)
-  const arrowTop = useRailArrowTop(ref, '40%')
-  const check = useCallback(() => {
-    const el = ref.current
-    if (!el) return
-    const left = el.scrollLeft > 8
-    const right = el.scrollLeft < el.scrollWidth - el.clientWidth - 8
-    setEdges(e => (e.left === left && e.right === right ? e : { left, right }))
-  }, [])
-  useEffect(() => {
-    check()
-    const el = ref.current
-    if (!el || typeof ResizeObserver === 'undefined') return undefined
-    const ro = new ResizeObserver(check)
-    ro.observe(el)
-    return () => ro.disconnect()
-  }, [check, count])
-  const scroll = dir => {
-    const el = ref.current
-    if (el) el.scrollBy({ left: dir * Math.max(240, el.clientWidth * 0.8), behavior: reducedMotion() ? 'auto' : 'smooth' })
-  }
-  const arrow = side => ({
-    position: 'absolute', top: arrowTop, [side]: 4, transform: 'translateY(-50%)', zIndex: 5,
-    width: 40, height: 40, borderRadius: '50%', display: 'grid', placeItems: 'center', padding: 0,
-    background: `rgba(${C.rgb.glass},0.92)`, border: `1px solid ${C.borderGold}`, color: C.gold,
-    cursor: 'pointer', boxShadow: '0 6px 20px rgba(0,0,0,0.6)',
-  })
-  return (
-    <div style={{ position: 'relative', minWidth: 0 }}>
-      {!isCompact && edges.left && (
-        <button type="button" className="mid-rail-arrow" onClick={() => scroll(-1)} aria-label="Scroll left" style={arrow('left')}><Chevron dir={-1} /></button>
-      )}
-      <div
-        ref={ref}
-        onScroll={check}
-        role="group"
-        aria-label={label}
-        className="hide-scroll"
-        style={{
-          display: 'flex', gap: isCompact ? 10 : 16, overflowX: 'auto', overflowY: 'hidden',
-          padding: '10px 2px 12px', margin: '-10px 0 0', boxSizing: 'border-box', width: '100%',
-          scrollSnapType: isCompact ? 'x proximity' : 'none', overscrollBehaviorX: 'contain',
-        }}
-      >
-        {children}
-      </div>
-      {!isCompact && edges.right && (
-        <button type="button" className="mid-rail-arrow" onClick={() => scroll(1)} aria-label="Scroll right" style={arrow('right')}><Chevron dir={1} /></button>
-      )}
-    </div>
-  )
+  return <SharedRail label={label} colors={{ C, glass: C.rgb.glass }} style={{ gap: isCompact ? 10 : 16 }}>{children}</SharedRail>
 }
 
 // ── Poster card ───────────────────────────────────────────────────────────────
@@ -131,7 +67,7 @@ export function PosterCard({ item, kind = 'tv', isCompact, badge, sub, note, wid
   const tColor = TYPE_COLOR[type] || C.primary
   const rating = item.vote_count >= 5 && item.vote_average > 0 ? item.vote_average.toFixed(1) : null
   return (
-    <div className="mid-pcard mid-pcard-lift" style={{ position: 'relative', flexShrink: 0, width: w, scrollSnapAlign: 'start', '--pc': tColor }}>
+    <div className="mid-pcard mid-pcard-lift" style={{ position: 'relative', flexShrink: 0, width: w, '--pc': tColor }}>
       <InfoLink id={item.id} kind={kind} aria-label={note ? `${cardLabel(title, entry)}, ${note}` : cardLabel(title, entry)} style={{ width: w, borderRadius: 12 }}>
         <div className="mid-pcard-art" data-rail-art="" style={{
           position: 'relative', width: w, aspectRatio: '2 / 3', borderRadius: 12, overflow: 'hidden',
@@ -179,14 +115,6 @@ export function CardSkeleton({ isCompact, width }) {
       <div data-rail-art style={{ width: w, aspectRatio: '2 / 3', borderRadius: 12, ...shimmerBg }} />
       <div style={{ height: 11, width: '80%', borderRadius: 4, background: C.surface }} />
       <div style={{ height: 9, width: '45%', borderRadius: 4, background: C.surface }} />
-    </div>
-  )
-}
-
-export function RailSkeleton({ isCompact }) {
-  return (
-    <div role="status" aria-label="Loading" style={{ display: 'flex', gap: isCompact ? 10 : 16, overflow: 'hidden' }}>
-      {Array.from({ length: isCompact ? 4 : 7 }).map((_, i) => <CardSkeleton key={i} isCompact={isCompact} />)}
     </div>
   )
 }

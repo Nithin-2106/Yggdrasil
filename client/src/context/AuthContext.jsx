@@ -249,7 +249,7 @@ export function AuthProvider({ children }) {
     setTimeout(flushOutbox, 500)
   }
 
-  // Account settings changed the name, email or picture.
+  // Account settings changed the name or email.
   const updateUser = (userData) => {
     rememberUser(userData)
     setUser(userData)

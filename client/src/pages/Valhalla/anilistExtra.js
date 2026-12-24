@@ -7,8 +7,6 @@
 // visited twice costs nothing. Public lists are also kept on this device
 // (`persist`) so they show at once next time.
 import { anilistFetchCached } from '../../utils/anilistClient'
-import { searchMangaPage } from '../../utils/anilistSearch'
-import { rankResults, cleanSearchTerm, PERSON_RANK } from '../../utils/searchRank'
 
 const MIN = 60 * 1000
 const HOUR = 60 * MIN
@@ -136,71 +134,4 @@ const RECS_QUERY = `
 export function fetchRecommendations(id) {
   return anilistFetchCached(RECS_QUERY, { id }, { ttl: 12 * HOUR })
     .then(d => reached(d).Media?.recommendations?.nodes || [])
-}
-
-// ── Search: characters and people, one aliased request ──────────────────────
-const PEOPLE_QUERY = `
-  query ($q: String) {
-    characters: Page(perPage: 20) {
-      characters(search: $q, sort: [SEARCH_MATCH, FAVOURITES_DESC]) {
-        id
-        name { full native alternative }
-        image { medium large }
-        favourites
-        media(type: MANGA, sort: [POPULARITY_DESC], perPage: 1) { nodes { id title { english romaji } isAdult } }
-      }
-    }
-    staff: Page(perPage: 20) {
-      staff(search: $q, sort: [SEARCH_MATCH, FAVOURITES_DESC]) {
-        id
-        name { full native alternative }
-        image { medium large }
-        primaryOccupations
-        favourites
-        staffMedia(type: MANGA, sort: [POPULARITY_DESC], perPage: 1) { nodes { id title { english romaji } isAdult } }
-      }
-    }
-  }
-`
-
-/**
- * Characters and people matching a search, keeping only those with at
- * least one manga to their name (an anime-only voice actor has no works
- * here), best name match first: `{ characters, staff }`. Rejects when
- * AniList couldn't be reached, so the page can offer Retry.
- */
-export function searchPeople(query) {
-  const q = cleanSearchTerm(query)
-  if (!q) return Promise.resolve({ characters: [], staff: [] })
-  return anilistFetchCached(PEOPLE_QUERY, { q }, { ttl: 10 * MIN })
-    .then(d => {
-      if (!d) throw new Error('AniList could not be reached')
-      return {
-        characters: rankResults(q, (d.characters?.characters || []).filter(c => c?.media?.nodes?.length), PERSON_RANK).slice(0, 12),
-        staff:      rankResults(q, (d.staff?.staff || []).filter(s => s?.staffMedia?.nodes?.length), PERSON_RANK).slice(0, 12),
-      }
-    })
-}
-
-// ── Search: trending titles for the empty page ──────────────────────────────
-const TRENDING_QUERY = `
-  query ($adult: Boolean) {
-    Page(perPage: 18) {
-      media(type: MANGA, format_not_in: [NOVEL], status_not: NOT_YET_RELEASED, isAdult: $adult, sort: [TRENDING_DESC]) { ${CARD_FIELDS} }
-    }
-  }
-`
-
-export function fetchTrendingNow(includeAdult) {
-  return anilistFetchCached(TRENDING_QUERY, includeAdult ? {} : { adult: false }, { ttl: HOUR, persist: true })
-    .then(d => reached(d).Page?.media || [])
-}
-
-// ── Compare: title search for the picker ────────────────────────────────────
-// The same search as the Search page (ranked, with looser retries), first
-// eight. Rejects when AniList couldn't be reached.
-export async function searchForCompare(q, includeAdult) {
-  const res = await searchMangaPage(q, { includeAdult: !!includeAdult, page: 1 })
-  if (!res) throw new Error('AniList could not be reached')
-  return res.media.slice(0, 8)
 }

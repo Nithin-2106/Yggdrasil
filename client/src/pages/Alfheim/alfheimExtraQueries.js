@@ -6,10 +6,8 @@
 // memory only, so no browsing history is left behind.
 // Adult titles are always left out.
 import { anilistFetchCached } from '../../utils/anilistClient'
-import { rankResults, cleanSearchTerm, PERSON_RANK } from '../../utils/searchRank'
 
 const HOUR = 60 * 60 * 1000
-const DAY = 24 * HOUR
 
 // The fields a title card needs (also enough for the quick "add" actions)
 const CARD = `
@@ -228,39 +226,5 @@ export async function fetchInfoExtras(id) {
       .filter(n => n?.mediaRecommendation && !n.mediaRecommendation.isAdult)
       .map(n => ({ rating: n.rating || 0, media: n.mediaRecommendation })),
     vaByChar,
-  }
-}
-
-// ── Search: characters and people (one request) ────────────────────────────
-// Best name match first (full, native and alternative names), then the most
-// favourited. Rejects when AniList couldn't be reached.
-export async function searchPeople(query) {
-  const q = cleanSearchTerm(query)
-  if (!q) return { characters: [], staff: [] }
-  const data = await run(`
-    query ($q: String) {
-      characters: Page(page: 1, perPage: 12) {
-        characters(search: $q, sort: [SEARCH_MATCH, FAVOURITES_DESC]) {
-          id
-          name { full native alternative }
-          image { medium large }
-          favourites
-          media(type: ANIME, sort: [POPULARITY_DESC], perPage: 1) { nodes { id title { english romaji } isAdult } }
-        }
-      }
-      staff: Page(page: 1, perPage: 12) {
-        staff(search: $q, sort: [SEARCH_MATCH, FAVOURITES_DESC]) {
-          id
-          name { full native alternative }
-          image { medium large }
-          primaryOccupations
-          favourites
-        }
-      }
-    }`, { q }, { ttl: DAY / 4 })
-  return {
-    // A character known only from adult titles is left out
-    characters: rankResults(q, (data.characters?.characters || []).filter(c => c && !c.media?.nodes?.[0]?.isAdult), PERSON_RANK),
-    staff: rankResults(q, (data.staff?.staff || []).filter(Boolean), PERSON_RANK),
   }
 }

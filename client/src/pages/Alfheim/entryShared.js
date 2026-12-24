@@ -1,7 +1,6 @@
 // Shared by the Info page and the entry modal (kept out of the .jsx files so
 // those only export components).
-import { C, STATUS_COLOR } from './theme'
-import { ratingColor } from '../../utils/display'
+import { STATUS_COLOR } from './theme'
 
 // Runes per status. On Hold uses Isa (ice: frozen in place).
 export const STATUS_CONFIG = {
@@ -10,13 +9,6 @@ export const STATUS_CONFIG = {
   'Dropped':       { color: STATUS_COLOR.Dropped,         rune: 'ᛞ' },
   'Plan to Watch': { color: STATUS_COLOR['Plan to Watch'], rune: 'ᛈ' },
   'On Hold':       { color: STATUS_COLOR['On Hold'],      rune: 'ᛁ' },
-}
-export const STATUSES = Object.keys(STATUS_CONFIG)
-
-// The app-wide rating scale (utils/display), dim when there's no rating
-export function myRatingColor(r) {
-  if (!r) return C.textDim
-  return ratingColor(r) || C.textDim
 }
 
 // Episode progress for display. `total` is only trusted when positive; with an

@@ -32,7 +32,7 @@ export default function MangaCard({ item, isCompact, because }) {
     <div
       onMouseEnter={() => setHovered(true)}
       onMouseLeave={() => setHovered(false)}
-      style={{ position: 'relative', flexShrink: 0, width: w, scrollSnapAlign: 'start' }}
+      style={{ position: 'relative', flexShrink: 0, width: w, }}
     >
       <Link
         to={infoPath(item.id)}

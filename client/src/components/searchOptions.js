@@ -11,7 +11,7 @@ import { matchScore, MATCH_MIN } from '../utils/searchRank'
 import { isTmdbRealm } from '../utils/tmdbRules'
 import { compareHref, readCompareSet } from '../utils/compare'
 
-export const PAGES = [
+const PAGES = [
   { label: 'Yggdrasil', hint: 'The World Tree', to: '/', rune: 'ᛃ', words: 'home landing tree realms' },
   ...REALM_KEYS.flatMap(r => {
     const m = REALM_META[r]

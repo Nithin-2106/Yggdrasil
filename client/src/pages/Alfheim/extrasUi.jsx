@@ -1,13 +1,13 @@
 // Building blocks for Alfheim's newer pages: section headings, poster tiles
 // (always real links, so the app-wide hover preview works on them),
 // horizontal rails, skeletons, "Show more" and the safe description text.
-import { useState, useRef, useEffect, useCallback } from 'react'
+import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { C, FONT, FORMAT_COLOR } from './theme'
 import { RuneStone, KnotRule, ElvenStar, Filigree } from './ornaments'
 import { infoTo } from './infoLink'
 import { InListChip } from './ListChips'
-import { useRailArrowTop } from '../../components/dashboard/railArrows'
+import SharedRail from '../../components/Rail'
 import { anilistPosterProps } from '../../utils/display'
 import { detectAnimeFormat } from '../../utils/anilistAnimeSearch'
 import { titleOf, yearOf, scoreOf } from './extrasUtil'
@@ -112,7 +112,7 @@ export function MediaTile({ media, width = 140, sub, badge, badgeColor = C.gold,
 /** A person or character portrait as a link (to), with a line under it. */
 export function PortraitTile({ image, name, sub, to, width }) {
   return (
-    <div style={{ minWidth: 0, width, flexShrink: width ? 0 : undefined, scrollSnapAlign: 'start' }}>
+    <div style={{ minWidth: 0, width, flexShrink: width ? 0 : undefined }}>
       <Link to={to} className="alf-x-tile" style={{ width: '100%' }}>
         <div className="alf-x-tile-art" data-rail-art="" style={{ aspectRatio: '3 / 4' }}>
           {image ? <img src={image} alt="" loading="lazy" /> : <ImageFallback />}
@@ -126,37 +126,7 @@ export function PortraitTile({ image, name, sub, to, width }) {
 
 /** A horizontal strip that scrolls; arrows on devices with a mouse. */
 export function Rail({ children, label }) {
-  const ref = useRef(null)
-  const [edges, setEdges] = useState({ left: false, right: false })
-  // Level with the middle of the posters (the CSS 40% until measured)
-  const arrowTop = useRailArrowTop(ref, null)
-  const check = useCallback(() => {
-    const el = ref.current
-    if (!el) return
-    setEdges({ left: el.scrollLeft > 8, right: el.scrollLeft < el.scrollWidth - el.clientWidth - 8 })
-  }, [])
-  useEffect(() => {
-    check()
-    const el = ref.current
-    const ro = typeof ResizeObserver !== 'undefined' && el ? new ResizeObserver(check) : null
-    if (ro) ro.observe(el)
-    return () => ro?.disconnect()
-  }, [check, children])
-  const go = dir => {
-    const el = ref.current
-    if (!el) return
-    const reduced = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
-    el.scrollBy({ left: dir * Math.max(200, el.clientWidth * 0.8), behavior: reduced ? 'auto' : 'smooth' })
-  }
-  return (
-    <div className="alf-x-rail-wrap">
-      {edges.left && <button type="button" className="alf-x-rail-arrow" style={{ left: 4, top: arrowTop }} onClick={() => go(-1)} aria-label={`Scroll ${label || 'row'} left`}><ChevronIcon dir={-1} /></button>}
-      <div ref={ref} className="alf-x-rail" onScroll={check} role="group" aria-label={label}>
-        {children}
-      </div>
-      {edges.right && <button type="button" className="alf-x-rail-arrow" style={{ right: 4, top: arrowTop }} onClick={() => go(1)} aria-label={`Scroll ${label || 'row'} right`}><ChevronIcon dir={1} /></button>}
-    </div>
-  )
+  return <SharedRail label={label} colors={{ C, glass: '9,14,28' }} style={{ gap: 14 }}>{children}</SharedRail>
 }
 
 export function TileSkeletons({ count = 7, width = 140, ratio = 1.44 }) {

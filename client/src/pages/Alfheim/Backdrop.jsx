@@ -1,4 +1,5 @@
 import { memo, useEffect, useRef } from 'react'
+import { onTheMove } from '../../utils/moving'
 
 // Living, code-drawn sky behind the whole realm (no photo or painting):
 //   1. night gradient and a moon with a breathing halo
@@ -236,7 +237,7 @@ function Backdrop() {
     }
     const frame = now => {
       raf = requestAnimationFrame(frame)
-      if (lowPower && now - last < FRAME_MS_LOW) return
+      if ((lowPower && now - last < FRAME_MS_LOW) || onTheMove()) return
       const dt = Math.min(48, now - last) / 16.7; last = now
       draw(now, dt)
     }

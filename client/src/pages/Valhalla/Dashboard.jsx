@@ -12,7 +12,6 @@ import { HeroBanner, ComingSoon } from './DashboardExtras'
 import { useDashExtras } from './useDashExtras'
 import { VAL_DASH } from './dashboard/theme'
 import { useDashboardData } from './dashboard/useDashboardData'
-import StatsRow from './dashboard/StatsRow'
 import { TrendingSection, RecentlyReleasedSection } from './dashboard/Rails'
 import CurrentlyReadingSection from './dashboard/ReadingSection'
 import Top10Section from './dashboard/Top10Section'
@@ -35,16 +34,13 @@ export default function Dashboard({ isCompact = false }) {
     <DashThemeContext.Provider value={VAL_DASH}>
       <div style={{ width: '100%', minWidth: 0 }}>
         <HeroBanner extras={extras} isCompact={isCompact} />
-        {/* A failed list load says so, rather than showing zeros */}
-        {error ? (
+        {error && (
           <ErrorNotice
             compact
-            message="Couldn't load your list, so your stats aren't shown."
+            message="Couldn’t load your list, so the rows made from it are hidden."
             onRetry={retryList}
             style={{ marginBottom: isCompact ? 40 : 60 }}
           />
-        ) : (
-          <StatsRow manga={manga} loading={loading} isCompact={isCompact} />
         )}
         <TrendingSection dash={dash} isCompact={isCompact} />
         {!loading && !error && <CurrentlyReadingSection manga={manga} isCompact={isCompact} signedIn={!!user} />}

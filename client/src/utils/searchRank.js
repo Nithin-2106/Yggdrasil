@@ -125,6 +125,28 @@ export function rankResults(query, items, { titles, altTitles, popularity = () =
 
 const ALT_WEIGHT = 0.8
 
+/**
+ * The Search page's order: what was most likely meant comes first. A title
+ * that matches better leads, but a famous one overtakes an obscure one with a
+ * slightly closer name ("attack" means Attack on Titan, not a film called
+ * Attack), and titles in your own list get a nudge.
+ *   names, altNames   arrays on the item; `floor` for matches the service made
+ *                     on names we can't see ("goblin" finds Guardian)
+ *   fame              how many people follow it
+ *   place             its spot in the service's own order, 0 (first) to 1
+ * Resolves [{ item, match }] best first.
+ */
+export function rankLikely(query, items, { owned = () => false, year = null } = {}) {
+  const top = Math.log10(1 + Math.max(1, ...items.map(i => i.fame || 0)))
+  return items
+    .map((item, i) => {
+      const match = Math.max(item.floor || 0, matchScore(query, item.names), Math.round(matchScore(query, item.altNames) * ALT_WEIGHT))
+      const fame = (Math.log10(1 + (item.fame || 0)) / top) ** 2 * 420
+      return { item, match, i, s: match + fame + (1 - (item.place ?? 1)) * 90 + (owned(item) ? 50 : 0) + (year && Number(item.year) === year ? 300 : 0) }
+    })
+    .sort((a, b) => b.s - a.s || a.i - b.i)
+}
+
 /** Looser forms of a query to retry with when the exact one finds nothing. */
 export function queryVariants(query) {
   const raw = String(query ?? '').trim().replace(/\s+/g, ' ')
@@ -172,13 +194,6 @@ export const ANILIST_RANK = {
   titles: m => [m?.title?.english, m?.title?.romaji, m?.title?.native].filter(Boolean),
   altTitles: m => m?.synonyms || [],
   popularity: m => m?.popularity || 0,
-}
-
-/** rankResults options for AniList characters and staff. */
-export const PERSON_RANK = {
-  titles: p => [p?.name?.full, p?.name?.native].filter(Boolean),
-  altTitles: p => (p?.name?.alternative || []).filter(Boolean),
-  popularity: p => p?.favourites || 0,
 }
 
 /**

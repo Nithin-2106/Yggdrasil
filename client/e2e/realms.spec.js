@@ -78,7 +78,7 @@ for (const realm of REALMS) {
       await dialog.getByRole('radio', { name: realm.active, exact: true }).check()
       await dialog.getByRole('spinbutton', { name: realm.progress }).fill('3')
       await dialog.getByRole('button', { name: 'Rate 8', exact: true }).click()
-      await dialog.getByRole('button', { name: '✓ Submit' }).click()
+      await dialog.getByRole('button', { name: 'Add to my list' }).click()
       await expect(dialog).toBeHidden()
       await expect(main.getByRole('button', { name: new RegExp(`^${realm.active} · Edit`) })).toBeVisible()
 
@@ -95,7 +95,7 @@ for (const realm of REALMS) {
       dialog = page.getByRole('dialog')
       await dialog.getByRole('spinbutton', { name: realm.progress }).fill('5')
       await dialog.getByRole('button', { name: 'Rate 9', exact: true }).click()
-      await dialog.getByRole('button', { name: '✓ Update' }).click()
+      await dialog.getByRole('button', { name: 'Save changes' }).click()
       await expect(dialog).toBeHidden()
       await expect(row).toContainText(/5\s*\/\s*\d+/)
       await expect(row.getByRole('img', { name: /^9 out of 10/ })).toBeVisible()
@@ -103,7 +103,7 @@ for (const realm of REALMS) {
       // Delete it (two taps), then Undo brings it back
       await row.getByRole('button', { name: `Edit ${realm.title}` }).click()
       dialog = page.getByRole('dialog')
-      await dialog.getByRole('button', { name: '✕ Delete' }).click()
+      await dialog.getByRole('button', { name: 'Delete', exact: true }).click()
       await dialog.getByRole('button', { name: 'Tap again to delete' }).click()
       await expect(dialog).toBeHidden()
       await expect(row).toHaveCount(0)

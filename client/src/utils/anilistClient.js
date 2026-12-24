@@ -25,7 +25,9 @@ const MAX_RETRIES = 3
 const queue = []
 let processing = false
 let pausedUntil = 0 // set on a 429: AniList locks the whole IP out, not one query
-const requestTimestamps = [] // rolling window of request start times
+const requestTimestamps = [] // rolling window: one per `Page` block sent
+// AniList counts the `Page` blocks of a query, not the query
+const costOf = query => Math.min(MAX_REQUESTS_PER_MINUTE, Math.max(1, (query.match(/\bPage\s*[({]/g) || []).length))
 
 // ── "AniList is busy" signal ─────────────────────────────────────────────
 // True while requests are held back by AniList's rate limit, so pages can
@@ -43,14 +45,15 @@ export function subscribeAniListBusy(fn) {
   return () => busyListeners.delete(fn)
 }
 
-function msUntilSlotFree() {
+function msUntilSlotFree(cost) {
   const now = Date.now()
   if (pausedUntil > now) return pausedUntil - now
   while (requestTimestamps.length && now - requestTimestamps[0] > WINDOW_MS) {
     requestTimestamps.shift()
   }
-  if (requestTimestamps.length < MAX_REQUESTS_PER_MINUTE) return 0
-  return WINDOW_MS - (now - requestTimestamps[0]) + 50 // small safety buffer
+  const over = requestTimestamps.length + cost - MAX_REQUESTS_PER_MINUTE
+  if (over <= 0) return 0
+  return WINDOW_MS - (now - requestTimestamps[over - 1]) + 50 // small safety buffer
 }
 
 function sleep(ms) {
@@ -65,23 +68,23 @@ async function processQueue() {
   processing = true
   while (queue.length) {
     // Asked again after each wait: AniList may have told us to pause meanwhile
-    for (let wait = msUntilSlotFree(); wait > 0; wait = msUntilSlotFree()) {
+    for (let wait = msUntilSlotFree(queue[0].cost); wait > 0; wait = msUntilSlotFree(queue[0].cost)) {
       // A wait of a few seconds is ordinary pacing; anything longer is the
       // rate limit holding us back, which is worth telling the reader about.
       if (wait > 3000) setBusy(true)
       await sleep(wait)
     }
-    requestTimestamps.push(Date.now())
     const job = queue.shift()
-    job()
+    for (let i = 0; i < job.cost; i++) requestTimestamps.push(Date.now())
+    job.run()
   }
   processing = false
   if (pausedUntil <= Date.now()) setBusy(false)
 }
 
-function enqueue(run) {
+function enqueue(run, cost) {
   return new Promise((resolve) => {
-    queue.push(() => resolve(run()))
+    queue.push({ run: () => resolve(run()), cost })
     processQueue()
   })
 }
@@ -106,7 +109,7 @@ async function rawFetch(query, variables) {
  */
 export async function anilistFetch(query, variables = {}, attempt = 0) {
   try {
-    const res = await enqueue(() => rawFetch(query, variables))
+    const res = await enqueue(() => rawFetch(query, variables), costOf(query))
 
     if (res.status === 429) {
       if (attempt >= MAX_RETRIES) {

@@ -51,7 +51,7 @@ export const REALMS = [
     name: 'Jotunheim',
     path: '/jotunheim',
     spotlight: 'Spotlight: trending series',
-    searchBox: ['combobox', 'Search series'],
+    searchBox: ['combobox', 'Search series and movies'],
     query: 'breaking',
     title: 'Breaking Bad',
     infoId: 70065,

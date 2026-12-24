@@ -25,7 +25,10 @@ export function layout(w, h) {
 }
 
 export const glow = (g, x, y, r, c, a) => { const f = g.createRadialGradient(x, y, 0, x, y, r); f.addColorStop(0, `rgba(${c},${a})`); f.addColorStop(.45, `rgba(${c},${a * .35})`); f.addColorStop(1, `rgba(${c},0)`); g.fillStyle = f; g.fillRect(x - r, y - r, r * 2, r * 2) }
-const layer = (L, k, fn) => { const c = mk(L.w * k, L.h * k), g = c.getContext('2d'); g.scale(k, k); g.lineCap = g.lineJoin = 'round'; fn(g); return c }
+// Layers slide a little with the pointer, so each is drawn this much wider than
+// the screen on every side: its edges never come into view
+export const MARGIN = 34
+const layer = (L, k, fn) => { const c = mk((L.w + 2 * MARGIN) * k, (L.h + 2 * MARGIN) * k), g = c.getContext('2d'); g.scale(k, k); g.translate(MARGIN, MARGIN); g.lineCap = g.lineJoin = 'round'; fn(g); return c }
 const at = (g, L, o, fn) => { g.save(); g.translate(o.x, o.y); g.scale(o.k * L.s, o.k * L.s); fn(g); g.restore() }
 // a broken, natural outline between two heights
 export function crag(seed, x0, x1, top, step = 9) {
@@ -180,8 +183,9 @@ function foreground(g, L) { // the shore you stand on: two depths of pines, rune
   for (const d of [-1, 1]) {
     const X = v => d < 0 ? v : w - v
     // a paler row behind, touched by the sky's colour on each side
+    pine(g, X(-MARGIN * .8), water + H * .6, 290 * s * (tall ? .8 : 1), rng(72 + d), d < 0 ? '#0d2a2d' : '#1a1c38')
     const n2 = tall ? 6 : 13; for (let i = 0; i < n2; i++) { const t = (i + r() * .6) / n2, x = t * span * 1.12, hh = lerp(300, 64, Math.pow(t, .6)) * (.75 + r() * .4) * s * (tall ? .8 : 1); pine(g, X(x), water + H * lerp(.60, .80, t), hh, r, d < 0 ? '#0d2a2d' : '#1a1c38') }
-    const bank = (k, col, edge) => { g.beginPath(); g.moveTo(X(-10), h + 10); const p = []; for (let x = -10; x <= span * k; x += 9 * s) p.push([X(x), h - (H / s * .40 * Math.pow(1 - clamp(x / (span * k)), 1.25) * (k > 1.2 ? 1 : .62) + (r() - .4) * 7) * s]); p.forEach(q => g.lineTo(...q)); g.lineTo(X(span * k), h + 10); g.closePath(); g.fillStyle = col; g.fill(); if (edge) { g.beginPath(); p.forEach((q, i) => i ? g.lineTo(...q) : g.moveTo(...q)); g.strokeStyle = edge; g.lineWidth = 1; g.stroke() } }
+    const bank = (k, col, edge) => { g.beginPath(); g.moveTo(X(-MARGIN - 8), h + MARGIN + 4); const p = []; for (let x = -MARGIN - 8; x <= span * k; x += 9 * s) p.push([X(x), h - (H / s * .40 * Math.pow(1 - clamp(x / (span * k)), 1.25) * (k > 1.2 ? 1 : .62) + (r() - .4) * 7) * s]); p.forEach(q => g.lineTo(...q)); g.lineTo(X(span * k), h + MARGIN + 4); g.closePath(); g.fillStyle = col; g.fill(); if (edge) { g.beginPath(); p.forEach((q, i) => i ? g.lineTo(...q) : g.moveTo(...q)); g.strokeStyle = edge; g.lineWidth = 1; g.stroke() } }
     bank(1.3, d < 0 ? '#0a2024' : '#13152b', d < 0 ? 'rgba(141,255,208,.22)' : 'rgba(200,184,255,.24)')
     // stones that mark where the bridge begins
     const dy = H * (tall ? .45 : .66), bx = w / 2 + d * (15 * s + dy * (tall ? .62 : .86) + (tall ? 34 : 62) * s), k = (tall ? .74 : .98) * s

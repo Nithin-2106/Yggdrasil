@@ -10,7 +10,7 @@ const FOCUSABLE = [
  * Keeps Tab and Shift+Tab inside `dialogRef` while it is mounted: past the
  * last control focus wraps to the first, and back again.
  */
-export function useFocusTrap(dialogRef) {
+function useFocusTrap(dialogRef) {
   useEffect(() => {
     const onKey = e => {
       const box = dialogRef.current

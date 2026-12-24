@@ -108,7 +108,7 @@ export default function Yggdrasil() {
       <Bifrost sceneRef={bridgeRef} active={phase === 'bridge'} />
 
       <div className="ygg-profile">
-        <ProfileIcon borderColor="rgba(201,168,76,0.45)" size={isPhone ? 34 : 38} />
+        <ProfileIcon size={isPhone ? 34 : 38} />
       </div>
 
       {/* Page 1: the bridge */}

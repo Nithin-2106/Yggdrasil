@@ -119,7 +119,7 @@ for (const { realm, api, id, types, extra } of [
     const sheet = page.getByRole('dialog', { name: 'Sort & filter' })
     await expect(sheet.getByRole('button', { name: /^Sort by Date Added$/ })).toBeFocused()
     const group = sheet.getByRole('group', { name: 'Type' })
-    await expect(group.getByRole('button')).toHaveText(types)
+    await expect(group.getByRole('button')).toHaveText(types.map(t => new RegExp(`^${t}`)))
     await group.getByRole('button', { name: types[0] }).click()
     await expect(group.getByRole('button', { name: types[0] })).toHaveAttribute('aria-pressed', 'false')
     await page.keyboard.press('Escape')

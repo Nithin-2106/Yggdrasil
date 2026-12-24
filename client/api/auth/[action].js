@@ -24,7 +24,7 @@ const signToken = (user) =>
   jwt.sign({ id: user._id, tv: user.tokenVersion ?? 0 }, process.env.JWT_SECRET, { expiresIn: '365d' })
 
 const publicUser = (user) =>
-  ({ id: user._id, username: user.username, email: user.email, profileImage: user.profileImage })
+  ({ id: user._id, username: user.username, email: user.email })
 
 // A login lasts a year, and /me hands back a fresh year-long token once the
 // current one is a day old: anyone who opens the app at least once a year
@@ -127,7 +127,7 @@ async function handler(req, res) {
     // POST /api/auth/register — step 1 of sign-up: checks the details and
     // emails a code. The account is only created once the code is entered.
     if (action === 'register' && req.method === 'POST') {
-      const { username, email: rawEmail, password, profileImage } = validateBody(registerSchema, req.body)
+      const { username, email: rawEmail, password } = validateBody(registerSchema, req.body)
       const email = rawEmail.toLowerCase()
 
       const key = rateLimitKey(req, 'register')
@@ -146,7 +146,7 @@ async function handler(req, res) {
       // sign-up: someone else registering the same email later replaces the
       // pending one but can't complete the original with their password.
       const signupToken = crypto.randomBytes(24).toString('base64url')
-      await issueCode(req, email, 'signup', { username: username.trim(), passwordHash, profileImage, secretHash: sha256(signupToken) })
+      await issueCode(req, email, 'signup', { username: username.trim(), passwordHash, secretHash: sha256(signupToken) })
       return res.json({ status: 'code_sent', email, expiresInMinutes: CODE_TTL_MIN, signupToken })
     }
 
@@ -157,7 +157,7 @@ async function handler(req, res) {
       if (!ownsSignup(await EmailCode.findOne({ email, purpose: 'signup' }), token))
         return res.status(400).json({ message: 'This sign-up was restarted. Please start again.', restart: true })
       const pending = await consumeCode(req, email, 'signup', code)
-      const { username, passwordHash, profileImage } = pending.payload || {}
+      const { username, passwordHash } = pending.payload || {}
       if (!username || !passwordHash)
         return res.status(400).json({ message: 'That sign-up has expired. Please start again.', expired: true })
 
@@ -167,7 +167,7 @@ async function handler(req, res) {
       if (await User.exists({ email }))
         return res.status(400).json({ message: 'An account with that email already exists. Sign in instead.', restart: true })
 
-      const user = new User({ username, email, password: passwordHash, profileImage: profileImage || '', emailVerified: true })
+      const user = new User({ username, email, password: passwordHash, emailVerified: true })
       user.$locals.passwordHashed = true
       try {
         await user.save()
@@ -274,7 +274,6 @@ async function handler(req, res) {
           }
           user.googleId = claims.sub
           user.emailVerified = true
-          if (!user.profileImage && /^https:\/\//.test(claims.picture || '')) user.profileImage = claims.picture
           await user.save()
         } else {
           const key = rateLimitKey(req, 'register')
@@ -286,7 +285,6 @@ async function handler(req, res) {
               email,
               googleId: claims.sub,
               emailVerified: true,
-              profileImage: /^https:\/\//.test(claims.picture || '') ? String(claims.picture).slice(0, 2048) : '',
             })
           } catch (err) {
             if (err?.code !== 11000) throw err
@@ -307,7 +305,7 @@ async function handler(req, res) {
       const renewed = Date.now() / 1000 - issuedAt > RENEW_AFTER_S ? signToken(user) : undefined
       return res.json({
         id: user._id, username: user.username,
-        email: user.email, profileImage: user.profileImage,
+        email: user.email,
         ...(renewed && { token: renewed }),
       })
     }

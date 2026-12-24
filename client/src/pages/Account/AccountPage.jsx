@@ -37,7 +37,6 @@ function Section({ id, title, sub, children }) {
 function ProfileSection({ summary, onSaved }) {
   const { updateUser } = useAuth()
   const [username, setUsername] = useState(summary.username)
-  const [image, setImage] = useState(summary.profileImage || '')
   const [busy, setBusy] = useState(false)
   const [msg, setMsg] = useState({})
   const [copied, setCopied] = useState(false)
@@ -64,16 +63,13 @@ function ProfileSection({ summary, onSaved }) {
   }
 
   return (
-    <Section id="ya-profile" title="Profile" sub="Your name and picture across the realms.">
-      <form className="ya-form" onSubmit={e => { e.preventDefault(); save({ username: username.trim(), profileImage: image.trim() }) }} noValidate>
-        <div className="yp-row2">
-          <Field id="ya-username" label="Username" value={username} onChange={e => setUsername(e.target.value)} autoComplete="username" maxLength={30} />
-          <Field id="ya-image" label="Picture URL" type="url" inputMode="url" value={image} onChange={e => setImage(e.target.value)} placeholder="https://…" />
-        </div>
+    <Section id="ya-profile" title="Profile" sub="Your name across the realms. Its first letter is your mark on the shield.">
+      <form className="ya-form" onSubmit={e => { e.preventDefault(); save({ username: username.trim() }) }} noValidate>
+        <Field id="ya-username" label="Username" value={username} onChange={e => setUsername(e.target.value)} autoComplete="username" maxLength={30} />
         <Note>{msg.error}</Note>
         <Note kind="ok">{msg.ok}</Note>
         <div className="ya-acts">
-          <SubmitButton busy={busy} busyLabel="Saving…" disabled={username.trim() === summary.username && image.trim() === (summary.profileImage || '')}>Save profile</SubmitButton>
+          <SubmitButton busy={busy} busyLabel="Saving…" disabled={username.trim() === summary.username}>Save profile</SubmitButton>
         </div>
       </form>
 

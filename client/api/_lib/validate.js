@@ -16,7 +16,7 @@ const FIELD_NAMES = {
   dateStarted: 'Start date', dateCompleted: 'Finish date',
   coverImage: 'Cover image', platforms: 'Platforms', customTags: 'Tags',
   rewatchCount: 'Rewatches', rereadCount: 'Re-reads',
-  username: 'Username', email: 'Email', password: 'Password', profileImage: 'Profile picture',
+  username: 'Username', email: 'Email', password: 'Password',
   status: 'Status', format: 'Format', type: 'Type',
 }
 

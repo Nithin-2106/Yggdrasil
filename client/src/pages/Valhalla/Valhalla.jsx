@@ -36,7 +36,7 @@ const ID_PAGES = ['Info', 'Character', 'Person']
 const SAFE_TOP = 'env(safe-area-inset-top, 0px)'
 
 // ── Page title bar ────────────────────────────────────────────────────────────
-function PageTitle({ activePage, searchQuery }) {
+function PageTitle({ activePage }) {
   const title =
     activePage === 'Search' ? 'SEARCH'     :
     activePage === 'Info'   ? 'MANGA INFO' :
@@ -60,11 +60,6 @@ function PageTitle({ activePage, searchQuery }) {
         {title}
       </h1>
 
-      {activePage === 'Search' && searchQuery && (
-        <div style={{ fontSize: 16, color: C.textMuted, marginTop: 8, fontFamily: FONT.story, fontStyle: 'italic' }}>
-          Visions for <span style={{ color: C.primary, fontStyle: 'normal', fontFamily: FONT.display, fontSize: 13, letterSpacing: '0.06em' }}>“{searchQuery}”</span>
-        </div>
-      )}
 
       <KnotRule color={C.gold} style={{ marginTop: 18 }} />
     </div>
@@ -197,10 +192,10 @@ export default function Valhalla() {
           ? `calc(92px + ${SAFE_TOP}) max(16px, env(safe-area-inset-right, 0px)) 64px max(16px, env(safe-area-inset-left, 0px))`
           : `calc(112px + ${SAFE_TOP}) 44px 96px`,
       }}>
-        <PageTitle activePage={activePage} searchQuery={searchQuery} />
+        <PageTitle activePage={activePage} />
 
         <ErrorBoundary
-          key={ID_PAGES.includes(activePage) ? `${activePage}-${selectedMangaId}` : activePage === 'Search' ? `Search-${searchQuery}` : activePage}
+          key={ID_PAGES.includes(activePage) ? `${activePage}-${selectedMangaId}` : activePage}
           colors={C}
           realmName="Valhalla"
           onReturnHome={() => handleNavigate('Dashboard')}
@@ -212,24 +207,18 @@ export default function Valhalla() {
             <ArchivePage />
           )}
           {activePage === 'My List' && (user || listDialogOpen) && (
-            <MyList onNavigate={handleNavigate} onDialogChange={setListDialogOpen} />
+            <MyList onDialogChange={setListDialogOpen} />
           )}
           {activePage === 'My List' && !user && !loading && !listDialogOpen && (
             <SignInPrompt onSignIn={signIn} />
           )}
           {activePage === 'Search' && (
-            <SearchPage
-              key={searchQuery}
-              query={searchQuery}
-              onSearch={runSearch}
-              recentSearches={recentSearches}
-            />
+            <SearchPage recents={recentSearches} />
           )}
           {activePage === 'Info' && (
             <InfoPage
               key={selectedMangaId}
               anilistId={selectedMangaId}
-              onBack={handleBack}
             />
           )}
           {activePage === 'Character' && (

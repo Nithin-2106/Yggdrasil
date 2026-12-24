@@ -1,165 +1,127 @@
-// One drama or film: the hero, then trailers, review, synopsis, where to
-// watch, overview, the saga, episodes, history, cast, images and
-// recommendations. The pieces live in ./info/.
+// One title's page in Midgard and Jotunheim: TMDB's series or film and your
+// own entry, laid out by the shared Info page (components/info).
 import { useIsCompact } from '../../hooks/useMediaQuery'
-import EntryModal from './EntryModal'
+import { tmdbPosterProps } from '../../utils/display'
+import { compareWithHref } from '../../utils/compare'
+import InfoView from '../../components/info/InfoView'
+import Section from '../../components/info/Section'
+import { InfoSkeleton, InfoLost } from '../../components/info/InfoStates'
+import { progressOf } from '../../components/info/infoFormat'
 import EntryHistory from '../../components/EntryHistory'
 import WhereToWatch from '../../components/WhereToWatch'
-import DramaFranchise from './DramaFranchise'
+import EntryModal from './EntryModal'
 import EpisodeList from './EpisodeList'
+import DramaFranchise from './DramaFranchise'
 import InfoRecommendations from './InfoRecommendations'
-import { isValidTmdbId, playableVideos, isTrailer } from './info/infoData'
-import { Spinner, SectionDivider } from './info/ui'
-import { useInfoPage } from './info/useInfoPage'
-import InfoLoadFailed from './info/InfoLoadFailed'
-import InfoHero from './info/InfoHero'
-import TrailerSection from './info/TrailerSection'
-import OverviewSection from './info/OverviewSection'
-import { ReviewSection, SynopsisSection, CastSection, ImagesSection } from './info/sections'
+import ImageGrid from './info/ImageGrid'
+import { archiveGenre } from './archiveSource'
+import { personPath } from './tmdb'
 import { useRealm } from './realmContext'
-import { FONT } from './fonts'
+import { useInfoPage } from './info/useInfoPage'
+import { IMG_BASE, isValidTmdbId, playableVideos, isTrailer, formatAirDate, filmRuntime } from './info/infoData'
 
-// ── Main InfoPage ─────────────────────────────────────────────────────────────
+const firstOf = people => people.filter((p, i, all) => all.findIndex(x => x.id === p.id) === i).slice(0, 3)
+const named = people => people.map(p => ({ name: p.name, to: p.id && personPath(p.id) }))
+
 // The shell passes the TMDB id from the URL (?id=) and the kind (&kind=movie
 // for a film; a series otherwise).
-export default function InfoPage({ tmdbId, kind = 'tv', onBack }) {
-  const { C, key: realmKey } = useRealm()
-  const { statLabel } = useRealm().styles
+export default function InfoPage({ tmdbId, kind = 'tv' }) {
+  const { C, key: realmKey, path, look, rules, STATUS_CONFIG, Emblem, detectType, typeColor, typeLabel } = useRealm()
   const validId = isValidTmdbId(tmdbId)
   const isFilm = kind === 'movie'
   const isCompact = useIsCompact()
-  const info = useInfoPage({ tmdbId, kind, validId })
   const {
-    myList, user, signIn, trailerSectionRef,
-    data, credits, images, videos, keywords, loading, origSynopsis,
-    entryKnown, myEntry, lookupFailed, retryLookup,
+    myList, user, signIn, data, credits, images, videos, keywords, loading, origSynopsis,
+    entryKnown, myEntry, retry, lookupFailed, retryLookup,
     showModal, modalEntry, openModal, closeModal, handleConflict, handleSaved, handleDeleted,
-    showTrailers, toggleTrailers,
-  } = info
+  } = useInfoPage({ tmdbId, kind, validId })
 
-  if (!validId || (!loading && !data)) return (
-    <InfoLoadFailed info={info} tmdbId={tmdbId} kind={kind} validId={validId} isFilm={isFilm} onBack={onBack} isCompact={isCompact} />
+  const entryModal = showModal && (data || modalEntry) && (
+    <EntryModal
+      key={modalEntry?._id || 'new'}
+      tmdbData={data}
+      existingEntry={myList.resolve(modalEntry)}
+      kind={kind}
+      onConflict={data ? handleConflict : undefined}
+      onClose={closeModal}
+      onSaved={saved => handleSaved(saved, data?.id ?? tmdbId)}
+      onDeleted={handleDeleted}
+      isCompact={isCompact}
+    />
   )
 
-  if (loading) return <Spinner isCompact={isCompact} />
+  if (validId && loading) return <InfoSkeleton C={C} />
+  if (!data) return <InfoLost C={C} Emblem={Emblem} path={path} valid={validId} entry={myEntry} onRetry={retry} onEdit={openModal}>{entryModal}</InfoLost>
 
-  // ── Derived values ──────────────────────────────────────────────────────────
-  const runtime      = isFilm ? null : data.episode_run_time?.[0]
-  const cast         = credits?.cast || []
-  const recommendations = data.recommendations?.results || []
-  const backdrops    = images?.backdrops || []
-  const posters      = images?.posters   || []
-  const videoList    = playableVideos(videos?.results)
-  // The Trailers button only appears when TMDB lists a trailer or teaser
-  const trailerCount = videoList.filter(isTrailer).length
+  const type = detectType(data)
+  const accent = typeColor(type)
+  const title = data.name || data.original_name
+  const score = data.vote_average ? data.vote_average.toFixed(1) : null
+  const progress = isFilm ? null : progressOf(myEntry?.episodes)
+  const season = Number(myEntry?.season?.current) > 0 && Number(myEntry?.season?.total) > 1 ? myEntry.season.current : null
+  const live = ['Returning Series', 'In Production'].includes(data.status)
+  const synopsis = (data.overview || '').trim()
+  const next = !isFilm && data.next_episode_to_air
+  const length = isFilm ? filmRuntime(data.runtime) : data.episode_run_time?.[0] && `${data.episode_run_time[0]}m/ep`
+  const videoList = playableVideos(videos?.results)
+  const pictures = [['Backdrops', 'backdrop', images?.backdrops || []], ['Posters', 'poster', images?.posters || []]].filter(([, , list]) => list.length)
 
-  const sectionStyle = { marginBottom: isCompact ? 44 : 60 }
-  const subLabel = { ...statLabel, marginBottom: 12, display: 'flex', gap: 6, alignItems: 'center' }
-
-  return (
-    <div style={{ animation: 'fadeIn .45s ease' }}>
-      <style>{'.mid-info-slot:empty { display: none; }'}</style>
-      {/* Back button */}
-      <div style={{ marginBottom: 26 }}>
-        <button
-          type="button"
-          onClick={onBack}
-          style={{ fontFamily: FONT.display, fontSize: 11, fontWeight: 600, letterSpacing: '0.24em', color: C.textMuted, background: `rgba(${C.rgb.panel},0.6)`, border: '1px solid rgba(255,255,255,0.08)', borderRadius: 999, cursor: 'pointer', padding: '0 18px 0 14px', minHeight: isCompact ? 44 : 38, display: 'inline-flex', alignItems: 'center', gap: 8, transition: 'all .2s' }}
-          onMouseEnter={(e) => { e.currentTarget.style.color = C.gold; e.currentTarget.style.borderColor = C.borderGold }}
-          onMouseLeave={(e) => { e.currentTarget.style.color = C.textMuted; e.currentTarget.style.borderColor = 'rgba(255,255,255,0.08)' }}
-        >
-          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true"><path d="M15 5l-7 7 7 7" /></svg>
-          BACK
-        </button>
-      </div>
-
-      {/* Hero — layered: TMDB backdrop, night-sea wash, then poster + details */}
-      <InfoHero
-        data={data} credits={credits} isFilm={isFilm} isCompact={isCompact}
-        runtime={runtime} videoCount={videoList.length} trailerCount={trailerCount}
-        myEntry={myEntry} entryKnown={entryKnown} lookupFailed={lookupFailed} retryLookup={retryLookup} user={user} signIn={signIn} openModal={openModal}
-        showTrailers={showTrailers} toggleTrailers={toggleTrailers}
-      />
-
-      {/* Trailers */}
-      {showTrailers && trailerCount > 0 && (
-        <section ref={trailerSectionRef} className="mid-section" style={{ ...sectionStyle, scrollMarginTop: 'calc(84px + env(safe-area-inset-top, 0px))' }}>
-          <SectionDivider title="Trailers" rune="ᛉ" right={`${videoList.length} available`} />
-          <TrailerSection videos={videos?.results} isCompact={isCompact} />
-        </section>
-      )}
-
-      {/* My Review */}
-      {myEntry?.review && <ReviewSection review={myEntry.review} isCompact={isCompact} sectionStyle={sectionStyle} />}
-
-      {/* Synopsis */}
-      <SynopsisSection data={data} origSynopsis={origSynopsis} isCompact={isCompact} sectionStyle={sectionStyle} />
-
-      {/* Where to watch (TMDB watch providers, by country) */}
-      <div className="mid-info-slot" style={sectionStyle}>
-        <WhereToWatch theme={C} tmdb={{ kind: isFilm ? 'movie' : 'tv', id: data.id }} verb="Watch" />
-      </div>
-
-      {/* Overview */}
-      <OverviewSection
-        data={data} isFilm={isFilm} runtime={runtime} keywords={keywords} myEntry={myEntry}
-        isCompact={isCompact} sectionStyle={sectionStyle} subLabel={subLabel}
-      />
-
-      {/* The whole saga: a film's collection, or a series' seasons */}
-      <div className="mid-info-slot" style={sectionStyle}>
-        <DramaFranchise
-          data={data}
-          kind={isFilm ? 'movie' : 'tv'}
-          entry={myEntry}
-          signedIn={!!user}
-          findEntry={myList.find}
-        />
-      </div>
-
-      {/* Episodes, season by season (series only) */}
-      {!isFilm && (
-        <div className="mid-info-slot" style={sectionStyle}>
-          <EpisodeList tvId={data.id} seasons={data.seasons || []} entry={myEntry} isCompact={isCompact} />
-        </div>
-      )}
-
-      {/* Your history with this title (in your list only) */}
-      {myEntry?._id && (
-        <div className="mid-info-slot" style={sectionStyle}>
-          <EntryHistory realm={realmKey} entryId={myEntry._id} theme={C} />
-        </div>
-      )}
-
-      {/* Cast */}
-      {cast.length > 0 && <CastSection cast={cast} isCompact={isCompact} sectionStyle={sectionStyle} />}
-
-      {/* Images */}
-      {(backdrops.length > 0 || posters.length > 0) && (
-        <ImagesSection backdrops={backdrops} posters={posters} isCompact={isCompact} sectionStyle={sectionStyle} subLabel={subLabel} />
-      )}
-
-      {/* "If you liked this": TMDB's recommendations */}
-      {recommendations.length > 0 && (
-        <div className="mid-info-slot" style={sectionStyle}>
-          <InfoRecommendations items={recommendations} kind={isFilm ? 'movie' : 'tv'} isCompact={isCompact} />
-        </div>
-      )}
-
-      {/* Add/Edit modal */}
-      {showModal && (
-        <EntryModal
-          key={modalEntry?._id || 'new'}
-          tmdbData={data}
-          existingEntry={myList.resolve(modalEntry)}
-          kind={kind}
-          onConflict={handleConflict}
-          onClose={closeModal}
-          onSaved={(saved) => handleSaved(saved, data.id)}
-          onDeleted={handleDeleted}
-          isCompact={isCompact}
-        />
-      )}
-    </div>
-  )
+  const view = {
+    look, accent, title, year: data.first_air_date?.split('-')[0],
+    // Faded behind the hero: w780 is plenty on phones, w1280 on wide screens
+    art: data.backdrop_path ? { src: `${IMG_BASE}/${isCompact ? 'w780' : 'w1280'}${data.backdrop_path}` } : { src: data.poster_path && `${IMG_BASE}/w500${data.poster_path}`, soft: true },
+    cover: data.poster_path ? tmdbPosterProps(data.poster_path, '268px') : null,
+    subtitles: data.original_name && data.original_name !== title ? [data.original_name] : [],
+    badges: [
+      { text: typeLabel(type), color: accent },
+      data.status && { text: data.status, live, color: live ? C.primary : undefined },
+    ].filter(Boolean),
+    crowd: { from: 'TMDB score', score: Number(score) > 0 && score, note: data.vote_count > 0 && `${data.vote_count.toLocaleString()} votes` },
+    numbers: [
+      data.number_of_seasons > 0 && { label: 'Seasons', value: data.number_of_seasons },
+      data.number_of_episodes > 0 && { label: 'Episodes', value: data.number_of_episodes },
+      length && { label: 'Length', value: length },
+    ].filter(Boolean),
+    genres: (data.genres || []).map(g => {
+      const ours = archiveGenre(g.name, rules)
+      return { label: g.name, to: ours && `${path}?${new URLSearchParams({ page: 'Search', genre: ours })}` }
+    }),
+    credits: [
+      isFilm
+        ? { label: 'Directed by', people: named(firstOf((credits?.crew || []).filter(c => c.job === 'Director'))) }
+        : { label: 'Created by', people: named((data.created_by || []).slice(0, 3)) },
+      { label: isFilm ? 'Studio' : 'Network', people: (data.networks || []).map(n => ({ name: n.name })) },
+    ],
+    mine: {
+      state: lookupFailed ? 'failed' : !entryKnown ? 'checking' : myEntry ? 'in' : 'out',
+      entry: myEntry, status: STATUS_CONFIG[myEntry?.status], progress: progress && { label: season ? `Season ${season}, episode` : 'Episode', ...progress },
+      times: { label: 'Rewatched', count: myEntry?.rewatchCount }, on: 'Watching on',
+      onOpen: () => (user ? openModal() : signIn()), onRetry: retryLookup,
+    },
+    compareTo: compareWithHref(realmKey, data.id, isFilm ? 'movie' : 'tv'),
+    // Only when TMDB lists a trailer or teaser, not for clips alone
+    trailers: videoList.some(isTrailer) ? videoList.map(v => ({ key: v.key, name: v.name })) : [],
+    synopsis: synopsis ? { text: synopsis } : origSynopsis,
+    facts: [
+      { label: isFilm ? 'Released' : 'First aired', value: formatAirDate(data.first_air_date) },
+      { label: 'Last aired', value: !isFilm && formatAirDate(data.last_air_date) },
+      { label: 'Next episode', value: next?.air_date && `Episode ${next.episode_number}, ${formatAirDate(next.air_date)}` },
+    ],
+    tags: { label: 'Tags', list: keywords.map(k => ({ name: k.name })) },
+    where: <WhereToWatch theme={C} tmdb={{ kind: isFilm ? 'movie' : 'tv', id: data.id }} verb="Watch" />,
+    parts: !isFilm && <EpisodeList tvId={data.id} seasons={data.seasons || []} entry={myEntry} isCompact={isCompact} />,
+    saga: <DramaFranchise data={data} kind={isFilm ? 'movie' : 'tv'} entry={myEntry} signedIn={!!user} findEntry={myList.find} />,
+    people: [{
+      title: 'Cast', rune: 'ᛗ',
+      items: (credits?.cast || []).map((p, i) => ({ key: `${p.id}-${i}`, image: p.profile_path && `${IMG_BASE}/w185${p.profile_path}`, name: p.name, sub: p.character, to: p.id != null && personPath(p.id) })),
+    }],
+    images: pictures.length > 0 && (
+      <Section look={look} title="Images" rune="ᛒ" count={pictures.reduce((n, [, , list]) => n + list.length, 0)}>
+        <div className="nf-pics">{pictures.map(([label, shape, list]) => <div key={shape}><h4>{label}</h4><ImageGrid images={list} type={shape} isCompact={isCompact} /></div>)}</div>
+      </Section>
+    ),
+    history: myEntry?._id && <EntryHistory realm={realmKey} entryId={myEntry._id} theme={C} />,
+    recs: <InfoRecommendations items={data.recommendations?.results} kind={isFilm ? 'movie' : 'tv'} isCompact={isCompact} />,
+  }
+  return <InfoView view={view}>{entryModal}</InfoView>
 }

@@ -49,7 +49,7 @@ async function handler(req, res) {
   const user = await User.findOne({
     username: { $regex: `^${escapeRegex(name)}$`, $options: 'i' },
     isPublic: true,
-  }).select('username profileImage createdAt').lean()
+  }).select('username createdAt').lean()
   if (!user) return res.status(404).json({ message: 'Profile not found' })
 
   const [anime, manga, drama, screen, animeTop10, mangaTop10, tmdbTop10] = await Promise.all([
@@ -65,7 +65,6 @@ async function handler(req, res) {
   res.setHeader('Cache-Control', 'public, max-age=30, s-maxage=30')
   return res.json({
     username: user.username,
-    profileImage: user.profileImage,
     joined: user.createdAt,
     stats: { anime, manga, drama, screen },
     top10: {

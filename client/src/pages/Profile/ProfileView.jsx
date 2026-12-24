@@ -116,7 +116,7 @@ export default function ProfileView() {
     <>
       <section className="sg-place yp-hero" aria-labelledby="yp-title">
         <Scene place="hall" />
-        <Shield src={user.profileImage} name={user.username} />
+        <Shield name={user.username} />
         <h1 id="yp-title" className="sg-title">{user.username}</h1>
         <p className="yp-sub" aria-live="polite">
           {known.length + failed < REALM_KEYS.length ? 'Counting what you’ve gathered…'
@@ -187,7 +187,7 @@ export default function ProfileView() {
         <section className="sg-board yp-account" aria-labelledby="yp-account">
           <h2 id="yp-account">Account</h2>
           <p className="sg-note">Signed in as <strong>{user.email}</strong></p>
-          <p className="sg-note">Change your name, picture or password, share your profile, or back up your lists.</p>
+          <p className="sg-note">Change your name or password, share your profile, or back up your lists.</p>
           <Link className="sg-btn is-solid" to="/account">Account settings</Link>
           <SignOut />
         </section>

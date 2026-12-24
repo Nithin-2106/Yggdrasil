@@ -95,7 +95,7 @@ export default function ThisWeekSection({ anime, airing, isCompact, now }) {
     const today = i === 0
     return (
       <div key={d.start} role="listitem" style={{
-        flexShrink: 0, width: isCompact ? 168 : 'auto', minWidth: 0, scrollSnapAlign: 'start',
+        flexShrink: 0, width: isCompact ? 168 : 'auto', minWidth: 0, 
         display: 'flex', flexDirection: 'column', gap: 6,
         padding: '10px 8px 10px', borderRadius: 14, boxSizing: 'border-box',
         background: today

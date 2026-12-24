@@ -165,16 +165,6 @@ describe('POST /api/auth/register', () => {
     expect(res.statusCode).toBe(400)
   })
 
-  it('rejects a non-https profile image', async () => {
-    const { req, res } = mockReqRes({
-      method: 'POST',
-      query: { action: 'register' },
-      body: { username: 'pic', email: 'p@example.com', password: 'hunter22', profileImage: 'javascript:alert(1)' },
-    })
-    await handler(req, res)
-    expect(res.statusCode).toBe(400)
-  })
-
   it('rejects a password under 8 characters', async () => {
     const { req, res } = mockReqRes({
       method: 'POST',
@@ -687,14 +677,13 @@ describe('Google sign-in', () => {
   }
 
   it('creates a verified account on first sign-in', async () => {
-    const res = await call('google', { credential: token({ email: 'Freya@Example.com', name: 'Freya Vanir', picture: 'https://lh3.googleusercontent.com/a/x' }) })
+    const res = await call('google', { credential: token({ email: 'Freya@Example.com', name: 'Freya Vanir' }) })
     expect(res.statusCode).toBe(200)
     expect(res._json.token).toBeTruthy()
     expect(res._json.user.username).toBe('Freya Vanir')
     const stored = await User.findOne({ email: 'freya@example.com' })
     expect(stored.emailVerified).toBe(true)
     expect(stored.googleId).toBe('g-Freya@Example.com')
-    expect(stored.profileImage).toMatch(/^https:/)
   })
 
   it('signs the same person in again rather than making a second account', async () => {

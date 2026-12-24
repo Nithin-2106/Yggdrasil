@@ -2,7 +2,7 @@
 // ones in ../TmdbRealm; this is everything of its own (see createRealm.js
 // there).
 import { createRealm } from '../TmdbRealm/createRealm'
-import { ENGLISH, isAnimated } from '../../utils/tmdbRules'
+import { ENGLISH } from '../../utils/tmdbRules'
 import { C, STATUS_COLOR, RANK_COLOR } from './theme'
 import { GiantEmblem, Filigree } from './ornaments'
 import Backdrop from './Backdrop'
@@ -20,14 +20,8 @@ export const jotunheim = createRealm({
     { key: 'Special', label: 'Special', short: 'Special', color: C.crystal },
   ],
   hasOrigin: false,
-  filters: {
-    label: 'Filter by style',
-    list: [
-      { key: 'Live action', label: 'Live action', color: C.primary },
-      { key: 'Animation',   label: 'Animation',   color: C.crystal },
-    ],
-    of: item => (isAnimated(item) ? 'Animation' : 'Live action'),
-  },
+  votes: { known: 2000, gem: 800, trusted: 100 },
+  quickTypes: [['all', 'All', C.primary], ['series', 'Series', C.primary], ['films', 'Movie', C.aurora], ['specials', 'Special', C.crystal]],
   top10: {
     title: 'Top 10 Titles', noun: 'title',
     tabs: [
@@ -47,7 +41,6 @@ export const jotunheim = createRealm({
     refresh: 'Stir the Snow',
     loadingMore: 'Digging through the snow…',
     searching: 'Listening…',
-    searchPrompt: 'Search the sagas of giants',
     lost: 'The blizzard swallowed this tale.',
     review: 'Your thoughts on this title…',
   },

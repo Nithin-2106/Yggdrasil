@@ -6,7 +6,6 @@ export interface IUser extends Document {
   email: string
   // Empty for accounts that only sign in with Google.
   password?: string
-  profileImage: string
   // Google's stable account id, once the account has signed in with Google.
   googleId?: string
   emailVerified: boolean
@@ -24,7 +23,6 @@ const userSchema = new mongoose.Schema<IUser>({
   username:      { type: String, required: true, unique: true, trim: true },
   email:         { type: String, required: true, unique: true, lowercase: true, trim: true },
   password:      { type: String, minlength: 6 },
-  profileImage:  { type: String, default: '' },
   googleId:      { type: String, unique: true, sparse: true },
   emailVerified: { type: Boolean, default: false },
   isPublic:      { type: Boolean, default: false },

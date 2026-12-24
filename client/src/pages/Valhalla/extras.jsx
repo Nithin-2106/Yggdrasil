@@ -1,7 +1,6 @@
 // Building blocks for Valhalla's newer pages and panels: section headings,
 // cover cards (real links to the Info page, so the app-wide hover preview
 // and "open in new tab" work), horizontal rails, portraits and skeletons.
-import { useCallback, useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { C, FONT, TYPE_COLOR } from './theme'
 import { RuneStone, KnotRule, ShieldEmblem, Filigree } from './ornaments'
@@ -9,7 +8,7 @@ import { infoPath, apiPosterProps, cardCover } from './links'
 import { detectMangaType, getTitle, formatScore } from '../../utils/anilistSearch'
 import { useListEntry } from './listIndex'
 import { InListChip } from './quickActions'
-import { useRailArrowTop } from '../../components/dashboard/railArrows'
+import SharedRail from '../../components/Rail'
 import './extras.css'
 
 // ── Section heading ──────────────────────────────────────────────────────────
@@ -71,7 +70,7 @@ export function CoverCard({ item, width, sub, corner, isCompact, label }) {
   const score = formatScore(item.averageScore)
   const cover = cardCover(item)
   return (
-    <div className="val-x-card" style={{ position: 'relative', width: width || 'auto', flexShrink: 0, minWidth: 0, scrollSnapAlign: 'start', '--tc': tColor }}>
+    <div className="val-x-card" style={{ position: 'relative', width: width || 'auto', flexShrink: 0, minWidth: 0, '--tc': tColor }}>
       <Link
         to={infoPath(item.id)}
         className="val-card val-x-card-link"
@@ -112,54 +111,8 @@ export function SkeletonCard({ width }) {
 }
 
 // ── Horizontal rail ──────────────────────────────────────────────────────────
-function Chevron({ dir }) {
-  return (
-    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-      <path d={dir < 0 ? 'M15 5l-7 7 7 7' : 'M9 5l7 7-7 7'} />
-    </svg>
-  )
-}
-
-/** A swipeable row; arrow buttons on devices with a mouse. */
 export function Rail({ children, label, gap = 14 }) {
-  const ref = useRef(null)
-  const [edges, setEdges] = useState({ left: false, right: false })
-  // Level with the middle of the posters (the CSS 40% until measured)
-  const arrowTop = useRailArrowTop(ref, null)
-  const check = useCallback(() => {
-    const el = ref.current
-    if (!el) return
-    setEdges({ left: el.scrollLeft > 8, right: el.scrollLeft < el.scrollWidth - el.clientWidth - 8 })
-  }, [])
-  useEffect(() => {
-    check()
-    const el = ref.current
-    if (!el || typeof ResizeObserver === 'undefined') return undefined
-    const ro = new ResizeObserver(check)
-    ro.observe(el)
-    return () => ro.disconnect()
-  }, [check])
-  const scroll = dir => {
-    const el = ref.current
-    if (!el) return
-    const reduce = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
-    el.scrollBy({ left: dir * Math.max(240, el.clientWidth * 0.8), behavior: reduce ? 'auto' : 'smooth' })
-  }
-  return (
-    <div className="val-x-rail-wrap">
-      {edges.left && (
-        <button type="button" className="val-x-rail-arrow is-left" style={{ top: arrowTop }} onClick={() => scroll(-1)} aria-label={`Scroll ${label || 'row'} left`}><Chevron dir={-1} /></button>
-      )}
-      <div ref={ref} onScroll={check} className="val-x-rail hide-scroll" role="list" aria-label={label} style={{ gap }}>
-        {Array.isArray(children)
-          ? children.map((c, i) => <div role="listitem" key={c?.key ?? i} style={{ display: 'contents' }}>{c}</div>)
-          : children}
-      </div>
-      {edges.right && (
-        <button type="button" className="val-x-rail-arrow is-right" style={{ top: arrowTop }} onClick={() => scroll(1)} aria-label={`Scroll ${label || 'row'} right`}><Chevron dir={1} /></button>
-      )}
-    </div>
-  )
+  return <SharedRail label={label} colors={{ C, glass: '16,11,8' }} style={{ gap }}>{children}</SharedRail>
 }
 
 export function RailSkeleton({ count = 7, width = 150, gap = 14 }) {
@@ -171,17 +124,6 @@ export function RailSkeleton({ count = 7, width = 150, gap = 14 }) {
 }
 
 // ── Portrait link (characters and people) ────────────────────────────────────
-export function PortraitLink({ to, image, name, sub, width }) {
-  return (
-    <Link to={to} className="val-x-portrait" style={{ width: width || 'auto', '--ac': C.primary }}>
-      <span className="val-x-portrait-img" data-rail-art="">
-        {image ? <img src={image} alt="" loading="lazy" /> : <PosterPlaceholder size={22} />}
-      </span>
-      <span className="val-x-portrait-name">{name}</span>
-      {sub && <span className="val-x-portrait-sub">{sub}</span>}
-    </Link>
-  )
-}
 
 // ── Buttons ──────────────────────────────────────────────────────────────────
 export function ShowMoreButton({ onClick, busy, children = 'Show more' }) {

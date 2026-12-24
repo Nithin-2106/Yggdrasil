@@ -116,8 +116,6 @@ function RegisterForm({ onSwitch, onCodeSent, draft }) {
   const [email,        setEmail]        = useState(draft?.email || '')
   const [password,     setPassword]     = useState(draft?.password || '')
   const [confirm,      setConfirm]      = useState(draft?.password || '')
-  const [profileImage, setProfileImage] = useState(draft?.profileImage || '')
-  const [imageBroken,  setImageBroken]  = useState(false)
   const [loading,      setLoading]      = useState(false)
   const [error,        setError]        = useState('')
   const google = useGoogleSignIn(setError)
@@ -135,7 +133,6 @@ function RegisterForm({ onSwitch, onCodeSent, draft }) {
       username:     username.trim(),
       email:        email.trim().toLowerCase(),
       password,
-      profileImage: profileImage.trim(),
     }
     try {
       const res = await axios.post(`${AUTH_API}/register`, details)
@@ -147,7 +144,6 @@ function RegisterForm({ onSwitch, onCodeSent, draft }) {
   }
 
   const passwordMismatch = !!confirm && confirm !== password
-  const showPreview = profileImage.trim() && !imageBroken
 
   return (
     <form className="yp-form" onSubmit={handleSubmit} noValidate>
@@ -178,25 +174,6 @@ function RegisterForm({ onSwitch, onCodeSent, draft }) {
           invalid={passwordMismatch}
           hint={passwordMismatch ? 'These don’t match yet.' : ''}
         />
-      </div>
-
-      <div className="yp-field">
-        <label className="yp-label" htmlFor="yp-reg-image">
-          Picture link <em>(optional)</em>
-        </label>
-        <div className="yp-avatar-row">
-          <input
-            id="yp-reg-image" className="yp-input" type="url" inputMode="url"
-            value={profileImage}
-            onChange={e => { setProfileImage(e.target.value); setImageBroken(false) }}
-            placeholder="https://…"
-          />
-          <div className="yp-avatar-prev" aria-hidden="true">
-            {showPreview
-              ? <img src={profileImage.trim()} alt="" onError={() => setImageBroken(true)} />
-              : <span>{username.trim() ? username.trim()[0].toUpperCase() : '?'}</span>}
-          </div>
-        </div>
       </div>
 
       {error && <Note>{error}</Note>}

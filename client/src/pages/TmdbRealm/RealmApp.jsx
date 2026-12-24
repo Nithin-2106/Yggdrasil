@@ -26,7 +26,7 @@ import './realm.css'
 const SAFE_TOP = 'env(safe-area-inset-top, 0px)'
 
 // ── Page title bar ────────────────────────────────────────────────────────────
-function PageTitle({ activePage, searchQuery, film = false }) {
+function PageTitle({ activePage, film = false }) {
   const { C, words } = useRealm()
   const title =
     activePage === 'Search' ? 'SEARCH'     :
@@ -51,11 +51,6 @@ function PageTitle({ activePage, searchQuery, film = false }) {
         {title}
       </h1>
 
-      {activePage === 'Search' && searchQuery && (
-        <div style={{ fontSize: 16, color: C.textMuted, marginTop: 8, fontFamily: FONT.story, fontStyle: 'italic' }}>
-          Visions for <span style={{ color: C.primary, fontStyle: 'normal', fontFamily: FONT.display, fontSize: 13, letterSpacing: '0.06em' }}>“{searchQuery}”</span>
-        </div>
-      )}
 
       <KnotRule color={C.gold} style={{ marginTop: 18 }} />
     </div>
@@ -132,7 +127,7 @@ export default function RealmApp({ realm }) {
     const next = new URLSearchParams({ page })
     if (page === 'Search') { next.set('q', payload); remember(payload) }
     if (page === 'Info' || page === 'Person') next.set('id', payload)
-    if ((page === 'Info' || page === 'Search') && kind === 'movie') next.set('kind', 'movie')
+    if (page === 'Info' && kind === 'movie') next.set('kind', 'movie')
     setSearchParams(next)
   }
 
@@ -185,8 +180,7 @@ export default function RealmApp({ realm }) {
           // Signed out, My List goes to sign-in (and back here afterwards)
           myList:    { to: pageTo('My List'), onNavigate: () => handleNavigate('My List') },
         }}
-        // On the Search page a new search keeps its Series/Films choice
-        search={{ label: `Search ${words.seriesMany}`, onSearch: q => handleNavigate('Search', q, activePage === 'Search' ? selectedKind : 'tv'), recents: recentSearches }}
+        search={{ label: `Search ${words.all}`, onSearch: q => handleNavigate('Search', q), recents: recentSearches }}
       />
 
       {/* No z-index here: it would make <main> a stacking context and trap
@@ -200,10 +194,10 @@ export default function RealmApp({ realm }) {
           ? `calc(92px + ${SAFE_TOP}) max(16px, env(safe-area-inset-right, 0px)) 64px max(16px, env(safe-area-inset-left, 0px))`
           : `calc(112px + ${SAFE_TOP}) 44px 96px`,
       }}>
-        <PageTitle activePage={activePage} searchQuery={searchQuery} film={selectedKind === 'movie'} />
+        <PageTitle activePage={activePage} film={selectedKind === 'movie'} />
 
         <ErrorBoundary
-          key={activePage === 'Info' ? `Info-${selectedKind}-${selectedDramaId}` : activePage === 'Person' ? `Person-${selectedDramaId}` : activePage === 'Search' ? `Search-${searchQuery}` : activePage}
+          key={activePage === 'Info' ? `Info-${selectedKind}-${selectedDramaId}` : activePage === 'Person' ? `Person-${selectedDramaId}` : activePage}
           colors={C}
           realmName={name}
           onReturnHome={() => handleNavigate('Dashboard')}
@@ -221,12 +215,7 @@ export default function RealmApp({ realm }) {
             <SignInPrompt onSignIn={() => signIn()} />
           )}
           {activePage === 'Search' && (
-            <SearchPage
-              key={searchQuery}
-              query={searchQuery}
-              onSearch={q => handleNavigate('Search', q, selectedKind)}
-              recent={recentSearches}
-            />
+            <SearchPage recents={recentSearches} />
           )}
           {activePage === 'Person' && (
             <PersonPage key={selectedDramaId} personId={selectedDramaId} onBack={handleBack} />
@@ -239,7 +228,6 @@ export default function RealmApp({ realm }) {
               key={`${selectedKind}-${selectedDramaId}`}
               tmdbId={selectedDramaId}
               kind={selectedKind}
-              onBack={handleBack}
             />
           )}
         </ErrorBoundary>

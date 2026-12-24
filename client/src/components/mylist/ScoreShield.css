@@ -1,0 +1,12 @@
+.score-shield { display: inline-block; width: 52px; height: 52px; flex: none; vertical-align: middle; }
+.score-rim { fill: #8d7449; }
+.score-wood { fill: #0d0b0c; }
+.score-board { fill: currentColor; }
+.score-board.is-bare { fill: #37302b; }
+.score-board.is-half { opacity: .5; }
+.score-rivets { fill: none; stroke: #f0dcae; stroke-width: 2; stroke-linecap: round; }
+.score-boss { fill: #131116; stroke: #c9a869; stroke-width: 1.4; }
+.score-shield text { font: 700 14.500px "Cinzel", Georgia, serif; fill: #fff; }
+.score-shield text.is-long { font-size: 12.500px; }
+.score-none { opacity: .55; }
+.score-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }

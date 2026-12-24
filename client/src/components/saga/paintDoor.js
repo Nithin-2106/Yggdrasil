@@ -4,7 +4,7 @@ import { DOORS, drawAwake, drawWorld, portal } from '../../pages/Yggdrasil/hall/
 import { mk } from '../../pages/Yggdrasil/bifrost/art'
 import { AH, AW } from '../../pages/Yggdrasil/hall/layout'
 
-export const WIDE = 330, TALL = 520 // the drawing, in the hall's units
+const WIDE = 330, TALL = 520 // the drawing, in the hall's units
 const WORLD = AH * 1.1 / 1000
 
 export function paintDoor(id, { world, frame, awake }, k) {

@@ -77,7 +77,7 @@ export default function PublicProfile() {
         <>
           <section className="sg-place yp-hero" aria-labelledby="ypp-title">
             <Scene place="hall" />
-            <Shield src={data.profileImage} name={data.username} />
+            <Shield name={data.username} />
             <h1 id="ypp-title" className="sg-title">{data.username}</h1>
             <p className="yp-sub"><b>{total} {plural(total, 'title')}</b> gathered across the four realms{joined ? ` since ${joined}` : ''}.</p>
           </section>

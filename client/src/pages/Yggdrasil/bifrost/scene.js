@@ -1,7 +1,7 @@
 // Bifrost: a bridge of light over still water, leading to the hall at the
 // centre of the worlds, with the four realms on the shores around it.
 // Everything is drawn in code, so it is sharp at any size.
-import { TAU, clamp, drawLayers, drawSprites, layout, lerp, rng } from './art'
+import { MARGIN, TAU, clamp, drawLayers, drawSprites, layout, lerp, rng } from './art'
 import { PROGRAMS } from './shaders'
 
 const MAX_PIXELS = 3e6
@@ -110,7 +110,9 @@ export async function createBifrost(cv, { still: calm = false, settled = false, 
     const u = pick('tex'); bind(t, 0, 'X'); gl.uniform4f(u.R, x, y, w, h); gl.uniform1f(u.A, turn); gl.uniform1f(u.D, depth)
     gl.uniform4f(u.K2, 1, 1, 1, alpha); gl.uniform4f(u.HZ, ...hz); full()
   }
-  const sheet = (t, depth, { flip, haze: hz } = {}) => quad(t, L.w / 2, L.h / 2, L.w, flip ? -L.h : L.h, { depth, haze: hz })
+  // a drawn layer, margin and all; the mountains fill just the screen, so they stretch a touch to cover the same
+  const sheet = (t, depth, { haze: hz } = {}) => quad(t, L.w / 2, L.h / 2, L.w + 2 * MARGIN, L.h + 2 * MARGIN, { depth, haze: hz })
+  const mountains = (t, depth) => quad(t, L.w / 2, L.h / 2, L.w + 24, -L.h, { depth })
 
   // ── everything that depends on the size of the screen ──
   function free() {
@@ -149,10 +151,10 @@ export async function createBifrost(cv, { still: calm = false, settled = false, 
     }
 
     // mountains, mist and the shores, back to front
-    sheet(ranges[0].t, .22, { flip: true }); mist(2.2); sheet(ranges[1].t, .4, { flip: true }); mist(1.2)
+    mountains(ranges[0].t, .22); mist(2.2); mountains(ranges[1].t, .4); mist(1.2)
     sheet(layers[0], .52, { haze: [.17, .36, .40, .5] })
     const k = alf.k * s, top = alf.y + 14 * k; u = pick('fall'); gl.uniform4f(u.R, alf.x + 152 * k, (top + water) / 2, 58 * k, water - top); gl.uniform1f(u.A, 0); gl.uniform1f(u.D, .52); full()
-    sheet(ranges[2].t, .6, { flip: true }); mist(.5); sheet(layers[1], .78)
+    mountains(ranges[2].t, .6); mist(.5); sheet(layers[1], .78)
 
     // the castle: a beam from its star, two drifting islands, then the halls
     quad(sprites.dot, w / 2, water - 402 * L.castle - 40 * s, 24 * s, (tall ? 420 : 250) * s, { alpha: on * (.26 + .06 * sin(now * .9)) })

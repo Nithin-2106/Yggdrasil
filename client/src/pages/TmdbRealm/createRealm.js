@@ -7,14 +7,16 @@
 //   Emblem, Filigree, Backdrop, rune, runes  its ornaments
 //   types      [{ key, label, short, country?, color }]
 //   hasOrigin  whether entries have an origin besides their format
-//   filters    Search's filter pills after "All": { list, of(item) }
+//   votes      how many votes a known title, a hidden gem and a trusted score have
+//   quickTypes [type of its Archive, label, colour], Search's row of types
 //   top10      its Top 10 tabs
 //   words      its wording
 import { ratingColor } from '../../utils/display'
 import { isRealmItem } from '../../utils/tmdbRules'
 import { kindOf, quickAddPayload, STATUS_RUNE } from './entryShared'
-import { createListConfig } from './mylist/listConfig'
+import { createListSetup } from './listSetup'
 import { createTmdbSource } from './archiveSource'
+import { createTmdbFinder } from './finder'
 import { createRails } from './dashboard/dramaRails'
 import { createTop10 } from './dashboard/top10Adapter'
 import { createStyles } from './realmStyles'
@@ -53,9 +55,12 @@ export function createRealm(config) {
     myRatingColor: r => (r && ratingColor(r)) || C.textDim,
   }
   realm.styles = createStyles(realm)
-  realm.list = createListConfig(realm)
+  realm.list = createListSetup(realm)
   realm.source = createTmdbSource(rules, realm)
+  realm.finder = createTmdbFinder(rules, realm.source, { votes: config.votes })
+  realm.finder.quickTypes = config.quickTypes.map(([value, label, color]) => ({ value, label, color }))
   realm.rails = createRails(rules)
+  realm.look = { C, glass: C.rgb.glass, shade: C.rgb.shade, Emblem, RuneStone, KnotRule, Filigree }
   realm.top10 = createTop10(realm)
   // The look of the shared Dashboard components (components/dashboard)
   realm.dash = {
@@ -67,7 +72,6 @@ export function createRealm(config) {
     shade:        C.rgb.shade,
     overlay:      `rgba(${C.rgb.deep},0.88)`,
     searchEnd:    config.searchEnd,
-    statMemory:   `${short}-stat-`,
     railMemory:   `${short}:rail:`,
   }
   return realm

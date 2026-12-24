@@ -1,7 +1,7 @@
 // client/src/pages/Alfheim/entry/useEntryForm.js
 // The entry form's state and actions: editing, status rules, save, delete,
 // and switching to the stored entry when adding finds one
-import { useState, useCallback, useId, useRef } from 'react'
+import { useState, useCallback, useRef } from 'react'
 import { useNavigate, useLocation } from 'react-router-dom'
 import axios from 'axios'
 import { useAuth } from '../../../context/AuthContext'
@@ -11,7 +11,6 @@ import {
   getYear,
   getCover,
 } from '../../../utils/anilistAnimeSearch'
-import { useDialog } from '../useDialog'
 import { upsertEntry, reloadList, removeEntryLocal, restoreEntry, showUndo, resolveId, useAnimeList } from '../listStore'
 import { safeHttpUrl } from '../../../utils/safeUrl'
 import { API, DISCARD_PROMPT, todayString, buildForm as buildFormFor, applyStatus, formFieldError, keepEdits } from './entryForm'
@@ -24,8 +23,6 @@ export function useEntryForm({ animeData, existingEntry: existingProp, onClose, 
   const year   = (animeData && getYear(animeData)) || existingEntry?.year || null
   const cover  = (animeData && getCover(animeData)) || existingEntry?.coverImage || ''
   const title  = (animeData && getTitle(animeData)) || existingEntry?.title || ''
-  const uid    = useId()
-  const fid    = name => `${uid}-${name}`
 
   // The initial form is built once (see buildForm in entryForm.js)
   const buildForm = entry => buildFormFor(entry, animeData, { title, cover, format, year })
@@ -41,7 +38,6 @@ export function useEntryForm({ animeData, existingEntry: existingProp, onClose, 
   const [deleting, setDeleting]     = useState(false)
   const [confirmDelete, setConfirm] = useState(false)
   const [error, setError]           = useState('')
-  const dialogRef        = useRef(null)
 
   const set   = (k, v) => setForm((f) => ({ ...f, [k]: v }))
   const setEp = (k, v) => setForm((f) => ({ ...f, episodes: { ...f.episodes, [k]: v === '' ? null : Number(v) } }))
@@ -64,11 +60,6 @@ export function useEntryForm({ animeData, existingEntry: existingProp, onClose, 
     if (dirty && !window.confirm(DISCARD_PROMPT)) return
     onClose()
   }, [dirty, saving, deleting, onClose])
-
-  // Escape asks before discarding; the page behind doesn't scroll while the
-  // form is open; Tab stays inside it; focus moves into the dialog and
-  // returns to whatever opened it when it closes.
-  useDialog(dialogRef, requestClose)
 
   // The session can end while the form is open (a 401 elsewhere, or a
   // sign-out in another tab). The form stays, with what was typed, and
@@ -151,7 +142,7 @@ export function useEntryForm({ animeData, existingEntry: existingProp, onClose, 
       setConfirm(false)
       setError('')
       setNotice(kept.any || coverTyped
-        ? 'This was already in your list — your changes are kept on top of your saved entry. Press Update to save them.'
+        ? 'This was already in your list — your changes are kept on top of your saved entry. Press Save changes to keep them.'
         : 'This was already in your list — showing your entry.')
       setSaving(false)
       onFoundExisting?.(stored)
@@ -182,11 +173,15 @@ export function useEntryForm({ animeData, existingEntry: existingProp, onClose, 
   }
 
   return {
-    existingEntry, notice, title, year, fid, dialogRef, listEntries,
-    form, set, setEp, setStatus, setDate,
+    entry: existingEntry, notice, title, year, form, set, setStatus, setDate,
+    counter: {
+      ...form.episodes, setCurrent: v => setEp('current', v), setTotal: v => setEp('total', v),
+      fill: () => setEp('current', form.episodes.total),
+    },
+    times: [form.rewatchCount, v => set('rewatchCount', v)],
     coverOverride, setCover, coverTyped, coverSrc, setCoverBroken,
-    platName, setPlatName, platUrl, setPlatUrl, addPlat, removePlat,
+    platName, setPlatName, platUrl, setPlatUrl, addPlat, removePlat, tagEntries: listEntries,
     saving, deleting, confirmDelete, error,
-    requestClose, signedOut, goSignIn, handleSave, handleDelete,
+    requestClose, signedOut, signIn: goSignIn, save: handleSave, remove: handleDelete,
   }
 }

@@ -161,7 +161,7 @@ export function Top10Card({ adapter, entry, index, onEdit, onClear, onMove, onDr
     <div
       ref={el => { wrapperRef.current = el; slotRef?.(el) }}
       className={`${prefix}-top10`}
-      style={{ position: 'relative', flexShrink: 0, display: 'flex', alignItems: 'flex-end', paddingBottom: actionsGap, scrollSnapAlign: 'start', ...dragStyle }}
+      style={{ position: 'relative', flexShrink: 0, display: 'flex', alignItems: 'flex-end', paddingBottom: actionsGap, ...dragStyle }}
       onPointerDown={e => {
         // With a mouse, the poster itself can be dragged to a new place
         if (!isEmpty && canMove && e.pointerType === 'mouse' && e.button === 0 && !e.target.closest('button')) onDragStart(e, false)

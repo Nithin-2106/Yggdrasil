@@ -11,7 +11,6 @@ export const STATUS_RUNE = {
   'Plan to Watch': 'ᛈ',
   'On Hold':       'ᛁ',
 }
-export const STATUSES = Object.keys(STATUS_RUNE)
 
 // Editable in the modal so a mis-detected format can be corrected
 export const FORMATS = ['Series', 'Movie', 'Special']

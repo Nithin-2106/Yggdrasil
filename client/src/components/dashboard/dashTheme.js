@@ -13,11 +13,10 @@
 //   glass                              "r,g,b" of the dark glass behind
 //                                      rail arrows and Top 10 buttons
 //   panel                              ["r,g,b" light, "r,g,b" dark] of
-//                                      the stat cards and empty slots
+//                                      the empty slots
 //   shade                              "r,g,b" of the shade over posters
 //   overlay                            the Top 10 picker's backdrop
 //   searchEnd                          end colour of its Search button
-//   statMemory                         Counter memory key prefix
 //   railMemory                         sessionStorage prefix for rail
 //                                      scroll positions (null: none)
 import { createContext, useContext } from 'react'

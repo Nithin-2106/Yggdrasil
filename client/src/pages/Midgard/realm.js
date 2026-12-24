@@ -19,15 +19,11 @@ export const midgard = createRealm({
     { key: 'Jdrama', label: 'Japanese', short: 'JP', country: 'Japan', color: C.crystal },
   ],
   hasOrigin: true,
-  filters: {
-    label: 'Filter by origin',
-    list: [
-      { key: 'Kdrama', label: 'Korean',   color: C.primary },
-      { key: 'Cdrama', label: 'Chinese',  color: C.aurora },
-      { key: 'Jdrama', label: 'Japanese', color: C.crystal },
-    ],
-    of: ASIAN.typeOf,
-  },
+  votes: { known: 200, gem: 150, trusted: 20 },
+  quickTypes: [
+    ['all', 'All', C.primary], ['korean', 'Korean', C.primary], ['chinese', 'Chinese', C.aurora], ['japanese', 'Japanese', C.crystal],
+    ['series', 'Series', C.gold], ['films', 'Films', C.gold],
+  ],
   top10: {
     title: 'Top 10 Dramas', noun: 'drama',
     tabs: [
@@ -48,7 +44,6 @@ export const midgard = createRealm({
     refresh: 'Cast the Nets',
     loadingMore: 'Casting nets…',
     searching: 'Sounding…',
-    searchPrompt: 'Search the sagas of mortals',
     lost: 'The tide carried this tale away.',
     review: 'Your thoughts on this drama…',
   },

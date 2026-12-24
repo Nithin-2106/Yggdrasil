@@ -388,7 +388,7 @@ export default function RealmNav({ C, FONT, realmKey, name, runes, Emblem, Tree,
               <HamburgerIcon open={menuOpen} />
             </button>
           )}
-          <ProfileIcon borderColor={C.borderGold} size={isCompact ? 44 : 36} />
+          <ProfileIcon glow={C.primary} size={isCompact ? 44 : 36} />
         </div>
       </nav>
 

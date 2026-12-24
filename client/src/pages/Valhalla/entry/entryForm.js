@@ -3,14 +3,11 @@
 // what a fresh form holds, what a status change fills in, and what stops
 // a save.
 import { getCover } from '../../../utils/anilistSearch'
-import { STATUS_CONFIG } from '../entryStatus'
 
 // Fields the reader edits in the form. If "Add" turns out to be a duplicate,
 // any of these they changed are kept on top of the stored entry.
 export const EDITABLE = ['status', 'rating', 'chapters', 'rereadCount', 'dateStarted', 'dateCompleted', 'review', 'platforms', 'customTags']
 export const same = (a, b) => JSON.stringify(a ?? null) === JSON.stringify(b ?? null)
-
-export const STATUSES = Object.keys(STATUS_CONFIG)
 
 // Today in the form's own date format (YYYY-MM-DD, local day)
 export function todayYMD() {

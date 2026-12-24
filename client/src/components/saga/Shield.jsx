@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import Sigil from './Sigil'
 
 const TURN = Math.PI * 2
 const at = (a, r) => [200 + Math.cos(a) * r, 200 + Math.sin(a) * r]
@@ -15,9 +15,8 @@ const RIVETS = Array.from({ length: 24 }, (_, i) => at(i / 24 * TURN, 175))
 const STUDS = Array.from({ length: 8 }, (_, i) => i * 45 + 22.5)
 const PLANKS = [-100, -62, -24, 24, 62, 100].map(x => `M${200 + x} ${200 - Math.sqrt(168 * 168 - x * x)}V${200 + Math.sqrt(168 * 168 - x * x)}`)
 
-/** A round shield over crossed axes, with a person's picture (or initial) as its boss. */
-export default function Shield({ src, name = '' }) {
-  const [broken, setBroken] = useState(null) // the link that didn't load
+/** A round shield over crossed axes, with a person's sigil as its boss. */
+export default function Shield({ name = '' }) {
   return (
     <div className="sg-shield">
       <svg viewBox="0 0 400 400" aria-hidden="true">
@@ -47,9 +46,7 @@ export default function Shield({ src, name = '' }) {
         <circle cx="200" cy="200" r="106" fill="#14141a" stroke="url(#sh-rim)" strokeWidth="11" />
         {STUDS.map(a => <path key={a} d="M200 68l9 12-9 12-9-12z" transform={`rotate(${a} 200 200)`} fill="#d9bf8a" stroke="#2b2115" strokeWidth="1.4" />)}
       </svg>
-      {src && src !== broken
-        ? <img src={src} alt="" onError={() => setBroken(src)} />
-        : <span aria-hidden="true">{(name[0] ?? '?').toUpperCase()}</span>}
+      <Sigil name={name} runes />
     </div>
   )
 }
