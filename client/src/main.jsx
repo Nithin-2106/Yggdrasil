@@ -18,7 +18,7 @@ installOffline()
 
 // Older builds cached personal /api responses for offline use. Drop that
 // cache so no one's list data lingers on a shared device.
-if ('caches' in window) caches.delete('yggdrasil-api-cache').catch(() => {})
+if ('caches' in window) for (const old of ['yggdrasil-api-cache', 'yggdrasil-landing-art']) caches.delete(old).catch(() => {})
 
 // After a deploy, a tab that was already open still runs the old app, whose
 // page files no longer exist on the server — opening a realm then fails and
