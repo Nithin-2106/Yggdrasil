@@ -32,7 +32,7 @@ export function anilistPayload(realm, item, status = REALM_META[realm].plan) {
 }
 
 /** Notifies realm pages that a list changed elsewhere. */
-function announceListChange(realm) {
+export function announceListChange(realm) {
   window.dispatchEvent(new CustomEvent('ygg:list-changed', { detail: { realm } }))
 }
 

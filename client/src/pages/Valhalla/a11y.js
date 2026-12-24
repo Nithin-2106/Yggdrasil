@@ -1,4 +1,5 @@
 import { useEffect, useRef } from 'react'
+import { featureDialogOpen } from '../../components/useFeatureDialog'
 
 const FOCUSABLE = [
   'a[href]', 'button:not([disabled])', 'input:not([disabled]):not([type="hidden"])',
@@ -13,7 +14,7 @@ export function useFocusTrap(dialogRef) {
   useEffect(() => {
     const onKey = e => {
       const box = dialogRef.current
-      if (e.key !== 'Tab' || !box) return
+      if (e.key !== 'Tab' || !box || featureDialogOpen()) return
       const items = [...box.querySelectorAll(FOCUSABLE)].filter(el => el.getClientRects().length > 0)
       if (!items.length) { e.preventDefault(); box.focus({ preventScroll: true }); return }
       const first = items[0]

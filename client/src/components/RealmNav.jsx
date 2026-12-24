@@ -115,13 +115,12 @@ function HamburgerIcon({ open }) {
  *   links          { dashboard, archive, myList } as
  *                  { to, state?, onNavigate? }
  *   active         'dashboard' | 'archive' | 'myList' | 'compare' | null
- *   navState       router state for the realm's own links (the TMDB realms' back flag)
  *   isCompact      below 1024px
  *   search         { label, onSearch(q), recents }: the realm's search
  *                  ("Search anime"), its own search runner and its
  *                  useRecentSearches() object
  */
-export default function RealmNav({ C, FONT, realmKey, name, runes, Emblem, Tree, links, active, navState, isCompact, search }) {
+export default function RealmNav({ C, FONT, realmKey, name, runes, Emblem, Tree, links, active, isCompact, search }) {
   const navigate = useNavigate()
   const location = useLocation()
   const { user, loading } = useAuth()
@@ -153,18 +152,17 @@ export default function RealmNav({ C, FONT, realmKey, name, runes, Emblem, Tree,
   }, [])
 
   // ── Destinations ──────────────────────────────────────────────────────────
-  const own = item => ({ ...item, state: item.state ?? navState })
   const primary = [
-    { key: 'dashboard', label: 'Dashboard', icon: 'dashboard', ...own(links.dashboard) },
-    { key: 'myList',    label: 'My List',   icon: 'myList',    ...own(links.myList) },
+    { key: 'dashboard', label: 'Dashboard', icon: 'dashboard', ...links.dashboard },
+    { key: 'myList',    label: 'My List',   icon: 'myList',    ...links.myList },
   ]
   const explore = [
-    { key: 'archive', label: 'Archive', note: 'Trending, top rated, upcoming and more', icon: 'archive', ...own(links.archive) },
+    { key: 'archive', label: 'Archive', note: 'Trending, top rated, upcoming and more', icon: 'archive', ...links.archive },
     {
       key: 'compare', label: 'Compare', note: 'Up to three titles side by side', icon: 'compare',
       // Opens with whatever was being compared in this tab
-      to: compareHref(realmKey, readCompareSet(realmKey)), state: navState,
-      onNavigate: () => navigate(compareHref(realmKey, readCompareSet(realmKey)), { state: navState }),
+      to: compareHref(realmKey, readCompareSet(realmKey)),
+      onNavigate: () => navigate(compareHref(realmKey, readCompareSet(realmKey))),
     },
   ]
   // Oracle and Chronicle need an account: signed out, each one

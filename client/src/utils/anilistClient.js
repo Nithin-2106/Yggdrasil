@@ -64,11 +64,13 @@ async function processQueue() {
   if (processing) return
   processing = true
   while (queue.length) {
-    const wait = msUntilSlotFree()
-    // A wait of a few seconds is ordinary pacing; anything longer is the
-    // rate limit holding us back, which is worth telling the reader about.
-    if (wait > 3000) setBusy(true)
-    if (wait > 0) await sleep(wait)
+    // Asked again after each wait: AniList may have told us to pause meanwhile
+    for (let wait = msUntilSlotFree(); wait > 0; wait = msUntilSlotFree()) {
+      // A wait of a few seconds is ordinary pacing; anything longer is the
+      // rate limit holding us back, which is worth telling the reader about.
+      if (wait > 3000) setBusy(true)
+      await sleep(wait)
+    }
     requestTimestamps.push(Date.now())
     const job = queue.shift()
     job()

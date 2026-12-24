@@ -72,19 +72,16 @@ export function OfflineCopyNote() {
  * A short themed line plus one action: `action` is { label, to } (a link)
  * or { label, onClick } (a button).
  */
-export function EmptyHint({ message, sub, action, compact = false, style }) {
+export function EmptyHint({ message, action, compact = false }) {
   return (
     <div style={{
       padding: compact ? '36px 16px' : '52px 24px', textAlign: 'center',
-      display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 12, ...style,
+      display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 12,
     }}>
       <ShieldEmblem size={compact ? 36 : 44} color={C.gold} strokeWidth={1} style={{ opacity: 0.5 }} />
       <div style={{ fontFamily: FONT.story, fontStyle: 'italic', fontSize: compact ? 18 : 20, color: C.textMuted, maxWidth: 440, overflowWrap: 'anywhere', lineHeight: 1.4 }}>
         {message}
       </div>
-      {sub && (
-        <div style={{ fontFamily: FONT.story, fontSize: 15, color: C.textDim, maxWidth: 420, lineHeight: 1.4 }}>{sub}</div>
-      )}
       {action && (action.to
         ? <Link to={action.to} style={{ ...hintActionStyle, marginTop: 4 }}>{action.label}</Link>
         : <button type="button" onClick={action.onClick} style={{ ...hintActionStyle, marginTop: 4 }}>{action.label}</button>

@@ -3,6 +3,7 @@
 // the title's Info page, like a table row; an entry with no TMDB link opens
 // the editor instead. Edit sits beside the link. (The List / Covers switch
 // is in the shared My List toolbar.)
+import { memo } from 'react'
 import InfoLink from './InfoLink'
 import { episodeProgress, kindOf, progressLabel } from './entryShared'
 import { tmdbPosterProps, ratingLabel } from '../../utils/display'
@@ -24,7 +25,7 @@ export default function ListGrid({ entries, onEdit, onTag, isCompact }) {
   )
 }
 
-function GridCard({ drama, onEdit, onTag, isCompact }) {
+const GridCard = memo(function GridCard({ drama, onEdit, onTag, isCompact }) {
   const { C, STATUS_COLOR, TYPE_COLOR, Emblem, Filigree, STATUS_CONFIG, myRatingColor, typeLabel, entryType, hasOrigin } = useRealm()
   const sc = STATUS_COLOR[drama.status] || C.textMuted
   const type = entryType(drama)
@@ -109,7 +110,7 @@ function GridCard({ drama, onEdit, onTag, isCompact }) {
       </div>
     </li>
   )
-}
+})
 
 const badge = (color, C) => ({
   position: 'absolute', display: 'inline-flex', alignItems: 'center', padding: '2px 8px', borderRadius: 999,

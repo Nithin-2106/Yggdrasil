@@ -97,19 +97,13 @@ export default function YearTapestry({ days, onOpenDay, compact }) {
   const amount = amountText(day)
   const said = amount || (day.events ? `${day.events} ${day.events === 1 ? 'change' : 'changes'} to your lists` : 'Nothing logged')
   const [hx, hy] = spot(at)
-  const foot = high - FOOT
-  const figures = Math.max(3, Math.round((wide - SIDE) / 132) | 1)
-  const border = y => Array.from({ length: Math.round((wide - 60) / 18) }, (_, i, all = Math.round((wide - 60) / 18)) => gem(30 + (i + .5) * ((wide - 60) / all), y, 7)).join('')
-  return (
-    <div className={`ch-loom${strips > 1 ? ' is-tall' : ''}`}>
-      <svg
-        viewBox={`0 0 ${wide} ${high}`} role="slider" tabIndex={0} aria-label="Your last year, day by day"
-        aria-valuemin={1} aria-valuemax={n} aria-valuenow={at + 1} aria-valuetext={`${fullDate(day.date)}: ${said}`}
-        onKeyDown={onKeyDown}
-        onPointerMove={e => setHover(dayAt(e))}
-        onPointerLeave={e => { if (e.pointerType === 'mouse') setHover(null) }}
-        onClick={e => { const i = dayAt(e); if (i != null) setPinned(i) }}
-      >
+  // Drawn once: while you point at days, only the marker and the caption change
+  const [cloth, beam] = useMemo(() => {
+    const foot = high - FOOT
+    const figures = Math.max(3, Math.round((wide - SIDE) / 132) | 1)
+    const border = y => Array.from({ length: Math.round((wide - 60) / 18) }, (_, i, all = Math.round((wide - 60) / 18)) => gem(30 + (i + .5) * ((wide - 60) / all), y, 7)).join('')
+    return [(
+      <>
         <defs>
           <linearGradient id="ch-dye" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor="#5a221d" /><stop offset=".5" stopColor="#47191a" /><stop offset="1" stopColor="#381416" /></linearGradient>
           <linearGradient id="ch-fold" x1="0" x2="1">{[[0, .4], [.04, 0], [.13, .16], [.2, 0], [.36, .13], [.44, 0], [.61, .15], [.7, 0], [.85, .16], [.94, 0], [1, .42]].map(([o, a]) => <stop key={o} offset={o} stopColor="#000" stopOpacity={a} />)}</linearGradient>
@@ -133,12 +127,30 @@ export default function YearTapestry({ days, onOpenDay, compact }) {
           {woven.months.map(m => <text key={m.i} x={Math.min(m.at[0] - 8, wide - SIDE - 30)} y={TOP + Math.floor((m.at[1] - TOP) / STRIP) * STRIP + 21}>{m.label}</text>)}
           <path d={`M20 34H${wide - 20}V${high - 24}H20z`} fill="url(#ch-weave)" stroke="none" />
           <path d={`M20 34H${wide - 20}V${high - 24}H20z`} fill="url(#ch-fold)" stroke="none" />
-          <path className="ch-pick" d={gem(hx, hy, 14)} />
         </g>
+      </>
+    ), (
+      <>
         {/* the beam it hangs from */}
         {Array.from({ length: cols > 30 ? 15 : 7 }, (_, i, all = cols > 30 ? 15 : 7) => <path key={i} d={`M${30 + i * (wide - 60) / (all - 1)} 14v26`} stroke="#cda86a" strokeWidth="7" strokeLinecap="butt" />)}
         <path d={`M8 6H${wide - 8}V28H8z`} fill="url(#ch-beam)" stroke="#c9a869" strokeOpacity=".7" strokeWidth="1.2" />
         {[[1, wide - 16], [-1, 16]].map(([d, x]) => <path key={d} d={DRAGON} transform={`translate(${x} 34) scale(${d * .74} .74)`} fill="#8b6f49" stroke="#e8cf9a" strokeWidth="1.4" />)}
+      </>
+    )]
+  }, [woven, wide, high, cols])
+  return (
+    <div className={`ch-loom${strips > 1 ? ' is-tall' : ''}`}>
+      <svg
+        viewBox={`0 0 ${wide} ${high}`} role="slider" tabIndex={0} aria-label="Your last year, day by day"
+        aria-valuemin={1} aria-valuemax={n} aria-valuenow={at + 1} aria-valuetext={`${fullDate(day.date)}: ${said}`}
+        onKeyDown={onKeyDown}
+        onPointerMove={e => setHover(dayAt(e))}
+        onPointerLeave={e => { if (e.pointerType === 'mouse') setHover(null) }}
+        onClick={e => { const i = dayAt(e); if (i != null) setPinned(i) }}
+      >
+        {cloth}
+        <g className="ch-cloth"><path className="ch-pick" d={gem(hx, hy, 14)} /></g>
+        {beam}
       </svg>
       <div className="ch-day">
         {day.titles.length > 0 && (

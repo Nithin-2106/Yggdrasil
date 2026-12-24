@@ -325,3 +325,28 @@ export function StatCard({ label, value, color, rune, isCompact, wide = false, l
     </div>
   )
 }
+
+/** In place of the Currently Watching rail when nothing is on the go. `planned`: the realm's plan, { label, to }, when it holds titles. */
+export function NothingOnTheGo({ title, text, planned, isCompact }) {
+  const { C, FONT, Emblem } = useDashTheme()
+  const button = {
+    display: 'inline-flex', alignItems: 'center', justifyContent: 'center', minHeight: 44, padding: '0 22px',
+    borderRadius: 999, boxSizing: 'border-box', textDecoration: 'none', whiteSpace: 'nowrap',
+    fontFamily: FONT.display, fontSize: 11, fontWeight: 700, letterSpacing: '0.18em', textTransform: 'uppercase',
+  }
+  return (
+    <div style={{
+      display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 12, textAlign: 'center',
+      padding: isCompact ? '28px 16px' : '36px 24px', borderRadius: 16,
+      border: `1px dashed ${C.borderGold}`, background: `radial-gradient(80% 120% at 50% 0%, ${C.goldSoft}, transparent)`,
+    }}>
+      <Emblem size={36} color={C.gold} strokeWidth={1} style={{ opacity: 0.5 }} />
+      <div style={{ fontFamily: FONT.display, fontSize: 12, fontWeight: 700, letterSpacing: '0.16em', textTransform: 'uppercase', color: C.text }}>{title}</div>
+      <div style={{ fontFamily: FONT.story, fontStyle: 'italic', fontSize: 17, lineHeight: 1.45, maxWidth: 440, color: C.textMuted }}>{text}</div>
+      <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'center', gap: 10, marginTop: 4 }}>
+        <Link to="?page=Archive" style={{ ...button, color: C.bg, background: C.gold }}>Open the Archive</Link>
+        {planned && <Link to={planned.to} style={{ ...button, color: C.gold, background: C.goldSoft, border: `1px solid ${C.borderGold}` }}>{planned.label}</Link>}
+      </div>
+    </div>
+  )
+}

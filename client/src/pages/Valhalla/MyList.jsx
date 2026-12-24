@@ -2,7 +2,8 @@
 // The reader's manga list: status tabs, filters, sort chain and smart
 // lists (all kept in the URL), shown as a table, cards or covers. The
 // pieces live in ./mylist/.
-import { useState, useEffect, useMemo, useRef, useCallback } from 'react'
+import { useState, useEffect, useMemo, useRef, useCallback, useDeferredValue } from 'react'
+import { useStableCallback } from '../../hooks/useStableCallback'
 import { useLocation, useNavigationType } from 'react-router-dom'
 import { useIsCompact, useMediaQuery } from '../../hooks/useMediaQuery'
 import { usePageTitle } from '../../hooks/usePageTitle'
@@ -77,7 +78,10 @@ export default function MyList({ onNavigate, onDialogChange }) {
   }, [smartId, smartReady, user, activeSmart]) // eslint-disable-line react-hooks/exhaustive-deps
   // While a smart list is showing, the status tab counts as All
   const activeTab   = activeSmart ? 'All' : tabParam
-  const setTagFilter = t => updateParams({ tag: normaliseTag(t) || null })
+  const setTagFilter = useStableCallback(t => updateParams({ tag: normaliseTag(t) || null }))
+  const openPage = useStableCallback(onNavigate)
+  // The rows follow the typing a moment later, so the field never stutters
+  const query = useDeferredValue(searchQuery)
   // Picking a smart list shows all statuses; picking a status leaves the smart list
   const setSmart = id => updateParams({ sl: id || null, ...(id ? { tab: null } : {}) })
   const [gapsOpen, setGapsOpen] = useState(false)
@@ -110,9 +114,9 @@ export default function MyList({ onNavigate, onDialogChange }) {
     // The app-wide matcher: accents, punctuation and word order don't
     // matter, small typos are forgiven, initials work; every title the
     // entry stores counts
-    if (searchQuery.trim()) list = list.filter(m => entryMatchesQuery(m, searchQuery))
+    if (query.trim()) list = list.filter(m => entryMatchesQuery(m, query))
     return list
-  }, [manga, tagFilter, typesNarrowed, selectedTypes, searchQuery])
+  }, [manga, tagFilter, typesNarrowed, selectedTypes, query])
 
   const counts = useMemo(() => {
     const map = { All: narrowedList.length }
@@ -219,7 +223,7 @@ export default function MyList({ onNavigate, onDialogChange }) {
         listView={listView} filtered={filtered} emptyProps={emptyProps}
         isCompact={isCompact} narrow={narrow} columns={columns}
         sortChain={sortChain} toggleSort={toggleSort} latest={latest}
-        onNavigate={onNavigate} openEdit={openEdit} setTagFilter={setTagFilter}
+        onNavigate={openPage} openEdit={openEdit} setTagFilter={setTagFilter}
       />
 
       {filterOpen && (

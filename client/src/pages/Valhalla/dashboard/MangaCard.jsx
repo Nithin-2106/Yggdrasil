@@ -8,6 +8,7 @@ import { Filigree } from '../ornaments'
 import { infoPath, cardCover, apiPosterProps } from '../links'
 import { InListChip } from '../quickActions'
 import { useListEntry } from '../listIndex'
+import { fade } from '../../../utils/display'
 
 // ── Manga card (shared by Trending / Recently Released / Explore) ─────────────
 // Titles already in the list wear their status chip. `because` adds a
@@ -69,9 +70,9 @@ export default function MangaCard({ item, isCompact, because }) {
           <div style={{
             position: 'absolute', inset: 0,
             background: `linear-gradient(to top, ${tColor}40, transparent 55%)`,
-            opacity: hovered ? 1 : 0, transition: 'opacity .3s',
+            ...fade(hovered),
           }} />
-          <div style={{ opacity: hovered ? 1 : 0, transition: 'opacity .3s' }}>
+          <div style={fade(hovered)}>
             <Filigree color={tColor} size={isCompact ? 10 : 13} opacity={0.9} />
           </div>
         </div>

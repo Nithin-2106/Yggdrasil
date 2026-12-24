@@ -37,9 +37,11 @@ export function useRegion() {
   return [r, set]
 }
 
+let names // slow to make, and sorting the countries asks hundreds of times
 export function regionName(code) {
   try {
-    return new Intl.DisplayNames(undefined, { type: 'region' }).of(code) || code
+    names ??= new Intl.DisplayNames(undefined, { type: 'region' })
+    return names.of(code) || code
   } catch { return code }
 }
 

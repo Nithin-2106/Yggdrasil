@@ -7,6 +7,7 @@
 import { useEffect, useSyncExternalStore } from 'react'
 import { anilistFetch } from '../../utils/anilistClient'
 import { fetchMangaUpdates, MU_UNAVAILABLE } from '../../utils/mangaUpdates'
+import { readHiddenLedgers } from './info/infoUtils'
 
 const STORE_KEY  = 'val:latest-ch:v1'
 const TTL        = 4 * 60 * 60 * 1000
@@ -16,9 +17,12 @@ const ANILIST_BATCH = 50
 
 // anilistId -> { latest: number|null, at: ms, failed?: true }
 let results = readStore()
+let shown = results // what the pages have been told; follows a moment later
+let telling = 0
 const listeners = new Set()
 const queued  = new Set()   // ids waiting for, or in, a lookup
 let pumping = false
+let account = 0 // goes up when someone signs out or in
 
 function readStore() {
   try {
@@ -40,10 +44,25 @@ function writeStore() {
   } catch { /* storage full or blocked */ }
 }
 
-function publish(updates) {
-  results = { ...results, ...updates }
+function tell() {
+  clearTimeout(telling)
+  telling = 0
+  shown = results
   writeStore()
   listeners.forEach(fn => fn())
+}
+// Answers come in one by one: pages hear about them a few times a second
+// at most, not redrawing the whole list for each
+function publish(updates) {
+  results = { ...results, ...updates }
+  telling ||= setTimeout(tell, 250)
+}
+
+/** Look a title up again (its MangaUpdates match was hidden or brought back). */
+export function forgetLatest(id) {
+  results = { ...results }
+  delete results[id]
+  tell()
 }
 
 // No connection: lookups wait for it instead of being filed as failures
@@ -88,6 +107,7 @@ async function eachLimited(items, limit, fn) {
 }
 
 async function lookUp(ids) {
+  const mine = account
   // One AniList request per 50 titles gives the names MangaUpdates is
   // searched by, and the final count for finished titles.
   const media = new Map()
@@ -100,13 +120,16 @@ async function lookUp(ids) {
   const now = Date.now()
   const done = {}
   const needMu = []
+  // "Not this series": MangaUpdates' count would be another title's
+  const wrongMatch = new Set(readHiddenLedgers().map(Number))
   for (const id of ids) {
     const m = media.get(id)
     if (!m) { if (!isOffline()) done[id] = { latest: null, at: now, failed: true }; continue }
     const aniCount = toNumber(m.chapters)
-    if (m.status === 'FINISHED' && aniCount) done[id] = { latest: aniCount, at: now }
+    if ((m.status === 'FINISHED' && aniCount) || wrongMatch.has(id)) done[id] = { latest: aniCount, at: now }
     else needMu.push(m)
   }
+  if (mine !== account) return
   if (Object.keys(done).length) publish(done)
 
   await eachLimited(needMu, MU_PARALLEL, async m => {
@@ -117,7 +140,7 @@ async function lookUp(ids) {
     try { match = await fetchMangaUpdates(m) } catch { failed = true }
     if (match === MU_UNAVAILABLE) { match = null; failed = true }
     const latest = toNumber(match?.latestChapter) ?? toNumber(m.chapters)
-    if (failed && latest == null && isOffline()) return
+    if ((failed && latest == null && isOffline()) || mine !== account) return
     publish({ [m.id]: failed && latest == null ? { latest: null, at: Date.now(), failed: true } : { latest, at: Date.now() } })
   })
 }
@@ -146,8 +169,14 @@ async function pump() {
   }
 }
 
-// Back online: retry what failed or waited while offline
 if (typeof window !== 'undefined') {
+  window.addEventListener('ygg:account-changed', () => {
+    account++
+    queued.clear()
+    results = {}
+    tell()
+  })
+  // Back online: retry what failed or waited while offline
   window.addEventListener('online', () => {
     for (const [id, r] of Object.entries(results)) {
       if (!r.failed) continue
@@ -170,7 +199,7 @@ function subscribe(fn) {
   listeners.add(fn)
   return () => listeners.delete(fn)
 }
-const getSnapshot = () => results
+const getSnapshot = () => shown
 
 const readingIds = entries => [...new Set(
   (entries || [])

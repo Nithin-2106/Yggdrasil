@@ -46,6 +46,7 @@ export default function SearchPage({ query: initialQuery, onSearch, recents }) {
   const menu = useRecentMenu({ recents, query, onPick: q => { setQuery(q); submitSearch(q) } })
 
   const handleKeyDown = (e) => {
+    if (e.nativeEvent.isComposing) return // Enter picks the word being typed
     if (menu.onKeyDown(e)) return
     if (e.key === 'Enter') submitSearch()
   }

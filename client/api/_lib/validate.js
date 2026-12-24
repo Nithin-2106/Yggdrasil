@@ -23,13 +23,13 @@ const FIELD_NAMES = {
 function friendlyMessage(issue) {
   const path = issue.path.join('.')
   // Our own messages are already full sentences ("Password must be…").
-  const custom = /^[A-Z]/.test(issue.message) && !/^(Invalid|Expected|Too (big|small)|Required)\b/.test(issue.message)
+  const custom = /^[A-Z]/.test(issue.message) && !/^(Invalid|Too (big|small))\b/.test(issue.message)
   if (custom || !path) return issue.message
   const name = FIELD_NAMES[path] || FIELD_NAMES[issue.path[0]] || 'This field'
-  if (issue.code === 'invalid_value' || issue.code === 'invalid_enum_value') return `${name} isn’t one of the allowed choices`
+  if (issue.code === 'invalid_value') return `${name} isn’t one of the allowed choices`
   if (issue.code === 'invalid_type') return `${name} is missing or not the right kind of value`
-  if (issue.code === 'too_big') return `${name} is too ${issue.origin === 'string' || issue.type === 'string' ? 'long' : 'large'}`
-  if (issue.code === 'too_small') return `${name} is too ${issue.origin === 'string' || issue.type === 'string' ? 'short' : 'small'}`
+  if (issue.code === 'too_big') return `${name} is too ${issue.origin === 'string' ? 'long' : 'large'}`
+  if (issue.code === 'too_small') return `${name} is too ${issue.origin === 'string' ? 'short' : 'small'}`
   return `${name}: ${issue.message}`
 }
 
@@ -45,13 +45,8 @@ export function validateBody(schema, body) {
     return schema.parse(body)
   } catch (err) {
     if (err instanceof ZodError) {
-      // Surface just the first issue as a single friendly message —
-      // keeps the { message: string } response shape the frontend
-      // already expects everywhere (e.g. err.response?.data?.message
-      // in ProfilePage.jsx, InfoPage.jsx modals, etc.) with zero
-      // frontend changes required.
-      const first = err.issues[0]
-      throw new ValidationError(friendlyMessage(first))
+      // Just the first issue, as the one { message } the app shows
+      throw new ValidationError(friendlyMessage(err.issues[0]))
     }
     throw err
   }

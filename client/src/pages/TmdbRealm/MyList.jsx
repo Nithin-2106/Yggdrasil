@@ -7,6 +7,8 @@ import { RuneStone, KnotRule } from './ornaments'
 import EntryModal from './EntryModal'
 import { STATUSES, infoPath, kindOf } from './entryShared'
 import { usePageTitle } from '../../hooks/usePageTitle'
+import { useStableCallback } from '../../hooks/useStableCallback'
+import { useGrowingList } from '../../hooks/useGrowingList'
 import { useMyList } from './myListStore'
 import { SmartListBar } from '../../components/SmartLists'
 import GapsDialog from '../../components/GapsDialog'
@@ -31,17 +33,19 @@ import { FONT } from './fonts'
 // `onModalChange(open)` tells the shell an edit is open, so it can keep this
 // page mounted if the session ends mid-edit.
 export default function MyList({ onModalChange }) {
-  const { slug, C, Filigree, nav, name, key: realmKey, words } = useRealm()
+  const { slug, C, Filigree, name, key: realmKey, words } = useRealm()
   const { SMART_FORMATS, STATUS_CONFIG, TYPE_FILTERS, SORT_OPTIONS, COLUMNS, NARROW_COLUMNS } = useRealm().list
   usePageTitle(`My List · ${name}`)
   const navigate = useNavigate()
   // Plain click on a linked desktop row (outside its title link)
-  const openInfo = useCallback(d => navigate(infoPath(d.tmdbId, kindOf(d)), { state: nav }), [navigate, nav])
+  const openInfo = useStableCallback(d => navigate(infoPath(d.tmdbId, kindOf(d))))
   // The realm's shared list (fetched once by RealmApp)
   const myList  = useMyList()
   const dramas  = myList.entries
   const loading = myList.loading
   const loadError = myList.error
+  const { freshen } = myList
+  useEffect(() => { freshen() }, [freshen])
   const [filterOpen, setFilterOpen]               = useState(false)
 
   const {
@@ -79,6 +83,7 @@ export default function MyList({ onModalChange }) {
   // on All and Plan to Watch while something is planned
   const hasPlanned = useMemo(() => dramas.some(d => d.status === 'Plan to Watch'), [dramas])
   const listShown = !loading && !loadError
+  const shown = useGrowingList(filtered)
   const canPick = listShown && (effectiveTab === 'All' || effectiveTab === 'Plan to Watch') && hasPlanned
   const emptyProps = {
     status: effectiveTab, searchQuery, typesNarrowed, narrowed, tag: tagFilter, smart: !!activeSmart, weekOnly, total: dramas.length,
@@ -150,14 +155,14 @@ export default function MyList({ onModalChange }) {
         filtered.length === 0 ? (
           <div style={{ marginTop: 14 }}><EmptyNotice {...emptyProps} compact /></div>
         ) : (
-          <ListGrid entries={filtered} onEdit={setEditing} onTag={setTagFilter} isCompact={isCompact} />
+          <ListGrid entries={shown} onEdit={setEditing} onTag={setTagFilter} isCompact={isCompact} />
         )
       ) : isCompact ? (
         <div style={{ display: 'flex', flexDirection: 'column', gap: 8, marginTop: 14 }}>
           {filtered.length === 0 ? (
             <EmptyNotice {...emptyProps} compact />
           ) : (
-            filtered.map(drama => (
+            shown.map(drama => (
               <MobileDramaCard key={drama._id} drama={drama} onEdit={setEditing} onTag={setTagFilter} />
             ))
           )}
@@ -165,7 +170,7 @@ export default function MyList({ onModalChange }) {
       ) : (
         <DramaTable
           columns={columns} chain={sortChain} onSort={handleSort}
-          entries={filtered} emptyProps={emptyProps}
+          entries={shown} emptyProps={emptyProps}
           onOpen={openInfo} onEdit={setEditing} onTag={setTagFilter} narrow={narrow}
         />
       )}

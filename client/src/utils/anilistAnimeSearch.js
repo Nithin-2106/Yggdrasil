@@ -148,7 +148,7 @@ async function fetchAnimeSearch(term, page) {
   const data = await anilistFetch(ANIME_SEARCH_GQL, { search: term, page })
   if (!data) throw new Error('AniList search failed')
   return {
-    items: (data.Page?.media || []).filter(m => m && !m.isAdult),
+    items: (data.Page?.media || []).filter(Boolean),
     hasNextPage: !!data.Page?.pageInfo?.hasNextPage,
   }
 }

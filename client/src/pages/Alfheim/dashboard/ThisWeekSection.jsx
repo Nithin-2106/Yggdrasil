@@ -134,7 +134,7 @@ export default function ThisWeekSection({ anime, airing, isCompact, now }) {
       <SectionHeader title="This Week" rune="ᛃ" count={total} isCompact={isCompact} right={<SeeAllLink to={weekListPath('alfheim')} label="See all: anime you’re watching or plan to" />} />
       {isCompact ? (
         <div role="list">
-          <HorizontalScroll isCompact gap="8px" paddingTop="2px" paddingBottom="6px">
+          <HorizontalScroll memoryKey="week" isCompact gap="8px" paddingTop="2px" paddingBottom="6px">
             {days.map(dayColumn)}
           </HorizontalScroll>
         </div>

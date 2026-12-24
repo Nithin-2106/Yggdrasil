@@ -4,6 +4,7 @@
 // and filter the list. The choice between the list and the grid is
 // remembered on this device (the switch itself is in the shared My List
 // toolbar).
+import { memo } from 'react'
 import { Link } from 'react-router-dom'
 import { C, FONT, STATUS_COLOR } from './theme'
 import { clickable } from './a11y'
@@ -20,7 +21,8 @@ function PencilIcon() {
   return <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16v4z" /><path d="M13.5 6.5l4 4" /></svg>
 }
 
-function GridCard({ anime, onEdit, onTag, isCompact }) {
+const GridCard = memo(function GridCard({ anime, onEdit, onTag, isCompact }) {
+  const edit = () => onEdit(anime)
   const sc = STATUS_COLOR[anime.status] || C.textMuted
   const cfg = STATUS_CONFIG[anime.status] || { rune: 'ᚨ' }
   const canNavigate = !!anime.anilistId
@@ -63,7 +65,7 @@ function GridCard({ anime, onEdit, onTag, isCompact }) {
       {canNavigate ? (
         <Link to={infoTo(anime.anilistId)} className="alf-x-tile alf-x-mlcard-link" aria-label={label}>{body}</Link>
       ) : (
-        <div className="alf-x-tile alf-x-mlcard-link" {...clickable(onEdit, true, { role: 'button' })} aria-label={`Edit ${anime.title}`}>{body}</div>
+        <div className="alf-x-tile alf-x-mlcard-link" {...clickable(edit, true, { role: 'button' })} aria-label={`Edit ${anime.title}`}>{body}</div>
       )}
       {/* Beside the card's link, not inside it, so a tag filters instead of opening the title */}
       {anime.customTags?.length > 0 && (
@@ -74,20 +76,20 @@ function GridCard({ anime, onEdit, onTag, isCompact }) {
       <div className="alf-x-mlcard-actions">
         <button
           type="button"
-          onClick={onEdit}
+          onClick={edit}
           aria-label={`Edit ${anime.title}`}
           style={{ width: 36, height: 36, borderRadius: '50%', display: 'grid', placeItems: 'center', padding: 0, cursor: 'pointer', color: C.gold, background: C.veil, border: `1px solid ${C.borderGold}` }}
         ><PencilIcon /></button>
       </div>
     </div>
   )
-}
+})
 
 export function ListGrid({ entries, onEdit, onTag, isCompact, empty }) {
   if (!entries.length) return empty
   return (
     <div className="alf-x-mlgrid alf-section">
-      {entries.map(a => <GridCard key={a._id} anime={a} onEdit={() => onEdit(a)} onTag={onTag} isCompact={isCompact} />)}
+      {entries.map(a => <GridCard key={a._id} anime={a} onEdit={onEdit} onTag={onTag} isCompact={isCompact} />)}
     </div>
   )
 }

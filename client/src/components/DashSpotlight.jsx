@@ -95,7 +95,7 @@ export function SpotlightSkeleton({ theme }) {
 // A film and a series can share a TMDB id
 const slideKey = s => `${s.kind || ''}:${s.id}`
 
-export default function DashSpotlight({ theme, slides, label, linkState, renderAction }) {
+export default function DashSpotlight({ theme, slides, label, renderAction }) {
   const reduced = useReducedMotion()
   const visible = usePageVisible()
   const [index, setIndex] = useState(0)
@@ -146,8 +146,9 @@ export default function DashSpotlight({ theme, slides, label, linkState, renderA
       style={heroVars(theme)}
       aria-roledescription="carousel"
       aria-label={label}
-      onMouseEnter={() => setHovered(true)}
-      onMouseLeave={() => setHovered(false)}
+      // (a tap also counts as the mouse entering, and never leaves)
+      onPointerEnter={e => { if (e.pointerType === 'mouse') setHovered(true) }}
+      onPointerLeave={() => setHovered(false)}
       onFocus={e => setFocused(keyboardFocus(e.target))}
       onBlur={e => { if (!e.currentTarget.contains(e.relatedTarget)) setFocused(false) }}
       onPointerDown={() => setFocused(false)}
@@ -166,12 +167,12 @@ export default function DashSpotlight({ theme, slides, label, linkState, renderA
         aria-label={`${i + 1} of ${count}: ${m.title}`}
         aria-live={paused ? 'polite' : 'off'}
       >
-        <Link to={m.to} state={linkState} className="ygg-hero-poster" tabIndex={-1} aria-hidden="true" data-no-preview="">
+        <Link to={m.to} className="ygg-hero-poster" tabIndex={-1} aria-hidden="true" data-no-preview="">
           {m.poster && <img src={m.poster} alt="" />}
         </Link>
         <div className="ygg-hero-text" key={slideKey(m)}>
           <div className="ygg-hero-eyebrow">Spotlight · #{i + 1} trending</div>
-          <h2 className="ygg-hero-title" title={m.title}><Link to={m.to} state={linkState}>{m.title}</Link></h2>
+          <h2 className="ygg-hero-title" title={m.title}><Link to={m.to}>{m.title}</Link></h2>
           <div className="ygg-hero-meta">
             {m.score && <span className="ygg-hero-score">★ {m.score}</span>}
             {m.meta.map((x, n) => <span key={n}>{m.score || n > 0 ? '· ' : ''}{x}</span>)}
@@ -181,7 +182,7 @@ export default function DashSpotlight({ theme, slides, label, linkState, renderA
           </div>
           <p className="ygg-hero-syn">{m.synopsis}</p>
           <div className="ygg-hero-actions" ref={setActionsEl}>
-            <Link to={m.to} state={linkState} className="ygg-hero-btn solid ygg-hero-view" data-no-preview="" aria-label={`View ${m.title}`}>View</Link>
+            <Link to={m.to} className="ygg-hero-btn solid ygg-hero-view" data-no-preview="" aria-label={`View ${m.title}`}>View</Link>
             {renderAction?.(m, onAdded)}
           </div>
         </div>

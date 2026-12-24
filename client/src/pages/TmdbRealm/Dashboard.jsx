@@ -2,7 +2,7 @@
 // the realm's colours and wording differ), built from the shared pieces in
 // components/dashboard (themed by realm.dash) and these realms' own
 // sections in ./dashboard.
-import { useState, useCallback } from 'react'
+import { useState, useCallback, useEffect } from 'react'
 import { useAuth } from '../../context/AuthContext'
 import { usePageTitle } from '../../hooks/usePageTitle'
 import { DashThemeContext } from '../../components/dashboard/dashTheme'
@@ -34,6 +34,8 @@ export default function Dashboard({ isCompact = false }) {
   const listError = myList.error
   const retryList = myList.retry
   const listReady = myList.ready && !!user
+  const { freshen } = myList
+  useEffect(() => { freshen() }, [freshen])
   const { airing, error: airingError, retry: retryAiring } = useAiring(dramas, listReady)
 
   // Entries without a TMDB link can't open the Info page, so they open the

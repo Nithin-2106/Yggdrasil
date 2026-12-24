@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react'
+import { memo, useEffect, useRef } from 'react'
 
 // Living, code-drawn sky behind the whole realm (no photo or painting):
 //   1. night gradient and a moon with a breathing halo
@@ -145,7 +145,7 @@ function Curtain({ id, color, rays, className }) {
   )
 }
 
-export default function Backdrop() {
+function Backdrop() {
   const skyRef = useRef(null)
 
   // Stars (twinkling), the odd shooting star, and motes of light rising
@@ -331,3 +331,6 @@ function Vegvisir() {
     </svg>
   )
 }
+
+// Drawn once: typing in a filter must not draw the landscape again
+export default memo(Backdrop)

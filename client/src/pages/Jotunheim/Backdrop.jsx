@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react'
+import { memo, useEffect, useRef } from 'react'
 import { ridge, ridgePath, glowSprite, runSky } from '../TmdbRealm/landscape'
 import './backdrop.css'
 
@@ -89,7 +89,7 @@ function Shards({ className }) {
   )
 }
 
-export default function Backdrop() {
+function Backdrop() {
   const skyRef = useRef(null)
 
   // Stars above, snow falling in front of everything
@@ -171,3 +171,6 @@ function RuneRing() {
     </svg>
   )
 }
+
+// Drawn once: typing in a filter must not draw the landscape again
+export default memo(Backdrop)

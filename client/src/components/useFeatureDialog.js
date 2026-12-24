@@ -5,6 +5,8 @@ import { useEffect, useRef } from 'react'
 // it was on close. Dialogs can stack (Ctrl+K over a smart-list editor):
 // only the top one answers keys, and scrolling comes back once all are shut.
 const stack = []
+/** Whether one of these is open: a realm's own dialog under it leaves Tab alone. */
+export const featureDialogOpen = () => stack.length > 0
 let savedOverflow = ''
 
 export function useFeatureDialog(open, onClose) {
@@ -36,11 +38,14 @@ export function useFeatureDialog(open, onClose) {
       }
       if (e.key === 'Tab' && ref.current) {
         const list = focusables()
-        if (!list.length) return
+        if (!list.length) { e.preventDefault(); return }
         const first = list[0]
         const last = list[list.length - 1]
-        if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus() }
-        else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus() }
+        const active = document.activeElement
+        // Focus may have fallen to the page (the focused button was removed)
+        const outside = !ref.current.contains(active)
+        if (e.shiftKey && (outside || active === first || active === ref.current)) { e.preventDefault(); last.focus() }
+        else if (!e.shiftKey && (outside || active === last)) { e.preventDefault(); first.focus() }
       }
     }
     document.addEventListener('keydown', onKey, true)

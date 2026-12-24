@@ -92,19 +92,20 @@ function SignOut() {
 export default function ProfileView() {
   const { user } = useAuth()
   usePageTitle('Your profile')
-  const [lists, setLists] = useState({}) // realm → entries, as each one arrives
+  const [lists, setLists] = useState({}) // realm → entries, as each one arrives (null: couldn't load)
 
   useEffect(() => {
     let live = true
     REALM_KEYS.forEach(k => {
       axios.get(`/api/media/${k}`)
-        .then(res => { if (live && Array.isArray(res.data)) setLists(l => ({ ...l, [k]: res.data })) })
-        .catch(() => {})
+        .then(res => (Array.isArray(res.data) ? res.data : null), () => null)
+        .then(list => { if (live) setLists(l => ({ ...l, [k]: list })) })
     })
     return () => { live = false }
   }, [])
 
   const known = REALM_KEYS.filter(k => lists[k])
+  const failed = REALM_KEYS.filter(k => lists[k] === null).length
   const total = known.reduce((n, k) => n + lists[k].length, 0)
   const now = useMemo(() => REALM_KEYS
     .flatMap(k => (lists[k] || []).filter(e => e.status === REALM_META[k].active).map(e => ({ realm: k, e })))
@@ -118,7 +119,8 @@ export default function ProfileView() {
         <Shield src={user.profileImage} name={user.username} />
         <h1 id="yp-title" className="sg-title">{user.username}</h1>
         <p className="yp-sub" aria-live="polite">
-          {known.length < REALM_KEYS.length ? 'Counting what you’ve gathered…'
+          {known.length + failed < REALM_KEYS.length ? 'Counting what you’ve gathered…'
+            : failed ? `Couldn’t load ${failed === REALM_KEYS.length ? 'your lists' : 'all of your lists'}. Check your connection and reload the page.`
             : total ? <><b>{titles(total)}</b> gathered across the four realms.</>
             : 'Your hall stands ready. Step through a door and add your first title.'}
         </p>

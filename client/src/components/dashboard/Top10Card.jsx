@@ -9,6 +9,7 @@ import { useState, useEffect, useRef } from 'react'
 import { useDashTheme } from './dashTheme'
 import { CARD_W, CARD_H, RADIUS, BUSY_BTN, shimmerBg, clickable } from './dashKit'
 import { PosterBadge, GripIcon, Placeholder } from './DashUI'
+import { fade } from '../../utils/display'
 
 // adapter: the realm's Top 10 adapter (see Top10Board.jsx); the card uses
 // idKey, labels.noun, cardTone, cardBadge, PosterLink and Cover.
@@ -225,7 +226,7 @@ export function Top10Card({ adapter, entry, index, onEdit, onClear, onMove, onDr
           <div style={{
             position: 'absolute', inset: 0,
             background: `linear-gradient(to top, ${rankColor}40, transparent 60%)`,
-            opacity: hovered ? 1 : 0, transition: 'opacity .3s',
+            ...fade(hovered),
           }} />
           {index < 3 && (
             <div style={{ opacity: hovered ? 1 : .55, transition: 'opacity .3s' }}>

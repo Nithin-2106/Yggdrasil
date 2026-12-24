@@ -25,10 +25,20 @@ export function useAiring(dramas, enabled) {
     if (!enabled || !idsKey) return
     let cancelled = false
     const ids = idsKey.split(',')
+    // Shown a few times a second at most, not redrawing the page for each answer
+    const found = {}
+    let timer = 0
+    const show = () => { timer = 0; setAiring(a => ({ ...a, ...found })) }
     mapLimit(ids, 4, id => fetchTvSlim(id).then(d => {
-      if (!cancelled) setAiring(a => (a[id] === d.next_episode_to_air ? a : { ...a, [id]: d.next_episode_to_air }))
-    })).then(done => { if (!cancelled) setError(done.every(d => d.status === 'rejected')) })
-    return () => { cancelled = true }
+      found[id] = d.next_episode_to_air
+      if (!cancelled) timer ||= setTimeout(show, 250)
+    })).then(done => {
+      if (cancelled) return
+      clearTimeout(timer)
+      show()
+      setError(done.every(d => d.status === 'rejected'))
+    })
+    return () => { cancelled = true; clearTimeout(timer) }
   }, [idsKey, enabled, attempt])
 
   const retry = () => { setError(false); setAttempt(n => n + 1) }

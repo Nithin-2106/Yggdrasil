@@ -1,6 +1,6 @@
-import { useState, useEffect } from 'react'
+import { useState } from 'react'
 import { useIsCompact } from '../../hooks/useMediaQuery'
-import { useNavigate, useSearchParams, useLocation, useNavigationType } from 'react-router-dom'
+import { useNavigate, useSearchParams, useLocation } from 'react-router-dom'
 import SearchPage  from './SearchPage'
 import InfoPage    from './InfoPage'
 import MyList      from './MyList'
@@ -19,6 +19,7 @@ import { usePageTitle } from '../../hooks/usePageTitle'
 import UndoToast from '../../components/UndoToast'
 import { MyListContext, useMyListState } from './myListStore'
 import { useRecentSearches } from '../../hooks/useRecentSearches'
+import { useScrollMemory } from '../../hooks/useScrollMemory'
 import './realm.css'
 
 // iPhone status bar / notch height (0 elsewhere)
@@ -86,70 +87,13 @@ function SignInPrompt({ onSignIn }) {
   )
 }
 
-// ── Scroll memory ─────────────────────────────────────────────────────────────
-// Each history entry remembers its scroll position. A new page (PUSH) starts
-// at the top; Back/Forward (POP) returns to where it was, waiting briefly for
-// the content to be tall enough; a filter/sort change (REPLACE) stays put.
-const scrollMemory = new Map()
-
-function useScrollMemory() {
-  const location = useLocation()
-  const navType  = useNavigationType()
-  const key      = location.key
-
-  useEffect(() => {
-    let restoring = false
-    let timer = 0, frame = 0, tries = 0
-
-    const save = () => {
-      if (restoring || frame) return
-      frame = requestAnimationFrame(() => { frame = 0; scrollMemory.set(key, window.scrollY) })
-    }
-    const stopRestore = () => { restoring = false; clearTimeout(timer) }
-
-    if (navType === 'PUSH') {
-      window.scrollTo({ top: 0, behavior: 'instant' })
-    } else if (navType === 'POP' && scrollMemory.has(key)) {
-      const target = scrollMemory.get(key)
-      restoring = true
-      const attempt = () => {
-        if (!restoring) return
-        const max = document.documentElement.scrollHeight - window.innerHeight
-        if (max >= target - 2 || tries++ > 40) {
-          window.scrollTo({ top: Math.min(target, Math.max(max, 0)), behavior: 'instant' })
-          restoring = false
-          return
-        }
-        timer = setTimeout(attempt, 50)
-      }
-      attempt()
-    }
-    if (!restoring) scrollMemory.set(key, window.scrollY)
-
-    window.addEventListener('scroll', save, { passive: true })
-    // The user taking over cancels a pending restore
-    const opts = { passive: true }
-    window.addEventListener('wheel', stopRestore, opts)
-    window.addEventListener('touchstart', stopRestore, opts)
-    window.addEventListener('keydown', stopRestore)
-    return () => {
-      stopRestore()
-      cancelAnimationFrame(frame)
-      window.removeEventListener('scroll', save)
-      window.removeEventListener('wheel', stopRestore, opts)
-      window.removeEventListener('touchstart', stopRestore, opts)
-      window.removeEventListener('keydown', stopRestore)
-    }
-  }, [key, navType])
-}
-
 // ── Root component ────────────────────────────────────────────────────────────
 // Anything else in ?page= (a stale or mistyped link) shows the Dashboard
 const PAGES = new Set(['Dashboard', 'Archive', 'My List', 'Search', 'Info', 'Person', 'Compare'])
 
 /** A whole TMDB realm: `realm` comes from createRealm(). */
 export default function RealmApp({ realm }) {
-  const { C, name, slug, nav, pageTo, Emblem, Backdrop, words } = realm
+  const { C, name, slug, pageTo, Emblem, Backdrop, words } = realm
 
   const { user, loading } = useAuth()
   const navigate    = useNavigate()
@@ -189,22 +133,23 @@ export default function RealmApp({ realm }) {
     if (page === 'Search') { next.set('q', payload); remember(payload) }
     if (page === 'Info' || page === 'Person') next.set('id', payload)
     if ((page === 'Info' || page === 'Search') && kind === 'movie') next.set('kind', 'movie')
-    // The flag tells Info's Back that the previous entry is one of the realm's pages
-    setSearchParams(next, { state: nav })
+    setSearchParams(next)
   }
 
-  // Back from Info: step back only when the previous history entry is a
-  // page of the realm (this entry was reached from inside the realm). Opened
-  // directly, from a bookmark or from another realm, Back lands on the
-  // realm's Dashboard instead of leaving the realm.
-  const cameFromRealm = !!location.state?.[slug]
+  // Back from Info: return to wherever the user came from if there is in-app
+  // history; opened directly, land on the Dashboard.
   const handleBack = () => {
-    if (cameFromRealm && window.history.state?.idx > 0) navigate(-1)
+    if (window.history.state?.idx > 0) navigate(-1)
     else handleNavigate('Dashboard')
   }
 
-  // New pages start at the top; Back restores the previous scroll position
-  useScrollMemory()
+  // New pages (a new search is one too) start at the top; Back returns to
+  // where you were
+  useScrollMemory(
+    activePage === 'Info' || activePage === 'Person' ? `${activePage}:${selectedKind}:${selectedDramaId}` :
+    activePage === 'Search' ? `Search:${searchQuery}` :
+    activePage,
+  )
 
   // Which navbar entry is lit (Archive and Compare light Discover)
   const navActive =
@@ -234,8 +179,6 @@ export default function RealmApp({ realm }) {
         Tree={TreeGlyph}
         isCompact={isCompact}
         active={navActive}
-        // Marks the entries as the realm's pages, for Info's Back button
-        navState={nav}
         links={{
           dashboard: { to: pageTo('Dashboard') },
           archive:   { to: pageTo('Archive') },

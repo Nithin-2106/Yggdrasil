@@ -14,9 +14,9 @@ const ALLOWED_ORIGINS = (process.env.ALLOWED_ORIGINS || "")
 
 // Only the TMDB endpoints the app actually uses — keeps this public proxy
 // from being used as a general-purpose relay for the server's API key.
-// The tv/{id}/... sub-paths are no longer requested by the app (it uses
-// append_to_response now) but stay allowed for clients still running the
-// previous version from the offline cache.
+// Some tv/{id}/... sub-paths are no longer requested by the app (it uses
+// append_to_response for most) but stay allowed for clients still running an
+// older version from the offline cache.
 const ALLOWED_PATHS = [
   /^search\/(tv|movie|person)$/,
   /^discover\/(tv|movie)$/,

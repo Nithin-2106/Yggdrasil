@@ -1,10 +1,11 @@
 // client/src/pages/Valhalla/info/ReleaseLedger.jsx
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useRef } from 'react'
 import { getTitle } from '../../../utils/anilistSearch'
 import { fetchMangaUpdates, MU_UNAVAILABLE } from '../../../utils/mangaUpdates'
 import { C, FONT } from '../theme'
 import { RetryIcon } from '../StatusNotes'
 import { readHiddenLedgers, setLedgerHidden, ledgerDate } from './infoUtils'
+import { forgetLatest } from '../chaptersBehind'
 import { tinyLabel } from './styleBits'
 import { SectionDivider, Panel, SkeletonBlock } from './infoUi'
 
@@ -40,8 +41,14 @@ export default function ReleaseLedger({ media, isCompact, sectionStyle }) {
     return () => { cancelled = true }
   }, [media, attempt, hidden])
 
-  const hide = () => { setLedgerHidden(media.id, true); setHidden(true) }
-  const unhide = () => { setLedgerHidden(media.id, false); setState(s => ({ ...s, loading: true })); setHidden(false) }
+  // ("N behind" is worked out from the same match, so it's looked up again)
+  const showAgain = useRef(null)
+  const hide = () => {
+    setLedgerHidden(media.id, true); forgetLatest(media.id); setHidden(true)
+    // The button just pressed is gone: focus moves to the one that brings it back
+    requestAnimationFrame(() => showAgain.current?.focus({ preventScroll: true }))
+  }
+  const unhide = () => { setLedgerHidden(media.id, false); forgetLatest(media.id); setState(s => ({ ...s, loading: true })); setHidden(false) }
   const retry = () => { setState(s => ({ ...s, loading: true })); setAttempt(a => a + 1) }
 
   // Offline the ledger stays out of the way, and comes back by itself
@@ -70,7 +77,7 @@ export default function ReleaseLedger({ media, isCompact, sectionStyle }) {
     return (
       <div className="val-section" style={{ ...noteLine, ...sectionStyle }}>
         <span>The MangaUpdates ledger is hidden for this title.</span>
-        <button type="button" onClick={unhide} style={smallBtn}>SHOW IT AGAIN</button>
+        <button ref={showAgain} type="button" onClick={unhide} style={smallBtn}>SHOW IT AGAIN</button>
       </div>
     )
   }
@@ -187,8 +194,8 @@ export default function ReleaseLedger({ media, isCompact, sectionStyle }) {
               <Panel accent={C.primary} style={{ padding: '6px 0' }}>
                 <ul style={{ margin: 0, padding: 0, listStyle: 'none' }}>
                   {m.releases.map((r, i) => (
-                    <li key={`${r.chapter}-${r.date}-${i}`} style={{ display: 'grid', gridTemplateColumns: 'auto minmax(0,1fr) auto', alignItems: 'baseline', gap: 14, padding: '11px 18px', borderTop: i ? '1px solid rgba(255,255,255,0.06)' : 'none' }}>
-                      <span style={{ fontFamily: FONT.display, fontSize: 12.5, letterSpacing: '0.08em', color: C.primary, whiteSpace: 'nowrap' }}>
+                    <li key={`${r.chapter}-${r.date}-${i}`} style={{ display: 'grid', gridTemplateColumns: 'minmax(0,auto) minmax(0,1fr) auto', alignItems: 'baseline', gap: isCompact ? 10 : 14, padding: isCompact ? '11px 14px' : '11px 18px', borderTop: i ? '1px solid rgba(255,255,255,0.06)' : 'none' }}>
+                      <span style={{ fontFamily: FONT.display, fontSize: 12.5, letterSpacing: '0.08em', color: C.primary, overflowWrap: 'anywhere' }}>
                         {r.volume ? `Vol. ${r.volume} ` : ''}{r.chapter ? `Ch. ${r.chapter}` : '—'}
                       </span>
                       <span style={{ fontSize: 12.5, color: C.textMuted, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }} title={r.groups.join(', ')}>

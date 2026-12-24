@@ -1,10 +1,9 @@
 import { useState } from 'react'
-import { tmdbPosterProps } from '../../../utils/display'
-import { SectionHeader, HorizontalScroll, PosterBadge, Placeholder } from '../../../components/dashboard/DashUI'
+import { tmdbPosterProps, fade } from '../../../utils/display'
+import { SectionHeader, HorizontalScroll, PosterBadge, Placeholder, NothingOnTheGo } from '../../../components/dashboard/DashUI'
 import { CARD_W, CARD_H, RADIUS, sectionGap, lastTouched } from '../../../components/dashboard/dashKit'
 import { episodeProgress, kindOf, progressLabel, dayDiff, airDayLabel } from '../entryShared'
 import InfoLink from '../InfoLink'
-import EmptyHint from '../EmptyHint'
 import { useRealm } from '../realmContext'
 import { FONT } from '../fonts'
 
@@ -87,7 +86,7 @@ function WatchingCard({ drama, next, onEdit, isCompact }) {
             </span>
           </div>
         )}
-        <div style={{ opacity: hovered ? 1 : 0, transition: 'opacity .3s' }}>
+        <div style={fade(hovered)}>
           <Filigree color={C.primary} size={isCompact ? 10 : 13} opacity={0.9} />
         </div>
       </div>
@@ -115,26 +114,18 @@ function WatchingCard({ drama, next, onEdit, isCompact }) {
 
 // Most recently touched first (updatedAt, falling back to createdAt)
 export default function CurrentlyWatchingSection({ dramas, airing, onEdit, isCompact }) {
-  const { C, words } = useRealm()
+  const { words } = useRealm()
   const watching = dramas
     .filter(d => d.status === 'Watching')
     .sort((a, b) => lastTouched(b) - lastTouched(a))
   if (!watching.length) {
+    const planned = dramas.some(d => d.status === 'Plan to Watch')
     return (
       <section className="mid-section" style={sectionGap(isCompact)}>
         <SectionHeader title="Currently Watching" rune="ᚹ" isCompact={isCompact} />
-        <EmptyHint
-          compact
-          title={words.start}
-          text={dramas.some(d => d.status === 'Plan to Watch')
-            ? words.startPlanned
-            : words.startNew}
-          action={{ label: 'Open the Archive', to: '?page=Archive' }}
-          secondary={dramas.some(d => d.status === 'Plan to Watch') ? { label: 'Plan to Watch', to: '?page=My+List&status=Plan+to+Watch' } : undefined}
-          style={{
-            borderRadius: 16, border: `1px dashed ${C.borderGold}`,
-            background: `linear-gradient(180deg, rgba(${C.rgb.raised},0.45), rgba(${C.rgb.panel},0.35))`,
-          }}
+        <NothingOnTheGo
+          title={words.start} text={planned ? words.startPlanned : words.startNew}
+          planned={planned && { label: 'Plan to Watch', to: '?page=My+List&status=Plan+to+Watch' }} isCompact={isCompact}
         />
       </section>
     )
@@ -142,7 +133,7 @@ export default function CurrentlyWatchingSection({ dramas, airing, onEdit, isCom
   return (
     <section className="mid-section" style={sectionGap(isCompact)}>
       <SectionHeader title="Currently Watching" rune="ᚹ" count={watching.length} isCompact={isCompact} />
-      <HorizontalScroll isCompact={isCompact} gap={isCompact ? '10px' : '16px'}>
+      <HorizontalScroll memoryKey="watching" isCompact={isCompact} gap={isCompact ? '10px' : '16px'}>
         {watching.map(d => (
           <WatchingCard
             key={d._id} drama={d} onEdit={onEdit} isCompact={isCompact}

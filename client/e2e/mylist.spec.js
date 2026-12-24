@@ -151,3 +151,29 @@ for (const { realm, api, id, type } of [
     await expect(rows.filter({ hasText: 'Finished Show' })).toBeVisible()
   })
 }
+
+for (const { realm, path, api, id, status } of [
+  { realm: 'Alfheim', path: '/alfheim', api: 'anime', id: 'anilistId', status: 'Watching' },
+  { realm: 'Valhalla', path: '/valhalla', api: 'manga', id: 'anilistId', status: 'Reading' },
+  { realm: 'Jotunheim', path: '/jotunheim', api: 'screen', id: 'tmdbId', status: 'Watching' },
+]) {
+  test(`${realm}: a long list draws more rows as you scroll, down to the last`, async ({ page, signedIn }) => {
+    const entries = Array.from({ length: 150 }, (_, i) => ({
+      _id: `long${i}`, title: `Long ${i + 1}`, [id]: 700000 + i, status, format: 'TV',
+      createdAt: new Date(Date.UTC(2026, 0, 1) - i * 60000).toISOString(),
+    }))
+    await page.route(`**/api/media/${api}`, route => route.fulfill({ json: entries }))
+    expect(signedIn.token).toBeTruthy()
+    await page.goto(`${path}?page=My+List`)
+    const rows = page.getByRole('main').locator('tbody tr')
+    await expect(rows.first()).toContainText('Long 1')
+    expect(await rows.count()).toBeLessThan(150)
+    // The count above the list is of every title, not only the ones drawn
+    await expect(page.getByRole('main').getByText(/\b150\b/).first()).toBeVisible()
+    await expect(async () => {
+      await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight))
+      expect(await rows.count()).toBe(150)
+    }).toPass({ timeout: 10000 })
+    await expect(rows.last()).toContainText('Long 150')
+  })
+}

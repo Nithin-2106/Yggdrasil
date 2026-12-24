@@ -57,7 +57,7 @@ function HeroListButton({ slide, onAdded }) {
 }
 
 export default function DashHero({ isCompact }) {
-  const { C, nav, typeLabel, realmType, rails, words } = useRealm()
+  const { C, typeLabel, realmType, rails, words } = useRealm()
   const [state, setState] = useState({ status: 'loading', items: [] })
   const [attempt, setAttempt] = useState(0)
 
@@ -105,7 +105,6 @@ export default function DashHero({ isCompact }) {
       theme={C}
       slides={slides}
       label={`Spotlight: trending ${words.all}`}
-      linkState={nav}
       renderAction={(slide, onAdded) => <HeroListButton slide={slide} onAdded={onAdded} />}
     />
   )

@@ -24,9 +24,9 @@
    as the Dashboard cards do */
 .alf-x-lift { transition: transform .45s cubic-bezier(.16,1,.3,1); }
 .alf-x-lift:hover .alf-x-tile-art, .alf-x-lift:focus-visible .alf-x-tile-art { border-color: color-mix(in srgb, var(--tc, #F2CF7E) 67%, transparent); box-shadow: 0 22px 50px rgba(0,0,0,.65), 0 0 30px color-mix(in srgb, var(--tc, #F2CF7E) 20%, transparent); }
-.alf-x-tile-glow, .alf-x-tile-corners { position: absolute; inset: 0; pointer-events: none; opacity: 0; transition: opacity .3s; }
+.alf-x-tile-glow, .alf-x-tile-corners { position: absolute; inset: 0; pointer-events: none; opacity: 0; visibility: hidden; transition: opacity .3s, visibility .3s; }
 .alf-x-tile-glow { background: linear-gradient(to top, color-mix(in srgb, var(--tc, #F2CF7E) 25%, transparent), transparent 55%); }
-.alf-x-lift:hover .alf-x-tile-glow, .alf-x-lift:hover .alf-x-tile-corners, .alf-x-lift:focus-visible .alf-x-tile-glow, .alf-x-lift:focus-visible .alf-x-tile-corners { opacity: 1; }
+.alf-x-lift:hover .alf-x-tile-glow, .alf-x-lift:hover .alf-x-tile-corners, .alf-x-lift:focus-visible .alf-x-tile-glow, .alf-x-lift:focus-visible .alf-x-tile-corners { opacity: 1; visibility: visible; }
 @media (hover: hover) { .alf-x-lift:hover { transform: translateY(-8px); } }
 .alf-x-tile:hover .alf-x-tile-art img { transform: scale(1.05); }
 .alf-x-tile-title { margin-top: 8px; font-size: 12.5px; font-weight: 600; line-height: 1.3; color: #A9B8CC; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow-wrap: anywhere; transition: color .2s; }

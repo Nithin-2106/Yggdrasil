@@ -5,6 +5,7 @@
 // Escape closes, and the page behind doesn't scroll.
 // Returns a ref for the dialog element (give it tabIndex={-1}).
 import { useEffect, useRef } from 'react'
+import { featureDialogOpen } from '../../components/useFeatureDialog'
 
 const FOCUSABLE = [
   'a[href]', 'button:not([disabled])', 'input:not([disabled])', 'select:not([disabled])',
@@ -35,7 +36,7 @@ export function useDialog(onClose, { initialFocus = null } = {}) {
         closeRef.current?.()
         return
       }
-      if (e.key !== 'Tab') return
+      if (e.key !== 'Tab' || featureDialogOpen()) return
       const root = ref.current
       if (!root) return
       const items = tabbables(root)

@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { tmdbPosterProps } from '../../../utils/display'
+import { tmdbPosterProps, fade } from '../../../utils/display'
 import { PosterBadge, Placeholder } from '../../../components/dashboard/DashUI'
 import { CARD_W, CARD_H, RADIUS } from '../../../components/dashboard/dashKit'
 import { itemTitle, itemDate, cardLabel } from '../entryShared'
@@ -70,9 +70,9 @@ export default function DramaCard({ item, kind = itemKind(item), because, isComp
         <div style={{
           position: 'absolute', inset: 0,
           background: `linear-gradient(to top, ${tColor}40, transparent 55%)`,
-          opacity: hovered ? 1 : 0, transition: 'opacity .3s',
+          ...fade(hovered),
         }} />
-        <div style={{ opacity: hovered ? 1 : 0, transition: 'opacity .3s' }}>
+        <div style={fade(hovered)}>
           <Filigree color={tColor} size={isCompact ? 10 : 13} opacity={0.9} />
         </div>
       </div>

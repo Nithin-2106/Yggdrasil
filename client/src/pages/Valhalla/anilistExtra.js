@@ -54,7 +54,7 @@ const characterQuery = withInfo => `
 
 /** A character (page 1 includes the profile; later pages only appearances). */
 export function fetchCharacter(id, page = 1) {
-  return anilistFetchCached(characterQuery(page === 1), { id, page }, { ttl: 6 * HOUR, persist: page === 1 })
+  return anilistFetchCached(characterQuery(page === 1), { id, page }, { ttl: 6 * HOUR })
     .then(d => d?.Character || null)
 }
 
@@ -83,7 +83,7 @@ const staffQuery = withInfo => `
 `
 
 export function fetchStaff(id, page = 1) {
-  return anilistFetchCached(staffQuery(page === 1), { id, page }, { ttl: 6 * HOUR, persist: page === 1 })
+  return anilistFetchCached(staffQuery(page === 1), { id, page }, { ttl: 6 * HOUR })
     .then(d => d?.Staff || null)
 }
 
@@ -134,7 +134,7 @@ const RECS_QUERY = `
 `
 
 export function fetchRecommendations(id) {
-  return anilistFetchCached(RECS_QUERY, { id }, { ttl: 12 * HOUR, persist: true })
+  return anilistFetchCached(RECS_QUERY, { id }, { ttl: 12 * HOUR })
     .then(d => reached(d).Media?.recommendations?.nodes || [])
 }
 

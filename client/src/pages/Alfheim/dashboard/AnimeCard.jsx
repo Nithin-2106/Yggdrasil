@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { detectAnimeFormat, getTitle, getYear, getCardCover, formatScore } from '../../../utils/anilistAnimeSearch'
-import { anilistPosterProps } from '../../../utils/display'
+import { anilistPosterProps, fade } from '../../../utils/display'
 import { PosterBadge, Placeholder } from '../../../components/dashboard/DashUI'
 import { CARD_W, CARD_H, RADIUS } from '../../../components/dashboard/dashKit'
 import { C, FONT, FORMAT_COLOR } from '../theme'
@@ -65,9 +65,9 @@ export default function AnimeCard({ item, isCompact, note }) {
         <div style={{
           position: 'absolute', inset: 0,
           background: `linear-gradient(to top, ${fColor}40, transparent 55%)`,
-          opacity: hovered ? 1 : 0, transition: 'opacity .3s',
+          ...fade(hovered),
         }} />
-        <div style={{ opacity: hovered ? 1 : 0, transition: 'opacity .3s' }}>
+        <div style={fade(hovered)}>
           <Filigree color={fColor} size={isCompact ? 10 : 13} opacity={0.9} />
         </div>
       </div>

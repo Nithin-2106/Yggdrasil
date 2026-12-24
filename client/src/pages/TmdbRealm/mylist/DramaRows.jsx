@@ -1,4 +1,5 @@
 // One entry of My List: a table row on desktop, a card on phones.
+import { memo } from 'react'
 import { clickable } from '../a11y'
 import { kindOf } from '../entryShared'
 import { tmdbPosterProps, ratingLabel } from '../../../utils/display'
@@ -31,7 +32,7 @@ function editTarget(onEdit, title) {
 }
 
 // ── Drama row (desktop table) ─────────────────────────────────────────────────
-export function DramaRow({ drama, index, onOpen, onEdit, onTag, narrow }) {
+export const DramaRow = memo(function DramaRow({ drama, index, onOpen, onEdit, onTag, narrow }) {
   const { C, STATUS_COLOR, entryType, hasOrigin } = useRealm()
   const { placeholder } = useRealm().styles
   const kind = kindOf(drama)
@@ -161,10 +162,10 @@ export function DramaRow({ drama, index, onOpen, onEdit, onTag, narrow }) {
       </td>
     </tr>
   )
-}
+})
 
 // ── Mobile card ───────────────────────────────────────────────────────────────
-export function MobileDramaCard({ drama, onEdit, onTag }) {
+export const MobileDramaCard = memo(function MobileDramaCard({ drama, onEdit, onTag }) {
   const { C, STATUS_COLOR, TYPE_COLOR, entryType, hasOrigin } = useRealm()
   const { countryOf, scoreColor } = useRealm().list
   const { placeholder } = useRealm().styles
@@ -283,4 +284,4 @@ export function MobileDramaCard({ drama, onEdit, onTag }) {
       </div>
     </div>
   )
-}
+})

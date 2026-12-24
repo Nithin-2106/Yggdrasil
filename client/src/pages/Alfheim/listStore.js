@@ -49,7 +49,7 @@ function load(key, { quiet = false } = {}) {
       if (seq !== loadSeq || state.key !== key) return
       if (!Array.isArray(r.data)) throw new Error('Not a list')
       // A quick change made while this was in flight is newer than this answer
-      if (quiet && state.status === 'ready' && startedAt !== mutationSeq) return
+      if (quiet && state.status === 'ready' && startedAt !== mutationSeq) return load(key, { quiet: true })
       const offline = !!r.fromOfflineCopy
       let entries = r.data
       // The device's copy doesn't mark entries edited offline: keep the
@@ -240,7 +240,6 @@ export function useAnimeList({ fresh = false } = {}) {
 
   return {
     signedIn: !!key,
-    authLoading,
     status: !key ? (authLoading ? 'loading' : 'idle') : current ? snap.status : 'loading',
     // Showing this device's copy of the list (no connection)
     offline: current && snap.offline,

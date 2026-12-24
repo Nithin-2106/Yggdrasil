@@ -1,14 +1,14 @@
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
-import { SectionHeader, HorizontalScroll, PosterBadge, Placeholder } from '../../../components/dashboard/DashUI'
+import { SectionHeader, HorizontalScroll, PosterBadge, Placeholder, NothingOnTheGo } from '../../../components/dashboard/DashUI'
 import { CARD_W, CARD_H, RADIUS, sectionGap, lastTouched } from '../../../components/dashboard/dashKit'
 import { C, FONT, TYPE_COLOR } from '../theme'
 import { Filigree } from '../ornaments'
-import { infoPath, pagePath } from '../links'
-import { EmptyHint } from '../ui'
+import { infoPath } from '../links'
 import CoverImg from '../CoverImg'
 import { BehindChip } from '../quickActions'
 import { useLatestChapters, behindOf } from '../chaptersBehind'
+import { fade } from '../../../utils/display'
 
 // ── 3. CURRENTLY READING ──────────────────────────────────────────────────────
 function ReadingCard({ manga, isCompact, behind }) {
@@ -67,7 +67,7 @@ function ReadingCard({ manga, isCompact, behind }) {
               </span>
             </div>
           )}
-          <div style={{ opacity: hovered ? 1 : 0, transition: 'opacity .3s' }}>
+          <div style={fade(hovered)}>
             <Filigree color={C.primary} size={isCompact ? 10 : 13} opacity={0.9} />
           </div>
         </div>
@@ -107,12 +107,12 @@ export default function CurrentlyReadingSection({ manga, isCompact, signedIn }) 
     return (
       <section className="val-section" style={sectionGap(isCompact)}>
         <SectionHeader title="Currently Reading" rune="ᚹ" isCompact={isCompact} />
-        <EmptyHint
-          compact
-          message="Start a new saga"
-          sub="Nothing marked as Reading yet — find your next one."
-          action={{ label: 'Open the Archive', to: pagePath('Archive') }}
-          style={{ padding: isCompact ? '20px 12px' : '24px 16px', borderRadius: 16, background: 'rgba(26,18,14,0.35)', border: '1px solid rgba(255,255,255,0.05)' }}
+        <NothingOnTheGo
+          title="Start a new saga" isCompact={isCompact}
+          text={manga.some(m => m.status === 'Plan to Read')
+            ? 'Nothing underway. Open one from your Plan to Read, or find something new.'
+            : 'Nothing underway. Find a manga to open first.'}
+          planned={manga.some(m => m.status === 'Plan to Read') && { label: 'Plan to Read', to: '?page=My+List&tab=Plan+to+Read' }}
         />
       </section>
     )

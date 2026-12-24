@@ -35,21 +35,20 @@ const NOT_KNOWN_FOR = new Set([10767, 10763, 10764])
 function buildCredits(person) {
   const cc = person?.combined_credits || {}
   const byKey = new Map()
-  const add = (c, role, isCast) => {
+  const add = (c, role) => {
     if (!c || c.adult || c.id == null) return
     const kind = c.media_type === 'movie' ? 'movie' : c.media_type === 'tv' ? 'tv' : null
     if (!kind) return
     const key = `${kind}:${c.id}`
     let row = byKey.get(key)
     if (!row) {
-      row = { key, kind, item: c, roles: [], episodes: 0, cast: false }
+      row = { key, kind, item: c, roles: [], episodes: 0 }
       byKey.set(key, row)
     }
     if (role && !row.roles.includes(role)) row.roles.push(role)
-    if (isCast) row.cast = true
     if (c.episode_count) row.episodes = Math.max(row.episodes, c.episode_count)
   }
-  for (const c of cc.cast || []) add(c, c.character ? c.character.trim() : '', true)
+  for (const c of cc.cast || []) add(c, c.character?.trim() ? `as ${c.character.trim()}` : '')
   for (const c of cc.crew || []) add(c, c.job || c.department || '', false)
   return [...byKey.values()]
 }
@@ -307,7 +306,7 @@ function CreditRow({ row, entry, isCompact }) {
         id={item.id}
         kind={kind}
         className="mid-hover-row"
-        aria-label={`${title}${year ? `, ${year}` : ''}${role ? `, as ${role}` : ''}${entry ? `, in your list: ${entry.status}` : ''}`}
+        aria-label={`${title}${year ? `, ${year}` : ''}${role ? `, ${role}` : ''}${entry ? `, in your list: ${entry.status}` : ''}`}
         style={{
           display: 'grid', gridTemplateColumns: `${isCompact ? 40 : 52}px 44px minmax(0, 1fr) auto`, alignItems: 'center', gap: isCompact ? 10 : 14,
           padding: '8px 12px', borderRadius: 12, background: `rgba(${C.rgb.panel},0.5)`, border: '1px solid rgba(255,255,255,0.05)',
@@ -323,7 +322,7 @@ function CreditRow({ row, entry, isCompact }) {
           <span style={{ fontSize: 14, fontWeight: 600, color: C.text, lineHeight: 1.3, overflowWrap: 'anywhere' }}>{title}</span>
           {(role || row.episodes > 0) && (
             <span style={{ fontSize: 13.5, color: C.textMuted, fontFamily: FONT.story, fontStyle: 'italic', overflowWrap: 'anywhere' }}>
-              {role ? `as ${role}` : ''}{role && row.episodes > 0 ? ' · ' : ''}{row.episodes > 0 ? `${row.episodes} ep${row.episodes === 1 ? '' : 's'}` : ''}
+              {role}{role && row.episodes > 0 ? ' · ' : ''}{row.episodes > 0 ? `${row.episodes} ep${row.episodes === 1 ? '' : 's'}` : ''}
             </span>
           )}
         </span>

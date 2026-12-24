@@ -3,7 +3,8 @@ import { clamp, mk, rng } from '../../pages/Yggdrasil/bifrost/art'
 import { PAD, PLACES } from './places'
 
 const MAX_PIXELS = 2.4e6
-const GAP = 1000 / 40 // slow drifts look the same at 40 frames a second
+// Every frame of an ordinary screen; phones and tablets about half, to save battery
+const gap = () => (window.matchMedia('(pointer: coarse)').matches ? 30 : 14)
 
 /**
  * still: one picture, no movement. `ground()` gives the height, in pixels from
@@ -11,7 +12,7 @@ const GAP = 1000 / 40 // slow drifts look the same at 40 frames a second
  */
 export function createScene(cv, name, { still = false, ground } = {}) {
   const place = PLACES[name], g = cv.getContext('2d'), r = rng(12)
-  const bits = Array.from({ length: 60 }, () => [r(), r(), r(), r()])
+  const GAP = gap(), bits = Array.from({ length: 60 }, () => [r(), r(), r(), r()])
   let L, layers = [], front = [], S, raf = 0, last = 0, seen = true, dead = false, quality = 1, slow = 0, tx = 0, px = 0
   const free = list => list.forEach(c => { if (c) c.width = c.height = 0 })
   const sprites = () => { S = { ...place.sprites(), bits } }
@@ -39,8 +40,8 @@ export function createScene(cv, name, { still = false, ground } = {}) {
     if (dead) return
     raf = requestAnimationFrame(frame)
     const wait = now - last
-    if (wait < GAP - 4) return
-    last = now; px += (tx - px) * .06; draw(now)
+    if (wait < GAP) return
+    last = now; px += (tx - px) * (1 - Math.exp(-wait / 500)); draw(now)
     // A device that can't keep up gets a softer picture, and at worst a still one
     slow = wait > 60 ? slow + 1 : Math.max(0, slow - 1)
     if (slow < 40) return
@@ -60,6 +61,8 @@ export function createScene(cv, name, { still = false, ground } = {}) {
   const watchView = new IntersectionObserver(([e]) => { seen = e.isIntersecting; run() })
   sprites()
   watchSize.observe(cv); watchView.observe(cv)
+  const base = cv.parentElement?.querySelector('[data-ground]')
+  if (base) watchSize.observe(base)
   if (!still && window.matchMedia('(hover: hover)').matches) window.addEventListener('pointermove', onPointer, { passive: true })
   document.addEventListener('visibilitychange', run)
   cv.addEventListener('contextrestored', onRestored)

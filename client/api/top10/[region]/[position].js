@@ -52,10 +52,10 @@ async function handler(req, res) {
             position: pos,
             tmdbId:     data.tmdbId     ?? null,
             ...(data.tmdbKind ? { tmdbKind: data.tmdbKind } : {}),
-            title:      data.title      ?? "",
-            coverImage: data.coverImage ?? "",
+            title:      data.title,
+            coverImage: data.coverImage,
             year:       data.year       ?? null,
-            type:       data.type       ?? "",
+            type:       data.type,
           },
         },
       }

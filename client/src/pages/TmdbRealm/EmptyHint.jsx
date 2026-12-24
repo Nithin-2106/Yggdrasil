@@ -6,7 +6,7 @@ import { useRealm } from './realmContext'
 import { FONT } from './fonts'
 
 function HintAction({ action, primary }) {
-  const { C, nav } = useRealm()
+  const { C } = useRealm()
   const style = {
     display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: 8,
     minHeight: 44, padding: '0 22px', borderRadius: 999, boxSizing: 'border-box',
@@ -18,7 +18,7 @@ function HintAction({ action, primary }) {
     boxShadow: primary ? `0 0 18px ${C.gold}2e` : 'none',
     WebkitTapHighlightColor: 'transparent', touchAction: 'manipulation',
   }
-  if (action.to) return <Link to={action.to} state={nav} style={style}>{action.label}</Link>
+  if (action.to) return <Link to={action.to} style={style}>{action.label}</Link>
   return <button type="button" onClick={action.onClick} style={style}>{action.label}</button>
 }
 

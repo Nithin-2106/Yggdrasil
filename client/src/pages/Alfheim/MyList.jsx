@@ -2,7 +2,9 @@
 // The page puts together pieces from ./mylist: config and sort helpers
 // (listConfig), URL state (useListParams), table rows and phone cards (rows)
 // and the empty / loading / error states.
-import { useState, useEffect, useMemo, useCallback } from 'react'
+import { useState, useEffect, useMemo, useCallback, useDeferredValue } from 'react'
+import { useStableCallback } from '../../hooks/useStableCallback'
+import { useGrowingList } from '../../hooks/useGrowingList'
 import { useIsCompact, useMediaQuery } from '../../hooks/useMediaQuery'
 import { usePageTitle } from '../../hooks/usePageTitle'
 import { C, FONT } from './theme'
@@ -72,6 +74,10 @@ export default function MyList({ onNavigate, onEditingChange }) {
     setSearch, setActiveTab, selectSmart, setTag, clearFilter, toggleType, showAllTypes,
   } = useListParams(list.signedIn)
   const typesNarrowed = selectedTypes.length < FORMATS.length
+  // The rows follow the typing a moment later, so the field never stutters
+  const query = useDeferredValue(searchQuery)
+  const onTag = useStableCallback(setTag)
+  const openPage = useStableCallback(onNavigate)
   const sort = useSortChain({
     validKeys: SORT_KEYS, defaultChain: DEFAULT_CHAIN, defaultDir,
   })
@@ -114,9 +120,9 @@ export default function MyList({ onNavigate, onEditingChange }) {
     // The app-wide matcher: accents, punctuation and word order don't
     // matter, small typos are forgiven, "aot" finds Attack on Titan; every
     // title the entry stores counts
-    if (searchQuery.trim()) list = list.filter((a) => entryMatchesQuery(a, searchQuery))
+    if (query.trim()) list = list.filter((a) => entryMatchesQuery(a, query))
     return list
-  }, [anime, activeTag, typesNarrowed, selectedTypes, searchQuery])
+  }, [anime, activeTag, typesNarrowed, selectedTypes, query])
 
   const counts = useMemo(() => {
     const map = { All: narrowedList.length }
@@ -136,6 +142,7 @@ export default function MyList({ onNavigate, onEditingChange }) {
     return [...list].sort(compareByChain(order, sortValue, tieBreak))
   }, [narrowedList, activeTab, activeSmart, weekOnly, order])
 
+  const shown = useGrowingList(filtered)
   const emptyHintNow = filtered.length === 0
     ? emptyHint({
         total: anime.length, status: activeTab, searchQuery, tag: activeTag, smartList: activeSmart, typesNarrowed, weekOnly,
@@ -204,9 +211,9 @@ export default function MyList({ onNavigate, onEditingChange }) {
         <ListLoadError onRetry={retryLoad} />
       ) : view === 'grid' ? (
         <ListGrid
-          entries={filtered}
+          entries={shown}
           onEdit={setEditing}
-          onTag={setTag}
+          onTag={onTag}
           isCompact={isCompact}
           empty={<EmptyNotice hint={emptyHintNow} compact={isCompact} />}
         />
@@ -215,8 +222,8 @@ export default function MyList({ onNavigate, onEditingChange }) {
           {filtered.length === 0 ? (
             <EmptyNotice hint={emptyHintNow} compact />
           ) : (
-            filtered.map((a) => (
-              <MobileAnimeCard key={a._id} anime={a} onEdit={() => setEditing(a)} onTag={setTag} />
+            shown.map((a) => (
+              <MobileAnimeCard key={a._id} anime={a} onEdit={setEditing} onTag={onTag} />
             ))
           )}
         </div>
@@ -235,8 +242,8 @@ export default function MyList({ onNavigate, onEditingChange }) {
               <tbody>
                 {filtered.length === 0
                   ? <EmptyState hint={emptyHintNow} colSpan={columns.length} />
-                  : filtered.map((a, i) => (
-                      <AnimeRow key={a._id} anime={a} index={i} onNavigate={onNavigate} onEdit={() => setEditing(a)} onTag={setTag} narrow={narrow} />
+                  : shown.map((a, i) => (
+                      <AnimeRow key={a._id} anime={a} index={i} onNavigate={openPage} onEdit={setEditing} onTag={onTag} narrow={narrow} />
                     ))
                 }
               </tbody>

@@ -44,11 +44,13 @@ export default function Top10SearchModal({ adapter, position, region, existingId
     }
   }, [adapter, region])
 
-  // Debounced search-as-you-type; Enter / the button still trigger instantly.
+  // Debounced search-as-you-type; Enter / the button trigger it instantly.
+  const waiting = useRef(0)
   useEffect(() => {
-    const t = setTimeout(() => runSearch(query), 350)
-    return () => clearTimeout(t)
+    waiting.current = setTimeout(() => runSearch(query), 350)
+    return () => clearTimeout(waiting.current)
   }, [query, runSearch])
+  const searchNow = () => { clearTimeout(waiting.current); runSearch(query) }
 
   // Focus starts in the search field and returns to what opened the picker;
   // Escape closes; Tab stays inside; the page behind doesn't scroll
@@ -137,7 +139,7 @@ export default function Top10SearchModal({ adapter, position, region, existingId
               value={query}
               aria-label={labels.inputLabel(region)}
               onChange={e => setQuery(e.target.value)}
-              onKeyDown={e => e.key === 'Enter' && runSearch(query)}
+              onKeyDown={e => { if (e.key === 'Enter' && !e.nativeEvent.isComposing) searchNow() }}
               onFocus={() => setFocused(true)}
               onBlur={() => setFocused(false)}
               placeholder={labels.placeholder(region)}
@@ -159,7 +161,7 @@ export default function Top10SearchModal({ adapter, position, region, existingId
             )}
           </div>
           <button
-            onClick={() => runSearch(query)} disabled={loading || saving}
+            onClick={searchNow} disabled={loading || saving}
             style={{
               fontFamily: FONT.display, fontSize: 11, fontWeight: 600, letterSpacing: '0.16em',
               color: C.bg, background: `linear-gradient(135deg, ${C.primary}, ${searchEnd})`,
@@ -175,7 +177,7 @@ export default function Top10SearchModal({ adapter, position, region, existingId
         {SearchBusy && <SearchBusy loading={loading} sidePad={sidePad} />}
 
         {!loading && failed && shown && (
-          <SearchError onRetry={() => runSearch(query)} sidePad={sidePad} isCompact={isCompact} />
+          <SearchError onRetry={searchNow} sidePad={sidePad} isCompact={isCompact} />
         )}
 
         {!loading && !failed && shown && results.length === 0 && (

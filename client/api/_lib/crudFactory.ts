@@ -23,7 +23,6 @@ function resolveModel(req: ApiRequest, res: ApiResponse) {
 }
 
 // Shared handler for GET (list) / POST (create) on /api/media/[type]
-// Matches the exact behavior of the former anime/manga/drama index.js files:
 // - list sorted by title ascending
 // - create scoped to the authenticated user
 export function createListHandler() {
@@ -84,7 +83,6 @@ export function createListHandler() {
 }
 
 // Shared handler for GET (single) / PUT (update) / DELETE on /api/media/[type]/[id]
-// Matches the exact behavior of the former anime/manga/drama [id].js files.
 export function createItemHandler() {
   return async function handler(req: ApiRequest, res: ApiResponse) {
     // requireAuth connects to the database itself once the token checks out

@@ -7,6 +7,7 @@ import axios from 'axios'
 import { useAuth } from '../../context/AuthContext'
 import { usePageTitle } from '../../hooks/usePageTitle'
 import SagaShell from '../../components/SagaShell'
+import { announceListChange } from '../../utils/quickAdd'
 import Scene from '../../components/saga/Scene'
 import { REALM_KEYS, REALM_META } from '../../components/featureTheme'
 import { CodeInput, Field, Note, StrengthMeter, SubmitButton } from '../Profile/AuthParts'
@@ -226,6 +227,7 @@ async function sendInChunks(type, entries, onProgress) {
     const res = await axios.post(`${API}/import`, { type, entries: entries.slice(i, i + 500) })
     total.added += res.data.added; total.skipped += res.data.skipped; total.invalid += res.data.invalid
     onProgress?.(Math.min(entries.length, i + 500))
+    if (res.data.added) announceListChange(type)
   }
   return total
 }

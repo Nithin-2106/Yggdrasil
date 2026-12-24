@@ -1,5 +1,6 @@
 // client/src/pages/Valhalla/mylist/MangaTable.jsx
 // The desktop table: one row per entry.
+import { memo } from 'react'
 import { Link } from 'react-router-dom'
 import { C, FONT, STATUS_COLOR } from '../theme'
 import CoverImg from '../CoverImg'
@@ -14,7 +15,7 @@ import {
 } from './pieces'
 
 // ── Manga row (desktop table) ───────────────────────────────────────────────
-export function MangaRow({ manga, index, onNavigate, onEdit, narrow, behind, onTag }) {
+export const MangaRow = memo(function MangaRow({ manga, index, onNavigate, onEdit, narrow, behind, onTag }) {
   const sc = STATUS_COLOR[manga.status] || C.textMuted
   const canNavigate = !!manga.anilistId
   // Entries without an AniList link have no Info page: clicking edits them
@@ -140,4 +141,4 @@ export function MangaRow({ manga, index, onNavigate, onEdit, narrow, behind, onT
       </td>
     </tr>
   )
-}
+})

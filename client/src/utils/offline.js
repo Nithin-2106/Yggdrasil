@@ -178,7 +178,7 @@ function queue(ops, op) {
     // Already sent: flushOutbox knows its real id
     if (!ops.some(o => o.method === 'post' && o.entry._id === op.id)) return [...ops, op]
     return ops.map(o => (o.method === 'post' && o.entry._id === op.id
-      ? { ...o, data: { ...o.data, ...op.data }, entry: { ...o.entry, ...op.data, updatedAt: op.at } }
+      ? { ...o, data: { ...o.data, ...op.data }, edits: { ...o.edits, ...op.data }, entry: { ...o.entry, ...op.data, updatedAt: op.at } }
       : o))
   }
   if (op.method === 'delete' && isOfflineId(op.id) && ops.some(o => o.method === 'post' && o.entry._id === op.id)) {
@@ -275,13 +275,25 @@ function withoutSent(ops, op) {
   return ops // a newer version of the same edit: send that too
 }
 
+// An add can reach the server and its answer still be lost; sending it again
+// then finds the title already there. Returns that entry if it was made when
+// this add was (it wasn't added on another device some other day), else null.
+async function alreadyAdded(op) {
+  const idField = ID_FIELDS[op.type]
+  if (op.data[idField] == null) return null
+  const { data } = await axios.get(op.path, { params: { [idField]: op.data[idField] }, _ygReplay: true })
+  const entry = Array.isArray(data) && data.find(e => !isOfflineId(e._id) && sameTitle(op.type, e, op.data))
+  const after = entry ? new Date(entry.createdAt) - new Date(op.at) : NaN
+  return after > -5 * 60000 && after < 5 * 60000 ? entry : null
+}
+
 /** Send everything saved offline. Safe to call any time. */
 export function flushOutbox() {
   if (flushing) return flushing
   // One tab at a time: two would send everything twice
   const send = async () => {
     const uid = userId()
-    if (!uid) return
+    if (!uid) { setStatus({ pending: 0, syncing: false }); return }
     let ops = await readOutbox(uid)
     setStatus({ pending: ops.length, syncing: ops.length > 0 })
     if (!ops.length) return
@@ -292,11 +304,21 @@ export function flushOutbox() {
       const op = ops[0]
       const id = op.id && (idMap[op.id] || op.id)
       const url = op.method === 'post' ? op.path : op.path.replace(/[^/]+$/, id)
+      let edits = null // made to an add whose first answer was lost: still to send
       try {
-        const res = await axios({ method: op.method, url, data: op.method === 'delete' ? undefined : op.data, _ygReplay: true, headers: { 'X-Changed-At': op.at } })
-        if (op.method === 'post' && res.data?._id) {
-          idMap[op.entry._id] = res.data._id
-          tellTabs({ sent: { [op.entry._id]: res.data._id } })
+        let saved
+        try {
+          saved = (await axios({ method: op.method, url, data: op.method === 'delete' ? undefined : op.data, _ygReplay: true, headers: { 'X-Changed-At': op.at } })).data
+        } catch (err) {
+          const s = err.response?.status
+          // Deleted already: that's what was asked for
+          if (s === 409 && op.method === 'post') saved = await alreadyAdded(op)
+          if (!saved && !(s === 404 && op.method === 'delete')) throw err
+          if (saved) edits = op.edits
+        }
+        if (op.method === 'post' && saved?._id) {
+          idMap[op.entry._id] = saved._id
+          tellTabs({ sent: { [op.entry._id]: saved._id } })
         }
         synced++
         types.add(op.type)
@@ -312,10 +334,13 @@ export function flushOutbox() {
       }
       const left = await exclusive(async () => {
         if (userId() !== uid) return null // signed out meanwhile: the outbox is gone
-        const next = withoutSent(await readOutbox(uid), op)
+        let next = withoutSent(await readOutbox(uid), op)
+        const realId = idMap[op.entry?._id]
+        // (unless a newer edit, or a delete, was just put there for it)
+        if (edits && next[0]?.id !== realId) next = [{ method: 'put', type: op.type, path: `${op.path}/${realId}`, id: realId, data: edits, at: op.entry.updatedAt }, ...next]
         await writeOutbox(uid, next)
         return next
-      })
+      }).catch(() => null) // this device's storage failed: carry on another time
       if (!left) break
       ops = left
     }
@@ -331,10 +356,14 @@ export function flushOutbox() {
   return flushing
 }
 
-/** Forget everything kept on this device for the signed-in user. */
-export async function clearOfflineData(uid = userId()) {
+/** Forget what's kept on this device for a user; `keepUnsent` spares changes not sent yet. */
+export async function clearOfflineData(uid = userId(), { keepUnsent = false } = {}) {
   if (!uid) return
-  await exclusive(() => idbClearPrefix(prefix(uid)))
+  await exclusive(async () => {
+    const ops = keepUnsent ? await readOutbox(uid) : []
+    await idbClearPrefix(prefix(uid))
+    if (ops.length) await idbSet(prefix(uid) + OUTBOX, ops)
+  }).catch(() => {})
   clearTimeout(retryTimer)
   retryTimer = null
   retryIn = RETRY
@@ -419,7 +448,8 @@ export function installOffline() {
         return fakeResponse(config, data, 200, { fromOfflineCopy: true })
       }
       if (m && ['post', 'put', 'delete'].includes(method)) {
-        const saved = await exclusive(() => saveForLater(config, path, uid))
+        // Couldn't be kept here either: say it wasn't saved
+        const saved = await exclusive(() => saveForLater(config, path, uid)).catch(() => null)
         if (saved?.conflict) {
           const e = new Error('This title is already in your list')
           e.response = { status: 409, data: { message: 'This title is already in your list' } }

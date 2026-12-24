@@ -2,6 +2,7 @@
 // Yggdrasil glyph, leaf-curl filigree corners, rune-stone badges and an
 // interlaced knot rule. All drawn as SVG; no emoji, no hate-adopted symbols.
 import { C, FONT } from './theme'
+import { makeCorners } from '../../components/corners'
 
 export function ElvenStar({ size = 18, color = C.gold, strokeWidth = 1.6, style }) {
   return (
@@ -24,23 +25,8 @@ export function TreeGlyph({ size = 16, color = 'currentColor', style }) {
 }
 
 // Leaf-curl filigree in each corner; drop-in replacement for the old L corners.
-export function Filigree({ color = C.gold, size = 14, opacity = 0.7, inset = 6 }) {
-  const base = { position: 'absolute', width: size, height: size, opacity, pointerEvents: 'none', zIndex: 3 }
-  const corners = [
-    { top: inset, left: inset, rot: 0 },
-    { top: inset, right: inset, rot: 90 },
-    { bottom: inset, right: inset, rot: 180 },
-    { bottom: inset, left: inset, rot: 270 },
-  ]
-  return corners.map(({ rot, ...pos }, i) => (
-    <svg key={i} viewBox="0 0 24 24" aria-hidden="true" style={{ ...base, ...pos, transform: `rotate(${rot}deg)` }}
-      fill="none" stroke={color} strokeWidth="1.4" strokeLinecap="round">
-      <path d="M2 22V11C2 6 6 2 11 2h11" />
-      <path d="M6 22c0-6 2.5-9.5 7.5-11" opacity=".7" />
-      <circle cx="11" cy="11" r="1.4" fill={color} stroke="none" />
-    </svg>
-  ))
-}
+const corners = makeCorners(color => `<g stroke-linecap="round"><path d="M2 22V11C2 6 6 2 11 2h11"/><path d="M6 22c0-6 2.5-9.5 7.5-11" opacity=".7"/><circle cx="11" cy="11" r="1.4" fill="${color}" stroke="none"/></g>`)
+export function Filigree(props) { return corners(props) }
 
 // A rune carved into a small diamond stone.
 export function RuneStone({ rune, color = C.gold, size = 26 }) {

@@ -31,8 +31,9 @@ function loginRanOut() {
 }
 
 // What the person signed in was doing, kept on this device by the search
-// fields, Pick for me, Compare and the dashboard counters
-const ACTIVITY = ['ygg:recent-search:', 'ygg:pick:shown', 'ygg:compare:', 'ygg:counter:']
+// fields, Pick for me, Compare, the dashboard counters and the lookups made
+// for titles in their lists
+const ACTIVITY = ['ygg:recent-search:', 'ygg:pick:shown', 'ygg:compare:', 'ygg:counter:', 'val:latest-ch:', 'mid:tv-slim:']
 function forgetActivity() {
   for (const name of ['localStorage', 'sessionStorage']) {
     try {
@@ -72,13 +73,15 @@ axios.interceptors.request.use(config => {
   return config
 })
 
-// Requests where a 401 means "wrong password", not "your session ended".
 const EXPIRED_KEY = 'ygg:session-expired'
-
+// Requests where a 401 means "wrong password", not "your session ended".
 const AUTH_FORMS = /^\/api\/auth\/(login|register)/
 
 export function AuthProvider({ children }) {
   const [user, setUser]       = useState(null)
+  // Keeps the same object when nothing changed (a renewed token), so the
+  // app doesn't re-render, or lists load again, for nothing
+  const show = useCallback(next => setUser(prev => (JSON.stringify(prev) === JSON.stringify(next) ? prev : next)), [])
   // true while checking a saved token
   const [loading, setLoading] = useState(() => !!localStorage.getItem(TOKEN_KEY))
   // Set when the server rejected a saved login mid-session (token expired or
@@ -135,22 +138,24 @@ export function AuthProvider({ children }) {
       lastCheck = Date.now()
       try {
         const profile = await checkLogin()
-        if (profile) setUser(profile)
+        if (profile) show(profile)
       } catch { /* a 401 is handled by the interceptor; anything else waits for next time */ }
     }
     document.addEventListener('visibilitychange', onVisible)
     return () => document.removeEventListener('visibilitychange', onVisible)
-  }, [])
+  }, [show])
 
   // Whenever the signed-in account changes (sign-out, expired login, a
   // sign-out in another tab, someone else signing in), drop the per-account
   // caches so nothing from the last account shows or gets saved into this one.
-  const lastUserId = useRef(undefined)
+  const lastUserId = useRef(null)
   const userId = user ? (user.id ?? user._id ?? null) : null
   useEffect(() => {
-    if (lastUserId.current !== undefined && lastUserId.current !== userId) {
+    // (Not when the app opens and finds who is signed in: nothing to drop)
+    if (lastUserId.current && lastUserId.current !== userId) {
       resetSmartLists()
       window.dispatchEvent(new CustomEvent('ygg:account-changed'))
+      if (!userId) flushOutbox() // nothing of theirs is waiting any more
     }
     lastUserId.current = userId
   }, [userId])
@@ -159,9 +164,6 @@ export function AuthProvider({ children }) {
   // into another account) in one tab shows that account in the others, so a
   // tab never shows one account while its requests carry another's token.
   useEffect(() => {
-    // Keep the same object when nothing changed (a renewed token), so the
-    // app doesn't re-render for nothing
-    const show = next => setUser(prev => (JSON.stringify(prev) === JSON.stringify(next) ? prev : next))
     const onStorage = e => {
       if (e.key === TOKEN_KEY) {
         if (!e.newValue) { setUser(null); return }
@@ -185,7 +187,7 @@ export function AuthProvider({ children }) {
     }
     window.addEventListener('storage', onStorage)
     return () => window.removeEventListener('storage', onStorage)
-  }, [setSessionExpired])
+  }, [setSessionExpired, show])
 
   // On mount — check if a valid token exists in localStorage
   useEffect(() => {
@@ -198,7 +200,7 @@ export function AuthProvider({ children }) {
       if (typeof navigator !== 'undefined' && navigator.onLine === false && readCachedUser()) {
         setUser(readCachedUser())
         window.addEventListener('online', () => {
-          checkLogin().then(profile => { if (profile) setUser(profile) }).catch(() => { /* a 401 is handled by the interceptor */ })
+          checkLogin().then(profile => { if (profile) show(profile) }).catch(() => { /* a 401 is handled by the interceptor */ })
         }, { once: true })
         return
       }
@@ -228,11 +230,16 @@ export function AuthProvider({ children }) {
     }
     check().finally(() => { if (!cancelled) setLoading(false) })
     return () => { cancelled = true }
-  }, [setSessionExpired])
+  }, [setSessionExpired, show])
 
   const login = (token, userData) => {
     const before = localStorage.getItem(EXPIRED_USER_KEY)
-    if (before && before !== idOf(userData)) forgetActivity()
+    if (before && before !== idOf(userData)) {
+      // Someone else: the last person's lists and searches leave this device.
+      // Changes they hadn't sent yet stay for when they're back.
+      forgetActivity()
+      clearOfflineData(before, { keepUnsent: true })
+    }
     localStorage.removeItem(EXPIRED_USER_KEY)
     localStorage.setItem(TOKEN_KEY, token)
     rememberUser(userData)

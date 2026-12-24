@@ -94,7 +94,7 @@ function Palette({ onClose }) {
   const onKeyDown = e => {
     if (e.key === 'ArrowDown') { e.preventDefault(); setActive(a => (a + 1) % Math.max(1, selectable.length)) }
     else if (e.key === 'ArrowUp') { e.preventDefault(); setActive(a => (a - 1 + selectable.length) % Math.max(1, selectable.length)) }
-    else if (e.key === 'Enter' && current) { e.preventDefault(); runOpt(current) }
+    else if (e.key === 'Enter' && current && !e.nativeEvent.isComposing) { e.preventDefault(); runOpt(current) }
   }
 
   return createPortal(

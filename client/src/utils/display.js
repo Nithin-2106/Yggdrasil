@@ -117,3 +117,9 @@ export function tmdbPosterProps(pathOrUrl, sizes = '180px') {
     sizes,
   }
 }
+
+/** Style of a layer that fades in, such as a card's glow on hover. Hidden
+    rather than only clear when off: hundreds of clear layers slow scrolling. */
+export const fade = (on, time = '.3s') => ({
+  opacity: on ? 1 : 0, visibility: on ? 'visible' : 'hidden', transition: `opacity ${time}, visibility ${time}`,
+})

@@ -1,5 +1,6 @@
 // client/src/pages/Valhalla/mylist/MangaCards.jsx
 // The phone list card and the cover-grid card.
+import { memo } from 'react'
 import { Link } from 'react-router-dom'
 import { C, FONT, STATUS_COLOR, TYPE_COLOR } from '../theme'
 import CoverImg from '../CoverImg'
@@ -15,7 +16,7 @@ import { StarIcon, RereadIcon, CalendarIcon } from './icons'
 import { EditButton, StatusChip, PosterBadge } from './pieces'
 
 // ── Mobile card ───────────────────────────────────────────────────────────────
-export function MobileMangaCard({ manga, onEdit, behind, onTag }) {
+export const MobileMangaCard = memo(function MobileMangaCard({ manga, onEdit, behind, onTag }) {
   const sc = STATUS_COLOR[manga.status] || C.textMuted
   const tc = TYPE_COLOR[manga.type] || C.primary
   const canNavigate = !!manga.anilistId
@@ -138,9 +139,9 @@ export function MobileMangaCard({ manga, onEdit, behind, onTag }) {
       </div>
     </div>
   )
-}
+})
 
-export function GridCard({ manga, onEdit, onTag, behind, isCompact }) {
+export const GridCard = memo(function GridCard({ manga, onEdit, onTag, behind, isCompact }) {
   const sc = STATUS_COLOR[manga.status] || C.textMuted
   const tc = TYPE_COLOR[manga.type] || C.primary
   const canNavigate = !!manga.anilistId
@@ -203,4 +204,4 @@ export function GridCard({ manga, onEdit, onTag, behind, isCompact }) {
       </span>
     </div>
   )
-}
+})

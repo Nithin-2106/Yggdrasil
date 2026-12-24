@@ -5,6 +5,7 @@ import { useDialog } from '../useDialog'
 import { IMG_BASE } from './infoData'
 import { useRealm } from '../realmContext'
 import { FONT } from '../fonts'
+import { fade } from '../../../utils/display'
 
 // ── Lightbox ──────────────────────────────────────────────────────────────────
 function LightboxChevron({ dir }) {
@@ -122,7 +123,7 @@ function ImageTile({ img, isBack, index, onOpen }) {
         src={`${IMG_BASE}/${isBack ? 'w300' : 'w154'}${img.file_path}`} alt="" loading="lazy"
         style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block', transform: hov ? 'scale(1.05)' : 'scale(1)', transition: 'transform .5s cubic-bezier(.16,1,.3,1)' }}
       />
-      <div style={{ opacity: hov ? 1 : 0, transition: 'opacity .25s' }}><Filigree color={C.primary} size={8} opacity={0.9} /></div>
+      <div style={fade(hov, '.25s')}><Filigree color={C.primary} size={8} opacity={0.9} /></div>
     </div>
   )
 }

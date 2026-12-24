@@ -20,7 +20,7 @@ export function TrendingSection({ isCompact }) {
   return (
     <section className="mid-section" style={sectionGap(isCompact)}>
       <SectionHeader title="Trending This Week" rune="ᚦ" count={items.length} isCompact={isCompact} right={<SeeAllLink to={`${path}?page=Archive&tab=trending`} label={`See all trending ${words.all}`} />} />
-      <HorizontalScroll isCompact={isCompact} gap={isCompact ? '10px' : '16px'}>
+      <HorizontalScroll memoryKey="trending" isCompact={isCompact} gap={isCompact ? '10px' : '16px'}>
         {items.map(item => <DramaCard key={itemKey(item)} item={item} isCompact={isCompact} />)}
       </HorizontalScroll>
     </section>
@@ -40,7 +40,7 @@ export function RecentlyReleasedSection({ isCompact }) {
   return (
     <section className="mid-section" style={sectionGap(isCompact)}>
       <SectionHeader title="Recently Released" rune="ᚾ" count={items.length} isCompact={isCompact} right={<SeeAllLink to={`${path}?page=Archive&tab=recent`} label={`See all recently released ${words.all}`} />} />
-      <HorizontalScroll isCompact={isCompact} gap={isCompact ? '10px' : '16px'}>
+      <HorizontalScroll memoryKey="recent" isCompact={isCompact} gap={isCompact ? '10px' : '16px'}>
         {items.map(item => <DramaCard key={itemKey(item)} item={item} isCompact={isCompact} />)}
       </HorizontalScroll>
     </section>

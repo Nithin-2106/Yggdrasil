@@ -3,7 +3,7 @@
 // here, so they can be unit-tested).
 
 // The fields the user edits in the form
-const EDITABLE = ['status', 'rating', 'season', 'episodes', 'rewatchCount', 'dateStarted', 'dateCompleted', 'review', 'platforms', 'customTags']
+const EDITABLE = ['type', 'format', 'coverImage', 'status', 'rating', 'season', 'episodes', 'rewatchCount', 'dateStarted', 'dateCompleted', 'review', 'platforms', 'customTags']
 
 // What was changed in a form (`from` its starting values), on top of the
 // entry the list turned out to have already

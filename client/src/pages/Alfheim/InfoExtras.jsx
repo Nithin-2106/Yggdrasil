@@ -71,7 +71,7 @@ export function EpisodeList({ extras, sectionStyle }) {
       />
       {open && (
         <div id={listId}>
-          {start > 0 && !all && <div style={{ fontSize: 12, color: C.textDim, marginBottom: 10, fontFamily: FONT.display, letterSpacing: '0.06em' }}>Episodes {shown[0].episode}–{shown[shown.length - 1].episode} of {rows.length}</div>}
+          {start > 0 && !all && <div style={{ fontSize: 12, color: C.textDim, marginBottom: 10, fontFamily: FONT.display, letterSpacing: '0.06em' }}>Showing episodes {shown[0].episode}–{shown[shown.length - 1].episode}</div>}
           <ul className="alf-x-eps" style={{ listStyle: 'none', margin: 0, padding: 0 }}>
             {shown.map(r => <EpisodeRow key={r.episode} r={r} now={now} />)}
           </ul>

@@ -12,5 +12,4 @@ export interface ApiRequest {
 export interface ApiResponse {
   status(code: number): ApiResponse
   json(body: any): void
-  end?(): void
 }

@@ -77,7 +77,7 @@ export default function RecommendationsSection({ anime, enabled, isCompact }) {
   return (
     <section className="alf-section" style={sectionGap(isCompact)}>
       <SectionHeader title="Because You Liked…" rune="ᚷ" count={items.length} isCompact={isCompact} right={<SeeAllLink to="/oracle" label="See all recommendations for you" />} />
-      <HorizontalScroll isCompact={isCompact} gap={isCompact ? '10px' : '16px'}>
+      <HorizontalScroll memoryKey="because" isCompact={isCompact} gap={isCompact ? '10px' : '16px'}>
         {items.map(({ media, because }) => (
           <AnimeCard key={media.id} item={media} isCompact={isCompact} note={because ? `Because you liked ${because}` : null} />
         ))}

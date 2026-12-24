@@ -54,6 +54,7 @@ export function createTop10({ C, short, rules, words, typeColor, typeLabel, dete
     ResultCover, SearchError, LoadError,
     SearchBusy: null,
     useDialog: useTop10Dialog,
+    railMemoryKey: 'top10',
     labels: {
       title, noun,
       removed:       (title, region) => `Removed “${title}” from your ${region} Top 10`,

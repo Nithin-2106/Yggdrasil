@@ -58,8 +58,12 @@ export async function issueCode(req, email, purpose, payload) {
   try {
     await sendCodeEmail(email, code, purpose, CODE_TTL_MIN)
   } catch (err) {
-    // Not sent: forget the code so the cooldown doesn't block a retry.
-    await EmailCode.deleteOne({ email, purpose })
+    // Not sent: forget this code so the cooldown doesn't block a retry. An
+    // earlier one, and the sign-up it belongs to, stay as they were.
+    if (existing) {
+      const { codeHash, attempts, expiresAt } = existing
+      await EmailCode.updateOne({ email, purpose }, { codeHash, attempts, expiresAt, lastSentAt: new Date(0), ...(existing.payload ? { payload: existing.payload } : {}) })
+    } else await EmailCode.deleteOne({ email, purpose })
     throw err
   }
 }

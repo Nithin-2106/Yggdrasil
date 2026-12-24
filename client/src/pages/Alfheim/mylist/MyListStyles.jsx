@@ -1,18 +1,19 @@
 // client/src/pages/Alfheim/mylist/MyListStyles.jsx
 // Hover, focus and motion rules for the table rows and cards
+import { useCalmScroll } from '../../../hooks/useCalmScroll'
 import { C } from '../theme'
 
 export default function MyListStyles() {
+  useCalmScroll()
   return (
   <style>{`
-    .alf-ml-row:hover td, .alf-ml-row:focus-visible td, .alf-ml-row:focus-within td { background: rgba(21,32,57,0.55); }
-    .alf-ml-row:hover .alf-ml-title, .alf-ml-row:focus-visible .alf-ml-title, .alf-ml-row:focus-within .alf-ml-title { color: ${C.text} !important; }
+    :root:not([data-scrolling]) .alf-ml-row:hover td, .alf-ml-row:focus-visible td, .alf-ml-row:focus-within td { background: rgba(21,32,57,0.55); }
+    :root:not([data-scrolling]) .alf-ml-row:hover .alf-ml-title, .alf-ml-row:focus-visible .alf-ml-title, .alf-ml-row:focus-within .alf-ml-title { color: ${C.text} !important; }
     .alf-ml-gem { opacity: .3; transition: opacity .25s; }
-    .alf-ml-row:hover .alf-ml-gem, .alf-ml-row:focus-visible .alf-ml-gem, .alf-ml-row:focus-within .alf-ml-gem { opacity: 1; }
+    :root:not([data-scrolling]) .alf-ml-row:hover .alf-ml-gem, .alf-ml-row:focus-visible .alf-ml-gem, .alf-ml-row:focus-within .alf-ml-gem { opacity: 1; }
     .alf-root .alf-ml-link { border-radius: 10px; }
     .alf-root .alf-ml-cardlink:focus-visible { outline-offset: -2px; }
-    .alf-ml-thumb img { transition: transform .5s cubic-bezier(.16,1,.3,1); }
-    .alf-ml-row:hover .alf-ml-thumb img { transform: scale(1.08); }
+    :root:not([data-scrolling]) .alf-ml-row:hover .alf-ml-thumb { border-color: ${C.gold}99 !important; } /* zooming the cover made long lists scroll badly */
     .alf-root .alf-ml-row:focus-visible { outline-offset: -2px; }
     .alf-ml-card { transition: transform .2s ease; }
     .alf-ml-card:active { transform: scale(.985); }
@@ -21,7 +22,7 @@ export default function MyListStyles() {
     .alf-ml-spin { animation: alf-ml-turn 6s linear infinite; }
     @keyframes alf-ml-turn { to { transform: rotate(360deg); } }
     @media (prefers-reduced-motion: reduce) {
-      .alf-ml-card, .alf-ml-thumb img { transition: none; }
+      .alf-ml-card { transition: none; }
       .alf-ml-spin { animation: none; }
     }
   `}</style>

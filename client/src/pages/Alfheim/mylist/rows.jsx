@@ -1,5 +1,6 @@
 // client/src/pages/Alfheim/mylist/rows.jsx
 // The desktop table's rows, and the phone cards
+import { memo } from 'react'
 import { Link } from 'react-router-dom'
 import { C, FONT, FORMAT_COLOR, STATUS_COLOR } from '../theme'
 import { ElvenStar } from '../ornaments'
@@ -26,7 +27,8 @@ const placeholder = (size = 18) => (
 )
 
 // ── Anime row (desktop table) ───────────────────────────────────────────────
-export function AnimeRow({ anime, index, onNavigate, onEdit, onTag, narrow }) {
+export const AnimeRow = memo(function AnimeRow({ anime, index, onNavigate, onEdit, onTag, narrow }) {
+  const edit = () => onEdit(anime)
   const sc = STATUS_COLOR[anime.status] || C.textMuted
   const canNavigate = !!anime.anilistId
 
@@ -37,7 +39,7 @@ export function AnimeRow({ anime, index, onNavigate, onEdit, onTag, narrow }) {
   // Without one, the row opens the editor instead of being dead.
   const rowProps = canNavigate
     ? { onClick: e => { if (!e.target.closest('a, button')) onNavigate('Info', anime.anilistId) } }
-    : editTarget(onEdit, anime.title)
+    : editTarget(edit, anime.title)
   const TitleWrap = canNavigate ? Link : 'div'
 
   return (
@@ -131,15 +133,16 @@ export function AnimeRow({ anime, index, onNavigate, onEdit, onTag, narrow }) {
 
       <td style={{ ...td, textAlign: 'center' }}>
         <div style={{ display: 'flex', justifyContent: 'center', alignItems: 'center' }}>
-          <EditButton title={anime.title} onEdit={onEdit} />
+          <EditButton title={anime.title} onEdit={edit} />
         </div>
       </td>
     </tr>
   )
-}
+})
 
 // ── Mobile card ───────────────────────────────────────────────────────────────
-export function MobileAnimeCard({ anime, onEdit, onTag }) {
+export const MobileAnimeCard = memo(function MobileAnimeCard({ anime, onEdit, onTag }) {
+  const edit = () => onEdit(anime)
   const sc = STATUS_COLOR[anime.status] || C.textMuted
   const fc = FORMAT_COLOR[anime.format] || C.primary
   const canNavigate = !!anime.anilistId
@@ -153,7 +156,7 @@ export function MobileAnimeCard({ anime, onEdit, onTag }) {
   return (
     <div
       className="alf-ml-card"
-      {...(canNavigate ? {} : editTarget(onEdit, anime.title))}
+      {...(canNavigate ? {} : editTarget(edit, anime.title))}
       style={{
         position: 'relative', overflow: 'hidden',
         display: 'flex', gap: 12, padding: '10px 12px 10px 10px',
@@ -251,8 +254,8 @@ export function MobileAnimeCard({ anime, onEdit, onTag }) {
       </div>
 
       <div style={{ alignSelf: 'center', marginRight: -4, position: 'relative', zIndex: 2, display: 'flex', flexDirection: 'column', gap: 4 }}>
-        <EditButton title={anime.title} onEdit={onEdit} size={44} iconSize={17} />
+        <EditButton title={anime.title} onEdit={edit} size={44} iconSize={17} />
       </div>
     </div>
   )
-}
+})

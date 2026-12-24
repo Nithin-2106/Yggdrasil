@@ -31,11 +31,6 @@ export function createRealm(config) {
     ...config,
     path,
     API: `/api/media/${key}`,
-    // Location state carried by every navigation made inside the realm. The
-    // Info page's Back only steps back through history when its entry has
-    // this flag; otherwise it goes to the realm's Dashboard instead of
-    // leaving the realm.
-    nav: { [slug]: true },
     pageTo: (page, more) => `${path}?${new URLSearchParams({ page, ...more })}`,
 
     TYPES: types,
@@ -73,7 +68,7 @@ export function createRealm(config) {
     overlay:      `rgba(${C.rgb.deep},0.88)`,
     searchEnd:    config.searchEnd,
     statMemory:   `${short}-stat-`,
-    railMemory:   null,
+    railMemory:   `${short}:rail:`,
   }
   return realm
 }

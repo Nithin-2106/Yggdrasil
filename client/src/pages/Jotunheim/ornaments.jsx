@@ -1,4 +1,5 @@
 // Jotunheim's own ornaments: the mountain-giant emblem and ice-shard corners
+import { makeCorners } from '../../components/corners'
 
 // Jotunheim's emblem: a giant's face in a snow-capped mountain.
 export function GiantEmblem({ size = 18, color, strokeWidth = 1.6, style }) {
@@ -15,20 +16,5 @@ export function GiantEmblem({ size = 18, color, strokeWidth = 1.6, style }) {
 
 // Ice shards growing into each corner (same placement as the other realms'
 // corners, shaped by frost).
-export function Filigree({ color, size = 14, opacity = 0.7, inset = 6 }) {
-  const base = { position: 'absolute', width: size, height: size, opacity, pointerEvents: 'none', zIndex: 3 }
-  const corners = [
-    { top: inset, left: inset, rot: 0 },
-    { top: inset, right: inset, rot: 90 },
-    { bottom: inset, right: inset, rot: 180 },
-    { bottom: inset, left: inset, rot: 270 },
-  ]
-  return corners.map(({ rot, ...pos }, i) => (
-    <svg key={i} viewBox="0 0 24 24" aria-hidden="true" style={{ ...base, ...pos, transform: `rotate(${rot}deg)` }}
-      fill="none" stroke={color} strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round">
-      <path d="M2 22V7l5-5h15" />
-      <path d="M2 7l11 6-6-11" opacity=".7" />
-      <path d="M17.5 4.2l1.8 1.8-1.8 1.8L15.7 6z" fill={color} stroke="none" />
-    </svg>
-  ))
-}
+const corners = makeCorners(color => `<g stroke-linecap="round" stroke-linejoin="round"><path d="M2 22V7l5-5h15"/><path d="M2 7l11 6-6-11" opacity=".7"/><path d="M17.5 4.2l1.8 1.8-1.8 1.8L15.7 6z" fill="${color}" stroke="none"/></g>`)
+export function Filigree(props) { return corners(props) }

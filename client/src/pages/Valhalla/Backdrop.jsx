@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react'
+import { memo, useEffect, useRef } from 'react'
 
 // Living, code-drawn dusk behind the whole realm (no photo or painting):
 //   1. smoke-dark sky with a fire-glow on the horizon that slowly breathes
@@ -166,7 +166,7 @@ function Raven({ className }) {
         <svg className="val-raven-wings" viewBox="0 0 60 24" width="60" height="24">
           <path d="M30 13 C22 4 12 2 0 6 C10 7 18 10 24 15 Z M30 13 C38 4 48 2 60 6 C50 7 42 10 36 15 Z" fill="#050302" />
         </svg>
-        <svg className="val-raven-body" viewBox="0 0 60 24" width="60" height="24">
+        <svg viewBox="0 0 60 24" width="60" height="24">
           <path d="M22 14 C26 11 34 11 38 13 L44 12 L40 15 C36 18 28 18 22 16 L16 18 L18 15 Z" fill="#050302" />
         </svg>
       </div>
@@ -174,7 +174,7 @@ function Raven({ className }) {
   )
 }
 
-export default function Backdrop() {
+function Backdrop() {
   const skyRef = useRef(null)
 
   // Faint stars between the clouds and embers rising on the wind
@@ -369,3 +369,6 @@ function ShieldWheel() {
     </svg>
   )
 }
+
+// Drawn once: typing in a filter must not draw the landscape again
+export default memo(Backdrop)

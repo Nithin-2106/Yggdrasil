@@ -4,7 +4,6 @@
 .alf-root { --alf-bg: #070B16; --alf-jade: #7DF2C4; --alf-gold: #F2CF7E; }
 .alf-root ::selection { background: var(--alf-jade); color: var(--alf-bg); }
 .alf-root :focus-visible { outline: 2px solid var(--alf-gold); outline-offset: 3px; }
-.alf-root [role="link"]:focus-visible { outline-offset: 4px; }
 
 @keyframes shimmer { 0% { background-position: -200% 0; } 100% { background-position: 200% 0; } }
 @keyframes fadeIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
@@ -125,7 +124,7 @@
 /* My List cover grid: the Dashboard cards' hover (lift, status-coloured
    glow, filigree corners fading in). Phones skip the lift. */
 .alf-x-mlcard { transition: transform .45s cubic-bezier(.16,1,.3,1); }
-.alf-mlg-tint, .alf-mlg-corners { position: absolute; inset: 0; opacity: 0; pointer-events: none; transition: opacity .3s; }
+.alf-mlg-tint, .alf-mlg-corners { position: absolute; inset: 0; opacity: 0; visibility: hidden; pointer-events: none; transition: opacity .3s, visibility .3s; }
 .alf-root .alf-x-mlcard-link:hover .alf-mlg-art,
 .alf-root .alf-x-mlcard-link:focus-visible .alf-mlg-art {
   border-color: color-mix(in srgb, var(--alf-mlg) 67%, transparent) !important;
@@ -133,7 +132,7 @@
 }
 .alf-root .alf-x-mlcard-link:hover .alf-mlg-art img { transform: scale(1.06); }
 .alf-x-mlcard-link:hover .alf-mlg-tint, .alf-x-mlcard-link:hover .alf-mlg-corners,
-.alf-x-mlcard-link:focus-visible .alf-mlg-tint, .alf-x-mlcard-link:focus-visible .alf-mlg-corners { opacity: 1; }
+.alf-x-mlcard-link:focus-visible .alf-mlg-tint, .alf-x-mlcard-link:focus-visible .alf-mlg-corners { opacity: 1; visibility: visible; }
 @media (hover: hover) and (pointer: fine) {
   .alf-x-mlcard:has(.alf-x-mlcard-link:hover), .alf-x-mlcard:has(.alf-x-mlcard-link:focus-visible) { transform: translateY(-8px); }
 }

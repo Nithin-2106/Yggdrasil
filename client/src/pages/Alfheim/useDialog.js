@@ -3,6 +3,7 @@
 // the page behind stops scrolling; Tab and Shift+Tab loop inside it; Escape
 // closes it; on close, focus returns to whatever opened it.
 import { useEffect, useRef } from 'react'
+import { featureDialogOpen } from '../../components/useFeatureDialog'
 
 const FOCUSABLE = [
   'a[href]', 'button:not([disabled])', 'input:not([disabled])', 'select:not([disabled])',
@@ -42,7 +43,7 @@ export function useDialog(ref, onClose, initialFocus) {
     target?.focus({ preventScroll: true })
 
     const onKey = e => {
-      if (e.key === 'Tab') { if (ref.current) loopFocus(e, ref.current); return }
+      if (e.key === 'Tab') { if (ref.current && !featureDialogOpen()) loopFocus(e, ref.current); return }
       if (e.key !== 'Escape') return
       e.preventDefault()
       closeRef.current?.()

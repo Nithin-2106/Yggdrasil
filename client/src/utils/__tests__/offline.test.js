@@ -272,4 +272,36 @@ describe('offline lists', () => {
     expect(server.find(e => e._id === 'real0').status).toBe('Dropped')
     other.close()
   })
+
+  it('sends edits made to an add that had arrived, though its answer was lost', async () => {
+    online = false
+    const { data: entry } = await axios.post('/api/media/anime', { title: 'Lost answer', anilistId: 900 })
+    // The server has it already; the edit is only on this device
+    server = [{ _id: 'arrived', title: 'Lost answer', anilistId: 900, rating: 5, createdAt: new Date().toISOString() }, ...server]
+    await axios.put(`/api/media/anime/${entry._id}`, { status: 'Watching' })
+    online = true
+    await flushOutbox()
+    expect(server.filter(e => e.anilistId === 900)).toEqual([expect.objectContaining({ _id: 'arrived', status: 'Watching', rating: 5 })])
+    expect(getOfflineStatus().pending).toBe(0)
+  })
+
+  it('leaves a title alone that was added elsewhere on another day', async () => {
+    online = false
+    const { data: entry } = await axios.post('/api/media/anime', { title: 'Old one', anilistId: 901 })
+    server = [{ _id: 'older', title: 'Old one', anilistId: 901, status: 'Completed', createdAt: '2024-01-01T00:00:00.000Z' }, ...server]
+    await axios.put(`/api/media/anime/${entry._id}`, { status: 'Watching' })
+    online = true
+    await flushOutbox()
+    expect(server.find(e => e.anilistId === 901).status).toBe('Completed')
+    expect(getOfflineStatus().pending).toBe(0)
+  })
+
+  it('can keep unsent changes when the rest is wiped', async () => {
+    online = false
+    await axios.post('/api/media/anime', { title: 'Unsent', anilistId: 902 })
+    await clearOfflineData('u1', { keepUnsent: true })
+    online = true
+    await flushOutbox()
+    expect(server.some(e => e.anilistId === 902)).toBe(true)
+  })
 })

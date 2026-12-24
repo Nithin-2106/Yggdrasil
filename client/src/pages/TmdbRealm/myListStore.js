@@ -17,7 +17,7 @@ const rejectSignedOut = () => Promise.reject(new Error('Not signed in'))
 // Outside the provider (never in practice): an empty, signed-out list
 const FALLBACK = {
   entries: [], status: 'signedOut', signedIn: false, ready: false, loading: false, error: false, offlineCopy: false,
-  find: () => null, resolve: e => e, retry: noop, reload: () => Promise.resolve(), upsert: noop, removeLocal: noop,
+  find: () => null, resolve: e => e, retry: noop, freshen: noop, reload: () => Promise.resolve(), upsert: noop, removeLocal: noop,
   add: rejectSignedOut, announceRemoval: noop, showMessage: noop, showUndo: noop,
   undoProps: { toast: null, onClose: noop, duration: 0 },
 }
@@ -30,7 +30,9 @@ const isList = data => Array.isArray(data)
 const EMPTY = []
 
 export function useMyListState({ key: realmKey, name, API, quickAddPayload }) {
-  const { user, loading: authLoading } = useAuth()
+  const { user: account, loading: authLoading } = useAuth()
+  // By id: a renewed login or a new name is still the same person's list
+  const user = account ? String(account.id ?? account._id ?? account.email) : null
   // The last load: whose list, which attempt, and how it went. The status
   // shown is derived: 'pending' (auth resolving) | 'signedOut' | 'loading'
   // (no load for this user + attempt yet) | 'ready' | 'error'.
@@ -44,6 +46,7 @@ export function useMyListState({ key: realmKey, name, API, quickAddPayload }) {
   const target = useRef({ user: null, attempt: -1 }) // whose list is being loaded
   const newest = useRef(0)  // the latest request wins
   const changes = useRef(0) // a request sent before a change made here is out of date
+  const loadedAt = useRef(0) // when the server last sent the list
 
   // The server's answer, asked again if something changed meanwhile;
   // null when a newer request has taken over
@@ -53,13 +56,14 @@ export function useMyListState({ key: realmKey, name, API, quickAddPayload }) {
       const startedAt = changes.current
       const r = await axios.get(API)
       if (id !== newest.current) return null
-      if (startedAt === changes.current) return r
+      if (startedAt === changes.current) { loadedAt.current = Date.now(); return r }
     }
   }, [API])
 
   useEffect(() => {
     const gen = ++generation.current
     target.current = { user, attempt }
+    loadedAt.current = 0
     if (authLoading || !user) return
     fetchList()
       .then(r => {
@@ -90,6 +94,10 @@ export function useMyListState({ key: realmKey, name, API, quickAddPayload }) {
       if (gen === generation.current) setState(s => (s.user === who && s.attempt === n ? s : { entries: [], status: 'error', user: who, attempt: n, offline: false }))
     }
   }, [fetchList, name])
+
+  // For pages that show the whole list: a copy older than half a minute is
+  // fetched again quietly, so edits from another device show up
+  const freshen = useCallback(() => { if (loadedAt.current && Date.now() - loadedAt.current > 30_000) reload() }, [reload])
 
   // Changes made offline have just been sent: reload quietly so entries
   // added offline get their real ids (and anything the server refused goes).
@@ -200,8 +208,8 @@ export function useMyListState({ key: realmKey, name, API, quickAddPayload }) {
     loading: status === 'loading' || status === 'pending',
     error: status === 'error',
     offlineCopy: showingOfflineCopy,
-    find, resolve, retry, reload, upsert, removeLocal, add, announceRemoval, showMessage,
+    find, resolve, retry, reload, freshen, upsert, removeLocal, add, announceRemoval, showMessage,
     showUndo: showToast,
     undoProps,
-  }), [entries, status, user, showingOfflineCopy, find, resolve, retry, reload, upsert, removeLocal, add, announceRemoval, showMessage, showToast, undoProps])
+  }), [entries, status, user, showingOfflineCopy, find, resolve, retry, reload, freshen, upsert, removeLocal, add, announceRemoval, showMessage, showToast, undoProps])
 }

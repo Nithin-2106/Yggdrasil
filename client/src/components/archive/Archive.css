@@ -68,7 +68,7 @@
 /* so the badges read on bright art */
 .ar-shade { background: linear-gradient(180deg, rgba(8, 9, 12, .45), transparent 28%, transparent 62%, rgba(8, 9, 12, .7)); }
 .ar-glow { background: linear-gradient(to top, color-mix(in srgb, var(--tc) 25%, transparent), transparent 55%); }
-.ar-glow, .ar-corners { opacity: 0; transition: opacity .3s; }
+.ar-glow, .ar-corners { opacity: 0; visibility: hidden; transition: opacity .3s, visibility .3s; }
 .ar-badges { position: absolute; top: 8px; left: 8px; right: 8px; display: grid; justify-items: start; gap: 5px; }
 .ar-badge {
   display: inline-flex; align-items: center; gap: 4px; max-width: 100%; box-sizing: border-box; padding: 3px 8px;
@@ -86,13 +86,13 @@
 .ar-detail { min-width: 0; overflow: hidden; text-overflow: ellipsis; font-family: var(--yf-head); font-size: 10px; letter-spacing: .08em; white-space: nowrap; color: var(--tc); opacity: .85; }
 
 .ar-card:focus-visible .ar-art { border-color: color-mix(in srgb, var(--tc) 67%, transparent); }
-.ar-card:focus-visible .ar-glow, .ar-card:focus-visible .ar-corners { opacity: 1; }
+.ar-card:focus-visible .ar-glow, .ar-card:focus-visible .ar-corners { opacity: 1; visibility: visible; }
 .ar-card:focus-visible .ar-title { color: var(--yf-text); }
 @media (hover: hover) {
   .ar-card:hover { transform: translateY(-8px); }
   .ar-card:hover .ar-art { border-color: color-mix(in srgb, var(--tc) 67%, transparent); box-shadow: 0 22px 50px rgba(0, 0, 0, .65), 0 0 30px color-mix(in srgb, var(--tc) 20%, transparent); }
   .ar-card:hover .ar-art img { transform: scale(1.06); }
-  .ar-card:hover .ar-glow, .ar-card:hover .ar-corners { opacity: 1; }
+  .ar-card:hover .ar-glow, .ar-card:hover .ar-corners { opacity: 1; visibility: visible; }
   .ar-card:hover .ar-title { color: var(--yf-text); }
 }
 

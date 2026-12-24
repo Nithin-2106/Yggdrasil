@@ -1,6 +1,6 @@
-import { useState, useEffect, useLayoutEffect, useRef } from 'react'
+import { useState, useEffect } from 'react'
 import { useIsCompact } from '../../hooks/useMediaQuery'
-import { useNavigate, useSearchParams, useLocation, useNavigationType } from 'react-router-dom'
+import { useNavigate, useSearchParams, useLocation } from 'react-router-dom'
 import { usePageTitle } from '../../hooks/usePageTitle'
 import SearchPage  from './SearchPage'
 import InfoPage    from './InfoPage'
@@ -21,6 +21,7 @@ import { C, FONT } from './theme'
 import { ShieldEmblem, TreeGlyph, KnotRule } from './ornaments'
 import { pagePath } from './links'
 import { useRecentSearches } from '../../hooks/useRecentSearches'
+import { useScrollMemory } from '../../hooks/useScrollMemory'
 import './valhalla.css'
 
 // Every page the realm knows; anything else in ?page= falls back to Dashboard
@@ -92,72 +93,6 @@ function SignInPrompt({ onSignIn }) {
       </button>
     </div>
   )
-}
-
-// ── Scroll memory ─────────────────────────────────────────────────────────────
-// Where the reader was on each history entry (keyed by location.key), so
-// Back returns to the same spot. Kept for the tab's lifetime.
-const scrollPositions = new Map()
-
-// Pages load their content after mounting, so the saved spot may not exist
-// yet: keep scrolling towards it each frame until the page is tall enough,
-// for up to 4 s, and stop as soon as the reader scrolls on their own.
-function restoreScroll(target) {
-  let raf = 0
-  let done = false
-  const started = performance.now()
-  const events = ['wheel', 'touchstart', 'keydown', 'mousedown']
-  const stop = () => {
-    if (done) return
-    done = true
-    cancelAnimationFrame(raf)
-    events.forEach(ev => window.removeEventListener(ev, stop))
-  }
-  const step = () => {
-    if (done) return
-    const max = document.documentElement.scrollHeight - window.innerHeight
-    window.scrollTo({ top: Math.min(target, Math.max(0, max)), behavior: 'instant' })
-    if (max >= target || performance.now() - started > 4000) { stop(); return }
-    raf = requestAnimationFrame(step)
-  }
-  events.forEach(ev => window.addEventListener(ev, stop, { passive: true }))
-  raf = requestAnimationFrame(step)
-  return stop
-}
-
-function useScrollMemory(activePage) {
-  const location = useLocation()
-  const navType  = useNavigationType()
-  const keyRef   = useRef(location.key)
-  const prevPage = useRef(null)
-
-  // Updated before the next scroll event can fire, so a scroll caused by
-  // the new page's height is never filed under the old entry.
-  useLayoutEffect(() => { keyRef.current = location.key }, [location.key])
-
-  useEffect(() => {
-    const onScroll = () => { scrollPositions.set(keyRef.current, window.scrollY) }
-    window.addEventListener('scroll', onScroll, { passive: true })
-    const prevMode = window.history.scrollRestoration
-    window.history.scrollRestoration = 'manual'
-    return () => {
-      window.removeEventListener('scroll', onScroll)
-      window.history.scrollRestoration = prevMode
-    }
-  }, [])
-
-  useEffect(() => {
-    // The first page after a reload keeps its place (Archive restores its own)
-    const reloaded = prevPage.current === null && navType === 'POP'
-    const pageChanged = !reloaded && prevPage.current !== activePage
-    prevPage.current = activePage
-    if (navType === 'POP' && scrollPositions.has(location.key)) {
-      return restoreScroll(scrollPositions.get(location.key))
-    }
-    // A new page starts at the top (filter changes on the same page don't)
-    if (pageChanged) window.scrollTo({ top: 0, behavior: 'instant' })
-    scrollPositions.set(location.key, window.scrollY)
-  }, [location.key, navType, activePage])
 }
 
 // ── Root component ────────────────────────────────────────────────────────────
@@ -259,7 +194,7 @@ export default function Valhalla() {
         position: 'relative',
         maxWidth: 1680, margin: '0 auto',
         padding: isCompact
-          ? `calc(92px + ${SAFE_TOP}) 16px 64px`
+          ? `calc(92px + ${SAFE_TOP}) max(16px, env(safe-area-inset-right, 0px)) 64px max(16px, env(safe-area-inset-left, 0px))`
           : `calc(112px + ${SAFE_TOP}) 44px 96px`,
       }}>
         <PageTitle activePage={activePage} searchQuery={searchQuery} />

@@ -2,7 +2,7 @@
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { detectMangaType, getTitle, getYear, formatScore } from '../../../utils/anilistSearch'
-import { anilistPosterProps } from '../../../utils/display'
+import { anilistPosterProps, fade } from '../../../utils/display'
 import { C, FONT } from '../theme'
 import { ShieldEmblem, Filigree } from '../ornaments'
 import { infoPath, cardCover } from '../links'
@@ -56,7 +56,7 @@ export default function ResultCard({ item, isCompact, index }) {
           <div aria-hidden="true" style={{
             position: 'absolute', inset: 0, borderRadius: RADIUS,
             boxShadow: `0 22px 50px rgba(0,0,0,0.65), 0 0 30px ${tColor}33`,
-            opacity: hovered ? 1 : 0, transition: 'opacity .35s ease',
+            ...fade(hovered, '.35s'),
           }} />
           <div style={{
             position: 'absolute', inset: 0, background: C.surface, borderRadius: RADIUS,
@@ -99,15 +99,15 @@ export default function ResultCard({ item, isCompact, index }) {
             <div style={{
               position: 'absolute', inset: 0,
               background: `linear-gradient(to top, ${tColor}40, transparent 55%)`,
-              opacity: hovered ? 1 : 0, transition: 'opacity .3s',
+              ...fade(hovered),
             }} />
             {/* coloured rim, faded in rather than transitioning border-color */}
             <div aria-hidden="true" style={{
               position: 'absolute', inset: 0, borderRadius: RADIUS,
               border: `1px solid ${tColor}aa`,
-              opacity: hovered ? 1 : 0, transition: 'opacity .3s',
+              ...fade(hovered),
             }} />
-            <div style={{ opacity: hovered ? 1 : 0, transition: 'opacity .3s' }}>
+            <div style={fade(hovered)}>
               <Filigree color={tColor} size={isCompact ? 10 : 13} opacity={0.9} />
             </div>
           </div>

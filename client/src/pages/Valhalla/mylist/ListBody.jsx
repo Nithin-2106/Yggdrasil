@@ -11,11 +11,13 @@ import { RereadIcon } from './icons'
 import { MangaRow } from './MangaTable'
 import { MobileMangaCard, GridCard } from './MangaCards'
 import { EmptyNotice, EmptyState } from './EmptyNotice'
+import { useGrowingList } from '../../../hooks/useGrowingList'
 
 export default function ListBody({
   loading, loadError, retryLoad, listView, filtered, emptyProps, isCompact, narrow, columns,
   sortChain, toggleSort, latest, onNavigate, openEdit, setTagFilter,
 }) {
+  const shown = useGrowingList(filtered)
   return loading ? (
     <div role="status" style={{ padding: '64px 16px', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 14 }}>
       <span className="val-ml-spin" style={{ display: 'inline-flex' }}>
@@ -51,7 +53,7 @@ export default function ListBody({
       <div style={{ marginTop: 14 }}><EmptyNotice {...emptyProps} compact={isCompact} /></div>
     ) : (
       <div className="val-x-lgrid" style={{ marginTop: isCompact ? 16 : 22 }}>
-        {filtered.map(m => (
+        {shown.map(m => (
           <GridCard key={m._id} manga={m} onEdit={openEdit} onTag={setTagFilter} behind={behindOf(m, latest)} isCompact={isCompact} />
         ))}
       </div>
@@ -61,7 +63,7 @@ export default function ListBody({
       {filtered.length === 0 ? (
         <EmptyNotice {...emptyProps} compact />
       ) : (
-        filtered.map(m => (
+        shown.map(m => (
           <MobileMangaCard key={m._id} manga={m} onEdit={openEdit} behind={behindOf(m, latest)} onTag={setTagFilter} />
         ))
       )}
@@ -81,7 +83,7 @@ export default function ListBody({
           <tbody>
             {filtered.length === 0
               ? <EmptyState {...emptyProps} colSpan={columns.length} />
-              : filtered.map((m, i) => (
+              : shown.map((m, i) => (
                   <MangaRow key={m._id} manga={m} index={i} onNavigate={onNavigate} onEdit={openEdit} narrow={narrow} behind={behindOf(m, latest)} onTag={setTagFilter} />
                 ))
             }

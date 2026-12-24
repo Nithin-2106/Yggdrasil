@@ -8,7 +8,6 @@ const DAY_MS = 24 * 60 * 60 * 1000
 
 export const FORMAT_LABEL = {
   TV: 'TV', TV_SHORT: 'TV Short', MOVIE: 'Movie', SPECIAL: 'Special', OVA: 'OVA', ONA: 'ONA', MUSIC: 'Music',
-  MANGA: 'Manga', NOVEL: 'Novel', ONE_SHOT: 'One-shot',
 }
 
 export const ROLE_LABEL = { MAIN: 'Main', SUPPORTING: 'Supporting', BACKGROUND: 'Background' }

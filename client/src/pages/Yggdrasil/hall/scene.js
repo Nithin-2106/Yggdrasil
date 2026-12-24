@@ -16,22 +16,32 @@ export function createHall(cv, { still = false } = {}) {
   let tx = 0, ty = 0, px = 0, py = 0, hot = -1, go = null
   const heat = [0, 0, 0, 0]
   let hearth, ship, dots, lights
+  // Drawing it all at once would hold the page up for a third of a second, so
+  // while the hall waits its turn it is drawn a piece at a time.
+  let todo = [], idle
+  const finish = () => { clearTimeout(idle); while (todo.length) todo.shift()() }
+  const later = () => { idle = setTimeout(() => { if (dead) return; todo.shift()?.(); if (todo.length) later() }, 130) }
   // The drawings that don't depend on the size of the screen
   function gather() {
-    hearth = drawHearth(); ship = drawShip()
+    todo.push(() => { hearth = drawHearth(); ship = drawShip() }, () => {
     dots = { alfheim: drawDot('150,255,215'), valhalla: drawDot('255,150,60'), midgard: drawDot('190,230,255'), jotunheim: drawDot('235,230,255'), ember: drawDot('255,140,50') }
     lights = { alfheim: [drawCurtain('90,245,185', '225,255,240', 1), drawCurtain('120,200,255', '225,245,255', 4)], jotunheim: [drawCurtain('165,125,255', '240,230,255', 2)] }
+    })
   }
   const r = rng(12), bits = Array.from({ length: 60 }, () => [r(), r(), r(), r()])
   // Hands a drawing's memory back at once instead of whenever the browser tidies up
   const free = list => list.flat(3).forEach(c => { if (c) c.width = c.height = 0 })
   function build() {
-    const w = window.innerWidth, h = window.innerHeight, dpr = Math.min(window.devicePixelRatio || 1, 2); L = layout(w, h); k = Math.min(dpr, Math.sqrt(MAX_PIXELS / (w * h))) * quality
+    const w = window.innerWidth, h = window.innerHeight, dpr = Math.min(window.devicePixelRatio || 1, 2); L = layout(w, h); L.at = `${w}:${h}`; k = Math.min(dpr, Math.sqrt(MAX_PIXELS / (w * h))) * quality
     cv.width = Math.round(w * k); cv.height = Math.round(h * k)
     free([wall, ribs?.map(q => q.c), worlds, awake, Object.values(big)])
-    wall = drawWall(L, k); const a = L.half * L.s
+    worlds = []; awake = []; big = {}; L.k0 = AH * 1.1 * L.s / VH
+    todo = todo.concat(() => { wall = drawWall(L, k) }, () => { const a = L.half * L.s
     ribs = L.tall ? [{ c: drawRib(L, k, a - 4 * L.s, 40 * L.s, true), z: .5 }] : [{ c: drawRib(L, k, a - 78 * L.s, 54 * L.s, false), z: .66 }, { c: drawRib(L, k, a - 4 * L.s, 104 * L.s, true), z: .42 }]
-    L.k0 = AH * 1.1 * L.s / VH; worlds = DOORS.map(d => drawWorld(d.id, L.k0 * k * 1.15)); awake = DOORS.map(d => drawAwake(d, L.s * k)); big = {}
+    }, ...DOORS.flatMap((d, i) => [
+      ...[0, 1, 2].map(n => () => { (worlds[i] ||= [])[n] = drawWorld(d.id, L.k0 * k * 1.15, n) }),
+      () => { awake[i] = drawAwake(d, L.s * k) },
+    ]))
   }
   // the full-size drawing of a world, made one layer at a time so nothing stutters
   const warm = i => { if (big[i]) return; free(Object.values(big)); big = {}; const set = big[i] = [], q = Math.min(1.25, Math.max(L.w / VW, L.h / VH) * k), next = () => { if (dead || big[i] !== set) return; set.push(drawWorld(DOORS[i].id, q, set.length)); if (set.length < 3) setTimeout(next, 40) }; next() }
@@ -97,36 +107,38 @@ export function createHall(cv, { still = false } = {}) {
     slow = dt > .024 ? slow + 1 : Math.max(0, slow - 1)
     if (slow <= 50) return
     slow = 0
-    if (quality > .55) { quality *= .8; build() } else if (dt >= .05) settle()
+    if (quality > .55) { quality *= .8; build(); finish() } else if (dt >= .05) settle()
   }
   function settle() { still = true; run() }
   // Draws once when still, or keeps drawing while the hall is on screen.
   function run() {
     cancelAnimationFrame(raf)
     if (dead || !active || document.hidden) return
+    if (L.at !== `${window.innerWidth}:${window.innerHeight}`) build() // resized while away
+    finish()
     if (still) { for (let i = 0; i < 4; i++) heat[i] = hot === i ? 1 : 0; render(0); return }
     last = performance.now(); raf = requestAnimationFrame(frame)
   }
   const onPointer = e => { tx = e.clientX / window.innerWidth * 2 - 1; ty = e.clientY / window.innerHeight * 2 - 1 }
   let resizing
-  const onResize = () => { clearTimeout(resizing); resizing = setTimeout(() => { if (window.innerWidth === L.w && window.innerHeight === L.h) return; build(); run() }, 120) }
+  const onResize = () => { clearTimeout(resizing); resizing = setTimeout(() => { if (L.at !== `${window.innerWidth}:${window.innerHeight}`) run() }, 120) }
   if (!still && window.matchMedia('(hover: hover)').matches) window.addEventListener('pointermove', onPointer, { passive: true })
   window.addEventListener('resize', onResize)
   document.addEventListener('visibilitychange', run)
   // The graphics chip may reset (a phone switching apps, a driver restart), which
   // wipes every canvas: draw them all again.
-  const onRestored = () => { if (dead) return; gather(); build(); run() }
+  const onRestored = () => { if (dead) return; clearTimeout(idle); todo = []; gather(); build(); later(); run() }
   cv.addEventListener('contextrestored', onRestored)
-  gather(); build()
+  gather(); build(); later()
   return {
     setActive(v) { if (v === active) return; active = v; if (v) { go = null; hot = -1; t0 = performance.now() } run() },
     // i is the door being pointed at, or -1
-    setHot(i) { if (go) return; hot = i; if (still) run(); else if (i >= 0) setTimeout(() => !dead && warm(i), 90) },
+    setHot(i) { if (go) return; hot = i; if (still) run(); else if (i >= 0) setTimeout(() => { if (!dead && !go && hot === i) warm(i) }, 160) },
     // Walks through door i; returns how long that takes
     enter(i) { if (still || dead) return 0; warm(i); hot = i; go = { i, t: performance.now(), e: 0 }; return TRAVEL_MS },
     destroy() {
-      dead = true; cancelAnimationFrame(raf); clearTimeout(resizing); cv.removeEventListener('contextrestored', onRestored)
-      free([wall, ribs.map(q => q.c), worlds, awake, Object.values(big), hearth, ship, Object.values(dots), Object.values(lights)])
+      dead = true; cancelAnimationFrame(raf); clearTimeout(resizing); clearTimeout(idle); cv.removeEventListener('contextrestored', onRestored)
+      free([wall, ribs?.map(q => q.c), worlds, awake, Object.values(big), hearth, ship, Object.values(dots || {}), Object.values(lights || {})])
       window.removeEventListener('pointermove', onPointer); window.removeEventListener('resize', onResize); document.removeEventListener('visibilitychange', run)
     },
   }

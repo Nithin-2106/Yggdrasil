@@ -3,7 +3,7 @@
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { getCardCover } from '../../../utils/anilistAnimeSearch'
-import { anilistPosterProps } from '../../../utils/display'
+import { anilistPosterProps, fade } from '../../../utils/display'
 import { C, FONT } from '../theme'
 import { Filigree } from '../ornaments'
 import { linkReset, characterTo, personTo } from '../infoLink'
@@ -27,7 +27,7 @@ function PortraitCard({ image, name, sub, subColor, badge, accent = C.primary, i
         {badge && (
           <div style={{ position: 'absolute', bottom: 7, left: 7, padding: '2px 8px', borderRadius: 999, background: C.veil, border: `1px solid ${accent}66`, fontSize: 8.5, color: accent, fontFamily: FONT.display, fontWeight: 600, letterSpacing: '0.12em' }}>{badge}</div>
         )}
-        <div style={{ opacity: hov ? 1 : 0, transition: 'opacity .25s' }}><Filigree color={accent} size={9} opacity={0.9} /></div>
+        <div style={fade(hov, '.25s')}><Filigree color={accent} size={9} opacity={0.9} /></div>
       </div>
       <div style={{ marginTop: 8, fontSize: 12, fontWeight: 600, color: hov ? C.text : C.textMuted, transition: 'color .2s', lineHeight: 1.3, overflow: 'hidden', display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical' }}>
         {name}
@@ -90,7 +90,7 @@ export function RelationCard({ edge }) {
         <div style={{ position: 'absolute', top: 7, left: 7, padding: '2px 8px', borderRadius: 999, background: C.veil, border: `1px solid ${relColor}66`, fontSize: 8.5, color: relColor, fontFamily: FONT.display, fontWeight: 600, letterSpacing: '0.08em' }}>
           {relType?.replace(/_/g, ' ')}
         </div>
-        <div style={{ opacity: hov ? 1 : 0, transition: 'opacity .25s' }}><Filigree color={relColor} size={9} opacity={0.9} /></div>
+        <div style={fade(hov, '.25s')}><Filigree color={relColor} size={9} opacity={0.9} /></div>
       </div>
       <div style={{ marginTop: 8, fontSize: 12, fontWeight: 600, color: hov ? C.text : C.textMuted, transition: 'color .2s', lineHeight: 1.3, overflow: 'hidden', display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical' }}>
         {relTitle}

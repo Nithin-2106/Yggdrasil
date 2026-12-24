@@ -1,8 +1,9 @@
 // My List's view state (tab, title filter, sort, types, tag and smart
 // list) and the entries it leaves, in order.
-import { useState, useEffect, useMemo, useCallback } from 'react'
+import { useState, useEffect, useMemo, useCallback, useDeferredValue } from 'react'
 import { useLocation, useNavigationType, useSearchParams } from 'react-router-dom'
 import { useSortChain, compareByChain } from '../../../hooks/useSortChain'
+import { useStableCallback } from '../../../hooks/useStableCallback'
 import { normaliseTag, hasTag } from '../../../utils/tags'
 import { matchesRules, useSmartLists } from '../../../utils/smartLists'
 import { entryMatchesQuery } from '../../../utils/entryTitles'
@@ -61,7 +62,9 @@ export function useListFilters(dramas, signedIn) {
   }, [setSearchParams])
   const setActiveTab = tab => updateParams({ status: tab === 'All' ? null : tab, sl: null })
   const setSearch    = q => { setSearchText(q); updateParams({ find: q || null }) }
-  const setTagFilter = tag => updateParams({ tag: tag ? normaliseTag(tag) : null })
+  const setTagFilter = useStableCallback(tag => updateParams({ tag: tag ? normaliseTag(tag) : null }))
+  // The rows follow the typing a moment later, so the field never stutters
+  const query = useDeferredValue(searchQuery)
   const selectSmart  = useCallback(id => updateParams({ sl: id || null, status: null }), [updateParams])
   // A smart list that no longer exists (deleted elsewhere) drops out of the URL
   useEffect(() => {
@@ -80,9 +83,9 @@ export function useListFilters(dramas, signedIn) {
     // The app-wide matcher: accents, punctuation and word order don't
     // matter, small typos are forgiven, initials work; original-language
     // and alternative names count too when the entry stores them
-    if (searchQuery.trim()) list = list.filter(d => entryMatchesQuery(d, searchQuery))
+    if (query.trim()) list = list.filter(d => entryMatchesQuery(d, query))
     return list
-  }, [dramas, tagFilter, typesNarrowed, selectedTypes, searchQuery, entryType])
+  }, [dramas, tagFilter, typesNarrowed, selectedTypes, query, entryType])
 
   const counts = useMemo(() => {
     const map = { All: narrowedList.length }

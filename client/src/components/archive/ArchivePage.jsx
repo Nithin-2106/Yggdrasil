@@ -109,7 +109,7 @@ export default function ArchivePage({ realm, name, C, source, Card, ornaments })
           </span>
         </div>
         <KnotRule color={C.gold} style={{ marginTop: 12 }} />
-        {source.site === 'AniList' && busy && (loading || more === 'loading') && <p className="ar-busy" role="status">AniList is busy, retrying…</p>}
+        {source.site === 'AniList' && busy && (loading || more === 'loading') && <p role="status">AniList is busy, retrying…</p>}
       </div>
 
       {(loading || items.length > 0) && (

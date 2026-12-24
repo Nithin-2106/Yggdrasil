@@ -41,7 +41,7 @@ export function TrendingSection({ rails, isCompact }) {
   return (
     <section className="alf-section" style={sectionGap(isCompact)}>
       <SectionHeader title="Trending Now" rune="ᚦ" count={items.length} isCompact={isCompact} right={<SeeAllLink to="/alfheim?page=Archive&tab=trending" label="See all trending anime" />} />
-      <HorizontalScroll isCompact={isCompact} gap={isCompact ? '10px' : '16px'}>
+      <HorizontalScroll memoryKey="trending" isCompact={isCompact} gap={isCompact ? '10px' : '16px'}>
         {items.map(item => <AnimeCard key={item.id} item={item} isCompact={isCompact} />)}
       </HorizontalScroll>
     </section>
@@ -62,7 +62,7 @@ export function RecentlyReleasedSection({ rails, isCompact }) {
   return (
     <section className="alf-section" style={sectionGap(isCompact)}>
       <SectionHeader title="Recently Released" rune="ᚾ" count={items.length} isCompact={isCompact} right={<SeeAllLink to="/alfheim?page=Archive&tab=recent" label="See all recently released anime" />} />
-      <HorizontalScroll isCompact={isCompact} gap={isCompact ? '10px' : '16px'}>
+      <HorizontalScroll memoryKey="recent" isCompact={isCompact} gap={isCompact ? '10px' : '16px'}>
         {items.map(item => <AnimeCard key={item.id} item={item} isCompact={isCompact} />)}
       </HorizontalScroll>
     </section>

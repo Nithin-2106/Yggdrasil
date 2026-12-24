@@ -17,7 +17,7 @@ import { useAuth } from '../../context/AuthContext'
 import { currentPage } from '../../components/archive/archiveModel'
 import { C, FONT } from './theme'
 import { ElvenStar, TreeGlyph, KnotRule } from './ornaments'
-import { useScrollMemory } from './useScrollMemory'
+import { useScrollMemory } from '../../hooks/useScrollMemory'
 import RealmUndo from './RealmUndo'
 import { useRecentSearches } from '../../hooks/useRecentSearches'
 import './alfheim.css'
@@ -182,7 +182,7 @@ export default function Alfheim() {
         position: 'relative',
         maxWidth: 1680, margin: '0 auto',
         padding: isCompact
-          ? `calc(92px + ${SAFE_TOP}) 16px 64px`
+          ? `calc(92px + ${SAFE_TOP}) max(16px, env(safe-area-inset-right, 0px)) 64px max(16px, env(safe-area-inset-left, 0px))`
           : `calc(112px + ${SAFE_TOP}) 44px 96px`,
       }}>
         <PageTitle activePage={activePage} searchQuery={searchQuery} />

@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react'
+import { memo, useEffect, useRef } from 'react'
 import { rng, ridge, ridgePath, glowSprite, runSky } from '../TmdbRealm/landscape'
 import './backdrop.css'
 
@@ -77,7 +77,7 @@ function Longship() {
   )
 }
 
-export default function Backdrop() {
+function Backdrop() {
   const skyRef = useRef(null)
 
   // Stars, and moonlight glinting on the water below the moon
@@ -183,3 +183,6 @@ function SerpentRing() {
     </svg>
   )
 }
+
+// Drawn once: typing in a filter must not draw the landscape again
+export default memo(Backdrop)

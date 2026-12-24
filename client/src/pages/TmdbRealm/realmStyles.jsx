@@ -20,13 +20,13 @@ export function createStyles({ C, Emblem }) {
       </div>
     ),
     // A segmented-control option (season switcher, view toggle)
-    segStyle: (on, color = C.gold) => ({
+    segStyle: on => ({
       display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: 7, boxSizing: 'border-box',
       minHeight: 38, padding: '0 16px', borderRadius: 999, cursor: 'pointer', whiteSpace: 'nowrap', flexShrink: 0,
       fontFamily: FONT.display, fontSize: 10.5, fontWeight: 600, letterSpacing: '0.16em', textTransform: 'uppercase',
-      color: on ? color : C.textMuted,
-      background: on ? `radial-gradient(120% 140% at 50% 120%, ${color}26, transparent 65%), ${color}1a` : 'transparent',
-      border: `1px solid ${on ? color + '66' : 'transparent'}`,
+      color: on ? C.gold : C.textMuted,
+      background: on ? `radial-gradient(120% 140% at 50% 120%, ${C.gold}26, transparent 65%), ${C.gold}1a` : 'transparent',
+      border: `1px solid ${on ? C.gold + '66' : 'transparent'}`,
       WebkitTapHighlightColor: 'transparent', touchAction: 'manipulation',
     }),
     segGroup: {

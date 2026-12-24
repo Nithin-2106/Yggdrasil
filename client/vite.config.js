@@ -47,19 +47,6 @@ export default defineConfig({
               cacheableResponse: { statuses: [0, 200] },
             },
           },
-          // Landing art (tree, realms): kept once seen, so the installed app
-          // doesn't open on an empty dark page when offline.
-          {
-            urlPattern: ({ url, sameOrigin }) => sameOrigin && url.pathname.startsWith('/landing/'),
-            // Served from cache at once, refreshed in the background, so
-            // replaced artwork shows up on the next visit.
-            handler: 'StaleWhileRevalidate',
-            options: {
-              cacheName: 'yggdrasil-landing-art',
-              expiration: { maxEntries: 20, maxAgeSeconds: 60 * 60 * 24 * 30 },
-              cacheableResponse: { statuses: [0, 200] },
-            },
-          },
           // Cover images — AniList, TMDB
           {
             urlPattern: ({ url }) =>

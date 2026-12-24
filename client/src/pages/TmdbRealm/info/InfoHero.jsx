@@ -14,7 +14,7 @@ export default function InfoHero({
   data, credits, isFilm, isCompact, runtime, videoCount, trailerCount,
   myEntry, entryKnown, lookupFailed, retryLookup, user, signIn, openModal, showTrailers, toggleTrailers,
 }) {
-  const { C, Filigree, STATUS_CONFIG, detectType, myRatingColor, typeLabel, nav, typeColor, key: realmKey, rune } = useRealm()
+  const { C, Filigree, STATUS_CONFIG, detectType, myRatingColor, typeLabel, typeColor, key: realmKey, rune } = useRealm()
   const { placeholder, shimmerBg } = useRealm().styles
   const type         = detectType(data)
   const tColor       = typeColor(type)
@@ -128,7 +128,6 @@ export default function InfoHero({
           {/* Compare with other titles (adds this one to the comparison) */}
           <Link
             to={compareWithHref(realmKey, data.id, isFilm ? 'movie' : 'tv')}
-            state={nav}
             style={{ ...heroBtn, color: C.crystal, background: `rgba(${C.rgb.crystal},0.08)`, border: `1px solid ${C.crystal}55`, textDecoration: 'none', boxSizing: 'border-box' }}
             {...lift}
           >

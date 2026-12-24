@@ -28,12 +28,12 @@
 }
 /* on hover the card lifts, its art glows from below in the card colour
    (--tc) and the corner filigree shows, as the Dashboard cards do */
-.val-x-card-glow, .val-x-card-corners { position: absolute; inset: 0; pointer-events: none; opacity: 0; transition: opacity .3s; }
+.val-x-card-glow, .val-x-card-corners { position: absolute; inset: 0; pointer-events: none; opacity: 0; visibility: hidden; transition: opacity .3s, visibility .3s; }
 .val-x-card-glow { background: linear-gradient(to top, color-mix(in srgb, var(--tc, #F5CF78) 25%, transparent), transparent 55%); }
-.val-x-card-link:focus-visible .val-x-card-glow, .val-x-card-link:focus-visible .val-x-card-corners { opacity: 1; }
+.val-x-card-link:focus-visible .val-x-card-glow, .val-x-card-link:focus-visible .val-x-card-corners { opacity: 1; visibility: visible; }
 @media (hover: hover) {
   .val-x-card:hover .val-x-card-link { transform: translateY(-8px); }
-  .val-x-card:hover .val-x-card-glow, .val-x-card:hover .val-x-card-corners { opacity: 1; }
+  .val-x-card:hover .val-x-card-glow, .val-x-card:hover .val-x-card-corners { opacity: 1; visibility: visible; }
   .val-x-card:hover .val-x-poster { border-color: color-mix(in srgb, var(--tc, #F5CF78) 70%, transparent); box-shadow: 0 22px 50px rgba(0,0,0,0.65), 0 0 30px color-mix(in srgb, var(--tc, #F5CF78) 22%, transparent); }
   .val-x-card:hover .val-x-poster > img { transform: scale(1.05); }
   .val-x-card:hover .val-x-card-title { color: #F6EFE8; }

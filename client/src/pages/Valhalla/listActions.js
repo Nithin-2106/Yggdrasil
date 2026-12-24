@@ -5,6 +5,7 @@ import axios from 'axios'
 import { getTitle, getYear, getCover, detectMangaType, detectMangaFormat } from '../../utils/anilistSearch'
 import { upsertCachedEntry, removeCachedEntry, refreshMangaList, resolveEntryId } from './listCache'
 import { announce } from './realmToast'
+import { announceListChange } from '../../utils/quickAdd'
 
 const API = '/api/media/manga'
 
@@ -71,8 +72,9 @@ async function restoreEntry(entry) {
     const res = await axios.post(API, body)
     if (res?.data?._id) upsertCachedEntry(res.data)
   } catch (err) {
-    // Already back (restored elsewhere): nothing left to undo
     if (err.response?.status !== 409) throw err
+    // Already back (restored elsewhere): nothing left to undo, only to show
+    announceListChange('manga')
   }
 }
 

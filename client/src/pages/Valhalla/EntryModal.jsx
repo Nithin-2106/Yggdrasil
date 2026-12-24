@@ -108,6 +108,7 @@ export default function EntryModal({ mangaData = null, existingEntry, onClose, o
   const handleSave = async () => {
     const problem = formError(form)
     if (problem) { setError(problem); return }
+    if (!platName.trim() && platUrl.trim()) { setError('Give the platform a name, or clear its URL'); return }
     // A platform typed but not yet added is saved rather than dropped
     const pendingPlat = platName.trim()
       ? [{ name: platName.trim(), url: platUrl.trim() }]
@@ -228,7 +229,7 @@ export default function EntryModal({ mangaData = null, existingEntry, onClose, o
           position: 'fixed', inset: 0, zIndex: 500,
           background: 'rgba(7,4,3,0.86)',
           display: 'flex', alignItems: isCompact ? 'flex-end' : 'center', justifyContent: 'center',
-          padding: isCompact ? '64px 0 0' : '88px 24px 24px',
+          padding: isCompact ? 'calc(64px + env(safe-area-inset-top, 0px)) 0 0' : '88px 24px 24px',
         }}
       >
         <div
@@ -239,7 +240,7 @@ export default function EntryModal({ mangaData = null, existingEntry, onClose, o
             background: `linear-gradient(180deg, ${C.surfaceHover}, ${C.surface} 30%)`,
             border: `1px solid ${C.borderGold}`,
             borderRadius: isCompact ? '20px 20px 0 0' : 20,
-            width: '100%', maxWidth: 760, maxHeight: isCompact ? 'calc(100dvh - 64px)' : 'calc(100vh - 112px)',
+            width: '100%', maxWidth: 760, maxHeight: isCompact ? 'calc(100dvh - 64px - env(safe-area-inset-top, 0px))' : 'calc(100vh - 112px)',
             overflowY: 'auto', overflowX: 'hidden', position: 'relative',
             boxShadow: `0 30px 90px rgba(0,0,0,0.8), 0 0 70px ${C.gold}12`,
             animation: 'val-rise .4s cubic-bezier(.16,1,.3,1)',

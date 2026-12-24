@@ -1,6 +1,6 @@
 // /chronicle: everything you've watched and read. The last year as a tapestry
-// of days on the wall of the longhouse, what you did on this date in earlier years, and the story itself,
-// month by month, which you can prune line by line.
+// of days on the wall of the longhouse, what you did on this date in earlier
+// years, and the story itself, month by month, which you can prune line by line.
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { flushSync } from 'react-dom'
 import { Link, Navigate } from 'react-router-dom'

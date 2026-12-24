@@ -1,16 +1,17 @@
 // Hover, focus and motion rules for My List's rows, cards and tags
+import { useCalmScroll } from '../../../hooks/useCalmScroll'
 import { useRealm } from '../realmContext'
 
 export default function MyListStyles() {
+  useCalmScroll()
   const { C } = useRealm()
   return (
     <style>{`
-      .mid-ml-row:hover td, .mid-ml-row:focus-visible td { background: rgba(${C.rgb.raised},0.55); }
-      .mid-ml-row:hover .mid-ml-title, .mid-ml-row:focus-visible .mid-ml-title { color: ${C.text} !important; }
+      :root:not([data-scrolling]) .mid-ml-row:hover td, .mid-ml-row:focus-visible td { background: rgba(${C.rgb.raised},0.55); }
+      :root:not([data-scrolling]) .mid-ml-row:hover .mid-ml-title, .mid-ml-row:focus-visible .mid-ml-title { color: ${C.text} !important; }
       .mid-ml-gem { opacity: .3; transition: opacity .25s; }
-      .mid-ml-row:hover .mid-ml-gem, .mid-ml-row:focus-visible .mid-ml-gem { opacity: 1; }
-      .mid-ml-thumb img { transition: transform .5s cubic-bezier(.16,1,.3,1); }
-      .mid-ml-row-nav:hover .mid-ml-thumb img { transform: scale(1.08); }
+      :root:not([data-scrolling]) .mid-ml-row:hover .mid-ml-gem, .mid-ml-row:focus-visible .mid-ml-gem { opacity: 1; }
+      :root:not([data-scrolling]) .mid-ml-row-nav:hover .mid-ml-thumb { border-color: ${C.gold}99 !important; } /* zooming the cover made long lists scroll badly */
       .mid-ml-row:has(.mid-ml-link:focus-visible) td { background: rgba(${C.rgb.raised},0.55); }
       .mid-ml-row:has(.mid-ml-link:focus-visible) .mid-ml-title { color: ${C.text} !important; }
       .mid-root .mid-ml-row:focus-visible { outline-offset: -2px; }
@@ -27,7 +28,7 @@ export default function MyListStyles() {
       }
       @keyframes mid-ml-turn { to { transform: rotate(360deg); } }
       @media (prefers-reduced-motion: reduce) {
-        .mid-ml-card, .mid-ml-thumb img { transition: none; }
+        .mid-ml-card { transition: none; }
         .mid-ml-spin { animation: none; }
       }
     `}</style>

@@ -18,6 +18,7 @@ export default function SearchBar({ query, setQuery, submitSearch, recentSearche
   })
 
   const handleKeyDown = (e) => {
+    if (e.nativeEvent.isComposing) return // Enter picks the word being typed
     if (rd.onKeyDown(e)) return
     if (e.key === 'Enter') submitSearch(query)
   }

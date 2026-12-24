@@ -65,7 +65,7 @@ Every realm ships the same page set: a Dashboard (trending, currently watching, 
 
 ## Features
 
-- 📱 **Installable PWA** — a manifest + Workbox service worker cache the app shell, fonts, landing art, cover art (AniList/TMDB) and public TMDB responses, so the app installs to your home screen and opens without a connection. Your own lists are copied to the device too: offline you can read and edit them, and the edits are sent when you're back online. Signing out wipes the copy, so the next person on a shared device can't read it.
+- 📱 **Installable PWA** — a manifest + Workbox service worker cache the app shell, fonts, cover art (AniList/TMDB) and public TMDB responses, so the app installs to your home screen and opens without a connection. Your own lists are copied to the device too: offline you can read and edit them, and the edits are sent when you're back online. Signing out wipes the copy, so the next person on a shared device can't read it.
 - 📊 **Analytics dashboard** — per-realm and cross-realm stats: total entries, estimated hours tracked, completion counts, genre breakdown, and a GitHub-style activity heatmap of when entries were added.
 - 📴 **Mobile-first responsiveness** — a shared `useMediaQuery` breakpoint system drives collapsing nav, touch-sized tap targets, and layout changes across every page in every realm.
 - 🔐 **Hardened API** — rate limiting on login and registration, Zod validation on every mutating route, and ownership checks on every read and write.

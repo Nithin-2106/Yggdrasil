@@ -1,10 +1,10 @@
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
-import { storedAnilistPosterProps } from '../../../utils/display'
-import { SectionHeader, HorizontalScroll, PosterBadge, Placeholder } from '../../../components/dashboard/DashUI'
+import { storedAnilistPosterProps, fade } from '../../../utils/display'
+import { SectionHeader, HorizontalScroll, PosterBadge, Placeholder, NothingOnTheGo } from '../../../components/dashboard/DashUI'
 import { CARD_W, CARD_H, RADIUS, sectionGap, lastTouched } from '../../../components/dashboard/dashKit'
 import { C, FONT } from '../theme'
-import { Filigree, ElvenStar } from '../ornaments'
+import { Filigree } from '../ornaments'
 import { episodeProgress } from '../entryShared'
 import { infoTo, linkReset } from '../infoLink'
 import { DAY_MS, nextEpisode, whenLabel } from './airing'
@@ -82,7 +82,7 @@ function WatchingCard({ anime, isCompact, airing, now }) {
             </span>
           </div>
         )}
-        <div style={{ opacity: hovered ? 1 : 0, transition: 'opacity .3s' }}>
+        <div style={fade(hovered)}>
           <Filigree color={C.primary} size={isCompact ? 10 : 13} opacity={0.9} />
         </div>
       </div>
@@ -118,33 +118,20 @@ export default function CurrentlyWatchingSection({ anime, isCompact, airingMap, 
     return (
       <section className="alf-section" style={sectionGap(isCompact)}>
         <SectionHeader title="Currently Watching" rune="ᚹ" isCompact={isCompact} />
-        <div style={{
-          display: 'flex', alignItems: 'center', gap: isCompact ? 12 : 18, flexWrap: 'wrap',
-          padding: isCompact ? '16px 14px' : '20px 24px', borderRadius: 16,
-          background: `linear-gradient(90deg, ${C.primary}10, rgba(14,21,38,0.45) 50%)`,
-          border: '1px solid rgba(255,255,255,0.06)',
-        }}>
-          <ElvenStar size={isCompact ? 26 : 30} color={C.primary} strokeWidth={1.2} style={{ opacity: 0.7 }} />
-          <div style={{ flex: '1 1 180px', minWidth: 0, fontFamily: FONT.story, fontStyle: 'italic', fontSize: isCompact ? 17 : 19, color: C.textMuted, lineHeight: 1.35 }}>
-            Nothing on the go. Start something new.
-          </div>
-          <Link to="/alfheim?page=Archive" style={{
-            ...linkReset,
-            display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: 8,
-            fontFamily: FONT.display, fontSize: 11, fontWeight: 600, letterSpacing: '0.2em', textTransform: 'uppercase',
-            color: C.primary, background: C.primarySoft, border: `1px solid ${C.primary}55`, borderRadius: 999,
-            padding: '0 22px', minHeight: 44, boxSizing: 'border-box', whiteSpace: 'nowrap',
-          }}>
-            Open the Archive
-          </Link>
-        </div>
+        <NothingOnTheGo
+          title="Start a new journey" isCompact={isCompact}
+          text={anime.some(a => a.status === 'Plan to Watch')
+            ? 'Nothing underway. Begin one from your Plan to Watch, or find something new.'
+            : 'Nothing underway. Find an anime to begin with.'}
+          planned={anime.some(a => a.status === 'Plan to Watch') && { label: 'Plan to Watch', to: '?page=My+List&status=Plan+to+Watch' }}
+        />
       </section>
     )
   }
   return (
     <section className="alf-section" style={sectionGap(isCompact)}>
       <SectionHeader title="Currently Watching" rune="ᚹ" count={watching.length} isCompact={isCompact} />
-      <HorizontalScroll isCompact={isCompact} gap={isCompact ? '10px' : '16px'}>
+      <HorizontalScroll memoryKey="watching" isCompact={isCompact} gap={isCompact ? '10px' : '16px'}>
         {watching.map(a => (
           <WatchingCard
             key={a._id} anime={a} isCompact={isCompact} now={now}

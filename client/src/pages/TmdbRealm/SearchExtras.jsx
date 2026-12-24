@@ -83,13 +83,12 @@ export function SearchPeople({ query, isCompact }) {
 }
 
 function PersonChip({ person, isCompact }) {
-  const { C, Emblem, nav } = useRealm()
+  const { C, Emblem } = useRealm()
   const size = isCompact ? 76 : 92
   const known = (person.known_for || []).map(itemTitle).filter(Boolean).slice(0, 2).join(', ')
   return (
     <Link
       to={personPath(person.id)}
-      state={nav}
       className="mid-pcard"
       aria-label={`${person.name}${person.known_for_department ? `, ${person.known_for_department}` : ''}${known ? `, known for ${known}` : ''}`}
       style={{ flexShrink: 0, width: isCompact ? 92 : 112, display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 7, textAlign: 'center', color: 'inherit', textDecoration: 'none', scrollSnapAlign: 'start', borderRadius: 12, '--pc': C.primary }}
@@ -121,7 +120,7 @@ const loadTrending = (kind, rules) =>
   }, { persist: true })
 
 export function SearchDiscover({ kind, isCompact }) {
-  const { key: realmKey, C, nav, source, rules, words } = useRealm()
+  const { key: realmKey, C, source, rules, words } = useRealm()
   const [state, setState] = useState({ kind: null, status: 'loading', items: [] })
   const [attempt, setAttempt] = useState(0)
   useEffect(() => {
@@ -161,7 +160,6 @@ export function SearchDiscover({ kind, isCompact }) {
             <li key={g.value}>
               <Link
                 to={archiveHref(realmKey, { type: kind === 'movie' ? 'films' : 'series', genre: g.value })}
-                state={nav}
                 className="mid-pill-link"
                 style={{
                   display: 'inline-flex', alignItems: 'center', minHeight: 44, padding: '0 18px', borderRadius: 999, boxSizing: 'border-box',

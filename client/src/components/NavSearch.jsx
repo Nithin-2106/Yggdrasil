@@ -131,7 +131,7 @@ export default function NavSearch({ realmKey, label, onSearch, recents, mobile =
       e.preventDefault()
       if (!open) { if (n) { setDismissed(false); setActive(n - 1) } return }
       setActive(idx <= 0 ? n - 1 : idx - 1)
-    } else if (e.key === 'Enter') {
+    } else if (e.key === 'Enter' && !e.nativeEvent.isComposing) {
       if (open && idx >= 0) { e.preventDefault(); run(flat[idx]) }
       else if (text) { e.preventDefault(); run({ run: () => onSearch(text) }) }
     } else if (e.key === 'Delete' && open && flat[idx]?.kind === 'recent') {

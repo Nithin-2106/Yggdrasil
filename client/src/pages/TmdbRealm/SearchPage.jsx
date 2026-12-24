@@ -33,6 +33,7 @@ export default function SearchPage({ query: initialQuery, onSearch, recent }) {
   })
 
   const handleKeyDown = (e) => {
+    if (e.nativeEvent.isComposing) return // Enter picks the word being typed
     menu.onInputKeyDown(e)
     if (e.key === 'Enter') submitSearch()
   }

@@ -7,7 +7,7 @@ import { useMyList } from './myListStore'
 import { useRealm } from './realmContext'
 
 function Card({ item, isCompact }) {
-  const { Emblem, Filigree, nav, STATUS_CONFIG, typeColor } = useRealm()
+  const { Emblem, Filigree, STATUS_CONFIG, typeColor } = useRealm()
   const status = useMyList().find(item.kind, item.id)?.status
   return (
     <ArchiveCard
@@ -16,7 +16,6 @@ function Card({ item, isCompact }) {
       poster={tmdbPosterProps(item.cover, '(max-width: 1023px) 30vw, 200px')}
       entryStatus={status} statusStyle={STATUS_CONFIG[status]}
       // Tells Info's Back that it came from inside the realm
-      linkState={nav}
     />
   )
 }

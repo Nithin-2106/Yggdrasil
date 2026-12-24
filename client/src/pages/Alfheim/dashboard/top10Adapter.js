@@ -39,6 +39,7 @@ export const ALF_TOP10 = {
   resultTone:  (item, C) => FORMAT_COLOR[detectAnimeFormat(item)] || C.primary,
   ResultCover, SearchBusy, SearchError, LoadError,
   useDialog: useTop10Dialog,
+  railMemoryKey: 'top10',
   labels: {
     title:         'Top 10 Anime',
     noun:          'anime',

@@ -14,7 +14,9 @@ import { isOfflineId, flushOutbox } from '../../utils/offline'
 
 const API = '/api/media/manga'
 
-let cache    = { key: null, entries: null, offline: false }
+// loadedAt: when the server last sent it
+let cache    = { key: null, entries: null, offline: false, loadedAt: 0 }
+const FRESH  = 30_000 // a copy this young isn't fetched again for a new page
 let inflight = null
 let lastUser = null
 let changes  = 0 // a request sent before a change made here is out of date
@@ -26,8 +28,8 @@ function userKey(user) {
   return String(user._id ?? user.id ?? user.email ?? user.username ?? 'me')
 }
 
-function store(key, entries, offline = cache.key === key ? cache.offline : false) {
-  cache = { key, entries, offline }
+function store(key, entries, { offline = cache.key === key ? cache.offline : false, loadedAt = cache.key === key ? cache.loadedAt : 0 } = {}) {
+  cache = { key, entries, offline, loadedAt }
   listeners.forEach(fn => fn())
 }
 
@@ -53,7 +55,7 @@ export function refreshMangaList(user, { fresh = false } = {}) {
       const list = Array.isArray(r.data) ? r.data : []
       if (id !== newest) return inflight?.key === key ? inflight.promise : list
       if (startedAt !== changes) return refreshMangaList(user)
-      store(key, list, !!r.fromOfflineCopy)
+      store(key, list, { offline: !!r.fromOfflineCopy, loadedAt: Date.now() })
       return list
     })
     .finally(() => { if (inflight?.promise === promise) inflight = null })
@@ -153,6 +155,7 @@ export function useMangaList(user, authLoading) {
 
   useEffect(() => {
     if (authLoading || !key) return
+    if (!attempt && cache.key === key && cache.entries && !cache.offline && Date.now() - cache.loadedAt < FRESH) return
     let cancelled = false
     refreshMangaList(user).catch(err => {
       console.error(err)

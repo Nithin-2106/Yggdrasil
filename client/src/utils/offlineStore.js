@@ -16,7 +16,11 @@ function openDb() {
       if (typeof indexedDB === 'undefined') return resolve(null)
       const req = indexedDB.open(DB_NAME, 1)
       req.onupgradeneeded = () => req.result.createObjectStore(STORE)
-      req.onsuccess = () => resolve(req.result)
+      req.onsuccess = () => {
+        // Closed by the browser (storage cleared): open it again next time
+        req.result.onclose = () => { dbPromise = null }
+        resolve(req.result)
+      }
       req.onerror = () => resolve(null)
       req.onblocked = () => resolve(null)
     } catch {
@@ -26,18 +30,21 @@ function openDb() {
   return dbPromise
 }
 
+// A read that fails finds nothing; a write that fails rejects, so nobody is
+// told a change was kept when it wasn't.
 function run(mode, fn) {
-  return openDb().then(db => new Promise(resolve => {
+  return openDb().then(db => new Promise((resolve, reject) => {
+    const fail = err => (mode === 'readonly' ? resolve(undefined) : reject(err || new Error('Couldn’t save on this device')))
     if (!db) return resolve(fn(null))
     try {
       const tx = db.transaction(STORE, mode)
       const store = tx.objectStore(STORE)
       const req = fn(store)
       tx.oncomplete = () => resolve(req && 'result' in req ? req.result : undefined)
-      tx.onerror = () => resolve(undefined)
-      tx.onabort = () => resolve(undefined)
-    } catch {
-      resolve(undefined)
+      tx.onerror = () => fail(tx.error)
+      tx.onabort = () => fail(tx.error)
+    } catch (err) {
+      fail(err)
     }
   }))
 }
@@ -48,6 +55,7 @@ export async function idbGet(key) {
   return run('readonly', s => s.get(key))
 }
 
+/** Rejects when it couldn't be stored. */
 export async function idbSet(key, value) {
   const db = await openDb()
   if (!db) { memory.set(key, value); return }

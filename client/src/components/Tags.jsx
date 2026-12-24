@@ -49,6 +49,7 @@ export function TagInput({ value, onChange, entries = [] }) {
             else setText(v)
           }}
           onKeyDown={e => {
+            if (e.nativeEvent.isComposing) return
             if (e.key === 'Enter') {
               if (text.trim()) { e.preventDefault(); commit(text) }
             } else if (e.key === 'Backspace' && !text && tags.length) {

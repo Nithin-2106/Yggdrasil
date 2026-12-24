@@ -10,7 +10,7 @@ vi.mock('../../_lib/email.js', () => ({
   EmailNotConfigured: class EmailNotConfigured extends Error {},
   EmailSendFailed: class EmailSendFailed extends Error {},
   sendCodeEmail: async (to, code, purpose) => {
-    if (to.startsWith('bounce@')) {
+    if (to.startsWith('bounce@') || mailbox.down) {
       const { EmailSendFailed } = await import('../../_lib/email.js')
       throw new EmailSendFailed('Brevo 401: test')
     }
@@ -591,6 +591,17 @@ describe('Email codes', () => {
       expect((await call('verify-email', { email: details.email, code: first })).statusCode).toBe(400)
     }
     expect((await call('verify-email', { email: details.email, code: second })).statusCode).toBe(201)
+  })
+
+  it('a resend that could not be sent leaves the earlier code working', async () => {
+    await call('register', details)
+    const first = lastCode(details.email, 'signup')
+    await EmailCode.updateOne({ email: details.email }, { lastSentAt: new Date(Date.now() - 61_000) })
+    mailbox.down = true
+    const failed = await call('resend-code', { email: details.email, purpose: 'signup' })
+    mailbox.down = false
+    expect(failed.statusCode).toBeGreaterThanOrEqual(500)
+    expect((await call('verify-email', { email: details.email, code: first })).statusCode).toBe(201)
   })
 
   it('someone else registering the same email cannot finish the first sign-up', async () => {

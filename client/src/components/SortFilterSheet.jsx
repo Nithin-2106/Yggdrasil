@@ -30,7 +30,7 @@ export default function SortFilterSheet({ theme, ornaments, sort, options, dirLa
     <div
       onClick={e => e.target === e.currentTarget && onClose()}
       style={{
-        position: 'fixed', inset: 0, zIndex: 9999, background: `${C.bg}DB`,
+        position: 'fixed', inset: 0, zIndex: 500, background: `${C.bg}DB`,
         display: 'flex', alignItems: isCompact ? 'flex-end' : 'center', justifyContent: 'center',
         padding: isCompact ? 0 : 24,
       }}

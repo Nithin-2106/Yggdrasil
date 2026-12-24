@@ -2,6 +2,7 @@
 // a small Yggdrasil glyph, axe-beard corner brackets, rune-stone badges and
 // an interlaced knot rule. All drawn as SVG; no emoji, no hate-adopted symbols.
 import { C, FONT } from './theme'
+import { makeCorners } from '../../components/corners'
 
 // Valhalla's emblem: a round shield over crossed spears ("its rafters are
 // spear-shafts, its roof is thatched with shields").
@@ -30,23 +31,8 @@ export function TreeGlyph({ size = 16, color = 'currentColor', style }) {
 
 // Axe-beard brackets with a rivet in each corner (same placement as
 // Alfheim's leaf filigree, forged instead of grown).
-export function Filigree({ color = C.gold, size = 14, opacity = 0.7, inset = 6 }) {
-  const base = { position: 'absolute', width: size, height: size, opacity, pointerEvents: 'none', zIndex: 3 }
-  const corners = [
-    { top: inset, left: inset, rot: 0 },
-    { top: inset, right: inset, rot: 90 },
-    { bottom: inset, right: inset, rot: 180 },
-    { bottom: inset, left: inset, rot: 270 },
-  ]
-  return corners.map(({ rot, ...pos }, i) => (
-    <svg key={i} viewBox="0 0 24 24" aria-hidden="true" style={{ ...base, ...pos, transform: `rotate(${rot}deg)` }}
-      fill="none" stroke={color} strokeWidth="1.4" strokeLinejoin="miter">
-      <path d="M2 22V8l6-6h14" />
-      <path d="M6 22V10l4-4h12" opacity=".6" />
-      <rect x="9.6" y="9.6" width="2.8" height="2.8" transform="rotate(45 11 11)" fill={color} stroke="none" />
-    </svg>
-  ))
-}
+const corners = makeCorners(color => `<path d="M2 22V8l6-6h14"/><path d="M6 22V10l4-4h12" opacity=".6"/><rect x="9.6" y="9.6" width="2.8" height="2.8" transform="rotate(45 11 11)" fill="${color}" stroke="none"/>`)
+export function Filigree(props) { return corners(props) }
 
 // A rune carved into a small diamond stone.
 export function RuneStone({ rune, color = C.gold, size = 26 }) {

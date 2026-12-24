@@ -4,12 +4,11 @@ import { Link } from 'react-router-dom'
 
 const SHORT_STATUS = { 'Plan to Watch': 'Planned', 'Plan to Read': 'Planned' }
 
-export default function ArchiveCard({ item, color, poster, entryStatus, statusStyle, linkState, Emblem, Filigree, isCompact }) {
+export default function ArchiveCard({ item, color, poster, entryStatus, statusStyle, Emblem, Filigree, isCompact }) {
   const { title, type, year, score, detail, to } = item
   return (
     <Link
       to={to}
-      state={linkState}
       className="ar-card"
       style={{ '--tc': color }}
       aria-label={entryStatus ? `${title}, in your list: ${entryStatus}` : title}

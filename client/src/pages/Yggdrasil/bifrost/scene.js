@@ -205,7 +205,8 @@ export async function createBifrost(cv, { still: calm = false, settled = false, 
   }
 
   let resizeTimer
-  const onResize = () => { clearTimeout(resizeTimer); resizeTimer = setTimeout(() => { if (dead) return; stale = true; run() }, 160) }
+  const sized = () => !!L && L.w === (cv.clientWidth || window.innerWidth) && L.h === (cv.clientHeight || window.innerHeight)
+  const onResize = () => { clearTimeout(resizeTimer); resizeTimer = setTimeout(() => { if (dead || sized()) return; stale = true; run() }, 160) }
   const onPointer = e => { if (e.pointerType === 'mouse') { tx = e.clientX / window.innerWidth * 2 - 1; ty = e.clientY / window.innerHeight * 2 - 1 } }
   const lost = e => { e.preventDefault(); cancelAnimationFrame(raf); dead = true; onLost?.() }
   const restored = () => onRestored?.()

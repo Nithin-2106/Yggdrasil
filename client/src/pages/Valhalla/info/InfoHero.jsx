@@ -100,7 +100,6 @@ export default function InfoHero({ data, existing, entryChecked, lookupFailed, o
           )}
           <Link
             to={compareWithHref('manga', data.id ?? numericId)}
-            className="val-info-compare"
             style={{
               width: posterW, minHeight: 44, borderRadius: 999, boxSizing: 'border-box', textDecoration: 'none',
               fontFamily: FONT.display, fontSize: 10.5, fontWeight: 700, letterSpacing: '0.18em', textTransform: 'uppercase',

@@ -94,8 +94,8 @@ const importSchema = z.object({
 // can't be used to guess a password faster than the sign-in form.
 const CHECK_WINDOW_MS = 15 * 60 * 1000
 const CHECK_MAX = 5
-async function checkPassword(req, user, password) {
-  if (!user.password) return true
+async function checkPassword(user, password) {
+  if (!user.password) return
   const key = `account-password:${user._id}`
   // Recorded before checking, like the sign-in form, so requests fired at the
   // same moment can't all slip under the limit; a right password (or a
@@ -107,7 +107,6 @@ async function checkPassword(req, user, password) {
   }
   if (!await user.comparePassword(password || '')) throw new HttpError(400, 'Your current password isn’t right.')
   await removeAttempts([id])
-  return true
 }
 
 const strip = ({ _id, __v, userId, ...rest }) => rest // eslint-disable-line no-unused-vars
@@ -160,7 +159,7 @@ async function handler(req, res) {
     // the password. Other devices are signed out; this one gets a new token.
     if (action === 'password' && req.method === 'POST') {
       const { currentPassword, newPassword } = validateBody(passwordSchema, req.body)
-      await checkPassword(req, user, currentPassword)
+      await checkPassword(user, currentPassword)
       user.password = newPassword
       user.tokenVersion = (user.tokenVersion ?? 0) + 1
       await user.save()
@@ -172,7 +171,7 @@ async function handler(req, res) {
       const { newEmail: raw, password } = validateBody(emailStartSchema, req.body)
       const newEmail = raw.toLowerCase()
       if (newEmail === user.email) return res.status(400).json({ message: 'That’s already your email.' })
-      await checkPassword(req, user, password)
+      await checkPassword(user, password)
       if (await User.exists({ email: newEmail }))
         return res.status(400).json({ message: 'Another account already uses that email.' })
       await issueCode(req, newEmail, 'email-change', { userId: String(user._id) })
@@ -201,7 +200,7 @@ async function handler(req, res) {
     if (action === 'delete' && req.method === 'POST') {
       const { password, confirm } = validateBody(deleteSchema, req.body)
       if (confirm !== 'DELETE') return res.status(400).json({ message: 'Type DELETE to confirm.' })
-      await checkPassword(req, user, password)
+      await checkPassword(user, password)
       await Promise.all([
         ...Object.values(MEDIA_MODELS).map(M => M.deleteMany({ userId: user._id })),
         Top10.deleteMany({ userId: user._id }),
