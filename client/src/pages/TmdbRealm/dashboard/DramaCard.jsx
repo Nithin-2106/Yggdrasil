@@ -60,10 +60,10 @@ export default function DramaCard({ item, kind = itemKind(item), because, isComp
         }
         {/* soft shade so badges read on bright art */}
         <div style={{ position: 'absolute', inset: 0, background: `linear-gradient(180deg, rgba(${C.rgb.shade},0.45), transparent 28%, transparent 62%, rgba(${C.rgb.shade},0.7))` }} />
-        <PosterBadge color={tColor} style={{ top: 8, left: 8, fontSize: isCompact ? 8 : 9 }}>{typeLabel(type, isCompact)}</PosterBadge>
-        <ListStatusChip entry={entry} compact={isCompact} style={{ bottom: 8, left: 8, maxWidth: hasRating ? '58%' : 'calc(100% - 16px)' }} />
+        <PosterBadge color={tColor} style={{ top: 8, left: 8, fontSize: 'max(9px, var(--fs-badge))' }}>{typeLabel(type, isCompact)}</PosterBadge>
+        <ListStatusChip entry={entry} compact={isCompact} style={isCompact ? { top: 30, left: 8 } : { bottom: 8, left: 8, maxWidth: hasRating ? '58%' : 'calc(100% - 16px)' }} />
         {hasRating && (
-          <PosterBadge color={C.gold} style={{ bottom: 8, right: 8, fontSize: isCompact ? 9 : 10, fontWeight: 700 }}>
+          <PosterBadge color={C.gold} style={{ bottom: 8, right: 8, fontSize: 'max(10px, var(--fs-badge))', fontWeight: 700 }}>
             ★ {rating}
           </PosterBadge>
         )}
@@ -78,20 +78,20 @@ export default function DramaCard({ item, kind = itemKind(item), because, isComp
       </div>
       <div style={{ marginTop: 10, padding: '0 2px' }}>
         <div style={{
-          fontSize: isCompact ? 12 : 13.5, fontWeight: 600,
+          fontSize: isCompact ? 13 : 13.5, fontWeight: 600,
           color: hovered ? C.text : C.textMuted,
           transition: 'color .25s', lineHeight: 1.35,
           overflow: 'hidden', display: '-webkit-box',
           WebkitLineClamp: 2, WebkitBoxOrient: 'vertical',
         }}>{title}</div>
         <div style={{ display: 'flex', gap: 8, alignItems: 'center', marginTop: 5 }}>
-          {year && <span style={{ fontSize: 11, color: C.textDim }}>{year}</span>}
+          {year && <span style={{ fontSize: 'max(11px, var(--fs-min))', color: C.textDim }}>{year}</span>}
           {year && country && <span aria-hidden="true" style={{ width: 3, height: 3, borderRadius: '50%', background: C.textDim }} />}
           {country && (
-            <span style={{ fontSize: 10, color: tColor, opacity: .85, fontFamily: FONT.display, letterSpacing: '0.1em' }}>{country}</span>
+            <span style={{ fontSize: 'max(10px, var(--fs-min))', color: tColor, opacity: .85, fontFamily: FONT.display, letterSpacing: '0.1em' }}>{country}</span>
           )}
           {hasOrigin && kind === 'movie' && (
-            <span style={{ fontSize: 9.5, color: C.gold, opacity: .85, fontFamily: FONT.display, letterSpacing: '0.14em' }}>{words.film.toUpperCase()}</span>
+            <span style={{ fontSize: 'max(9.5px, var(--fs-badge))', color: C.gold, opacity: .85, fontFamily: FONT.display, letterSpacing: 'min(0.14em, var(--ls-max))' }}>{words.film.toUpperCase()}</span>
           )}
         </div>
         {because && (

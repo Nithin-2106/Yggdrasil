@@ -13,7 +13,7 @@ import SharedRail from '../../components/Rail'
 import { useRealm } from './realmContext'
 import { FONT } from './fonts'
 
-const CARD = { compact: { w: 112, h: 162 }, full: { w: 156, h: 225 } }
+const CARD = { compact: { w: 124, h: 178 }, full: { w: 156, h: 225 } }
 
 
 // ── Header ────────────────────────────────────────────────────────────────────
@@ -26,15 +26,15 @@ export function RailHeader({ title, rune, count, action, sub, isCompact, as: Tag
           {rune && <RuneStone rune={rune} color={C.gold} size={isCompact ? 26 : 30} />}
           <div style={{ minWidth: 0 }}>
             <Tag id={id} style={{
-              fontFamily: FONT.display, fontSize: isCompact ? 13 : 15, fontWeight: 700,
-              letterSpacing: isCompact ? '0.14em' : '0.24em', color: C.text, margin: 0,
+              fontFamily: FONT.display, fontSize: 15, fontWeight: 700,
+              letterSpacing: 'min(0.24em, var(--ls-max))', color: C.text, margin: 0,
               textTransform: 'uppercase', overflowWrap: 'anywhere',
             }}>{title}</Tag>
             {sub && <div style={{ marginTop: 3, fontFamily: FONT.story, fontStyle: 'italic', fontSize: isCompact ? 14 : 15, color: C.textMuted }}>{sub}</div>}
           </div>
           {count > 0 && (
             <span style={{
-              fontSize: 11, color: C.primary, fontFamily: FONT.display, fontWeight: 600, flexShrink: 0,
+              fontSize: 'max(11px, var(--fs-min))', color: C.primary, fontFamily: FONT.display, fontWeight: 600, flexShrink: 0,
               border: `1px solid ${C.primary}44`, padding: '2px 9px', borderRadius: 999, background: C.primarySoft,
             }}>{count}</span>
           )}
@@ -47,9 +47,9 @@ export function RailHeader({ title, rune, count, action, sub, isCompact, as: Tag
 }
 
 // ── Rail ──────────────────────────────────────────────────────────────────────
-export function Rail({ children, isCompact, label }) {
+export function Rail({ children, isCompact, label, bleed }) {
   const { C } = useRealm()
-  return <SharedRail label={label} colors={{ C, glass: C.rgb.glass }} style={{ gap: isCompact ? 10 : 16 }}>{children}</SharedRail>
+  return <SharedRail bleed={bleed} label={label} colors={{ C, glass: C.rgb.glass }} style={{ gap: isCompact ? 10 : 16 }}>{children}</SharedRail>
 }
 
 // ── Poster card ───────────────────────────────────────────────────────────────
@@ -80,18 +80,18 @@ export function PosterCard({ item, kind = 'tv', isCompact, badge, sub, note, wid
           {showType && type && (
             <span aria-hidden="true" style={{ ...chip(tColor, C), top: 7, left: 7 }}>{typeLabel(type, true)}</span>
           )}
-          {badge && <span style={{ ...chip(C.gold, C), bottom: 7, right: 7, fontSize: 9.5 }}>{badge}</span>}
+          {badge && <span style={{ ...chip(C.gold, C), bottom: 7, right: 7, fontSize: 'max(9.5px, var(--fs-badge))' }}>{badge}</span>}
           {!badge && rating && <span aria-hidden="true" style={{ ...chip(C.gold, C), bottom: 7, right: 7, fontWeight: 700 }}>★ {rating}</span>}
-          <ListStatusChip entry={entry} compact style={{ bottom: 7, left: 7 }} />
+          <ListStatusChip entry={entry} compact mark={!isCompact} style={isCompact ? { top: showType && type ? 30 : 7, left: 7 } : { bottom: 7, left: 7 }} />
           <span className="mid-pcard-glow" aria-hidden="true" />
           <span className="mid-pcard-corners" aria-hidden="true"><Filigree color={tColor} size={isCompact ? 10 : 13} opacity={0.9} /></span>
         </div>
         <div style={{ marginTop: 8, padding: '0 2px' }}>
           <div className="mid-pcard-title" style={{
-            fontSize: isCompact ? 12 : 13, fontWeight: 600, color: C.textMuted, lineHeight: 1.35,
+            fontSize: isCompact ? 13 : 13, fontWeight: 600, color: C.textMuted, lineHeight: 1.35,
             overflow: 'hidden', display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflowWrap: 'anywhere',
           }}>{title}</div>
-          <div style={{ marginTop: 4, fontSize: 11, color: C.textDim, lineHeight: 1.35, overflowWrap: 'anywhere' }}>
+          <div style={{ marginTop: 4, fontSize: 'max(11px, var(--fs-min))', color: C.textDim, lineHeight: 1.35, overflowWrap: 'anywhere' }}>
             {sub ?? [year, hasOrigin && kind === 'movie' ? words.film : null].filter(Boolean).join(' · ')}
           </div>
         </div>
@@ -102,7 +102,7 @@ export function PosterCard({ item, kind = 'tv', isCompact, badge, sub, note, wid
 
 const chip = (color, C) => ({
   position: 'absolute', padding: '2px 7px', borderRadius: 999, background: C.veil, border: `1px solid ${color}66`,
-  fontSize: 8.5, letterSpacing: '0.12em', color, fontFamily: FONT.display, fontWeight: 600, lineHeight: 1.3, whiteSpace: 'nowrap',
+  fontSize: 'max(8.5px, var(--fs-badge))', letterSpacing: 'min(0.12em, var(--ls-max))', color, fontFamily: FONT.display, fontWeight: 600, lineHeight: 1.3, whiteSpace: 'nowrap',
   maxWidth: 'calc(100% - 14px)', overflow: 'hidden', textOverflow: 'ellipsis', boxSizing: 'border-box',
 })
 
@@ -133,7 +133,7 @@ export function Notice({ text, onRetry, tone = 'error' }) {
       <span style={{ fontFamily: FONT.story, fontStyle: 'italic', fontSize: 16, color: C.textMuted, minWidth: 0 }}>{text}</span>
       {onRetry && (
         <button type="button" onClick={onRetry} style={{
-          fontFamily: FONT.display, fontSize: 10.5, fontWeight: 600, letterSpacing: '0.2em',
+          fontFamily: FONT.display, fontSize: 'max(10.5px, var(--fs-min))', fontWeight: 600, letterSpacing: 'min(0.2em, var(--ls-max))',
           color: C.gold, background: C.goldSoft, border: `1px solid ${C.borderGold}`,
           borderRadius: 999, padding: '0 18px', minHeight: 44, cursor: 'pointer', flexShrink: 0,
         }}>RETRY</button>

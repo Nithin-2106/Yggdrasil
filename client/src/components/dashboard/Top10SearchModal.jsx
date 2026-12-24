@@ -108,16 +108,16 @@ export default function Top10SearchModal({ adapter, position, region, existingId
             <div style={{ display: 'flex', alignItems: 'center', gap: 10, minWidth: 0 }}>
               <RuneStone rune={String(position)} color={C.gold} size={26} />
               <div style={{ display: 'flex', flexDirection: 'column', gap: 4, minWidth: 0 }}>
-                <span style={{ fontFamily: FONT.display, fontSize: isCompact ? 11 : 12, fontWeight: 700, letterSpacing: isCompact ? '0.18em' : '0.26em', color: C.gold, whiteSpace: 'nowrap' }}>
+                <span style={{ fontFamily: FONT.display, fontSize: 'max(12px, var(--fs-min))', fontWeight: 700, letterSpacing: 'min(0.26em, var(--ls-max))', color: C.gold, whiteSpace: 'nowrap' }}>
                   SELECT FOR SLOT {position}
                 </span>
-                <span style={{ fontFamily: FONT.display, fontSize: 9, fontWeight: 600, letterSpacing: '0.16em', color: subtitle.color, textTransform: 'uppercase' }}>
+                <span style={{ fontFamily: FONT.display, fontSize: 'max(9px, var(--fs-badge))', fontWeight: 600, letterSpacing: 'min(0.16em, var(--ls-max))', color: subtitle.color, textTransform: 'uppercase' }}>
                   {subtitle.text}
                 </span>
               </div>
             </div>
           ) : (
-            <span style={{ display: 'flex', alignItems: 'center', gap: 10, fontFamily: FONT.display, fontSize: isCompact ? 11 : 12, fontWeight: 700, letterSpacing: '0.26em', color: C.gold }}>
+            <span style={{ display: 'flex', alignItems: 'center', gap: 10, fontFamily: FONT.display, fontSize: 'max(12px, var(--fs-min))', fontWeight: 700, letterSpacing: 'min(0.26em, var(--ls-max))', color: C.gold }}>
               <RuneStone rune={String(position)} color={C.gold} size={26} />
               SELECT FOR SLOT {position}
             </span>
@@ -163,7 +163,7 @@ export default function Top10SearchModal({ adapter, position, region, existingId
           <button
             onClick={searchNow} disabled={loading || saving}
             style={{
-              fontFamily: FONT.display, fontSize: 11, fontWeight: 600, letterSpacing: '0.16em',
+              fontFamily: FONT.display, fontSize: 'max(11px, var(--fs-min))', fontWeight: 600, letterSpacing: 'min(0.16em, var(--ls-max))',
               color: C.bg, background: `linear-gradient(135deg, ${C.primary}, ${searchEnd})`,
               border: 'none', borderRadius: 999, padding: isCompact ? look.buttonPadCompact : '0 20px', minHeight: 44,
               cursor: loading || saving ? 'wait' : 'pointer', opacity: loading || saving ? 0.6 : 1,
@@ -213,12 +213,12 @@ export default function Top10SearchModal({ adapter, position, region, existingId
                   <ResultCover item={item} isCompact={isCompact} />
                   {dup && (
                     <div style={{ position: 'absolute', inset: 0, display: 'grid', placeItems: 'center' }}>
-                      <span style={{ fontFamily: FONT.display, fontSize: 9, letterSpacing: '0.12em', color: C.gold, border: `1px solid ${C.gold}66`, padding: '3px 8px', borderRadius: 999, background: C.veil }}>IN TOP 10</span>
+                      <span style={{ fontFamily: FONT.display, fontSize: 'max(9px, var(--fs-badge))', letterSpacing: 'min(0.12em, var(--ls-max))', color: C.gold, border: `1px solid ${C.gold}66`, padding: '3px 8px', borderRadius: 999, background: C.veil }}>IN TOP 10</span>
                     </div>
                   )}
                 </div>
                 <div style={{
-                  marginTop: 6, fontSize: 11.5,
+                  marginTop: 6, fontSize: 'max(11.5px, var(--fs-min))',
                   color: dup ? C.textDim : C.textMuted, lineHeight: 1.3,
                   overflow: 'hidden', display: '-webkit-box',
                   WebkitLineClamp: 2, WebkitBoxOrient: 'vertical',

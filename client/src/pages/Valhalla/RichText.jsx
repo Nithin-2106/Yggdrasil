@@ -70,7 +70,7 @@ function Spoiler({ children }) {
       aria-label="Spoiler hidden. Show it"
       style={{
         display: 'inline-flex', alignItems: 'center', gap: 6, verticalAlign: 'baseline',
-        fontFamily: FONT.display, fontSize: 10, fontWeight: 700, letterSpacing: '0.16em', textTransform: 'uppercase',
+        fontFamily: FONT.display, fontSize: 'max(10px, var(--fs-min))', fontWeight: 700, letterSpacing: 'min(0.16em, var(--ls-max))', textTransform: 'uppercase',
         color: C.red, background: C.redSoft, border: `1px dashed ${C.red}66`, borderRadius: 999,
         padding: '3px 12px', margin: '2px 0', cursor: 'pointer',
       }}
@@ -110,7 +110,7 @@ export default function RichText({ text: raw }) {
           onClick={() => setOpen(o => !o)}
           aria-expanded={open}
           className="val-x-textbtn"
-          style={{ marginTop: 10, fontFamily: FONT.display, fontSize: 10.5, fontWeight: 600, letterSpacing: '0.2em', color: C.gold, background: 'none', border: 'none', cursor: 'pointer', padding: '6px 0' }}
+          style={{ marginTop: 10, fontFamily: FONT.display, fontSize: 'max(10.5px, var(--fs-min))', fontWeight: 600, letterSpacing: 'min(0.2em, var(--ls-max))', color: C.gold, background: 'none', border: 'none', cursor: 'pointer', padding: '6px 0' }}
         >
           {open ? 'SHOW LESS' : 'READ MORE'}
         </button>

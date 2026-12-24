@@ -307,7 +307,7 @@ export default function Top10Board({ adapter, showUndo, isCompact }) {
   const { LoadError } = adapter
 
   return (
-    <section ref={sectionRef} className={`${prefix}-section`} style={sectionGap(isCompact)}>
+    <section ref={sectionRef} className={`${prefix}-section`} style={isCompact ? { marginBottom: 4 } : sectionGap(false)}>
       <SectionHeader title={labels.title} rune="ᛏ" isCompact={isCompact} right={right} />
       <div aria-live="polite" style={srOnly}>{liveMsg}</div>
       {actionError && status === 'ready' && (

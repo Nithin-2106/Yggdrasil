@@ -19,6 +19,7 @@
 .cp-wait { background: rgba(255, 255, 255, .07); }
 .cp-slot-name { min-width: 0; font: 700 15px/1.4 "Cinzel", Georgia, serif; color: var(--yf-text); overflow-wrap: anywhere; }
 .cp-slot-name a { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+@media (max-width: 1023px) { .cp-slot-name a { padding: 4px 0; } }
 .cp-slot-name button { padding: 6px 0; border: 0; background: none; font: inherit; color: var(--yf-gold); cursor: pointer; text-decoration: underline; text-underline-offset: 3px; }
 .cp-x { position: absolute; top: 4px; right: 4px; display: grid; place-items: center; width: 44px; height: 44px; padding: 0; border: 0; background: none; color: var(--yf-muted); cursor: pointer; }
 .cp-x:hover { color: var(--yf-red); }

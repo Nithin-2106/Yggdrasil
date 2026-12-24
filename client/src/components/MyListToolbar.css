@@ -46,7 +46,7 @@
   flex: none; display: inline-flex; align-items: center; gap: 8px;
   height: var(--ymt-h); padding: 0 12px 0 14px; border-radius: var(--ymt-r);
   border: 1px solid transparent; background: transparent;
-  font-family: "Cinzel", Georgia, serif; font-size: 11.5px; font-weight: 600; letter-spacing: .07em;
+  font-family: "Cinzel", Georgia, serif; font-size: max(11.5px, var(--fs-min)); font-weight: 600; letter-spacing: .07em;
   white-space: nowrap;
   /* Inactive labels in the realm's full text colour: ≥ 11:1 on the strip */
   color: var(--ymt-text);
@@ -56,7 +56,7 @@
 .ymt-tab-rune { font-size: 13px; line-height: 1; color: var(--tc); }
 .ymt-tab-count {
   min-width: 24px; padding: 3px 7px; border-radius: 999px; text-align: center;
-  font-size: 10.5px; font-weight: 700; letter-spacing: .02em; line-height: 1.1; font-variant-numeric: tabular-nums;
+  font-size: max(10.5px, var(--fs-min)); font-weight: 700; letter-spacing: .02em; line-height: 1.1; font-variant-numeric: tabular-nums;
   color: var(--ymt-muted);
   background: rgba(255, 255, 255, 0.07);
 }
@@ -102,7 +102,7 @@
   position: relative; display: inline-flex; align-items: center; justify-content: center; gap: 8px;
   height: var(--ymt-h); padding: 0 14px; border-radius: var(--ymt-r);
   border: 1px solid var(--ymt-edge); background: var(--ymt-glass); color: var(--ymt-text);
-  font-family: "Cinzel", Georgia, serif; font-size: 11.5px; font-weight: 600; letter-spacing: .06em; white-space: nowrap;
+  font-family: "Cinzel", Georgia, serif; font-size: max(11.5px, var(--fs-min)); font-weight: 600; letter-spacing: .06em; white-space: nowrap;
   transition: border-color .2s, background-color .2s, color .2s, transform .2s var(--ymt-ease);
 }
 .ymt-btn:hover { border-color: color-mix(in srgb, var(--ymt-gold) 55%, transparent); }
@@ -147,7 +147,7 @@
   transition: border-color .2s, background-color .2s;
 }
 .ymt-tag:hover { border-color: var(--ymt-accent); }
-.ymt-tag-k { font-family: "Cinzel", Georgia, serif; font-size: 9.5px; letter-spacing: .2em; text-transform: uppercase; color: var(--ymt-muted); }
+.ymt-tag-k { font-family: "Cinzel", Georgia, serif; font-size: max(9.5px, var(--fs-min)); letter-spacing: min(0.2em, var(--ls-max)); text-transform: uppercase; color: var(--ymt-muted); }
 .ymt-tag-v { font-size: 14px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
 .ymt-tag-x { display: inline-grid; place-items: center; width: 20px; height: 20px; border-radius: 50%; background: color-mix(in srgb, var(--ymt-accent) 20%, transparent); flex: none; }
 
@@ -159,7 +159,7 @@
 .ymt-meta-end { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; justify-content: flex-end; margin-left: auto; min-width: 0; }
 .ymt-count {
   display: inline-flex; align-items: center; gap: 6px; white-space: nowrap;
-  font-family: "Cinzel", Georgia, serif; font-size: 11px; font-weight: 600; letter-spacing: .14em; text-transform: uppercase;
+  font-family: "Cinzel", Georgia, serif; font-size: max(11px, var(--fs-min)); font-weight: 600; letter-spacing: min(0.14em, var(--ls-max)); text-transform: uppercase;
   color: var(--ymt-muted);
 }
 .ymt-count b { color: var(--ymt-gold); font-weight: 700; }
@@ -172,9 +172,10 @@
 
 /* ── Phones and tablets ──────────────────────────────────────────────────── */
 @media (max-width: 1023px) {
-  .ymt { --ymt-h: 44px; gap: 12px; }
+  .ymt { --ymt-h: 44px; --ymt-glass: color-mix(in srgb, var(--ymt-surface) 96%, transparent); gap: 12px; }
   .ymt-tabs { width: 100%; }
   .ymt-tab { padding: 0 12px; }
+  .ymt .ymt-tab, .ymt .ymt-btn { font-size: 14px; letter-spacing: .02em; }
   /* Filter | Sort | List/Covers on one line, Pick / Gaps on the next */
   .ymt-bar { flex-wrap: wrap; gap: 8px; }
   .ymt-search { flex: 1 1 0; max-width: none; }
@@ -182,7 +183,8 @@
   .ymt-tools { display: contents; }
   .ymt-sort { width: var(--ymt-h); padding: 0; }
   .ymt-sort .ymt-btn-text { display: none; }
-  .ymt-seg button { width: 40px; }
+  .ymt-seg { padding: 0; }
+  .ymt-seg button { width: 46px; border-radius: calc(var(--ymt-r) - 1px); }
   .ymt-actions { flex: 1 1 100%; display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 8px; }
   .ymt-actions .ymt-btn { min-width: 0; }
   .ymt-actions .ymt-btn span { overflow: hidden; text-overflow: ellipsis; }

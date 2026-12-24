@@ -87,7 +87,7 @@
 
 @media (max-width: 760px) {
   .mid-ring { opacity: .035; animation-duration: 420s; }
-  .mid-moon { left: calc(88vw - 20px); top: 12vh; width: 40px; height: 40px; }
+  .mid-moon { left: auto; right: 7vw; top: calc(108px + env(safe-area-inset-top, 0px)); width: 42px; height: 42px; }
   .mid-moon-halo { inset: -90px; }
   .mid-moon-disc { box-shadow: inset -13px -3px 0 rgba(10,24,34,.78), 0 0 24px rgba(255,244,214,.35); }
   .mid-cloud-b, .mid-coil-c { display: none; }

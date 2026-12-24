@@ -170,9 +170,11 @@
 }
 @media (max-width: 374px) {
   .sg { --gut: 14px; }
-  .sg-bar nav { gap: 11px; }
+  .sg-bar { gap: 4px; }
+  .sg-bar nav { gap: 9px; }
   .sg-bar nav a { font-size: 14px; }
-  .sg-home { min-width: 30px; }
+  .sg-home { min-width: 26px; }
+  .sg-bar .profile-icon { width: 40px; height: 40px; }
   .sg .sg-realms button { font-size: 14px; }
 }
 @media (prefers-reduced-motion: reduce) { .sg-skel { animation: none; } .sg * { transition: none !important; } }

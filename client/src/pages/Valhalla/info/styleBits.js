@@ -3,7 +3,7 @@
 // (kept apart from the components for fast refresh).
 import { C, FONT } from '../theme'
 
-export const tinyLabel = { fontSize: 9.5, letterSpacing: '0.28em', color: C.textMuted, fontFamily: FONT.display, fontWeight: 600, textTransform: 'uppercase', marginBottom: 6 }
+export const tinyLabel = { fontSize: 'max(9.5px, var(--fs-min))', letterSpacing: 'min(0.28em, var(--ls-max))', color: C.textMuted, fontFamily: FONT.display, fontWeight: 600, textTransform: 'uppercase', marginBottom: 6 }
 
 export const shimmerBg = {
   background: `linear-gradient(110deg, ${C.surface} 30%, ${C.surfaceHover} 50%, ${C.surface} 70%)`,

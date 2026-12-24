@@ -27,7 +27,7 @@ export function InlineError({ text, onRetry, isCompact }) {
       <span style={{ fontFamily: FONT.story, fontStyle: 'italic', fontSize: 16, color: C.textMuted, minWidth: 0 }}>{text}</span>
       {onRetry && (
         <button type="button" onClick={onRetry} style={{
-          fontFamily: FONT.display, fontSize: 10.5, fontWeight: 600, letterSpacing: '0.2em',
+          fontFamily: FONT.display, fontSize: 'max(10.5px, var(--fs-min))', fontWeight: 600, letterSpacing: 'min(0.2em, var(--ls-max))',
           color: C.gold, background: C.goldSoft, border: `1px solid ${C.borderGold}`,
           borderRadius: 999, padding: '0 18px', minHeight: 44, cursor: 'pointer', flexShrink: 0,
         }}>RETRY</button>

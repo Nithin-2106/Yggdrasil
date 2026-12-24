@@ -86,7 +86,7 @@ export function HeroBanner({ extras, isCompact }) {
  * the Dashboard's section header, so this row looks like every other one.
  */
 export function ComingSoon({ extras, isCompact, Header }) {
-  const width = isCompact ? 112 : 150
+  const width = isCompact ? 124 : 150
   const items = visibleMedia(extras.data?.upcoming || [])
   if (extras.status === 'error') {
     return (
@@ -101,7 +101,7 @@ export function ComingSoon({ extras, isCompact, Header }) {
     <section className="val-section" style={{ marginBottom: isCompact ? 44 : 64 }} aria-label="Coming soon">
       <Header title="Coming Soon" rune="ᚾ" count={items.length} right={<SeeAllLink to="/valhalla?page=Archive&tab=upcoming" label="See all upcoming manga" />} isCompact={isCompact} />
       {extras.status === 'loading' ? <RailSkeleton width={width} count={isCompact ? 4 : 7} gap={isCompact ? 10 : 14} /> : (
-        <Rail label="Coming soon" gap={isCompact ? 10 : 14}>
+        <Rail bleed label="Coming soon" gap={isCompact ? 10 : 14}>
           {items.map(m => {
             const when = startsText(m.startDate)
             const exact = fuzzyDateText(m.startDate)
@@ -109,7 +109,7 @@ export function ComingSoon({ extras, isCompact, Header }) {
               <CoverCard
                 key={m.id} item={m} width={width} isCompact={isCompact}
                 label={`starts ${when}`}
-                corner={<span aria-hidden="true" style={{ position: 'absolute', bottom: 7, right: 7, maxWidth: 'calc(100% - 14px)', boxSizing: 'border-box', padding: '2px 8px', borderRadius: 999, background: C.veil, border: `1px solid ${C.gold}66`, color: C.gold, fontFamily: FONT.display, fontSize: 9, fontWeight: 700, letterSpacing: '0.1em', lineHeight: 1.4, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{when}</span>}
+                corner={<span aria-hidden="true" style={{ position: 'absolute', bottom: 7, right: 7, maxWidth: 'calc(100% - 14px)', boxSizing: 'border-box', padding: '2px 8px', borderRadius: 999, background: C.veil, border: `1px solid ${C.gold}66`, color: C.gold, fontFamily: FONT.display, fontSize: 'max(9px, var(--fs-badge))', fontWeight: 700, letterSpacing: '0.1em', lineHeight: 1.4, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{when}</span>}
                 sub={[detectMangaType(m), exact && exact !== when ? exact : m.popularity ? `${m.popularity.toLocaleString()} waiting` : null].filter(Boolean).join(' · ')}
               />
             )

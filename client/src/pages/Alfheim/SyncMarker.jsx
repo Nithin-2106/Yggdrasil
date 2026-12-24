@@ -18,7 +18,7 @@ export function SyncMarker({ entry, compact = false }) {
       title="Saved on this device. It will sync when you're back online."
       style={{
         display: 'inline-flex', alignItems: 'center', gap: 4, flexShrink: 0,
-        fontFamily: FONT.display, fontSize: compact ? 9 : 9.5, fontWeight: 600,
+        fontFamily: FONT.display, fontSize: 'max(9.5px, var(--fs-min))', fontWeight: 600,
         letterSpacing: '0.1em', textTransform: 'uppercase', whiteSpace: 'nowrap',
         color: C.crystal, opacity: 0.9,
       }}

@@ -47,13 +47,13 @@ function PageTitle({ activePage }) {
     <div style={{ marginBottom: 14 }}>
       <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginBottom: 8 }}>
         <span aria-hidden="true" style={{ width: 26, height: 1, background: `linear-gradient(90deg, transparent, ${C.gold})` }} />
-        <div style={{ fontSize: 10, letterSpacing: 'min(0.45em, 0.9vw)', color: C.gold, textTransform: 'uppercase', fontFamily: FONT.display, fontWeight: 600, whiteSpace: 'nowrap' }}>
+        <div style={{ fontSize: 'max(10px, var(--fs-min))', letterSpacing: 'min(0.45em, 0.9vw)', color: C.gold, textTransform: 'uppercase', fontFamily: FONT.display, fontWeight: 600, whiteSpace: 'nowrap' }}>
           Hall of the Chosen · Manga
         </div>
       </div>
 
       <h1 key={title} className="val-title-glow" style={{
-        fontFamily: FONT.deco, fontSize: 'clamp(26px, 3.4vw, 42px)', fontWeight: 700, letterSpacing: '0.14em',
+        fontFamily: FONT.deco, fontSize: 'clamp(26px, 3.4vw, 42px)', fontWeight: 700, letterSpacing: 'min(0.14em, var(--ls-max))',
         margin: 0, lineHeight: 1.1,
         fontVariantLigatures: 'no-common-ligatures no-discretionary-ligatures',
       }}>
@@ -78,7 +78,7 @@ function SignInPrompt({ onSignIn }) {
       <button
         onClick={onSignIn}
         style={{
-          fontFamily: FONT.display, fontSize: 11, fontWeight: 600, letterSpacing: '0.24em',
+          fontFamily: FONT.display, fontSize: 'max(11px, var(--fs-min))', fontWeight: 600, letterSpacing: 'min(0.24em, var(--ls-max))',
           color: C.bg, background: `linear-gradient(135deg, ${C.gold}, #E2A954)`,
           border: 'none', borderRadius: 999, padding: '13px 30px', minHeight: 44, cursor: 'pointer',
           boxShadow: `0 0 26px ${C.gold}33`,

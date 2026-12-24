@@ -65,7 +65,7 @@ export default function InfoHero({ view, onTrailer }) {
         </ul>
         <div>
           <h2>{title}{year && <span> ({year})</span>}</h2>
-          {subtitles.map((s, i) => <p key={s} className={i ? 'nf-native' : 'nf-alt'}>{s}</p>)}
+          {[...new Set(subtitles)].filter(s => s.toLowerCase() !== title.toLowerCase()).map((s, i) => <p key={s} className={i ? 'nf-native' : 'nf-alt'}>{s}</p>)}
         </div>
         <dl className="nf-stats">
           {!phone && score}

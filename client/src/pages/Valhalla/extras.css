@@ -23,7 +23,7 @@
   overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow-wrap: anywhere;
 }
 .val-x-card-sub {
-  margin-top: 4px; font-size: 11px; color: #8C7B6E; line-height: 1.35; font-family: "Cinzel", Georgia, serif; letter-spacing: .05em;
+  margin-top: 4px; font-size: max(11px, var(--fs-min)); color: #8C7B6E; line-height: 1.35; font-family: "Cinzel", Georgia, serif; letter-spacing: .05em;
   overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow-wrap: anywhere;
 }
 /* on hover the card lifts, its art glows from below in the card colour
@@ -43,20 +43,20 @@
 /* ── links and buttons ── */
 .val-x-btn {
   display: inline-flex; align-items: center; justify-content: center; gap: 10px; min-height: 44px; padding: 0 26px; border-radius: 999px;
-  font-family: "Cinzel", Georgia, serif; font-size: 11px; font-weight: 600; letter-spacing: .2em; text-transform: uppercase;
+  font-family: "Cinzel", Georgia, serif; font-size: max(11px, var(--fs-min)); font-weight: 600; letter-spacing: min(0.2em, var(--ls-max)); text-transform: uppercase;
   color: #F5CF78; background: rgba(245,207,120,0.14); border: 1px solid rgba(245,207,120,0.28); cursor: pointer;
 }
 .val-x-btn:hover:not(:disabled) { border-color: rgba(245,207,120,0.7); }
 .val-x-btn:disabled { opacity: .65; cursor: wait; }
 .val-x-back {
-  font-family: "Cinzel", Georgia, serif; font-size: 11px; font-weight: 600; letter-spacing: .24em; color: #C2B3A6;
+  font-family: "Cinzel", Georgia, serif; font-size: max(11px, var(--fs-min)); font-weight: 600; letter-spacing: min(0.24em, var(--ls-max)); color: #C2B3A6;
   background: rgba(26,18,14,0.6); border: 1px solid rgba(255,255,255,0.08); border-radius: 999px; cursor: pointer;
   padding: 0 18px 0 14px; min-height: 38px; display: inline-flex; align-items: center; gap: 8px; transition: color .2s, border-color .2s;
 }
 .val-x-back:hover { color: #F5CF78; border-color: rgba(245,207,120,0.28); }
 .val-x-chip {
   display: inline-flex; align-items: center; gap: 6px; min-height: 36px; padding: 0 14px; border-radius: 999px; box-sizing: border-box; cursor: pointer;
-  font-family: "Cinzel", Georgia, serif; font-size: 10.5px; font-weight: 600; letter-spacing: .12em; text-transform: uppercase; white-space: nowrap;
+  font-family: "Cinzel", Georgia, serif; font-size: max(10.5px, var(--fs-min)); font-weight: 600; letter-spacing: min(0.12em, var(--ls-max)); text-transform: uppercase; white-space: nowrap;
   color: #C2B3A6; background: rgba(16,11,8,0.6); border: 1px solid rgba(245,207,120,0.2); text-decoration: none; transition: color .2s, border-color .2s, background .2s;
 }
 .val-x-chip:hover { color: #F6EFE8; border-color: rgba(245,207,120,0.55); }

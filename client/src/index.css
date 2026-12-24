@@ -3,3 +3,10 @@
    wheel, touch, trackpad and keyboard, only the bar itself is hidden. */
 html, body, * { scrollbar-width: none; -ms-overflow-style: none; }
 html::-webkit-scrollbar, body::-webkit-scrollbar, *::-webkit-scrollbar { display: none; width: 0; height: 0; }
+
+/* The smallest text there may be. On a desktop small lettering keeps its own
+   size; on phones and tablets it is lifted to one that reads at arm's length:
+   font-size: max(9px, var(--fs-min)), or --fs-badge for tags on a cover.
+   Wide-set capitals draw closer together there too (--ls-max). */
+:root { --fs-min: 0px; --fs-badge: 0px; --ls-max: 1em; }
+@media (max-width: 1023px) { :root { --fs-min: 12px; --fs-badge: 11px; --ls-max: .06em; } }

@@ -20,7 +20,7 @@ function RetryButton({ onClick, small = false }) {
       onClick={onClick}
       style={{
         display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: 8, flexShrink: 0,
-        fontFamily: FONT.display, fontSize: small ? 10.5 : 11, fontWeight: 600, letterSpacing: '0.2em',
+        fontFamily: FONT.display, fontSize: 'max(11px, var(--fs-min))', fontWeight: 600, letterSpacing: 'min(0.2em, var(--ls-max))',
         color: C.primary, background: C.primarySoft,
         border: `1px solid ${C.primary}55`, borderRadius: 999,
         padding: small ? '0 16px' : '0 24px', minHeight: 44, cursor: 'pointer',

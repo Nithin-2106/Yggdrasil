@@ -40,7 +40,7 @@ export function createTop10({ C, short, rules, words, typeColor, typeLabel, dete
       ...kindField(tabs[0].kind && itemKind(item)),
     }),
     cardTone:  entry => (entry.type ? typeColor(entry.type) : C.textDim),
-    cardBadge: (entry, isCompact) => (entry.type ? { text: typeLabel(entry.type, isCompact), style: { fontSize: isCompact ? 8 : 9 } } : null),
+    cardBadge: (entry, isCompact) => (entry.type ? { text: typeLabel(entry.type, isCompact), style: { fontSize: 'max(9px, var(--fs-badge))' } } : null),
     PosterLink, Cover,
     // Tab-locked: the Korean Top 10 can only ever surface Korean results
     search: async (q, region) => {

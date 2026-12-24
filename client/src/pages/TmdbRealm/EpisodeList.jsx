@@ -3,6 +3,7 @@
 // episode's number, title, air date ("Upcoming" for future ones), runtime,
 // TMDB rating, still and a short overview. Episodes up to your progress are
 // marked watched.
+import { srOnly } from '../../components/dashboard/dashKit'
 import { useEffect, useMemo, useState } from 'react'
 import { withCache } from '../../utils/apiCache'
 import { tmdbImg } from './entryShared'
@@ -120,7 +121,7 @@ export default function EpisodeList({ tvId, seasons, entry, isCompact }) {
       {episodes.length > FIRST && (
         <div style={{ marginTop: 14 }}>
           <button type="button" onClick={() => setShowAll(v => !v)} aria-expanded={showAll}
-            style={{ fontFamily: FONT.display, fontSize: 11, fontWeight: 600, letterSpacing: '0.2em', color: C.primary, background: C.primarySoft, border: `1px solid ${C.primary}44`, borderRadius: 999, padding: '0 24px', minHeight: 44, cursor: 'pointer' }}>
+            style={{ fontFamily: FONT.display, fontSize: 'max(11px, var(--fs-min))', fontWeight: 600, letterSpacing: 'min(0.2em, var(--ls-max))', color: C.primary, background: C.primarySoft, border: `1px solid ${C.primary}44`, borderRadius: 999, padding: '0 24px', minHeight: 44, cursor: 'pointer' }}>
             {showAll ? 'SHOW FEWER' : `SHOW ALL ${episodes.length} EPISODES`}
           </button>
         </div>
@@ -155,19 +156,19 @@ function EpisodeRow({ ep, future, watched, isCompact }) {
       </div>
       <div style={{ minWidth: 0, display: 'flex', flexDirection: 'column', gap: 5 }}>
         <div style={{ display: 'flex', alignItems: 'baseline', gap: 8, flexWrap: 'wrap', minWidth: 0 }}>
-          <span style={{ fontFamily: FONT.display, fontSize: 11, fontWeight: 700, letterSpacing: '0.14em', color: C.gold, flexShrink: 0 }}>E{ep.episode_number}</span>
+          <span style={{ fontFamily: FONT.display, fontSize: 'max(11px, var(--fs-min))', fontWeight: 700, letterSpacing: 'min(0.14em, var(--ls-max))', color: C.gold, flexShrink: 0 }}>E{ep.episode_number}</span>
           <span style={{ fontSize: isCompact ? 14 : 15, fontWeight: 600, color: C.text, lineHeight: 1.3, overflowWrap: 'anywhere' }}>{ep.name || `Episode ${ep.episode_number}`}</span>
         </div>
-        <div style={{ display: 'flex', alignItems: 'center', gap: '4px 12px', flexWrap: 'wrap', fontSize: 11.5, color: C.textDim }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: '4px 12px', flexWrap: 'wrap', fontSize: 'max(11.5px, var(--fs-min))', color: C.textDim }}>
           {ep.air_date && <span>{formatDay(ep.air_date)}</span>}
           {future && (
-            <span style={{ fontFamily: FONT.display, fontSize: 9.5, fontWeight: 600, letterSpacing: '0.14em', textTransform: 'uppercase', color: C.primary, padding: '2px 8px', borderRadius: 999, border: `1px solid ${C.primary}55`, background: C.primarySoft }}>
+            <span style={{ fontFamily: FONT.display, fontSize: 'max(9.5px, var(--fs-badge))', fontWeight: 600, letterSpacing: 'min(0.14em, var(--ls-max))', textTransform: 'uppercase', color: C.primary, padding: '2px 8px', borderRadius: 999, border: `1px solid ${C.primary}55`, background: C.primarySoft }}>
               Upcoming{ep.air_date ? ` · ${countdownText(ep.air_date)}` : ''}
             </span>
           )}
           {ep.runtime > 0 && <span>{ep.runtime} min</span>}
           {rating && <span style={{ color: C.gold, fontWeight: 700 }}>★ {rating}</span>}
-          {watched && <span style={{ color: C.gold, fontFamily: FONT.display, letterSpacing: '0.1em', fontSize: 10 }}>WATCHED</span>}
+          {watched && <span style={isCompact ? srOnly : { color: C.gold, fontFamily: FONT.display, letterSpacing: '0.1em', fontSize: 10 }}>WATCHED</span>}
         </div>
         {overview && (
           <p id={overviewId} style={{
@@ -177,7 +178,7 @@ function EpisodeRow({ ep, future, watched, isCompact }) {
         )}
         {long && (
           <button type="button" className="mid-tap" onClick={() => setOpen(o => !o)} aria-expanded={open} aria-controls={overviewId}
-            style={{ alignSelf: 'flex-start', fontFamily: FONT.display, fontSize: 10, fontWeight: 600, letterSpacing: '0.18em', color: C.gold, background: 'none', border: 'none', cursor: 'pointer', padding: '4px 0' }}>
+            style={{ alignSelf: 'flex-start', fontFamily: FONT.display, fontSize: 'max(10px, var(--fs-min))', fontWeight: 600, letterSpacing: 'min(0.18em, var(--ls-max))', color: C.gold, background: 'none', border: 'none', cursor: 'pointer', padding: '4px 0' }}>
             {open ? 'LESS' : 'MORE'}
           </button>
         )}

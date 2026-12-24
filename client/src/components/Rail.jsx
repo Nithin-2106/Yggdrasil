@@ -29,9 +29,10 @@ function Arrow({ side, top, onClick, label }) {
 /**
  * colors: { C, glass } — the realm's palette and the "r,g,b" behind the arrows
  * storeKey: remembers how far it was scrolled under this name, for this tab
+ * bleed: on a phone it runs to both edges of the screen (rows that sit straight on the page)
  * style: the row's own gap and padding
  */
-export default function Rail({ children, label, colors: { C, glass }, storeKey, style }) {
+export default function Rail({ children, label, colors: { C, glass }, storeKey, style, bleed }) {
   const ref = useRef(null)
   const [edges, setEdges] = useState({ left: false, right: false })
   const arrowTop = useRailArrowTop(ref, '40%')
@@ -116,7 +117,7 @@ export default function Rail({ children, label, colors: { C, glass }, storeKey, 
 
   const row = label || 'row'
   return (
-    <div className="rail" style={{ '--rl-c': C.gold, '--rl-line': C.borderGold, '--rl-glass': `rgb(${glass})` }}>
+    <div className={`rail${bleed ? ' is-bleed' : ''}`} style={{ '--rl-c': C.gold, '--rl-line': C.borderGold, '--rl-glass': `rgb(${glass})` }}>
       {edges.left && <Arrow side="left" top={arrowTop} onClick={() => go(-1)} label={`Scroll ${row} left`} />}
       <div ref={ref} className="rail-row" role="group" aria-label={label} style={style}>{children}</div>
       {edges.right && <Arrow side="right" top={arrowTop} onClick={() => go(1)} label={`Scroll ${row} right`} />}

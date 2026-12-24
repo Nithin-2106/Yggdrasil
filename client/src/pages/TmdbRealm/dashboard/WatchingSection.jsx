@@ -67,10 +67,10 @@ function WatchingCard({ drama, next, onEdit, isCompact }) {
           : <Placeholder size={isCompact ? 26 : 34} />
         }
         <div style={{ position: 'absolute', inset: 0, background: `linear-gradient(180deg, rgba(${C.rgb.shade},0.45), transparent 30%, transparent 55%, rgba(${C.rgb.shade},0.85))` }} />
-        <PosterBadge color={tColor} style={{ top: 8, left: 8, fontSize: isCompact ? 8 : 9 }}>{typeLabel(type, isCompact)}</PosterBadge>
+        <PosterBadge color={tColor} style={{ top: 8, left: 8, fontSize: 'max(9px, var(--fs-badge))' }}>{typeLabel(type, isCompact)}</PosterBadge>
         {airs && (
           <PosterBadge color={C.aurora} style={{
-            top: isCompact ? 30 : 34, left: 8, fontSize: isCompact ? 8 : 9, maxWidth: 'calc(100% - 16px)',
+            top: isCompact ? 30 : 34, left: 8, fontSize: 'max(9px, var(--fs-min))', maxWidth: 'calc(100% - 16px)',
             overflow: 'hidden', textOverflow: 'ellipsis', display: 'inline-flex', alignItems: 'center', gap: 5, boxSizing: 'border-box',
           }}>
             <span aria-hidden="true" style={{ width: 5, height: 5, borderRadius: '50%', flexShrink: 0, background: C.aurora, boxShadow: `0 0 6px ${C.aurora}` }} />
@@ -79,8 +79,8 @@ function WatchingCard({ drama, next, onEdit, isCompact }) {
         )}
         {ep.show && (
           <div style={{ position: 'absolute', left: 10, right: 10, bottom: 10, display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', fontFamily: FONT.display }}>
-            <span style={{ fontSize: isCompact ? 9 : 10, letterSpacing: '0.18em', color: C.primary }}>{seasonNo ? `S${seasonNo} · EP` : 'EP'}</span>
-            <span style={{ fontSize: isCompact ? 12 : 14, fontWeight: 700, color: C.text }}>
+            <span style={{ fontSize: 'max(10px, var(--fs-badge))', letterSpacing: 'min(0.18em, var(--ls-max))', color: C.primary }}>{seasonNo ? `S${seasonNo} · EP` : 'EP'}</span>
+            <span style={{ fontSize: isCompact ? 13 : 14, fontWeight: 700, color: C.text }}>
               {ep.current}
               {ep.hasTotal && <span style={{ color: C.textMuted, fontWeight: 400 }}> / {ep.total}</span>}
             </span>
@@ -101,7 +101,7 @@ function WatchingCard({ drama, next, onEdit, isCompact }) {
         </div>
       )}
       <div style={{
-        marginTop: 8, fontSize: isCompact ? 12 : 13, fontWeight: 600,
+        marginTop: 8, fontSize: isCompact ? 13 : 13, fontWeight: 600,
         color: hovered ? C.text : C.textMuted,
         transition: 'color .3s', lineHeight: 1.3,
         overflow: 'hidden', display: '-webkit-box',

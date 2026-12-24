@@ -55,10 +55,10 @@ export default function AnimeCard({ item, isCompact, note }) {
         }
         {/* soft shade so badges read on bright art */}
         <div style={{ position: 'absolute', inset: 0, background: 'linear-gradient(180deg, rgba(7,11,22,0.45), transparent 28%, transparent 62%, rgba(7,11,22,0.7))' }} />
-        <PosterBadge color={fColor} style={{ top: 8, left: 8, fontSize: isCompact ? 8 : 9 }}>{format}</PosterBadge>
+        <PosterBadge color={fColor} style={{ top: 8, left: 8, fontSize: 'max(9px, var(--fs-badge))' }}>{format}</PosterBadge>
         <InListChip anilistId={item.id} compact={isCompact} style={{ top: isCompact ? 30 : 33, left: 8 }} />
         {hasScore && (
-          <PosterBadge color={C.gold} style={{ bottom: 8, right: 8, fontSize: isCompact ? 9 : 10, fontWeight: 700 }}>
+          <PosterBadge color={C.gold} style={{ bottom: 8, right: 8, fontSize: 'max(10px, var(--fs-badge))', fontWeight: 700 }}>
             ★ {score}
           </PosterBadge>
         )}
@@ -73,17 +73,17 @@ export default function AnimeCard({ item, isCompact, note }) {
       </div>
       <div style={{ marginTop: 10, padding: '0 2px' }}>
         <div style={{
-          fontSize: isCompact ? 12 : 13.5, fontWeight: 600,
+          fontSize: isCompact ? 13 : 13.5, fontWeight: 600,
           color: hovered ? C.text : C.textMuted,
           transition: 'color .25s', lineHeight: 1.35,
           overflow: 'hidden', display: '-webkit-box',
           WebkitLineClamp: 2, WebkitBoxOrient: 'vertical',
         }}>{title}</div>
         <div style={{ display: 'flex', gap: 8, alignItems: 'center', marginTop: 5 }}>
-          {year && <span style={{ fontSize: 11, color: C.textDim }}>{year}</span>}
+          {year && <span style={{ fontSize: 'max(11px, var(--fs-min))', color: C.textDim }}>{year}</span>}
           {year && item.episodes > 0 && <span aria-hidden="true" style={{ width: 3, height: 3, borderRadius: '50%', background: C.textDim }} />}
           {item.episodes > 0 && (
-            <span style={{ fontSize: 10, color: fColor, opacity: .85, fontFamily: FONT.display, letterSpacing: '0.08em' }}>{item.episodes} eps</span>
+            <span style={{ fontSize: 'max(10px, var(--fs-min))', color: fColor, opacity: .85, fontFamily: FONT.display, letterSpacing: '0.08em' }}>{item.episodes} eps</span>
           )}
         </div>
         {note && (

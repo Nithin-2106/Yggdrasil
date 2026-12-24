@@ -77,7 +77,7 @@
 
 @media (max-width: 760px) {
   .jot-ring { opacity: .035; animation-duration: 420s; }
-  .jot-moon { left: calc(84vw - 20px); top: 11vh; width: 40px; height: 40px; }
+  .jot-moon { left: auto; right: 7vw; top: calc(108px + env(safe-area-inset-top, 0px)); width: 42px; height: 42px; }
   .jot-moon-halo { inset: -90px; }
   .jot-moon-disc { box-shadow: 0 0 26px rgba(205,214,240,.35); }
   .jot-aurora-b { display: none; }

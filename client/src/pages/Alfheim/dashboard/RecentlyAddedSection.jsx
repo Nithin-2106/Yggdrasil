@@ -49,12 +49,12 @@ function RecentlyAddedCard({ anime, isCompact }) {
         <div style={{
           fontSize: isCompact ? 13 : 14.5, fontWeight: 600,
           color: hovered ? C.text : C.textMuted,
-          transition: 'color .25s', whiteSpace: 'nowrap',
-          overflow: 'hidden', textOverflow: 'ellipsis',
+          transition: 'color .25s', overflow: 'hidden',
+          ...(isCompact ? { display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', lineHeight: 1.3, overflowWrap: 'anywhere' } : { whiteSpace: 'nowrap', textOverflow: 'ellipsis' }),
         }}>{anime.title}</div>
-        <div style={{ fontSize: 11, color: C.textDim, marginTop: 5, display: 'flex', gap: 10, letterSpacing: '0.04em', alignItems: 'center', minWidth: 0, overflow: 'hidden', whiteSpace: 'nowrap' }}>
+        <div style={{ fontSize: 'max(11px, var(--fs-min))', color: C.textDim, marginTop: 5, display: 'flex', gap: 10, letterSpacing: '0.04em', alignItems: 'center', minWidth: 0, overflow: 'hidden', whiteSpace: 'nowrap' }}>
           {anime.format && <span style={{ color: C.primary, opacity: .8, fontFamily: FONT.display, letterSpacing: '0.1em' }}>{anime.format}</span>}
-          {anime.year && <span>{anime.year}</span>}
+          {!isCompact && anime.year && <span>{anime.year}</span>}
           {!isCompact && anime.genres?.[0] && <span>{anime.genres[0]}</span>}
           {anime.pendingSync
             ? <SyncMarker entry={anime} compact={isCompact} />
@@ -69,12 +69,12 @@ function RecentlyAddedCard({ anime, isCompact }) {
           textShadow: `0 0 12px ${ratingColor(anime.rating)}66`, fontFamily: FONT.display, flexShrink: 0,
         }}>
           {anime.rating}
-          <span style={{ fontSize: 9, color: C.textDim, fontWeight: 400 }}>/10</span>
+          <span style={{ fontSize: 'max(9px, var(--fs-min))', color: C.textDim, fontWeight: 400 }}>/10</span>
           <span style={srOnly}>, {ratingLabel(anime.rating)}</span>
         </div>
       )}
       <div style={{
-        fontSize: isCompact ? 8.5 : 10, fontWeight: 600, letterSpacing: '0.1em', color: sc,
+        fontSize: 'max(10px, var(--fs-badge))', fontWeight: 600, letterSpacing: '0.1em', color: sc,
         padding: isCompact ? '4px 7px' : '5px 12px', borderRadius: 999,
         border: `1px solid ${sc}44`, background: `${sc}12`,
         minWidth: isCompact ? 62 : 112, textAlign: 'center', boxSizing: 'border-box',

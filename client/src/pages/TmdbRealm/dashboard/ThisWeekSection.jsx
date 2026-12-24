@@ -29,7 +29,7 @@ function ThisWeekDay({ day, items, isCompact }) {
       opacity: items.length ? 1 : 0.6,
     }}>
       <div style={{ display: 'flex', alignItems: 'baseline', justifyContent: 'space-between', gap: 8, marginBottom: 10 }}>
-        <span style={{ fontFamily: FONT.display, fontSize: isCompact ? 10 : 11, fontWeight: 700, letterSpacing: '0.18em', textTransform: 'uppercase', color: accent, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+        <span style={{ fontFamily: FONT.display, fontSize: 'max(11px, var(--fs-min))', fontWeight: 700, letterSpacing: 'min(0.18em, var(--ls-max))', textTransform: 'uppercase', color: accent, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
           {weekday}
         </span>
         <span aria-hidden="true" style={{ fontFamily: FONT.display, fontSize: isCompact ? 15 : 17, fontWeight: 700, color: isToday ? C.gold : C.textMuted }}>{d}</span>
@@ -55,7 +55,7 @@ function ThisWeekDay({ day, items, isCompact }) {
                 </span>
                 <span style={{ minWidth: 0, display: 'flex', flexDirection: 'column', gap: 3 }}>
                   <span style={{ fontSize: 12, fontWeight: 600, color: C.text, lineHeight: 1.3, overflow: 'hidden', display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflowWrap: 'anywhere' }}>{drama.title}</span>
-                  <span style={{ fontFamily: FONT.display, fontSize: 9.5, letterSpacing: '0.12em', color: C.aurora }}>{epText}</span>
+                  <span style={{ fontFamily: FONT.display, fontSize: 'max(9.5px, var(--fs-badge))', letterSpacing: 'min(0.12em, var(--ls-max))', color: C.aurora }}>{epText}</span>
                 </span>
               </InfoLink>
             )

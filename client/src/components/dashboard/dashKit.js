@@ -2,11 +2,11 @@
 
 // Canonical poster card size for the whole dashboard — Top10Card mirrors
 // these exact dimensions so every horizontal rail feels consistent.
-export const CARD_W = { compact: 108, full: 164 }
-export const CARD_H = { compact: 154, full: 236 }
+export const CARD_W = { compact: 124, full: 164 }
+export const CARD_H = { compact: 178, full: 236 }
 export const RADIUS = 12
 
-export const sectionGap = isCompact => ({ marginBottom: isCompact ? 44 : 64 })
+export const sectionGap = isCompact => ({ marginBottom: isCompact ? 32 : 64 })
 
 // The moving shimmer of loading placeholders
 export const shimmerBg = C => ({

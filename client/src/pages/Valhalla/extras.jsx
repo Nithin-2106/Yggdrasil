@@ -19,13 +19,13 @@ export function SectionHead({ title, rune, count, right, isCompact, id, as: H = 
         <div style={{ display: 'flex', alignItems: 'center', gap: isCompact ? 10 : 14, minWidth: 0 }}>
           {rune && <RuneStone rune={rune} color={C.gold} size={isCompact ? 26 : 30} />}
           <H id={id} style={{
-            fontFamily: FONT.display, fontSize: isCompact ? 13 : 15, fontWeight: 700,
-            letterSpacing: isCompact ? '0.16em' : '0.26em', color: C.text, margin: 0,
+            fontFamily: FONT.display, fontSize: 15, fontWeight: 700,
+            letterSpacing: 'min(0.26em, var(--ls-max))', color: C.text, margin: 0,
             textTransform: 'uppercase', minWidth: 0, overflowWrap: 'anywhere',
           }}>{title}</H>
           {count > 0 && (
             <span style={{
-              fontSize: 11, color: C.primary, fontFamily: FONT.display, fontWeight: 600,
+              fontSize: 'max(11px, var(--fs-min))', color: C.primary, fontFamily: FONT.display, fontWeight: 600,
               border: `1px solid ${C.primary}44`, padding: '2px 9px', borderRadius: 999, background: C.primarySoft,
             }}>{count}</span>
           )}
@@ -49,7 +49,7 @@ function Badge({ color, children, style }) {
   return (
     <span style={{
       position: 'absolute', padding: '3px 8px', borderRadius: 999, background: C.veil, border: `1px solid ${color}66`,
-      fontSize: 9, letterSpacing: '0.12em', color, fontFamily: FONT.display, fontWeight: 700, lineHeight: 1.3, whiteSpace: 'nowrap',
+      fontSize: 'max(9px, var(--fs-badge))', letterSpacing: 'min(0.12em, var(--ls-max))', color, fontFamily: FONT.display, fontWeight: 700, lineHeight: 1.3, whiteSpace: 'nowrap',
       maxWidth: 'calc(100% - 16px)', overflow: 'hidden', textOverflow: 'ellipsis', boxSizing: 'border-box',
       ...style,
     }}>{children}</span>
@@ -84,15 +84,15 @@ export function CoverCard({ item, width, sub, corner, isCompact, label }) {
           <span className="val-x-shade" aria-hidden="true" />
           {/* Under the badges, so the hover glow never covers them */}
           <span className="val-x-card-glow" aria-hidden="true" />
-          <Badge color={tColor} style={{ top: 8, left: 8, fontSize: isCompact ? 8 : 9 }}>{type}</Badge>
-          {entry && <InListChip status={entry.status} isCompact={isCompact} style={{ top: isCompact ? 29 : 33, left: 8 }} />}
+          <Badge color={tColor} style={{ top: 8, left: 8, fontSize: 'max(9px, var(--fs-badge))' }}>{type}</Badge>
+          {entry && <InListChip status={entry.status} isCompact={isCompact} style={{ top: isCompact ? 30 : 33, left: 8 }} />}
           {corner ?? (score && parseFloat(score) > 0 && (
-            <Badge color={C.gold} style={{ bottom: 8, right: 8, fontSize: isCompact ? 9 : 10 }}>★ {score}</Badge>
+            <Badge color={C.gold} style={{ bottom: 8, right: 8, fontSize: 'max(10px, var(--fs-badge))' }}>★ {score}</Badge>
           ))}
           <span className="val-x-card-corners" aria-hidden="true"><Filigree color={tColor} size={isCompact ? 10 : 13} opacity={0.9} /></span>
         </div>
         <div style={{ marginTop: 9, padding: '0 2px' }}>
-          <div className="val-x-card-title" style={{ fontSize: isCompact ? 12 : 13.5 }}>{title}</div>
+          <div className="val-x-card-title" style={{ fontSize: isCompact ? 13 : 13.5 }}>{title}</div>
           {sub && <div className="val-x-card-sub">{sub}</div>}
         </div>
       </Link>
@@ -111,8 +111,8 @@ export function SkeletonCard({ width }) {
 }
 
 // ── Horizontal rail ──────────────────────────────────────────────────────────
-export function Rail({ children, label, gap = 14 }) {
-  return <SharedRail label={label} colors={{ C, glass: '16,11,8' }} style={{ gap }}>{children}</SharedRail>
+export function Rail({ children, label, gap = 14, bleed }) {
+  return <SharedRail bleed={bleed} label={label} colors={{ C, glass: '16,11,8' }} style={{ gap }}>{children}</SharedRail>
 }
 
 export function RailSkeleton({ count = 7, width = 150, gap = 14 }) {
@@ -151,7 +151,7 @@ export function BackButton({ onBack }) {
 export function FactTile({ label, rune, children }) {
   return (
     <div style={{ padding: '14px 16px', borderRadius: 12, background: 'rgba(26,18,14,0.6)', border: '1px solid rgba(255,255,255,0.07)', minWidth: 0 }}>
-      <div style={{ fontSize: 9.5, letterSpacing: '0.28em', color: C.textMuted, fontFamily: FONT.display, fontWeight: 600, textTransform: 'uppercase', marginBottom: 6, display: 'flex', gap: 6 }}>
+      <div style={{ fontSize: 'max(9.5px, var(--fs-min))', letterSpacing: 'min(0.28em, var(--ls-max))', color: C.textMuted, fontFamily: FONT.display, fontWeight: 600, textTransform: 'uppercase', marginBottom: 6, display: 'flex', gap: 6 }}>
         {rune && <span aria-hidden="true" style={{ color: C.gold }}>{rune}</span>}{label}
       </div>
       <div style={{ fontSize: 14, color: C.text, fontWeight: 600, overflowWrap: 'anywhere' }}>{children}</div>

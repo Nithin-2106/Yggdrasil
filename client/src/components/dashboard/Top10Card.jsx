@@ -124,7 +124,7 @@ export function Top10Card({ adapter, entry, index, onEdit, onClear, onMove, onDr
   }
 
   const actionBtn = (color, solid) => ({
-    fontFamily: FONT.display, fontSize: 9.5, fontWeight: 600, letterSpacing: '0.12em',
+    fontFamily: FONT.display, fontSize: 'max(9.5px, var(--fs-badge))', fontWeight: 600, letterSpacing: 'min(0.12em, var(--ls-max))',
     color: solid ? C.bg : color, background: solid ? color : `rgba(${glass},0.96)`,
     border: `1px solid ${solid ? color : color + '55'}`, borderRadius: 999,
     padding: '0 14px', minHeight: isCompact ? 44 : 30, cursor: 'pointer',
@@ -202,7 +202,7 @@ export function Top10Card({ adapter, entry, index, onEdit, onClear, onMove, onDr
         >
           <div style={{ width: '100%', height: '100%', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 12 }}>
             <div style={{ width: 40, height: 40, borderRadius: '50%', border: `1px solid ${C.borderGold}`, display: 'grid', placeItems: 'center', color: C.gold, fontSize: 22, opacity: hovered ? 1 : .6, transition: 'opacity .3s' }}>+</div>
-            <div style={{ fontSize: 9, letterSpacing: '0.2em', fontFamily: FONT.display, color: C.textDim, textAlign: 'center', padding: '0 12px' }}>
+            <div style={{ fontSize: 'max(9px, var(--fs-min))', letterSpacing: 'min(0.2em, var(--ls-max))', fontFamily: FONT.display, color: C.textDim, textAlign: 'center', padding: '0 12px' }}>
               {isCompact ? 'TAP' : 'CLICK'} TO ADD
             </div>
           </div>

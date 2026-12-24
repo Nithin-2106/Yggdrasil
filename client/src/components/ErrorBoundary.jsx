@@ -52,7 +52,7 @@ function ErrorFallback({ colors: C, realmName, error, onRetry, onReturnHome, ret
           fontFamily: '"Cinzel", serif',
           fontSize: '32px',
           color: accent + '55',
-          letterSpacing: '0.4em',
+          letterSpacing: 'min(0.4em, var(--ls-max))',
           marginBottom: '20px',
         }}>ᚾ</div>
 
@@ -60,7 +60,7 @@ function ErrorFallback({ colors: C, realmName, error, onRetry, onReturnHome, ret
           fontFamily: '"Cinzel", serif',
           fontSize: '15px',
           fontWeight: 700,
-          letterSpacing: '0.25em',
+          letterSpacing: 'min(0.25em, var(--ls-max))',
           color: C.text,
           textTransform: 'uppercase',
           marginBottom: '14px',
@@ -84,8 +84,8 @@ function ErrorFallback({ colors: C, realmName, error, onRetry, onReturnHome, ret
             onClick={onRetry}
             style={{
               fontFamily: '"Cinzel", serif',
-              fontSize: '11px',
-              letterSpacing: '0.2em',
+              fontSize: 'max(11px, var(--fs-min))',
+              letterSpacing: 'min(0.2em, var(--ls-max))',
               color: accent,
               background: accentSoft,
               border: `1px solid ${accent}55`,
@@ -102,8 +102,8 @@ function ErrorFallback({ colors: C, realmName, error, onRetry, onReturnHome, ret
               onClick={onReturnHome}
               style={{
                 fontFamily: '"Cinzel", serif',
-                fontSize: '11px',
-                letterSpacing: '0.2em',
+                fontSize: 'max(11px, var(--fs-min))',
+                letterSpacing: 'min(0.2em, var(--ls-max))',
                 color: C.textMuted,
                 background: 'transparent',
                 border: `1px solid ${border}`,
@@ -123,7 +123,7 @@ function ErrorFallback({ colors: C, realmName, error, onRetry, onReturnHome, ret
             marginTop: '28px',
             padding: '12px 14px',
             textAlign: 'left',
-            fontSize: '10px',
+            fontSize: 'max(10px, var(--fs-min))',
             fontFamily: 'monospace',
             color: C.textDim,
             background: 'rgba(0,0,0,0.25)',

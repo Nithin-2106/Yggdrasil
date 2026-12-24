@@ -113,7 +113,7 @@
 @media (max-aspect-ratio: 95/100) {
   .ygg-hall-head { top: max(18px, env(safe-area-inset-top)); }
   .ygg-hall-head .ygg-tag, .ygg-back span { display: none; }
-  .ygg-realm-title { font-size: min(calc(7vw - 4.8px), 34px); line-height: 36px; }
+  .ygg-realm-title { font-size: min(calc(9.3vw - 11.2px), calc(7vw - 4.8px), 34px); line-height: 36px; }
   .ygg .ygg-back { left: 8px; padding: 0; }
 }
 @media (max-height: 520px) and (min-aspect-ratio: 95/100) {

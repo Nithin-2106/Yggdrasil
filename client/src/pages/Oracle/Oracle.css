@@ -25,6 +25,7 @@
 .or-you { fill: #ffdf9d; stroke: rgba(255, 223, 157, .3); stroke-width: 8; }
 .or-sky .or-you-n { fill: #241a05; font: 400 29px var(--head); text-shadow: none; }
 .or-sky .or-you-t { fill: #241a05; font-size: 18px; font-weight: 700; text-shadow: none; }
+@media (max-width: 700px) { .or-sky text { font-size: 25px; } .or-sky .or-you-t { font-size: 22px; } }
 .or-star { cursor: pointer; }
 .or-star path { fill: var(--c); stroke: none; filter: drop-shadow(0 0 7px var(--c)); transform-box: fill-box; transform-origin: center; transition: transform .35s var(--ease); }
 .or-star.is-lit path { transform: scale(1.35); }

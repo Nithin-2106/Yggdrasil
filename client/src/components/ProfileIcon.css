@@ -2,4 +2,5 @@
 .profile-icon .sigil { display: block; width: 100%; height: 100%; overflow: visible; }
 .sigil-letter { font-family: "Metamorphous", Georgia, serif; user-select: none; }
 @media (hover: hover) { .profile-icon:hover { filter: brightness(1.15) drop-shadow(0 0 9px color-mix(in srgb, var(--pi-glow) 70%, transparent)); transform: scale(1.06); } }
+@media (max-width: 1023px) { .profile-icon { width: max(var(--pi), 44px); height: max(var(--pi), 44px); } }
 .profile-icon:focus-visible { outline: 2px solid var(--pi-glow); outline-offset: 3px; }

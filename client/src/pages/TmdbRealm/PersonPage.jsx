@@ -66,11 +66,11 @@ const FILMO_STEP = 30
 
 // The buttons under a failed load
 const goldBtn = C => ({
-  fontFamily: FONT.display, fontSize: 11, fontWeight: 700, letterSpacing: '0.22em', color: C.bg,
+  fontFamily: FONT.display, fontSize: 'max(11px, var(--fs-min))', fontWeight: 700, letterSpacing: 'min(0.22em, var(--ls-max))', color: C.bg,
   background: `linear-gradient(135deg, ${C.gold}, ${C.goldEnd})`, border: 'none', borderRadius: 999, padding: '0 24px', minHeight: 44, cursor: 'pointer',
 })
 const ghostBtn = C => ({
-  fontFamily: FONT.display, fontSize: 11, fontWeight: 600, letterSpacing: '0.22em', color: C.gold,
+  fontFamily: FONT.display, fontSize: 'max(11px, var(--fs-min))', fontWeight: 600, letterSpacing: 'min(0.22em, var(--ls-max))', color: C.gold,
   background: `rgba(${C.rgb.panel},0.6)`, border: `1px solid ${C.borderGold}`, borderRadius: 999, padding: '0 22px', minHeight: 44, cursor: 'pointer',
 })
 
@@ -230,7 +230,7 @@ export default function PersonPage({ personId, onBack }) {
                 }}>{bio}</p>
                 {longBio && (
                   <button type="button" className="mid-tap" onClick={() => setBioOpen(o => !o)} aria-expanded={bioOpen} aria-controls="mid-person-bio"
-                    style={{ marginTop: 8, fontFamily: FONT.display, fontSize: 10.5, fontWeight: 600, letterSpacing: '0.2em', color: C.gold, background: 'none', border: 'none', cursor: 'pointer', padding: '6px 0' }}>
+                    style={{ marginTop: 8, fontFamily: FONT.display, fontSize: 'max(10.5px, var(--fs-min))', fontWeight: 600, letterSpacing: 'min(0.2em, var(--ls-max))', color: C.gold, background: 'none', border: 'none', cursor: 'pointer', padding: '6px 0' }}>
                     {bioOpen ? 'SHOW LESS' : 'READ MORE'}
                   </button>
                 )}
@@ -244,7 +244,7 @@ export default function PersonPage({ personId, onBack }) {
       {knownFor.length > 0 && (
         <section style={section} aria-labelledby="mid-person-known">
           <RailHeader id="mid-person-known" title="Known for" rune="ᛊ" isCompact={isCompact} />
-          <Rail isCompact={isCompact} label={`${data.name} is known for`}>
+          <Rail bleed isCompact={isCompact} label={`${data.name} is known for`}>
             {knownFor.map(r => (
               <PosterCard
                 key={r.key} item={r.item} kind={r.kind} isCompact={isCompact} showType={false}
@@ -329,7 +329,7 @@ function CreditRow({ row, entry, isCompact }) {
         {cfg ? (
           <span title={`In your list: ${entry.status}`} style={{
             display: 'inline-flex', alignItems: 'center', gap: 5, padding: '3px 9px', borderRadius: 999, whiteSpace: 'nowrap',
-            fontFamily: FONT.display, fontSize: 9.5, fontWeight: 600, letterSpacing: '0.1em',
+            fontFamily: FONT.display, fontSize: 'max(9.5px, var(--fs-badge))', fontWeight: 600, letterSpacing: '0.1em',
             color: STATUS_COLOR[entry.status] || C.gold, border: `1px solid ${(STATUS_COLOR[entry.status] || C.gold)}66`, background: C.veil,
           }}>
             <span aria-hidden="true" style={{ fontSize: 12 }}>{cfg.rune}</span>

@@ -61,12 +61,12 @@ function WatchingCard({ anime, isCompact, airing, now }) {
           : <Placeholder size={isCompact ? 26 : 34} />
         }
         <div style={{ position: 'absolute', inset: 0, background: 'linear-gradient(180deg, rgba(7,11,22,0.45), transparent 30%, transparent 55%, rgba(7,11,22,0.85))' }} />
-        {anime.format && <PosterBadge color={C.gold} style={{ top: 8, left: 8, fontSize: isCompact ? 8 : 9 }}>{anime.format}</PosterBadge>}
+        {anime.format && <PosterBadge color={C.gold} style={{ top: 8, left: 8, fontSize: 'max(9px, var(--fs-badge))' }}>{anime.format}</PosterBadge>}
         {next && (
           <PosterBadge
             color={soon ? C.gold : C.aurora}
             style={{
-              top: anime.format ? (isCompact ? 30 : 33) : 8, left: 8, fontSize: isCompact ? 8 : 9,
+              top: anime.format ? (isCompact ? 30 : 33) : 8, left: 8, fontSize: 'max(9px, var(--fs-min))',
               display: 'inline-flex', alignItems: 'center', gap: 4, textTransform: 'uppercase',
               boxShadow: soon ? `0 0 12px ${C.gold}44` : 'none',
             }}
@@ -76,8 +76,8 @@ function WatchingCard({ anime, isCompact, airing, now }) {
         )}
         {ep && (
           <div style={{ position: 'absolute', left: 10, right: 10, bottom: 10, display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', fontFamily: FONT.display }}>
-            <span style={{ fontSize: isCompact ? 9 : 10, letterSpacing: '0.18em', color: C.primary }}>EP</span>
-            <span style={{ fontSize: isCompact ? 12 : 14, fontWeight: 700, color: C.text }}>
+            <span style={{ fontSize: 'max(10px, var(--fs-badge))', letterSpacing: 'min(0.18em, var(--ls-max))', color: C.primary }}>EP</span>
+            <span style={{ fontSize: isCompact ? 13 : 14, fontWeight: 700, color: C.text }}>
               {ep.current}{ep.total && <span style={{ color: C.textMuted, fontWeight: 400 }}> / {ep.total}</span>}
             </span>
           </div>
@@ -97,7 +97,7 @@ function WatchingCard({ anime, isCompact, airing, now }) {
         </div>
       )}
       <div style={{
-        marginTop: 8, fontSize: isCompact ? 12 : 13, fontWeight: 600,
+        marginTop: 8, fontSize: isCompact ? 13 : 13, fontWeight: 600,
         color: hovered ? C.text : C.textMuted,
         transition: 'color .3s', lineHeight: 1.3,
         overflow: 'hidden', display: '-webkit-box',

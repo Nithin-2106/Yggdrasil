@@ -86,9 +86,11 @@
 }
 @media (max-width: 640px) {
   .ya-side a { font-size: 16px; }
+  .ya-switch-row:has(> .sg-btn) { flex-direction: column; align-items: flex-start; gap: 14px; }
   .ya-hero { min-height: 460px; padding-bottom: 24px; }
   .ypp-top { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .yr-favs { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 28px 16px; }
   .yr-favs .is-first { grid-column: 1 / -1; }
+  .yr-favs b { min-height: 0; }
   .yr-realms li { grid-template-columns: minmax(0, 1fr) auto auto; }
 }

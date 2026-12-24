@@ -125,8 +125,8 @@ export function PortraitTile({ image, name, sub, to, width }) {
 }
 
 /** A horizontal strip that scrolls; arrows on devices with a mouse. */
-export function Rail({ children, label }) {
-  return <SharedRail label={label} colors={{ C, glass: '9,14,28' }} style={{ gap: 14 }}>{children}</SharedRail>
+export function Rail({ children, label, bleed }) {
+  return <SharedRail bleed={bleed} label={label} colors={{ C, glass: '9,14,28' }} style={{ gap: 14 }}>{children}</SharedRail>
 }
 
 export function TileSkeletons({ count = 7, width = 140, ratio = 1.44 }) {

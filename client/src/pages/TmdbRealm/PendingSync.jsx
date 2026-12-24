@@ -10,7 +10,7 @@ export default function PendingSyncMark({ compact = false, style }) {
       title="Saved on this device. It will sync when you’re back online."
       style={{
         display: 'inline-flex', alignItems: 'center', gap: 5, flexShrink: 0,
-        fontFamily: FONT.display, fontSize: compact ? 9.5 : 10.5, fontWeight: 600, letterSpacing: '0.08em',
+        fontFamily: FONT.display, fontSize: 'max(10.5px, var(--fs-min))', fontWeight: 600, letterSpacing: '0.08em',
         color: C.silver, whiteSpace: 'nowrap',
         ...style,
       }}

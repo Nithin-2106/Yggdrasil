@@ -42,7 +42,7 @@
 
 .ygg-hero-text { flex: 1; min-width: 0; max-width: 640px; display: flex; flex-direction: column; animation: ygg-hero-rise .6s ease both; }
 .ygg-hero-eyebrow {
-  font-family: "Cinzel", Georgia, serif; font-size: 10px; font-weight: 700; letter-spacing: .26em; text-transform: uppercase;
+  font-family: "Cinzel", Georgia, serif; font-size: max(10px, var(--fs-min)); font-weight: 700; letter-spacing: min(0.26em, var(--ls-max)); text-transform: uppercase;
   color: rgb(var(--hero-gold)); white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
 }
 .ygg-hero-title {
@@ -53,7 +53,7 @@
 .ygg-hero-title a { color: inherit; text-decoration: none; }
 .ygg-hero-meta {
   display: flex; align-items: center; gap: 8px; height: 20px; overflow: hidden; white-space: nowrap;
-  font-family: "Cinzel", Georgia, serif; font-size: 11px; letter-spacing: .08em; color: var(--hero-muted);
+  font-family: "Cinzel", Georgia, serif; font-size: max(11px, var(--fs-min)); letter-spacing: .08em; color: var(--hero-muted);
 }
 .ygg-hero-meta > span { flex-shrink: 0; }
 .ygg-hero-score { color: rgb(var(--hero-gold)); font-weight: 700; font-size: 14px; }
@@ -61,7 +61,7 @@
 .ygg-hero-genres { display: flex; gap: 6px; flex-wrap: nowrap; overflow: hidden; height: 26px; margin-top: 12px; }
 .ygg-hero-genre {
   flex-shrink: 0; box-sizing: border-box; height: 26px; line-height: 24px; padding: 0 11px; border-radius: 999px; white-space: nowrap;
-  font-family: "Cinzel", Georgia, serif; font-size: 10.5px; letter-spacing: .08em; color: var(--hero-text);
+  font-family: "Cinzel", Georgia, serif; font-size: max(10.5px, var(--fs-badge)); letter-spacing: .08em; color: var(--hero-text);
   border: 1px solid rgba(255, 255, 255, .14); background: rgba(var(--hero-bg), .5);
 }
 /* Always three lines tall, so a short synopsis doesn't move anything */
@@ -74,7 +74,7 @@
 .ygg-hero-btn {
   display: inline-flex; align-items: center; justify-content: center; gap: 8px; box-sizing: border-box;
   min-height: 40px; padding: 0 18px; border-radius: 999px; min-width: 0; cursor: pointer; text-decoration: none;
-  font-family: "Cinzel", Georgia, serif; font-size: 10.5px; font-weight: 700; letter-spacing: .18em; text-transform: uppercase;
+  font-family: "Cinzel", Georgia, serif; font-size: max(10.5px, var(--fs-min)); font-weight: 700; letter-spacing: min(0.18em, var(--ls-max)); text-transform: uppercase;
   white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
   color: rgb(var(--hero-gold)); background: rgba(var(--hero-gold), .06); border: 1px solid rgba(var(--hero-gold), .28);
   -webkit-tap-highlight-color: transparent; touch-action: manipulation;
@@ -130,7 +130,7 @@
 }
 @media (max-width: 360px) {
   .ygg-hero-dot { width: 26px; }
-  .ygg-hero-btn { padding: 0 14px; letter-spacing: .12em; }
+  .ygg-hero-btn { padding: 0 14px; letter-spacing: min(0.12em, var(--ls-max)); }
 }
 
 @media (prefers-reduced-motion: reduce) {

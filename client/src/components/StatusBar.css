@@ -16,7 +16,7 @@
 .ygg-saved {
   position: fixed; right: max(16px, env(safe-area-inset-right)); bottom: max(16px, env(safe-area-inset-bottom)); z-index: 8900;
   display: flex; align-items: center; gap: 8px; padding: 8px 14px; border-radius: 999px;
-  font: 600 11px/1 "Cinzel", Georgia, serif; letter-spacing: .14em; text-transform: uppercase;
+  font: 600 max(11px, var(--fs-min))/1 "Cinzel", Georgia, serif; letter-spacing: min(0.14em, var(--ls-max)); text-transform: uppercase;
   color: #dff9ee; background: rgba(8, 22, 20, .92); border: 1px solid rgba(110, 231, 168, .45);
   box-shadow: 0 8px 24px rgba(0, 0, 0, .4);
   transform: translateY(12px); opacity: 0; pointer-events: none;

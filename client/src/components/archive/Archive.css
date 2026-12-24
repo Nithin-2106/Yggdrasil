@@ -17,7 +17,7 @@
 .ar .ar-tab {
   position: relative; display: inline-flex; align-items: center; justify-content: center; gap: 9px;
   min-height: 44px; padding: 0 18px 0 13px; border-radius: 999px; border: 1px solid transparent; white-space: nowrap;
-  font-family: var(--yf-head); font-size: 11px; font-weight: 600; letter-spacing: .15em; text-transform: uppercase;
+  font-family: var(--yf-head); font-size: max(11px, var(--fs-min)); font-weight: 600; letter-spacing: min(0.15em, var(--ls-max)); text-transform: uppercase;
   color: var(--yf-muted); transition: color .2s, background .25s, border-color .25s, box-shadow .25s;
 }
 .ar-tab-rune { display: inline-flex; opacity: .6; transition: opacity .25s; }
@@ -49,9 +49,9 @@
 .ar-head { margin-bottom: 28px; }
 .ar-head-row { display: flex; align-items: center; gap: 14px; }
 .ar-head-text { flex: 1; min-width: 0; }
-.ar-head h2 { margin: 0; font-family: var(--yf-head); font-size: 15px; font-weight: 700; letter-spacing: .26em; line-height: 1.3; text-transform: uppercase; color: var(--yf-text); }
+.ar-head h2 { margin: 0; font-family: var(--yf-head); font-size: 15px; font-weight: 700; letter-spacing: min(0.26em, var(--ls-max)); line-height: 1.3; text-transform: uppercase; color: var(--yf-text); }
 .ar-head p { margin: 3px 0 0; font-family: var(--ar-story); font-style: italic; font-size: 16px; line-height: 1.3; color: var(--yf-muted); }
-.ar-count { flex: none; font-family: var(--yf-head); font-size: 11px; letter-spacing: .1em; color: var(--yf-dim); }
+.ar-count { flex: none; font-family: var(--yf-head); font-size: max(11px, var(--fs-min)); letter-spacing: .1em; color: var(--yf-dim); }
 .ar-count b { color: var(--yf-accent); }
 
 /* ── Cards ── */
@@ -73,17 +73,17 @@
 .ar-badge {
   display: inline-flex; align-items: center; gap: 4px; max-width: 100%; box-sizing: border-box; padding: 3px 8px;
   border-radius: 999px; border: 1px solid color-mix(in srgb, var(--tc) 45%, transparent); background: var(--ar-veil); color: var(--tc);
-  font-family: var(--yf-head); font-size: 9px; font-weight: 600; letter-spacing: .12em; line-height: 1.3; white-space: nowrap; overflow: hidden;
+  font-family: var(--yf-head); font-size: max(9px, var(--fs-badge)); font-weight: 600; letter-spacing: min(0.12em, var(--ls-max)); line-height: 1.3; white-space: nowrap; overflow: hidden;
 }
-.ar-badge-rune { font-size: 11px; line-height: 1; }
-.ar-score { --tc: var(--yf-gold); position: absolute; right: 8px; bottom: 8px; font-size: 10px; font-weight: 700; }
+.ar-badge-rune { font-size: max(11px, var(--fs-badge)); line-height: 1; }
+.ar-score { --tc: var(--yf-gold); position: absolute; right: 8px; bottom: 8px; font-size: max(10px, var(--fs-badge)); font-weight: 700; }
 .ar-title {
   display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere;
   margin-top: 10px; padding: 0 2px; font-size: 13.5px; font-weight: 600; line-height: 1.35; color: var(--yf-muted); transition: color .2s;
 }
-.ar-meta { display: flex; align-items: center; gap: 8px; margin-top: 5px; padding: 0 2px; font-size: 11px; color: var(--yf-dim); }
+.ar-meta { display: flex; align-items: center; gap: 8px; margin-top: 5px; padding: 0 2px; font-size: max(11px, var(--fs-min)); color: var(--yf-dim); }
 .ar-dot { flex: none; width: 3px; height: 3px; border-radius: 50%; background: currentColor; }
-.ar-detail { min-width: 0; overflow: hidden; text-overflow: ellipsis; font-family: var(--yf-head); font-size: 10px; letter-spacing: .08em; white-space: nowrap; color: var(--tc); opacity: .85; }
+.ar-detail { min-width: 0; overflow: hidden; text-overflow: ellipsis; font-family: var(--yf-head); font-size: max(10px, var(--fs-min)); letter-spacing: .08em; white-space: nowrap; color: var(--tc); opacity: .85; }
 
 .ar-card:focus-visible .ar-art { border-color: color-mix(in srgb, var(--tc) 67%, transparent); }
 .ar-card:focus-visible .ar-glow, .ar-card:focus-visible .ar-corners { opacity: 1; visibility: visible; }
@@ -116,7 +116,7 @@
 .ar .ar-more {
   display: inline-flex; align-items: center; justify-content: center; gap: 10px; min-width: 240px; min-height: 48px; padding: 0 28px;
   border-radius: 999px; border: 1px solid color-mix(in srgb, var(--yf-gold) 40%, transparent); background: var(--ar-glass); box-shadow: 0 10px 28px rgba(0, 0, 0, .35);
-  font-family: var(--yf-head); font-size: 11.5px; font-weight: 700; letter-spacing: .22em; text-transform: uppercase; color: var(--yf-gold);
+  font-family: var(--yf-head); font-size: max(11.5px, var(--fs-min)); font-weight: 700; letter-spacing: min(0.22em, var(--ls-max)); text-transform: uppercase; color: var(--yf-gold);
   transition: border-color .2s, background .2s, box-shadow .2s;
 }
 .ar .ar-more[aria-disabled="true"] { cursor: progress; }
@@ -144,18 +144,20 @@
   .ar-short { display: inline; }
 }
 @media (max-width: 1023px) {
-  .ar-tabs { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; width: auto; border-radius: 26px; margin-bottom: 16px; }
-  .ar .ar-tab { gap: 8px; padding: 0 10px; font-size: 10.5px; letter-spacing: .12em; }
+  .ar-tabs { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; width: auto; border-radius: 26px; margin-bottom: 16px; background: color-mix(in srgb, var(--yf-surface) 94%, transparent); }
+  .ar .ar-tab { gap: 8px; padding: 0 10px; font-size: max(10.5px, var(--fs-min)); letter-spacing: min(0.12em, var(--ls-max)); }
   .ar-filters { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; margin-bottom: 22px; }
   .ar .ar-clear { grid-column: 1 / -1; }
   .ar-head { margin-bottom: 20px; }
   .ar-head-row { gap: 10px; }
-  .ar-head h2 { font-size: 13px; letter-spacing: .16em; }
+  .ar-head h2 { font-size: 13px; letter-spacing: min(0.16em, var(--ls-max)); }
   .ar-head p { font-size: 15px; }
   .ar-grid { grid-template-columns: repeat(auto-fill, minmax(100px, 1fr)); gap: 18px 10px; }
-  .ar-badge { padding: 2px 7px; font-size: 8px; letter-spacing: .08em; }
-  .ar-score { font-size: 9px; }
-  .ar-title { font-size: 12px; }
+  .ar-badge { padding: 2px 7px; font-size: max(8px, var(--fs-badge)); letter-spacing: .08em; }
+  .ar-badges { top: 6px; left: 6px; right: 6px; }
+  .ar-badge-rune { display: none; }
+  .ar-score { right: 6px; bottom: 6px; font-size: max(9px, var(--fs-badge)); }
+  .ar-title { font-size: 13px; }
   .ar .ar-more { min-width: 100%; }
   .ar-note { padding: 44px 18px; }
 }

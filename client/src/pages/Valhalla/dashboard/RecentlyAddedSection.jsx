@@ -50,12 +50,12 @@ function RecentlyAddedCard({ manga, isCompact }) {
         <div style={{
           fontSize: isCompact ? 13 : 14.5, fontWeight: 600,
           color: hovered ? C.text : C.textMuted,
-          transition: 'color .25s', whiteSpace: 'nowrap',
-          overflow: 'hidden', textOverflow: 'ellipsis',
+          transition: 'color .25s', overflow: 'hidden',
+          ...(isCompact ? { display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', lineHeight: 1.3, overflowWrap: 'anywhere' } : { whiteSpace: 'nowrap', textOverflow: 'ellipsis' }),
         }}>{manga.title}</div>
-        <div style={{ fontSize: 11, color: C.textDim, marginTop: 5, display: 'flex', gap: 10, letterSpacing: '0.04em', alignItems: 'center', minWidth: 0, overflow: 'hidden', whiteSpace: 'nowrap' }}>
+        <div style={{ fontSize: 'max(11px, var(--fs-min))', color: C.textDim, marginTop: 5, display: 'flex', gap: 10, letterSpacing: '0.04em', alignItems: 'center', minWidth: 0, overflow: 'hidden', whiteSpace: 'nowrap' }}>
           <span style={{ color: tColor, opacity: .8, fontFamily: FONT.display, letterSpacing: '0.1em' }}>{type}</span>
-          {manga.year && !isCompact && <span>{manga.year}</span>}
+          {!isCompact && manga.year && !isCompact && <span>{manga.year}</span>}
           {!isCompact && manga.genres?.[0] && <span>{manga.genres[0]}</span>}
           {manga.pendingSync
             ? <PendingSyncMark entry={manga} small style={{ letterSpacing: 0 }} />
@@ -69,12 +69,12 @@ function RecentlyAddedCard({ manga, isCompact }) {
           minWidth: isCompact ? 28 : 44, textAlign: 'right',
           textShadow: `0 0 12px ${myScoreColor(manga.rating)}66`, fontFamily: FONT.display, flexShrink: 0,
         }}>
-          <span aria-hidden="true">{manga.rating}<span style={{ fontSize: 9, color: C.textDim, fontWeight: 400 }}>/10</span></span>
+          <span aria-hidden="true">{manga.rating}<span style={{ fontSize: 'max(9px, var(--fs-min))', color: C.textDim, fontWeight: 400 }}>/10</span></span>
           <span className="val-sr">My rating: {myScoreHint(manga.rating)}</span>
         </div>
       )}
       <div style={{
-        fontSize: isCompact ? 8.5 : 10, fontWeight: 600, letterSpacing: '0.1em', color: sc,
+        fontSize: 'max(10px, var(--fs-badge))', fontWeight: 600, letterSpacing: '0.1em', color: sc,
         padding: isCompact ? '4px 7px' : '5px 12px', borderRadius: 999,
         border: `1px solid ${sc}44`, background: `${sc}12`,
         minWidth: isCompact ? 62 : 112, textAlign: 'center', boxSizing: 'border-box',

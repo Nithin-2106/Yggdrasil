@@ -17,7 +17,7 @@ function LedgerTile({ label, rune, value, sub, color = C.text }) {
         <span aria-hidden="true" style={{ color: C.gold }}>{rune}</span>{label}
       </div>
       <div style={{ fontSize: 14, color, fontWeight: 600, overflowWrap: 'anywhere' }}>{value}</div>
-      {sub && <div style={{ fontSize: 11, color: C.textDim, marginTop: 3 }}>{sub}</div>}
+      {sub && <div style={{ fontSize: 'max(11px, var(--fs-min))', color: C.textDim, marginTop: 3 }}>{sub}</div>}
     </div>
   )
 }
@@ -67,7 +67,7 @@ export default function ReleaseLedger({ media, isCompact }) {
   }, [])
 
   const smallBtn = {
-    fontFamily: FONT.display, fontSize: 10, fontWeight: 600, letterSpacing: '0.16em',
+    fontFamily: FONT.display, fontSize: 'max(10px, var(--fs-min))', fontWeight: 600, letterSpacing: 'min(0.16em, var(--ls-max))',
     color: C.textMuted, background: 'transparent', border: '1px solid rgba(255,255,255,0.12)',
     borderRadius: 999, padding: '0 14px', minHeight: isCompact ? 44 : 32, cursor: 'pointer',
     display: 'inline-flex', alignItems: 'center', gap: 6, whiteSpace: 'nowrap',
@@ -122,7 +122,7 @@ export default function ReleaseLedger({ media, isCompact }) {
   ].filter(Boolean)
 
   const pill = (text, color) => (
-    <span key={text} style={{ fontSize: 11.5, color, padding: '4px 11px', borderRadius: 999, border: `1px solid ${color}44`, background: 'rgba(26,18,14,0.6)' }}>{text}</span>
+    <span key={text} style={{ fontSize: 'max(11.5px, var(--fs-min))', color, padding: '4px 11px', borderRadius: 999, border: `1px solid ${color}44`, background: 'rgba(26,18,14,0.6)' }}>{text}</span>
   )
 
   // Which MangaUpdates series this is, so a wrong match is easy to spot
@@ -132,7 +132,7 @@ export default function ReleaseLedger({ media, isCompact }) {
     <Section look={look} title="Release ledger" rune="ᚲ" right="From MangaUpdates">
       <div style={{ display: 'flex', flexDirection: 'column', gap: 26 }}>
         <div style={{ marginTop: -10, fontSize: 13, color: C.textDim, overflowWrap: 'anywhere' }}>
-          <span style={{ fontFamily: FONT.display, fontSize: 10, letterSpacing: '0.2em', color: C.textMuted, marginRight: 8 }}>MATCHED:</span>
+          <span style={{ fontFamily: FONT.display, fontSize: 'max(10px, var(--fs-min))', letterSpacing: 'min(0.2em, var(--ls-max))', color: C.textMuted, marginRight: 8 }}>MATCHED:</span>
           {m.url ? (
             <a href={m.url} target="_blank" rel="noopener noreferrer" style={{ color: C.gold, textDecoration: 'underline', textDecorationColor: `${C.gold}66`, textUnderlineOffset: 3, fontFamily: FONT.story, fontStyle: 'italic', fontSize: 16 }}>
               {matchedLabel}
@@ -200,7 +200,7 @@ export default function ReleaseLedger({ media, isCompact }) {
                       <span style={{ fontSize: 12.5, color: C.textMuted, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }} title={r.groups.join(', ')}>
                         {r.groups.join(', ') || 'Unknown group'}
                       </span>
-                      <span style={{ fontSize: 11.5, color: C.textDim, whiteSpace: 'nowrap' }}>{ledgerDate(r.date)}</span>
+                      <span style={{ fontSize: 'max(11.5px, var(--fs-min))', color: C.textDim, whiteSpace: 'nowrap' }}>{ledgerDate(r.date)}</span>
                     </li>
                   ))}
                 </ul>
@@ -212,11 +212,11 @@ export default function ReleaseLedger({ media, isCompact }) {
         {m.url && (
           <div style={{ display: 'flex', alignItems: 'center', gap: 14, flexWrap: 'wrap' }}>
             <a href={m.url} target="_blank" rel="noopener noreferrer"
-              style={{ fontSize: 11.5, fontWeight: 600, letterSpacing: '0.1em', color: C.gold, padding: '0 16px', minHeight: isCompact ? 44 : 36, display: 'inline-flex', alignItems: 'center', gap: 8, borderRadius: 999, border: `1px solid ${C.borderGold}`, background: C.goldSoft, fontFamily: FONT.display, textDecoration: 'none' }}>
+              style={{ fontSize: 'max(11.5px, var(--fs-min))', fontWeight: 600, letterSpacing: '0.1em', color: C.gold, padding: '0 16px', minHeight: isCompact ? 44 : 36, display: 'inline-flex', alignItems: 'center', gap: 8, borderRadius: 999, border: `1px solid ${C.borderGold}`, background: C.goldSoft, fontFamily: FONT.display, textDecoration: 'none' }}>
               OPEN ON MANGAUPDATES
               <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true"><path d="M7 17L17 7M9 7h8v8" /></svg>
             </a>
-            {m.lastUpdated && <span style={{ fontSize: 11, color: C.textDim }}>Updated {ledgerDate(m.lastUpdated)}</span>}
+            {m.lastUpdated && <span style={{ fontSize: 'max(11px, var(--fs-min))', color: C.textDim }}>Updated {ledgerDate(m.lastUpdated)}</span>}
           </div>
         )}
       </div>

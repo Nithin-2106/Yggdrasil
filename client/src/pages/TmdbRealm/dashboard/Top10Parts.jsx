@@ -46,8 +46,8 @@ export function RegionTabs({ region, onChange, isCompact }) {
             onClick={() => onChange(r)}
             aria-pressed={active}
             style={{
-              fontFamily: FONT.display, fontSize: isCompact ? 9 : 10, fontWeight: 600,
-              letterSpacing: isCompact ? '0.08em' : '0.16em',
+              fontFamily: FONT.display, fontSize: 'max(10px, var(--fs-min))', fontWeight: 600,
+              letterSpacing: 'min(0.16em, var(--ls-max))',
               color: active ? col : C.textMuted,
               background: active ? `${col}1a` : 'transparent',
               border: `1px solid ${active ? col + '66' : 'rgba(255,255,255,0.08)'}`,

@@ -36,10 +36,10 @@ function ScheduleItem({ item, isCompact, now }) {
       </span>
       <span style={{ display: 'flex', flexDirection: 'column', gap: 3, minWidth: 0, flex: 1 }}>
         <span className="alf-week-title" style={{
-          fontSize: isCompact ? 12 : 12.5, fontWeight: 600, color: C.textMuted, lineHeight: 1.25,
+          fontSize: isCompact ? 13 : 12.5, fontWeight: 600, color: C.textMuted, lineHeight: 1.25,
           overflow: 'hidden', display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflowWrap: 'anywhere',
         }}>{item.title}</span>
-        <span style={{ fontFamily: FONT.display, fontSize: 9.5, letterSpacing: '0.1em', color: soon ? C.gold : C.textDim, whiteSpace: 'nowrap' }}>
+        <span style={{ fontFamily: FONT.display, fontSize: 'max(9.5px, var(--fs-badge))', letterSpacing: '0.1em', color: soon ? C.gold : C.textDim, whiteSpace: 'nowrap' }}>
           EP {item.episode} · {timeLabel(item.airingAt)}
         </span>
       </span>
@@ -104,10 +104,10 @@ export default function ThisWeekSection({ anime, airing, isCompact, now }) {
         border: `1px solid ${today ? C.borderGold : 'rgba(255,255,255,0.05)'}`,
       }}>
         <div style={{ display: 'flex', alignItems: 'baseline', justifyContent: 'space-between', gap: 6, padding: '0 4px 4px' }}>
-          <span style={{ fontFamily: FONT.display, fontSize: 10.5, fontWeight: 700, letterSpacing: '0.2em', textTransform: 'uppercase', color: today ? C.gold : C.textMuted }}>
+          <span style={{ fontFamily: FONT.display, fontSize: 'max(10.5px, var(--fs-min))', fontWeight: 700, letterSpacing: 'min(0.2em, var(--ls-max))', textTransform: 'uppercase', color: today ? C.gold : C.textMuted }}>
             {today ? 'Today' : date.toLocaleDateString(undefined, { weekday: 'short' })}
           </span>
-          <span style={{ fontFamily: FONT.display, fontSize: 10, color: C.textDim }}>
+          <span style={{ fontFamily: FONT.display, fontSize: 'max(10px, var(--fs-min))', color: C.textDim }}>
             {date.toLocaleDateString(undefined, { month: 'short', day: 'numeric' })}
           </span>
         </div>

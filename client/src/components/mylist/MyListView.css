@@ -23,20 +23,20 @@
 .ml .ml-title:focus-visible { outline: none; }
 .ml .ml-title:focus-visible::after { outline: 2px solid var(--yf-gold); outline-offset: -2px; }
 .ml-line { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; min-width: 0; }
-.ml-status { display: inline-flex; align-items: center; gap: 7px; font-size: 11.500px; font-weight: 600; letter-spacing: .05em; white-space: nowrap; color: var(--sc); }
+.ml-status { display: inline-flex; align-items: center; gap: 7px; font-size: max(11.5px, var(--fs-min)); font-weight: 600; letter-spacing: .05em; white-space: nowrap; color: var(--sc); }
 .ml-status::before { content: ""; width: 8px; height: 8px; rotate: 45deg; background: var(--sc); }
 .ml-badge {
-  display: inline-block; padding: 5px 11px; border-radius: 4px; font-size: 11px; font-weight: 600; letter-spacing: .07em; line-height: 1.2; white-space: nowrap;
+  display: inline-block; padding: 5px 11px; border-radius: 4px; font-size: max(11px, var(--fs-badge)); font-weight: 600; letter-spacing: .07em; line-height: 1.2; white-space: nowrap;
   color: var(--c); background: color-mix(in srgb, var(--c) 9%, transparent); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--c) 34%, transparent);
 }
 .ml-progress { display: inline-flex; flex-direction: column; align-items: center; gap: 7px; font-size: 13.500px; font-weight: 700; white-space: nowrap; color: var(--yf-text); }
-.ml-progress i { margin-right: 7px; font-style: normal; font-size: 10.500px; letter-spacing: .12em; color: var(--yf-accent); }
+.ml-progress i { margin-right: 7px; font-style: normal; font-size: max(10.5px, var(--fs-min)); letter-spacing: min(0.12em, var(--ls-max)); color: var(--yf-accent); }
 .ml-bar { display: block; width: 76px; height: 4px; border-radius: 4px; overflow: hidden; background: rgba(255, 255, 255, .1); }
 .ml-bar b { display: block; height: 100%; border-radius: 4px; background: linear-gradient(90deg, var(--ml-aurora), var(--yf-accent)); }
 .ml-again { display: inline-flex; align-items: center; gap: 6px; font-weight: 700; color: var(--yf-accent); }
-.ml-behind { display: inline-block; font-size: 11px; font-weight: 700; letter-spacing: .04em; white-space: nowrap; color: var(--yf-gold); }
+.ml-behind { display: inline-block; font-size: max(11px, var(--fs-min)); font-weight: 700; letter-spacing: .04em; white-space: nowrap; color: var(--yf-gold); }
 .ml-behind.is-done { color: #7fd8a4; }
-.ml-wait { display: inline-flex; align-items: center; gap: 5px; font-size: 11px; white-space: nowrap; color: var(--ml-wait); }
+.ml-wait { display: inline-flex; align-items: center; gap: 5px; font-size: max(11px, var(--fs-min)); white-space: nowrap; color: var(--ml-wait); }
 .ml-nopage { font: italic 500 14px/1.25 "Cormorant Garamond", Georgia, serif; color: var(--yf-dim); }
 .ml-tags { position: relative; z-index: 2; display: flex; width: fit-content; max-width: 100%; min-width: 0; }
 .ml-edit {
@@ -85,20 +85,20 @@
 .ml-facts { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; font-size: 12px; }
 .ml-card .ml-progress, .ml-tile .ml-progress { flex-direction: row; gap: 10px; font-size: 13px; }
 .ml-card .ml-bar { width: 52px; }
-.ml-small { font-size: 11.500px; color: var(--yf-dim); }
+.ml-small { font-size: max(11.5px, var(--fs-min)); color: var(--yf-dim); }
 .ml-foot { margin-top: auto; }
 .ml-side { display: flex; flex-direction: column; align-items: center; justify-content: space-between; gap: 8px; }
 .ml-card .ml-edit { width: 44px; height: 44px; }
 .ml-corner {
   position: absolute; top: 6px; left: 6px; max-width: calc(100% - 12px); padding: 3px 7px; border-radius: 4px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
-  font-size: 9.500px; font-weight: 700; letter-spacing: .06em; line-height: 1.25; color: var(--c); background: rgba(6, 7, 11, .84); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--c) 45%, transparent);
+  font-size: max(9.5px, var(--fs-badge)); font-weight: 700; letter-spacing: .06em; line-height: 1.25; color: var(--c); background: rgba(6, 7, 11, .84); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--c) 45%, transparent);
 }
 
 /* ── covers ── */
 .ml-tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(168px, 1fr)); gap: 28px 18px; }
 .ml-tile { position: relative; display: flex; flex-direction: column; align-items: flex-start; gap: 7px; min-width: 0; border-radius: 12px; cursor: pointer; }
 .ml-tile .ml-cover { width: 100%; aspect-ratio: 2 / 3; margin-bottom: 3px; border-radius: 12px; }
-.ml-tile .ml-corner { top: 9px; left: 9px; font-size: 10.500px; max-width: calc(100% - 66px); }
+.ml-tile .ml-corner { top: 9px; left: 9px; font-size: max(10.5px, var(--fs-badge)); max-width: calc(100% - 66px); }
 .ml-tile .ml-progress { width: 100%; }
 .ml-tile .ml-bar { flex: 1; }
 .ml-shade { position: absolute; inset: 0; background: linear-gradient(180deg, rgba(6, 7, 11, .5), transparent 30%, transparent 62%, rgba(6, 7, 11, .72)); }

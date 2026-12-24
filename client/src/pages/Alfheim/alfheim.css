@@ -112,7 +112,7 @@
 @media (max-width: 760px) {
   .alf-vegvisir { opacity: .035; animation-duration: 400s; }
   .alf-curtain-c, .alf-mist-back { display: none; }
-  .alf-moon { right: 7vw; top: 23vh; width: 46px; height: 46px; }
+  .alf-moon { right: 7vw; top: calc(108px + env(safe-area-inset-top, 0px)); width: 42px; height: 42px; }
   .alf-moon-halo { inset: -90px; }
   .alf-land-far { height: 30vh; } .alf-land-mid { height: 30vh; } .alf-land-near { height: 20vh; }
 }

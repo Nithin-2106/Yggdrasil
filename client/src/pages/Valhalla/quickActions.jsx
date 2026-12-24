@@ -18,14 +18,14 @@ export function InListChip({ status, isCompact, style }) {
         background: C.veil, border: `1px solid ${cfg.color}88`,
         boxShadow: `0 0 10px ${cfg.color}33`,
         fontFamily: FONT.display, fontWeight: 700, lineHeight: 1.3,
-        fontSize: isCompact ? 8 : 9, letterSpacing: '0.1em', color: cfg.color,
+        fontSize: 'max(9px, var(--fs-badge))', letterSpacing: 'min(0.1em, var(--ls-max))', color: cfg.color,
         whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis',
         ...style,
       }}
     >
-      <span aria-hidden="true" style={{ fontSize: isCompact ? 10 : 11, lineHeight: 1 }}>{cfg.rune}</span>
+      {!isCompact && <span aria-hidden="true" style={{ fontSize: 11, lineHeight: 1 }}>{cfg.rune}</span>}
       <span className="val-sr">In my list: </span>
-      {status.toUpperCase()}
+      {(isCompact && /^Plan/.test(status) ? 'Planned' : status).toUpperCase()}
     </span>
   )
 }
@@ -42,7 +42,7 @@ export function BehindChip({ behind, small, style }) {
         display: 'inline-flex', alignItems: 'center', gap: 5, alignSelf: 'flex-start',
         padding: small ? '2px 8px' : '3px 10px', borderRadius: 999,
         border: `1px solid ${color}55`, background: `${color}14`, color,
-        fontFamily: FONT.display, fontSize: small ? 9.5 : 10.5, fontWeight: 700, letterSpacing: '0.08em',
+        fontFamily: FONT.display, fontSize: 'max(10.5px, var(--fs-min))', fontWeight: 700, letterSpacing: '0.08em',
         whiteSpace: 'nowrap', lineHeight: 1.4,
         ...style,
       }}

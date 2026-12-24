@@ -34,14 +34,14 @@ export function NamesBlock({ name, native, alternative = [], spoilerNames = [] }
   const [showSpoilers, setShowSpoilers] = useState(false)
   const alts = alternative.filter(a => a && a !== name)
   return (
-    <div style={{ minWidth: 0 }}>
+    <div className="alf-x-names" style={{ minWidth: 0 }}>
       <h2 style={{ fontFamily: FONT.display, fontSize: 'clamp(26px, 3.4vw, 44px)', fontWeight: 700, letterSpacing: '0.04em', color: C.text, margin: 0, lineHeight: 1.12, overflowWrap: 'anywhere', textShadow: `0 0 40px ${C.primary}22` }}>
         {name}
       </h2>
       {native && <div style={{ fontSize: 16, color: C.textMuted, marginTop: 8, letterSpacing: '0.06em' }} lang="ja">{native}</div>}
       {(alts.length > 0 || spoilerNames.length > 0) && (
         <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, marginTop: 14, alignItems: 'center' }}>
-          <span style={{ fontSize: 9.5, letterSpacing: '0.26em', color: C.textDim, fontFamily: FONT.display, textTransform: 'uppercase', marginRight: 4 }}>Also known as</span>
+          <span style={{ fontSize: 'max(9.5px, var(--fs-min))', letterSpacing: 'min(0.26em, var(--ls-max))', color: C.textDim, fontFamily: FONT.display, textTransform: 'uppercase', marginRight: 4 }}>Also known as</span>
           {alts.map(a => (
             <span key={a} style={{ fontSize: 12, color: C.textMuted, padding: '3px 10px', borderRadius: 999, border: '1px solid rgba(255,255,255,0.1)', background: 'rgba(14,21,38,0.6)' }}>{a}</span>
           ))}

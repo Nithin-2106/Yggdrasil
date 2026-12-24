@@ -23,11 +23,11 @@ function EpisodeRow({ r, now }) {
       </div>
       <div style={{ minWidth: 0, flex: 1 }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
-          <span style={{ fontFamily: FONT.display, fontSize: 10.5, fontWeight: 700, letterSpacing: '0.16em', color: r.next ? C.primary : C.gold, textTransform: 'uppercase' }}>Episode {r.episode}</span>
-          {r.next && <span style={{ fontFamily: FONT.display, fontSize: 9, fontWeight: 700, letterSpacing: '0.16em', color: C.bg, background: C.primary, padding: '2px 8px', borderRadius: 999 }}>NEXT</span>}
+          <span style={{ fontFamily: FONT.display, fontSize: 'max(10.5px, var(--fs-min))', fontWeight: 700, letterSpacing: 'min(0.16em, var(--ls-max))', color: r.next ? C.primary : C.gold, textTransform: 'uppercase' }}>Episode {r.episode}</span>
+          {r.next && <span style={{ fontFamily: FONT.display, fontSize: 'max(9px, var(--fs-badge))', fontWeight: 700, letterSpacing: 'min(0.16em, var(--ls-max))', color: C.bg, background: C.primary, padding: '2px 8px', borderRadius: 999 }}>NEXT</span>}
         </div>
         {r.title && <div style={{ fontSize: 13.5, color: C.text, fontWeight: 600, marginTop: 3, lineHeight: 1.3, overflow: 'hidden', display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflowWrap: 'anywhere' }}>{r.title}</div>}
-        <div style={{ fontSize: 11.5, color: C.textDim, marginTop: 3, display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+        <div style={{ fontSize: 'max(11.5px, var(--fs-min))', color: C.textDim, marginTop: 3, display: 'flex', gap: 8, flexWrap: 'wrap' }}>
           {r.airingAt && (r.aired
             ? <span>Aired {dateText(r.airingAt)}</span>
             : <span style={{ color: r.next ? C.primary : C.textMuted }}>Airs {airText(r.airingAt)} · {untilText(r.airingAt, now)}</span>)}
@@ -91,7 +91,7 @@ export function EpisodeList({ extras }) {
 }
 
 export function CommunityRecs({ extras, isCompact }) {
-  const w = isCompact ? 112 : 140
+  const w = isCompact ? 124 : 140
   if (extras.status === 'error') {
     return (
       <Section look={look} title="You may also like" rune="ᚷ">

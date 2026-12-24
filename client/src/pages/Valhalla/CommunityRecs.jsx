@@ -36,7 +36,7 @@ export default function CommunityRecs({ anilistId, isCompact }) {
   const rated = state.nodes.filter(n => n?.mediaRecommendation && (n.rating ?? 0) > 0 && n.mediaRecommendation.type !== 'ANIME' && n.mediaRecommendation.format !== 'NOVEL')
   const ratingOf = new Map(rated.map(n => [n.mediaRecommendation.id, n.rating]))
   const items = visibleMedia(rated.map(n => n.mediaRecommendation)).slice(0, 20)
-  const width = isCompact ? 116 : 150
+  const width = isCompact ? 124 : 150
 
   if (state.status === 'idle' && !items.length) return <div ref={ref} />
   return (
@@ -52,7 +52,7 @@ export default function CommunityRecs({ anilistId, isCompact }) {
                 key={m.id} item={m} width={width} isCompact={isCompact}
                 label={`recommended by ${r} reader${r === 1 ? '' : 's'}`}
                 corner={(
-                  <span title={r === 1 ? '1 reader recommends this' : `${r} readers recommend this`} style={{ position: 'absolute', bottom: 8, right: 8, display: 'inline-flex', alignItems: 'center', gap: 4, padding: '3px 8px', borderRadius: 999, background: C.veil, border: `1px solid ${C.green}66`, color: C.green, fontFamily: FONT.display, fontSize: 10, fontWeight: 700 }}>
+                  <span title={r === 1 ? '1 reader recommends this' : `${r} readers recommend this`} style={{ position: 'absolute', bottom: 8, right: 8, display: 'inline-flex', alignItems: 'center', gap: 4, padding: '3px 8px', borderRadius: 999, background: C.veil, border: `1px solid ${C.green}66`, color: C.green, fontFamily: FONT.display, fontSize: 'max(10px, var(--fs-min))', fontWeight: 700 }}>
                     <ThumbIcon />{r.toLocaleString()}
                   </span>
                 )}

@@ -98,7 +98,7 @@ export function DashboardSpotlight({ extras }) {
  */
 export function ComingSoonSection({ extras, isCompact, Header }) {
   const [now] = useState(() => Date.now())
-  const w = isCompact ? 112 : 150
+  const w = isCompact ? 124 : 150
   const seeAll = <SeeAllLink to="/alfheim?page=Archive&tab=upcoming" label="See all upcoming anime" />
   if (extras.status === 'error') {
     return (
@@ -116,7 +116,7 @@ export function ComingSoonSection({ extras, isCompact, Header }) {
       {extras.status !== 'ready'
         ? <TileSkeletons count={isCompact ? 4 : 7} width={w} />
         : (
-          <Rail label="Coming soon">
+          <Rail bleed label="Coming soon">
             {items.map(m => {
               const when = comingText(m, now)
               const exact = fuzzyDateText(m.startDate)

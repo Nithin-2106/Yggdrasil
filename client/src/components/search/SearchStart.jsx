@@ -37,7 +37,7 @@ export default function SearchStart({ realm, C, glass, source, Card, RuneStone, 
         {items === false ? (
           <p className="se-lost">Couldn’t load what’s trending. <button type="button" className="yf-btn" onClick={() => { setItems(null); setAttempt(a => a + 1) }}>Retry</button></p>
         ) : (
-          <Rail label="Trending now" colors={{ C, glass }} style={{ gap: isCompact ? 10 : 18, paddingTop: 10 }}>
+          <Rail bleed label="Trending now" colors={{ C, glass }} style={{ gap: isCompact ? 10 : 18, paddingTop: 10 }}>
             {items ? items.map(i => <div key={i.key} className="se-tile"><Card item={i} isCompact={isCompact} /></div>)
               : Array.from({ length: 10 }, (_, i) => <div key={i} className="se-tile ar-skel" aria-hidden="true"><i /><b /><s /></div>)}
           </Rail>

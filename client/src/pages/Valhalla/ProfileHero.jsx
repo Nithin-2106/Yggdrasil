@@ -19,7 +19,7 @@ export default function ProfileHero({ image, name, native, alt, altSpoiler, favo
         </div>
         <div style={{ flex: 1, minWidth: 0, width: isCompact ? '100%' : 'auto', display: 'flex', flexDirection: 'column', gap: 16, textAlign: isCompact ? 'center' : 'left', alignItems: isCompact ? 'center' : 'stretch' }}>
           <div>
-            <div style={{ fontFamily: FONT.display, fontSize: 10, letterSpacing: '0.3em', color: C.primary, textTransform: 'uppercase', marginBottom: 8 }}>{kind}</div>
+            <div style={{ fontFamily: FONT.display, fontSize: 'max(10px, var(--fs-min))', letterSpacing: 'min(0.3em, var(--ls-max))', color: C.primary, textTransform: 'uppercase', marginBottom: 8 }}>{kind}</div>
             <h2 style={{ fontFamily: FONT.display, fontSize: 'clamp(26px, 3.4vw, 44px)', fontWeight: 700, color: C.text, margin: 0, lineHeight: 1.12, overflowWrap: 'anywhere' }}>{name}</h2>
             {native && <div style={{ fontSize: 16, color: C.textMuted, marginTop: 8, overflowWrap: 'anywhere' }}>{native}</div>}
             {alt?.length > 0 && (
@@ -42,7 +42,7 @@ export default function ProfileHero({ image, name, native, alt, altSpoiler, favo
           {favourites > 0 && (
             <div style={{ display: 'inline-flex', alignItems: 'center', gap: 8, fontFamily: FONT.display, fontSize: 15, fontWeight: 700, color: C.red }}>
               <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 21s-7.5-4.6-9.6-9.3C1 8.6 2.9 5 6.4 5c2 0 3.5 1.1 4.3 2.4h2.6C14.1 6.1 15.6 5 17.6 5c3.5 0 5.4 3.6 4 6.7C19.5 16.4 12 21 12 21z" /></svg>
-              {favourites.toLocaleString()} <span style={{ fontSize: 11, color: C.textMuted, letterSpacing: '0.16em', fontWeight: 600 }}>FAVOURITES</span>
+              {favourites.toLocaleString()} <span style={{ fontSize: 'max(11px, var(--fs-min))', color: C.textMuted, letterSpacing: 'min(0.16em, var(--ls-max))', fontWeight: 600 }}>FAVOURITES</span>
             </div>
           )}
           {children}

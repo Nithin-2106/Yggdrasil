@@ -48,7 +48,7 @@ export default function ComingSoon({ isCompact, Header }) {
   const [ref, inView] = useInView('400px')
   const [state, setState] = useState({ status: 'idle', items: [] })
   const [attempt, setAttempt] = useState(0)
-  const width = isCompact ? 112 : 150
+  const width = isCompact ? 124 : 150
 
   useEffect(() => {
     if (!inView) return undefined
@@ -73,7 +73,7 @@ export default function ComingSoon({ isCompact, Header }) {
           {Array.from({ length: isCompact ? 4 : 7 }).map((_, i) => <CardSkeleton key={i} isCompact={isCompact} width={width} />)}
         </div>
       ) : (
-        <Rail isCompact={isCompact} label={`Upcoming ${words.all}`}>
+        <Rail bleed isCompact={isCompact} label={`Upcoming ${words.all}`}>
           {state.items.map(item => (
             <PosterCard
               key={itemKey(item)}

@@ -35,7 +35,7 @@ function RouteLoading() {
       <div style={{
         fontFamily: '"Cinzel", serif',
         fontSize: '12px',
-        letterSpacing: '0.35em',
+        letterSpacing: 'min(0.35em, var(--ls-max))',
         textTransform: 'uppercase',
       }}>
         ᚱ Crossing the Bifrost…
@@ -59,10 +59,10 @@ function NotFound() {
   return (
     <div style={{ minHeight: '100vh', display: 'grid', placeItems: 'center', background: '#080D1A', color: '#8899B4', padding: 24, textAlign: 'center' }}>
       <div>
-        <div style={{ fontFamily: '"Cinzel", serif', fontSize: 13, letterSpacing: '0.35em', textTransform: 'uppercase', marginBottom: 18 }}>
+        <div style={{ fontFamily: '"Cinzel", serif', fontSize: 'max(13px, calc(var(--fs-min) * 1.5))', lineHeight: 1.5, letterSpacing: 'min(0.35em, var(--ls-max))', textTransform: 'uppercase', marginBottom: 18 }}>
           ᚾ No branch of the tree leads here
         </div>
-        <a href="/" style={{ fontFamily: '"Cinzel", serif', fontSize: 11, letterSpacing: '0.22em', color: '#E9C46A', textDecoration: 'none', border: '1px solid rgba(233,196,106,0.35)', borderRadius: 999, padding: '12px 24px', display: 'inline-block' }}>
+        <a href="/" style={{ fontFamily: '"Cinzel", serif', fontSize: 'max(11px, calc(var(--fs-min) * 1.17))', letterSpacing: 'min(0.22em, var(--ls-max))', color: '#E9C46A', textDecoration: 'none', border: '1px solid rgba(233,196,106,0.35)', borderRadius: 999, padding: '14px 24px', display: 'inline-block' }}>
           RETURN TO YGGDRASIL
         </a>
       </div>

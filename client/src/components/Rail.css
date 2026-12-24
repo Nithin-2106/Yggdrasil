@@ -20,3 +20,9 @@
 .rail-arrow:hover { border-color: var(--rl-c); }
 @media (hover: none), (pointer: coarse) { .rail-arrow { display: none; } }
 @media (max-width: 767px) { .rail-row { gap: 10px; } }
+/* The page's own side padding, taken back so covers slide off the screen
+   instead of stopping short of it */
+@media (max-width: 1023px) {
+  .rail.is-bleed { --rl-pad-l: max(16px, env(safe-area-inset-left, 0px)); --rl-pad-r: max(16px, env(safe-area-inset-right, 0px)); margin: 0 calc(-1 * var(--rl-pad-r)) 0 calc(-1 * var(--rl-pad-l)); }
+  .rail.is-bleed .rail-row { padding-left: var(--rl-pad-l); padding-right: var(--rl-pad-r); }
+}

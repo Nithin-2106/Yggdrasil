@@ -33,7 +33,7 @@ export default function ExploreRail({ explore, loading, failed, refreshLabel, re
       disabled={loading || !explore.items.length}
       style={{
         display: 'flex', alignItems: 'center', gap: 8,
-        fontFamily: FONT.display, fontSize: 10.5, fontWeight: 600, letterSpacing: '0.2em',
+        fontFamily: FONT.display, fontSize: 'max(10.5px, var(--fs-min))', fontWeight: 600, letterSpacing: 'min(0.2em, var(--ls-max))',
         color: C.primary, background: C.primarySoft,
         border: `1px solid ${C.primary}44`, borderRadius: 999, padding: '0 16px', minHeight: isCompact ? 44 : 36,
         cursor: loading ? 'wait' : 'pointer', transition: 'all .2s', whiteSpace: 'nowrap',

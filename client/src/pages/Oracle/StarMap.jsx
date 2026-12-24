@@ -46,7 +46,7 @@ export default function StarMap({ entries, prior, realm, compact }) {
   const lit = stars.find(s => s.key === near) || stars.reduce((a, b) => (b.avg > a.avg ? b : a))
   return (
     <figure className="or-sky" aria-labelledby={id}>
-      <svg viewBox="-60 0 780 660" role="group" aria-labelledby={id}>
+      <svg viewBox={compact ? '10 0 640 660' : '-60 0 780 660'} role="group" aria-labelledby={id}>
         {[NEAR, (NEAR + FAR) / 2, FAR].map(r => <circle key={r} className="or-orbit" cx={CENTRE} cy={CENTRE} r={r} />)}
         <path className="or-orbit" d={TICKS} />
         <g className="or-ring" aria-hidden="true">
@@ -58,13 +58,18 @@ export default function StarMap({ entries, prior, realm, compact }) {
         <text className="or-you-n" x={CENTRE} y={CENTRE + 2} textAnchor="middle">{fmtScore(prior)}</text>
         <text className="or-you-t" x={CENTRE} y={CENTRE + 24} textAnchor="middle">average</text>
         {stars.map(s => {
-          const out = Math.abs(s.side) < 0.28 ? 0 : Math.sign(s.side)
-          const below = s.y > CENTRE ? 1 : -1
+          // On a phone the stars at the sides carry their names underneath,
+          // drawn in from the edge, so a long one is never cut
+          const under = compact && Math.abs(s.side) > 0.5
+          const out = under || Math.abs(s.side) < 0.28 ? 0 : Math.sign(s.side)
+          const below = under || s.y > CENTRE ? 1 : -1
+          const half = s.label.length * 6.4
+          const x = under ? Math.min(Math.max(s.x, 14 + half), 646 - half) : s.x + out * (s.size * 2.1 + 5)
           const star = (
             <>
               <circle cx={s.x} cy={s.y} r="30" fill="transparent" stroke="none" />
               <path d={spark(s.x, s.y, s.size)} />
-              <text x={s.x + out * (s.size * 2.1 + 5)} y={s.y + (out ? 6 : below * (s.size + 24) + 4)} textAnchor={out ? (out > 0 ? 'start' : 'end') : 'middle'}>{s.label}</text>
+              <text x={x} y={s.y + (out ? 6 : below * (s.size + 24) + 4)} textAnchor={out ? (out > 0 ? 'start' : 'end') : 'middle'}>{s.label}</text>
             </>
           )
           const props = {

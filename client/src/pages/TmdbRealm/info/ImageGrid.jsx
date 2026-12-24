@@ -83,7 +83,7 @@ function Lightbox({ images, index, onIndex, onClose, isBack }) {
       {many && (
         <div aria-live="polite" style={{
           position: 'absolute', top: 'calc(26px + env(safe-area-inset-top, 0px))', left: '50%', transform: 'translateX(-50%)',
-          fontFamily: FONT.display, fontSize: 12, fontWeight: 600, letterSpacing: '0.2em', color: C.gold,
+          fontFamily: FONT.display, fontSize: 12, fontWeight: 600, letterSpacing: 'min(0.2em, var(--ls-max))', color: C.gold,
           padding: '4px 12px', borderRadius: 999, background: C.veil, border: `1px solid ${C.borderGold}`, whiteSpace: 'nowrap',
         }}>{index + 1} / {total}</div>
       )}
@@ -151,7 +151,7 @@ export default function ImageGrid({ images, type = 'backdrop', isCompact }) {
           type="button"
           onClick={() => setShowAll(s => !s)}
           aria-expanded={showAll}
-          style={{ marginTop: 16, fontFamily: FONT.display, fontSize: 11, fontWeight: 600, letterSpacing: '0.2em', color: C.primary, background: C.primarySoft, border: `1px solid ${C.primary}44`, borderRadius: 999, padding: '0 22px', minHeight: 40, cursor: 'pointer', transition: 'border-color .2s' }}
+          style={{ marginTop: 16, fontFamily: FONT.display, fontSize: 'max(11px, var(--fs-min))', fontWeight: 600, letterSpacing: 'min(0.2em, var(--ls-max))', color: C.primary, background: C.primarySoft, border: `1px solid ${C.primary}44`, borderRadius: 999, padding: '0 22px', minHeight: 44, cursor: 'pointer', transition: 'border-color .2s' }}
           onMouseEnter={e => { e.currentTarget.style.borderColor = C.primary }}
           onMouseLeave={e => { e.currentTarget.style.borderColor = C.primary + '44' }}
         >{showAll ? '▲ Show Less' : `▼ Show All ${images.length}`}</button>
