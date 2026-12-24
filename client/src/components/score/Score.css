@@ -26,3 +26,6 @@
 .sp-half { fill: none; stroke: color-mix(in srgb, var(--yf-gold) 34%, transparent); stroke-width: 1.4; }
 .sp-line text { font: 700 16px "Cinzel", Georgia, serif; fill: var(--yf-dim); }
 .sp-line .is-on { fill: var(--yf-text); }
+.sp-line .is-at { fill: var(--yf-gold); font-size: 20px; }
+/* Where your score stands while you try another */
+.sp-mine { fill: var(--yf-gold); }

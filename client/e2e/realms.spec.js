@@ -96,7 +96,17 @@ for (const realm of REALMS) {
       await row.getByRole('button', { name: `Edit ${realm.title}` }).click()
       dialog = page.getByRole('dialog')
       await dialog.getByRole('spinbutton', { name: realm.progress }).fill('5')
-      await dialog.getByRole('slider', { name: 'My score' }).fill('9')
+      // Pointing tries a score on, a click keeps it, and moving away puts it back
+      const line = dialog.locator('.sp-line'), ring = dialog.locator('.sp-now').getByRole('img')
+      await line.scrollIntoViewIfNeeded()
+      const box = await line.boundingBox()
+      const at = points => [box.x + box.width * (20 + points * 36) / 400, box.y + box.height / 2]
+      await page.mouse.move(...at(6.5))
+      await expect(ring).toHaveAccessibleName(/^6.5 out of 10/)
+      await page.mouse.move(box.x + 20, box.y - 60)
+      await expect(ring).toHaveAccessibleName(/^8 out of 10/)
+      await page.mouse.click(...at(9))
+      await expect(dialog.getByRole('slider', { name: 'My score' })).toHaveValue('9')
       await dialog.getByRole('button', { name: 'Save changes' }).click()
       await expect(dialog).toBeHidden()
       await expect(row).toContainText(/5\s*\/\s*\d+/)
