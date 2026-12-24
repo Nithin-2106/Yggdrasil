@@ -16,6 +16,19 @@ test('Escape on the realm chooser goes back to the bridge', async ({ page }) => 
   await expect(cross).toBeFocused()
 })
 
+test('coming back from a realm returns to the hall, not the bridge', async ({ page }) => {
+  await page.goto('/')
+  await page.getByRole('button', { name: 'Cross the Bifröst' }).click()
+  const chooser = page.getByRole('region', { name: 'Choose a realm' })
+  await expect(chooser.getByRole('heading', { level: 2 })).toBeFocused()
+  await chooser.getByRole('button', { name: /^Alfheim, / }).click()
+  await expect(page.getByRole('heading', { name: 'DASHBOARD', level: 1 })).toBeVisible()
+  await page.goBack()
+  await expect(chooser.getByRole('button', { name: /^Alfheim, / })).toBeVisible()
+  await page.getByRole('button', { name: 'Back to the bridge' }).click()
+  await expect(page.getByRole('button', { name: 'Cross the Bifröst' })).toBeFocused()
+})
+
 test('the way in works on a device that cannot draw the scene', async ({ page }) => {
   await page.addInitScript(() => {
     const getContext = HTMLCanvasElement.prototype.getContext

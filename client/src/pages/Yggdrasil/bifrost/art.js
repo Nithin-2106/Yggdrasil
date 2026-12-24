@@ -4,7 +4,7 @@
 
 export const rng = s => () => { s |= 0; s = s + 0x6D2B79F5 | 0; let t = Math.imul(s ^ s >>> 15, 1 | s); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296 }
 export const TAU = Math.PI * 2, lerp = (a, b, t) => a + (b - a) * t, clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v))
-const mk = (w, h) => { const c = document.createElement('canvas'); c.width = Math.max(1, Math.round(w)); c.height = Math.max(1, Math.round(h)); return c }
+export const mk = (w, h) => { const c = document.createElement('canvas'); c.width = Math.max(1, Math.round(w)); c.height = Math.max(1, Math.round(h)); return c }
 
 // Where everything stands, for a screen of this size. Heights are measured up
 // from the waterline, in units that scale with the screen.
@@ -22,24 +22,24 @@ export function layout(w, h) {
     jot: tall ? { ...at(half * .66, 150), k: .74 } : { ...at(Math.min(half * .70, 590), 128), k: .98 } }
 }
 
-const glow = (g, x, y, r, c, a) => { const f = g.createRadialGradient(x, y, 0, x, y, r); f.addColorStop(0, `rgba(${c},${a})`); f.addColorStop(.45, `rgba(${c},${a * .35})`); f.addColorStop(1, `rgba(${c},0)`); g.fillStyle = f; g.fillRect(x - r, y - r, r * 2, r * 2) }
+export const glow = (g, x, y, r, c, a) => { const f = g.createRadialGradient(x, y, 0, x, y, r); f.addColorStop(0, `rgba(${c},${a})`); f.addColorStop(.45, `rgba(${c},${a * .35})`); f.addColorStop(1, `rgba(${c},0)`); g.fillStyle = f; g.fillRect(x - r, y - r, r * 2, r * 2) }
 const layer = (L, k, fn) => { const c = mk(L.w * k, L.h * k), g = c.getContext('2d'); g.scale(k, k); g.lineCap = g.lineJoin = 'round'; fn(g); return c }
 const at = (g, L, o, fn) => { g.save(); g.translate(o.x, o.y); g.scale(o.k * L.s, o.k * L.s); fn(g); g.restore() }
 // a broken, natural outline between two heights
-function crag(seed, x0, x1, top, step = 9) {
+export function crag(seed, x0, x1, top, step = 9) {
   const r = rng(seed), p = []; let wob = 0
   for (let x = x0; x <= x1; x += step * (.6 + r() * .8)) { wob = wob * .7 + (r() - .5) * 9; p.push([x, -(top((x - x0) / (x1 - x0)) + wob)]) }
   return p
 }
-const land = (g, p, base, fill, edge) => { g.beginPath(); g.moveTo(p[0][0], base); p.forEach(q => g.lineTo(...q)); g.lineTo(p.at(-1)[0], base); g.closePath(); g.fillStyle = fill; g.fill(); if (edge) { g.beginPath(); p.forEach((q, i) => i ? g.lineTo(...q) : g.moveTo(...q)); g.strokeStyle = edge; g.lineWidth = 1; g.stroke() } }
-function pine(g, x, y, h, r, col) { // boughs droop, and no two are the same
+export const land = (g, p, base, fill, edge) => { g.beginPath(); g.moveTo(p[0][0], base); p.forEach(q => g.lineTo(...q)); g.lineTo(p.at(-1)[0], base); g.closePath(); g.fillStyle = fill; g.fill(); if (edge) { g.beginPath(); p.forEach((q, i) => i ? g.lineTo(...q) : g.moveTo(...q)); g.strokeStyle = edge; g.lineWidth = 1; g.stroke() } }
+export function pine(g, x, y, h, r, col) { // boughs droop, and no two are the same
   g.fillStyle = col; g.fillRect(x - h * .012, y - h * .9, h * .024, h * .9); const n = Math.round(clamp(h / 5, 7, 34))
   for (let i = 0; i < n; i++) { const t = i / n, yy = y - h * (1 - t * .9), w = h * (.03 + t * .2) * (.75 + r() * .5); for (const d of [-1, 1]) { const ww = w * (.75 + r() * .45), dr = h * (.035 + .05 * t); g.beginPath(); g.moveTo(x, yy - h * .03); g.quadraticCurveTo(x + d * ww * .5, yy + dr * .1, x + d * ww, yy + dr); g.quadraticCurveTo(x + d * ww * .6, yy + dr * .75, x + d * ww * .45, yy + dr * 1.15); g.quadraticCurveTo(x + d * ww * .2, yy + dr * .7, x, yy + dr * .9); g.fill() } }
 }
 
 // Alfheim's spires and Valhalla's hall, exactly as their realms draw them
 const SPIRES = [[-133, 18, 150, 0], [-88, 26, 215, 1], [-36, 34, 300, 1], [10, 22, 190, 0], [47, 30, 250, 1], [94, 16, 140, 0], [132, 20, 175, 0]]
-function alfheim(g) {
+export function alfheim(g) {
   glow(g, 0, -120, 360, '110,245,190', .5)
   land(g, crag(4, -470, 430, t => 96 * Math.pow(Math.sin(Math.PI * t), .8) - 78, 10), 420, '#14323a', 'rgba(170,240,215,.25)')
   g.beginPath()
@@ -49,7 +49,7 @@ function alfheim(g) {
   land(g, crag(44, -520, 480, t => 104 * Math.pow(Math.sin(Math.PI * t), 1.1) - 100, 12), 420, '#0f2830', 'rgba(170,240,215,.2)')
   const q = rng(17); for (let row = 0; row < 4; row++) for (let x = -470; x < 440; x += 13 + q() * 20) { if (Math.abs(x - 152) < 22) continue; const e = 1 - Math.pow(Math.abs(x + 20) / 500, 2); pine(g, x, 100 - 104 * Math.pow(Math.max(0, e), .8) + 14 + row * 44, 46 + q() * 44, q, ['#123039', '#0f2a33', '#0d252d', '#0b2028'][row]) }
 }
-function valhalla(g) {
+export function valhalla(g) {
   const x0 = -250, x1 = 250, eave = -24, ridge = -110
   glow(g, 0, -40, 520, '255,150,70', .5)
   land(g, crag(8, -640, 560, t => 44 * Math.pow(Math.sin(Math.PI * t), .5) - 42, 14), 60, '#140f10', 'rgba(255,190,110,.3)')
@@ -68,10 +68,10 @@ function midgard(g) { // lamplit houses and a boathouse on the shore
 // dragons, with gold only on their edges
 const PALE = a => `rgba(226,196,142,${a * .8})`
 const star4 = (g, x, y, r, a = 1) => { glow(g, x, y, r * 2.6, '255,226,160', a * .8); g.fillStyle = `rgba(255,250,232,${a})`; g.beginPath(); for (let i = 0; i < 8; i++) { const q = i * Math.PI / 4, d = i & 1 ? r * .16 : (i % 4 ? r * .55 : r); g.lineTo(x + Math.sin(q) * d, y - Math.cos(q) * d) } g.closePath(); g.fill() }
-const poly3 = (g, p, f, st = PALE(.5), lw = .7) => { g.beginPath(); p.forEach(v => g.lineTo(...v)); g.closePath(); g.fillStyle = f; g.fill(); if (st) { g.strokeStyle = st; g.lineWidth = lw; g.stroke() } }
-const shade = (g, y0, y1, a, b, c) => { const f = g.createLinearGradient(0, y0, 0, y1); f.addColorStop(0, a); f.addColorStop(.45, b); f.addColorStop(1, c); return f }
+export const poly3 = (g, p, f, st = PALE(.5), lw = .7) => { g.beginPath(); p.forEach(v => g.lineTo(...v)); g.closePath(); g.fillStyle = f; g.fill(); if (st) { g.strokeStyle = st; g.lineWidth = lw; g.stroke() } }
+export const shade = (g, y0, y1, a, b, c) => { const f = g.createLinearGradient(0, y0, 0, y1); f.addColorStop(0, a); f.addColorStop(.45, b); f.addColorStop(1, c); return f }
 const NEAR = { l: ['#4b5668', '#2e3747', '#1b212d'], d: ['#262e3c', '#19202b', '#10151d'], e: .55 }, FAR = { l: ['#506575', '#41535f', '#3a474f'], d: ['#40525f', '#34434e', '#2e3a42'], e: .26 }
-const lamp = (g, x, y, w, h) => { glow(g, x, y - h / 2, h, '255,196,110', .34); g.fillStyle = '#ffdc9a'; g.beginPath(); g.moveTo(x - w, y); g.lineTo(x - w, y - h + w); g.arc(x, y - h + w, w, Math.PI, 0); g.lineTo(x + w, y); g.fill() }
+export const lamp = (g, x, y, w, h) => { glow(g, x, y - h / 2, h, '255,196,110', .34); g.fillStyle = '#ffdc9a'; g.beginPath(); g.moveTo(x - w, y); g.lineTo(x - w, y - h + w); g.arc(x, y - h + w, w, Math.PI, 0); g.lineTo(x + w, y); g.fill() }
 function tower(g, x, w, h, t = NEAR, o = {}) { // a cut prism of stone, lit from the left, stepping in as it climbs
   const steps = o.steps || [[1, 0, .60], [.80, .60, .84], [.60, .84, 1]], rx = w * .08
   for (const [k, a, b] of steps) {
@@ -91,7 +91,7 @@ function shields(g, path, x0, x1, y0, y1, r, hue = ['#6f6857', '#39404a', '#171c
   g.restore(); path(); g.strokeStyle = PALE(.8); g.lineWidth = 1; g.stroke()
 }
 const DRAGON = new Path2D('M-4 6C3 3 7 -3 7 -12L2 -15L8 -19L4 -24L11 -26C14 -33 21 -36 29 -35C34 -35 37 -33 40 -30L57 -28L59 -23L45 -22.500L37 -20L53 -12L50 -9.500C40 -9.500 31 -12 26 -17C21 -17 18 -13 18 -8C18 3 10 12 -2 13ZM28 -34.500C23 -43 14 -47 5 -45C12 -42 16 -38 19 -31Z')
-function dragon(g, x, y, d, k) { g.save(); g.translate(x, y); g.scale(d * k, k); const f = g.createLinearGradient(0, -38, 0, 13); f.addColorStop(0, '#a58a5d'); f.addColorStop(1, '#3b3a3c'); g.fillStyle = f; g.fill(DRAGON); g.strokeStyle = 'rgba(48,24,8,.7)'; g.lineWidth = .8; g.stroke(DRAGON); g.fillStyle = '#ffdc9a'; g.beginPath(); g.arc(34, -29, 1.7, 0, TAU); g.fill(); g.restore() }
+export function dragon(g, x, y, d, k) { g.save(); g.translate(x, y); g.scale(d * k, k); const f = g.createLinearGradient(0, -38, 0, 13); f.addColorStop(0, '#a58a5d'); f.addColorStop(1, '#3b3a3c'); g.fillStyle = f; g.fill(DRAGON); g.strokeStyle = 'rgba(48,24,8,.7)'; g.lineWidth = .8; g.stroke(DRAGON); g.fillStyle = '#ffdc9a'; g.beginPath(); g.arc(34, -29, 1.7, 0, TAU); g.fill(); g.restore() }
 function eaves(g, y, w, top, h, r) { // one tier of the great tower: a flared shield roof with a dragon at each corner
   const path = () => { g.beginPath(); g.moveTo(-w - 4, y - 3); g.bezierCurveTo(-w * .74, y - h * .14, -top * 1.12, y - h * .58, -top, y - h); g.lineTo(top, y - h); g.bezierCurveTo(top * 1.12, y - h * .58, w * .74, y - h * .14, w + 4, y - 3); g.lineTo(w, y + 3); g.lineTo(-w, y + 3); g.closePath() }
   g.fillStyle = 'rgba(8,10,16,.6)'; g.fillRect(-w * .84, y, w * 1.68, 7); shields(g, path, -w, w, y - h, y, r); g.fillStyle = '#9c835a'; g.fillRect(-w - 1, y + 1, w * 2 + 2, 2.4); for (const d of [-1, 1]) dragon(g, d * w, y - 1, d, .24 + w * .004)
@@ -195,7 +195,7 @@ function foreground(g, L) { // the shore you stand on: two depths of pines, rune
   }
 }
 function drawBird() { const c = mk(256, 128), g = c.getContext('2d'); g.fillStyle = '#0a1018'; g.fill(new Path2D('M6 26C52 14 96 26 122 62C126 54 130 54 134 62C160 26 204 14 250 26C206 38 168 62 146 86L128 104L110 86C88 62 50 38 6 26Z')); return c }
-function drawShip() {
+export function drawShip() {
   const c = mk(440, 280), g = c.getContext('2d'); g.scale(2, 2); g.translate(0, 6); g.strokeStyle = '#0a151e'; g.lineWidth = 3; g.beginPath(); g.moveTo(110, 14); g.lineTo(110, 98); g.stroke()
   for (let i = 0; i < 6; i++) { g.fillStyle = i % 2 ? '#efe0c2' : '#b9523c'; g.beginPath(); g.moveTo(62 + i * 16, 24); g.lineTo(78 + i * 16, 24); g.quadraticCurveTo(82 + i * 14, 56, 76 + i * 15, 88); g.lineTo(62 + i * 15, 88); g.quadraticCurveTo(66 + i * 14, 56, 62 + i * 16, 24); g.fill() }
   g.fillStyle = '#0b161f'; for (const d of ['M14 96C40 112 180 112 204 96L214 74C210 86 204 92 196 94L26 94C18 92 12 86 8 72Z', 'M8 72C2 60 4 46 14 42C22 40 26 46 22 52C18 50 14 52 14 56C14 64 12 68 8 72Z', 'M214 74C222 66 220 56 212 54C208 58 212 62 210 66Z']) g.fill(new Path2D(d))
