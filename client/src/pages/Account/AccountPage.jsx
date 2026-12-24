@@ -1,12 +1,13 @@
 // Account settings: profile, public profile link, sign-in & security,
-// backup / import, and deleting the account. A menu beside open sections, in
-// Profile's forest.
+// backup / import, and deleting the account. A menu beside carved boards, in
+// the forge.
 import { useEffect, useState } from 'react'
 import { Navigate, useNavigate } from 'react-router-dom'
 import axios from 'axios'
 import { useAuth } from '../../context/AuthContext'
 import { usePageTitle } from '../../hooks/usePageTitle'
 import SagaShell from '../../components/SagaShell'
+import Scene from '../../components/saga/Scene'
 import { REALM_KEYS, REALM_META } from '../../components/featureTheme'
 import { CodeInput, Field, Note, StrengthMeter, SubmitButton } from '../Profile/AuthParts'
 import {
@@ -23,7 +24,7 @@ const fail = (err, fallback) =>
 
 function Section({ id, title, sub, children }) {
   return (
-    <section className="ya-section" aria-labelledby={id}>
+    <section className="sg-board ya-section" aria-labelledby={id}>
       <h2 id={id} tabIndex={-1}>{title}</h2>
       {sub && <p className="ya-p">{sub}</p>}
       {children}
@@ -75,7 +76,7 @@ function ProfileSection({ summary, onSaved }) {
         </div>
       </form>
 
-            <div className="ya-switch-row">
+      <div className="ya-switch-row">
         <div>
           <h3>Public profile</h3>
           <p className="ya-p">Lets anyone with the link see your Top 10s and totals. Your lists, reviews and email stay private.</p>
@@ -463,39 +464,43 @@ export default function AccountPage() {
   if (!loading && !user) return <Navigate to="/profile" replace state={{ from: '/account' }} />
 
   return (
-    <SagaShell className="yp is-plain">
+    <SagaShell className="yp ya">
+      <header className="sg-place ya-hero">
+        <Scene place="forge" />
+        <h1 className="sg-title">Account</h1>
+        <p className="yp-sub">Shape how you sign in, who can see you, and where your lists are kept.</p>
+      </header>
       <div className="ya-page">
-        <header className="ya-side">
-          <h1>Account</h1>
+        <div className="ya-side">
           {summary && (
             <nav aria-label="Account sections">
               {SECTIONS.map(([id, label]) => <a key={id} href={`#${id}`} onClick={e => jump(e, id)}>{label}</a>)}
             </nav>
           )}
-        </header>
-        <div className="ya-body">
-      {loadError && (
-        <div className="ya-form">
-          <Note>{loadError}</Note>
-          <div className="ya-acts"><button type="button" className="sg-btn" onClick={load}>Try again</button></div>
         </div>
-      )}
-      {!summary && !loadError && <p className="sg-note" role="status">Consulting the runes…</p>}
-      {summary && (
-        <>
-          <ProfileSection summary={summary} onSaved={u => setSummary(s => ({ ...s, ...u }))} />
-          <Section id="ya-security" title="Sign-in & security" sub="How you get into your account.">
-            <p className="ya-p">
-              {summary.googleConnected ? 'Google is connected' : 'Google isn’t connected'}, and {summary.hasPassword ? 'you have a password' : 'you have no password'}.
-              {!summary.googleConnected && ' To connect Google, sign out and use “Continue with Google” with the same email.'}
-            </p>
-            <PasswordForm hasPassword={summary.hasPassword} onDone={() => setSummary(s => ({ ...s, hasPassword: true }))} />
-                                <EmailForm summary={summary} onDone={load} />
-          </Section>
-          <BackupSection />
-          <DeleteSection hasPassword={summary.hasPassword} />
-        </>
-      )}
+        <div className="ya-body">
+          {loadError && (
+            <div className="ya-form">
+              <Note>{loadError}</Note>
+              <div className="ya-acts"><button type="button" className="sg-btn" onClick={load}>Try again</button></div>
+            </div>
+          )}
+          {!summary && !loadError && <p className="sg-note" role="status">Consulting the runes…</p>}
+          {summary && (
+            <>
+              <ProfileSection summary={summary} onSaved={u => setSummary(s => ({ ...s, ...u }))} />
+              <Section id="ya-security" title="Sign-in & security" sub="How you get into your account.">
+                <p className="ya-p">
+                  {summary.googleConnected ? 'Google is connected' : 'Google isn’t connected'}, and {summary.hasPassword ? 'you have a password' : 'you have no password'}.
+                  {!summary.googleConnected && ' To connect Google, sign out and use “Continue with Google” with the same email.'}
+                </p>
+                <PasswordForm hasPassword={summary.hasPassword} onDone={() => setSummary(s => ({ ...s, hasPassword: true }))} />
+                <EmailForm summary={summary} onDone={load} />
+              </Section>
+              <BackupSection />
+              <DeleteSection hasPassword={summary.hasPassword} />
+            </>
+          )}
         </div>
       </div>
     </SagaShell>

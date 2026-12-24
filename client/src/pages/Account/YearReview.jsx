@@ -8,6 +8,7 @@ import { useIsCompact } from '../../hooks/useMediaQuery'
 import { usePageTitle } from '../../hooks/usePageTitle'
 import { calendarDate } from '../../utils/display'
 import SagaShell, { Columns, Cover } from '../../components/SagaShell'
+import Scene from '../../components/saga/Scene'
 import { REALM_KEYS, REALM_META, entryHref } from '../../components/featureTheme'
 import '../Profile/Profile.css'
 import './Account.css'
@@ -92,9 +93,10 @@ export default function YearReview() {
   const [first, ...others] = s?.favourites || []
 
   return (
-    <SagaShell className="yp is-plain">
-      <section className="yr-hero" aria-labelledby="yr-title">
-        <h1 id="yr-title">Your {year}</h1>
+    <SagaShell className="yp">
+      <section className="sg-place yr-hero" aria-labelledby="yr-title">
+        <Scene place="moor" />
+        <h1 id="yr-title" className="sg-title">Your {year}</h1>
         {years.length > 1 && (
           <div className="sg-seg" role="radiogroup" onKeyDown={radioKeys} aria-label="Year">
             {years.map(y => (
@@ -110,14 +112,18 @@ export default function YearReview() {
           <p className="yp-sub">
             You finished <b>{count(s.finished.length, 'title')}</b>{s.progress.episodes > 0 && <>, <b>{count(s.progress.episodes, 'episode')}</b></>}{s.progress.chapters > 0 && <>, <b>{count(s.progress.chapters, 'chapter')}</b></>}
             {s.meanRating != null && <>, and rated them <b>{s.meanRating}</b> on average</>}.
+            {s.busiest != null && <> {MONTHS[s.busiest]} was your busiest month, with {count(s.months[s.busiest], 'title')} finished.</>}
           </p>
+        )}
+        {some && s.finished.length > 0 && (
+          <Columns data={s.months.map((value, i) => ({ value, full: MONTHS[i], label: isCompact ? MONTHS[i][0] : MONTHS[i].slice(0, 3) }))} label={`Titles finished each month of ${year}`} unit="finished" height={isCompact ? 160 : 240} />
         )}
       </section>
 
       {some && (
         <>
           {first && (
-            <section aria-labelledby="yr-fav">
+            <section className="sg-board" aria-labelledby="yr-fav">
               <h2 id="yr-fav">Favourites of the year</h2>
               <ol className="yr-favs">
                 {[first, ...others].map((e, i) => {
@@ -128,15 +134,8 @@ export default function YearReview() {
               </ol>
             </section>
           )}
-          {s.finished.length > 0 && (
-            <section aria-labelledby="yr-months">
-              <h2 id="yr-months">Month by month</h2>
-              {s.busiest != null && <p className="ya-p">{MONTHS[s.busiest]} was your busiest, with {count(s.months[s.busiest], 'title')} finished.</p>}
-              <Columns data={s.months.map((value, i) => ({ value, full: MONTHS[i], label: isCompact ? MONTHS[i][0] : MONTHS[i].slice(0, 3) }))} label={`Titles finished each month of ${year}`} unit="finished" height={isCompact ? 160 : 240} />
-            </section>
-          )}
           <div className="yp-pair">
-            <section aria-labelledby="yr-realms">
+            <section className="sg-board" aria-labelledby="yr-realms">
               <h2 id="yr-realms">Across the realms</h2>
               <ul className="yr-realms">
                 {REALM_KEYS.map(k => (
@@ -145,7 +144,7 @@ export default function YearReview() {
               </ul>
             </section>
             {s.topGenres.length > 0 && (
-              <section aria-labelledby="yr-genres">
+              <section className="sg-board" aria-labelledby="yr-genres">
                 <h2 id="yr-genres">Genres you lived in</h2>
                 <ul className="yr-realms is-genres">{s.topGenres.map(([g, n]) => <li key={g}><b>{g}</b><span>{count(n, 'title')}</span></li>)}</ul>
               </section>

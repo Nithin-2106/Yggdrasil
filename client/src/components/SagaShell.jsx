@@ -1,13 +1,14 @@
 // The frame around every page outside the realms (Profile, Chronicle, Oracle,
-// Analytics, Account…): one quiet bar to move between them, and the realm
-// switch, covers and columns they share. Each page brings its own
-// colours and background through `className`.
+// Analytics, Account…): the beam to move between them, and the realm switch,
+// covers and stones they share. Each page brings its own colours through
+// `className` and its own drawn place (saga/Scene).
 import { useState } from 'react'
 import { Link, NavLink, useLocation } from 'react-router-dom'
 import { useAuth } from '../context/AuthContext'
 import ProfileIcon from './ProfileIcon'
 import { REALM_META } from './featureTheme'
 import { radioKeys } from '../utils/radioKeys'
+import '@fontsource/metamorphous/400.css'
 import './SagaShell.css'
 
 const PAGES = [['/chronicle', 'Chronicle'], ['/oracle', 'Oracle'], ['/analytics', 'Analytics']]
@@ -43,7 +44,7 @@ export function RealmSwitch({ value, onChange }) {
         <button
           key={key} type="button" role="radio" aria-checked={value === key} tabIndex={value === key ? 0 : -1}
           style={{ '--c': REALM_META[key]?.accent || 'var(--sg-accent)' }} onClick={() => onChange(key)}
-        >{key !== 'all' && <i aria-hidden="true" />}{label}</button>
+        >{key !== 'all' && <i aria-hidden="true">{REALM_META[key].rune}</i>}{label}</button>
       ))}
     </div>
   )
@@ -73,13 +74,13 @@ export function Columns({ data, label, unit, picked, onPick, height = 220 }) {
     ? { role: 'radiogroup', onKeyDown: radioKeys, 'aria-label': label }
     : { role: 'img', 'aria-label': `${label}. ${data.map(says).join(', ')}` }
   return (
-    <div className={`sg-cols${data.length > 14 ? ' is-many' : ''}`} style={{ '--h': `${height}px` }} {...props}>
+    <div className={`sg-cols${data.length > 14 ? ' is-many' : ''}`} style={{ '--h': `${height}px` }} data-ground {...props}>
       {data.map((d, i) => {
         const on = onPick && picked === i
         const inner = (
           <>
             <b aria-hidden="true">{d.value > 0 && (data.length <= 14 || on || hover === i) ? Math.round(d.value).toLocaleString() || '' : ''}</b>
-            <span className="sg-stone" style={{ height: `${(d.value / max) * 100}%` }}>
+            <span className={`sg-stone${d.value > 0 ? '' : ' is-none'}`} style={{ height: `${(d.value / max) * 100}%` }}>
               {d.parts?.filter(p => p.value > 0).map(p => <i key={p.key} style={{ flexGrow: p.value, background: p.color }} />)}
             </span>
             <span className="sg-cols-x" aria-hidden="true">{i % every === 0 || on ? d.label : ''}</span>

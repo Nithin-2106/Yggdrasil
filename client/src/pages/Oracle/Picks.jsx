@@ -139,13 +139,13 @@ export default function Picks({ lists, uid, realm, compact }) {
 
       {rest.length > 0 && (
         <>
-          <ul className="or-grid">{rest.slice(0, count).map(c => <Small key={c.key} c={c} showRealm={realm === 'all'} {...act} />)}</ul>
+          <ul className="sg-board or-grid">{rest.slice(0, count).map(c => <Small key={c.key} c={c} showRealm={realm === 'all'} {...act} />)}</ul>
           {rest.length > count && <p className="or-more"><button type="button" className="sg-btn" onClick={() => setShown(s => ({ ...s, [realm]: count + page }))}>Show more picks</button></p>}
         </>
       )}
 
       {cross.length > 0 && (
-        <div className="or-cross">
+        <div className="sg-board or-cross">
           <h3>Same story, another realm</h3>
           <ul>
             {cross.slice(0, 6).map(c => (
@@ -171,7 +171,7 @@ const because = c => <>Because you loved <em>{c.from}</em>{c.others > 0 && ` and
 
 function Fate({ c, ...act }) {
   return (
-    <li className="or-fate" style={{ '--c': REALM_META[c.realm].accent }}>
+    <li className="sg-board or-fate" style={{ '--c': REALM_META[c.realm].accent }}>
       <Link to={c.href} aria-label={`${c.title}, open in ${REALM_META[c.realm].name}`}><Cover src={c.cover} srcSet={c.srcSet} realm={c.realm} /></Link>
       <div>
         <p className="or-realm">{REALM_META[c.realm].sub} · {REALM_META[c.realm].name}</p>

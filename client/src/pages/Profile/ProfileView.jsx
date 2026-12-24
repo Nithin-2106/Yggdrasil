@@ -1,5 +1,5 @@
-// Your page: your name under the World Tree, the four realms as paintings,
-// what you're in the middle of, and the way to everything that is yours.
+// Your page: your shield above the high seat of your hall, the doors to the
+// four realms, what you're in the middle of, and the way to all that is yours.
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import axios from 'axios'
@@ -8,20 +8,16 @@ import { usePageTitle } from '../../hooks/usePageTitle'
 import { flushOutbox, getOfflineStatus, subscribeOffline } from '../../utils/offline'
 import { REALM_KEYS, REALM_META, entryHref } from '../../components/featureTheme'
 import { Cover } from '../../components/SagaShell'
+import Scene from '../../components/saga/Scene'
+import Shield from '../../components/saga/Shield'
+import Door from '../../components/saga/Door'
 import { Note } from './AuthParts'
 
-const ART = {
-  anime: '/landing/alfheim_thumb.webp',
-  manga: '/landing/valhalla_thumb.webp',
-  drama: '/landing/midgard_thumb.webp',
-  // Midgard's painting until Jotunheim has its own
-  screen: '/landing/midgard_thumb.webp',
-}
 const PAGES = [
-  { to: '/chronicle', name: 'Chronicle', text: 'What you watched and read, day by day', c: '#f0b46a' },
-  { to: '/oracle', name: 'Oracle', text: 'Your taste, and what to pick up next', c: '#cdd9ff' },
-  { to: '/analytics', name: 'Analytics', text: 'Your hours, scores and habits in numbers', c: '#f0907a' },
-  { to: '/review', name: 'Year in Review', text: 'The best of each year you’ve tracked', c: '#a5e3a8' },
+  { to: '/chronicle', name: 'Chronicle', text: 'What you watched and read, day by day', d: 'M4 4h24M7 4v22M25 4v22M11 9h10M11 14h10M11 19h10M11 24l2.5 4M16 24v4M21 24l-2.5 4' },
+  { to: '/oracle', name: 'Oracle', text: 'Your taste, and what to pick up next', d: 'M4 22a12 4.5 0 1 0 24 0a12 4.5 0 1 0-24 0M9 22a7 2 0 1 0 14 0M16 3v11M10.5 8.5h11M12.5 5l7 7M19.5 5l-7 7' },
+  { to: '/analytics', name: 'Analytics', text: 'Your hours, scores and habits in numbers', d: 'M3 28h26M5 28l1-9 3-2 2 2v9M13 28V7l3-3 4 2v22M22 28V14l3-2 3 3v13' },
+  { to: '/review', name: 'Year in Review', text: 'The best of each year you’ve tracked', d: 'M10 5h12v7a6 6 0 0 1-12 0zM10 7H5c0 5 2 7 5.5 7M22 7h5c0 5-2 7-5.5 7M16 18v6M11 28h10M12 24h8' },
 ]
 const titles = n => `${n.toLocaleString()} ${n === 1 ? 'title' : 'titles'}`
 
@@ -97,8 +93,6 @@ export default function ProfileView() {
   const { user } = useAuth()
   usePageTitle('Your profile')
   const [lists, setLists] = useState({}) // realm → entries, as each one arrives
-  // A profile-picture link that no longer works falls back to the initial.
-  const [avatarBroken, setAvatarBroken] = useState(false)
 
   useEffect(() => {
     let live = true
@@ -119,17 +113,14 @@ export default function ProfileView() {
 
   return (
     <>
-      <section className="yp-hero" aria-labelledby="yp-title">
-        <div className="yp-face">
-          {user.profileImage && !avatarBroken
-            ? <img src={user.profileImage} alt="" onError={() => setAvatarBroken(true)} />
-            : <span aria-hidden="true">{(user.username?.[0] ?? '?').toUpperCase()}</span>}
-        </div>
-        <h1 id="yp-title">{user.username}</h1>
+      <section className="sg-place yp-hero" aria-labelledby="yp-title">
+        <Scene place="hall" />
+        <Shield src={user.profileImage} name={user.username} />
+        <h1 id="yp-title" className="sg-title">{user.username}</h1>
         <p className="yp-sub" aria-live="polite">
           {known.length < REALM_KEYS.length ? 'Counting what you’ve gathered…'
             : total ? <><b>{titles(total)}</b> gathered across the four realms.</>
-            : 'Your tree is planted. Step into a realm and add the first title.'}
+            : 'Your hall stands ready. Step through a door and add your first title.'}
         </p>
       </section>
 
@@ -144,7 +135,7 @@ export default function ProfileView() {
                   to={m.path} style={{ '--c': m.accent }}
                   aria-label={`Enter ${m.name}, ${m.sub.toLowerCase()}${lists[k] ? `, ${titles(lists[k].length)}` : ''}`}
                 >
-                  <img src={ART[k]} alt="" loading="lazy" />
+                  <Door id={m.path.slice(1)} />
                   <span className="yp-realm" aria-hidden="true">
                     <b>{m.name}</b>
                     <span>{m.sub}</span>
@@ -158,7 +149,7 @@ export default function ProfileView() {
       </section>
 
       {now.length > 0 && (
-        <section aria-labelledby="yp-now">
+        <section className="sg-board" aria-labelledby="yp-now">
           <h2 id="yp-now">In the middle of</h2>
           <ul className="yp-now">
             {now.map(({ realm, e }) => {
@@ -178,20 +169,20 @@ export default function ProfileView() {
       )}
 
       <div className="yp-pair">
-        <section aria-labelledby="yp-pages">
+        <section className="sg-board" aria-labelledby="yp-pages">
           <h2 id="yp-pages">Your story</h2>
           <ul className="yp-pages">
             {PAGES.map(p => (
-              <li key={p.to} style={{ '--c': p.c }}>
+              <li key={p.to}>
                 <Link to={p.to}>
+                  <svg viewBox="0 0 32 32" aria-hidden="true"><path d={p.d} /></svg>
                   <b>{p.name}</b><span>{p.text}</span>
-                  <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6" /></svg>
                 </Link>
               </li>
             ))}
           </ul>
         </section>
-        <section className="yp-account" aria-labelledby="yp-account">
+        <section className="sg-board yp-account" aria-labelledby="yp-account">
           <h2 id="yp-account">Account</h2>
           <p className="sg-note">Signed in as <strong>{user.email}</strong></p>
           <p className="sg-note">Change your name, picture or password, share your profile, or back up your lists.</p>

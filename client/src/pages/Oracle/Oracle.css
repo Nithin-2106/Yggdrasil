@@ -1,81 +1,69 @@
-/* Oracle: a clear night. A still field of stars behind open type and large
-   posters; the genre map is the page's one big gesture. */
-.or { --sg-bg: #070b1c; --sg-accent: #cdd9ff; }
-.or::before, .or::after { content: ""; position: absolute; inset: 0 0 auto; pointer-events: none; }
-.or::before {
-  height: 1200px; z-index: -2;
-  background: radial-gradient(60% 46% at 74% 34%, rgba(58, 84, 178, .38), transparent 74%), radial-gradient(40% 30% at 12% 6%, rgba(38, 104, 130, .3), transparent 74%);
-}
-.or::after {
-  height: 1100px; z-index: -1; opacity: .75;
-  background:
-    radial-gradient(1.4px 1.4px at 32px 58px, #fff, transparent), radial-gradient(1px 1px at 128px 190px, #cdd9ff, transparent),
-    radial-gradient(1px 1px at 244px 92px, #fff, transparent), radial-gradient(1.6px 1.6px at 306px 268px, #cdd9ff, transparent),
-    radial-gradient(1px 1px at 74px 316px, #fff, transparent), radial-gradient(1px 1px at 196px 344px, #9fb4ff, transparent);
-  background-size: 347px 389px;
-  mask-image: linear-gradient(#000 40%, transparent);
-}
-.or > .sg-main > * + * { margin-top: clamp(80px, 9vw, 128px); }
-.or > .sg-main > .sg-alert { margin-top: 0; }
+/* Oracle: a seer's well ringed with standing stones, under a clear night.
+   What it says is carved on boards of blue stone. */
+.or { --sg-bg: #070b1c; --sg-accent: #cdd9ff; --wood: #151d42; }
 
 /* ── hero ── */
-.or-hero { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.12fr); align-items: center; gap: clamp(16px, 3vw, 48px); }
-.or-hero.is-quiet { grid-template-columns: minmax(0, 820px); padding-top: clamp(40px, 9vh, 110px); }
-.or h1 { font: 500 clamp(33px, 3.7vw, 56px)/1.16 "Saga Text", Georgia, serif; letter-spacing: -.015em; }
-.or h1 em { font: 600 .92em/1 var(--head); letter-spacing: -.02em; color: #ffe1a1; }
-.or-hero .sg-note { margin-top: 20px; }
-.or-hero .sg-realms { margin-top: 30px; }
+.or-hero { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.16fr); align-items: center; gap: clamp(16px, 3vw, 48px); padding-block: clamp(20px, 2vw, 32px) clamp(150px, 17vw, 240px); }
+.or-hero.is-quiet { grid-template-columns: minmax(0, 720px); min-height: clamp(620px, 58vw, 820px); }
+.or h1 { font: 500 clamp(33px, 3.5vw, 54px)/1.18 "Saga Text", Georgia, serif; letter-spacing: -.01em; }
+.or h1 em { font: 400 .9em/1 var(--head); letter-spacing: 0; color: #ffe0a0; }
+.or h1 .is-word { white-space: nowrap; }
+.or-hero .sg-note { margin-top: 18px; color: #dbe2fa; }
+.or-hero .sg-realms { margin-top: 26px; }
+@media (min-width: 961px) { .or .or-hero .sg-realms button { gap: 6px; padding: 0 10px; font-size: 15px; } }
 .or-start { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 22px; }
 
 /* ── the sky ── */
 .or-sky { margin: 0; text-align: center; }
 .or-sky svg { display: block; width: 100%; height: auto; overflow: visible; }
-.or-orbit { stroke: var(--sg-accent); stroke-width: 1; opacity: .13; }
-.or-lines { stroke: var(--sg-accent); stroke-width: 1.2; opacity: .4; }
-.or-sky text { fill: var(--sg-text); stroke: none; font: 500 21px "Saga Text", serif; paint-order: stroke; }
-.or-you { fill: #ffe1a1; stroke: rgba(255, 225, 161, .3); stroke-width: 14; }
-.or-sky .or-you-n { fill: #241a05; font: 700 29px var(--head); }
-.or-sky .or-you-t { fill: #241a05; font-size: 17px; font-weight: 700; }
+.or-orbit { stroke: var(--sg-accent); stroke-width: 1; opacity: .26; }
+.or-lines { stroke: var(--sg-accent); stroke-width: 1.3; opacity: .55; }
+.or-sky text { fill: var(--sg-text); stroke: none; font: 500 21px "Saga Text", serif; }
+.or-ring circle { stroke: var(--brass); stroke-width: 1.3; opacity: .8; }
+.or-ring circle:first-child { stroke: #0c1230; stroke-width: 32; opacity: .82; }
+.or-sky .or-ring text { fill: #ffdf9d; font: 400 17px "Segoe UI Historic", "Noto Sans Runic", serif; }
+.or-you { fill: #ffdf9d; stroke: rgba(255, 223, 157, .3); stroke-width: 8; }
+.or-sky .or-you-n { fill: #241a05; font: 400 29px var(--head); text-shadow: none; }
+.or-sky .or-you-t { fill: #241a05; font-size: 18px; font-weight: 700; text-shadow: none; }
 .or-star { cursor: pointer; }
-.or-star path { fill: var(--c); stroke: none; transform-box: fill-box; transform-origin: center; transition: transform .35s var(--ease); }
+.or-star path { fill: var(--c); stroke: none; filter: drop-shadow(0 0 7px var(--c)); transform-box: fill-box; transform-origin: center; transition: transform .35s var(--ease); }
 .or-star.is-lit path { transform: scale(1.35); }
 .or-star.is-lit text { fill: var(--c); font-weight: 700; }
 .or-star:hover text { text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 4px; }
-.or-sky figcaption { color: var(--sg-soft); }
-.or-sky figcaption b { color: var(--sg-text); }
-.or-sky small { display: block; font-size: 17px; }
+.or-sky figcaption { color: #dbe2fa; }
+.or-sky figcaption b { color: #ffe0a0; }
+.or-sky small { display: block; font-size: 18px; }
 @media (prefers-reduced-motion: no-preference) {
   .or-lines { stroke-dasharray: 2600; animation: or-draw 2.2s var(--ease) backwards .2s; }
   @keyframes or-draw { from { stroke-dashoffset: 2600; } }
+  .or-ring g { transform-origin: 330px 330px; animation: or-turn 160s linear infinite; }
+  @keyframes or-turn { to { transform: rotate(360deg); } }
 }
 
 /* ── section heads ── */
-.or-head { margin-bottom: 32px; }
-.or-head h2 { font: 600 clamp(28px, 3.2vw, 44px)/1.12 var(--head); letter-spacing: -.015em; }
-.or-head p { margin-top: 8px; font-size: 21px; color: var(--sg-soft); }
-.or h3 { font: 600 21px/1.25 var(--head); }
+.or-head { margin-bottom: 24px; }
+.or-head p { margin-top: 4px; color: var(--sg-soft); }
 .or-name { font-weight: 700; font-size: 20px; line-height: 1.2; color: var(--sg-text); text-decoration: none; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 a.or-name:hover, .or-fate h3 a:hover, .or-makers a:hover { text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 4px; }
 
 /* ── picks ── */
+.or-next > .sg-alert { margin-bottom: 24px; }
 .or-undo { min-height: 28px; margin: -24px 0 12px; color: var(--sg-soft); }
 .or-undo button { min-height: 44px; margin: -10px 0; padding: 0 8px; font-weight: 700; color: var(--sg-accent); text-decoration: underline; text-underline-offset: 4px; }
-.or-fates { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: clamp(20px, 3vw, 44px); }
+.or-fates { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: clamp(18px, 2.4vw, 32px); }
 .or-fate { display: grid; grid-template-rows: auto 1fr; gap: 20px; }
-.or-fate .sg-cover { border-radius: 14px; }
+.or-fate .sg-cover { aspect-ratio: 4 / 5; }
 .or-fate-wait { aspect-ratio: 2 / 3; }
-.or-fate img, .or-pick img { transition: transform .7s var(--ease); }
-.or-fate a:hover img, .or-pick a:hover img { transform: scale(1.04); }
 .or-fate > div { display: flex; flex-direction: column; align-items: flex-start; color: var(--sg-soft); }
-.or-fate h3 { margin: 4px 0 6px; font-size: clamp(22px, 2vw, 29px); line-height: 1.15; color: var(--sg-text); }
+.or-fate h3 { margin: 4px 0 6px; font-size: clamp(22px, 2vw, 29px); line-height: 1.2; color: #fbe3ae; }
 .or-fate h3 a { text-decoration: none; }
 .or-realm { color: var(--c); font-weight: 700; }
 .or-why { color: var(--sg-soft); }
 .or-why em { font-style: normal; color: var(--sg-text); }
 .or-fate .or-acts { margin-top: auto; padding-top: 14px; }
 
-.or-grid { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 40px clamp(14px, 1.8vw, 26px); margin-top: 64px; }
-.or-pick { display: flex; flex-direction: column; font-size: 17px; line-height: 1.3; color: var(--sg-soft); min-width: 0; }
+.or-grid { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 40px clamp(14px, 1.8vw, 26px); margin-top: clamp(28px, 3vw, 40px); }
+.or-pick { display: flex; flex-direction: column; font-size: 18px; line-height: 1.3; color: var(--sg-soft); min-width: 0; }
 .or-pick .sg-cover { margin-bottom: 12px; }
 .or-pick .or-name { font-size: 19px; }
 .or-pick p { margin-top: 5px; }
@@ -86,17 +74,17 @@ a.or-name:hover, .or-fate h3 a:hover, .or-makers a:hover { text-decoration: unde
 
 .or-acts { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
 .or-acts svg { width: 18px; height: 18px; }
-.or-acts button { min-height: 44px; border-radius: 999px; transition: background-color .2s, color .2s; }
-.or-add { display: inline-flex; align-items: center; gap: 7px; padding: 0 18px 0 14px; font-size: 18px; font-weight: 700; color: var(--sg-bg); background: var(--c, var(--sg-accent)); }
+.or-acts button { min-height: 44px; border-radius: 4px; transition: background-color .2s, color .2s; }
+.or-add { display: inline-flex; align-items: center; gap: 7px; padding: 0 18px 0 14px; font: 400 16px/1 var(--head); color: #0b0e1a; background: var(--c, var(--sg-accent)); }
 .or-add:hover:not(:disabled) { background: #fff; }
 .or-add:disabled { opacity: .6; }
 .or-hide { display: grid; place-items: center; width: 44px; color: var(--sg-soft); }
 .or-hide:hover { color: #ffb3b3; background: var(--sg-tint); }
 .or-added { display: inline-flex; align-items: center; min-height: 44px; font-size: 18px; font-weight: 700; color: var(--c, var(--sg-accent)); }
-.or-problem { flex-basis: 100%; font-size: 17px; color: #ffb3b3; }
+.or-problem { flex-basis: 100%; font-size: 18px; color: #ffb3b3; }
 
-.or-cross { margin-top: 72px; }
-.or-cross h3 { margin-bottom: 24px; font-size: 26px; }
+.or-cross { margin-top: clamp(28px, 3vw, 40px); }
+.or-cross h3 { margin-bottom: 24px; font-size: clamp(22px, 2vw, 28px); }
 .or-cross ul { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 370px), 1fr)); gap: 30px 36px; }
 .or-cross li { display: grid; grid-template-columns: 58px 20px 92px minmax(0, 1fr); align-items: center; gap: 10px; }
 .or-cross li > svg { color: var(--sg-soft); }
@@ -104,21 +92,20 @@ a.or-name:hover, .or-fate h3 a:hover, .or-makers a:hover { text-decoration: unde
 .or-cross .or-acts { margin-top: 6px; }
 
 /* ── the ones you trust ── */
-.or-status { margin: -14px 0 24px; color: var(--sg-soft); }
+.or-status { margin: -10px 0 22px; color: var(--sg-soft); }
 .or-cols { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr)); gap: 48px clamp(28px, 5vw, 80px); }
-.or-makers h3 { color: var(--sg-accent); }
 .or-fan { display: flex; margin: 20px 0 18px; }
 .or-fan .sg-cover { width: 96px; box-shadow: -6px 0 18px rgba(4, 7, 20, .6); }
 .or-fan .sg-cover + .sg-cover { margin-left: -38px; }
-.or-best-name { font: 600 26px/1.2 var(--head); }
+.or-best-name { font: 400 25px/1.25 var(--head); color: #fbe3ae; }
 .or-best-name + p { margin-top: 4px; color: var(--sg-soft); }
 .or-best p b { color: var(--sg-text); }
 .or-makers a { text-decoration: none; }
 .or-makers ol { margin-top: 18px; }
 .or-makers li, .or-spots ol li { display: flex; align-items: baseline; gap: 12px; padding: 9px 0; border-top: 1px solid var(--sg-line); }
 .or-makers li span { flex: 1; min-width: 0; }
-.or-makers li small { font-size: 17px; color: var(--sg-soft); white-space: nowrap; }
-.or-makers li b, .or-spots b { min-width: 2.2em; text-align: right; font: 600 19px/1 var(--head); font-variant-numeric: tabular-nums; }
+.or-makers li small { font-size: 18px; color: var(--sg-soft); white-space: nowrap; }
+.or-makers li b, .or-spots b { min-width: 2.2em; text-align: right; font: 400 18px/1 var(--head); color: #fbe3ae; }
 
 /* ── you and the crowd ── */
 .or-crowd { display: grid; grid-template-columns: minmax(0, 1.7fr) minmax(0, 1fr); gap: clamp(32px, 6vw, 96px); align-items: start; }
@@ -134,10 +121,10 @@ a.or-name:hover, .or-fate h3 a:hover, .or-makers a:hover { text-decoration: unde
 .or-track > span { position: absolute; top: 5px; width: 15px; height: 15px; margin-left: -7px; border-radius: 50%; }
 .or-track .is-you { background: var(--c); }
 .or-track .is-crowd { background: var(--sg-bg); border: 2px solid var(--sg-soft); }
-.or-track em { position: absolute; top: 15px; left: 50%; translate: -50%; font-style: normal; font-size: 17px; line-height: 1.2; color: var(--sg-soft); }
+.or-track em { position: absolute; top: 15px; left: 50%; translate: -50%; font-style: normal; font-size: 18px; line-height: 1.2; color: var(--sg-soft); }
 .or-track .is-you em { color: var(--sg-text); font-weight: 700; }
 .or-aside { color: var(--sg-soft); }
-.or-big { font: 700 clamp(56px, 6vw, 88px)/1 var(--head); letter-spacing: -.03em; color: var(--sg-text); }
+.or-big { font: 400 clamp(54px, 5.6vw, 84px)/1.05 var(--head); color: #ffe0a0; }
 .or-big + p { margin-top: 8px; font-size: 21px; }
 .or-aside ul { margin-top: 24px; }
 .or-aside li, .or-said li { padding: 10px 0; border-top: 1px solid var(--sg-line); }
@@ -147,14 +134,14 @@ a.or-name:hover, .or-fate h3 a:hover, .or-makers a:hover { text-decoration: unde
 .or-spots h3 { margin-bottom: 14px; color: var(--sg-accent); }
 .or-spots ol li { justify-content: space-between; line-height: 1.25; color: var(--sg-soft); }
 .or-spots ol li:first-child { border-top: 0; padding-top: 0; font-size: 23px; font-weight: 700; color: var(--sg-text); }
-.or-spots li:first-child > b { font-size: 25px; color: #ffe1a1; }
+.or-spots li:first-child > b { font-size: 24px; color: #ffe0a0; }
 
 /* ── returns, barely explored ── */
-.or-pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 64px clamp(32px, 6vw, 96px); }
+.or-pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: clamp(28px, 3vw, 40px); }
 .or-returns { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px; }
 .or-returns .sg-cover { margin-bottom: 10px; }
 .or-returns .or-name { font-size: 18px; }
-.or-returns p { font-size: 17px; line-height: 1.3; color: var(--sg-soft); }
+.or-returns p { font-size: 18px; line-height: 1.3; color: var(--sg-soft); }
 .or-said { margin-top: 26px; color: var(--sg-soft); }
 .or-blind li { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px 24px; padding: 18px 0; border-top: 1px solid var(--sg-line); }
 .or-blind li:first-child { border-top: 0; padding-top: 0; }
@@ -162,7 +149,8 @@ a.or-name:hover, .or-fate h3 a:hover, .or-makers a:hover { text-decoration: unde
 
 @media (max-width: 1100px) { .or-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
 @media (max-width: 960px) {
-  .or-hero { grid-template-columns: minmax(0, 1fr); }
+  .or-hero { grid-template-columns: minmax(0, 1fr); padding-bottom: clamp(200px, 34vw, 300px); }
+  .or-hero.is-quiet { grid-template-columns: minmax(0, 1fr); align-items: start; min-height: 760px; }
   .or-sky { width: min(100%, 640px); margin: 0 auto; }
   .or-crowd, .or-pair { grid-template-columns: minmax(0, 1fr); }
 }
@@ -171,7 +159,7 @@ a.or-name:hover, .or-fate h3 a:hover, .or-makers a:hover { text-decoration: unde
   .or-fate { grid-template-columns: 42% minmax(0, 1fr); grid-template-rows: auto; gap: 18px; }
   .or-fate-wait { aspect-ratio: 16 / 10; }
   .or-fate .or-acts { padding-top: 10px; }
-  .or-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 34px 18px; margin-top: 48px; }
+  .or-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 34px 18px; }
   .or-sky { width: calc(100% + 20px); margin: 0 -10px; }
   .or-sky text { font-size: 31px; }
   .or-sky .or-you-t { font-size: 20px; }

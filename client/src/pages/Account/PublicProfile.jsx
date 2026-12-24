@@ -5,6 +5,8 @@ import { Link, useParams } from 'react-router-dom'
 import axios from 'axios'
 import { usePageTitle } from '../../hooks/usePageTitle'
 import SagaShell, { Cover } from '../../components/SagaShell'
+import Scene from '../../components/saga/Scene'
+import Shield from '../../components/saga/Shield'
 import { REALM_KEYS, REALM_META } from '../../components/featureTheme'
 import '../Profile/Profile.css'
 import './Account.css'
@@ -21,7 +23,7 @@ function RealmBlock({ realm, stats, top10 }) {
   const done = stats.byStatus?.Completed || 0
   const progress = Math.round(stats.progress)
   return (
-    <section style={{ '--c': m.accent }} aria-labelledby={`ypp-${realm}`}>
+    <section className="sg-board" style={{ '--c': m.accent }} aria-labelledby={`ypp-${realm}`}>
       <header className="ypp-head">
         <h2 id={`ypp-${realm}`}>{m.name}</h2>
         <p>
@@ -49,12 +51,11 @@ export default function PublicProfile() {
   const { username } = useParams()
   const [data, setData] = useState(null)
   const [error, setError] = useState('')
-  const [broken, setBroken] = useState(false) // the picture's link
   usePageTitle(data ? `${data.username}’s Saga` : 'Profile')
 
   useEffect(() => {
     let live = true
-    setData(null); setError(''); setBroken(false)
+    setData(null); setError('')
     axios.get(`/api/u/${encodeURIComponent(username)}`)
       .then(r => { if (live) setData(r.data) })
       .catch(err => { if (live) setError(err?.response?.status === 404 ? 'missing' : 'failed') })
@@ -65,28 +66,19 @@ export default function PublicProfile() {
   const total = data ? REALM_KEYS.reduce((n, k) => n + (data.stats[k]?.total || 0), 0) : 0
 
   return (
-    <SagaShell className={`yp${data ? '' : ' is-plain'}`}>
-      {data && (
-        <picture className="yp-tree" aria-hidden="true">
-          <source media="(max-width: 720px)" srcSet="/landing/yggdrasil_mobile.webp" />
-          <img src="/landing/yggdrasil.webp" alt="" />
-        </picture>
-      )}
+    <SagaShell className="yp">
       {error ? (
         <section className="ypp-none">
-          <h1>{error === 'missing' ? 'No such profile' : 'Couldn’t load this profile'}</h1>
+          <h1 className="sg-title">{error === 'missing' ? 'No such profile' : 'Couldn’t load this profile'}</h1>
           <p className="yp-sub">{error === 'missing' ? 'It doesn’t exist, or its owner keeps it private.' : 'Check your connection and try again.'}</p>
           <Link className="sg-btn is-solid" to="/">Go to Yggdrasil</Link>
         </section>
       ) : !data ? <p className="yp-wait" role="status">Opening the profile…</p> : (
         <>
-          <section className="yp-hero" aria-labelledby="ypp-title">
-            <div className="yp-face" aria-hidden="true">
-              {data.profileImage && !broken
-                ? <img src={data.profileImage} alt="" onError={() => setBroken(true)} />
-                : <span>{data.username[0]?.toUpperCase()}</span>}
-            </div>
-            <h1 id="ypp-title">{data.username}</h1>
+          <section className="sg-place yp-hero" aria-labelledby="ypp-title">
+            <Scene place="hall" />
+            <Shield src={data.profileImage} name={data.username} />
+            <h1 id="ypp-title" className="sg-title">{data.username}</h1>
             <p className="yp-sub"><b>{total} {plural(total, 'title')}</b> gathered across the four realms{joined ? ` since ${joined}` : ''}.</p>
           </section>
           {REALM_KEYS.filter(k => data.stats[k]).map(k => <RealmBlock key={k} realm={k} stats={data.stats[k]} top10={data.top10[k]} />)}

@@ -20,7 +20,7 @@ function Name({ e }) {
 
 function Section({ id, title, note, children }) {
   return (
-    <section aria-labelledby={id}>
+    <section className="sg-board" aria-labelledby={id}>
       <header className="or-head"><h2 id={id}>{title}</h2>{note && <p>{note}</p>}</header>
       {children}
     </section>

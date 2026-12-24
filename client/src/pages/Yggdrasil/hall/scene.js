@@ -1,7 +1,7 @@
 // The hall of realms, drawn live: the camera stands by the fire, looking at four
 // doors, and walks through the one you choose until its world fills the screen.
 import { clamp, drawShip, lerp, rng } from '../bifrost/art'
-import { DOORS, M, VH, VW, archPath, drawAwake, drawCurtain, drawDot, drawHearth, drawRib, drawWall, drawWorld } from './art'
+import { DOORS, M, VH, VW, archPath, drawAwake, drawCurtain, drawDot, drawFlames, drawHearth, drawRib, drawWall, drawWorld } from './art'
 import { AH, AW, layout } from './layout'
 
 const MAX_PIXELS = 3e6, TRAVEL_MS = 2300
@@ -52,15 +52,6 @@ export function createHall(cv, { still = false } = {}) {
     }
     g.globalAlpha = 1; g.globalCompositeOperation = 'source-over'
   }
-  // flames: tongues that lean, stretch and break away, three colours deep
-  const TONGUES = [[-104, 26, 74], [-62, 34, 118], [-14, 42, 176], [34, 36, 140], [78, 30, 104], [112, 20, 62], [10, 26, 120], [-36, 22, 92]]
-  function flames(x, y, s, t) {
-    g.save(); g.translate(x, y); g.scale(s, s); g.globalCompositeOperation = 'lighter'; g.drawImage(dots.ember, -210, -190, 420, 260); g.globalCompositeOperation = 'source-over'
-    for (const [q, c] of [[1, '#c9441a'], [.76, '#f0802c'], [.52, '#ffbe5c'], [.28, '#fff0c4']]) { g.fillStyle = c; g.globalAlpha = q === 1 ? .72 : .9; g.beginPath()
-      TONGUES.forEach(([X, W0, H0], i) => { const a = t * (2.1 + i * .23) + i * 1.9, H = H0 * 1.45 * (.82 + .22 * Math.sin(a) + .1 * Math.sin(a * 2.7)) * (.3 + q * .7), W = W0 * (.35 + q * .65), b = Math.sin(a * .9 - 1) * 18 * q, d = Math.sin(a * 1.3) * 26 * q
-        g.moveTo(X, 6 * q); g.bezierCurveTo(X - W * 1.5, 0, X - W * 1.15 + b * .2, -H * .42, X - W * .25 + b, -H * .62); g.bezierCurveTo(X + b, -H * .78, X + b + d * .3, -H * .9, X + b * .6 + d, -H); g.bezierCurveTo(X + W * .5 + b + d * .4, -H * .72, X + W * .55 + b * .6, -H * .55, X + W * .95, -H * .34); g.bezierCurveTo(X + W * 1.35, -H * .12, X + W * .8, 6 * q, X, 6 * q) }); g.fill() }
-    g.globalAlpha = 1; g.restore()
-  }
   function render(now) {
     const t = still ? 6 : now / 1000, since = still ? 9 : (now - t0) / 1000, { w, h, s, cx, eye, floor } = L
     let S = 1 - .07 * (1 - out(since / 2.2)) , cam = px * 13 * s, cay = py * 7 * s, eyeTo = eye, e = 0
@@ -83,7 +74,7 @@ export function createHall(cv, { still = false } = {}) {
     const fx = cx, fz = .46, fs = L.tall ? 0 : (L.flat ? .3 : .4) * s, fy = h * (L.flat ? .93 : .915), Z = z => z / Math.max(.001, z - c), near = z => c < z - .05
     if (near(fz) && fs) { const q = Z(fz), hx = cx + (fx - cx - cam / fz) * q, hy = eyeTo + (fy - eye - cay / fz) * q, fl = 1 + .06 * Math.sin(t * 7.1) + .05 * Math.sin(t * 11.7); g.globalAlpha = clamp((fz - c) * 6)
       g.globalCompositeOperation = 'lighter'; const R = 430 * s * q * fl, f = g.createRadialGradient(hx, hy - 20 * s, 0, hx, hy - 20 * s, R); f.addColorStop(0, 'rgba(255,140,60,.34)'); f.addColorStop(.4, 'rgba(255,120,50,.1)'); f.addColorStop(1, 'rgba(255,110,40,0)'); g.fillStyle = f; g.fillRect(hx - R, hy - R, R * 2, R * 2); g.globalCompositeOperation = 'source-over'
-      g.drawImage(hearth, hx - 450 * fs * q, hy - 60 * fs * q, 900 * fs * q, 300 * fs * q); flames(hx, hy + 50 * fs * q, fs * q, t)
+      g.drawImage(hearth, hx - 450 * fs * q, hy - 60 * fs * q, 900 * fs * q, 300 * fs * q); drawFlames(g, dots.ember, hx, hy + 50 * fs * q, fs * q, t)
       g.globalCompositeOperation = 'lighter'; for (const [a, b, m, n] of bits.slice(0, 26)) { const u = (b + t * (.09 + m * .1)) % 1, z = (4 + n * 5) * s; g.globalAlpha = (1 - u) * (.5 + .5 * Math.sin(t * 9 * n + a * 9)); g.drawImage(dots.ember, hx + (a - .5) * 250 * fs * q + Math.sin(t + n * 9) * 22 * s * u - z, hy - u * 330 * s * q - z, z * 2, z * 2) } g.globalCompositeOperation = 'source-over'; g.globalAlpha = 1 }
     for (const rb of ribs) if (near(rb.z)) { const q = Z(rb.z); g.globalAlpha = clamp((rb.z - c) * 7); g.drawImage(rb.c, cx + (-w * (M - 1) / 2 - cx - cam / rb.z) * q, eyeTo + (-h * (M - 1) / 2 - eye - cay / rb.z) * q, w * M * q, h * M * q); g.globalAlpha = 1 }
     // shade behind the title, and the edges

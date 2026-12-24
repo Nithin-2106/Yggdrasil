@@ -1,50 +1,43 @@
-/* Chronicle: firelight on dark wood. The year wheel is the page's one big
-   gesture; the story under it is plain, open and easy to scan. */
-.ch { --sg-bg: #120d0a; --sg-accent: #f0b46a; }
-.ch::before {
-  content: ""; position: absolute; inset: 0 0 auto; height: 1000px; z-index: -1; pointer-events: none;
-  background: radial-gradient(52% 58% at 70% 42%, rgba(168, 84, 32, .3), transparent 72%);
-}
+/* Chronicle: the wall of a longhouse by firelight, with your year woven into
+   a tapestry. The story under it is carved on boards, month by month. */
+.ch { --sg-bg: #120d0c; --sg-accent: #f0b46a; --wood: #2b1f19; }
 
 /* ── hero ── */
-.ch-hero { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.32fr); align-items: center; gap: clamp(20px, 4vw, 64px); padding: 12px 0 72px; }
-.ch h1 { font: 700 clamp(46px, 6vw, 84px)/1 var(--head); letter-spacing: -.02em; }
-.ch-lede { margin: 26px 0 0; max-width: 24em; font-size: clamp(21px, 1.75vw, 26px); line-height: 1.4; color: var(--sg-soft); }
-.ch-lede b, .ch-streak b { font-weight: 700; color: var(--sg-text); }
-.ch-streak { margin: 14px 0 0; color: var(--sg-soft); }
-.ch-hero .sg-realms { margin-top: 32px; max-width: 390px; }
-.ch-start { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 22px; }
+.ch-hero { padding-block: clamp(20px, 3vw, 44px) clamp(56px, 7vw, 104px); }
+.ch-intro { display: grid; justify-items: center; text-align: center; }
+.ch-lede { max-width: 32em; margin-top: 10px; font-size: clamp(20px, 1.7vw, 24px); line-height: 1.4; color: #f1e2c8; }
+.ch-lede b, .ch-streak b { font-weight: 700; color: #ffdc9a; }
+.ch-streak { margin-top: 6px; color: #e4d2b6; }
+.ch-hero .sg-realms { justify-content: center; margin-top: 22px; }
+.ch-start { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; margin-top: 22px; }
 
-/* ── wheel ── */
-.ch-wheel, .ch-wheel-wait { position: relative; width: min(100%, 720px); aspect-ratio: 1; justify-self: end; }
-.ch-wheel-wait { border-radius: 50%; }
-.ch-wheel > svg { display: block; width: 100%; height: 100%; cursor: crosshair; touch-action: pan-y; stroke-linecap: butt; }
-.ch-wheel > svg:focus-visible { border-radius: 50%; outline-offset: -4px; }
-.ch-wood { stroke: #c98a4b; stroke-width: 1.2; opacity: .2; }
-.ch-rays path { stroke-width: 3.1; }
-.ch-rays .is-rest { stroke: #a97f58; opacity: .34; stroke-width: 1.6; }
-.ch-rays .is-quiet { stroke: #dfc3a0; }
-.ch-hand { stroke: #fff6e6; stroke-width: 2; }
-.ch-wheel text { fill: var(--sg-soft); stroke: none; font: 500 19px "Saga Text", serif; }
-@property --turn { syntax: '<angle>'; inherits: false; initial-value: 360deg; }
+/* ── the tapestry ── */
+.ch-loom { width: min(100%, 1080px); margin: clamp(26px, 3vw, 40px) auto 0; }
+.ch-loom.is-tall { max-width: 520px; }
+.ch-loom-wait { height: clamp(520px, 44vw, 620px); }
+.ch-loom > svg { display: block; width: 100%; height: auto; overflow: visible; cursor: crosshair; touch-action: pan-y; filter: drop-shadow(0 22px 26px rgba(0, 0, 0, .55)); }
+.ch-loom > svg:focus-visible { outline-offset: 8px; border-radius: 4px; }
+.ch-loom text { fill: #ecdcbc; stroke: none; font: 400 15px var(--head); text-shadow: none; }
+.ch-fringe { stroke: #b98a56; stroke-width: 2.6; }
+.ch-pick { stroke: #fffaf0; stroke-width: 2.2; }
 @media (prefers-reduced-motion: no-preference) {
-  .ch-wheel > svg { animation: ch-sweep 1.7s cubic-bezier(.3, .7, .2, 1) backwards; mask-image: conic-gradient(#000 var(--turn), transparent var(--turn)); }
-  @keyframes ch-sweep { from { --turn: 0deg; } }
+  .ch-cloth { animation: ch-unroll 1.5s cubic-bezier(.3, .8, .3, 1) backwards; }
+  @keyframes ch-unroll { from { clip-path: inset(0 0 94% 0); } to { clip-path: inset(0 0 0 0); } }
 }
+/* what the chosen day holds, on a plank hung under the cloth */
 .ch-day {
-  position: absolute; inset: 27%; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px;
-  text-align: center; pointer-events: none; line-height: 1.25;
+  display: flex; align-items: center; justify-content: center; gap: 12px 26px; width: fit-content; max-width: 100%; min-height: 84px; margin: 18px auto 0; padding: 12px 28px;
+  border-radius: 4px; text-shadow: none; line-height: 1.3;
+  background: linear-gradient(180deg, #3a2a20, #211712); box-shadow: 0 0 0 1px #0a0a0e, 0 0 0 2px color-mix(in srgb, var(--brass) 62%, transparent), 0 16px 26px -8px rgba(0, 0, 0, .7);
 }
-.ch-day strong { font: 600 clamp(19px, 2vw, 27px)/1.15 var(--head); }
-.ch-day > span { color: var(--sg-soft); text-wrap: balance; }
-.ch-day .ch-day-covers { display: flex; gap: 6px; margin-top: 10px; }
-.ch-day-covers .sg-cover { width: clamp(34px, 3.6vw, 50px); }
-.ch-day button { pointer-events: auto; min-height: 44px; padding: 0 12px; color: var(--sg-accent); text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 5px; }
-.ch-day button:hover { color: var(--sg-text); }
+.ch-day p { display: grid; }
+.ch-day strong { font: 400 22px/1.25 var(--head); color: #ffe3a8; }
+.ch-day p span { color: var(--sg-soft); }
+.ch-day-covers { display: flex; gap: 6px; }
+.ch-day-covers .sg-cover { width: 40px; }
+.ch-key { margin-top: 14px; text-align: center; font-size: 18px; color: #e4d2b6; }
 
 /* ── on this day ── */
-.ch-past { margin-bottom: 72px; padding: 26px clamp(18px, 3vw, 36px) 30px; border-radius: 18px; background: #211610; }
-.ch h2 { font: 600 clamp(26px, 2.6vw, 36px)/1.15 var(--head); }
 .ch-past ul { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr)); gap: 18px 28px; margin-top: 18px; }
 .ch-past li { display: flex; gap: 16px; align-items: center; }
 .ch-past .sg-cover { flex: none; width: 62px; }
@@ -52,17 +45,17 @@
 .ch-past p > span { color: var(--sg-accent); }
 
 /* ── the story ── */
-.ch-month { display: grid; grid-template-columns: 250px minmax(0, 1fr); gap: clamp(20px, 4vw, 64px); padding-top: 34px; border-top: 1px solid var(--sg-line); }
-.ch-month + .ch-month { margin-top: 48px; }
+.ch-story { display: grid; gap: clamp(28px, 3vw, 44px); }
+.ch-month { display: grid; grid-template-columns: 230px minmax(0, 1fr); gap: clamp(20px, 3vw, 48px); }
 .ch-month > header { position: sticky; top: 28px; align-self: start; }
-.ch-month > header span { color: var(--sg-accent); font-weight: 400; }
-.ch-month > header p { margin-top: 8px; color: var(--sg-soft); }
-.ch-date { display: grid; grid-template-columns: 104px minmax(0, 1fr); gap: 12px 20px; scroll-margin-top: 24px; border-radius: 12px; }
-.ch-date + .ch-date { margin-top: 36px; }
-.ch-date h3 { font: inherit; line-height: 1.1; color: var(--sg-soft); }
-.ch-date h3 b { display: block; font: 600 34px/1 var(--head); color: var(--sg-text); font-variant-numeric: tabular-nums; }
-.ch-date:focus-visible h3 b, .ch-date:focus h3 b { color: var(--sg-accent); }
-.ch-date > ul { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr)); gap: 22px 28px; }
+.ch-month > header span { color: var(--sg-accent); }
+.ch-month > header p { margin-top: 6px; color: var(--sg-soft); }
+.ch-date { display: grid; grid-template-columns: 104px minmax(0, 1fr); gap: 12px 20px; scroll-margin-top: 40px; border-radius: 4px; }
+.ch-date + .ch-date { margin-top: 28px; padding-top: 28px; border-top: 1px solid var(--sg-line); }
+.ch-date h3 { font: inherit; line-height: 1.2; color: var(--sg-soft); }
+.ch-date h3 b { display: block; font: 400 36px/1 var(--head); color: #fbe3ae; }
+.ch-date:focus-visible h3 b, .ch-date:focus h3 b { color: #fff; text-shadow: 0 0 18px var(--sg-accent); }
+.ch-date > ul { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 290px), 1fr)); gap: 22px 28px; }
 .ch-entry { display: flex; gap: 16px; min-width: 0; }
 .ch-entry > .sg-cover { flex: none; width: 58px; align-self: start; }
 .ch-entry.is-finished > .sg-cover { outline: 2px solid var(--c); outline-offset: 3px; }
@@ -71,31 +64,27 @@
 a.ch-title:hover { text-decoration: underline; text-underline-offset: 4px; text-decoration-thickness: 1px; }
 .ch-entry li { display: flex; align-items: center; gap: 4px; min-height: 28px; line-height: 1.25; color: var(--sg-soft); }
 .ch-entry .is-end { color: var(--c); font-weight: 700; }
-.ch-entry li button { display: grid; place-items: center; min-width: 28px; height: 28px; border-radius: 8px; color: var(--sg-soft); opacity: 0; transition: opacity .15s, color .15s; }
+.ch-entry li button { display: grid; place-items: center; min-width: 28px; height: 28px; border-radius: 4px; color: var(--sg-soft); opacity: 0; transition: opacity .15s, color .15s; }
 .ch-entry li button svg { width: 15px; height: 15px; }
 .ch-entry:hover li button, .ch-entry li button:focus-visible, .ch-entry li button.is-armed { opacity: 1; }
 .ch-entry li button:hover, .ch-entry li button.is-armed { color: #ff9d9d; }
 .ch-entry li button.is-armed { padding: 0 8px; }
-.ch-older { margin-top: 48px; text-align: center; }
+.ch-older { text-align: center; }
 
 @media (hover: none) {
   .ch-entry li { min-height: 44px; }
   .ch-entry li button { opacity: .75; min-width: 44px; height: 44px; margin-left: auto; }
 }
 @media (max-width: 960px) {
-  .ch-hero { grid-template-columns: minmax(0, 1fr); padding-bottom: 48px; }
-  .ch-wheel, .ch-wheel-wait { justify-self: center; }
   .ch-month { grid-template-columns: minmax(0, 1fr); gap: 24px; }
   .ch-month > header { position: static; }
 }
 @media (max-width: 640px) {
-  .ch-lede { margin-top: 18px; }
-  .ch-wheel, .ch-wheel-wait { width: calc(100% + 24px); margin: 0 -12px; }
-  .ch-wheel text { font-size: 30px; }
-  .ch-rays path { stroke-width: 3.6; }
-  .ch-day { inset: 26%; font-size: 16px; gap: 2px; }
-  .ch-day .ch-day-covers { display: none; }
-  .ch-day button { min-height: 44px; }
+  .ch-loom { width: calc(100% + 16px); margin-inline: -8px; }
+  .ch-loom-wait { height: 760px; }
+  .ch-day { width: 100%; flex-wrap: wrap; padding: 14px; text-align: center; }
+  .ch-day p { flex: 1 1 100%; }
+  .ch-day-covers { display: none; }
   .ch-date { grid-template-columns: minmax(0, 1fr); }
   .ch-date h3 { display: flex; align-items: baseline; gap: 10px; }
   .ch-date > ul { gap: 14px; }

@@ -1,10 +1,11 @@
 // Signing in, creating an account and resetting a password: one form at a
-// time, beside the World Tree.
+// time, beside the doors of your hall.
 import { useEffect, useState } from 'react'
 import { useNavigate, useLocation } from 'react-router-dom'
 import axios from 'axios'
 import { useAuth } from '../../context/AuthContext'
 import { usePageTitle } from '../../hooks/usePageTitle'
+import Scene from '../../components/saga/Scene'
 import { CodeInput, Field, GoogleButton, Note, StrengthMeter, SubmitButton } from './AuthParts'
 
 const AUTH_API = '/api/auth'
@@ -445,61 +446,64 @@ export default function SignIn() {
   }
 
   return (
-    <section className="yp-gate" aria-labelledby="yp-title">
-      <h1 id="yp-title">{copy.title}</h1>
-      {copy.sub && <p className="yp-sub">{copy.sub}</p>}
-      {(mode === 'login' || mode === 'register') && (
-        <div className="yp-tabs" role="tablist" aria-label="Account">
-          {[['login', 'Sign in'], ['register', 'Register']].map(([key, label]) => (
-            <button
-              key={key} type="button" role="tab" data-tab={key}
-              aria-selected={mode === key} tabIndex={mode === key ? 0 : -1}
-              onKeyDown={onTabKey} onClick={() => setMode(key)}
-            >{label}</button>
-          ))}
-        </div>
-      )}
-      {mode === 'login' && (
-        <LoginForm
-          key="login"
-          initialEmail={pending?.email}
-          onSwitch={() => setMode('register')}
-          onForgot={email => { setPending(email ? { email } : null); setMode('forgot') }}
-        />
-      )}
-      {mode === 'register' && (
-        <RegisterForm
-          key="register"
-          draft={draft}
-          onSwitch={() => setMode('login')}
-          onCodeSent={(details, minutes, token) => {
-            setDraft(details)
-            setPending({ email: details.email, minutes, token })
-            setMode('verify')
-          }}
-        />
-      )}
-      {mode === 'verify' && pending && (
-        <VerifyForm
-          key="verify"
-          email={pending.email}
-          minutes={pending.minutes}
-          token={pending.token}
-          onBack={() => setMode('register')}
-          onRestart={() => { setDraft(d => d && { ...d, password: '' }); setMode('register') }}
-        />
-      )}
-      {mode === 'forgot' && (
-        <ForgotForm
-          key="forgot"
-          initialEmail={pending?.email}
-          onBack={() => setMode('login')}
-          onCodeSent={(email, minutes) => { setPending({ email, minutes }); setMode('reset') }}
-        />
-      )}
-      {mode === 'reset' && pending && (
-        <ResetForm key="reset" email={pending.email} minutes={pending.minutes} onBack={() => setMode('login')} />
-      )}
+    <section className="sg-place yp-gate" aria-labelledby="yp-title">
+      <div className="yp-doors"><div><Scene place="gate" /></div></div>
+      <div className="sg-board">
+        <h1 id="yp-title">{copy.title}</h1>
+        {copy.sub && <p className="yp-sub">{copy.sub}</p>}
+        {(mode === 'login' || mode === 'register') && (
+          <div className="yp-tabs" role="tablist" aria-label="Account">
+            {[['login', 'Sign in'], ['register', 'Register']].map(([key, label]) => (
+              <button
+                key={key} type="button" role="tab" data-tab={key}
+                aria-selected={mode === key} tabIndex={mode === key ? 0 : -1}
+                onKeyDown={onTabKey} onClick={() => setMode(key)}
+              >{label}</button>
+            ))}
+          </div>
+        )}
+        {mode === 'login' && (
+          <LoginForm
+            key="login"
+            initialEmail={pending?.email}
+            onSwitch={() => setMode('register')}
+            onForgot={email => { setPending(email ? { email } : null); setMode('forgot') }}
+          />
+        )}
+        {mode === 'register' && (
+          <RegisterForm
+            key="register"
+            draft={draft}
+            onSwitch={() => setMode('login')}
+            onCodeSent={(details, minutes, token) => {
+              setDraft(details)
+              setPending({ email: details.email, minutes, token })
+              setMode('verify')
+            }}
+          />
+        )}
+        {mode === 'verify' && pending && (
+          <VerifyForm
+            key="verify"
+            email={pending.email}
+            minutes={pending.minutes}
+            token={pending.token}
+            onBack={() => setMode('register')}
+            onRestart={() => { setDraft(d => d && { ...d, password: '' }); setMode('register') }}
+          />
+        )}
+        {mode === 'forgot' && (
+          <ForgotForm
+            key="forgot"
+            initialEmail={pending?.email}
+            onBack={() => setMode('login')}
+            onCodeSent={(email, minutes) => { setPending({ email, minutes }); setMode('reset') }}
+          />
+        )}
+        {mode === 'reset' && pending && (
+          <ResetForm key="reset" email={pending.email} minutes={pending.minutes} onBack={() => setMode('login')} />
+        )}
+      </div>
     </section>
   )
 }

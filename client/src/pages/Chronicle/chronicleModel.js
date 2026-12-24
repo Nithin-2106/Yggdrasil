@@ -3,7 +3,7 @@
 import { REALM_KEYS } from '../../components/featureTheme'
 import { dayKey, groupByDay, mergeRuns, unitsOf } from '../../utils/history'
 
-export const WHEEL_DAYS = 365
+export const YEAR_DAYS = 365
 
 /** "12 episodes and 3 chapters"; '' when neither. */
 export function amountText({ episodes = 0, chapters = 0 }) {
@@ -25,10 +25,10 @@ export function totals(events) {
  * The last 365 days, oldest first and ending today. Each: { key, date,
  * a count of units per realm key, units, events, episodes, chapters, titles }.
  */
-export function wheelDays(events, now = new Date()) {
+export function yearDays(events, now = new Date()) {
   const days = []
   const at = new Map()
-  for (let i = WHEEL_DAYS - 1; i >= 0; i--) {
+  for (let i = YEAR_DAYS - 1; i >= 0; i--) {
     const date = new Date(now.getFullYear(), now.getMonth(), now.getDate() - i, 12)
     const day = { key: dayKey(date), date, units: 0, events: 0, episodes: 0, chapters: 0, titles: [] }
     for (const r of REALM_KEYS) day[r] = 0

@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { WHEEL_DAYS, amountText, onThisDay, timeline, totals, wheelDays } from '../chronicleModel'
+import { YEAR_DAYS, amountText, onThisDay, timeline, totals, yearDays } from '../chronicleModel'
 
 const now = new Date(2026, 11, 23, 15)
 let id = 0
@@ -17,9 +17,9 @@ describe('chronicle', () => {
   })
 
   it('draws 365 days ending today, split by realm, leaving out older ones', () => {
-    const days = wheelDays([ev(0, 'progress', 1, 4), ev(0, 'progress', 0, 10, manga), ev(1, 'rating', null, 9), ev(WHEEL_DAYS, 'progress', 0, 5)], now)
-    expect(days).toHaveLength(WHEEL_DAYS)
-    expect(new Set(days.map(d => d.key)).size).toBe(WHEEL_DAYS)
+    const days = yearDays([ev(0, 'progress', 1, 4), ev(0, 'progress', 0, 10, manga), ev(1, 'rating', null, 9), ev(YEAR_DAYS, 'progress', 0, 5)], now)
+    expect(days).toHaveLength(YEAR_DAYS)
+    expect(new Set(days.map(d => d.key)).size).toBe(YEAR_DAYS)
     expect(days.at(-1)).toMatchObject({ key: '2026-12-23', anime: 3, manga: 10, units: 13, episodes: 3, chapters: 10, events: 2 })
     expect(days.at(-1).titles).toHaveLength(2)
     expect(days.at(-2)).toMatchObject({ units: 0, events: 1 })

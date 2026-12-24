@@ -7,6 +7,7 @@ import { useAuth } from '../../context/AuthContext'
 import { useIsCompact } from '../../hooks/useMediaQuery'
 import { usePageTitle } from '../../hooks/usePageTitle'
 import SagaShell, { RealmSwitch } from '../../components/SagaShell'
+import Scene from '../../components/saga/Scene'
 import { REALM_KEYS, REALM_META } from '../../components/featureTheme'
 import { MIN_RATED, creatorRanks, crowdModel, entriesFor, headline, overview, plural } from './tasteModel'
 import { loadCredits } from './tasteCredits'
@@ -82,12 +83,13 @@ export default function OraclePage() {
   const lost = missing.length > 0 && !entries.length
   return (
     <SagaShell className="or">
-      <section className={`or-hero${ready && seen.enough ? '' : ' is-quiet'}`} aria-labelledby="or-title">
+      <section className={`sg-place or-hero${ready && seen.enough ? '' : ' is-quiet'}`} aria-labelledby="or-title">
+        <Scene place="well" />
         <div>
           <h1 id="or-title">
             {!ready ? 'The Oracle is reading your scores…'
               : lost ? 'The Oracle couldn’t read your lists'
-              : seen.enough ? words.map((p, i) => (p.em ? <em key={i}>{p.em}</em> : <span key={i}>{p.text}</span>))
+              : seen.enough ? words.map((p, i) => (p.em ? <em key={i} className={/\s/.test(p.em) ? undefined : 'is-word'}>{p.em}</em> : <span key={i}>{p.text}</span>))
               : entries.length ? 'Rate a few more titles and the Oracle can read you' : 'The Oracle knows you by what you watch and read'}
           </h1>
           {ready && !lost && (seen.enough

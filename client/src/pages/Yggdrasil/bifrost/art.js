@@ -2,6 +2,8 @@
 // The castle spires, the long hall and the longship follow the realms' own
 // backdrops. No othala rune and no valknut, which hate groups have adopted.
 
+import { DRAGON } from '../../../components/saga/ornament'
+
 export const rng = s => () => { s |= 0; s = s + 0x6D2B79F5 | 0; let t = Math.imul(s ^ s >>> 15, 1 | s); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296 }
 export const TAU = Math.PI * 2, lerp = (a, b, t) => a + (b - a) * t, clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v))
 export const mk = (w, h) => { const c = document.createElement('canvas'); c.width = Math.max(1, Math.round(w)); c.height = Math.max(1, Math.round(h)); return c }
@@ -90,8 +92,8 @@ function shields(g, path, x0, x1, y0, y1, r, hue = ['#6f6857', '#39404a', '#171c
   let k = 0; for (let y = y1 + r; y > y0 - r; y -= r * 1.18, k++) for (let x = x0 - r + (k & 1) * r; x < x1 + r; x += r * 2) { const f = g.createRadialGradient(x - r * .35, y - r * .4, r * .1, x, y, r); f.addColorStop(0, hue[0]); f.addColorStop(.62, hue[1]); f.addColorStop(1, hue[2]); g.fillStyle = f; g.beginPath(); g.arc(x, y, r * .97, 0, TAU); g.fill(); g.fillStyle = 'rgba(226,196,142,.34)'; g.beginPath(); g.arc(x, y, r * .17, 0, TAU); g.fill() }
   g.restore(); path(); g.strokeStyle = PALE(.8); g.lineWidth = 1; g.stroke()
 }
-const DRAGON = new Path2D('M-4 6C3 3 7 -3 7 -12L2 -15L8 -19L4 -24L11 -26C14 -33 21 -36 29 -35C34 -35 37 -33 40 -30L57 -28L59 -23L45 -22.500L37 -20L53 -12L50 -9.500C40 -9.500 31 -12 26 -17C21 -17 18 -13 18 -8C18 3 10 12 -2 13ZM28 -34.500C23 -43 14 -47 5 -45C12 -42 16 -38 19 -31Z')
-export function dragon(g, x, y, d, k) { g.save(); g.translate(x, y); g.scale(d * k, k); const f = g.createLinearGradient(0, -38, 0, 13); f.addColorStop(0, '#a58a5d'); f.addColorStop(1, '#3b3a3c'); g.fillStyle = f; g.fill(DRAGON); g.strokeStyle = 'rgba(48,24,8,.7)'; g.lineWidth = .8; g.stroke(DRAGON); g.fillStyle = '#ffdc9a'; g.beginPath(); g.arc(34, -29, 1.7, 0, TAU); g.fill(); g.restore() }
+const BEAST = new Path2D(DRAGON)
+export function dragon(g, x, y, d, k) { g.save(); g.translate(x, y); g.scale(d * k, k); const f = g.createLinearGradient(0, -38, 0, 13); f.addColorStop(0, '#a58a5d'); f.addColorStop(1, '#3b3a3c'); g.fillStyle = f; g.fill(BEAST); g.strokeStyle = 'rgba(48,24,8,.7)'; g.lineWidth = .8; g.stroke(BEAST); g.fillStyle = '#ffdc9a'; g.beginPath(); g.arc(34, -29, 1.7, 0, TAU); g.fill(); g.restore() }
 function eaves(g, y, w, top, h, r) { // one tier of the great tower: a flared shield roof with a dragon at each corner
   const path = () => { g.beginPath(); g.moveTo(-w - 4, y - 3); g.bezierCurveTo(-w * .74, y - h * .14, -top * 1.12, y - h * .58, -top, y - h); g.lineTo(top, y - h); g.bezierCurveTo(top * 1.12, y - h * .58, w * .74, y - h * .14, w + 4, y - 3); g.lineTo(w, y + 3); g.lineTo(-w, y + 3); g.closePath() }
   g.fillStyle = 'rgba(8,10,16,.6)'; g.fillRect(-w * .84, y, w * 1.68, 7); shields(g, path, -w, w, y - h, y, r); g.fillStyle = '#9c835a'; g.fillRect(-w - 1, y + 1, w * 2 + 2, 2.4); for (const d of [-1, 1]) dragon(g, d * w, y - 1, d, .24 + w * .004)

@@ -13,7 +13,7 @@ const RUNE_FONT = '"Segoe UI Historic","Noto Sans Runic",serif'
 export const archPath = (g, w, h) => { g.beginPath(); g.moveTo(-w, 0); g.lineTo(-w, -(h - w)); g.arc(0, -(h - w), w, Math.PI, 0); g.lineTo(w, 0); g.closePath() }
 
 // Two cords plaited along a line, passing over and under each other
-function plait(g, at, len, amp, period, lw, light, dark) {
+export function plait(g, at, len, amp, period, lw, light, dark) {
   const n = Math.round(len / period) * 2, half = len / n
   const seg = (j, ph) => { g.beginPath(); for (let i = -1; i <= 11; i++) { const u = clamp((j + i / 10) * half, 0, len), [x, y, nx, ny] = at(u), k = Math.sin(u / half * Math.PI + ph + Math.PI / 2) * amp; g.lineTo(x + nx * k, y + ny * k) } }
   for (let j = 0; j < n; j++) for (const o of [0, 1]) { const ph = ((j + o) & 1) * Math.PI; seg(j, ph); g.lineCap = 'butt'; g.strokeStyle = dark; g.lineWidth = lw + 2.6; g.stroke(); seg(j, ph); g.lineCap = 'round'; g.strokeStyle = light; g.lineWidth = lw; g.stroke() }
@@ -21,20 +21,21 @@ function plait(g, at, len, amp, period, lw, light, dark) {
 const alongArch = (w, spring) => { const a = Math.PI * w; return { len: spring * 2 + a, at: u => { if (u < spring) return [-w, -u, 1, 0]; if (u < spring + a) { const q = Math.PI - (u - spring) / w; return [Math.cos(q) * w, -spring - Math.sin(q) * w, -Math.cos(q), Math.sin(q)] } return [w, -(spring * 2 + a - u), -1, 0] } } }
 
 const EMBLEMS = {
+  tree: ['M24 45V19M24 30l-9-8M24 26l9-8M24 38l-12-6M24 35l12-6M24 45c-3-3-9-1-13 1M24 45c3-3 9-1 13 1', 'M24 3a11 11 0 0 1 10 6a8 8 0 0 1 5 14a7 7 0 0 1-9 6M24 3a11 11 0 0 0-10 6a8 8 0 0 0-5 14a7 7 0 0 0 9 6'],
   alfheim: ['M24 3l4.2 13.2L41 10l-6.2 12.8L48 24l-13.2 1.2L41 38l-12.8-6.2L24 45l-4.2-13.2L7 38l6.2-12.8L0 24l13.2-1.2L7 10l12.8 6.2z', 'M29.5 24a5.5 5.5 0 1 1-11 0a5.5 5.5 0 1 1 11 0'],
   valhalla: ['M8 40 40 8M8 8l32 32M40 8l-1-6 6 1zM8 8 9 2 3 3z', 'M36.5 24a12.5 12.5 0 1 1-25 0a12.5 12.5 0 1 1 25 0M27.6 24a3.6 3.6 0 1 1-7.2 0a3.6 3.6 0 1 1 7.2 0', 'M24 11.500v9M24 27.500v9M11.5 24h9M27.5 24h9'],
   midgard: ['M37 13.500A16 16 0 1 0 39.5 28', 'M39.5 28c2.6-.6 4.6-2.6 4.6-5.200s-2.4-4.2-5-3.600c-1.6.4-2.4 1.8-2.2 3.400M37 13.500l-2.6-3.800M37 13.500l1.6-4.2', 'M31 24a7 7 0 1 1-14 0a7 7 0 1 1 14 0M17.5 24h13M24 17v14'],
   jotunheim: ['M3 40 17 15l7 11 6-9 15 23zM12.5 23l4.5 4 3.5-5M26.5 22l3.5 3.5 4-2.5', 'M36.6 8a3.6 3.6 0 1 1-7.2 0a3.6 3.6 0 1 1 7.2 0M9 45h30'],
 }
-function emblem(g, id, y, r, col, lw = 2) { g.save(); g.translate(0, y); g.scale(r / 24, r / 24); g.translate(-24, -24); g.lineCap = g.lineJoin = 'round'; g.strokeStyle = col; g.lineWidth = lw; for (const d of EMBLEMS[id]) g.stroke(new Path2D(d)); g.restore() }
+export function emblem(g, id, y, r, col, lw = 2) { g.save(); g.translate(0, y); g.scale(r / 24, r / 24); g.translate(-24, -24); g.lineCap = g.lineJoin = 'round'; g.strokeStyle = col; g.lineWidth = lw; for (const d of EMBLEMS[id]) g.stroke(new Path2D(d)); g.restore() }
 function runesOnArch(g, text, r, y0, size) {
   const n = text.length, step = Math.min(.36, 2.5 / n); g.font = `600 ${size}px ${RUNE_FONT}`; g.textAlign = 'center'; g.textBaseline = 'middle'
   ;[...text].forEach((c, i) => { g.save(); g.translate(0, y0); g.rotate((i - (n - 1) / 2) * step); g.fillText(c, 0, -r); g.restore() })
 }
-const BRASS = a => `rgba(226,196,142,${a})`
+export const BRASS = a => `rgba(226,196,142,${a})`
 
 // The carved doorway: every realm has the same one
-function portal(g, id) {
+export function portal(g, id) {
   const W = AW / 2, spring = SPRING, out = W + JAMB
   // the gable board behind the arch
   poly3(g, [[-out - 6, -spring + 6], [0, -AH - 116], [out + 6, -spring + 6]], shade(g, -AH - 116, -spring, '#2b2a30', '#23242b', '#191b22'), null)
@@ -58,7 +59,7 @@ function portal(g, id) {
   // the realm's sign on a round shield
   const y = -AH - 44; g.beginPath(); g.arc(0, y, 26, 0, TAU); g.fillStyle = '#14161c'; g.fill(); g.strokeStyle = '#a98f62'; g.lineWidth = 3; g.stroke(); g.strokeStyle = BRASS(.35); g.lineWidth = 1; g.beginPath(); g.arc(0, y, 21.5, 0, TAU); g.stroke()
   for (let i = 0; i < 12; i++) { const a = i / 12 * TAU; g.fillStyle = BRASS(.9); g.beginPath(); g.arc(Math.cos(a) * 26, y + Math.sin(a) * 26, 1.2, 0, TAU); g.fill() }
-  emblem(g, id, y, 14, BRASS(.65)); g.fillStyle = BRASS(.42); runesOnArch(g, DOORS.find(d => d.id === id).runes, W + 6, -spring, 11.5)
+  emblem(g, id, y, 14, BRASS(.65)); g.fillStyle = BRASS(.42); runesOnArch(g, DOORS.find(d => d.id === id)?.runes || 'ᛁᚷᚷᛞᚱᚨᛋᛁᛚ', W + 6, -spring, 11.5)
   // threshold
   for (let i = 0; i < 2; i++) { const x = out + 8 + i * 9; g.fillStyle = ['#454148', '#2c2b33'][i]; g.fillRect(-x, i * 5, x * 2, 6); g.fillStyle = BRASS(.6 - i * .2); g.fillRect(-x, i * 5, x * 2, 1) }
 }
@@ -114,6 +115,16 @@ export function drawRib(L, k, x, pw, near) {
   return c
 }
 
+// flames: tongues that lean, stretch and break away, three colours deep
+const TONGUES = [[-104, 26, 74], [-62, 34, 118], [-14, 42, 176], [34, 36, 140], [78, 30, 104], [112, 20, 62], [10, 26, 120], [-36, 22, 92]]
+export function drawFlames(g, ember, x, y, s, t) {
+  g.save(); g.translate(x, y); g.scale(s, s); g.globalCompositeOperation = 'lighter'; g.drawImage(ember, -210, -190, 420, 260); g.globalCompositeOperation = 'source-over'
+  for (const [q, c] of [[1, '#c9441a'], [.76, '#f0802c'], [.52, '#ffbe5c'], [.28, '#fff0c4']]) { g.fillStyle = c; g.globalAlpha = q === 1 ? .72 : .9; g.beginPath()
+    TONGUES.forEach(([X, W0, H0], i) => { const a = t * (2.1 + i * .23) + i * 1.9, H = H0 * 1.45 * (.82 + .22 * Math.sin(a) + .1 * Math.sin(a * 2.7)) * (.3 + q * .7), W = W0 * (.35 + q * .65), b = Math.sin(a * .9 - 1) * 18 * q, d = Math.sin(a * 1.3) * 26 * q
+      g.moveTo(X, 6 * q); g.bezierCurveTo(X - W * 1.5, 0, X - W * 1.15 + b * .2, -H * .42, X - W * .25 + b, -H * .62); g.bezierCurveTo(X + b, -H * .78, X + b + d * .3, -H * .9, X + b * .6 + d, -H); g.bezierCurveTo(X + W * .5 + b + d * .4, -H * .72, X + W * .55 + b * .6, -H * .55, X + W * .95, -H * .34); g.bezierCurveTo(X + W * 1.35, -H * .12, X + W * .8, 6 * q, X, 6 * q) }); g.fill() }
+  g.globalAlpha = 1; g.restore()
+}
+
 export function drawHearth() { // a long stone hearth
   const c = mk(900, 300), g = c.getContext('2d'); g.translate(450, 40); const r = rng(8)
   poly3(g, [[-170, 30], [170, 30], [250, 170], [-250, 170]], '#1a1210', null); glow(g, 0, 90, 230, '255,130,50', .7)
@@ -139,7 +150,7 @@ const mist = (g, y, h, rgb, a) => { const f = g.createLinearGradient(0, y - h, 0
 const place = (g, x, y, k, fn) => { g.save(); g.translate(x, y); g.scale(k, k); fn(g); g.restore() }
 const shore = (g, y, seed, top, fill, edge, step = 12) => place(g, 800, y, 1, () => land(g, crag(seed, -830, 830, top, step), 1000, fill, edge))
 // a mountain: lit face, dark face, ragged snow
-function peak(g, x, base, w, h, c, seed) {
+export function peak(g, x, base, w, h, c, seed) {
   const r = rng(seed), L = [], R = [], S = [], n = 13
   for (let i = 0; i <= n; i++) { const t = i / n, j = i && i < n ? (r() - .5) * w * .045 : 0; L.push([x - w * .5 * Math.pow(t, 1.12) + j, base - h * (1 - t)]); R.push([x + w * .5 * Math.pow(t, 1.06) + j, base - h * (1 - t)]); S.push([x + (i ? (r() - .42) * w * .1 : 0) + w * .03 * t, base - h * (1 - t)]) }
   const fill = (a, b, f) => { g.beginPath(); a.forEach(p => g.lineTo(...p)); [...b].reverse().forEach(p => g.lineTo(...p)); g.closePath(); g.fillStyle = f; g.fill() }

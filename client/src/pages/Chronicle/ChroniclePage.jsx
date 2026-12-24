@@ -1,5 +1,5 @@
-// /chronicle: everything you've watched and read. The last year as a wheel
-// of days, what you did on this date in earlier years, and the story itself,
+// /chronicle: everything you've watched and read. The last year as a tapestry
+// of days on the wall of the longhouse, what you did on this date in earlier years, and the story itself,
 // month by month, which you can prune line by line.
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { flushSync } from 'react-dom'
@@ -8,10 +8,12 @@ import { useAuth } from '../../context/AuthContext'
 import { usePageTitle } from '../../hooks/usePageTitle'
 import { fetchHistory, fetchHistoryYear, deleteHistoryEvent, describeEvent, summariseHistory, dayKey } from '../../utils/history'
 import { fullDate } from '../../utils/display'
+import { useIsCompact } from '../../hooks/useMediaQuery'
 import SagaShell, { RealmSwitch, Cover } from '../../components/SagaShell'
+import Scene from '../../components/saga/Scene'
 import { REALM_META, infoHref } from '../../components/featureTheme'
-import YearWheel from './YearWheel'
-import { amountText, onThisDay, timeline, totals, wheelDays } from './chronicleModel'
+import YearTapestry from './YearTapestry'
+import { amountText, onThisDay, timeline, totals, yearDays } from './chronicleModel'
 import './Chronicle.css'
 
 const DAYS = 21 // days of the story shown at a time
@@ -26,6 +28,7 @@ function dayName(date) {
 export default function ChroniclePage() {
   const { user, loading } = useAuth()
   usePageTitle('Chronicle')
+  const compact = useIsCompact()
   const [events, setEvents] = useState(null)
   const [more, setMore] = useState(false)
   const [busy, setBusy] = useState(false)
@@ -43,7 +46,7 @@ export default function ChroniclePage() {
   useEffect(() => { if (uid) load() }, [uid, load]) // eslint-disable-line react-hooks/set-state-in-effect
 
   const shown = useMemo(() => (events || []).filter(e => realm === 'all' || e.realm === realm), [events, realm])
-  const days = useMemo(() => wheelDays(shown), [shown])
+  const days = useMemo(() => yearDays(shown), [shown])
   const year = useMemo(() => {
     const first = days[0].key
     return { ...totals(shown.filter(e => dayKey(e.at) >= first)), active: days.filter(d => d.events).length }
@@ -97,9 +100,10 @@ export default function ChroniclePage() {
   const has = shown.length > 0
   return (
     <SagaShell className="ch">
-      <section className="ch-hero" aria-labelledby="ch-title">
+      <section className="sg-place ch-hero" aria-labelledby="ch-title">
+        <Scene place="loom" />
         <div className="ch-intro">
-          <h1 id="ch-title">Chronicle</h1>
+          <h1 id="ch-title" className="sg-title">Chronicle</h1>
           {!events && !error && <p className="sg-note" role="status">Opening your chronicle…</p>}
           {events && (has ? (
             <>
@@ -125,13 +129,13 @@ export default function ChroniclePage() {
           <RealmSwitch value={realm} onChange={setRealm} />
           {events && !has && <p className="ch-start">{Object.entries(REALM_META).filter(([k]) => realm === 'all' || realm === k).map(([k, m]) => <Link key={k} className="sg-btn" to={`${m.path}?page=My%20List`}>Open {m.name}</Link>)}</p>}
         </div>
-        {events ? <YearWheel key={realm} days={days} onOpenDay={openDay} /> : <div className="ch-wheel-wait sg-skel" aria-hidden="true" />}
+        {events ? <YearTapestry key={realm} days={days} onOpenDay={openDay} compact={compact} /> : <div className="ch-loom-wait" aria-hidden="true" />}
       </section>
 
       {error && <div className="sg-alert" role="alert"><span>{error}</span>{!events && <button type="button" className="sg-btn" onClick={load}>Try again</button>}</div>}
 
       {past.length > 0 && (
-        <section className="ch-past" aria-labelledby="ch-past">
+        <section className="sg-board ch-past" aria-labelledby="ch-past">
           <h2 id="ch-past">On this day</h2>
           <ul>
             {past.slice(0, 4).map(t => (
@@ -145,9 +149,9 @@ export default function ChroniclePage() {
       )}
 
       {(has || more) && (
-        <section aria-label="Your story, newest first">
+        <section className="ch-story" aria-label="Your story, newest first">
           {story.months.map(m => (
-            <section key={m.key} className="ch-month" aria-labelledby={`m-${m.key}`}>
+            <section key={m.key} className="sg-board ch-month" aria-labelledby={`m-${m.key}`}>
               <header>
                 <h2 id={`m-${m.key}`}>{m.date.toLocaleDateString(undefined, { month: 'long' })} <span>{m.date.getFullYear()}</span></h2>
                 <p>{[amountText(m), m.finished ? `${m.finished} finished` : ''].filter(Boolean).join(', ')}</p>

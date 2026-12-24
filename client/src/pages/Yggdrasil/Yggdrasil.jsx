@@ -21,8 +21,14 @@ const REALMS = [
 ]
 
 // A page that has just been revealed can't take focus until a frame of it has
-// been drawn, which takes a moment on a slow device.
-const focusWhenShown = ref => requestAnimationFrame(() => requestAnimationFrame(() => ref.current?.focus({ preventScroll: true })))
+// been drawn. A slow device can need several, so this tries until it works, or
+// until the person has moved on to something else.
+const focusWhenShown = (ref, tries = 60) => requestAnimationFrame(() => {
+  const el = ref.current, at = document.activeElement
+  if (!el || !tries || at === el || (at && at !== document.body && !at.closest('[inert]'))) return
+  el.focus({ preventScroll: true })
+  focusWhenShown(ref, tries - 1)
+})
 
 function Flourish() {
   return (

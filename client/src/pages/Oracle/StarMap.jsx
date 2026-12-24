@@ -1,4 +1,5 @@
-// Your genres as a night sky. You are the light in the middle; the nearer a
+// Your genres as a night sky over the seer's well. You are the seal in the
+// middle, inside a ring of runes; the nearer a
 // star, the higher you score that genre, and the bigger it is, the more of
 // it you have finished. Each star opens that genre in the Archive.
 import { useId, useState } from 'react'
@@ -7,8 +8,10 @@ import { REALM_META } from '../../components/featureTheme'
 import { fmtScore, genreHref, plural, rankGroups } from './tasteModel'
 
 const CENTRE = 330
-const NEAR = 118
+const NEAR = 128
 const FAR = 262
+const RUNES = 'ᚠᚢᚦᚨᚱᚲᚷᚹᚺᚾᛁᛃᛇᛈᛖᛏᛒᛗᛚᛜᛞᚱᚨᚢ'.split('') // the old alphabet
+const TICKS = Array.from({ length: 72 }, (_, i) => { const a = i / 72 * Math.PI * 2, r = FAR + (i % 6 ? 7 : 13); return `M${(CENTRE + Math.cos(a) * FAR).toFixed(1)} ${(CENTRE + Math.sin(a) * FAR).toFixed(1)}L${(CENTRE + Math.cos(a) * r).toFixed(1)} ${(CENTRE + Math.sin(a) * r).toFixed(1)}` }).join('')
 
 /** The genres to draw, evenly spread round the circle. */
 function starsOf(entries, prior, realm, count) {
@@ -45,8 +48,13 @@ export default function StarMap({ entries, prior, realm, compact }) {
     <figure className="or-sky" aria-labelledby={id}>
       <svg viewBox="-60 0 780 660" role="group" aria-labelledby={id}>
         {[NEAR, (NEAR + FAR) / 2, FAR].map(r => <circle key={r} className="or-orbit" cx={CENTRE} cy={CENTRE} r={r} />)}
+        <path className="or-orbit" d={TICKS} />
+        <g className="or-ring" aria-hidden="true">
+          <circle cx={CENTRE} cy={CENTRE} r="78" /><circle cx={CENTRE} cy={CENTRE} r="62" /><circle cx={CENTRE} cy={CENTRE} r="94" />
+          <g>{RUNES.map((c, i) => <text key={i} transform={`rotate(${i * 15} ${CENTRE} ${CENTRE})`} x={CENTRE} y={CENTRE - 71} textAnchor="middle">{c}</text>)}</g>
+        </g>
         <path className="or-lines" d={`M${stars.map(s => `${s.x.toFixed(1)} ${s.y.toFixed(1)}`).join('L')}Z`} />
-        <circle className="or-you" cx={CENTRE} cy={CENTRE} r="46" />
+        <circle className="or-you" cx={CENTRE} cy={CENTRE} r="52" />
         <text className="or-you-n" x={CENTRE} y={CENTRE + 2} textAnchor="middle">{fmtScore(prior)}</text>
         <text className="or-you-t" x={CENTRE} y={CENTRE + 24} textAnchor="middle">average</text>
         {stars.map(s => {

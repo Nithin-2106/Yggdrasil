@@ -1,5 +1,5 @@
-// Analytics: your year as a row of runestones, then the rest of the numbers
-// behind your lists and history, by realm and time range.
+// Analytics: your year as a row of runestones on a moor at dusk, then the rest
+// of the numbers behind your lists and history, by realm and time range.
 import { useEffect, useMemo, useState } from 'react'
 import axios from 'axios'
 import { Link, Navigate } from 'react-router-dom'
@@ -7,6 +7,7 @@ import { useAuth } from '../../context/AuthContext'
 import { useIsCompact } from '../../hooks/useMediaQuery'
 import { usePageTitle } from '../../hooks/usePageTitle'
 import SagaShell, { Columns, Cover, RealmSwitch } from '../../components/SagaShell'
+import Scene from '../../components/saga/Scene'
 import { REALM_KEYS, REALM_META, entryHref } from '../../components/featureTheme'
 import { fetchHistoryYear, dayKey } from '../../utils/history'
 import { fullDate } from '../../utils/display'
@@ -222,29 +223,40 @@ export default function AnalyticsPage() {
 
   return (
     <SagaShell className="an">
-      <section className="an-hero" aria-labelledby="an-title">
-        <h1 id="an-title">
-          {loading ? 'Reading the stones…'
-            : loadFailed ? <>Couldn’t load {where}</>
-            : empty ? <>Nothing carved in {realm === 'all' ? 'any realm' : where} yet</>
-            : (
-              <>
-                {RANGE_WORDS[range]} you {s.hours != null && <>spent <em>{count(s.hours, 'hour')}</em> and </>}finished <em>{count(s.finished, 'title')}</em>.
-              </>
-            )}
-        </h1>
-        {!loading && loadFailed && <><p className="sg-note">Your data is safe; the connection failed.</p><p className="an-start"><button type="button" className="sg-btn is-solid" onClick={retry}>Try again</button></p></>}
-        {!loading && !loadFailed && empty && (
-          <>
-            <p className="sg-note">Add a title and its first mark is made here.</p>
-            <p className="an-start">{REALM_KEYS.filter(k => realm === 'all' || realm === k).map(k => <Link key={k} className="sg-btn" to={REALM_META[k].path}>Open {REALM_META[k].name}</Link>)}</p>
-          </>
+      <div className="sg-place an-moor">
+        <Scene place="moor" />
+        <section className="an-hero" aria-labelledby="an-title">
+          <h1 id="an-title">
+            {loading ? 'Reading the stones…'
+              : loadFailed ? <>Couldn’t load {where}</>
+              : empty ? <>Nothing carved in {realm === 'all' ? 'any realm' : where} yet</>
+              : (
+                <>
+                  {RANGE_WORDS[range]} you {s.hours != null && <>spent <em>{count(s.hours, 'hour')}</em> and </>}finished <em>{count(s.finished, 'title')}</em>.
+                </>
+              )}
+          </h1>
+          {!loading && loadFailed && <><p className="sg-note">Your data is safe; the connection failed.</p><p className="an-start"><button type="button" className="sg-btn is-solid" onClick={retry}>Try again</button></p></>}
+          {!loading && !loadFailed && empty && (
+            <>
+              <p className="sg-note">Add a title and its first mark is made here.</p>
+              <p className="an-start">{REALM_KEYS.filter(k => realm === 'all' || realm === k).map(k => <Link key={k} className="sg-btn" to={REALM_META[k].path}>Open {REALM_META[k].name}</Link>)}</p>
+            </>
+          )}
+          <div className="an-controls">
+            <RealmSwitch value={realm} onChange={setRealm} />
+            <Choice label="Time range" options={RANGES} value={range} onChange={setRange} />
+          </div>
+        </section>
+        {ready && (
+          <section className="an-stones" aria-label={metric === 'hours' ? 'Your hours, month by month' : `Titles finished, ${range === 'all' ? 'year by year' : 'month by month'}`}>
+            {hasHours
+              ? <Choice label="What the stones show" options={[['hours', 'Hours'], ['finished', 'Titles finished']]} value={metric} onChange={setMetric} />
+              : <p className="sg-note">{stones.length ? `Titles finished${range === 'all' ? ', year by year' : ''}.` : 'Finish a title and its stone is raised here.'}</p>}
+            {stones.length > 0 && <Stones key={`${realm}:${range}:${metric}`} stones={stones} metric={metric} isCompact={isCompact} />}
+          </section>
         )}
-        <div className="an-controls">
-          <RealmSwitch value={realm} onChange={setRealm} />
-          <Choice label="Time range" options={RANGES} value={range} onChange={setRange} />
-        </div>
-      </section>
+      </div>
 
       {!loading && !loadFailed && realm === 'all' && failed.length > 0 && (
         <div className="sg-alert" role="alert">
@@ -252,18 +264,10 @@ export default function AnalyticsPage() {
           <button type="button" className="sg-btn" onClick={retry}>Try again</button>
         </div>
       )}
-      {loading && <div className="an-wait sg-skel" aria-hidden="true" />}
 
       {ready && (
         <>
-          <section className="an-stones" aria-label={metric === 'hours' ? 'Your hours, month by month' : `Titles finished, ${range === 'all' ? 'year by year' : 'month by month'}`}>
-            {hasHours
-              ? <Choice label="What the stones show" options={[['hours', 'Hours'], ['finished', 'Titles finished']]} value={metric} onChange={setMetric} />
-              : <p className="sg-note">{stones.length ? `Titles finished${range === 'all' ? ', year by year' : ''}.` : 'Finish a title and its stone is raised here.'}</p>}
-            {stones.length > 0 && <Stones key={`${realm}:${range}:${metric}`} stones={stones} metric={metric} isCompact={isCompact} />}
-          </section>
-
-          <section aria-labelledby="an-numbers">
+          <section className="sg-board" aria-labelledby="an-numbers">
             <h2 id="an-numbers" className="sg-sr">In numbers</h2>
             <dl className="an-numbers">
               {realm !== 'manga' && <div><dt>{s.episodes === 1 ? 'episode' : 'episodes'} logged</dt><dd>{fmt(s.episodes)}</dd></div>}
@@ -276,7 +280,7 @@ export default function AnalyticsPage() {
           </section>
 
           <div className="an-two is-wide">
-            <section aria-labelledby="an-stand">
+            <section className="sg-board" aria-labelledby="an-stand">
               <h2 id="an-stand">Where things stand</h2>
               <div className="an-statuses">
                 {realm === 'all'
@@ -285,7 +289,7 @@ export default function AnalyticsPage() {
               </div>
               <ul className="an-key">{statusCounts(entries).map(c => <li key={c.key} style={{ '--c': c.color }}>{c.label} <b>{c.n}</b></li>)}</ul>
             </section>
-            <section aria-labelledby="an-wait">
+            <section className="sg-board" aria-labelledby="an-wait">
               <h2 id="an-wait">Still waiting</h2>
               {backlog.planned > 0
                 ? <p className="an-say"><b>{count(backlog.planned, 'title')}</b> planned, about <b>{count(backlog.hours, 'hour')}</b>.{backlog.weeks && <> At your recent pace, that’s <b>{count(backlog.weeks, 'week')}</b>.</>}</p>
@@ -304,7 +308,7 @@ export default function AnalyticsPage() {
           </div>
 
           <div className="an-two">
-            <section aria-labelledby="an-scores">
+            <section className="sg-board" aria-labelledby="an-scores">
               <h2 id="an-scores">How you score</h2>
               {s.rated > 0 ? (
                 <>
@@ -313,7 +317,7 @@ export default function AnalyticsPage() {
                 </>
               ) : <p className="an-say">Rate a title to see how you score.</p>}
             </section>
-            <section aria-labelledby="an-genres">
+            <section className="sg-board" aria-labelledby="an-genres">
               <h2 id="an-genres">Genres</h2>
               {genres.length > 0 ? (
                 <>
@@ -325,7 +329,7 @@ export default function AnalyticsPage() {
           </div>
 
           {fame.top.length > 0 && (
-            <section aria-labelledby="an-fame">
+            <section className="sg-board" aria-labelledby="an-fame">
               <h2 id="an-fame">Hall of fame</h2>
               <ol className="an-fame">
                 {fame.top.map(e => <li key={`${e.__type}:${e._id}`}><Title e={e} big><em>{e.rating}</em> in {REALM_META[e.__type].name}</Title></li>)}
@@ -338,25 +342,25 @@ export default function AnalyticsPage() {
             </section>
           )}
 
-          <section aria-labelledby="an-days">
+          <section className="sg-board" aria-labelledby="an-days">
             <h2 id="an-days">Day by day</h2>
             {s.byDay.size ? <Days days={s.byDay} unit={unit} units={units} /> : <p className="an-say">Every episode or chapter you log lights a square here.</p>}
           </section>
 
           <div className="an-two">
             {decades.length > 0 && (
-              <section aria-labelledby="an-eras">
+              <section className="sg-board" aria-labelledby="an-eras">
                 <h2 id="an-eras">Eras</h2>
                 <Columns data={decades} label="Titles by the decade they came out" unit="titles" height={isCompact ? 150 : 200} />
               </section>
             )}
-            <section aria-labelledby="an-kinds">
+            <section className="sg-board" aria-labelledby="an-kinds">
               <h2 id="an-kinds">What you follow</h2>
               <Bars rows={kinds} />
             </section>
           </div>
           {tags.length > 0 && (
-            <section aria-labelledby="an-tags">
+            <section className="sg-board" aria-labelledby="an-tags">
               <h2 id="an-tags">Your tags</h2>
               <ul className="an-tags">{tags.slice(0, 16).map(t => <li key={t.label}>{t.label}<b>{t.value}</b>{t.score != null && <span>{t.score.toFixed(1)} average</span>}</li>)}</ul>
             </section>
