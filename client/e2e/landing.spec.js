@@ -4,13 +4,35 @@ import { REALMS } from './fixtures/realms.js'
 test('landing page loads and offers the way in', async ({ page }) => {
   await page.goto('/')
   await expect(page.getByRole('heading', { name: 'Yggdrasil', level: 1 })).toBeVisible()
-  await expect(page.getByRole('button', { name: 'Enter the tree' })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Cross the Bifröst' })).toBeVisible()
+})
+
+test('Escape on the realm chooser goes back to the bridge', async ({ page }) => {
+  await page.goto('/')
+  const cross = page.getByRole('button', { name: 'Cross the Bifröst' })
+  await cross.click()
+  await expect(page.getByRole('region', { name: 'Choose a realm' }).getByRole('heading', { level: 2 })).toBeFocused()
+  await page.keyboard.press('Escape')
+  await expect(cross).toBeFocused()
+})
+
+test('the way in works on a device that cannot draw the scene', async ({ page }) => {
+  await page.addInitScript(() => {
+    const getContext = HTMLCanvasElement.prototype.getContext
+    HTMLCanvasElement.prototype.getContext = function (type, ...rest) {
+      return type === 'webgl2' ? null : getContext.call(this, type, ...rest)
+    }
+  })
+  await page.goto('/')
+  await expect(page.locator('.ygg-bifrost[data-state="plain"]')).toBeAttached()
+  await page.getByRole('button', { name: 'Cross the Bifröst' }).click()
+  await expect(page.getByRole('region', { name: 'Choose a realm' }).getByRole('heading', { level: 2 })).toBeFocused()
 })
 
 for (const realm of REALMS) {
   test(`realm chooser reaches the ${realm.name} dashboard`, async ({ page }) => {
     await page.goto('/')
-    await page.getByRole('button', { name: 'Enter the tree' }).click()
+    await page.getByRole('button', { name: 'Cross the Bifröst' }).click()
     const chooser = page.getByRole('region', { name: 'Choose a realm' })
     // The chooser takes clicks once its title has focus (end of the transition).
     await expect(chooser.getByRole('heading', { level: 2 })).toBeFocused()

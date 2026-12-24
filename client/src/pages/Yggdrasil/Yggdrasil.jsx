@@ -3,12 +3,15 @@ import { useNavigate } from 'react-router-dom'
 import ProfileIcon from '../../components/ProfileIcon'
 import { useMediaQuery } from '../../hooks/useMediaQuery'
 import { usePageTitle } from '../../hooks/usePageTitle'
+import Bifrost from './bifrost/Bifrost'
+import '@fontsource/metamorphous/400.css'
 import './Yggdrasil.css'
 
-// Landing page. Page 1 is the living World Tree; "Enter the Tree" dives into
-// the gate at its foot and reveals page 2, the realm choice: four arched
-// gates on laptops, realms hanging down the trunk on phones. Choosing a realm
-// grows its painting to fill the screen, then routes into it.
+// Landing page. Page 1 is Bifrost, the bridge of light to Asgard, drawn live
+// (bifrost/); "Cross the Bifröst" flies over it and through the door to
+// page 2, the realm choice in front of the World Tree: four arched gates on
+// laptops, realms hanging down the trunk on phones. Choosing a realm grows its
+// painting to fill the screen, then routes into it.
 
 const REALMS = [
   {
@@ -43,13 +46,14 @@ const FEATURES = {
 }
 
 const PHONE_QUERY = '(max-width: 760px)'
-const ENTER_TEXT = 'ENTER THE TREE'
-const SCRAMBLE_RUNES = 'ᚠᚢᚦᚨᚱᚲᚷᚹᚺᚾᛁᛃᛇᛈᛉᛊᛏᛒᛖᛗᛚᛜᛞ'
-const NAME_RUNES = 'ᛃᚷᚷᛞᚱᚨᛊᛁᛚ' // "Yggdrasil"
 const ARCH = 'M0 150V46C0 16 30 4 50 0c20 4 50 16 50 46v104z'
 
 const prefersReducedMotion = () =>
   typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
+
+// A page that has just been revealed can't take focus until a frame of it has
+// been drawn, which takes a moment on a slow device.
+const focusWhenShown = ref => requestAnimationFrame(() => requestAnimationFrame(() => ref.current?.focus({ preventScroll: true })))
 
 // Fit the painting like object-fit: cover, cropping more from the bottom than
 // the crown, so overlays can be pinned to features of the art.
@@ -91,12 +95,13 @@ function Emblem({ id }) {
   )
 }
 
-function Chars({ text, base, step }) {
-  return [...text].map((ch, i) => (
-    <span key={i} className="ygg-ch" style={{ '--i': i, animationDelay: `${base + i * step}ms` }}>
-      {ch === ' ' ? ' ' : ch}
-    </span>
-  ))
+function Flourish() {
+  return (
+    <svg viewBox="0 0 132 16" aria-hidden="true">
+      <path d="M2 8H92C104 8 106 2 113 2C119 2 120 9 114.5 9.5C111 9.5 110.5 6.5 113 6M60 8C70 8 74 13 82 13C87 13 88 9.5 85 9" />
+      <path className="gem" d="M124 3L129 8L124 13L119 8Z" />
+    </svg>
+  )
 }
 
 const PHASE_KEY = 'ygg:landing-phase'
@@ -164,91 +169,51 @@ export default function Yggdrasil() {
   const isPhone = useMediaQuery(PHONE_QUERY)
   const layout = isPhone ? 'branches' : 'gates'
   // Within one visit, coming Back from a realm returns to the realm choice
-  // rather than replaying the tree.
+  // rather than the bridge.
   usePageTitle(null)
-  const [phase, setPhaseState] = useState(() => (sessionStorage.getItem(PHASE_KEY) === 'realms' ? 'realms' : 'tree'))
+  const [phase, setPhaseState] = useState(() => (sessionStorage.getItem(PHASE_KEY) === 'realms' ? 'realms' : 'bridge'))
   const setPhase = useCallback(p => { sessionStorage.setItem(PHASE_KEY, p); setPhaseState(p) }, [])
   // The realm paintings (~2 MB) load only once you head for the realms.
   const [artReady, setArtReady] = useState(phase === 'realms')
-  const warmArt = useCallback(() => setArtReady(true), [])
+  // The World Tree behind them loads a moment after the bridge has appeared.
+  const [treeReady, setTreeReady] = useState(phase === 'realms')
+  const warmArt = useCallback(() => { setArtReady(true); setTreeReady(true) }, [])
+  useEffect(() => { const t = setTimeout(() => setTreeReady(true), 2500); return () => clearTimeout(t) }, [])
   const [diving, setDiving] = useState(false)
   const [intro, setIntro] = useState(false)
   const [fit, setFit] = useState(null)
 
-  const stageRef = useRef(null)
   const treeRef = useRef(null)
   const parRef = useRef(null)
   const mistRef = useRef(null)
   const motesRef = useRef(null)
-  const flashRef = useRef(null)
-  const titleRef = useRef(null)
-  const runeRowRef = useRef(null)
-  const liveRef = useRef(null)
+  const sceneRef = useRef(null)
   const enterRef = useRef(null)
   const realmTitleRef = useRef(null)
   const travelRef = useRef(null)
   const travelNameRef = useRef(null)
   const busy = useRef(false)
   const timers = useRef([])
-  const scrambleTimer = useRef(null)
 
   const later = useCallback((fn, ms) => { timers.current.push(setTimeout(fn, ms)) }, [])
-  useEffect(() => () => {
-    timers.current.forEach(clearTimeout)
-    clearTimeout(scrambleTimer.current)
-  }, [])
+  useEffect(() => () => timers.current.forEach(clearTimeout), [])
 
-  // Fit the painting; refit on resize and when <picture> swaps art.
+  // Fit the painting when it loads (also when <picture> swaps art) and refit on resize.
+  const fitTree = useCallback(() => { if (treeRef.current?.naturalWidth) setFit(computeFit(treeRef.current)) }, [])
+  const onTreeLoad = () => { fitTree(); setIntro(true) }
   useEffect(() => {
-    const img = treeRef.current
-    const update = () => { if (img.naturalWidth) setFit(computeFit(img)) }
-    const onLoad = () => { update(); setIntro(true) }
-    if (img.complete && img.naturalWidth) onLoad()
-    img.addEventListener('load', onLoad)
     let t
-    const onResize = () => { clearTimeout(t); t = setTimeout(update, 120) }
+    const onResize = () => { clearTimeout(t); t = setTimeout(fitTree, 120) }
     window.addEventListener('resize', onResize)
-    return () => { img.removeEventListener('load', onLoad); window.removeEventListener('resize', onResize); clearTimeout(t) }
-  }, [])
-
-  // "ENTER THE TREE" resolves out of runes.
-  const scramble = useCallback((duration, delay) => {
-    const live = liveRef.current
-    if (!live || prefersReducedMotion()) return
-    clearTimeout(scrambleTimer.current)
-    const start = performance.now() + delay
-    const tick = () => {
-      const p = Math.min(1, (performance.now() - start) / duration)
-      if (p < 0) { scrambleTimer.current = setTimeout(tick, 40); return }
-      const shown = Math.floor(p * ENTER_TEXT.length)
-      live.textContent = [...ENTER_TEXT]
-        .map((c, i) => (c === ' ' || i < shown ? c : SCRAMBLE_RUNES[(Math.random() * SCRAMBLE_RUNES.length) | 0]))
-        .join('')
-      if (p < 1) scrambleTimer.current = setTimeout(tick, 45)
-    }
-    tick()
-  }, [])
-  useEffect(() => { scramble(1300, 2300) }, [scramble])
-
-  // An occasional glint along the title and rune line (not a constant repaint).
-  useEffect(() => {
-    if (prefersReducedMotion()) return
-    const shine = () => {
-      if (document.hidden) return
-      for (const el of [titleRef.current, runeRowRef.current]) {
-        if (!el) continue
-        el.classList.remove('is-shine'); void el.offsetWidth; el.classList.add('is-shine')
-      }
-    }
-    const first = setTimeout(shine, 3200)
-    const every = setInterval(shine, 9000)
-    return () => { clearTimeout(first); clearInterval(every) }
-  }, [])
+    return () => { window.removeEventListener('resize', onResize); clearTimeout(t) }
+  }, [fitTree])
 
   // Pointer parallax + drifting motes, in one animation loop that pauses when
   // the tab is hidden. Transforms are written directly to the two layers that
-  // move, and only while the pointer is still settling.
+  // move, and only while the pointer is still settling. Page 2 only.
+  const showRealms = phase === 'realms'
   useEffect(() => {
+    if (!showRealms) return
     const reduce = prefersReducedMotion()
     const fine = window.matchMedia('(hover: hover) and (pointer: fine)').matches
     const cv = motesRef.current, ctx = cv.getContext('2d')
@@ -283,9 +248,8 @@ export default function Yggdrasil() {
       ctx.setTransform(1, 0, 0, 1, 0, 0)
       ctx.clearRect(0, 0, cv.width, cv.height)
       ctx.globalCompositeOperation = 'lighter'
-      const fast = stageRef.current?.dataset.phase === 'realms' ? 1.8 : 1
       for (const p of motes) {
-        p.y -= p.vy * dt * fast
+        p.y -= p.vy * dt * 1.8
         p.x += Math.sin(now * .0006 * p.sw + p.ph) * .3 * dt
         if (p.y < -20) Object.assign(p, spawn(false))
         const s = p.r * 7 * p.d
@@ -310,36 +274,35 @@ export default function Yggdrasil() {
       document.removeEventListener('visibilitychange', onVis)
       window.removeEventListener('resize', onResize)
     }
-  }, [])
+  }, [showRealms])
 
-  const enterTree = () => {
-    if (busy.current || phase !== 'tree') return
+  const cross = () => {
+    if (busy.current || phase !== 'bridge') return
     busy.current = true
     warmArt()
-    const reduce = prefersReducedMotion()
     setDiving(true)
-    if (!reduce) flashRef.current?.animate([{ opacity: 0 }, { opacity: .9, offset: .4 }, { opacity: 0 }], { duration: 1400, easing: 'ease-in-out' })
+    const flight = sceneRef.current?.dive() ?? 0
     later(() => {
       setPhase('realms')
       setDiving(false)
-      later(() => { busy.current = false; realmTitleRef.current?.focus({ preventScroll: true }) }, 700)
-    }, reduce ? 0 : 520)
+      later(() => { busy.current = false; focusWhenShown(realmTitleRef) }, 700)
+    }, flight)
   }
 
-  const backToTree = useCallback(() => {
+  const backToBridge = useCallback(() => {
     if (busy.current) return
     busy.current = true
-    setPhase('tree')
-    scramble(700, 300)
-    later(() => { busy.current = false; enterRef.current?.focus({ preventScroll: true }) }, 700)
-  }, [later, scramble, setPhase])
+    sceneRef.current?.reset()
+    setPhase('bridge')
+    later(() => { busy.current = false; focusWhenShown(enterRef) }, 700)
+  }, [later, setPhase])
 
   useEffect(() => {
     if (phase !== 'realms') return
-    const onKey = e => { if (e.key === 'Escape') backToTree() }
+    const onKey = e => { if (e.key === 'Escape') backToBridge() }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
-  }, [phase, backToTree])
+  }, [phase, backToBridge])
 
   // The chosen realm's painting grows from its gate/medallion to fill the
   // screen, its name rises, then we route into the realm.
@@ -374,19 +337,20 @@ export default function Yggdrasil() {
   const haloStyle = fit ? { left: f.halo[0] * fit.w - haloSize / 2, top: f.halo[1] * fit.h - haloSize / 2, width: haloSize, height: haloSize } : { display: 'none' }
   const veinStyle = fit ? { left: (f.vein[0] - f.vein[3]) * fit.w, top: f.vein[1] * fit.h, width: f.vein[3] * 2 * fit.w, height: (f.vein[2] - f.vein[1]) * fit.h } : { display: 'none' }
   const doorStyle = fit ? { left: (f.door[0] - f.door[2]) * fit.w, top: (f.door[1] - f.door[3]) * fit.h, width: f.door[2] * 2 * fit.w, height: f.door[3] * 2 * fit.h } : { display: 'none' }
-  const stageStyle = fit ? { '--fx': `${fit.x + f.door[0] * fit.w}px`, '--fy': `${fit.y + f.door[1] * fit.h}px` } : undefined
 
   const classes = ['ygg', intro && 'is-intro', diving && 'is-diving'].filter(Boolean).join(' ')
 
   return (
-    <div ref={stageRef} className={classes} data-phase={phase} data-layout={layout} style={stageStyle}>
+    <div className={classes} data-phase={phase} data-layout={layout}>
       <div ref={parRef} className="ygg-par">
         <div className="ygg-scene" style={sceneStyle}>
-          <picture>
-            <source media="(max-aspect-ratio: 4/5)" srcSet="/landing/yggdrasil_mobile.webp" />
-            <img ref={treeRef} className="ygg-tree" src="/landing/yggdrasil.webp" alt="" fetchPriority="high" />
-          </picture>
-          <img className="ygg-tree-blur" src="/landing/yggdrasil_blur.webp" alt="" aria-hidden="true" />
+          {treeReady && <>
+            <picture>
+              <source media="(max-aspect-ratio: 4/5)" srcSet="/landing/yggdrasil_mobile.webp" />
+              <img ref={treeRef} className="ygg-tree" src="/landing/yggdrasil.webp" alt="" fetchPriority="high" onLoad={onTreeLoad} />
+            </picture>
+            <img className="ygg-tree-blur" src="/landing/yggdrasil_blur.webp" alt="" aria-hidden="true" />
+          </>}
           <div className="ygg-halo" style={haloStyle} aria-hidden="true">
             <svg className="ygg-ring ygg-ring-outer" viewBox="0 0 200 200">
               <defs><path id="ygg-ring-a" d="M100 100m-90 0a90 90 0 1 1 180 0a90 90 0 1 1-180 0" /></defs>
@@ -410,31 +374,28 @@ export default function Yggdrasil() {
       <canvas ref={motesRef} className="ygg-motes" aria-hidden="true" />
       <div className="ygg-shade" aria-hidden="true" />
       <div className="ygg-dim" aria-hidden="true" />
-      <div ref={flashRef} className="ygg-flash" aria-hidden="true" />
+      <Bifrost sceneRef={sceneRef} active={phase === 'bridge'} />
 
       <div className="ygg-profile">
         <ProfileIcon borderColor="rgba(201,168,76,0.45)" size={isPhone ? 34 : 38} />
       </div>
 
-      {/* Page 1: the tree */}
-      <section className="ygg-tree-ui" aria-label="Yggdrasil" inert={phase !== 'tree'}>
+      {/* Page 1: the bridge */}
+      <section className="ygg-shore" aria-label="Yggdrasil" inert={phase !== 'bridge'}>
         <div className="ygg-crest">
-          <h1 ref={titleRef} className="ygg-title"><span className="ygg-sr">Yggdrasil</span><span aria-hidden="true"><Chars text="YGGDRASIL" base={200} step={80} /></span></h1>
-          <p className="ygg-subtitle"><span className="ygg-sr">Keeper of Worlds</span><span aria-hidden="true"><Chars text="Keeper of Worlds" base={1150} step={40} /></span></p>
+          <h1 className="ygg-title">
+            <span className="ygg-sr">Yggdrasil</span>
+            <span className="ygg-carved" data-text="YGGDRASIL" aria-hidden="true"><span>YGGDRASIL</span></span>
+          </h1>
+          <p className="ygg-tag"><Flourish />Keeper of Worlds<Flourish /></p>
         </div>
-        <div className="ygg-enter-wrap">
-          <button ref={enterRef} type="button" className="ygg-rune-btn" aria-label="Enter the tree" onClick={enterTree} onMouseEnter={() => { scramble(450, 0); warmArt() }} onFocus={warmArt} onPointerDown={warmArt}>
-            <span className="ygg-orn" aria-hidden="true" />
-            <span className="ygg-scramble">
-              <span className="ygg-ghost" aria-hidden="true">{ENTER_TEXT}</span>
-              <span ref={liveRef} aria-hidden="true">{ENTER_TEXT}</span>
-            </span>
-            <span className="ygg-orn" aria-hidden="true" />
-          </button>
-          <p ref={runeRowRef} className="ygg-rune-row" aria-hidden="true">
-            {[...NAME_RUNES].map((c, i) => <span key={i} style={{ '--i': i }}>{c}</span>)}
-          </p>
-        </div>
+        <button
+          ref={enterRef} type="button" className="ygg-cross" onClick={cross} onPointerDown={warmArt}
+          onMouseEnter={() => { warmArt(); sceneRef.current?.setHot(true) }} onMouseLeave={() => sceneRef.current?.setHot(false)}
+          onFocus={warmArt}
+        >
+          Cross the Bifröst
+        </button>
       </section>
 
       {/* Page 2: choose a realm */}
@@ -449,7 +410,7 @@ export default function Yggdrasil() {
             ? <Gate key={realm.id} realm={realm} index={i} onChoose={chooseRealm} art={artReady} />
             : <Branch key={realm.id} realm={realm} index={i} onChoose={chooseRealm} art={artReady} />))}
         </div>
-        <button type="button" className="ygg-back" onClick={backToTree}>
+        <button type="button" className="ygg-back" onClick={backToBridge}>
           <svg className="ygg-i" viewBox="0 0 24 24" aria-hidden="true"><path d="M19 12H5M11 6l-6 6 6 6" /></svg>
           Return to the Tree
         </button>

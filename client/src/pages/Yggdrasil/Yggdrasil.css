@@ -1,4 +1,4 @@
-/* Landing page: the tree, then the realm gates (laptop) or branches (phone).
+/* Landing page: the bridge, then the realm gates (laptop) or branches (phone).
    Everything is scoped under .ygg so nothing leaks into the realms.
    Performance rules: no blend modes, no live blur filters, and only
    transform/opacity animate continuously. */
@@ -9,10 +9,10 @@
   --gold-hi: #f3dc95;
   --text: #e8f4f0;
   --ease: cubic-bezier(.16, 1, .3, 1);
-  --ease-in: cubic-bezier(.7, 0, .84, 0);
   --cinzel: "Cinzel", Georgia, serif;
   --deco: "Cinzel Decorative", "Cinzel", Georgia, serif;
   --story: "Cormorant Garamond", Georgia, serif;
+  --carved: "Metamorphous", Georgia, serif;
   position: fixed; inset: 0; overflow: hidden; overflow: clip; isolation: isolate; /* clip: focus can't scroll it */
   background: var(--night); color: var(--text);
   font-family: var(--cinzel); -webkit-font-smoothing: antialiased;
@@ -23,7 +23,9 @@
 .ygg-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 .ygg .ygg-i { width: 1.1em; height: 1.1em; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
 
-/* ---------------- the painting and its living overlays ---------------- */
+/* ---------------- behind the realms: the World Tree and its overlays ---------------- */
+/* Hidden (after the bridge has faded in over them) while page 1 is showing */
+.ygg:not([data-phase="realms"], .is-diving) :is(.ygg-par, .ygg-rays, .ygg-mist, .ygg-motes, .ygg-shade, .ygg-dim) { visibility: hidden; transition: visibility 0s linear .9s, opacity 1.2s var(--ease); }
 .ygg-par { position: absolute; inset: 0; z-index: 0; will-change: transform; }
 .ygg-scene {
   position: absolute; left: 0; top: 0; width: 100%; height: 100%;
@@ -83,85 +85,67 @@
     linear-gradient(180deg, transparent 60%, rgba(5, 12, 20, .65) 100%);
 }
 .ygg-dim { position: absolute; inset: 0; z-index: 3; pointer-events: none; background: var(--night); opacity: 0; transition: opacity 1.2s var(--ease); }
-.ygg-flash { position: absolute; inset: 0; z-index: 20; pointer-events: none; opacity: 0; background: radial-gradient(circle at var(--fx, 50%) var(--fy, 65%), #f4fffb 0%, #aef7e2 22%, rgba(5, 12, 20, 0) 70%); }
 .ygg-profile { position: absolute; z-index: 12; top: max(18px, env(safe-area-inset-top)); right: 20px; }
 
-/* ---------------- page 1: the tree ---------------- */
-.ygg-tree-ui {
+/* ---------------- page 1: the bridge ---------------- */
+.ygg-bifrost { position: absolute; inset: 0; z-index: 4; background: #060c14; transition: opacity .8s var(--ease), visibility 0s; }
+.ygg-bifrost canvas { display: block; width: 100%; height: 100%; opacity: 0; transition: opacity .6s; }
+.ygg-bifrost[data-state="ready"] canvas { opacity: 1; }
+.ygg-bifrost[data-state="plain"] { background: radial-gradient(circle at 50% 42%, #e9d8b0 0 15vh, #5c6f70 15.2vh, #1d4152 42vh, #060c14 75vh); }
+.ygg[data-phase="realms"] .ygg-bifrost { opacity: 0; visibility: hidden; transition: opacity .9s var(--ease), visibility 0s linear .9s; }
+
+.ygg-shore {
   position: absolute; inset: 0; z-index: 5;
   display: flex; flex-direction: column; align-items: center; justify-content: space-between;
-  padding: max(46px, 6vh) 20px max(56px, 8vh);
-  transition: opacity .6s var(--ease), transform 1s var(--ease);
+  padding: max(5vh, 26px) 20px max(5vh, 26px); text-align: center; font-family: var(--carved);
+  transition: opacity .45s;
 }
-.ygg-crest { text-align: center; }
-.ygg-title {
-  margin: 0; font-family: var(--deco); font-weight: 900; text-align: center; line-height: 1;
-  font-size: clamp(34px, 10.5vw, 86px); letter-spacing: .24em; margin-right: -.24em;
-  perspective: 600px;
-  filter: drop-shadow(0 2px 6px rgba(0, 0, 0, .9)) drop-shadow(0 0 40px rgba(201, 168, 76, .45));
-}
-.ygg-title .ygg-ch {
-  display: inline-block;
-  background: linear-gradient(100deg, #a27a26 0%, #e9cd7e 30%, #fff4cc 46%, #e2c26a 58%, #a98330 100%);
-  background-size: 300% 100%; background-position: 100% 0;
+.ygg:is([data-phase="realms"], .is-diving) .ygg-shore { opacity: 0; pointer-events: none; }
+.ygg-title { margin: -.08em 0 0; font-weight: 400; font-size: clamp(41px, min(12vw, 12.4vh), 128px); line-height: 1.12; letter-spacing: .015em; }
+.ygg-carved { position: relative; display: block; isolation: isolate; }
+.ygg-carved > span {
+  display: block; padding: 0 .12em .06em;
+  background: linear-gradient(180deg, #fffef6 18%, #fbe9b8 46%, #e2b35f 70%, #fff0c4 88%);
   -webkit-background-clip: text; background-clip: text; color: transparent;
-  animation: ygg-flip 1.2s var(--ease) both;
 }
-.ygg-title.is-shine .ygg-ch { animation: ygg-sheen 2.2s ease-in-out both; animation-delay: calc(var(--i) * 60ms); }
-@keyframes ygg-flip { from { opacity: 0; transform: rotateX(85deg) translateY(18px); } }
-@keyframes ygg-sheen { from { background-position: 100% 0; } to { background-position: -100% 0; } }
-.ygg-subtitle {
-  display: inline-block; margin: 12px 0 0; padding: 8px 28px;
-  font-family: var(--cinzel); font-weight: 600; text-transform: uppercase;
-  font-size: clamp(11px, 1.3vw, 16px); letter-spacing: .55em; text-indent: .55em;
-  color: #dffff4; text-shadow: 0 0 14px rgba(80, 255, 200, .55), 0 1px 2px #000, 0 0 2px #000;
-  background: radial-gradient(closest-side, rgba(3, 12, 16, .72), transparent);
+/* a thin dark edge behind the gold, so it reads over the northern lights */
+.ygg-carved::before {
+  content: attr(data-text); position: absolute; inset: 0; z-index: -1; padding: 0 .12em; color: #0a1424; -webkit-text-stroke: .034em #0a1424;
+  filter: drop-shadow(0 .03em .05em rgba(4, 8, 18, .85)) drop-shadow(0 .06em .3em rgba(4, 8, 18, .75));
 }
-.ygg-subtitle .ygg-ch { display: inline-block; animation: ygg-flip 1s var(--ease) both; }
-.ygg-enter-wrap { position: relative; display: flex; flex-direction: column; align-items: center; gap: 22px; }
-.ygg-enter-wrap::before {
-  content: ""; position: absolute; left: 50%; top: -16px; width: 320px; height: 90px; margin-left: -160px; z-index: -1; pointer-events: none;
-  background: radial-gradient(closest-side, rgba(110, 255, 214, .22), transparent);
-  animation: ygg-breathe 4.5s ease-in-out infinite;
+.ygg-tag {
+  display: flex; align-items: center; justify-content: center; gap: clamp(10px, 1.3vw, 18px);
+  margin: clamp(2px, .6vh, 8px) 0 0; font-size: clamp(16px, 2.3vh, 22px); line-height: 1.3;
+  color: #fff3d2; text-shadow: 0 0 3px rgba(6, 12, 24, .95), 0 1px 12px rgba(6, 12, 24, .95);
 }
+.ygg-tag svg { width: clamp(54px, 9vw, 132px); height: 16px; flex: none; fill: none; stroke: #f3d48c; stroke-width: 1.4; stroke-linecap: round; filter: drop-shadow(0 0 5px rgba(6, 12, 24, .9)); }
+.ygg-tag svg:last-child { transform: scaleX(-1); }
+.ygg-tag .gem { fill: #f3d48c; stroke: none; }
 
-/* rune-stone button: notched shape, 1px gold frame, light sweep */
-.ygg .ygg-rune-btn {
-  --cut: 14px;
-  --shape: polygon(var(--cut) 0, calc(100% - var(--cut)) 0, 100% 50%, calc(100% - var(--cut)) 100%, var(--cut) 100%, 0 50%);
-  position: relative; display: inline-flex; align-items: center; gap: 18px; isolation: isolate;
-  min-height: 58px; min-width: 270px; padding: 0 30px;
-  font-family: var(--cinzel); font-weight: 600; font-size: 14px; letter-spacing: .42em; text-indent: .42em;
-  color: var(--text); text-transform: uppercase;
-  clip-path: var(--shape);
-  background: linear-gradient(90deg, rgba(201, 168, 76, .55), var(--gold-hi) 50%, rgba(201, 168, 76, .55));
-  transition: transform .5s var(--ease), color .4s;
-  animation: ygg-rise-in 1.2s var(--ease) backwards 2.2s;
+/* a cut gem: a gold rim (::before) around a dark heart (::after) that clears
+   when you point at it */
+.ygg .ygg-cross {
+  --cut: 22px;
+  position: relative; isolation: isolate; min-height: 60px; padding: 0 54px;
+  font-size: clamp(17px, 2.1vh, 20px); line-height: 1; color: #ffefc6;
+  filter: drop-shadow(0 6px 22px rgba(4, 8, 18, .55)); transition: color .3s, filter .4s;
 }
-.ygg-rune-btn::before, .ygg-rune-btn::after { content: ""; position: absolute; inset: 1px; z-index: -1; clip-path: var(--shape); }
-.ygg-rune-btn::before { background: linear-gradient(180deg, rgba(10, 26, 28, .94), rgba(4, 12, 14, .96)); }
-.ygg-rune-btn::after {
-  background: linear-gradient(105deg, transparent 35%, rgba(159, 245, 220, .28) 50%, transparent 65%);
-  transform: translateX(-120%); transition: transform 1s var(--ease);
+.ygg-cross::before, .ygg-cross::after {
+  content: ""; position: absolute; inset: 0; z-index: -1;
+  clip-path: polygon(0 50%, var(--cut) 0, calc(100% - var(--cut)) 0, 100% 50%, calc(100% - var(--cut)) 100%, var(--cut) 100%);
 }
-.ygg .ygg-rune-btn:hover, .ygg .ygg-rune-btn:focus-visible { color: #fffbe9; transform: translateY(-2px); }
-.ygg-rune-btn:hover::after, .ygg-rune-btn:focus-visible::after { transform: translateX(120%); }
-.ygg .ygg-rune-btn:active { transform: scale(.97); }
-.ygg .ygg-rune-btn:focus-visible { outline: none; filter: drop-shadow(0 0 10px rgba(243, 220, 149, .7)); }
-.ygg-orn { width: 9px; height: 9px; flex: none; transform: rotate(45deg); border: 1px solid var(--gold-hi); transition: background-color .4s, box-shadow .4s; }
-.ygg-rune-btn:hover .ygg-orn { background: var(--gold-hi); box-shadow: 0 0 12px var(--gold-hi); }
-.ygg-scramble { display: grid; }
-.ygg-scramble > span { grid-area: 1 / 1; text-align: center; }
-.ygg-scramble .ygg-ghost { visibility: hidden; }
-@keyframes ygg-rise-in { from { opacity: 0; transform: translateY(18px); } }
-.ygg-rune-row {
-  margin: 0; user-select: none; font-size: clamp(11px, 1.2vw, 15px); letter-spacing: .32em; text-indent: .32em;
-  color: rgba(255, 206, 96, .8); text-shadow: 0 1px 4px #000;
-  animation: ygg-rise-in 1.2s var(--ease) backwards 2.6s;
+.ygg-cross::before { background: linear-gradient(180deg, #fff3cc, #d9a552 55%, #ffe7a9); }
+.ygg-cross::after { inset: 2px 3px; background: linear-gradient(90deg, transparent 10%, rgba(255, 226, 160, .16) 50%, transparent 90%), linear-gradient(180deg, #1a2a4c, #0b1428); transition: opacity .35s; }
+.ygg .ygg-cross:is(:hover, :focus-visible) { color: #1a1405; filter: drop-shadow(0 0 26px rgba(255, 220, 140, .6)); }
+.ygg-cross:is(:hover, :focus-visible)::after { opacity: 0; }
+.ygg .ygg-cross:focus-visible { outline: 2px solid #fff; outline-offset: 6px; }
+@media (max-aspect-ratio: 4/5) { .ygg-shore { padding-top: max(9vh, 66px); padding-bottom: 7vh; } } /* clear of the profile button */
+@media (max-height: 480px) {
+  .ygg-shore { padding: 10px 20px 14px; }
+  .ygg-title { font-size: 42px; }
+  .ygg-tag { margin: 0; font-size: 16px; }
+  .ygg .ygg-cross { min-height: 48px; font-size: 16px; }
 }
-.ygg-rune-row span { display: inline-block; }
-.ygg-rune-row.is-shine span { animation: ygg-glint 2.4s ease-in-out both; animation-delay: calc(var(--i) * .12s); }
-@keyframes ygg-glint { 0%, 30%, 100% { color: inherit; text-shadow: 0 1px 4px #000; } 15% { color: #ffe9a6; text-shadow: 0 0 12px rgba(255, 200, 80, .9); } }
 
 /* ---------------- page 2: realm choice ---------------- */
 .ygg-realm-ui {
@@ -172,8 +156,6 @@
   overflow-y: auto; overflow-x: hidden;
 }
 .ygg[data-phase="realms"] .ygg-realm-ui { opacity: 1; visibility: visible; transition: opacity .9s var(--ease) .15s, visibility 0s; }
-.ygg[data-phase="realms"] .ygg-tree-ui, .ygg.is-diving .ygg-tree-ui { opacity: 0; pointer-events: none; transform: scale(1.06); }
-.ygg.is-diving .ygg-tree-ui { transform: scale(1.12); transition: opacity .5s var(--ease), transform 1.2s var(--ease-in); }
 .ygg[data-phase="realms"] .ygg-scene { transform: scale(1.16); }
 .ygg[data-phase="realms"][data-layout="gates"] .ygg-tree-blur { opacity: 1; }
 .ygg[data-phase="realms"] .ygg-dim { opacity: .62; }
@@ -301,10 +283,6 @@
 
 /* ---------------- phones ---------------- */
 @media (max-width: 760px) {
-  .ygg-tree-ui { padding-top: max(76px, 10vh); }
-  .ygg-title { letter-spacing: .16em; margin-right: -.16em; }
-  .ygg-subtitle { letter-spacing: .36em; text-indent: .36em; }
-  .ygg .ygg-rune-btn { min-width: 236px; min-height: 54px; font-size: 12px; letter-spacing: .3em; text-indent: .3em; gap: 12px; padding: 0 22px; }
   .ygg-realm-ui { padding-top: calc(70px + env(safe-area-inset-top)); }
   .ygg-rays, .ygg-mist-b { display: none; }
   .ygg-ring-outer, .ygg-ring-inner { animation-duration: 240s; }
