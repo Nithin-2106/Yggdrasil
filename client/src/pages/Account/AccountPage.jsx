@@ -1,13 +1,14 @@
 // Account settings: profile, public profile link, sign-in & security,
-// backup / import, and deleting the account. Same look as the Profile page.
+// backup / import, and deleting the account. A menu beside open sections, in
+// Profile's forest.
 import { useEffect, useState } from 'react'
-import { Link, Navigate, useNavigate } from 'react-router-dom'
+import { Navigate, useNavigate } from 'react-router-dom'
 import axios from 'axios'
 import { useAuth } from '../../context/AuthContext'
 import { usePageTitle } from '../../hooks/usePageTitle'
-import WorldBackdrop, { Knot, NAME_RUNES } from '../../components/WorldBackdrop'
+import SagaShell from '../../components/SagaShell'
 import { REALM_KEYS, REALM_META } from '../../components/featureTheme'
-import { CodeInput, StrengthMeter } from '../Profile/AuthParts'
+import { CodeInput, Field, Note, StrengthMeter, SubmitButton } from '../Profile/AuthParts'
 import {
   readTextFile, parseMalXml, malRowsToEntries, anilistUserEntries, parseBackup,
 } from '../../utils/importers'
@@ -20,49 +21,11 @@ const fail = (err, fallback) =>
   !err?.response ? (err?.message && !/Network|timeout/i.test(err.message) ? err.message : 'Couldn’t reach the server. Check your connection and try again.')
     : err.response.data?.message || fallback
 
-const Icon = {
-  back: <svg className="yp-i" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7" /><path d="M8 12h12" /></svg>,
-  warn: <svg className="yp-i" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l10 18H2z" /><path d="M12 10v5" /><path d="M12 18h.01" /></svg>,
-  check: <svg className="yp-i" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12.5l5 5L20 6.5" /></svg>,
-  copy: <svg className="yp-i" viewBox="0 0 24 24" aria-hidden="true"><rect x="8" y="8" width="12" height="12" rx="2" /><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2" /></svg>,
-  down: <svg className="yp-i" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11M7 10l5 5 5-5M5 20h14" /></svg>,
-  google: <svg className="yp-i ya-g" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 12.2c0-.7-.1-1.3-.2-1.9H12v3.6h5.1a4.4 4.4 0 0 1-1.9 2.9v2.4h3.1c1.8-1.7 2.7-4.1 2.7-7z" /><path d="M12 21c2.6 0 4.7-.9 6.3-2.3l-3.1-2.4c-.9.6-1.9.9-3.2.9-2.5 0-4.6-1.7-5.3-3.9H3.5v2.5A9.5 9.5 0 0 0 12 21z" /><path d="M6.7 13.3a5.7 5.7 0 0 1 0-3.6V7.2H3.5a9.5 9.5 0 0 0 0 8.6z" /><path d="M12 6.4c1.4 0 2.6.5 3.6 1.4l2.7-2.7A9.5 9.5 0 0 0 3.5 7.2l3.2 2.5C7.4 7.9 9.5 6.4 12 6.4z" /></svg>,
-}
-
-function Note({ kind = 'error', children }) {
-  if (!children) return null
-  return kind === 'ok'
-    ? <div className="yp-notice is-ok" role="status">{Icon.check}<span>{children}</span></div>
-    : <div className="yp-error" role="alert">{Icon.warn}<span>{children}</span></div>
-}
-
-function Input({ id, label, rune, ...rest }) {
+function Section({ id, title, sub, children }) {
   return (
-    <div className="yp-field">
-      <label className="yp-label" htmlFor={id}><b aria-hidden="true">{rune}</b>{label}</label>
-      <input id={id} className="yp-input" {...rest} />
-    </div>
-  )
-}
-
-function Btn({ busy, busyLabel, children, kind = 'primary', ...rest }) {
-  return (
-    <button type="submit" className={`ya-btn is-${kind}`} {...rest} disabled={busy || rest.disabled} aria-busy={busy || undefined}>
-      {busy ? busyLabel : children}
-    </button>
-  )
-}
-
-function Section({ id, rune, title, sub, children }) {
-  return (
-    <section className="ya-card" aria-labelledby={id}>
-      <header className="ya-card-h">
-        <span className="ya-card-rune" aria-hidden="true">{rune}</span>
-        <div>
-          <h2 id={id}>{title}</h2>
-          {sub && <p>{sub}</p>}
-        </div>
-      </header>
+    <section className="ya-section" aria-labelledby={id}>
+      <h2 id={id} tabIndex={-1}>{title}</h2>
+      {sub && <p className="ya-p">{sub}</p>}
       {children}
     </section>
   )
@@ -99,23 +62,22 @@ function ProfileSection({ summary, onSaved }) {
   }
 
   return (
-    <Section id="ya-profile" rune="ᚢ" title="Profile" sub="Your name and picture across the realms.">
+    <Section id="ya-profile" title="Profile" sub="Your name and picture across the realms.">
       <form className="ya-form" onSubmit={e => { e.preventDefault(); save({ username: username.trim(), profileImage: image.trim() }) }} noValidate>
         <div className="yp-row2">
-          <Input id="ya-username" rune="ᚢ" label="Username" value={username} onChange={e => setUsername(e.target.value)} autoComplete="username" maxLength={30} />
-          <Input id="ya-image" rune="ᛈ" label="Picture URL" type="url" inputMode="url" value={image} onChange={e => setImage(e.target.value)} placeholder="https://…" />
+          <Field id="ya-username" label="Username" value={username} onChange={e => setUsername(e.target.value)} autoComplete="username" maxLength={30} />
+          <Field id="ya-image" label="Picture URL" type="url" inputMode="url" value={image} onChange={e => setImage(e.target.value)} placeholder="https://…" />
         </div>
         <Note>{msg.error}</Note>
         <Note kind="ok">{msg.ok}</Note>
-        <div className="ya-row-end">
-          <Btn busy={busy} busyLabel="Saving…" disabled={username.trim() === summary.username && image.trim() === (summary.profileImage || '')}>Save profile</Btn>
+        <div className="ya-acts">
+          <SubmitButton busy={busy} busyLabel="Saving…" disabled={username.trim() === summary.username && image.trim() === (summary.profileImage || '')}>Save profile</SubmitButton>
         </div>
       </form>
 
-      <div className="ya-divider" />
-      <div className="ya-switch-row">
+            <div className="ya-switch-row">
         <div>
-          <h3 className="ya-h3">Public profile</h3>
+          <h3>Public profile</h3>
           <p className="ya-p">Lets anyone with the link see your Top 10s and totals. Your lists, reviews and email stay private.</p>
         </div>
         <button
@@ -127,7 +89,7 @@ function ProfileSection({ summary, onSaved }) {
       {summary.isPublic && (
         <div className="ya-link-row">
           <a href={link} target="_blank" rel="noreferrer" className="ya-link-text">{link}</a>
-          <button type="button" className="ya-btn is-ghost" onClick={copy}>{Icon.copy}<span>{copied ? 'Copied' : 'Copy link'}</span></button>
+          <button type="button" className="sg-btn" onClick={copy}>{copied ? 'Copied' : 'Copy link'}</button>
         </div>
       )}
     </Section>
@@ -163,21 +125,21 @@ function PasswordForm({ hasPassword, onDone }) {
 
   return (
     <form className="ya-form" onSubmit={submit} noValidate>
-      <h3 className="ya-h3">{hasPassword ? 'Change password' : 'Set a password'}</h3>
+      <h3>{hasPassword ? 'Change password' : 'Set a password'}</h3>
       {!hasPassword && <p className="ya-p">You sign in with Google. Setting a password lets you sign in with your email too.</p>}
       {hasPassword && (
-        <Input id="ya-cur" rune="ᚲ" label="Current password" type="password" value={current} onChange={e => setCurrent(e.target.value)} autoComplete="current-password" />
+        <Field id="ya-cur" label="Current password" password value={current} onChange={e => setCurrent(e.target.value)} autoComplete="current-password" />
       )}
       <div className="yp-row2">
         <div className="yp-field">
-          <Input id="ya-new" rune="ᚲ" label="New password" type="password" value={next} onChange={e => setNext(e.target.value)} autoComplete="new-password" />
+          <Field id="ya-new" label="New password" password value={next} onChange={e => setNext(e.target.value)} autoComplete="new-password" />
           <StrengthMeter password={next} />
         </div>
-        <Input id="ya-new2" rune="ᚲ" label="Confirm" type="password" value={confirm} onChange={e => setConfirm(e.target.value)} autoComplete="new-password" />
+        <Field id="ya-new2" label="Confirm" password value={confirm} onChange={e => setConfirm(e.target.value)} autoComplete="new-password" />
       </div>
       <Note>{msg.error}</Note>
       <Note kind="ok">{msg.ok}</Note>
-      <div className="ya-row-end"><Btn busy={busy} busyLabel="Saving…">{hasPassword ? 'Change password' : 'Set password'}</Btn></div>
+      <div className="ya-acts"><SubmitButton busy={busy} busyLabel="Saving…">{hasPassword ? 'Change password' : 'Set password'}</SubmitButton></div>
     </form>
   )
 }
@@ -226,30 +188,30 @@ function EmailForm({ summary, onDone }) {
   if (step === 'code') {
     return (
       <form className="ya-form" onSubmit={e => { e.preventDefault(); confirm() }} noValidate>
-        <h3 className="ya-h3">Confirm your new email</h3>
+        <h3>Confirm your new email</h3>
         <p className="ya-p">We sent a 6-digit code to <strong>{email.trim().toLowerCase()}</strong>. It expires in 10 minutes.</p>
         <CodeInput id="ya-email-code" value={code} onChange={setCode} onComplete={confirm} invalid={!!msg.error} disabled={busy} autoFocus />
         <Note>{msg.error}</Note>
-        <div className="ya-row-end">
-          <button type="button" className="ya-btn is-ghost" onClick={() => { setStep('form'); setMsg({}) }}>Back</button>
-          <Btn busy={busy} busyLabel="Checking…">Confirm</Btn>
+        <div className="ya-acts">
+          <button type="button" className="sg-btn" onClick={() => { setStep('form'); setMsg({}) }}>Back</button>
+          <SubmitButton busy={busy} busyLabel="Checking…">Confirm</SubmitButton>
         </div>
       </form>
     )
   }
   return (
     <form className="ya-form" onSubmit={start} noValidate>
-      <h3 className="ya-h3">Change email</h3>
+      <h3>Change email</h3>
       <p className="ya-p">Currently <strong>{summary.email}</strong>. We’ll send a code to the new address to confirm it.</p>
       <div className={summary.hasPassword ? 'yp-row2' : ''}>
-        <Input id="ya-email" rune="ᛖ" label="New email" type="email" inputMode="email" value={email} onChange={e => setEmail(e.target.value)} autoComplete="email" />
+        <Field id="ya-email" label="New email" type="email" inputMode="email" value={email} onChange={e => setEmail(e.target.value)} autoComplete="email" />
         {summary.hasPassword && (
-          <Input id="ya-email-pw" rune="ᚲ" label="Your password" type="password" value={password} onChange={e => setPassword(e.target.value)} autoComplete="current-password" />
+          <Field id="ya-email-pw" label="Your password" password value={password} onChange={e => setPassword(e.target.value)} autoComplete="current-password" />
         )}
       </div>
       <Note>{msg.error}</Note>
       <Note kind="ok">{msg.ok}</Note>
-      <div className="ya-row-end"><Btn busy={busy} busyLabel="Sending…" disabled={!email.trim()}>Send code</Btn></div>
+      <div className="ya-acts"><SubmitButton busy={busy} busyLabel="Sending…" disabled={!email.trim()}>Send code</SubmitButton></div>
     </form>
   )
 }
@@ -348,23 +310,22 @@ function BackupSection() {
   }
 
   return (
-    <Section id="ya-backup" rune="ᛒ" title="Backup & Import" sub="Keep a copy of your lists, or bring them in from elsewhere.">
+    <Section id="ya-backup" title="Backup & Import" sub="Keep a copy of your lists, or bring them in from elsewhere.">
       <div className="ya-switch-row">
         <div>
-          <h3 className="ya-h3">Download a backup</h3>
+          <h3>Download a backup</h3>
           <p className="ya-p">Every list, rating, review and Top 10, as one file. Importing it later brings your lists back.</p>
         </div>
-        <button type="button" className="ya-btn is-ghost" onClick={download} disabled={downloading}>
-          {Icon.down}<span>{downloading ? 'Preparing…' : 'Download'}</span>
+        <button type="button" className="sg-btn" onClick={download} disabled={downloading}>
+          {downloading ? 'Preparing…' : 'Download'}
         </button>
       </div>
       <Note>{dlError}</Note>
 
-      <div className="ya-divider" />
-      <h3 className="ya-h3">Import</h3>
-      <div className="ya-seg" role="radiogroup" onKeyDown={radioKeys} aria-label="Import from">
+      <h3>Import</h3>
+      <div className="sg-seg" role="radiogroup" onKeyDown={radioKeys} aria-label="Import from">
         {[['backup', 'Yggdrasil backup'], ['mal', 'MyAnimeList'], ['anilist', 'AniList']].map(([k, label]) => (
-          <button key={k} type="button" role="radio" aria-checked={source === k} className={source === k ? 'is-on' : ''} disabled={status.busy}
+          <button key={k} type="button" role="radio" aria-checked={source === k} tabIndex={source === k ? 0 : -1} disabled={status.busy}
             onClick={() => { setSource(k); reset() }}>{label}</button>
         ))}
       </div>
@@ -388,22 +349,22 @@ function BackupSection() {
         <form className="ya-form" onSubmit={fetchAnilist} noValidate>
           <p className="ya-p">Your AniList profile must be public.</p>
           <div className="ya-inline">
-            <Input id="ya-al-name" rune="ᚨ" label="AniList username" value={anilistName} onChange={e => setAnilistName(e.target.value)} autoComplete="off" />
+            <Field id="ya-al-name" label="AniList username" value={anilistName} onChange={e => setAnilistName(e.target.value)} autoComplete="off" />
             <div className="yp-field">
-              <span className="yp-label"><b aria-hidden="true">ᛚ</b>List</span>
-              <div className="ya-seg is-small" role="radiogroup" onKeyDown={radioKeys} aria-label="Which list">
+              <span className="yp-label">List</span>
+              <div className="sg-seg" role="radiogroup" onKeyDown={radioKeys} aria-label="Which list">
                 {[['anime', 'Anime'], ['manga', 'Manga']].map(([k, l]) => (
-                  <button key={k} type="button" role="radio" aria-checked={anilistType === k} className={anilistType === k ? 'is-on' : ''} disabled={status.busy} onClick={() => setAnilistType(k)}>{l}</button>
+                  <button key={k} type="button" role="radio" aria-checked={anilistType === k} tabIndex={anilistType === k ? 0 : -1} disabled={status.busy} onClick={() => setAnilistType(k)}>{l}</button>
                 ))}
               </div>
             </div>
           </div>
-          <div className="ya-row-end"><Btn busy={status.busy} busyLabel="Reading…" disabled={!anilistName.trim()}>Read list</Btn></div>
+          <div className="ya-acts"><SubmitButton busy={status.busy} busyLabel="Reading…" disabled={!anilistName.trim()}>Read list</SubmitButton></div>
         </form>
       )}
-      <p className="ya-p ya-small">MyDramaList has no export, so dramas, and English series and movies, can only come from a Yggdrasil backup.</p>
+      <p className="ya-p">MyDramaList has no export, so dramas, and English series and movies, can only come from a Yggdrasil backup.</p>
 
-      {status.busy && <p className="ya-progress" role="status">{status.step}</p>}
+      {status.busy && <p className="sg-note" role="status">{status.step}</p>}
       <Note>{status.error}</Note>
 
       {plan && (
@@ -412,21 +373,17 @@ function BackupSection() {
             {plan.batches.map(b => <li key={b.type}><b>{b.entries.length}</b> {b.entries.length === 1 ? 'title' : 'titles'} for {REALM_OF[b.type]}</li>)}
           </ul>
           {plan.unmatched.length > 0 && (
-            <p className="ya-p ya-small">{plan.unmatched.length} couldn’t be matched and will be left out: {plan.unmatched.slice(0, 5).join(', ')}{plan.unmatched.length > 5 ? '…' : ''}</p>
+            <p className="ya-p">{plan.unmatched.length} couldn’t be matched and will be left out: {plan.unmatched.slice(0, 5).join(', ')}{plan.unmatched.length > 5 ? '…' : ''}</p>
           )}
-          <p className="ya-p ya-small">Titles already in your lists are skipped, never overwritten.</p>
-          <div className="ya-row-end">
-            <button type="button" className="ya-btn is-ghost" onClick={reset} disabled={status.busy}>Cancel</button>
-            <button type="button" className="ya-btn is-primary" onClick={runImport} disabled={status.busy}>Import</button>
+          <p className="ya-p">Titles already in your lists are skipped, never overwritten.</p>
+          <div className="ya-acts">
+            <button type="button" className="sg-btn" onClick={reset} disabled={status.busy}>Cancel</button>
+            <button type="button" className="sg-btn is-solid" onClick={runImport} disabled={status.busy}>Import</button>
           </div>
         </div>
       )}
       {status.done && (
-        <div className="yp-notice is-ok" role="status">{Icon.check}
-          <span>
-            {status.done.map(r => `${REALM_OF[r.type]}: ${r.added} added${r.skipped ? `, ${r.skipped} already there` : ''}${r.invalid ? `, ${r.invalid} unreadable` : ''}`).join(' · ')}
-          </span>
-        </div>
+        <Note kind="ok">{status.done.map(r => `${REALM_OF[r.type]}: ${r.added} added${r.skipped ? `, ${r.skipped} already there` : ''}${r.invalid ? `, ${r.invalid} unreadable` : ''}`).join(' · ')}</Note>
       )}
     </Section>
   )
@@ -456,22 +413,22 @@ function DeleteSection({ hasPassword }) {
   }
 
   return (
-    <Section id="ya-delete" rune="ᚺ" title="Delete account" sub="Removes your account and every list, review and Top 10 in it. This can’t be undone.">
+    <Section id="ya-delete" title="Delete account" sub="Removes your account and every list, review and Top 10 in it. This can’t be undone.">
       {!open ? (
-        <div className="ya-row-end">
-          <button type="button" className="ya-btn is-danger" onClick={() => setOpen(true)}>Delete my account…</button>
+        <div className="ya-acts">
+          <button type="button" className="sg-btn is-danger" onClick={() => setOpen(true)}>Delete my account…</button>
         </div>
       ) : (
         <form className="ya-form" onSubmit={submit} noValidate>
           <p className="ya-p">Download a backup first if you might want your lists again.</p>
           <div className={hasPassword ? 'yp-row2' : ''}>
-            {hasPassword && <Input id="ya-del-pw" rune="ᚲ" label="Your password" type="password" value={password} onChange={e => setPassword(e.target.value)} autoComplete="current-password" />}
-            <Input id="ya-del-confirm" rune="ᚺ" label="Type DELETE to confirm" value={confirm} onChange={e => setConfirm(e.target.value)} autoComplete="off" />
+            {hasPassword && <Field id="ya-del-pw" label="Your password" password value={password} onChange={e => setPassword(e.target.value)} autoComplete="current-password" />}
+            <Field id="ya-del-confirm" label="Type DELETE to confirm" value={confirm} onChange={e => setConfirm(e.target.value)} autoComplete="off" />
           </div>
           <Note>{error}</Note>
-          <div className="ya-row-end">
-            <button type="button" className="ya-btn is-ghost" onClick={() => { setOpen(false); setError('') }}>Cancel</button>
-            <Btn kind="danger" busy={busy} busyLabel="Deleting…" disabled={confirm !== 'DELETE' || (hasPassword && !password)}>Delete forever</Btn>
+          <div className="ya-acts">
+            <button type="button" className="sg-btn" onClick={() => { setOpen(false); setError('') }}>Cancel</button>
+            <SubmitButton className="is-danger" busy={busy} busyLabel="Deleting…" disabled={confirm !== 'DELETE' || (hasPassword && !password)}>Delete forever</SubmitButton>
           </div>
         </form>
       )}
@@ -479,10 +436,18 @@ function DeleteSection({ hasPassword }) {
   )
 }
 
+const SECTIONS = [['ya-profile', 'Profile'], ['ya-security', 'Sign-in & security'], ['ya-backup', 'Backup & import'], ['ya-delete', 'Delete account']]
+// The heading takes focus too, so the keyboard carries on from there
+const jump = (e, id) => {
+  e.preventDefault()
+  const el = document.getElementById(id)
+  el?.scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' })
+  el?.focus({ preventScroll: true })
+}
+
 // ── Page ──────────────────────────────────────────────────────────────────────
 export default function AccountPage() {
   const { user, loading } = useAuth()
-  const navigate = useNavigate()
   const [summary, setSummary] = useState(null)
   const [loadError, setLoadError] = useState('')
   usePageTitle('Account Settings')
@@ -498,55 +463,41 @@ export default function AccountPage() {
   if (!loading && !user) return <Navigate to="/profile" replace state={{ from: '/account' }} />
 
   return (
-    <div className="yp">
-      <WorldBackdrop />
-      <header className="yp-top">
-        <button type="button" className="yp-back" onClick={() => navigate('/profile')}>
-          {Icon.back}<span>Your Legend</span>
-        </button>
-        <span className="yp-top-runes" aria-hidden="true">{NAME_RUNES}</span>
-      </header>
-      <main className="yp-main">
-        <section className="yp-panel is-wide" aria-labelledby="ya-title">
-          <div className="yp-panel-in">
-            <Knot pos="tl" /><Knot pos="tr" /><Knot pos="bl" /><Knot pos="br" />
-            <div className="yp-head">
-              <p className="yp-kicker">Keeper of Worlds</p>
-              <h1 className="yp-title" id="ya-title">Account</h1>
-              <p className="yp-sub">Settings, backups and sign-in</p>
-              <div className="yp-braid" aria-hidden="true" />
-            </div>
-            <div className="ya-body">
-              {loadError && (
-                <div className="ya-form">
-                  <Note>{loadError}</Note>
-                  <div className="ya-row-end"><button type="button" className="ya-btn is-ghost" onClick={load}>Try again</button></div>
-                </div>
-              )}
-              {!summary && !loadError && <p className="ya-progress" role="status">Consulting the runes…</p>}
-              {summary && (
-                <>
-                  <ProfileSection summary={summary} onSaved={u => setSummary(s => ({ ...s, ...u }))} />
-                  <Section id="ya-security" rune="ᚲ" title="Sign-in & security" sub="How you get into your account.">
-                    <div className="ya-chips">
-                      <span className={`ya-chip${summary.googleConnected ? ' is-on' : ''}`}>{Icon.google}{summary.googleConnected ? 'Google connected' : 'Google not connected'}</span>
-                      <span className={`ya-chip${summary.hasPassword ? ' is-on' : ''}`}>{summary.hasPassword ? 'Password set' : 'No password'}</span>
-                    </div>
-                    {!summary.googleConnected && <p className="ya-p ya-small">To connect Google, sign out and use “Continue with Google” with the same email.</p>}
-                    <PasswordForm hasPassword={summary.hasPassword} onDone={() => setSummary(s => ({ ...s, hasPassword: true }))} />
-                    <div className="ya-divider" />
-                    <EmailForm summary={summary} onDone={load} />
-                  </Section>
-                  <BackupSection />
-                  <DeleteSection hasPassword={summary.hasPassword} />
-                  <p className="ya-foot-link"><Link to="/review">See your Year in Review</Link></p>
-                </>
-              )}
-            </div>
-            <div className="yp-foot" aria-hidden="true">{NAME_RUNES}</div>
-          </div>
-        </section>
-      </main>
-    </div>
+    <SagaShell className="yp is-plain">
+      <div className="ya-page">
+        <header className="ya-side">
+          <h1>Account</h1>
+          {summary && (
+            <nav aria-label="Account sections">
+              {SECTIONS.map(([id, label]) => <a key={id} href={`#${id}`} onClick={e => jump(e, id)}>{label}</a>)}
+            </nav>
+          )}
+        </header>
+        <div className="ya-body">
+      {loadError && (
+        <div className="ya-form">
+          <Note>{loadError}</Note>
+          <div className="ya-acts"><button type="button" className="sg-btn" onClick={load}>Try again</button></div>
+        </div>
+      )}
+      {!summary && !loadError && <p className="sg-note" role="status">Consulting the runes…</p>}
+      {summary && (
+        <>
+          <ProfileSection summary={summary} onSaved={u => setSummary(s => ({ ...s, ...u }))} />
+          <Section id="ya-security" title="Sign-in & security" sub="How you get into your account.">
+            <p className="ya-p">
+              {summary.googleConnected ? 'Google is connected' : 'Google isn’t connected'}, and {summary.hasPassword ? 'you have a password' : 'you have no password'}.
+              {!summary.googleConnected && ' To connect Google, sign out and use “Continue with Google” with the same email.'}
+            </p>
+            <PasswordForm hasPassword={summary.hasPassword} onDone={() => setSummary(s => ({ ...s, hasPassword: true }))} />
+                                <EmailForm summary={summary} onDone={load} />
+          </Section>
+          <BackupSection />
+          <DeleteSection hasPassword={summary.hasPassword} />
+        </>
+      )}
+        </div>
+      </div>
+    </SagaShell>
   )
 }

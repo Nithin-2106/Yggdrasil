@@ -1,34 +1,24 @@
-// /review — "Your saga of <year>": what you finished, rated and added in a
+// /review — "Your <year>": what you finished, rated and added in a
 // year, built from your own lists (nothing new is stored).
 import { useEffect, useMemo, useState } from 'react'
-import { Link, Navigate, useNavigate } from 'react-router-dom'
+import { Link, Navigate } from 'react-router-dom'
 import axios from 'axios'
 import { useAuth } from '../../context/AuthContext'
+import { useIsCompact } from '../../hooks/useMediaQuery'
 import { usePageTitle } from '../../hooks/usePageTitle'
-import { ratingColor, ratingLabel, calendarDate } from '../../utils/display'
-import WorldBackdrop, { Knot, NAME_RUNES } from '../../components/WorldBackdrop'
+import { calendarDate } from '../../utils/display'
+import SagaShell, { Columns, Cover } from '../../components/SagaShell'
+import { REALM_KEYS, REALM_META, entryHref } from '../../components/featureTheme'
 import '../Profile/Profile.css'
 import './Account.css'
 import { radioKeys } from '../../utils/radioKeys'
 
-const REALMS = [
-  { id: 'anime', name: 'Alfheim', sub: 'Anime', rune: 'ᚨ', accent: '#9ff5dc', unit: 'episodes', path: '/alfheim', idKey: 'anilistId' },
-  { id: 'manga', name: 'Valhalla', sub: 'Manga', rune: 'ᛏ', accent: '#f3c969', unit: 'chapters', path: '/valhalla', idKey: 'anilistId' },
-  { id: 'drama', name: 'Midgard', sub: 'Dramas', rune: 'ᛗ', accent: '#7cc4ff', unit: 'episodes', path: '/midgard', idKey: 'tmdbId' },
-  { id: 'screen', name: 'Jotunheim', sub: 'Series & movies', rune: 'ᚦ', accent: '#b59bff', unit: 'episodes', path: '/jotunheim', idKey: 'tmdbId' },
-]
-const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
+const MONTHS = Array.from({ length: 12 }, (_, m) => new Date(2024, m, 1).toLocaleDateString(undefined, { month: 'long' }))
+const count = (n, one) => `${n.toLocaleString()} ${n === 1 ? one : `${one}s`}`
 
 const yearOf = d => (d ? new Date(d).getFullYear() : null)
 const progressOf = e => (e.episodes?.current ?? e.chapters?.current ?? 0)
 const totalOf = e => (e.episodes?.total ?? e.chapters?.total ?? null)
-
-function infoLink(realm, e) {
-  const id = e[realm.idKey]
-  if (!id) return null
-  const kind = realm.idKey === 'tmdbId' && e.tmdbKind === 'movie' ? '&kind=movie' : ''
-  return `${realm.path}?page=Info&id=${id}${kind}`
-}
 
 // Everything the page shows for one year.
 function summarise(lists, year) {
@@ -39,16 +29,16 @@ function summarise(lists, year) {
   const perRealm = {}
   let progress = { episodes: 0, chapters: 0 }
 
-  for (const realm of REALMS) {
-    const list = lists[realm.id] || []
+  for (const realm of REALM_KEYS) {
+    const list = lists[realm] || []
     const done = list.filter(e => e.status === 'Completed' && yearOf(calendarDate(e.dateCompleted)) === year)
     const fresh = list.filter(e => yearOf(e.createdAt) === year)
-    perRealm[realm.id] = { finished: done.length, added: fresh.length }
+    perRealm[realm] = { finished: done.length, added: fresh.length }
     for (const e of done) {
       finished.push({ ...e, realm })
       months[calendarDate(e.dateCompleted).getMonth()]++
       // A finished title counts in full (its total, else what was logged).
-      progress[realm.unit] += totalOf(e) ?? progressOf(e)
+      progress[REALM_META[realm].unit] += totalOf(e) ?? progressOf(e)
       for (const g of e.genres || []) genres.set(g, (genres.get(g) || 0) + 1)
     }
     for (const e of fresh) added.push({ ...e, realm })
@@ -65,18 +55,9 @@ function summarise(lists, year) {
   }
 }
 
-function Stat({ label, value }) {
-  return (
-    <div className="yr-stat">
-      <span className="yr-stat-v">{value}</span>
-      <span className="yr-stat-l">{label}</span>
-    </div>
-  )
-}
-
 export default function YearReview() {
   const { user, loading } = useAuth()
-  const navigate = useNavigate()
+  const isCompact = useIsCompact()
   const [lists, setLists] = useState(null)
   const [error, setError] = useState('')
   const [year, setYear] = useState(() => new Date().getFullYear())
@@ -84,7 +65,7 @@ export default function YearReview() {
 
   const load = () => {
     setError(''); setLists(null)
-    Promise.all(REALMS.map(r => axios.get(`/api/media/${r.id}`).then(res => [r.id, Array.isArray(res.data) ? res.data : []])))
+    Promise.all(REALM_KEYS.map(k => axios.get(`/api/media/${k}`).then(res => [k, Array.isArray(res.data) ? res.data : []])))
       .then(pairs => setLists(Object.fromEntries(pairs)))
       .catch(() => setError('Couldn’t load your lists. Please try again.'))
   }
@@ -107,126 +88,72 @@ export default function YearReview() {
 
   if (!loading && !user) return <Navigate to="/profile" replace state={{ from: '/review' }} />
 
-  const maxMonth = s ? Math.max(1, ...s.months) : 1
+  const some = s && (s.finished.length > 0 || s.added.length > 0)
+  const [first, ...others] = s?.favourites || []
 
   return (
-    <div className="yp">
-      <WorldBackdrop />
-      <header className="yp-top">
-        <button type="button" className="yp-back" onClick={() => navigate('/profile')}>
-          <svg className="yp-i" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7" /><path d="M8 12h12" /></svg>
-          <span>Your Legend</span>
-        </button>
-        <span className="yp-top-runes" aria-hidden="true">{NAME_RUNES}</span>
-      </header>
-      <main className="yp-main">
-        <section className="yp-panel is-wide" aria-labelledby="yr-title">
-          <div className="yp-panel-in">
-            <Knot pos="tl" /><Knot pos="tr" /><Knot pos="bl" /><Knot pos="br" />
-            <div className="yp-head">
-              <p className="yp-kicker">Year in Review</p>
-              <h1 className="yp-title" id="yr-title">Your Saga of {year}</h1>
-              {years.length > 1 && (
-                <div className="yr-years" role="radiogroup" onKeyDown={radioKeys} aria-label="Year">
-                  {years.map(y => (
-                    <button key={y} type="button" role="radio" aria-checked={y === year} className={y === year ? 'is-on' : ''} onClick={() => setYear(y)}>{y}</button>
-                  ))}
-                </div>
-              )}
-              <div className="yp-braid" aria-hidden="true" />
-            </div>
-
-            <div className="ya-body">
-              {error && (
-                <div className="ya-form">
-                  <div className="yp-error" role="alert"><span>{error}</span></div>
-                  <div className="ya-row-end"><button type="button" className="ya-btn is-ghost" onClick={load}>Try again</button></div>
-                </div>
-              )}
-              {!s && !error && <p className="ya-progress" role="status">Gathering the year’s tales…</p>}
-
-              {s && s.finished.length === 0 && s.added.length === 0 && (
-                <section className="ya-card yr-empty">
-                  <p className="ya-p">Nothing finished or added in {year} yet. Mark titles Completed with a finish date and they’ll appear here.</p>
-                </section>
-              )}
-
-              {s && (s.finished.length > 0 || s.added.length > 0) && (
-                <>
-                  <div className="yr-stats">
-                    <Stat label="Finished" value={s.finished.length} />
-                    <Stat label="Episodes" value={s.progress.episodes.toLocaleString()} />
-                    <Stat label="Chapters" value={s.progress.chapters.toLocaleString()} />
-                    <Stat label="Avg rating" value={s.meanRating ?? '—'} />
-                  </div>
-
-                  <section className="ya-card" aria-labelledby="yr-realms">
-                    <header className="ya-card-h"><span className="ya-card-rune" aria-hidden="true">ᚱ</span><div><h2 id="yr-realms">Across the realms</h2></div></header>
-                    <div className="yr-realms">
-                      {REALMS.map(r => (
-                        <div key={r.id} className="yr-realm" style={{ '--accent': r.accent }}>
-                          <span className="yr-realm-rune" aria-hidden="true">{r.rune}</span>
-                          <span className="yr-realm-name">{r.name}</span>
-                          <span className="yr-realm-n"><b>{s.perRealm[r.id].finished}</b> finished</span>
-                          <span className="yr-realm-n"><b>{s.perRealm[r.id].added}</b> added</span>
-                        </div>
-                      ))}
-                    </div>
-                  </section>
-
-                  {s.favourites.length > 0 && (
-                    <section className="ya-card" aria-labelledby="yr-fav">
-                      <header className="ya-card-h"><span className="ya-card-rune" aria-hidden="true">ᛋ</span><div><h2 id="yr-fav">Favourites of the year</h2><p>Your highest-rated finishes.</p></div></header>
-                      <ol className="yr-favs">
-                        {s.favourites.map((e, i) => {
-                          const href = infoLink(e.realm, e)
-                          const inner = (
-                            <>
-                              <span className="yr-fav-rank">{i + 1}</span>
-                              <span className="yr-fav-cover">{e.coverImage ? <img src={e.coverImage} alt="" loading="lazy" /> : null}</span>
-                              <span className="yr-fav-txt"><span className="yr-fav-t">{e.title}</span><span className="yr-fav-m"><span style={{ color: e.realm.accent }}>{e.realm.name}</span> · <span style={{ color: ratingColor(e.rating) }} title={ratingLabel(e.rating)}>{e.rating}/10</span></span></span>
-                            </>
-                          )
-                          return <li key={`${e.realm.id}-${e._id}`}>{href ? <Link to={href}>{inner}</Link> : <div>{inner}</div>}</li>
-                        })}
-                      </ol>
-                    </section>
-                  )}
-
-                  {s.finished.length > 0 && (
-                    <section className="ya-card" aria-labelledby="yr-months">
-                      <header className="ya-card-h">
-                        <span className="ya-card-rune" aria-hidden="true">ᛃ</span>
-                        <div><h2 id="yr-months">Month by month</h2><p>{s.busiest != null ? `Busiest: ${MONTHS[s.busiest]}` : ''}</p></div>
-                      </header>
-                      <div className="yr-months" role="img" aria-label={`Titles finished per month: ${s.months.map((n, i) => `${MONTHS[i]} ${n}`).join(', ')}`}>
-                        {s.months.map((n, i) => (
-                          <div key={i} className="yr-month" title={`${MONTHS[i]}: ${n}`}>
-                            <span className="yr-bar"><span style={{ height: `${(n / maxMonth) * 100}%` }} /></span>
-                            <span className="yr-month-n">{n || ''}</span>
-                            <span className="yr-month-l">{MONTHS[i][0]}</span>
-                          </div>
-                        ))}
-                      </div>
-                    </section>
-                  )}
-
-                  {s.topGenres.length > 0 && (
-                    <section className="ya-card" aria-labelledby="yr-genres">
-                      <header className="ya-card-h"><span className="ya-card-rune" aria-hidden="true">ᚷ</span><div><h2 id="yr-genres">Genres you lived in</h2></div></header>
-                      <ul className="yr-genres">
-                        {s.topGenres.map(([g, n]) => <li key={g}><span>{g}</span><b>{n}</b></li>)}
-                      </ul>
-                    </section>
-                  )}
-                </>
-              )}
-              <p className="ya-foot-link"><Link to="/analytics">See all-time Analytics</Link></p>
-            </div>
-            <div className="yp-foot" aria-hidden="true">{NAME_RUNES}</div>
+    <SagaShell className="yp is-plain">
+      <section className="yr-hero" aria-labelledby="yr-title">
+        <h1 id="yr-title">Your {year}</h1>
+        {years.length > 1 && (
+          <div className="sg-seg" role="radiogroup" onKeyDown={radioKeys} aria-label="Year">
+            {years.map(y => (
+              <button key={y} type="button" role="radio" aria-checked={y === year} tabIndex={y === year ? 0 : -1} onClick={() => setYear(y)}>{y}</button>
+            ))}
           </div>
-        </section>
-      </main>
-    </div>
+        )}
+        {error && <div className="sg-alert" role="alert"><span>{error}</span><button type="button" className="sg-btn" onClick={load}>Try again</button></div>}
+        {!s && !error && <p className="yp-sub" role="status">Gathering the year…</p>}
+        {s && !some && <p className="yp-sub">Nothing finished or added in {year} yet. Mark titles Completed with a finish date and they’ll appear here.</p>}
+        {some && !s.finished.length && <p className="yp-sub">You added <b>{count(s.added.length, 'title')}</b> and haven’t finished one yet.</p>}
+        {some && s.finished.length > 0 && (
+          <p className="yp-sub">
+            You finished <b>{count(s.finished.length, 'title')}</b>{s.progress.episodes > 0 && <>, <b>{count(s.progress.episodes, 'episode')}</b></>}{s.progress.chapters > 0 && <>, <b>{count(s.progress.chapters, 'chapter')}</b></>}
+            {s.meanRating != null && <>, and rated them <b>{s.meanRating}</b> on average</>}.
+          </p>
+        )}
+      </section>
+
+      {some && (
+        <>
+          {first && (
+            <section aria-labelledby="yr-fav">
+              <h2 id="yr-fav">Favourites of the year</h2>
+              <ol className="yr-favs">
+                {[first, ...others].map((e, i) => {
+                  const href = entryHref(e.realm, e)
+                  const inner = <><Cover src={e.coverImage} realm={e.realm} /><b>{e.title}</b><span><em>{e.rating}</em> in {REALM_META[e.realm].name}</span></>
+                  return <li key={`${e.realm}-${e._id}`} className={i ? undefined : 'is-first'}>{href ? <Link to={href}>{inner}</Link> : <div>{inner}</div>}</li>
+                })}
+              </ol>
+            </section>
+          )}
+          {s.finished.length > 0 && (
+            <section aria-labelledby="yr-months">
+              <h2 id="yr-months">Month by month</h2>
+              {s.busiest != null && <p className="ya-p">{MONTHS[s.busiest]} was your busiest, with {count(s.months[s.busiest], 'title')} finished.</p>}
+              <Columns data={s.months.map((value, i) => ({ value, full: MONTHS[i], label: isCompact ? MONTHS[i][0] : MONTHS[i].slice(0, 3) }))} label={`Titles finished each month of ${year}`} unit="finished" height={isCompact ? 160 : 240} />
+            </section>
+          )}
+          <div className="yp-pair">
+            <section aria-labelledby="yr-realms">
+              <h2 id="yr-realms">Across the realms</h2>
+              <ul className="yr-realms">
+                {REALM_KEYS.map(k => (
+                  <li key={k} style={{ '--c': REALM_META[k].accent }}><b>{REALM_META[k].name}</b><span><strong>{s.perRealm[k].finished}</strong> finished</span><span><strong>{s.perRealm[k].added}</strong> added</span></li>
+                ))}
+              </ul>
+            </section>
+            {s.topGenres.length > 0 && (
+              <section aria-labelledby="yr-genres">
+                <h2 id="yr-genres">Genres you lived in</h2>
+                <ul className="yr-realms is-genres">{s.topGenres.map(([g, n]) => <li key={g}><b>{g}</b><span>{count(n, 'title')}</span></li>)}</ul>
+              </section>
+            )}
+          </div>
+        </>
+      )}
+      <section><Link className="sg-btn" to="/analytics">See all of Analytics</Link></section>
+    </SagaShell>
   )
 }

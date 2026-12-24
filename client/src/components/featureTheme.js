@@ -3,7 +3,7 @@
 // one component looks native in every realm.
 import { isTmdbRealm } from '../utils/tmdbRules'
 
-// Used on pages outside the realms (gold and jade, like Profile).
+// Used on pages outside the realms (gold and jade).
 export const WORLD_THEME = {
   bg: '#05090b', surface: '#0c1416', surfaceHover: '#132024', input: '#081012',
   primary: '#9ff5dc', primarySoft: 'rgba(159,245,220,0.12)',

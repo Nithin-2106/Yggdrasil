@@ -140,7 +140,7 @@ function applyOutbox(list, ops, type) {
   return out
 }
 
-/** What a list request asked for: the whole list, one title or a count. */
+/** What a list request asked for: the whole list or one title. */
 function pick(list, type, params) {
   let data = list
   const idField = ID_FIELDS[type]
@@ -148,7 +148,7 @@ function pick(list, type, params) {
     data = data.filter(e => String(e[idField]) === String(params[idField]))
     if (idField === 'tmdbId' && params.tmdbKind) data = data.filter(e => (e.tmdbKind || 'tv') === params.tmdbKind)
   }
-  return params.count === '1' ? { count: data.length } : data
+  return data
 }
 
 // ── answering from the device ────────────────────────────────────────────────

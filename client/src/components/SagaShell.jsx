@@ -1,7 +1,10 @@
-// The frame around Chronicle and Oracle: one quiet bar to move between your
-// own pages, and the realm switch both pages use. Each page brings its own
+// The frame around every page outside the realms (Profile, Chronicle, Oracle,
+// Analytics, Account…): one quiet bar to move between them, and the realm
+// switch, covers and columns they share. Each page brings its own
 // colours and background through `className`.
-import { Link, NavLink } from 'react-router-dom'
+import { useState } from 'react'
+import { Link, NavLink, useLocation } from 'react-router-dom'
+import { useAuth } from '../context/AuthContext'
 import ProfileIcon from './ProfileIcon'
 import { REALM_META } from './featureTheme'
 import { radioKeys } from '../utils/radioKeys'
@@ -11,6 +14,8 @@ const PAGES = [['/chronicle', 'Chronicle'], ['/oracle', 'Oracle'], ['/analytics'
 const REALMS = [['all', 'All realms'], ...Object.entries(REALM_META).map(([k, m]) => [k, m.name])]
 
 export default function SagaShell({ className, children }) {
+  const { user, loading } = useAuth()
+  const atProfile = useLocation().pathname === '/profile'
   return (
     <div className={`sg ${className}`}>
       <header className="sg-bar">
@@ -18,10 +23,13 @@ export default function SagaShell({ className, children }) {
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 22V9M12 13l-4-3M12 11l4-3M12 16l-5 2M12 16l5 2" /><circle cx="12" cy="6" r="3" /></svg>
           <span>Yggdrasil</span>
         </Link>
-        <nav aria-label="Your pages">
-          {PAGES.map(([to, label]) => <NavLink key={to} to={to}>{label}</NavLink>)}
-        </nav>
-        <ProfileIcon size={36} />
+        {/* Someone signed out has no pages of their own yet */}
+        {user || loading ? (
+          <nav aria-label="Your pages">
+            {PAGES.map(([to, label]) => <NavLink key={to} to={to}>{label}</NavLink>)}
+          </nav>
+        ) : <span />}
+        {atProfile ? <span /> : <ProfileIcon size={36} />}
       </header>
       <main className="sg-main">{children}</main>
     </div>
@@ -48,5 +56,41 @@ export function Cover({ src, srcSet, realm, className = '' }) {
       <i aria-hidden="true">{REALM_META[realm]?.rune}</i>
       {src && <img src={src} srcSet={srcSet} sizes={srcSet ? '300px' : undefined} alt="" loading="lazy" decoding="async" onError={e => { e.currentTarget.hidden = true }} />}
     </span>
+  )
+}
+
+/**
+ * Upright columns, cut like standing stones, each with its number on top.
+ * `data`: [{ label, full, value, parts? }]; `parts` ([{ key, value, color }])
+ * splits a stone into layers. With `onPick` the stones can be chosen.
+ */
+export function Columns({ data, label, unit, picked, onPick, height = 220 }) {
+  const [hover, setHover] = useState(null)
+  const max = Math.max(1, ...data.map(d => d.value))
+  const every = Math.ceil(data.length / 14) // long ranges name every few stones
+  const says = d => `${d.full || d.label}: ${Math.round(d.value).toLocaleString()} ${unit}`
+  const props = onPick
+    ? { role: 'radiogroup', onKeyDown: radioKeys, 'aria-label': label }
+    : { role: 'img', 'aria-label': `${label}. ${data.map(says).join(', ')}` }
+  return (
+    <div className={`sg-cols${data.length > 14 ? ' is-many' : ''}`} style={{ '--h': `${height}px` }} {...props}>
+      {data.map((d, i) => {
+        const on = onPick && picked === i
+        const inner = (
+          <>
+            <b aria-hidden="true">{d.value > 0 && (data.length <= 14 || on || hover === i) ? Math.round(d.value).toLocaleString() || '' : ''}</b>
+            <span className="sg-stone" style={{ height: `${(d.value / max) * 100}%` }}>
+              {d.parts?.filter(p => p.value > 0).map(p => <i key={p.key} style={{ flexGrow: p.value, background: p.color }} />)}
+            </span>
+            <span className="sg-cols-x" aria-hidden="true">{i % every === 0 || on ? d.label : ''}</span>
+          </>
+        )
+        const common = { key: d.full || d.label, title: says(d), onMouseEnter: () => setHover(i), onMouseLeave: () => setHover(null) }
+        const { key, ...rest } = common
+        return onPick
+          ? <button key={key} type="button" role="radio" aria-checked={on} tabIndex={on ? 0 : -1} aria-label={says(d)} onClick={() => onPick(i)} {...rest}>{inner}</button>
+          : <div key={key} {...rest}>{inner}</div>
+      })}
+    </div>
   )
 }

@@ -1,4 +1,5 @@
-// Chronicle and Oracle: your own pages, fed by every realm.
+// Your own pages, fed by every realm: Chronicle, Oracle, Profile, Analytics,
+// Account and Year in Review.
 import { test, expect } from './fixtures/test.js'
 
 async function add(request, baseURL, token, realm, entry) {
@@ -76,8 +77,66 @@ test('Oracle: picks can be planned, hidden and brought back; realms switch', asy
   expect(await noSideways(page)).toBeLessThanOrEqual(0)
 })
 
-test('both pages ask for an account first', async ({ page }) => {
-  for (const path of ['/chronicle', '/oracle']) {
+test('Profile: the four realms, what is under way, and signing out twice-tapped', async ({ page, request, baseURL, signedIn }) => {
+  await seed(request, baseURL, signedIn.token)
+  await page.goto('/profile')
+  await expect(page.getByText('5 titles gathered across the four realms.')).toBeVisible()
+  await expect(page.getByRole('link', { name: 'Enter Alfheim, anime, 2 titles' })).toHaveAttribute('href', '/alfheim')
+  const now = page.getByRole('region', { name: 'In the middle of' })
+  await expect(now.getByRole('listitem')).toHaveCount(2)
+  await expect(now).toContainText('Episode 4 of 12')
+  const out = page.getByRole('button', { name: 'Sign out', exact: true })
+  await out.click()
+  await expect(page.getByRole('button', { name: 'Tap again to sign out' })).toBeVisible()
+  await expect(out).toBeVisible({ timeout: 6000 }) // lets go by itself
+  await page.setViewportSize({ width: 375, height: 812 })
+  expect(await noSideways(page)).toBeLessThanOrEqual(0)
+})
+
+test('Analytics: the stones, the ranges and the realms', async ({ page, request, baseURL, signedIn }) => {
+  await seed(request, baseURL, signedIn.token)
+  await page.goto('/analytics')
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText(/In the last twelve months you spent \d+ hours and finished \d+ titles?\./)
+  const stones = page.getByRole('radiogroup', { name: 'Hours by month' })
+  await expect(stones.getByRole('radio')).toHaveCount(12)
+  await stones.getByRole('radio').last().focus()
+  await page.keyboard.press('ArrowLeft')
+  await expect(stones.getByRole('radio').nth(10)).toBeChecked()
+  await expect(page.getByText('Nothing logged.')).toBeVisible()
+
+  await page.getByRole('radio', { name: 'Titles finished' }).click()
+  await expect(page.getByRole('radiogroup', { name: 'Titles finished' })).toBeVisible()
+  await page.getByRole('radio', { name: 'All time' }).click()
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText(/^In all you spent/)
+  await page.getByRole('radio', { name: 'Valhalla' }).click()
+  await expect(page.getByText('episode logged')).toHaveCount(0)
+  await expect(page.getByRole('region', { name: 'Hall of fame' })).toContainText('Berserk')
+  await page.setViewportSize({ width: 375, height: 812 })
+  expect(await noSideways(page)).toBeLessThanOrEqual(0)
+})
+
+test('Account and Year in Review: sections, sharing and the public page', async ({ page, request, baseURL, signedIn }) => {
+  await seed(request, baseURL, signedIn.token)
+  await page.goto('/account')
+  await page.getByRole('link', { name: 'Backup & import' }).click()
+  await expect(page.getByRole('heading', { name: 'Backup & import' })).toBeFocused()
+  await page.getByRole('switch').click()
+  const link = page.getByRole('link', { name: /\/u\// })
+  await expect(link).toBeVisible()
+  const shared = await link.getAttribute('href')
+  await page.setViewportSize({ width: 375, height: 812 })
+  expect(await noSideways(page)).toBeLessThanOrEqual(0)
+  await page.goto('/review')
+  await expect(page.getByRole('heading', { name: `Your ${new Date().getFullYear()}` })).toBeVisible()
+  expect(await noSideways(page)).toBeLessThanOrEqual(0)
+  await page.goto(shared)
+  await expect(page.getByText(/5 titles gathered/)).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Jotunheim' })).toBeVisible()
+  expect(await noSideways(page)).toBeLessThanOrEqual(0)
+})
+
+test('your own pages ask for an account first', async ({ page }) => {
+  for (const path of ['/chronicle', '/oracle', '/analytics', '/account', '/review']) {
     await page.goto(path)
     await expect(page).toHaveURL(/\/profile$/)
   }

@@ -1,4 +1,4 @@
-/* The frame of Chronicle and Oracle. Pages set --sg-bg and --sg-accent.
+/* The frame of every page outside the realms. Pages set --sg-bg and --sg-accent.
    Text is set in an upright cut of the app's story face: the italic used
    elsewhere is too thin for a page you read. It has its own family name so
    loading it here doesn't change the italic on other pages. */
@@ -72,6 +72,32 @@
 .sg .sg-btn:hover:not(:disabled) { background: var(--sg-tint); border-color: var(--sg-accent); }
 .sg .sg-btn:disabled { opacity: .6; cursor: default; }
 .sg-btn svg { width: 18px; height: 18px; }
+.sg .sg-btn.is-solid { color: var(--sg-bg); background: var(--sg-accent); border-color: var(--sg-accent); }
+.sg .sg-btn.is-solid:hover:not(:disabled) { background: #fff; border-color: #fff; }
+.sg .sg-btn.is-danger { color: #ffd9dc; background: #4a1c22; border-color: #c4626c; }
+.sg .sg-btn.is-danger:hover:not(:disabled) { background: #6b2730; }
+
+/* ── choosing one of a few ── */
+.sg-seg { display: flex; flex-wrap: wrap; gap: 4px 24px; }
+.sg-seg button { min-height: 44px; font-size: 18px; color: var(--sg-soft); border-bottom: 2px solid transparent; transition: color .2s; }
+.sg-seg button:hover:not(:disabled) { color: var(--sg-text); }
+.sg-seg button[aria-checked="true"] { color: var(--sg-text); font-weight: 700; border-color: var(--sg-accent); }
+.sg-seg button:disabled { opacity: .5; cursor: default; }
+
+/* ── columns ── */
+.sg-cols { display: flex; align-items: flex-end; gap: clamp(3px, .9vw, 14px); border-bottom: 1px solid var(--sg-line); margin-bottom: 34px; }
+.sg-cols > * { position: relative; flex: 1 1 0; min-width: 0; max-width: 96px; height: calc(var(--h) + 30px); padding-top: 30px; display: flex; flex-direction: column; justify-content: flex-end; }
+.sg-cols b { font: 600 17px/1 var(--head); font-variant-numeric: tabular-nums; text-align: center; margin-bottom: 8px; color: var(--sg-soft); white-space: nowrap; }
+.sg-stone { display: flex; flex-direction: column-reverse; gap: 2px; width: 100%; min-height: 2px; overflow: hidden; flex: none; background: var(--stone, var(--sg-accent)); border-radius: 46% 54% 0 0 / clamp(5px, 1.2vw, 16px) clamp(8px, 1.8vw, 24px) 0 0; transition: filter .2s; }
+.sg-stone:has(i) { background: none; }
+.sg-stone i { display: block; flex-basis: 0; min-height: 1px; }
+.sg-cols > :nth-child(3n + 2) .sg-stone { border-radius: 58% 42% 0 0 / clamp(8px, 1.8vw, 24px) clamp(5px, 1vw, 13px) 0 0; }
+.sg-cols > :nth-child(3n) .sg-stone { border-radius: 50% 50% 0 0 / clamp(6px, 1.4vw, 18px) clamp(6px, 1.4vw, 18px) 0 0; }
+.sg-cols-x { position: absolute; top: calc(100% + 8px); left: 50%; translate: -50%; font-size: 17px; line-height: 1.2; white-space: nowrap; color: var(--sg-soft); }
+.sg-cols > button:hover .sg-stone { filter: brightness(1.15); }
+.sg-cols > [aria-checked="true"] b, .sg-cols > [aria-checked="true"] .sg-cols-x { color: var(--sg-text); font-weight: 700; }
+.sg-cols > [aria-checked="true"]::after { content: ""; position: absolute; inset: auto 0 -1px; height: 3px; background: var(--sg-text); }
+.sg-cols.is-many { gap: 2px; }
 .sg-note { max-width: 60ch; color: var(--sg-soft); }
 .sg-alert { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 18px; margin: 0 0 24px; padding: 12px 18px; border-radius: 12px; background: #3a171b; color: #ffd9dc; }
 .sg-skel { border-radius: 12px; background: var(--sg-tint); animation: sg-wait 1.6s ease-in-out infinite; }

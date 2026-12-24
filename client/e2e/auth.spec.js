@@ -13,7 +13,7 @@ test('sign up with an emailed code, sign out, sign back in', async ({ page, requ
   await page.getByRole('textbox', { name: 'Email' }).fill(user.email)
   await page.getByRole('textbox', { name: 'Password', exact: true }).fill(user.password)
   await page.getByRole('textbox', { name: 'Confirm' }).fill(user.password)
-  await page.getByRole('button', { name: 'Begin the Journey' }).click()
+  await page.getByRole('button', { name: 'Create account' }).click()
 
   // Step 2: the code the (fake) mail service received
   await expect(page.getByText(`We sent a 6-digit code to ${user.email}`)).toBeVisible()
@@ -33,8 +33,8 @@ test('sign up with an emailed code, sign out, sign back in', async ({ page, requ
   // Signing out (from the profile) takes two taps.
   await page.getByRole('button', { name: `Your profile, ${user.name}` }).click()
   await expect(page).toHaveURL(/\/profile$/)
-  await page.getByRole('button', { name: 'Leave the Realm' }).click()
-  await page.getByRole('button', { name: 'Tap again' }).click()
+  await page.getByRole('button', { name: 'Sign out', exact: true }).click()
+  await page.getByRole('button', { name: 'Tap again to sign out' }).click()
   await expect(page).toHaveURL(/\/$/)
   await expect.poll(() => page.evaluate(() => localStorage.getItem('mimir_token'))).toBeNull()
 
@@ -42,17 +42,17 @@ test('sign up with an emailed code, sign out, sign back in', async ({ page, requ
   await page.goto('/profile')
   await page.getByRole('textbox', { name: 'Email' }).fill(user.email)
   await page.getByRole('textbox', { name: 'Password', exact: true }).fill(`${user.password}-nope`)
-  await page.getByRole('button', { name: 'Enter the Realm' }).click()
+  await page.getByRole('button', { name: 'Sign in', exact: true }).click()
   await expect(page.getByRole('alert')).toContainText('Invalid email or password')
 
   await page.getByRole('textbox', { name: 'Password', exact: true }).fill(user.password)
-  await page.getByRole('button', { name: 'Enter the Realm' }).click()
+  await page.getByRole('button', { name: 'Sign in', exact: true }).click()
   await expect(page.getByRole('button', { name: `Your profile, ${user.name}` })).toBeVisible()
   await expect.poll(() => page.evaluate(() => !!localStorage.getItem('mimir_token'))).toBe(true)
 })
 
 test('a saved login opens straight into the profile', async ({ page, signedIn }) => {
   await page.goto('/profile')
-  await expect(page.getByRole('button', { name: 'Leave the Realm' })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Sign out', exact: true })).toBeVisible()
   await expect(page.getByText(signedIn.username).first()).toBeVisible()
 })

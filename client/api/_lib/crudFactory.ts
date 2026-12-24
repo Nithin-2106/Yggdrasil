@@ -37,11 +37,6 @@ export function createListHandler() {
     if (!Model) return
 
     if (req.method === 'GET') {
-      // ?count=1 returns just how many entries there are (the Profile page's
-      // realm gates), instead of the whole list.
-      if (req.query.count === '1') {
-        return res.json({ count: await Model.countDocuments({ userId: user._id }) })
-      }
       // Optional ?anilistId= / ?tmdbId= narrows the list to that title, so an
       // Info page can check "is this in my list?" without downloading it all.
       const filter: Record<string, unknown> = { userId: user._id }

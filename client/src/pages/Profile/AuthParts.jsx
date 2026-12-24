@@ -1,7 +1,53 @@
-// Pieces of the sign-in screens: the 6-digit code boxes, the password
-// strength meter, and the "Continue with Google" button.
+// Form pieces the sign-in screens and Account share: fields, messages, the
+// 6-digit code boxes, the password strength meter and Google's button.
 import { useEffect, useRef, useState } from 'react'
 import axios from 'axios'
+
+const Icon = {
+  eye: <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z" /><circle cx="12" cy="12" r="3" /></svg>,
+  eyeOff: <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 3l18 18" /><path d="M10.6 5.1A10.7 10.7 0 0 1 12 5c6.4 0 10 7 10 7a17 17 0 0 1-3.1 4M6.6 6.6A17 17 0 0 0 2 12s3.6 7 10 7a10 10 0 0 0 5.4-1.6" /><path d="M9.9 9.9a3 3 0 0 0 4.2 4.2" /></svg>,
+}
+
+// ── Fields and messages ───────────────────────────────────────────────────────
+export function Field({ id, label, invalid, hint, password, ...input }) {
+  const [shown, setShown] = useState(false)
+  return (
+    <div className="yp-field">
+      <label className="yp-label" htmlFor={id}>{label}</label>
+      <div className="yp-control">
+        <input
+          id={id}
+          className={`yp-input${password ? ' has-eye' : ''}`}
+          aria-invalid={invalid || undefined}
+          aria-describedby={hint ? `${id}-hint` : undefined}
+          {...input}
+          type={password ? (shown ? 'text' : 'password') : (input.type || 'text')}
+        />
+        {password && (
+          <button
+            type="button" className="yp-eye" onClick={() => setShown(s => !s)}
+            aria-label={shown ? 'Hide password' : 'Show password'} aria-pressed={shown}
+          >{shown ? Icon.eyeOff : Icon.eye}</button>
+        )}
+      </div>
+      {hint && <p className="yp-hint" id={`${id}-hint`}>{hint}</p>}
+    </div>
+  )
+}
+
+/** A message under a form: `error` (read out at once), `ok` or `info`. */
+export function Note({ kind = 'error', children }) {
+  if (!children) return null
+  return <p className={`yp-note is-${kind}`} role={kind === 'error' ? 'alert' : 'status'}>{children}</p>
+}
+
+export function SubmitButton({ busy, busyLabel, children, className = 'is-solid', disabled }) {
+  return (
+    <button type="submit" className={`sg-btn ${className}`} disabled={busy || disabled} aria-busy={busy || undefined}>
+      {busy ? busyLabel : children}
+    </button>
+  )
+}
 
 // ── Code boxes ────────────────────────────────────────────────────────────────
 // One real input (so paste, SMS/email autofill and backspace all work
