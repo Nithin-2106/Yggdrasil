@@ -20,7 +20,7 @@ import { useStableCallback } from '../../hooks/useStableCallback'
 import { themeVars } from '../featureTheme'
 import { SortHeaderCell } from '../SortControls'
 import { TagLine } from '../Tags'
-import ScoreShield from './ScoreShield'
+import SerpentScore from '../score/SerpentScore'
 import { dirLabel, defaultDir, emptyReason, formatDate, progressOf, tableMinWidth } from './listModel'
 import './MyListView.css'
 
@@ -108,7 +108,7 @@ const Row = memo(function Row({ entry, index, look, columns, behind, onOpen, onE
     dateCompleted: () => (entry.dateCompleted ? formatDate(entry.dateCompleted) : <Dash />),
     format: () => <Badge color={look.formatColor(entry)}>{entry.format}</Badge>,
     [look.repeatKey]: () => (again ? <span className="ml-again"><AgainIcon />{again}×</span> : <Dash />),
-    rating: () => <ScoreShield rating={entry.rating} />,
+    rating: () => <SerpentScore rating={entry.rating} />,
     progress: () => <><Progress entry={entry} /><Behind n={behind} /></>,
     edit: () => <Edit entry={entry} onEdit={onEdit} />,
   }
@@ -161,7 +161,7 @@ const Card = memo(function Card({ entry, look, behind, onEdit, onTag }) {
         <Tags entry={entry} onTag={onTag} max={3} />
         <span className="ml-line ml-foot"><Status>{entry.status}</Status>{entry.pendingSync ? <Waiting /> : <span className="ml-small"><Added at={entry.createdAt} label /></span>}</span>
       </div>
-      <div className="ml-side"><ScoreShield rating={entry.rating} /><Edit entry={entry} onEdit={onEdit} /></div>
+      <div className="ml-side"><SerpentScore rating={entry.rating} /><Edit entry={entry} onEdit={onEdit} /></div>
     </li>
   )
 })
@@ -174,7 +174,7 @@ const CoverCard = memo(function CoverCard({ entry, look, behind, onEdit, onTag }
         <span className="ml-shade" aria-hidden="true" />
         <span className="ml-corners" aria-hidden="true"><Filigree color={look.STATUS_COLOR[entry.status]} size={13} opacity={0.9} /></span>
         {kind.label && <span className="ml-corner" style={{ '--c': kind.color }}>{kind.label}</span>}
-        {entry.rating > 0 && <ScoreShield rating={entry.rating} className="ml-tile-score" />}
+        {entry.rating > 0 && <SerpentScore rating={entry.rating} className="ml-tile-score" />}
       </Cover>
       <Title entry={entry} to={to} onEdit={onEdit} />
       <Progress entry={entry} unit={look.unit} />

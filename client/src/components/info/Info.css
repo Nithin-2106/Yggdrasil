@@ -33,6 +33,9 @@
 .nf-stat dd .nf-score { font-size: 34px; color: var(--yf-gold); }
 .nf-stat dd i { margin-left: 4px; font-style: normal; font-size: 13px; color: var(--yf-dim); }
 .nf-stat small { display: block; margin-top: 6px; font-size: 12.5px; color: var(--yf-dim); }
+.nf-my button { display: flex; align-items: center; gap: 13px; min-height: 44px; margin: -4px 0; font: 400 18px/1.2 "Metamorphous", Georgia, serif; color: var(--yf-text); }
+.nf-my .score-ring { width: 68px; height: 68px; }
+.nf-my button:hover span { color: var(--yf-gold); }
 .nf-genres :is(a, span) { display: inline-flex; align-items: center; min-height: 34px; padding: 0 14px; border-radius: 4px; font-size: 14px; color: var(--yf-text); text-decoration: none; border: 1px solid rgba(255, 255, 255, .14); background: rgba(255, 255, 255, .05); transition: border-color .2s, color .2s; }
 .nf-genres a:hover { border-color: var(--yf-gold); color: var(--yf-gold); }
 .nf-credit { font-size: 14.5px; line-height: 1.7; color: var(--yf-text); overflow-wrap: anywhere; }
@@ -49,12 +52,7 @@
 .nf-failed { display: flex; align-items: center; gap: 12px; color: var(--yf-red); font-size: 14px; }
 
 /* ── Your record ───────────────────────────────────────────────────────────── */
-.nf-record { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 20px 40px; align-items: center; padding: 42px 34px 26px; margin-bottom: var(--nf-gap); border-radius: 12px; }
-.nf-rec-score { display: grid; justify-items: center; gap: 10px; min-width: 128px; text-align: center; }
-.nf-rec-score .score-shield { width: 104px; height: 104px; filter: drop-shadow(0 8px 18px rgba(0, 0, 0, .6)); }
-.nf-unscored { fill: none; stroke: color-mix(in srgb, var(--yf-gold) 45%, transparent); stroke-width: 1.2; stroke-dasharray: 3 3; }
-.nf-rec-score b { display: block; font: 700 15px/1.3 "Cinzel", Georgia, serif; }
-.nf-rec-score span { font-size: 13px; color: var(--yf-muted); }
+.nf-record { display: grid; gap: 20px; padding: 42px 34px 26px; margin-bottom: var(--nf-gap); border-radius: 12px; }
 .nf-rec-main { display: grid; gap: 16px; min-width: 0; }
 .nf-rec-status { display: flex; align-items: baseline; gap: 10px; font: 400 22px/1.2 "Metamorphous", Georgia, serif; color: var(--sc); }
 .nf-rec-status b { margin-left: auto; font: 700 17px/1.2 "Cinzel", Georgia, serif; color: var(--yf-text); }
@@ -65,7 +63,7 @@
 .nf-record dd { font-size: 15px; font-weight: 600; color: var(--yf-text); overflow-wrap: anywhere; }
 .nf-record dd a { color: var(--yf-accent); text-underline-offset: 3px; }
 .nf-record dd .yf-i { width: 12px; height: 12px; margin-left: 5px; vertical-align: -1px; }
-.nf-review { grid-column: 1 / -1; padding: 18px 0 4px 26px !important; border-top: 1px solid rgba(255, 255, 255, .09); font: italic 20px/1.55 "Cormorant Garamond", Georgia, serif; color: var(--yf-text); white-space: pre-line; overflow-wrap: anywhere; position: relative; }
+.nf-review { padding: 18px 0 4px 26px !important; border-top: 1px solid rgba(255, 255, 255, .09); font: italic 20px/1.55 "Cormorant Garamond", Georgia, serif; color: var(--yf-text); white-space: pre-line; overflow-wrap: anywhere; position: relative; }
 .nf-review::before { content: "“"; position: absolute; left: 0; top: 10px; font-size: 46px; line-height: 1; color: var(--yf-gold); }
 
 /* ── Sections ──────────────────────────────────────────────────────────────── */
@@ -158,6 +156,13 @@ a.nf-sub:hover { text-decoration: underline; text-underline-offset: 3px; }
   .nf-hero { grid-template-columns: minmax(0, 1fr); justify-items: center; gap: 24px; padding: 30px 18px 24px; margin-bottom: 26px; border-radius: 16px; }
   .nf-veil { background: radial-gradient(90% 40% at 50% 0%, color-mix(in srgb, var(--nf-tc) 16%, transparent), transparent 70%), linear-gradient(180deg, rgba(var(--nf-shade), .5) 0%, rgba(var(--nf-shade), .84) 40%, rgba(var(--nf-shade), .95) 100%); }
   .nf-poster { width: 196px; }
+  .nf-hero.has-score { grid-template-columns: 164px minmax(0, 1fr); }
+  .has-score .nf-poster { width: 164px; }
+  .has-score .nf-main { grid-column: 1 / -1; }
+  .nf-beside { align-self: center; position: relative; }
+  .nf-beside .nf-my { text-align: center; }
+  .nf-beside button { display: grid; justify-items: center; width: 100%; margin: 0; }
+  .nf-beside .score-ring { width: 96px; height: 96px; }
   .nf-main { width: 100%; justify-items: center; text-align: center; gap: 18px; }
   .nf-badges, .nf-genres { justify-content: center; }
   .nf-stats { width: 100%; justify-content: center; }
@@ -172,7 +177,7 @@ a.nf-sub:hover { text-decoration: underline; text-underline-offset: 3px; }
   .nf-two, .nf-trailers.has-more { grid-template-columns: minmax(0, 1fr); }
   .nf-clips { grid-auto-flow: column; grid-auto-columns: 200px; overflow: auto hidden; max-height: none; padding-bottom: 8px !important; }
   .nf-clips button { grid-template-columns: minmax(0, 1fr); gap: 8px; }
-  .nf-record { grid-template-columns: minmax(0, 1fr); padding: 38px 18px 22px; }
+  .nf-record { padding: 38px 18px 22px; }
   .nf-rec-status { flex-wrap: wrap; }
   .nf-record dl { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
   .nf-people { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 18px 12px; }

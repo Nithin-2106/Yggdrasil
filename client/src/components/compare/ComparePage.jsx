@@ -13,7 +13,7 @@ import { COMPARE_MAX, compareToken, fetchCompare, parseCompareIds, writeCompareS
 import { addToPlan, startEntry } from '../../utils/quickAdd'
 import { radioKeys } from '../../utils/radioKeys'
 import { REALM_META, infoHref, themeVars } from '../featureTheme'
-import ScoreShield from '../mylist/ScoreShield'
+import SerpentScore from '../score/SerpentScore'
 import { decide, differences, fromPlan, indexList, keyOf, listed, MOODS } from './decide'
 import TitlePicker from './TitlePicker'
 import '../carved.css'
@@ -171,7 +171,7 @@ function Planned({ items, free, look, plan, onAdd, started }) {
 function Fit({ score }) {
   return (
     <div className="cp-fit">
-      <ScoreShield rating={score} />
+      <SerpentScore rating={score} />
       <b>For you</b>
       <span>The score you’d likely give it</span>
     </div>

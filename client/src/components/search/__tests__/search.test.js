@@ -1,6 +1,6 @@
 import { describe, it, expect, vi, afterEach } from 'vitest'
 import { rankLikely } from '../../../utils/searchRank'
-import { countFilters, NO_FILTERS, openingView, passes, readSearch, sortItems, splitYear, withSearch, yearSpan } from '../searchModel'
+import { countFilters, EPISODES, NO_FILTERS, openingView, passes, readSearch, sortItems, splitYear, withSearch, yearSpan } from '../searchModel'
 import { discoverVariables } from '../anilistFinder'
 import { finder as anime } from '../../../pages/Alfheim/catalogue'
 import { createTmdbFinder, discoverParams } from '../../../pages/TmdbRealm/finder'
@@ -8,12 +8,12 @@ import { createTmdbSource } from '../../../pages/TmdbRealm/archiveSource'
 import { ENGLISH } from '../../../utils/tmdbRules'
 
 afterEach(() => vi.unstubAllGlobals())
-const source = { typeGroups: [{ options: [{ value: 'all' }, { value: 'movie' }] }], genresFor: () => [{ value: 'Drama' }, { value: 'Comedy' }], isType: (i, v) => i.type === v, isFame: (i, v) => (v === 'known') === (i.fame > 100) }
+const source = { typeGroups: [{ options: [{ value: 'all' }, { value: 'movie' }] }], genresFor: () => [{ value: 'Drama' }, { value: 'Comedy' }], isType: (i, v) => i.type === v, length: EPISODES }
 
 describe('the search address', () => {
   it('reads what is offered and drops the rest', () => {
-    const v = readSearch(new URLSearchParams('q= dune &type=MOVIE&genre=Drama,Nope&status=running&from=1990&to=20x&score=7&fame=gem&mine=new&sort=az'), source)
-    expect(v).toMatchObject({ q: 'dune', type: 'movie', genres: ['Drama'], status: 'running', from: '1990', to: '', score: '7', fame: 'gem', mine: 'new', sort: 'az' })
+    const v = readSearch(new URLSearchParams('q= dune &type=MOVIE&genre=Drama,Nope&status=running&from=1990&to=20x&score=7&length=13-26&mine=new&sort=az'), source)
+    expect(v).toMatchObject({ q: 'dune', type: 'movie', genres: ['Drama'], status: 'running', from: '1990', to: '', score: '7', length: '13-26', mine: 'new', sort: 'az' })
     expect(countFilters(v)).toBe(7)
   })
   it('writes only what was chosen, and clears it all', () => {
@@ -29,13 +29,16 @@ describe('the search address', () => {
 })
 
 describe('the advanced choices', () => {
-  const item = { type: 'movie', genres: ['Drama'], year: 2015, rating: 7.8, fame: 500 }
-  const ctx = { source, statusOf: () => null, runOf: () => 'finished' }
+  const item = { type: 'movie', genres: ['Drama'], year: 2015, rating: 7.8, count: 16 }
+  const ctx = { source, statusOf: () => null, runOf: () => 'finished', countOf: i => i.count }
   const ok = v => passes(item, { ...NO_FILTERS, ...v }, ctx)
   it('must all fit', () => {
     expect(ok({})).toBe(true)
-    expect(ok({ type: 'movie', genres: ['Drama'], status: 'finished', from: '2010', to: '2016', score: '7', fame: 'known', mine: 'new' })).toBe(true)
-    for (const v of [{ genres: ['Drama', 'Comedy'] }, { status: 'running' }, { from: '2016' }, { to: '2014' }, { score: '8' }, { fame: 'gem' }, { mine: 'mine' }]) expect(ok(v), JSON.stringify(v)).toBe(false)
+    expect(ok({ type: 'movie', genres: ['Drama'], status: 'finished', from: '2010', to: '2016', score: '7', length: '13-26', mine: 'new' })).toBe(true)
+    for (const v of [{ genres: ['Drama', 'Comedy'] }, { status: 'running' }, { from: '2016' }, { to: '2014' }, { score: '8' }, { length: '1-12' }, { length: '101-' }, { mine: 'mine' }]) expect(ok(v), JSON.stringify(v)).toBe(false)
+  })
+  it('leaves out what has no count when a length is asked for', () => {
+    expect(passes({ ...item, count: null }, { ...NO_FILTERS, length: '1-12' }, ctx)).toBe(false)
   })
   it('sorts, with barely rated titles last', () => {
     const items = [{ title: 'B', rating: 9.9, trusted: false, fame: 1, date: '2001-01-01' }, { title: 'A', rating: 8, trusted: true, fame: 9, date: '1999-01-01' }]
@@ -94,13 +97,19 @@ describe('AniList finder', () => {
     expect(r.characters).toEqual([])
   })
   it('turns the choices into AniList’s own', () => {
-    const v = discoverVariables({ mediaType: 'ANIME', fame: { known: 50, gem: 30 } }, { ...NO_FILTERS, genres: ['Drama'], status: 'finished', from: '2000', to: '2010', score: '8', sort: 'rated' }, 3, false)
+    const v = discoverVariables({ mediaType: 'ANIME' }, { ...NO_FILTERS, genres: ['Drama'], status: 'finished', from: '2000', to: '2010', score: '8', sort: 'rated' }, 3, false)
     expect(v).toMatchObject({ genres: ['Drama'], after: 19991231, before: 20110000, score: 79, p0: 3, p1: 4, adult: false })
+  })
+  it('asks for a length by episodes or chapters, without films', () => {
+    expect(discoverVariables({ mediaType: 'ANIME' }, { ...NO_FILTERS, length: '13-26' }, 1, false)).toMatchObject({ epOver: 12, epUnder: 27, not: ['MUSIC', 'MOVIE'] })
+    const long = discoverVariables({ mediaType: 'MANGA' }, { ...NO_FILTERS, length: '201-' }, 1, false)
+    expect(long.chOver).toBe(200)
+    expect(long).not.toHaveProperty('chUnder')
   })
 })
 
 describe('TMDB finder', () => {
-  const votes = { trusted: 100, known: 5000, gem: 2000 }
+  const votes = { trusted: 100 }
   const src = createTmdbSource(ENGLISH, { path: '/jotunheim', typeLabel: t => t })
   it('reads series and films together, and leaves out people without a picture', async () => {
     const calls = []
@@ -121,6 +130,7 @@ describe('TMDB finder', () => {
   })
   it('asks for no films when only running series fit', () => {
     expect(discoverParams(src, votes, 'movie', { ...NO_FILTERS, status: 'running' })).toBeNull()
+    expect(discoverParams(src, votes, 'movie', { ...NO_FILTERS, length: '1-12' })).toBeNull()
     expect(discoverParams(src, votes, 'tv', { ...NO_FILTERS, status: 'finished', from: '2010', sort: 'rated' })).toMatchObject({ with_status: '3|4', 'first_air_date.gte': '2010-01-01', sort_by: 'vote_average.desc', 'vote_count.gte': 100 })
   })
 })

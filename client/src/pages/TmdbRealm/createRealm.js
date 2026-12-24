@@ -7,7 +7,7 @@
 //   Emblem, Filigree, Backdrop, rune, runes  its ornaments
 //   types      [{ key, label, short, country?, color }]
 //   hasOrigin  whether entries have an origin besides their format
-//   votes      how many votes a known title, a hidden gem and a trusted score have
+//   votes      how many votes a score needs before it is trusted
 //   quickTypes [type of its Archive, label, colour], Search's row of types
 //   top10      its Top 10 tabs
 //   words      its wording

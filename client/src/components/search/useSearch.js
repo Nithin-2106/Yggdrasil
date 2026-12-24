@@ -23,8 +23,8 @@ const merge = (a, b) => { const have = new Set(a.map(i => i.key)); return [...a,
 export function useSearch({ realm, source, view, adult, statusOf }) {
   const byWords = !!view.q
   const active = byWords || countFilters(view) > 0
-  const { q, type, genres, status, from, to, score, fame, sort } = view
-  const key = !active ? '' : byWords ? `${realm}|${adult}|q|${q.toLowerCase()}` : `${realm}|${adult}|d|${[type, genres, status, from, to, score, fame, sort].join('|')}`
+  const { q, type, genres, status, from, to, score, length, sort } = view
+  const key = !active ? '' : byWords ? `${realm}|${adult}|q|${q.toLowerCase()}` : `${realm}|${adult}|d|${[type, genres, status, from, to, score, length, sort].join('|')}`
 
   const [state, setState] = useState(() => ({ key, data: recall(key), failed: false }))
   const [more, setMore] = useState('') // '' | 'loading' | 'error'
@@ -62,7 +62,9 @@ export function useSearch({ realm, source, view, adult, statusOf }) {
   const showMore = () => {
     if (!data?.next || more === 'loading') return
     setMore('loading')
-    load(data.next).then(r => {
+    load(data.next).then(async r => {
+      // Its details first (they are kept), so the new titles land all at once
+      if (needsLook) await source.details(r.items).catch(() => {})
       const grown = { ...data, items: merge(data.items, r.items), next: r.next }
       keep(key, grown)
       if (now.current !== key) return
@@ -80,25 +82,26 @@ export function useSearch({ realm, source, view, adult, statusOf }) {
   }, [data, byWords, q, statusOf])
   const items = useMemo(() => ranked.map(r => r.item), [ranked])
 
-  // TMDB's lists don't say whether a series is still running: looked up when
-  // that is asked
-  const [runs, setRuns] = useState({ of: null, map: new Map() })
-  const needsRuns = !!view.status && !!source.runs && items.some(i => !i.run)
+  // TMDB's lists don't say whether a series is still running, or how many
+  // episodes it has: looked up when that is asked
+  const [looked, setLooked] = useState({ key: '', map: new Map() })
+  const needsLook = !!source.details && ((!!view.status && items.some(i => !i.run)) || (!!view.length && items.some(i => i.count === undefined)))
   useEffect(() => {
-    if (!needsRuns) return undefined
+    if (!needsLook) return undefined
     let live = true
-    source.runs(items).then(map => { if (live) setRuns({ of: items, map }) }).catch(() => { if (live) setRuns({ of: items, map: new Map() }) })
+    source.details(items).then(map => { if (live) setLooked({ key, map }) }).catch(() => { if (live) setLooked({ key, map: new Map() }) })
     return () => { live = false }
-  }, [needsRuns, items, source])
-  const checking = needsRuns && runs.of !== items
-  const runOf = useCallback(i => i.run || runs.map.get(i.key) || '', [runs])
+  }, [needsLook, items, source, key])
+  const checking = needsLook && looked.key !== key
+  const runOf = useCallback(i => i.run || looked.map.get(i.key)?.run || '', [looked])
+  const countOf = useCallback(i => i.count ?? looked.map.get(i.key)?.count ?? null, [looked])
 
   const shown = useMemo(() => {
-    const ctx = { source, statusOf, runOf }
+    const ctx = { source, statusOf, runOf, countOf }
     const rest = items.filter(i => passes(i, view, ctx, true))
     const counts = Object.fromEntries(source.quickTypes.map(t => [t.value, rest.filter(i => source.isType(i, t.value)).length]))
     return { items: sortItems(rest.filter(i => view.type === 'all' || source.isType(i, view.type)), view.sort), counts }
-  }, [items, view, source, statusOf, runOf])
+  }, [items, view, source, statusOf, runOf, countOf])
 
   const others = useMemo(() => {
     const rank = list => (byWords && data ? rankLikely(q, list) : [])

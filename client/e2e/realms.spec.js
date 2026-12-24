@@ -77,10 +77,12 @@ for (const realm of REALMS) {
       let dialog = page.getByRole('dialog')
       await dialog.getByRole('radio', { name: realm.active, exact: true }).check()
       await dialog.getByRole('spinbutton', { name: realm.progress }).fill('3')
-      await dialog.getByRole('button', { name: 'Rate 8', exact: true }).click()
+      await dialog.getByRole('slider', { name: 'My score' }).fill('8')
       await dialog.getByRole('button', { name: 'Add to my list' }).click()
       await expect(dialog).toBeHidden()
       await expect(main.getByRole('button', { name: new RegExp(`^${realm.active} · Edit`) })).toBeVisible()
+
+      await expect(main.getByRole('button', { name: /^My score: 8 out of 10/ })).toBeVisible()
 
       // It's in My List
       await nav.getByRole('link', { name: 'My List', exact: true }).click()
@@ -94,7 +96,7 @@ for (const realm of REALMS) {
       await row.getByRole('button', { name: `Edit ${realm.title}` }).click()
       dialog = page.getByRole('dialog')
       await dialog.getByRole('spinbutton', { name: realm.progress }).fill('5')
-      await dialog.getByRole('button', { name: 'Rate 9', exact: true }).click()
+      await dialog.getByRole('slider', { name: 'My score' }).fill('9')
       await dialog.getByRole('button', { name: 'Save changes' }).click()
       await expect(dialog).toBeHidden()
       await expect(row).toContainText(/5\s*\/\s*\d+/)

@@ -19,7 +19,7 @@ export const midgard = createRealm({
     { key: 'Jdrama', label: 'Japanese', short: 'JP', country: 'Japan', color: C.crystal },
   ],
   hasOrigin: true,
-  votes: { known: 200, gem: 150, trusted: 20 },
+  votes: { trusted: 20 },
   quickTypes: [
     ['all', 'All', C.primary], ['korean', 'Korean', C.primary], ['chinese', 'Chinese', C.aurora], ['japanese', 'Japanese', C.crystal],
     ['series', 'Series', C.gold], ['films', 'Films', C.gold],

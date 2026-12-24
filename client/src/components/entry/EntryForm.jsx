@@ -1,5 +1,6 @@
 // The add/edit window, the same in every realm: the cover on the left, and a
-// carved board with your status, progress, score, dates and notes. A realm's
+// carved board with your status, progress, score, dates and notes. The cover
+// and title stay put while the rest scrolls. A realm's
 // own hook (its entry/useEntryForm) keeps the state and does the saving:
 //   entry, title, year, notice, error, form, set, setStatus, setDate
 //   counter        { current, total, setCurrent, setTotal, fill } or null (a film)
@@ -15,8 +16,9 @@ import { createPortal } from 'react-dom'
 import { themeVars } from '../featureTheme'
 import { TagInput } from '../Tags'
 import { useFeatureDialog } from '../useFeatureDialog'
+import { useMediaQuery } from '../../hooks/useMediaQuery'
 import { radioKeys } from '../../utils/radioKeys'
-import ScorePicker from './ScorePicker'
+import ScorePicker from '../score/ScorePicker'
 import '../carved.css'
 import '../Features.css'
 import './EntryForm.css'
@@ -82,6 +84,9 @@ export default function EntryForm({ f, kit, kinds = [], season }) {
   const pressed = useRef(false)
   const [times, setTimes] = f.times
   const again = Number(times) || 0
+  // On a phone the fixed strip is only the cover and title
+  const phone = useMediaQuery('(max-width: 860px)')
+  const choices = kinds.map(k => <Choice key={k.label} {...k} />)
 
   return createPortal(
     <div
@@ -105,13 +110,15 @@ export default function EntryForm({ f, kit, kinds = [], season }) {
             <div className="ef-what">
               <p className="ef-title">{f.title}</p>
               {f.year && <p className="ef-year">{f.year}</p>}
-              {kinds.map(k => <Choice key={k.label} {...k} />)}
+              {!phone && choices}
             </div>
           </aside>
 
           <div className="ef-main">
             {f.signedOut && <div role="alert" className="ef-note is-bad"><span>You were signed out. Sign in again to save.</span><button type="button" className="cv-btn" onClick={f.signIn}>Sign in</button></div>}
             {f.notice && <div role="status" className="ef-note">{f.notice}</div>}
+
+            {phone && kinds.length > 0 && <div className="ef-kinds">{choices}</div>}
 
             <section>
               <h3 id={id('status')}>Status</h3>
@@ -124,7 +131,7 @@ export default function EntryForm({ f, kit, kinds = [], season }) {
 
             <div className="ef-pair">
               {f.counter && <section><h3 id={id('count')}>{kit.units}</h3><Progress counter={f.counter} kit={kit} season={season} labelId={id('count')} /></section>}
-              <section className="ef-scorebox"><h3 id={id('score')}>My score</h3><ScorePicker value={form.rating} onChange={v => set('rating', v)} labelId={id('score')} /></section>
+              <section><h3 id={id('score')}>My score</h3><ScorePicker value={form.rating} onChange={v => set('rating', v)} labelId={id('score')} /></section>
             </div>
 
             <section>

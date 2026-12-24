@@ -1,6 +1,9 @@
 // The top of a title's page: its art, poster, names and scores, and what you
 // can do with it
 import { Link } from 'react-router-dom'
+import { useMediaQuery } from '../../hooks/useMediaQuery'
+import SerpentScore from '../score/SerpentScore'
+import { ratingLabel } from '../../utils/display'
 
 const Play = () => <svg className="yf-i" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.5v13l11-6.5z" fill="currentColor" stroke="none" /></svg>
 const Scales = () => <svg className="yf-i" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v16M8 20h8M5 7h14M5 7l-3 7a3.2 3.2 0 0 0 6 0zM19 7l-3 7a3.2 3.2 0 0 0 6 0z" /></svg>
@@ -8,6 +11,18 @@ const Quill = () => <svg className="yf-i" viewBox="0 0 24 24" aria-hidden="true"
 
 function Stat({ label, children, note }) {
   return <div className="nf-stat"><dt>{label}</dt><dd>{children}{note && <small>{note}</small>}</dd></div>
+}
+
+// Your own score, beside everyone else's; it opens the form to change it
+function MyScore({ mine: { entry, onOpen } }) {
+  const { rating } = entry
+  return (
+    <div className="nf-stat nf-my"><dt>My score</dt><dd>
+      <button type="button" onClick={onOpen} aria-label={rating ? `My score: ${rating} out of 10, ${ratingLabel(rating)}. Change it` : 'Give it a score'}>
+        <SerpentScore rating={rating} blank="?" /><span>{rating ? ratingLabel(rating) : 'Rate it'}</span>
+      </button>
+    </dd></div>
+  )
 }
 
 function ListButton({ mine }) {
@@ -28,8 +43,11 @@ function ListButton({ mine }) {
 export default function InfoHero({ view, onTrailer }) {
   const { look, art, cover, badges, title, year, subtitles = [], crowd, numbers = [], genres = [], credits = [], mine, compareTo } = view
   const { C, Emblem, Filigree } = look
+  // On a phone your score stands beside the poster, in sight at once
+  const phone = useMediaQuery('(max-width: 860px)')
+  const score = mine.state === 'in' && <MyScore mine={mine} />
   return (
-    <header className="nf-hero">
+    <header className={`nf-hero${phone && score ? ' has-score' : ''}`}>
       {art?.src && <div className={`nf-art${art.soft ? ' is-soft' : ''}`} aria-hidden="true"><img src={art.src} alt="" /></div>}
       <div className="nf-veil" aria-hidden="true" />
       <Filigree color={C.gold} size={18} opacity={0.65} inset={12} />
@@ -38,6 +56,8 @@ export default function InfoHero({ view, onTrailer }) {
         {cover?.src ? <img {...cover} alt={title} /> : <span className="nf-nocover"><Emblem size={44} color={C.textDim} strokeWidth={1.2} /></span>}
         <Filigree color={C.gold} size={14} opacity={0.8} />
       </div>
+
+      {phone && score && <dl className="nf-beside">{score}</dl>}
 
       <div className="nf-main">
         <ul className="nf-badges">
@@ -48,6 +68,7 @@ export default function InfoHero({ view, onTrailer }) {
           {subtitles.map((s, i) => <p key={s} className={i ? 'nf-native' : 'nf-alt'}>{s}</p>)}
         </div>
         <dl className="nf-stats">
+          {!phone && score}
           {crowd?.score && <Stat label={crowd.from} note={crowd.note}><b className="nf-score"><span aria-hidden="true">★</span> {crowd.score}</b><i>/10</i></Stat>}
           {numbers.map(n => <Stat key={n.label} label={n.label}><b>{n.value}</b></Stat>)}
         </dl>

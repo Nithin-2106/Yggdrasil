@@ -340,6 +340,10 @@ function filterMedia(args) {
   if (args.genre_in?.length) list = list.filter(m => args.genre_in.some(g => m.genres.includes(g)))
   if (args.format) list = list.filter(m => m.format === args.format)
   if (args.format_in?.length) list = list.filter(m => args.format_in.includes(m.format))
+  for (const k of ['episodes', 'chapters']) {
+    if (args[`${k}_greater`] != null) list = list.filter(m => m[k] > args[`${k}_greater`])
+    if (args[`${k}_lesser`] != null) list = list.filter(m => m[k] != null && m[k] < args[`${k}_lesser`])
+  }
   if (args.format_not_in?.length) list = list.filter(m => !args.format_not_in.includes(m.format))
   if (args.search) {
     const q = norm(args.search)

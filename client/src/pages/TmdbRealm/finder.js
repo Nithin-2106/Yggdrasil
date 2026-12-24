@@ -6,7 +6,7 @@ import { withCache } from '../../utils/apiCache'
 import { fetchTvSlim, mapLimit } from '../../utils/tmdbSearch'
 import { inRealm, itemKind } from '../../utils/tmdbRules'
 import { cleanSearchTerm, fallbackTerms, matchScore, MATCH_MIN } from '../../utils/searchRank'
-import { hasPortrait, splitYear, yearSpan } from '../../components/search/searchModel'
+import { EPISODES, hasPortrait, splitYear, yearSpan } from '../../components/search/searchModel'
 import { itemTitle, tmdbImg } from './entryShared'
 import { tmdbGet, personPath, isoDay, MINUTE } from './tmdb'
 
@@ -15,8 +15,11 @@ const KINDS = ['tv', 'movie']
 const AT_ONCE = 6          // requests in flight
 const FIND_PAGES = 12      // per kind and batch: 480 titles read
 const DISCOVER_PAGES = 5
+// Choosing by length sifts what comes back, so it reads more at a time, best
+// known first (TMDB's "popular" is mostly soaps with hundreds of episodes)
+const SIFT_PAGES = 8
+const LOOK_UPS = 400       // series asked about one by one; earlier answers are kept
 const MAX_PAGES = 500      // TMDB's own limit
-const GEM_SCORE = 7.5
 // TMDB found it by a name it doesn't send us ("goblin" → Guardian)
 const HIDDEN_NAME = 560
 const RAN_OUT = new Set(['Ended', 'Canceled', 'Cancelled'])
@@ -44,6 +47,7 @@ export function createTmdbFinder(rules, source, { votes }) {
     trusted: (raw.vote_count || 0) >= votes.trusted,
     date: dateOf(raw),
     run: !dateOf(raw) || dateOf(raw) > isoDay() ? 'upcoming' : kind === 'movie' ? 'finished' : '',
+    count: kind === 'movie' ? null : undefined, // a series' own page says
     place, floor, raw,
   })
   const unique = items => { const seen = new Set(); return items.filter(i => !seen.has(i.key) && seen.add(i.key)) }
@@ -76,8 +80,7 @@ export function createTmdbFinder(rules, source, { votes }) {
 
   return {
     ...source,
-    isFame: (item, value) => (value === 'known' ? item.raw.vote_count >= votes.known
-      : item.trusted && item.raw.vote_count < votes.gem && item.rating >= GEM_SCORE),
+    length: EPISODES,
 
     async find(q, { cursor, quick = false } = {}) {
       const { text, year } = splitYear(q)
@@ -99,14 +102,14 @@ export function createTmdbFinder(rules, source, { votes }) {
     },
 
     async discover(v, cursor) {
-      const from = cursor || 1
+      const from = cursor || 1, batch = v.length ? SIFT_PAGES : DISCOVER_PAGES
       let next = null
       const parts = await Promise.all(source.kindsOf(v.type, v.genres).map(async kind => {
         const params = discoverParams(source, votes, kind, v)
         if (!params) return []
         const first = await page(`discover/${kind}`, { ...params, page: from })
-        const total = Math.min(first?.total_pages || 1, MAX_PAGES), last = Math.min(total, from + DISCOVER_PAGES - 1)
-        if (last < total) next = from + DISCOVER_PAGES
+        const total = Math.min(first?.total_pages || 1, MAX_PAGES), last = Math.min(total, from + batch - 1)
+        if (last < total) next = from + batch
         const raw = [...(first?.results || []), ...await readPages(`discover/${kind}`, params, from + 1, last)]
         // Asked for by status already, so TMDB's word is taken for it
         return raw.filter(r => inRealm(rules, r)).map(r => ({ ...toItem(r, kind, 0), ...(v.status && { run: v.status }) }))
@@ -114,11 +117,11 @@ export function createTmdbFinder(rules, source, { votes }) {
       return { items: unique(parts.flat()), next }
     },
 
-    /** Whether each series is still running, which TMDB's lists don't say. */
-    async runs(items) {
-      const unknown = items.filter(i => !i.run).slice(0, 160)
+    /** What TMDB's lists don't say of a series: whether it still runs, and its episodes. */
+    async details(items) {
+      const unknown = items.filter(i => i.kind === 'tv').slice(0, LOOK_UPS)
       const read = await mapLimit(unknown, AT_ONCE, i => fetchTvSlim(i.id))
-      return new Map(unknown.map((i, n) => [i.key, read[n].status !== 'fulfilled' ? '' : RAN_OUT.has(read[n].value.status) ? 'finished' : 'running']))
+      return new Map(unknown.flatMap((i, n) => (read[n].status !== 'fulfilled' ? [] : [[i.key, { run: RAN_OUT.has(read[n].value.status) ? 'finished' : 'running', count: read[n].value.number_of_episodes }]])))
     },
     kindOf: itemKind,
   }
@@ -126,7 +129,7 @@ export function createTmdbFinder(rules, source, { votes }) {
 
 /** discover/tv or discover/movie params for the advanced choices; null when that kind has none. */
 export function discoverParams(source, votes, kind, v) {
-  if (kind === 'movie' && v.status === 'running') return null
+  if (kind === 'movie' && (v.status === 'running' || v.length)) return null
   const p = source.baseParams(kind, v.type, v.genres)
   const date = kind === 'movie' ? 'primary_release_date' : 'first_air_date'
   const today = isoDay()
@@ -139,9 +142,7 @@ export function discoverParams(source, votes, kind, v) {
   if (kind === 'tv' && v.status === 'running') p.with_status = '0|2'
   if (kind === 'tv' && v.status === 'finished') p.with_status = '3|4'
   if (v.score) { p['vote_average.gte'] = v.score; p['vote_count.gte'] = 10 }
-  if (v.fame === 'known') p['vote_count.gte'] = votes.known
-  if (v.fame === 'gem') { p['vote_count.gte'] = votes.trusted; p['vote_count.lte'] = votes.gem - 1; p['vote_average.gte'] = Math.max(Number(v.score) || 0, GEM_SCORE) }
   if (v.sort === 'rated') p['vote_count.gte'] = Math.max(p['vote_count.gte'] || 0, votes.trusted)
-  p.sort_by = { popular: 'vote_count.desc', rated: 'vote_average.desc', newest: `${date}.desc` }[v.sort] || 'popularity.desc'
+  p.sort_by = { popular: 'vote_count.desc', rated: 'vote_average.desc', newest: `${date}.desc` }[v.sort] || (v.length ? 'vote_count.desc' : 'popularity.desc')
   return p
 }

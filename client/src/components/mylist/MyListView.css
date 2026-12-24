@@ -104,6 +104,7 @@
 .ml-shade { position: absolute; inset: 0; background: linear-gradient(180deg, rgba(6, 7, 11, .5), transparent 30%, transparent 62%, rgba(6, 7, 11, .72)); }
 .ml-corners { position: absolute; inset: 0; opacity: 0; transition: opacity .25s; }
 .ml-tile-score { position: absolute; right: 7px; bottom: 7px; }
+.ml-tile-score .score-bed { fill: rgba(6, 7, 11, .84); }
 .ml-tile > .ml-edit { position: absolute; top: 8px; right: 8px; }
 .ml-tile:has(.ml-title:focus-visible) .ml-corners { opacity: 1; }
 @media (hover: hover) and (pointer: fine) {

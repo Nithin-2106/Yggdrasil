@@ -20,7 +20,7 @@ export const jotunheim = createRealm({
     { key: 'Special', label: 'Special', short: 'Special', color: C.crystal },
   ],
   hasOrigin: false,
-  votes: { known: 2000, gem: 800, trusted: 100 },
+  votes: { trusted: 100 },
   quickTypes: [['all', 'All', C.primary], ['series', 'Series', C.primary], ['films', 'Movie', C.aurora], ['specials', 'Special', C.crystal]],
   top10: {
     title: 'Top 10 Titles', noun: 'title',

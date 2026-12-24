@@ -15,6 +15,6 @@ const TYPES = [
 
 export const source = createAnilistSource({ mediaType: 'ANIME', types: TYPES, typeOf: detectAnimeFormat, hrefOf: infoTo })
 export const finder = {
-  ...createAnilistFinder({ source, mediaType: 'ANIME', types: TYPES, fame: { known: 50000, gem: 30000 }, characterTo, personTo }),
+  ...createAnilistFinder({ source, mediaType: 'ANIME', types: TYPES, characterTo, personTo }),
   quickTypes: TYPES.map(({ value, label }) => ({ value, label, color: FORMAT_COLOR[label] || C.primary })),
 }

@@ -42,12 +42,17 @@ for (const realm of REALMS) {
     const main = page.getByRole('main')
     await expect(main.getByRole('link', { name: realm.title }).first()).toBeVisible()
     await main.getByRole('button', { name: /Advanced/ }).click()
-    expect(await main.locator('.se-panel .yf-pop-label').allTextContents()).toEqual(['Type', 'Genres', 'Status', 'Score', 'From year', 'To year', 'How well known', 'My list'])
+    expect(await main.locator('.se-panel .yf-pop-label').allTextContents()).toEqual(['Type', 'Genres', 'Status', 'Score', 'From year', 'To year', realm.active === 'Reading' ? 'Chapters' : 'Episodes', 'My list'])
 
     // Without words the choices alone find titles
     await page.goto(`${realm.path}?page=Search&genre=Drama`)
     await expect(main.locator('.ar-card').first()).toBeVisible()
     await main.getByRole('button', { name: 'Clear all' }).first().click()
     await expect(page).not.toHaveURL(/genre=/)
+
+    // By length, which leaves films out
+    await page.goto(`${realm.path}?page=Search&length=1-${realm.active === 'Reading' ? 25 : 12}`)
+    await expect(main.locator('.ar-card, .ar-note').first()).toBeVisible()
+    await expect(main.locator('.ar-note.is-error')).toHaveCount(0)
   })
 }

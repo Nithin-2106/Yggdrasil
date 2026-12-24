@@ -8,7 +8,12 @@ const any = label => ({ value: '', label })
 
 export const STATUS = [any('Any status'), { value: 'running', label: 'Still running' }, { value: 'finished', label: 'Finished' }, { value: 'upcoming', label: 'Not out yet' }]
 export const SCORES = [any('Any score'), ...[9, 8, 7, 6, 5].map(n => ({ value: String(n), label: `${n} and up` }))]
-export const FAME = [any('Any'), { value: 'known', label: 'Well known' }, { value: 'gem', label: 'Hidden gems', hint: 'Loved, but few know them' }]
+const span = (from, to) => ({ value: `${from}-${to || ''}`, label: !to ? `More than ${from - 1}` : from === 1 ? `Up to ${to}` : `${from} to ${to}` })
+/** How long a title is, in what its realm counts. Films have no count. */
+export const EPISODES = { label: 'Episodes', options: [any('Any number'), span(1, 12), span(13, 26), span(27, 60), span(61, 100), span(101)] }
+export const CHAPTERS = { label: 'Chapters', options: [any('Any number'), span(1, 25), span(26, 50), span(51, 100), span(101, 200), span(201)] }
+/** "13-26" → [13, 26]; the last one is open: "101-" → [101, null]. */
+export const lengthSpan = v => { const [from, to] = v.split('-').map(Number); return [from, to || null] }
 export const MINE = [any('Everything'), { value: 'new', label: 'Not in my list' }, { value: 'mine', label: 'In my list' }]
 export const SORTS = [
   { value: '',        label: 'Best match' },
@@ -41,14 +46,14 @@ export function readSearch(params, source) {
     from: yearOf(params.get('from')),
     to: yearOf(params.get('to')),
     score: oneOf(SCORES, params.get('score')),
-    fame: oneOf(FAME, params.get('fame')),
+    length: oneOf(source.length.options, params.get('length')),
     mine: oneOf(MINE, params.get('mine')),
     sort: oneOf(SORTS, params.get('sort')),
     view: params.get('view') || '',
   }
 }
 
-export const NO_FILTERS = { type: 'all', genres: [], status: '', from: '', to: '', score: '', fame: '', mine: '' }
+export const NO_FILTERS = { type: 'all', genres: [], status: '', from: '', to: '', score: '', length: '', mine: '' }
 
 /** The params with `patch` applied; default values are left out. */
 export function withSearch(params, patch) {
@@ -66,7 +71,7 @@ export function withSearch(params, patch) {
 export const searchHref = (realm, q) => `${REALM_META[realm].path}?${new URLSearchParams({ page: 'Search', q })}`
 
 /** How many advanced choices are made. */
-export const countFilters = v => (v.type !== 'all') + v.genres.length + ['status', 'from', 'to', 'score', 'fame', 'mine'].filter(k => v[k]).length
+export const countFilters = v => (v.type !== 'all') + v.genres.length + ['status', 'from', 'to', 'score', 'length', 'mine'].filter(k => v[k]).length
 
 /** [from, to], the right way round, open ends as null. */
 export function yearSpan(v) {
@@ -76,10 +81,11 @@ export function yearSpan(v) {
 
 /**
  * Does a title pass the advanced choices? `ctx`: { source, statusOf(item) →
- * your list's status, runOf(item) → 'running' | 'finished' | 'upcoming' }.
+ * your list's status, runOf(item) → 'running' | 'finished' | 'upcoming',
+ * countOf(item) → its episodes or chapters, if known }.
  * `skipType` leaves Type out, for the counts beside each type.
  */
-export function passes(item, v, { source, statusOf, runOf }, skipType = false) {
+export function passes(item, v, { source, statusOf, runOf, countOf }, skipType = false) {
   if (!skipType && v.type !== 'all' && !source.isType(item, v.type)) return false
   if (v.genres.length && !v.genres.every(g => item.genres.includes(g))) return false
   if (v.status && runOf(item) !== v.status) return false
@@ -88,7 +94,10 @@ export function passes(item, v, { source, statusOf, runOf }, skipType = false) {
   if (from && Number(item.year) < from) return false
   if (to && Number(item.year) > to) return false
   if (v.score && !(item.rating >= Number(v.score))) return false
-  if (v.fame && !source.isFame(item, v.fame)) return false
+  if (v.length) {
+    const count = countOf(item), [least, most] = lengthSpan(v.length)
+    if (!count || count < least || (most && count > most)) return false
+  }
   if (v.mine && !!statusOf(item) !== (v.mine === 'mine')) return false
   return true
 }

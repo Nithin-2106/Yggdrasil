@@ -1,7 +1,6 @@
-// Your own record of a title, all in one place: your score on its shield, how
-// far you are, your dates, where you watch it and what you wrote
-import ScoreShield from '../mylist/ScoreShield'
-import { ratingLabel, relativeTime, fullDate } from '../../utils/display'
+// Your own record of a title: how far you are, your dates, where you watch it
+// and what you wrote (your score stands in the hero)
+import { relativeTime, fullDate } from '../../utils/display'
 import { safeHttpUrl } from '../../utils/safeUrl'
 import { formatDate } from './infoFormat'
 
@@ -16,7 +15,7 @@ function Platforms({ list }) {
 
 export default function MyRecord({ mine }) {
   const { entry, status, progress, times, on } = mine
-  const { rating, createdAt, updatedAt, platforms = [], tags = [], review } = entry
+  const { createdAt, updatedAt, platforms = [], tags = [], review } = entry
   const changed = createdAt && updatedAt && new Date(updatedAt) - new Date(createdAt) > 60_000
   const facts = [
     entry.dateStarted && ['Started', formatDate(entry.dateStarted)],
@@ -28,10 +27,6 @@ export default function MyRecord({ mine }) {
   ].filter(Boolean)
   return (
     <section className="cv-board nf-record" aria-label="My record" style={{ '--sc': status?.color }}>
-      <div className="nf-rec-score">
-        {rating ? <ScoreShield rating={rating} /> : <svg className="score-shield nf-unscored" viewBox="0 0 48 48" aria-hidden="true"><circle cx="24" cy="24" r="22" /><circle cx="24" cy="24" r="12" /></svg>}
-        <p><b>{rating ? ratingLabel(rating) : 'Not rated yet'}</b><span>My score</span></p>
-      </div>
       <div className="nf-rec-main">
         <p className="nf-rec-status"><span aria-hidden="true">{status?.rune}</span>{entry.status}{progress && <b>{progress.label} {progress.text}</b>}</p>
         {progress?.pct != null && <div className="nf-bar" role="img" aria-label={`${Math.round(progress.pct)}% done`}><i style={{ width: `${progress.pct}%` }} /></div>}

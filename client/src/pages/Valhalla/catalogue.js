@@ -15,7 +15,7 @@ const TYPES = [
 export const source = createAnilistSource({ mediaType: 'MANGA', types: TYPES, typeOf: detectMangaType, hrefOf: infoPath })
 export const finder = {
   ...createAnilistFinder({
-    source, mediaType: 'MANGA', types: TYPES, fame: { known: 20000, gem: 12000 },
+    source, mediaType: 'MANGA', types: TYPES,
     characterTo: id => `${pagePath('Character')}&id=${id}`, personTo: id => `${pagePath('Person')}&id=${id}`,
   }),
   quickTypes: TYPES.map(({ value, label }) => ({ value, label, color: TYPE_COLOR[label] || C.primary })),
