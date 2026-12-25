@@ -26,6 +26,10 @@ for (const realm of REALMS) {
       await expect(page.getByRole('main').getByRole('heading', { level: 2, name: new RegExp(`^${realm.title.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}`) })).toBeVisible()
       await expect(page.getByRole('button', { name: '+ Add to My List' })).toBeVisible()
       await expectNoSideways(page)
+
+      await page.goto(`${realm.path}?page=Story&id=${realm.infoId}`)
+      await expect(page.locator('.sm-board').getByRole('button', { name: /^Start / })).toBeInViewport()
+      await expectNoSideways(page)
     })
 
     test('the phone menu opens and navigates', async ({ page }) => {

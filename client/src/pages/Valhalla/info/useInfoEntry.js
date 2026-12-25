@@ -45,5 +45,5 @@ export function useInfoEntry({ user, authLoading, anilistId, numericId, attempt 
 
   const lookupFailed = lookupFresh && lookup.entry === undefined && !cachedList
 
-  return { existing, entryChecked, lookupFailed, setExisting, fetchExisting, cachedList }
+  return { existing, entryChecked, lookupFailed, setExisting, fetchExisting }
 }

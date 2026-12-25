@@ -1,7 +1,7 @@
 // A title's page, the same in every realm: what it is, your own record of it,
 // the story beside the facts, and then everything there is to explore, always
 // in this order. A realm hands over its title as plain values (`view`, below)
-// and its own live sections (where to watch, episodes, the saga...).
+// and its own live sections (where to watch, episodes...).
 //
 //   look        { C, glass, shade, Emblem, RuneStone, KnotRule, Filigree }
 //   accent      the colour of the title's type
@@ -15,9 +15,9 @@
 //   credits     [{ label, people: [{ name, to }] }]
 //   mine        { state: 'checking' | 'failed' | 'out' | 'in', entry, status: { color, rune },
 //                 progress: { label, text, pct }, times: { label, count }, on, onOpen, onRetry }
-//   compareTo, trailers: [{ key, name }]
+//   compareTo, storyTo (its Story map, if it has other parts), trailers: [{ key, name }]
 //   synopsis    { text, lang }, facts: [{ label, value }], tags: { label, list: [{ name, spoiler }] }
-//   where, parts, saga, images, history, recs   the realm's own sections, or null
+//   where, parts, images, history, recs   the realm's own sections, or null
 //   people      [{ title, rune, items: [{ key, image, name, sub, subTo, subLabel, main, to }] }]
 //   related     [{ key, to, cover, title, badge, meta }]
 import { useRef, useState } from 'react'
@@ -55,7 +55,6 @@ export default function InfoView({ view, children }) {
       )}
       <div className="nf-slot">{view.where}</div>
       <div className="nf-slot">{view.parts}</div>
-      <div className="nf-slot">{view.saga}</div>
       {people.filter(p => p.items.length).map(p => (
         <Section key={p.title} look={look} title={p.title} rune={p.rune} count={p.items.length}><People items={p.items} what={p.title.toLowerCase()} look={look} /></Section>
       ))}

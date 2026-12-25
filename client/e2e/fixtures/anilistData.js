@@ -233,7 +233,7 @@ export function media(id) {
     reviews: () => connection([], {}),
   }
   cache.set(id, m)
-  // One sequel/prequel link within the catalogue, for the franchise views.
+  // One sequel/prequel link within the catalogue, for the Story map.
   const sibling = (i % 2 === 0 ? id + 1 : id - 1)
   m.relations = () => {
     const s = media(sibling)

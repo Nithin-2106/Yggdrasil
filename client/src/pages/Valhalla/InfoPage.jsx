@@ -14,7 +14,8 @@ import { InfoSkeleton, InfoLost } from '../../components/info/InfoStates'
 import { anilistDateToString, cleanDescription, orderCharacters, anilistTags, relatedTitles, progressOf } from '../../components/info/infoFormat'
 import EntryHistory from '../../components/EntryHistory'
 import WhereToWatch from '../../components/WhereToWatch'
-import { AniListFranchise } from '../../components/Franchise'
+import { storyHref } from '../../components/featureTheme'
+import { hasStory } from '../../components/story/anilistStory'
 import { C, TYPE_COLOR } from './theme'
 import { ShieldEmblem } from './ornaments'
 import { look } from './look'
@@ -50,7 +51,7 @@ export default function InfoPage({ anilistId }) {
 
   // Loads the shared list too, for a link opened straight to this page
   useMangaList(user, authLoading)
-  const { existing, entryChecked, lookupFailed, setExisting, fetchExisting, cachedList } =
+  const { existing, entryChecked, lookupFailed, setExisting, fetchExisting } =
     useInfoEntry({ user, authLoading, anilistId, numericId, attempt })
 
   // The shell keys this page by id, so a new title always starts afresh
@@ -117,6 +118,7 @@ export default function InfoPage({ anilistId }) {
       onOpen: () => (user ? openModal() : navigate('/profile', { state: { from: location.pathname + location.search } })), onRetry: fetchExisting,
     },
     compareTo: compareWithHref('manga', data.id ?? numericId),
+    storyTo: hasStory({ ...data, type: 'MANGA' }) && storyHref('manga', data.id ?? numericId),
     synopsis: { text: cleanDescription(data.description) },
     facts: [
       { label: 'Format', value: data.format === 'ONE_SHOT' ? 'One shot' : null },
@@ -127,7 +129,6 @@ export default function InfoPage({ anilistId }) {
     tags: { label: 'Tags', list: anilistTags(data) },
     where: links.length > 0 && <WhereToWatch theme={C} links={links} verb="Read" />,
     parts: <ReleaseLedger media={data} isCompact={isCompact} />,
-    saga: <AniListFranchise realm="manga" anilistId={data.id ?? anilistId} theme={C} entries={user ? cachedList || undefined : undefined} signedIn={!!user} />,
     people: [
       {
         title: 'Characters', rune: 'ᛗ',

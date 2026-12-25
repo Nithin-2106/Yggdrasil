@@ -1,5 +1,5 @@
-// The shared feature panels (tags, smart lists, history, franchise, where to
-// watch, gaps) take a realm's palette `C` and turn it into CSS variables, so
+// The shared feature panels (tags, smart lists, history, where to watch,
+// gaps) take a realm's palette `C` and turn it into CSS variables, so
 // one component looks native in every realm.
 import { isTmdbRealm } from '../utils/tmdbRules'
 
@@ -52,6 +52,8 @@ export function infoHref(realm, id, kind) {
   if (!m || id == null || id === '') return null
   return `${m.path}?page=Info&id=${encodeURIComponent(id)}${isTmdbRealm(realm) && kind === 'movie' ? '&kind=movie' : ''}`
 }
+/** The Story map of a title: `/alfheim?page=Story&id=1`. */
+export const storyHref = (realm, id, kind) => infoHref(realm, id, kind)?.replace('page=Info', 'page=Story') ?? null
 export function entryHref(realm, entry) {
   const m = REALM_META[realm]
   return m ? infoHref(realm, entry?.[m.idKey], entry?.tmdbKind) : null

@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { Suspense, lazy, useState } from 'react'
 import { useIsCompact } from '../../hooks/useMediaQuery'
 import { useNavigate, useSearchParams, useLocation } from 'react-router-dom'
 import SearchPage  from './SearchPage'
@@ -21,6 +21,9 @@ import { MyListContext, useMyListState } from './myListStore'
 import { useRecentSearches } from '../../hooks/useRecentSearches'
 import { useScrollMemory } from '../../hooks/useScrollMemory'
 import './realm.css'
+
+// The Story map brings its own scenery, so it loads when one is opened
+const StoryPage = lazy(() => import('./StoryPage'))
 
 // iPhone status bar / notch height (0 elsewhere)
 const SAFE_TOP = 'env(safe-area-inset-top, 0px)'
@@ -84,7 +87,7 @@ function SignInPrompt({ onSignIn }) {
 
 // ── Root component ────────────────────────────────────────────────────────────
 // Anything else in ?page= (a stale or mistyped link) shows the Dashboard
-const PAGES = new Set(['Dashboard', 'Archive', 'My List', 'Search', 'Info', 'Person', 'Compare'])
+const PAGES = new Set(['Dashboard', 'Archive', 'My List', 'Search', 'Info', 'Person', 'Compare', 'Story'])
 
 /** A whole TMDB realm: `realm` comes from createRealm(). */
 export default function RealmApp({ realm }) {
@@ -98,6 +101,7 @@ export default function RealmApp({ realm }) {
 
   const pageParam       = currentPage(searchParams.get('page'))
   const activePage      = PAGES.has(pageParam) ? pageParam : 'Dashboard'
+  const isStory         = activePage === 'Story'
   const searchQuery     = searchParams.get('q') || ''
   const selectedDramaId = searchParams.get('id') || null
   // Films open with &kind=movie; anything else is a series
@@ -139,7 +143,7 @@ export default function RealmApp({ realm }) {
   // New pages (a new search is one too) start at the top; Back returns to
   // where you were
   useScrollMemory(
-    activePage === 'Info' || activePage === 'Person' ? `${activePage}:${selectedKind}:${selectedDramaId}` :
+    ['Info', 'Person', 'Story'].includes(activePage) ? `${activePage}:${selectedKind}:${selectedDramaId}` :
     activePage === 'Search' ? `Search:${searchQuery}` :
     activePage,
   )
@@ -160,7 +164,7 @@ export default function RealmApp({ realm }) {
     <RealmContext.Provider value={realm}>
     <MyListContext.Provider value={myList}>
     <div className="mid-root" style={{ ...cssColors, minHeight: '100vh', background: C.bg, color: C.text, overflowX: 'clip' }}>
-      <Backdrop />
+      {!isStory && <Backdrop />}
 
       <RealmNav
         C={C}
@@ -185,17 +189,17 @@ export default function RealmApp({ realm }) {
           its modals and lightboxes under the fixed navbar. Being positioned
           and later in the page, it still paints above the realm's fixed
           backdrop. */}
-      <main style={{
+      <main style={isStory ? { position: 'relative' } : {
         position: 'relative',
         maxWidth: 1680, margin: '0 auto',
         padding: isCompact
           ? `calc(92px + ${SAFE_TOP}) max(16px, env(safe-area-inset-right, 0px)) 64px max(16px, env(safe-area-inset-left, 0px))`
           : `calc(112px + ${SAFE_TOP}) 44px 96px`,
       }}>
-        <PageTitle activePage={activePage} film={selectedKind === 'movie'} />
+        {!isStory && <PageTitle activePage={activePage} film={selectedKind === 'movie'} />}
 
         <ErrorBoundary
-          key={activePage === 'Info' ? `Info-${selectedKind}-${selectedDramaId}` : activePage === 'Person' ? `Person-${selectedDramaId}` : activePage}
+          key={activePage === 'Info' || isStory ? `${activePage}-${selectedKind}-${selectedDramaId}` : activePage === 'Person' ? `Person-${selectedDramaId}` : activePage}
           colors={C}
           realmName={name}
           onReturnHome={() => handleNavigate('Dashboard')}
@@ -227,6 +231,11 @@ export default function RealmApp({ realm }) {
               tmdbId={selectedDramaId}
               kind={selectedKind}
             />
+          )}
+          {isStory && (
+            <Suspense fallback={<div style={{ minHeight: '100vh' }} aria-busy="true" />}>
+              <StoryPage key={`${selectedKind}-${selectedDramaId}`} tmdbId={selectedDramaId} kind={selectedKind} />
+            </Suspense>
           )}
         </ErrorBoundary>
       </main>

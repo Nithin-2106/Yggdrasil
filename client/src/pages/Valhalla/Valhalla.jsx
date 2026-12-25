@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react'
+import { Suspense, lazy, useState, useEffect } from 'react'
 import { useIsCompact } from '../../hooks/useMediaQuery'
 import { useNavigate, useSearchParams, useLocation } from 'react-router-dom'
 import { usePageTitle } from '../../hooks/usePageTitle'
@@ -24,11 +24,14 @@ import { useRecentSearches } from '../../hooks/useRecentSearches'
 import { useScrollMemory } from '../../hooks/useScrollMemory'
 import './valhalla.css'
 
+// The Story map brings its own scenery, so it loads when one is opened
+const StoryPage = lazy(() => import('./StoryPage'))
+
 // Every page the realm knows; anything else in ?page= falls back to Dashboard
-const PAGES = ['Dashboard', 'Archive', 'My List', 'Search', 'Info', 'Character', 'Person', 'Compare']
+const PAGES = ['Dashboard', 'Archive', 'My List', 'Search', 'Info', 'Character', 'Person', 'Compare', 'Story']
 
 // Pages that show one AniList record, keyed by ?id=
-const ID_PAGES = ['Info', 'Character', 'Person']
+const ID_PAGES = ['Info', 'Character', 'Person', 'Story']
 
 // iPhones with a notch or Dynamic Island draw the page under the status bar
 // (viewport-fit=cover): the fixed bar grows by the inset and the page
@@ -100,6 +103,7 @@ export default function Valhalla() {
 
   const rawPage         = currentPage(searchParams.get('page'))
   const activePage      = PAGES.includes(rawPage) ? rawPage : 'Dashboard'
+  const isStory         = activePage === 'Story'
   const searchQuery     = searchParams.get('q') || ''
   const selectedMangaId = searchParams.get('id') || null
 
@@ -157,7 +161,7 @@ export default function Valhalla() {
 
   return (
     <div className="val-root" style={{ minHeight: '100vh', background: C.bg, color: C.text, overflowX: 'clip' }}>
-      <Backdrop />
+      {!isStory && <Backdrop />}
 
       <RealmNav
         C={C}
@@ -184,14 +188,14 @@ export default function Valhalla() {
           its modals and lightboxes under the fixed navbar. Being positioned
           and later in the page, it still paints above the realm's fixed
           backdrop. */}
-      <main style={{
+      <main style={isStory ? { position: 'relative' } : {
         position: 'relative',
         maxWidth: 1680, margin: '0 auto',
         padding: isCompact
           ? `calc(92px + ${SAFE_TOP}) max(16px, env(safe-area-inset-right, 0px)) 64px max(16px, env(safe-area-inset-left, 0px))`
           : `calc(112px + ${SAFE_TOP}) 44px 96px`,
       }}>
-        <PageTitle activePage={activePage} />
+        {!isStory && <PageTitle activePage={activePage} />}
 
         <ErrorBoundary
           key={ID_PAGES.includes(activePage) ? `${activePage}-${selectedMangaId}` : activePage}
@@ -227,6 +231,11 @@ export default function Valhalla() {
             <PersonPage key={selectedMangaId} personId={selectedMangaId} onBack={handleBack} />
           )}
           {activePage === 'Compare' && <CompareView />}
+          {isStory && (
+            <Suspense fallback={<div style={{ minHeight: '100vh' }} aria-busy="true" />}>
+              <StoryPage key={selectedMangaId} anilistId={selectedMangaId} />
+            </Suspense>
+          )}
         </ErrorBoundary>
       </main>
       <UndoToast {...undo.props} accent={C.primary} />

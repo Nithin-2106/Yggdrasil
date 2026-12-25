@@ -10,6 +10,7 @@ import BackToTop from './BackToTop'
 import { REALM_META } from './featureTheme'
 import { radioKeys } from '../utils/radioKeys'
 import '@fontsource/metamorphous/400.css'
+import './sagaText.css'
 import './carved.css'
 import './SagaShell.css'
 

@@ -20,7 +20,7 @@ const fetchFilmCollection = id =>
     return { releaseDate: d.release_date || '', collection: d.belongs_to_collection?.id ?? null }
   })
 
-/** A TMDB collection: { id, name, parts } (shared with the Info page). */
+/** A TMDB collection: { id, name, parts } (shared with the Story map). */
 export const fetchCollection = id =>
   withCache(`tmdb:collection:${id}`, TTL, async () => {
     const d = await safeFetch(`${TMDB_BASE}?path=collection/${encodeURIComponent(id)}`, 8000)

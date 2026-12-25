@@ -43,7 +43,7 @@ export default function StatusBar() {
         setSavedOffline(!!res.offlineQueued)
         setSaved(n => n + 1)
         // The one place that announces saves: per-title history and the
-        // Ctrl+K and franchise caches refresh on it.
+        // Ctrl+K cache refresh on it.
         window.dispatchEvent(new CustomEvent('ygg:saved', { detail: { url, method } }))
       }
       return res

@@ -131,7 +131,7 @@ a.nf-sub:hover { text-decoration: underline; text-underline-offset: 3px; }
 .nf-rel .nf-sub::first-letter { text-transform: capitalize; }
 .nf-all { margin-top: 24px; }
 
-/* The shared panels (where to watch, the saga, your history) under the same headings */
+/* The shared panels (where to watch, your history) under the same headings */
 .nf .yf-panel { border-radius: 12px; }
 .nf .yf-title { font: 400 21px/1.2 "Metamorphous", Georgia, serif; letter-spacing: 0; text-transform: none; color: var(--yf-text); }
 

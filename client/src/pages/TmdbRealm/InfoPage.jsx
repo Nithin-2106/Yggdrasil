@@ -11,7 +11,8 @@ import EntryHistory from '../../components/EntryHistory'
 import WhereToWatch from '../../components/WhereToWatch'
 import EntryModal from './EntryModal'
 import EpisodeList from './EpisodeList'
-import DramaFranchise from './DramaFranchise'
+import { storyHref } from '../../components/featureTheme'
+import { hasStory } from './tmdbStory'
 import InfoRecommendations from './InfoRecommendations'
 import ImageGrid from './info/ImageGrid'
 import { archiveGenre } from './archiveSource'
@@ -99,6 +100,7 @@ export default function InfoPage({ tmdbId, kind = 'tv' }) {
       onOpen: () => (user ? openModal() : signIn()), onRetry: retryLookup,
     },
     compareTo: compareWithHref(realmKey, data.id, isFilm ? 'movie' : 'tv'),
+    storyTo: hasStory(data, kind) && storyHref(realmKey, data.id, isFilm ? 'movie' : 'tv'),
     // Only when TMDB lists a trailer or teaser, not for clips alone
     trailers: videoList.some(isTrailer) ? videoList.map(v => ({ key: v.key, name: v.name })) : [],
     synopsis: synopsis ? { text: synopsis } : origSynopsis,
@@ -110,7 +112,6 @@ export default function InfoPage({ tmdbId, kind = 'tv' }) {
     tags: { label: 'Tags', list: keywords.map(k => ({ name: k.name })) },
     where: <WhereToWatch theme={C} tmdb={{ kind: isFilm ? 'movie' : 'tv', id: data.id }} verb="Watch" />,
     parts: !isFilm && <EpisodeList tvId={data.id} seasons={data.seasons || []} entry={myEntry} isCompact={isCompact} />,
-    saga: <DramaFranchise data={data} kind={isFilm ? 'movie' : 'tv'} entry={myEntry} signedIn={!!user} findEntry={myList.find} />,
     people: [{
       title: 'Cast', rune: 'ᛗ',
       items: (credits?.cast || []).map((p, i) => ({ key: `${p.id}-${i}`, image: p.profile_path && `${IMG_BASE}/w185${p.profile_path}`, name: p.name, sub: p.character, to: p.id != null && personPath(p.id) })),

@@ -1,5 +1,5 @@
 // Adds a title to Plan to Watch / Plan to Read from anywhere (Oracle, the
-// gap check, the franchise view), and tells open realm pages to reload.
+// gap check), and tells open realm pages to reload.
 import axios from 'axios'
 import { detectAnimeFormat } from './anilistAnimeSearch'
 import { detectMangaType, detectMangaFormat } from './anilistSearch'

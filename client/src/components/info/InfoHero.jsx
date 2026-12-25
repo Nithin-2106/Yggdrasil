@@ -7,6 +7,7 @@ import { ratingLabel } from '../../utils/display'
 
 const Play = () => <svg className="yf-i" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.5v13l11-6.5z" fill="currentColor" stroke="none" /></svg>
 const Scales = () => <svg className="yf-i" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v16M8 20h8M5 7h14M5 7l-3 7a3.2 3.2 0 0 0 6 0zM19 7l-3 7a3.2 3.2 0 0 0 6 0z" /></svg>
+const Ship = () => <svg className="yf-i" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 15c1 3 4 5 9 5s8-2 9-5c-3 1.2-6 1.6-9 1.6S6 16.2 3 15zM12 16.5V3M12 4.5c4 1 5.5 4.5 4.5 8.5H7.5C9 10 9 7 7.5 4.5z" /></svg>
 const Quill = () => <svg className="yf-i" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16v4z" /><path d="M13.5 6.5l4 4" /></svg>
 
 function Stat({ label, children, note }) {
@@ -41,7 +42,7 @@ function ListButton({ mine }) {
 }
 
 export default function InfoHero({ view, onTrailer }) {
-  const { look, art, cover, badges, title, year, subtitles = [], crowd, numbers = [], genres = [], credits = [], mine, compareTo } = view
+  const { look, art, cover, badges, title, year, subtitles = [], crowd, numbers = [], genres = [], credits = [], mine, compareTo, storyTo } = view
   const { C, Emblem, Filigree } = look
   // On a phone your score stands beside the poster, in sight at once
   const phone = useMediaQuery('(max-width: 860px)')
@@ -82,6 +83,7 @@ export default function InfoHero({ view, onTrailer }) {
           <ListButton mine={mine} />
           {onTrailer && <button type="button" className="cv-btn" onClick={onTrailer}><Play />Trailer</button>}
           <Link className="cv-btn" to={compareTo}><Scales />Compare</Link>
+          {storyTo && <Link className="cv-btn" to={storyTo}><Ship />Story map</Link>}
         </div>
       </div>
     </header>

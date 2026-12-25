@@ -14,13 +14,13 @@ import { InfoSkeleton, InfoLost } from '../../components/info/InfoStates'
 import { anilistDateToString, cleanDescription, orderCharacters, anilistTags, relatedTitles, progressOf } from '../../components/info/infoFormat'
 import EntryHistory from '../../components/EntryHistory'
 import WhereToWatch from '../../components/WhereToWatch'
-import { AniListFranchise } from '../../components/Franchise'
+import { storyHref } from '../../components/featureTheme'
+import { hasStory } from '../../components/story/anilistStory'
 import { C, FORMAT_COLOR } from './theme'
 import { ElvenStar } from './ornaments'
 import { look } from './look'
 import EntryModal from './EntryModal'
 import { BusyNote } from './feedback'
-import { useAnimeList } from './listStore'
 import { STATUS_CONFIG } from './entryShared'
 import { characterTo, personTo } from './infoLink'
 import { useInfoExtras } from './useAlfheimExtras'
@@ -36,9 +36,6 @@ export default function InfoPage({ anilistId }) {
   const location = useLocation()
   const { user, loading: authLoading } = useAuth()
   const isCompact = useIsCompact()
-  // The realm's list (for the saga's "in your list" marks)
-  const realmList = useAnimeList()
-  const listEntries = realmList.status === 'ready' ? realmList.entries : undefined
   // ?id= must be a positive whole number; anything else (missing, "abc",
   // "0") goes straight to the error state instead of loading forever
   const validId = /^[1-9]\d*$/.test(anilistId || '')
@@ -118,6 +115,7 @@ export default function InfoPage({ anilistId }) {
       onOpen: () => (user ? openModal() : signIn()), onRetry: retryLookup,
     },
     compareTo: compareWithHref('anime', anilistId),
+    storyTo: hasStory({ ...data, type: 'ANIME' }) && storyHref('anime', anilistId),
     trailers: data.trailer?.id && data.trailer.site === 'youtube' ? [{ key: data.trailer.id }] : [],
     synopsis: { text: cleanDescription(data.description) },
     facts: [
@@ -134,7 +132,6 @@ export default function InfoPage({ anilistId }) {
       />
     ),
     parts: <EpisodeList extras={extras} />,
-    saga: <AniListFranchise realm="anime" anilistId={Number(anilistId)} theme={C} signedIn={!!user} {...(listEntries ? { entries: listEntries } : {})} />,
     people: [
       {
         title: 'Characters', rune: 'ᛗ',

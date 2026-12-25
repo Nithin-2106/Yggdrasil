@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { Suspense, lazy, useState } from 'react'
 import { useIsCompact } from '../../hooks/useMediaQuery'
 import { useNavigate, useSearchParams, useLocation } from 'react-router-dom'
 import { usePageTitle } from '../../hooks/usePageTitle'
@@ -21,6 +21,9 @@ import { useScrollMemory } from '../../hooks/useScrollMemory'
 import RealmUndo from './RealmUndo'
 import { useRecentSearches } from '../../hooks/useRecentSearches'
 import './alfheim.css'
+
+// The Story map brings its own scenery, so it loads when one is opened
+const StoryPage = lazy(() => import('./StoryPage'))
 
 // iPhone notch / status bar: the fixed navbar grows by the top safe area
 // (the page sets viewport-fit=cover), and the page starts below it.
@@ -86,10 +89,10 @@ function SignInPrompt({ onSignIn }) {
 
 // ── Root component ────────────────────────────────────────────────────────────
 // Unknown ?page= values fall back to the Dashboard instead of a blank page
-const PAGES = ['Dashboard', 'Archive', 'My List', 'Search', 'Info', 'Character', 'Person', 'Compare']
+const PAGES = ['Dashboard', 'Archive', 'My List', 'Search', 'Info', 'Character', 'Person', 'Compare', 'Story']
 // Pages about one thing (?id=): each id is its own page for scroll memory
 // and the error boundary
-const ID_PAGES = ['Info', 'Character', 'Person']
+const ID_PAGES = ['Info', 'Character', 'Person', 'Story']
 
 export default function Alfheim() {
   const { user, loading } = useAuth()
@@ -102,6 +105,7 @@ export default function Alfheim() {
 
   const pageParam       = currentPage(searchParams.get('page'))
   const activePage      = PAGES.includes(pageParam) ? pageParam : 'Dashboard'
+  const isStory         = activePage === 'Story'
   const searchQuery     = searchParams.get('q') || ''
   const selectedAnimeId = searchParams.get('id') || null
 
@@ -147,7 +151,7 @@ export default function Alfheim() {
 
   return (
     <div className="alf-root" style={{ minHeight: '100vh', background: C.bg, color: C.text, overflowX: 'clip' }}>
-      <Backdrop />
+      {!isStory && <Backdrop />}
 
       <RealmNav
         C={C}
@@ -172,14 +176,14 @@ export default function Alfheim() {
           its modals and lightboxes under the fixed navbar. Being positioned
           and later in the page, it still paints above the realm's fixed
           backdrop. */}
-      <main style={{
+      <main style={isStory ? { position: 'relative' } : {
         position: 'relative',
         maxWidth: 1680, margin: '0 auto',
         padding: isCompact
           ? `calc(92px + ${SAFE_TOP}) max(16px, env(safe-area-inset-right, 0px)) 64px max(16px, env(safe-area-inset-left, 0px))`
           : `calc(112px + ${SAFE_TOP}) 44px 96px`,
       }}>
-        <PageTitle activePage={activePage} />
+        {!isStory && <PageTitle activePage={activePage} />}
 
         <ErrorBoundary
           key={ID_PAGES.includes(activePage) ? pageKey : activePage}
@@ -215,6 +219,11 @@ export default function Alfheim() {
             <PersonPage key={selectedAnimeId} id={selectedAnimeId} onBack={handleBack} />
           )}
           {activePage === 'Compare' && <AlfheimCompare />}
+          {isStory && (
+            <Suspense fallback={<div style={{ minHeight: '100vh' }} aria-busy="true" />}>
+              <StoryPage key={selectedAnimeId} anilistId={selectedAnimeId} />
+            </Suspense>
+          )}
         </ErrorBoundary>
       </main>
 

@@ -60,6 +60,11 @@ const fetchFilm = id =>
     return normalizeMovie(body)
   })
 
+/** Only a film's length, in minutes; 0 when TMDB can't say. */
+export const fetchRuntime = id =>
+  withCache(`tmdb:movie:${id}:runtime`, DETAIL_TTL, async () => Number((await safeFetch(`${TMDB_BASE}?path=movie/${id}`, TMDB_TIMEOUT))?.runtime) || 0)
+    .catch(() => 0)
+
 export const fetchTitle = (kind, id) => (kind === 'movie' ? fetchFilm(id) : fetchDrama(id))
 
 // "2h 14m" / "48m"

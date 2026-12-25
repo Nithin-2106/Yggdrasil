@@ -59,6 +59,31 @@ for (const realm of REALMS) {
       }
     })
 
+    test('Story map: opened from Info, it keeps your place in My List', async ({ page, signedIn: _ }) => {
+      const [unit, verb] = realm.active === 'Reading' ? ['chapter', 'Read'] : ['episode', 'Watched']
+      await page.goto(`${realm.path}?page=Info&id=${realm.infoId}`)
+      await page.getByRole('link', { name: 'Story map' }).click()
+      await expect(page).toHaveURL(new RegExp(`page=Story.*id=${realm.infoId}`))
+      const main = page.getByRole('main')
+      await expect(main.getByRole('heading', { level: 1 })).toBeVisible()
+      await expect(main.getByText(/^0 of 2 shores reached/)).toBeVisible()
+
+      const board = main.locator('.sm-board')
+      await board.getByRole('button', { name: `Start ${realm.active.toLowerCase()}` }).click()
+      await board.getByRole('button', { name: `${verb} ${unit} 1`, exact: true }).click()
+      await expect(board).toContainText(new RegExp(`${verb} 1 of \\d+`))
+      await board.getByRole('button', { name: `${verb} ${unit} 2`, exact: true }).click()
+      await expect(board).toContainText(new RegExp(`${verb} 2 of \\d+`))
+      await board.getByRole('button', { name: 'Undo' }).click()
+      await expect(board).toContainText(new RegExp(`${verb} 1 of \\d+`))
+
+      // It is saved: still there after a reload, and in My List
+      await page.reload()
+      await expect(board).toContainText(new RegExp(`${verb} 1 of \\d+`))
+      await page.goto(`${realm.path}?page=My+List`)
+      await expect(main.getByRole('row').filter({ hasText: /1\s*\/\s*\d+/ })).toHaveCount(1)
+    })
+
     test('search → Info → add to My List, edit, delete and undo', async ({ page, signedIn: _ }) => {
       await page.goto(realm.path)
       const nav = page.getByRole('navigation', { name: `${realm.name} navigation` })
