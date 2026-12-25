@@ -55,7 +55,7 @@ function characterMedia(media) {
   }
 }
 
-/** Resolves { character, appearances: { items, hasNext } }; character is null when AniList has no such id. */
+/** Resolves { character, appearances: { items, hasNext } }, or null when AniList has no such id. */
 export async function fetchCharacter(id) {
   const data = await run(`
     query ($id: Int, $page: Int) {
@@ -73,7 +73,7 @@ export async function fetchCharacter(id) {
       }
     }`, { id: Number(id), page: 1 }, { ttl: 6 * HOUR })
   const c = data.Character
-  if (!c) return { character: null, appearances: { items: [], hasNext: false } }
+  if (!c) return null
   const { media, ...character } = c
   return { character, appearances: characterMedia(media) }
 }
@@ -131,7 +131,7 @@ function voicedRoles(list) {
   return { items, hasNext: !!list?.pageInfo?.hasNextPage }
 }
 
-/** Resolves { person, roles: {items, hasNext}, voiced: {items, hasNext} }; person null when unknown. */
+/** Resolves { person, roles: { items, hasNext }, voiced: { items, hasNext } }, or null when unknown. */
 export async function fetchPerson(id) {
   const data = await run(`
     query ($id: Int, $rp: Int, $cp: Int) {
@@ -155,7 +155,7 @@ export async function fetchPerson(id) {
       }
     }`, { id: Number(id), rp: 1, cp: 1 }, { ttl: 6 * HOUR })
   const s = data.Staff
-  if (!s) return { person: null, roles: { items: [], hasNext: false }, voiced: { items: [], hasNext: false } }
+  if (!s) return null
   const { staffMedia, characterMedia: cm, ...person } = s
   return { person, roles: staffRoles(staffMedia), voiced: voicedRoles(cm) }
 }

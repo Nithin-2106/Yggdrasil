@@ -1,11 +1,9 @@
-// Building blocks for Alfheim's newer pages: section headings, poster tiles
-// (always real links, so the app-wide hover preview works on them),
-// horizontal rails, skeletons, "Show more" and the safe description text.
+// Building blocks for Alfheim's rows: poster tiles (always real links, so the
+// app-wide hover preview works on them), horizontal rails and skeletons.
 import { useIsCompact } from '../../hooks/useMediaQuery'
-import { useState } from 'react'
 import { Link } from 'react-router-dom'
-import { C, FONT, FORMAT_COLOR } from './theme'
-import { RuneStone, KnotRule, ElvenStar, Filigree } from './ornaments'
+import { C, FORMAT_COLOR } from './theme'
+import { ElvenStar, Filigree } from './ornaments'
 import { infoTo } from './infoLink'
 import { InListChip } from './ListChips'
 import SharedRail from '../../components/Rail'
@@ -22,45 +20,7 @@ export function ChevronIcon({ dir = 1, size = 14 }) {
   )
 }
 
-export function BackButton({ onBack }) {
-  return (
-    <button type="button" className="alf-x-btn" onClick={onBack} style={{ color: C.textMuted, borderColor: 'rgba(255,255,255,0.1)', background: 'rgba(14,21,38,0.6)', marginBottom: 24 }}>
-      <ChevronIcon dir={-1} />
-      Back
-    </button>
-  )
-}
-
-export function SectionHead({ title, rune, count, right, id }) {
-  return (
-    <div className="alf-x-head">
-      <div className="alf-x-head-row">
-        <div style={{ display: 'flex', alignItems: 'center', gap: 12, minWidth: 0 }}>
-          {rune && <RuneStone rune={rune} color={C.gold} size={28} />}
-          <h2 id={id}>{title}</h2>
-          {count > 0 && <span className="alf-x-count">{count}</span>}
-        </div>
-        {right}
-      </div>
-      <KnotRule color={C.gold} style={{ marginTop: 12 }} />
-    </div>
-  )
-}
-
-export function Panel({ children }) {
-  return (
-    <div style={{
-      position: 'relative', borderRadius: 16, padding: '24px 28px',
-      background: 'linear-gradient(180deg, rgba(21,32,57,0.72), rgba(14,21,38,0.6))',
-      border: '1px solid rgba(255,255,255,0.07)', boxShadow: 'inset 0 1px 0 rgba(255,255,255,0.05)',
-    }}>
-      <Filigree color={C.gold} size={12} opacity={0.45} />
-      {children}
-    </div>
-  )
-}
-
-export function ImageFallback({ size = 26 }) {
+function ImageFallback({ size = 26 }) {
   return (
     <div style={{ width: '100%', height: '100%', display: 'grid', placeItems: 'center', background: `radial-gradient(circle at 50% 40%, ${C.surfaceHover}, ${C.bg})` }}>
       <ElvenStar size={size} color={C.textDim} strokeWidth={1.2} />
@@ -111,21 +71,6 @@ export function MediaTile({ media, width, sub, badge, badgeColor, corner }) {
   )
 }
 
-/** A person or character portrait as a link (to), with a line under it. */
-export function PortraitTile({ image, name, sub, to }) {
-  return (
-    <div style={{ minWidth: 0 }}>
-      <Link to={to} className="alf-x-tile" style={{ width: '100%' }}>
-        <div className="alf-x-tile-art" data-rail-art="" style={{ aspectRatio: '3 / 4' }}>
-          {image ? <img src={image} alt="" loading="lazy" /> : <ImageFallback />}
-        </div>
-        <div className="alf-x-tile-title">{name}</div>
-      </Link>
-      {sub && <div className="alf-x-tile-sub" style={{ fontFamily: FONT.story, fontStyle: 'italic', fontSize: 13, letterSpacing: 0 }}>{sub}</div>}
-    </div>
-  )
-}
-
 /** A horizontal strip that scrolls; arrows on devices with a mouse. */
 export function Rail({ children, label, bleed, isCompact }) {
   return <SharedRail bleed={bleed} label={label} colors={{ C, glass: '9,14,28' }} style={{ gap: isCompact ? 10 : 16 }}>{children}</SharedRail>
@@ -140,68 +85,6 @@ export function TileSkeletons({ count, width, isCompact }) {
           <div className="alf-x-shimmer" style={{ height: 11, width: '80%', marginTop: 9 }} />
         </div>
       ))}
-    </div>
-  )
-}
-
-export function MoreButton({ onClick, loading }) {
-  return (
-    <div style={{ display: 'flex', justifyContent: 'center', padding: '22px 0 6px' }}>
-      <button type="button" className="alf-x-btn" onClick={onClick} disabled={loading} aria-busy={loading || undefined} style={{ minHeight: 46, minWidth: 200 }}>
-        <span className={loading ? 'alf-busy-spin' : undefined} style={{ display: 'inline-flex' }}>
-          <ElvenStar size={14} color={C.gold} strokeWidth={1.8} />
-        </span>
-        {loading ? 'Loading…' : 'Show more'}
-      </button>
-    </div>
-  )
-}
-
-export function EmptyLine({ children }) {
-  return <div style={{ fontFamily: FONT.story, fontStyle: 'italic', fontSize: 17, color: C.textMuted, padding: '8px 2px' }}>{children}</div>
-}
-
-// ── Description text (see anilistMarkdown.js) ────────────────────────────────
-function Spoiler({ tokens }) {
-  const [open, setOpen] = useState(false)
-  if (!open) {
-    return (
-      <button type="button" className="alf-x-spoiler" onClick={() => setOpen(true)} aria-expanded="false">
-        Show spoiler
-      </button>
-    )
-  }
-  return <span className="alf-x-spoiler-open"><Tokens tokens={tokens} /></span>
-}
-
-export function Tokens({ tokens }) {
-  return tokens.map((tok, i) => {
-    if (tok.t === 'text') return <span key={i}>{tok.v}</span>
-    if (tok.t === 'b') return <strong key={i} style={{ color: C.text }}><Tokens tokens={tok.c} /></strong>
-    if (tok.t === 'i') return <em key={i}><Tokens tokens={tok.c} /></em>
-    if (tok.t === 'spoiler') return <Spoiler key={i} tokens={tok.c} />
-    if (tok.t === 'link') return tok.to ? <Link key={i} to={tok.to}><Tokens tokens={tok.c} /></Link> : <span key={i}><Tokens tokens={tok.c} /></span>
-    return null
-  })
-}
-
-/** A long description, clamped until "Read more". */
-export function Description({ tokens, length = 0 }) {
-  const [open, setOpen] = useState(false)
-  const long = length > 900
-  return (
-    <div>
-      <div className="alf-x-desc" style={{
-        fontSize: 15.5, color: C.textMuted, lineHeight: 1.85, whiteSpace: 'pre-line', maxWidth: '78ch', overflowWrap: 'anywhere',
-        ...(long && !open ? { maxHeight: '13em', overflow: 'hidden', WebkitMaskImage: 'linear-gradient(180deg, #000 70%, transparent)', maskImage: 'linear-gradient(180deg, #000 70%, transparent)' } : {}),
-      }}>
-        <Tokens tokens={tokens} />
-      </div>
-      {long && (
-        <button type="button" className="alf-x-btn" onClick={() => setOpen(o => !o)} aria-expanded={open} style={{ marginTop: 14 }}>
-          {open ? 'Show less' : 'Read more'}
-        </button>
-      )}
     </div>
   )
 }

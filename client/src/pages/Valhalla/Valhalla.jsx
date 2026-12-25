@@ -224,10 +224,10 @@ export default function Valhalla() {
             />
           )}
           {activePage === 'Character' && (
-            <CharacterPage key={selectedMangaId} characterId={selectedMangaId} onBack={handleBack} />
+            <CharacterPage key={selectedMangaId} id={selectedMangaId} onBack={handleBack} />
           )}
           {activePage === 'Person' && (
-            <PersonPage key={selectedMangaId} personId={selectedMangaId} onBack={handleBack} />
+            <PersonPage key={selectedMangaId} id={selectedMangaId} onBack={handleBack} />
           )}
           {activePage === 'Compare' && <CompareView />}
           {isStory && (

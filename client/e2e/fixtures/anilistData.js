@@ -271,8 +271,8 @@ export function staff(id) {
     dateOfDeath: { year: null, month: null, day: null },
     bloodType: null,
     siteUrl: null,
-    staffMedia: ({ page = 1, perPage = 25 } = {}) => connection(
-      allIds('ANIME').filter(mid => h(mid, id) % 4 === 0).slice(0, 8).map(mid => ({ edge: { staffRole: 'Director', node: media(mid) }, node: media(mid) })),
+    staffMedia: ({ page = 1, perPage = 25, type } = {}) => connection(
+      allIds(type || 'ANIME').filter(mid => h(mid, id) % 4 === 0).slice(0, 8).map(mid => ({ edge: { staffRole: 'Director', node: media(mid) }, node: media(mid) })),
       { page, perPage }),
     characterMedia: ({ page = 1, perPage = 25 } = {}) => connection(
       allIds('ANIME').filter(mid => h(mid, id + 1) % 5 === 0).slice(0, 6).map(mid => ({

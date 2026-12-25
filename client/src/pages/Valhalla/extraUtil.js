@@ -4,11 +4,12 @@ import { useEffect, useRef, useState } from 'react'
 import { readAdultPref } from './adultPref'
 import { getCover } from '../../utils/anilistSearch'
 
-/** Titles the reader may see: adult ones only if they opted in, and only ones with a cover. */
-export function visibleMedia(list) {
+/** What the reader may see: adult titles only if they opted in, and only ones with a cover. `mediaOf` finds an item's title. */
+export function visibleMedia(list, mediaOf = m => m) {
   const adult = readAdultPref()
   const seen = new Set()
-  return (list || []).filter(m => {
+  return (list || []).filter(item => {
+    const m = mediaOf(item)
     if (!m || seen.has(m.id)) return false
     if (m.isAdult && !adult) return false
     if (!getCover(m)) return false

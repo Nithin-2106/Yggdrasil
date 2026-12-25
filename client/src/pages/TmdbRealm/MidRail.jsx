@@ -1,9 +1,7 @@
 // Small building blocks shared by the TMDB realms' sections: a horizontal
-// rail of poster cards (Coming soon, a person's "Known for",
-// Info recommendations), its header, skeleton and
+// rail of poster cards (Coming soon, Info recommendations), its skeleton and
 // error notice. Every card is a real link to the title's Info page, so the
 // app-wide hover preview, middle-click and "open in new tab" all work.
-import { RuneStone, KnotRule } from './ornaments'
 import InfoLink from './InfoLink'
 import { itemTitle, itemDate, cardLabel } from './entryShared'
 import { tmdbPosterProps } from '../../utils/display'
@@ -15,30 +13,6 @@ import { FONT } from './fonts'
 
 const CARD = { compact: { w: 124, h: 178 }, full: { w: 156, h: 225 } }
 
-
-// ── Header ────────────────────────────────────────────────────────────────────
-export function RailHeader({ title, rune, action, isCompact, id }) {
-  const { C } = useRealm()
-  return (
-    <div style={{ marginBottom: isCompact ? 12 : 18 }}>
-      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: isCompact ? 8 : 14 }}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: isCompact ? 10 : 14, minWidth: 0 }}>
-          {rune && <RuneStone rune={rune} color={C.gold} size={isCompact ? 26 : 30} />}
-          <div style={{ minWidth: 0 }}>
-            <h2 id={id} style={{
-              fontFamily: FONT.display, fontSize: 15, fontWeight: 700,
-              letterSpacing: 'min(0.24em, var(--ls-max))', color: C.text, margin: 0,
-              textTransform: 'uppercase', overflowWrap: 'anywhere',
-            }}>{title}</h2>
-          </div>
-        </div>
-        {action}
-      </div>
-      <KnotRule color={C.gold} style={{ marginTop: 10 }} />
-    </div>
-  )
-}
-
 // ── Rail ──────────────────────────────────────────────────────────────────────
 export function Rail({ children, isCompact, label, bleed }) {
   const { C } = useRealm()
@@ -48,7 +22,7 @@ export function Rail({ children, isCompact, label, bleed }) {
 // ── Poster card ───────────────────────────────────────────────────────────────
 // `item`: a TMDB list item; `kind` 'tv' | 'movie'. `badge` sits on the poster
 // (top right), `sub` replaces the year/origin line.
-export function PosterCard({ item, kind = 'tv', isCompact, badge, sub, note, width, showType = true }) {
+export function PosterCard({ item, kind = 'tv', isCompact, badge, sub, note, width }) {
   const { C, TYPE_COLOR, Emblem, Filigree, typeLabel, realmType, words, hasOrigin } = useRealm()
   const myList = useMyList()
   const entry = myList.find(kind, item.id)
@@ -70,12 +44,12 @@ export function PosterCard({ item, kind = 'tv', isCompact, badge, sub, note, wid
             ? <img {...tmdbPosterProps(item.poster_path, `${w}px`)} alt="" loading="lazy" decoding="async" style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }} />
             : <div style={{ width: '100%', height: '100%', display: 'grid', placeItems: 'center' }}><Emblem size={28} color={C.textDim} strokeWidth={1.2} /></div>}
           <div aria-hidden="true" style={{ position: 'absolute', inset: 0, background: `linear-gradient(180deg, rgba(${C.rgb.shade},0.45), transparent 28%, transparent 62%, rgba(${C.rgb.shade},0.75))` }} />
-          {showType && type && (
+          {type && (
             <span aria-hidden="true" style={{ ...chip(tColor, C), top: 7, left: 7 }}>{typeLabel(type, true)}</span>
           )}
           {badge && <span style={{ ...chip(C.gold, C), bottom: 7, right: 7, fontSize: 'max(9.5px, var(--fs-badge))' }}>{badge}</span>}
           {!badge && rating && <span aria-hidden="true" style={{ ...chip(C.gold, C), bottom: 7, right: 7, fontWeight: 700 }}>★ {rating}</span>}
-          <ListStatusChip entry={entry} compact={isCompact} style={{ top: !(showType && type) ? 7 : isCompact ? 30 : 33, left: 7 }} />
+          <ListStatusChip entry={entry} compact={isCompact} style={{ top: !type ? 7 : isCompact ? 30 : 33, left: 7 }} />
           <span className="mid-pcard-glow" aria-hidden="true" />
           <span className="mid-pcard-corners" aria-hidden="true"><Filigree color={tColor} size={isCompact ? 10 : 13} opacity={0.9} /></span>
         </div>

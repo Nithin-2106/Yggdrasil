@@ -11,7 +11,7 @@ export default function ArchiveCard({ item, color, poster, entryStatus, statusSt
       to={to}
       className="ar-card"
       style={{ '--tc': color }}
-      aria-label={entryStatus ? `${title}, in your list: ${entryStatus}` : title}
+      aria-label={[title, item.part, entryStatus && `in your list: ${entryStatus}`].filter(Boolean).join(', ')}
     >
       <span className="ar-art">
         {poster?.src ? <img {...poster} alt="" loading="lazy" decoding="async" /> : <span className="ar-noart"><Emblem size={30} color="currentColor" strokeWidth={1.2} /></span>}

@@ -50,10 +50,21 @@ const characterQuery = withInfo => `
   }
 `
 
-/** A character (page 1 includes the profile; later pages only appearances). */
-export function fetchCharacter(id, page = 1) {
-  return anilistFetchCached(characterQuery(page === 1), { id, page }, { ttl: 6 * HOUR })
-    .then(d => d?.Character || null)
+const pageOf = (list, toItem) => ({
+  items: (list?.edges || []).filter(e => e?.node).map(toItem),
+  hasNext: !!list?.pageInfo?.hasNextPage,
+})
+const appearances = c => pageOf(c?.media, e => ({ media: e.node, role: e.characterRole }))
+
+/** Resolves { character, works: { items, hasNext } }, or null when AniList has no such id. */
+export async function fetchCharacter(id) {
+  const { Character: c } = reached(await anilistFetchCached(characterQuery(true), { id: Number(id), page: 1 }, { ttl: 6 * HOUR }))
+  return c ? { character: c, works: appearances(c) } : null
+}
+
+/** One more page of a character's manga. */
+export async function fetchCharacterMedia(id, page) {
+  return appearances(reached(await anilistFetchCached(characterQuery(false), { id: Number(id), page }, { ttl: 6 * HOUR })).Character)
 }
 
 // ── Person (staff) ───────────────────────────────────────────────────────────
@@ -66,7 +77,7 @@ const staffQuery = withInfo => `
       image { large }
       description(asHtml: false)
       primaryOccupations
-      gender age
+      gender age bloodType languageV2
       dateOfBirth { year month day }
       dateOfDeath { year month day }
       yearsActive
@@ -80,9 +91,17 @@ const staffQuery = withInfo => `
   }
 `
 
-export function fetchStaff(id, page = 1) {
-  return anilistFetchCached(staffQuery(page === 1), { id, page }, { ttl: 6 * HOUR })
-    .then(d => d?.Staff || null)
+const credits = p => pageOf(p?.staffMedia, e => ({ media: e.node, roles: e.staffRole ? [e.staffRole] : [] }))
+
+/** Resolves { person, works: { items, hasNext } }, or null when AniList has no such id. */
+export async function fetchPerson(id) {
+  const { Staff: p } = reached(await anilistFetchCached(staffQuery(true), { id: Number(id), page: 1 }, { ttl: 6 * HOUR }))
+  return p ? { person: p, works: credits(p) } : null
+}
+
+/** One more page of a person's manga. */
+export async function fetchPersonMedia(id, page) {
+  return credits(reached(await anilistFetchCached(staffQuery(false), { id: Number(id), page }, { ttl: 6 * HOUR })).Staff)
 }
 
 // `anilistFetchCached` resolves null when AniList couldn't be reached; turn

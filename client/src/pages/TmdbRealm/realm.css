@@ -38,14 +38,12 @@
   .mid-root input, .mid-root select, .mid-root textarea { font-size: 16px !important; }
 }
 
-/* ---------------- newer sections: rails, person, episodes ---------------- */
+/* ---------------- newer sections: rails, episodes ---------------- */
 .mid-pcard-art { transition: border-color .25s ease, box-shadow .25s ease; }
 .mid-pcard-title { transition: color .2s ease; }
 @media (hover: hover) {
   .mid-pcard:hover .mid-pcard-art { border-color: color-mix(in srgb, var(--pc, var(--mid-sea)) 65%, transparent) !important; box-shadow: 0 18px 40px rgba(0,0,0,.6), 0 0 24px color-mix(in srgb, var(--pc, var(--mid-sea)) 22%, transparent) !important; }
   .mid-pcard:hover .mid-pcard-title { color: var(--mid-text) !important; }
-  .mid-hover-row:hover { background: rgba(255,255,255,.035) !important; }
-  .mid-pill-link:hover { border-color: currentColor !important; background: rgba(var(--mid-raised),.92) !important; }
 }
 .mid-pcard a:focus-visible .mid-pcard-art { border-color: var(--mid-gold) !important; }
 /* Poster cards in rails (PosterCard): the whole card lifts, the art glows from

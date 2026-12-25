@@ -84,6 +84,28 @@ for (const realm of REALMS) {
       await expect(main.getByRole('row').filter({ hasText: /1\s*\/\s*\d+/ })).toHaveCount(1)
     })
 
+    test('people and characters share one layout, and a wrong link says so', async ({ page }) => {
+      for (const [kind, id] of [['Person', realm.personId], ['Character', realm.characterId]]) {
+        if (!id) continue // TMDB has no character pages
+        await page.goto(`${realm.path}?page=${kind}&id=${id}`)
+        await expect(page.getByRole('heading', { name: kind.toUpperCase(), level: 1 })).toBeVisible()
+        await expect(page.locator('.pf .nf-poster img')).toBeVisible()
+        await expect(page.locator('.pf-facts dt', { hasText: 'Birthday' })).toBeVisible()
+        await expect(page.getByRole('region', { name: 'About' })).toContainText('used by the end-to-end tests')
+        // Their titles, last on the page, each with the part they had in it
+        const works = page.locator('.pf .nf-section').last()
+        await expect(works.locator('.ar-card').first()).toBeVisible()
+        expect(await works.locator('.ar-detail').count()).toBe(await works.locator('.ar-card').count())
+        await works.locator('.ar-card').first().click()
+        await expect(page).toHaveURL(/page=Info/)
+        await page.goBack()
+        await expect(page.locator('.pf .nf-hero')).toBeVisible()
+      }
+      await page.goto(`${realm.path}?page=Person&id=nobody`)
+      await expect(page.getByRole('alert')).toContainText('This link leads nowhere')
+      await expect(page.getByRole('button', { name: 'Back', exact: true })).toBeVisible()
+    })
+
     test('search → Info → add to My List, edit, delete and undo', async ({ page, signedIn: _ }) => {
       await page.goto(realm.path)
       const nav = page.getByRole('navigation', { name: `${realm.name} navigation` })

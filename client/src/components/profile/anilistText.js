@@ -27,11 +27,12 @@ function decode(s) {
 export function tidyDescription(raw) {
   if (!raw) return ''
   let s = String(raw).replace(/\r\n?/g, '\n')
-  s = s.replace(/<br\s*\/?>/gi, '\n')
+  s = s.replace(/<br\s*\/?>/gi, '\n').replace(/<\/p>\s*<p>/gi, '\n\n')
   // img220(url), img(url), youtube(id), webm(url)
   s = s.replace(/\b(?:img\d*%?|youtube|webm)\s*\([^)]*\)/gi, '')
   s = s.replace(/<\/?[a-z][^>]*>/gi, '')
   s = s.replace(/~~~/g, '')
+  s = s.replace(/^#{1,6}\s+/gm, '').replace(/^\s*[-*_]{3,}\s*$/gm, '') // headings, rules
   s = decode(s)
   s = s.replace(/[ \t]+\n/g, '\n').replace(/\n{3,}/g, '\n\n')
   return s.trim()
@@ -39,29 +40,31 @@ export function tidyDescription(raw) {
 
 const ANILIST_PATH = /^https?:\/\/(?:www\.)?anilist\.co\/(anime|manga|character|staff)\/(\d+)/i
 
-/** An AniList URL as a path inside this app, else null. */
-export function internalPath(url) {
+/** An AniList URL as a path inside this app, else null. `home`: the realm its people open in. */
+export function internalPath(url, home = '/alfheim') {
   const m = ANILIST_PATH.exec(String(url || '').trim())
   if (!m) return null
   const [, kind, id] = m
   switch (kind.toLowerCase()) {
     case 'anime': return `/alfheim?page=Info&id=${id}`
     case 'manga': return `/valhalla?page=Info&id=${id}`
-    case 'character': return `/alfheim?page=Character&id=${id}`
-    case 'staff': return `/alfheim?page=Person&id=${id}`
+    case 'character': return `${home}?page=Character&id=${id}`
+    case 'staff': return `${home}?page=Person&id=${id}`
     default: return null
   }
 }
 
 const INLINE = [
-  { t: 'link', re: /\[([^\]\n]+)\]\(([^)\s]+)\)/ },
+  // (some are written with a space or a line break before the address, and an
+  // address can hold brackets of its own)
+  { t: 'link', re: /\[([^\]\n]+)\]\(\s*((?:[^()\s]|\([^()\s]*\))+)\s*\)/ },
   { t: 'b', re: /__(?=\S)([\s\S]*?\S)__/ },
   { t: 'b', re: /\*\*(?=\S)([\s\S]*?\S)\*\*/ },
   { t: 'i', pre: true, re: /(^|[^\w_])_(?=\S)([^_\n]*?\S)_(?![\w_])/ },
   { t: 'i', pre: true, re: /(^|[^\w*])\*(?=\S)([^*\n]*?\S)\*(?![\w*])/ },
 ]
 
-function inline(s, depth = 0) {
+function inline(s, home, depth = 0) {
   const out = []
   let rest = s
   while (rest) {
@@ -79,26 +82,26 @@ function inline(s, depth = 0) {
     const start = m.index + (p.pre ? m[1].length : 0)
     const inner = p.pre ? m[2] : m[1]
     if (start > 0) out.push({ t: 'text', v: rest.slice(0, start) })
-    if (p.t === 'link') out.push({ t: 'link', to: internalPath(m[2]), c: inline(m[1], depth + 1) })
-    else out.push({ t: p.t, c: inline(inner, depth + 1) })
+    if (p.t === 'link') out.push({ t: 'link', to: internalPath(m[2], home), c: inline(m[1], home, depth + 1) })
+    else out.push({ t: p.t, c: inline(inner, home, depth + 1) })
     rest = rest.slice(m.index + m[0].length)
   }
   return out
 }
 
 /** Tokens for a piece of text, spoilers first, then inline marks. */
-function tokenize(text) {
+function tokenize(text, home) {
   const out = []
   const re = /~!([\s\S]*?)!~/g
   let last = 0
   let m
   while ((m = re.exec(text))) {
-    if (m.index > last) out.push(...inline(text.slice(last, m.index)))
+    if (m.index > last) out.push(...inline(text.slice(last, m.index), home))
     const inner = m[1].trim()
-    if (inner) out.push({ t: 'spoiler', c: inline(inner) })
+    if (inner) out.push({ t: 'spoiler', c: inline(inner, home) })
     last = m.index + m[0].length
   }
-  if (last < text.length) out.push(...inline(text.slice(last)))
+  if (last < text.length) out.push(...inline(text.slice(last), home))
   // A spoiler AniList left unclosed would otherwise show its "~!" marks
   return out.map(tok => (tok.t === 'text' ? { ...tok, v: tok.v.replace(/~!|!~/g, '') } : tok))
 }
@@ -108,11 +111,12 @@ const FACT = /^\s*__([^_\n]{1,40}?)\s*(?::\s*__|__\s*:)\s*(.+?)\s*$/
 
 /**
  * Splits a description into the "__Height:__ 176cm" facts AniList puts at
- * its top and the text after them: { facts: [{ label, value: tokens }], body: tokens }.
+ * its top and the text after them:
+ * { facts: [{ label, value: tokens }], body: tokens, length }.
  */
-export function parseDescription(raw) {
+export function parseDescription(raw, home) {
   const s = tidyDescription(raw)
-  if (!s) return { facts: [], body: [] }
+  if (!s) return { facts: [], body: [], length: 0 }
   const lines = s.split('\n')
   const facts = []
   let i = 0
@@ -121,8 +125,8 @@ export function parseDescription(raw) {
     if (!line.trim()) continue
     const m = FACT.exec(line)
     if (!m) break
-    facts.push({ label: m[1].trim(), value: tokenize(m[2]) })
+    facts.push({ label: m[1].trim(), value: tokenize(m[2], home) })
   }
   const body = lines.slice(i).join('\n').trim()
-  return { facts, body: tokenize(body) }
+  return { facts, body: tokenize(body, home), length: body.length }
 }

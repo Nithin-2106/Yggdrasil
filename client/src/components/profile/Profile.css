@@ -1,0 +1,56 @@
+/* A character's or person's page (components/profile), the same in every
+   realm. Its box, headings and people are the Info page's (Info.css), its
+   titles the Archive's cards (Archive.css). */
+.pf .pf-back { min-height: 44px; margin-bottom: 20px; padding: 0 18px 0 13px; }
+.pf .nf-hero { margin-bottom: var(--nf-gap); }
+.pf-photo { position: relative; display: grid; gap: 12px; min-width: 0; }
+.pf-photos { display: flex; gap: 8px; overflow-x: auto; padding: 2px; }
+.pf-photos button { flex: none; width: 44px; height: 60px; padding: 0; border-radius: 6px; overflow: hidden; border: 1px solid rgba(255, 255, 255, .14); opacity: .65; transition: opacity .2s, border-color .2s; }
+.pf-photos button:hover { opacity: 1; }
+.pf-photos button[aria-pressed="true"] { opacity: 1; border-color: var(--yf-gold); }
+.pf-photos img { width: 100%; height: 100%; object-fit: cover; }
+.pf-native { margin-top: 8px !important; font-size: 17px; line-height: 1.4; color: var(--yf-muted); overflow-wrap: anywhere; }
+.pf-loved { display: flex; align-items: center; gap: 8px; font-size: 14.5px; color: var(--yf-muted); }
+.pf-loved .yf-i { width: 17px; height: 17px; color: var(--yf-red); }
+.pf-loved b { font: 700 17px/1 "Cinzel", Georgia, serif; color: var(--yf-text); }
+.pf-facts { display: grid; grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); gap: 10px; }
+.pf-facts > div { min-width: 0; padding: 12px 14px; border-radius: 8px; border: 1px solid rgba(255, 255, 255, .09); background: rgba(var(--nf-shade), .5); }
+.pf-facts dt { margin-bottom: 4px; font-size: 13px; color: var(--yf-dim); }
+.pf-facts dd { font-size: 15px; font-weight: 600; line-height: 1.4; color: var(--yf-text); overflow-wrap: anywhere; }
+
+.pf :is(.nf-story, .pf-facts) a { color: var(--yf-accent); text-underline-offset: 3px; }
+.pf .nf-story strong { color: var(--yf-text); }
+.pf .pf-spoiler { display: inline-block; min-height: 30px; margin: 2px 0; padding: 0 11px; border-radius: 4px; font: 700 12.5px/1.2 "Cinzel", Georgia, serif; color: var(--yf-red); border: 1px dashed color-mix(in srgb, var(--yf-red) 45%, transparent); background: var(--yf-red-soft); }
+.pf .nf-main h2 ~ .pf-spoiler { margin-top: 12px; }
+.pf .pf-spoiled { color: color-mix(in srgb, var(--yf-red) 60%, var(--yf-text)); }
+
+.pf-filters { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 22px; }
+.pf-filters button { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 16px; border-radius: 5px; font: 700 13.5px/1.2 "Cinzel", Georgia, serif; color: var(--yf-muted); border: 1px solid rgba(255, 255, 255, .14); background: rgba(255, 255, 255, .035); transition: border-color .2s, color .2s; }
+.pf-filters button:hover { color: var(--yf-text); border-color: var(--yf-gold); }
+.pf-filters button[aria-pressed="true"] { color: var(--yf-gold); border-color: var(--yf-gold); background: var(--yf-gold-soft); }
+.pf-filters small { font-size: 12.5px; opacity: .75; }
+.pf .ar-grid { margin-bottom: 0; }
+.pf .pf-more { padding: 26px 0 0; }
+/* wide enough for a "Supporting" tag */
+.pf .nf-people { grid-template-columns: repeat(auto-fill, minmax(122px, 1fr)); }
+.pf-empty { font: italic 18px/1.4 "Cormorant Garamond", Georgia, serif; color: var(--yf-muted); }
+/* a part can need two lines, where the Archive's counts never do */
+.pf .ar-meta { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; font-size: 13px; line-height: 1.4; }
+.pf .ar-dot { display: inline-block; vertical-align: middle; margin: 0 7px; }
+.pf .ar-detail { font-family: inherit; font-size: inherit; letter-spacing: 0; white-space: normal; overflow-wrap: anywhere; opacity: 1; }
+.pf .rail .ar-card { flex: 0 0 156px; }
+
+@media (max-width: 860px) {
+  .pf .nf-hero { padding-bottom: 38px; }
+  .pf .nf-people { grid-template-columns: repeat(auto-fill, minmax(100px, 1fr)); }
+  .pf-photo { justify-items: center; max-width: 100%; }
+  .pf-photos { max-width: min(100%, 320px); }
+  .pf-loved { justify-content: center; }
+  .pf-facts { width: 100%; grid-template-columns: repeat(auto-fill, minmax(132px, 1fr)); text-align: left; }
+  .pf .pf-spoiler { min-height: 44px; }
+  .pf .rail .ar-card { flex-basis: 124px; }
+  /* narrow cards: the year, and their part under it */
+  .pf .ar-meta { display: block; }
+  .pf .ar-dot { display: none; }
+  .pf .ar-detail { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+}

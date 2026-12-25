@@ -1,40 +1,15 @@
-// Building blocks for Valhalla's newer pages and panels: section headings,
-// cover cards (real links to the Info page, so the app-wide hover preview
-// and "open in new tab" work), horizontal rails, portraits and skeletons.
+// Building blocks for Valhalla's rows: cover cards (real links to the Info
+// page, so the app-wide hover preview and "open in new tab" work), horizontal
+// rails and skeletons.
 import { Link } from 'react-router-dom'
 import { C, FONT, TYPE_COLOR } from './theme'
-import { RuneStone, KnotRule, ShieldEmblem, Filigree } from './ornaments'
+import { ShieldEmblem, Filigree } from './ornaments'
 import { infoPath, apiPosterProps, cardCover } from './links'
 import { detectMangaType, getTitle, formatScore } from '../../utils/anilistSearch'
 import { useListEntry } from './listIndex'
 import { InListChip } from './quickActions'
 import SharedRail from '../../components/Rail'
 import './extras.css'
-
-// ── Section heading ──────────────────────────────────────────────────────────
-export function SectionHead({ title, rune, count, isCompact }) {
-  return (
-    <div style={{ marginBottom: isCompact ? 14 : 20 }}>
-      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: isCompact ? 10 : 14 }}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: isCompact ? 10 : 14, minWidth: 0 }}>
-          {rune && <RuneStone rune={rune} color={C.gold} size={isCompact ? 26 : 30} />}
-          <h2 style={{
-            fontFamily: FONT.display, fontSize: 15, fontWeight: 700,
-            letterSpacing: 'min(0.26em, var(--ls-max))', color: C.text, margin: 0,
-            textTransform: 'uppercase', minWidth: 0, overflowWrap: 'anywhere',
-          }}>{title}</h2>
-          {count > 0 && (
-            <span style={{
-              fontSize: 'max(11px, var(--fs-min))', color: C.primary, fontFamily: FONT.display, fontWeight: 600,
-              border: `1px solid ${C.primary}44`, padding: '2px 9px', borderRadius: 999, background: C.primarySoft,
-            }}>{count}</span>
-          )}
-        </div>
-      </div>
-      <KnotRule color={C.gold} style={{ marginTop: 12 }} />
-    </div>
-  )
-}
 
 function PosterPlaceholder({ size = 28 }) {
   return (
@@ -99,7 +74,7 @@ export function CoverCard({ item, width, sub, corner, isCompact, label }) {
   )
 }
 
-export function SkeletonCard({ width }) {
+function SkeletonCard({ width }) {
   return (
     <div style={{ width: width || 'auto', flexShrink: 0, minWidth: 0 }} aria-hidden="true">
       <div className="val-x-shimmer" style={{ aspectRatio: '2 / 3', borderRadius: 12 }} />
@@ -118,40 +93,6 @@ export function RailSkeleton({ count, width, isCompact }) {
   return (
     <div style={{ display: 'flex', gap: isCompact ? 10 : 16, overflow: 'hidden', padding: '6px 2px' }} aria-hidden="true">
       {Array.from({ length: count }, (_, i) => <SkeletonCard key={i} width={width} />)}
-    </div>
-  )
-}
-
-// ── Buttons ──────────────────────────────────────────────────────────────────
-export function ShowMoreButton({ onClick, busy }) {
-  return (
-    <button type="button" className="val-x-btn" onClick={onClick} disabled={busy} aria-busy={busy || undefined}>
-      <ShieldEmblem size={13} color={C.gold} strokeWidth={2} style={busy ? { animation: 'val-x-turn 2.4s linear infinite' } : undefined} />
-      {busy ? 'Seeking more…' : 'Show more'}
-    </button>
-  )
-}
-
-export function BackButton({ onBack }) {
-  if (!onBack) return null
-  return (
-    <div style={{ marginBottom: 26 }}>
-      <button type="button" className="val-x-back" onClick={onBack}>
-        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true"><path d="M15 5l-7 7 7 7" /></svg>
-        BACK
-      </button>
-    </div>
-  )
-}
-
-/** A small fact tile (label over value), as on the Info page. */
-export function FactTile({ label, rune, children }) {
-  return (
-    <div style={{ padding: '14px 16px', borderRadius: 12, background: 'rgba(26,18,14,0.6)', border: '1px solid rgba(255,255,255,0.07)', minWidth: 0 }}>
-      <div style={{ fontSize: 'max(9.5px, var(--fs-min))', letterSpacing: 'min(0.28em, var(--ls-max))', color: C.textMuted, fontFamily: FONT.display, fontWeight: 600, textTransform: 'uppercase', marginBottom: 6, display: 'flex', gap: 6 }}>
-        {rune && <span aria-hidden="true" style={{ color: C.gold }}>{rune}</span>}{label}
-      </div>
-      <div style={{ fontSize: 14, color: C.text, fontWeight: 600, overflowWrap: 'anywhere' }}>{children}</div>
     </div>
   )
 }

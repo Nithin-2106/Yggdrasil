@@ -4,14 +4,15 @@ import { Link } from 'react-router-dom'
 
 const FIRST = 12
 
-function Person({ p, look: { C, Emblem } }) {
+export function Person({ p, look: { C, Emblem } }) {
+  const tag = p.tag || (p.main && 'Main')
   const Top = p.to ? Link : 'div', Sub = p.subTo ? Link : 'span'
   return (
     <li className="nf-person">
-      <Top {...(p.to ? { to: p.to, 'aria-label': p.main ? `${p.name}, main character` : p.name } : {})}>
+      <Top {...(p.to ? { to: p.to, 'aria-label': p.main ? `${p.name}, main character` : p.tag ? `${p.name}, ${p.tag.toLowerCase()}` : p.name } : {})}>
         <span className="nf-face">
           {p.image ? <img src={p.image} alt="" loading="lazy" decoding="async" /> : <span className="nf-nocover"><Emblem size={26} color={C.textDim} strokeWidth={1.2} /></span>}
-          {p.main && <em>Main</em>}
+          {tag && <em>{tag}</em>}
         </span>
         <b>{p.name}</b>
       </Top>

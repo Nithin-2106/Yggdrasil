@@ -1,7 +1,5 @@
-/* Alfheim: styles for the newer pages and sections (Character, Person,
-   Dashboard coming soon, Info
-   episodes and recommendations). Palette values
-   mirror theme.js. */
+/* Alfheim: the Dashboard's Coming soon row, and the Info page's episodes and
+   recommendations. Palette values mirror theme.js. */
 
 .alf-x-btn {
   display: inline-flex; align-items: center; justify-content: center; gap: 8px; box-sizing: border-box;
@@ -37,46 +35,8 @@
 /* skeletons */
 .alf-x-shimmer { background: linear-gradient(110deg, #0E1526 30%, #152039 50%, #0E1526 70%); background-size: 200% 100%; animation: shimmer 1.6s infinite; border-radius: 10px; }
 
-/* section heading */
-.alf-x-head { margin-bottom: 16px; }
-.alf-x-head-row { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 10px 14px; }
-.alf-x-head h2 { font-family: "Cinzel", Georgia, serif; font-size: 15px; font-weight: 700; letter-spacing: min(0.24em, var(--ls-max)); color: #EEF3F8; margin: 0; text-transform: uppercase; overflow-wrap: anywhere; }
-.alf-x-count { font-size: max(11px, var(--fs-min)); color: #7DF2C4; font-family: "Cinzel", Georgia, serif; font-weight: 600; border: 1px solid rgba(125,242,196,.27); padding: 2px 9px; border-radius: 999px; background: rgba(125,242,196,0.12); }
-@media (max-width: 1023px) { .alf-x-head h2 { font-size: 13px; letter-spacing: min(0.16em, var(--ls-max)); } }
-
-/* spoilers in descriptions */
-.alf-x-spoiler { display: inline; padding: 1px 10px; margin: 0 2px; border-radius: 999px; cursor: pointer; font-family: "Cinzel", Georgia, serif; font-size: max(10px, var(--fs-min)); font-weight: 700; letter-spacing: min(0.14em, var(--ls-max)); text-transform: uppercase; color: #FF8A9A; background: rgba(255,138,154,.1); border: 1px solid rgba(255,138,154,.35); line-height: 2; }
-.alf-x-spoiler-open { background: rgba(255,138,154,.08); border-bottom: 1px dashed rgba(255,138,154,.5); }
-.alf-x-desc a { color: #7DF2C4; text-decoration: none; border-bottom: 1px solid rgba(125,242,196,.35); }
-.alf-x-desc a:hover { border-bottom-color: #7DF2C4; }
-
-/* profile pages (Character / Person) */
-.alf-x-profile { display: grid; grid-template-columns: minmax(0, 260px) minmax(0, 1fr); gap: 44px; align-items: start; }
-.alf-x-profile-img { width: 100%; aspect-ratio: 3 / 4; border-radius: 16px; overflow: hidden; background: #0E1526; border: 1px solid rgba(242,207,126,0.4); box-shadow: 0 26px 60px rgba(0,0,0,.7); }
-.alf-x-profile-img img { width: 100%; height: 100%; object-fit: cover; display: block; }
-.alf-x-facts { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; margin: 0; }
-.alf-x-fact { padding: 12px 14px; border-radius: 12px; background: rgba(14,21,38,0.6); border: 1px solid rgba(255,255,255,0.07); min-width: 0; }
-.alf-x-fact dt { font-size: max(9.5px, var(--fs-min)); letter-spacing: min(0.26em, var(--ls-max)); color: #A9B8CC; font-family: "Cinzel", Georgia, serif; font-weight: 600; text-transform: uppercase; margin-bottom: 6px; }
-.alf-x-fact dd { margin: 0; font-size: 14px; color: #EEF3F8; font-weight: 600; overflow-wrap: anywhere; }
-.alf-x-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 22px 16px; }
-@media (max-width: 1023px) {
-  .alf-x-profile { grid-template-columns: minmax(0, 1fr); gap: 24px; }
-  .alf-x-profile-img { width: 200px; margin: 0 auto; }
-  .alf-x-names { text-align: center; }
-  .alf-x-names > div { justify-content: center; }
-  button.alf-x-spoiler { min-height: 36px; }
-  .alf-x-grid { grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); gap: 18px 10px; }
-}
-
-/* segmented switches (tabs, language) */
-.alf-x-seg { display: inline-flex; flex-wrap: wrap; gap: 4px; padding: 4px; border-radius: 22px; background: linear-gradient(180deg, rgba(21,32,57,0.7), rgba(14,21,38,0.55)); border: 1px solid rgba(255,255,255,0.07); max-width: 100%; box-sizing: border-box; }
-.alf-x-seg button { min-height: 36px; padding: 0 16px; border-radius: 999px; border: 1px solid transparent; background: transparent; color: #A9B8CC; cursor: pointer; font-family: "Cinzel", Georgia, serif; font-size: max(10.5px, var(--fs-min)); font-weight: 700; letter-spacing: min(0.16em, var(--ls-max)); text-transform: uppercase; display: inline-flex; align-items: center; gap: 7px; -webkit-tap-highlight-color: transparent; touch-action: manipulation; }
-.alf-x-seg button:hover { color: #EEF3F8; }
-.alf-x-seg button[aria-pressed="true"] { color: #F2CF7E; background: rgba(242,207,126,0.14); border-color: rgba(242,207,126,0.4); }
-
 @media (pointer: coarse) {
   .alf-x-btn { min-height: 44px; }
-  .alf-x-seg button { min-height: 44px; }
 }
 
 /* Info: episode list */

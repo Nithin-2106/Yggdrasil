@@ -1,7 +1,5 @@
-/* Valhalla: cards, rails and portraits for the
-   newer pages. Palette values mirror theme.js. */
+/* Valhalla: cover cards and their skeletons. Palette values mirror theme.js. */
 
-@keyframes val-x-turn { to { transform: rotate(360deg); } }
 @keyframes val-x-shimmer { 0% { background-position: -200% 0; } 100% { background-position: 200% 0; } }
 
 .val-x-shimmer {
@@ -39,38 +37,6 @@
   .val-x-card:hover .val-x-card-title { color: #F6EFE8; }
 }
 .val-x-card:focus-within .val-x-card-title { color: #F6EFE8; }
-
-/* ── links and buttons ── */
-.val-x-btn {
-  display: inline-flex; align-items: center; justify-content: center; gap: 10px; min-height: 44px; padding: 0 26px; border-radius: 999px;
-  font-family: "Cinzel", Georgia, serif; font-size: max(11px, var(--fs-min)); font-weight: 600; letter-spacing: min(0.2em, var(--ls-max)); text-transform: uppercase;
-  color: #F5CF78; background: rgba(245,207,120,0.14); border: 1px solid rgba(245,207,120,0.28); cursor: pointer;
-}
-.val-x-btn:hover:not(:disabled) { border-color: rgba(245,207,120,0.7); }
-.val-x-btn:disabled { opacity: .65; cursor: wait; }
-.val-x-back {
-  font-family: "Cinzel", Georgia, serif; font-size: max(11px, var(--fs-min)); font-weight: 600; letter-spacing: min(0.24em, var(--ls-max)); color: #C2B3A6;
-  background: rgba(26,18,14,0.6); border: 1px solid rgba(255,255,255,0.08); border-radius: 999px; cursor: pointer;
-  padding: 0 18px 0 14px; min-height: 38px; display: inline-flex; align-items: center; gap: 8px; transition: color .2s, border-color .2s;
-}
-.val-x-back:hover { color: #F5CF78; border-color: rgba(245,207,120,0.28); }
-.val-x-chip {
-  display: inline-flex; align-items: center; gap: 6px; min-height: 36px; padding: 0 14px; border-radius: 999px; box-sizing: border-box; cursor: pointer;
-  font-family: "Cinzel", Georgia, serif; font-size: max(10.5px, var(--fs-min)); font-weight: 600; letter-spacing: min(0.12em, var(--ls-max)); text-transform: uppercase; white-space: nowrap;
-  color: #C2B3A6; background: rgba(16,11,8,0.6); border: 1px solid rgba(245,207,120,0.2); text-decoration: none; transition: color .2s, border-color .2s, background .2s;
-}
-.val-x-chip:hover { color: #F6EFE8; border-color: rgba(245,207,120,0.55); }
-.val-x-chip[aria-pressed="true"] {
-  color: #F5CF78; background: rgba(245,207,120,0.14); border-color: rgba(245,207,120,0.6);
-}
-
-
-/* Touch screens: every control at least 44px */
-@media (pointer: coarse) {
-  .val-x-chip, .val-x-back { min-height: 44px; }
-  .val-x-textbtn { min-height: 44px; }
-  .val-x-spoiler { min-height: 44px; }
-}
 
 @media (prefers-reduced-motion: reduce) {
   .val-x-card-link, .val-x-poster, .val-x-poster > img { transition: none !important; }

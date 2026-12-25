@@ -34,7 +34,7 @@ function PageTitle({ activePage, film = false }) {
   const title =
     activePage === 'Search' ? 'SEARCH'     :
     activePage === 'Info'   ? (film ? words.film : words.series).toUpperCase() + ' INFO' :
-    activePage === 'Person' ? 'CAST & CREW' :
+    activePage === 'Person' ? 'PERSON' :
     activePage.toUpperCase()
 
   return (
@@ -220,7 +220,7 @@ export default function RealmApp({ realm }) {
             <SearchPage recents={recentSearches} />
           )}
           {activePage === 'Person' && (
-            <PersonPage key={selectedDramaId} personId={selectedDramaId} onBack={handleBack} />
+            <PersonPage key={selectedDramaId} id={selectedDramaId} onBack={handleBack} />
           )}
           {activePage === 'Compare' && (
             <RealmCompare />
