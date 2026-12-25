@@ -9,8 +9,11 @@ import MangaTop10 from '../_lib/models/MangaTop10.js'
 import HistoryEvent from '../_lib/models/HistoryEvent.js'
 import { MEDIA_MODELS, MEDIA_TYPES, EXTERNAL_ID, hasTmdbKind } from '../_lib/models/mediaModels.js'
 import { MEDIA_SCHEMAS } from '../_lib/schemas/media.js'
-import { byRealmAndRegion } from '../_lib/schemas/top10.js'
 import { requireAuth } from '../_lib/auth.js'
+import { connectDB } from '../_lib/mongodb.js'
+import Backup from '../_lib/models/Backup.js'
+import { buildBackup, openCopy, openUpload, restore, runMonthly, saveCopy } from '../_lib/backup.js'
+import { smartListSchema, MAX_SMART_LISTS } from '../_lib/schemas/smartLists.js'
 import { validateBody, ValidationError } from '../_lib/validate.js'
 import { rateLimitKey, countRecentAttempts, recordAttempt, removeAttempts } from '../_lib/rateLimit.js'
 import { HttpError, issueCode, consumeCode, CODE_TTL_MIN } from '../_lib/codes.js'
@@ -41,37 +44,7 @@ const passwordSchema = z.object({
 const emailStartSchema = z.object({ newEmail: emailField, password: z.string().max(72).optional().default('') })
 const emailConfirmSchema = z.object({ newEmail: emailField, code: z.string().trim().regex(/^\d{6}$/, 'Enter the 6-digit code from the email') })
 const deleteSchema = z.object({ password: z.string().max(72).optional().default(''), confirm: z.string() })
-// Saved filters ("smart lists") for My List. Validated here so the stored
-// shape is always what the realms expect.
-const num = (min, max) => z.number().min(min).max(max).nullable().optional()
-const smartListSchema = z.object({
-  id: z.string().trim().min(1).max(40),
-  realm: z.enum(MEDIA_TYPES),
-  name: z.string().trim().min(1, 'Give the list a name').max(40, 'Names can be at most 40 characters'),
-  rules: z.object({
-    statuses: z.array(z.string().trim().min(1).max(30)).max(5).optional().default([]),
-    tags: z.array(z.string().trim().min(1).max(50)).max(15).optional().default([]),
-    tagMode: z.enum(['any', 'all']).optional().default('any'),
-    genres: z.array(z.string().trim().min(1).max(50)).max(15).optional().default([]),
-    formats: z.array(z.string().trim().min(1).max(30)).max(10).optional().default([]),
-    minRating: num(0, 10),
-    maxRating: num(0, 10),
-    unrated: z.boolean().optional().default(false),
-    yearFrom: num(1000, 3000),
-    yearTo: num(1000, 3000),
-    minLength: num(0, 100000),
-    maxLength: num(0, 100000),
-    unfinished: z.boolean().optional().default(false),
-    addedWithinDays: num(1, 3650),
-  }).strip().superRefine((r, ctx) => {
-    const backwards = (lo, hi) => lo != null && hi != null && lo > hi
-    if (backwards(r.minRating, r.maxRating)) ctx.addIssue({ code: 'custom', message: 'The lowest rating is above the highest' })
-    if (backwards(r.yearFrom, r.yearTo)) ctx.addIssue({ code: 'custom', message: 'The start year is after the end year' })
-    if (backwards(r.minLength, r.maxLength)) ctx.addIssue({ code: 'custom', message: 'The shortest length is above the longest' })
-  }),
-  sort: z.string().max(80).optional().default(''),
-}).strip()
-const smartListsSchema = z.object({ lists: z.array(smartListSchema).max(30, 'You can keep up to 30 smart lists') })
+const smartListsSchema = z.object({ lists: z.array(smartListSchema).max(MAX_SMART_LISTS, `You can keep up to ${MAX_SMART_LISTS} smart lists`) })
 
 // Keeps the export under Vercel's response size limit (about 150 bytes each).
 const HISTORY_EXPORT_CAP = 8000
@@ -107,10 +80,37 @@ async function checkPassword(user, password) {
   await removeAttempts([id])
 }
 
-const strip = ({ _id, __v, userId, ...rest }) => rest // eslint-disable-line no-unused-vars
+const restoreSchema = z.object({
+  id: z.string().regex(/^[a-f\d]{24}$/i).optional(),
+  file: z.string().min(1).max(4_400_000, 'That file is too big').optional(),
+  mode: z.enum(['missing', 'replace']),
+}).refine(b => !!b.id !== !!b.file, 'Choose one backup')
+
+const BACKUPS_PER_HOUR = 12
+async function limitBackups(user, what) {
+  const key = `${what}:${user._id}`
+  if (await countRecentAttempts(key, 60 * 60 * 1000) >= BACKUPS_PER_HOUR)
+    throw new HttpError(429, 'That’s a lot of backups. Please try again in an hour.')
+  await recordAttempt(key, 60 * 60 * 1000)
+}
 
 async function handler(req, res) {
   try {
+    // GET /api/account/backup-run — Vercel's daily call (vercel.json). Nobody is
+    // signed in, but it only does work that is due and says nothing about it.
+    if (req.query.action === 'backup-run' && req.method === 'GET') {
+      const secret = process.env.CRON_SECRET
+      if (secret && req.headers.authorization !== `Bearer ${secret}`) return res.status(401).json({ message: 'Not allowed' })
+      await connectDB()
+      const { failed } = await runMonthly()
+      if (failed) {
+        Sentry.captureMessage(`Monthly backup: ${failed} failed`)
+        await Sentry.flush(2000).catch(() => {})
+      }
+      res.setHeader('Cache-Control', 'no-store')
+      return res.json({ ok: true })
+    }
+
     const auth = await requireAuth(req)
     if (auth.error) return res.status(auth.status).json({ message: auth.error })
     // requireAuth selects without the password; settings need it.
@@ -202,6 +202,7 @@ async function handler(req, res) {
         AnimeTop10.deleteMany({ userId: user._id }),
         MangaTop10.deleteMany({ userId: user._id }),
         HistoryEvent.deleteMany({ userId: user._id }),
+        Backup.deleteMany({ userId: user._id }),
         EmailCode.deleteMany({ email: user.email }),
       ])
       await User.deleteOne({ _id: user._id })
@@ -249,30 +250,43 @@ async function handler(req, res) {
 
     // GET /api/account/export — everything, as one JSON backup.
     if (action === 'export' && req.method === 'GET') {
-      const [lists, animeTop10, mangaTop10, tmdbTop10, history] = await Promise.all([
-        Promise.all(MEDIA_TYPES.map(type => MEDIA_MODELS[type].find({ userId: user._id }).sort({ title: 1 }).lean())),
-        AnimeTop10.findOne({ userId: user._id }).lean(),
-        MangaTop10.findOne({ userId: user._id }).lean(),
-        Top10.find({ userId: user._id }).lean(),
-        HistoryEvent.find({ userId: user._id }, { _id: 0, realm: 1, externalId: 1, tmdbKind: 1, title: 1, kind: 1, from: 1, to: 1, at: 1 })
-          .sort({ at: -1 }).limit(HISTORY_EXPORT_CAP + 1).lean(),
-      ])
+      const file = await buildBackup(user, { historyCap: HISTORY_EXPORT_CAP, covers: false })
       res.setHeader('Cache-Control', 'no-store')
-      return res.json({
-        app: 'Yggdrasil',
-        version: 1,
-        exportedAt: new Date().toISOString(),
-        username: user.username,
-        ...Object.fromEntries(MEDIA_TYPES.map((type, i) => [type, lists[i].map(strip)])),
-        top10: {
-          anime: animeTop10?.entries ?? [],
-          manga: mangaTop10?.entries ?? [],
-          ...byRealmAndRegion(tmdbTop10),
-        },
-        smartLists: user.smartLists || [],
-        history: history.slice(0, HISTORY_EXPORT_CAP),
-        ...(history.length > HISTORY_EXPORT_CAP ? { historyTruncated: true } : {}),
-      })
+      return res.json(file)
+    }
+
+    // GET /api/account/backups — the copies kept, newest first.
+    if (action === 'backups' && req.method === 'GET') {
+      const copies = await Backup.find({ userId: user._id }, { data: 0 }).sort({ at: -1, _id: -1 }).lean()
+      res.setHeader('Cache-Control', 'no-store')
+      return res.json({ copies: copies.map(({ _id, at, kind, counts }) => ({ id: _id, at, kind, counts })), email: !!user.emailBackups })
+    }
+
+    // POST /api/account/backup-now — saves a copy.
+    if (action === 'backup-now' && req.method === 'POST') {
+      await limitBackups(user, 'backup-now')
+      await saveCopy(user, 'manual')
+      return res.status(201).json({ message: 'Saved' })
+    }
+
+    // PUT /api/account/backup-email { on } — whether each month's copy is emailed.
+    if (action === 'backup-email' && req.method === 'PUT') {
+      const { on } = validateBody(z.object({ on: z.boolean() }), req.body)
+      await User.updateOne({ _id: user._id }, { $set: { emailBackups: on } })
+      return res.json({ email: on })
+    }
+
+    // POST /api/account/restore { id | file, mode } — puts a kept copy (id) or a
+    // backup file (its text, gzipped, as base64) back. Going back to one saves
+    // how things are now first, so it can be undone.
+    if (action === 'restore' && req.method === 'POST') {
+      const { id, file, mode } = validateBody(restoreSchema, req.body)
+      await limitBackups(user, 'restore')
+      const copy = id ? await Backup.findOne({ _id: id, userId: user._id }) : null
+      if (id && !copy) return res.status(404).json({ message: 'That copy is no longer kept.' })
+      const data = copy ? openCopy(copy) : openUpload(file)
+      if (mode === 'replace') await saveCopy(user, 'before')
+      return res.json(await restore(user, data, mode, !!copy))
     }
 
     // POST /api/account/import — adds entries to one realm. Titles already in

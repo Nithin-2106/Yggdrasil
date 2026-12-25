@@ -2,6 +2,7 @@
 // POST /api/account/import. MyAnimeList ids are matched to AniList through
 // AniList's idMal; AniList lists already carry AniList ids.
 import { anilistFetch } from './anilistClient'
+import { REALM_KEYS } from '../components/featureTheme'
 import { detectAnimeFormat, getCover as animeCover } from './anilistAnimeSearch'
 import { detectMangaType, detectMangaFormat, getCover as mangaCover } from './anilistSearch'
 
@@ -161,15 +162,22 @@ export async function anilistUserEntries(userName, type) {
 }
 
 // ── Yggdrasil backup ─────────────────────────────────────────────────────────
-/** Reads a file made by "Download backup". Returns { anime, manga, drama, screen }. */
-export function parseBackup(text) {
+/** Checks a backup file (downloaded or emailed). Returns how many titles it has: { anime, manga, … }. */
+export function countBackup(text) {
   let data
-  try { data = JSON.parse(text) } catch { throw new Error('That file isn’t a Yggdrasil backup (it isn’t valid JSON).') }
+  try { data = JSON.parse(text) } catch { throw new Error('That file isn’t a Yggdrasil backup.') }
   if (data?.app !== 'Yggdrasil') throw new Error('That file isn’t a Yggdrasil backup.')
-  const clean = arr => (Array.isArray(arr) ? arr : []).map(e => {
-    const { _id, __v, userId, updatedAt, ...rest } = e || {} // eslint-disable-line no-unused-vars
-    for (const k of ['dateStarted', 'dateCompleted']) if (rest[k]) rest[k] = String(rest[k]).slice(0, 10)
-    return rest
+  return Object.fromEntries(REALM_KEYS.map(k => [k, Array.isArray(data[k]) ? data[k].length : 0]))
+}
+
+/** A file's text as the server takes it: gzipped, in base64. */
+export async function packText(text) {
+  if (!('CompressionStream' in window)) throw new Error('This browser is too old to read backups. Please update it.')
+  const zipped = await new Response(new Blob([text]).stream().pipeThrough(new CompressionStream('gzip'))).blob()
+  return new Promise((resolve, reject) => {
+    const r = new FileReader()
+    r.onload = () => resolve(String(r.result).split(',')[1])
+    r.onerror = () => reject(new Error('Couldn’t read that file.'))
+    r.readAsDataURL(zipped)
   })
-  return { anime: clean(data.anime), manga: clean(data.manga), drama: clean(data.drama), screen: clean(data.screen) }
 }

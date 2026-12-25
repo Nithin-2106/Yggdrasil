@@ -160,7 +160,7 @@ test('Account and Year in Review: sections, sharing and the public page', async 
   await page.goto('/account')
   await page.getByRole('link', { name: 'Backup & import' }).click()
   await expect(page.getByRole('heading', { name: 'Backup & import' })).toBeFocused()
-  await page.getByRole('switch').click()
+  await page.getByRole('switch').first().click()
   const link = page.getByRole('link', { name: /\/u\// })
   await expect(link).toBeVisible()
   const shared = await link.getAttribute('href')
@@ -173,6 +173,37 @@ test('Account and Year in Review: sections, sharing and the public page', async 
   await expect(page.getByText(/5 titles gathered/)).toBeVisible()
   await expect(page.getByRole('heading', { name: 'Jotunheim' })).toBeVisible()
   expect(await noSideways(page)).toBeLessThanOrEqual(0)
+})
+
+test('Backups: save a copy, lose a title, bring it back, and go back completely', async ({ page, request, baseURL, signedIn }) => {
+  await seed(request, baseURL, signedIn.token)
+  const headers = { Authorization: `Bearer ${signedIn.token}` }
+  const list = async realm => (await (await request.get(`${baseURL}/api/media/${realm}`, { headers })).json())
+  await page.goto('/account')
+  await page.getByRole('button', { name: 'Back up now' }).click()
+  await expect(page.getByText('A copy of everything is saved.')).toBeVisible()
+  await expect(page.getByRole('list', { name: 'Saved copies' })).toContainText('5 titles')
+
+  const berserk = (await list('manga'))[0]
+  await request.delete(`${baseURL}/api/media/manga/${berserk._id}`, { headers })
+  await add(request, baseURL, signedIn.token, 'anime', { title: 'Later one', anilistId: 9009, status: 'Plan to Watch' })
+  await page.getByRole('button', { name: /^Bring back the copy/ }).click()
+  await page.setViewportSize({ width: 375, height: 812 })
+  expect(await noSideways(page)).toBeLessThanOrEqual(0)
+  await page.getByRole('button', { name: 'Bring it back' }).click()
+  await expect(page.getByText('Done. 1 title brought back, 4 already there.')).toBeVisible()
+  expect((await list('manga')).map(e => [e.title, e.rating])).toEqual([['Berserk', 10]])
+  expect(await list('anime')).toHaveLength(3)
+
+  // The same from a file, all the way back
+  const file = await (await request.get(`${baseURL}/api/account/export`, { headers })).json()
+  file.anime = file.anime.filter(e => e.title !== 'Later one')
+  await page.locator('input[type=file]').setInputFiles({ name: 'yggdrasil-backup.txt', mimeType: 'text/plain', buffer: Buffer.from(JSON.stringify(file)) })
+  await page.getByRole('radio', { name: /Go back to it completely/ }).click()
+  await page.getByRole('button', { name: 'Bring it back' }).click()
+  await expect(page.getByText('Done. Everything is as it was, with 5 titles.')).toBeVisible()
+  expect((await list('anime')).map(e => e.title)).toEqual(['Cowboy Bebop', 'Mob Psycho 100'])
+  await expect(page.getByRole('list', { name: 'Saved copies' })).toContainText('Saved before going back')
 })
 
 test('your own pages ask for an account first', async ({ page }) => {

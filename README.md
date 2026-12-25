@@ -84,7 +84,7 @@ client/
 │   │   └── models/               Mongoose schemas (partial TypeScript)
 │   ├── media/[type]/           dynamic CRUD routes (anime | manga | drama)
 │   ├── auth/[action].js        sign-up, sign-in (email or Google), email codes, password reset
-│   ├── account/[action].js     settings, history, smart lists, export / import, deletion
+│   ├── account/[action].js     settings, history, smart lists, backups, import, deletion
 │   ├── u/[username].js         public profiles
 │   ├── {animetop10,mangatop10,top10}/   Top 10 lists
 │   ├── mangaupdates.js         MangaUpdates proxy (latest chapters, releases)
@@ -134,7 +134,7 @@ Requires a `.env` in `client/` with the following:
 MONGODB_URI=your_mongodb_atlas_connection_string
 JWT_SECRET=your_jwt_secret
 TMDB_KEY=your_tmdb_api_key
-BREVO_API_KEY=needed_for_email        # sends the sign-up, reset and email-change codes
+BREVO_API_KEY=needed_for_email        # sends the sign-up, reset and email-change codes, and monthly backups
 MAIL_FROM=needed_for_email            # the sender address verified in Brevo
 MAIL_FROM_NAME=optional              # the sender name
 GOOGLE_CLIENT_ID=optional            # turns on Google sign-in

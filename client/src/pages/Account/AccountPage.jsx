@@ -13,8 +13,9 @@ import Scene from '../../components/saga/Scene'
 import { REALM_KEYS, REALM_META } from '../../components/featureTheme'
 import { CodeInput, Field, Note, StrengthMeter, SubmitButton } from '../Profile/AuthParts'
 import {
-  readTextFile, parseMalXml, malRowsToEntries, anilistUserEntries, parseBackup,
+  readTextFile, parseMalXml, malRowsToEntries, anilistUserEntries, countBackup, packText,
 } from '../../utils/importers'
+import KeptCopies, { RestoreChoice } from './KeptCopies'
 import '../Profile/Profile.css'
 import './Account.css'
 import { radioKeys } from '../../utils/radioKeys'
@@ -230,13 +231,14 @@ async function sendInChunks(type, entries, onProgress) {
 }
 
 function BackupSection() {
+  const [copiesKey, setCopiesKey] = useState(0) // moves on when a file was brought back, which saves a copy
   const [downloading, setDownloading] = useState(false)
   const [dlError, setDlError] = useState('')
   const [source, setSource] = useState('backup') // backup | mal | anilist
   const [anilistName, setAnilistName] = useState('')
   const [anilistType, setAnilistType] = useState('anime')
-  const [plan, setPlan] = useState(null) // { batches: [{type, entries}], unmatched: [] }
-  const [status, setStatus] = useState({}) // { busy, step, error, done }
+  const [plan, setPlan] = useState(null) // { batches: [{type, entries}], unmatched: [] }, or { text, counts } for a backup
+  const [status, setStatus] = useState({}) // { busy, step, error, done, ok }
 
   const download = async () => {
     setDownloading(true); setDlError('')
@@ -264,10 +266,8 @@ function BackupSection() {
     try {
       const text = await readTextFile(file)
       if (source === 'backup') {
-        const data = parseBackup(text)
-        const batches = REALM_KEYS.map(type => ({ type, entries: data[type] })).filter(b => b.entries.length)
-        if (!batches.length) throw new Error('That backup has no entries.')
-        setPlan({ batches, unmatched: [] })
+        const counts = countBackup(text)
+        setPlan({ text, counts: REALM_KEYS.map(type => [type, counts[type]]).filter(([, n]) => n) })
       } else {
         const { type, rows } = parseMalXml(text)
         setStatus({ busy: true, step: `Matching ${rows.length} titles with AniList…` })
@@ -311,10 +311,12 @@ function BackupSection() {
 
   return (
     <Section id="ya-backup" title="Backup & Import" sub="Keep a copy of your lists, or bring them in from elsewhere.">
+      <KeptCopies key={copiesKey} fail={fail} />
+
       <div className="ya-switch-row">
         <div>
           <h3>Download a backup</h3>
-          <p className="ya-p">Every list, rating, review and Top 10, as one file. Importing it later brings your lists back.</p>
+          <p className="ya-p">Everything as it is now, as one file to keep yourself. Import it below to bring it all back.</p>
         </div>
         <button type="button" className="sg-btn" onClick={download} disabled={downloading}>
           {downloading ? 'Preparing…' : 'Download'}
@@ -334,11 +336,11 @@ function BackupSection() {
         <div className="ya-form">
           <p className="ya-p">
             {source === 'backup'
-              ? 'Choose a file made with “Download a backup”.'
+              ? 'Choose a file from “Download a backup” or from a monthly email.'
               : <>On MyAnimeList go to <em>Profile → Export</em>, export your anime or manga list, then choose that file here (.xml or .xml.gz). Titles are matched to AniList.</>}
           </p>
           <label className="ya-file">
-            <input type="file" accept={source === 'backup' ? '.json,application/json' : '.xml,.gz,application/xml,text/xml'}
+            <input type="file" accept={source === 'backup' ? '.json,.txt,application/json,text/plain' : '.xml,.gz,application/xml,text/xml'}
               // Emptied at once, so choosing the same file again tries again
               onChange={e => { const file = e.target.files?.[0]; e.target.value = ''; readFile(file) }} disabled={status.busy} />
             <span>Choose file</span>
@@ -367,7 +369,12 @@ function BackupSection() {
       {status.busy && <p className="sg-note" role="status">{status.step}</p>}
       <Note>{status.error}</Note>
 
-      {plan && (
+      {plan?.text && (
+        <RestoreChoice label={plan.counts.length ? `This backup has ${plan.counts.map(([k, n]) => `${n} ${n === 1 ? 'title' : 'titles'} for ${REALM_OF[k]}`).join(', ')}` : 'This backup has no titles'} fail={fail}
+          getWhat={async () => ({ file: await packText(plan.text) })}
+          onCancel={reset} onDone={ok => { setPlan(null); setStatus({ ok }); setCopiesKey(k => k + 1) }} />
+      )}
+      {plan?.batches && (
         <div className="ya-plan">
           <ul>
             {plan.batches.map(b => <li key={b.type}><b>{b.entries.length}</b> {b.entries.length === 1 ? 'title' : 'titles'} for {REALM_OF[b.type]}</li>)}
@@ -382,6 +389,7 @@ function BackupSection() {
           </div>
         </div>
       )}
+      <Note kind="ok">{status.ok}</Note>
       {status.done && (
         <Note kind="ok">{status.done.map(r => `${REALM_OF[r.type]}: ${r.added} added${r.skipped ? `, ${r.skipped} already there` : ''}${r.invalid ? `, ${r.invalid} unreadable` : ''}`).join(' · ')}</Note>
       )}

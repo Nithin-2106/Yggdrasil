@@ -16,6 +16,11 @@ export interface IUser extends Document {
   tokenVersion: number
   // Saved filters shown as extra tabs in My List (see api/account smart-lists)
   smartLists: unknown
+  // Whether each month's backup is emailed, and the last months ("2026-12")
+  // a copy was saved and sent (see ../backup.js)
+  emailBackups: boolean
+  backupMonth?: string
+  backupEmailMonth?: string
   comparePassword(candidate: string): Promise<boolean>
 }
 
@@ -28,6 +33,9 @@ const userSchema = new mongoose.Schema<IUser>({
   isPublic:      { type: Boolean, default: false },
   tokenVersion:  { type: Number, default: 0 },
   smartLists:    { type: mongoose.Schema.Types.Mixed, default: () => [] },
+  emailBackups:  { type: Boolean, default: false },
+  backupMonth:   { type: String },
+  backupEmailMonth: { type: String },
 }, { timestamps: true })
 
 // Hashes a newly set password. A sign-up confirmed by email arrives with the

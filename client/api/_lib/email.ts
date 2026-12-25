@@ -1,4 +1,4 @@
-// Sends one-time codes through Brevo's transactional email API.
+// Sends one-time codes and monthly backups through Brevo's transactional email API.
 //
 // Needs BREVO_API_KEY and MAIL_FROM (a sender address verified in Brevo).
 // Off Vercel (local development) without a key, the code is printed to the
@@ -54,12 +54,19 @@ function text(code: string, purpose: Purpose, minutes: number): string {
   return `${c.heading}\n\n${c.lead}\n\n${code}\n\nThe code expires in ${minutes} minutes. If you didn't ask for it, you can ignore this email.`
 }
 
-export async function sendCodeEmail(to: string, code: string, purpose: Purpose, minutes: number): Promise<void> {
+interface Mail {
+  subject: string
+  htmlContent: string
+  textContent: string
+  attachment?: { name: string; content: string }[]
+}
+
+async function send(to: string, mail: Mail, devNote: string): Promise<void> {
   const key = process.env.BREVO_API_KEY
   const from = process.env.MAIL_FROM
   if (!key || !from) {
     if (!process.env.VERCEL) {
-      console.info(`[email:${purpose}] code for ${to}: ${code}`)
+      console.info(devNote)
       return
     }
     throw new EmailNotConfigured('Email sending is not configured')
@@ -67,16 +74,10 @@ export async function sendCodeEmail(to: string, code: string, purpose: Purpose, 
   let res: Response
   try {
     res = await fetch('https://api.brevo.com/v3/smtp/email', {
-    method: 'POST',
-    headers: { 'api-key': key, 'content-type': 'application/json', accept: 'application/json' },
-    body: JSON.stringify({
-      sender: { email: from, name: process.env.MAIL_FROM_NAME || 'Yggdrasil' },
-      to: [{ email: to }],
-      subject: COPY[purpose].subject,
-      htmlContent: html(code, purpose, minutes),
-      textContent: text(code, purpose, minutes),
-    }),
-    signal: AbortSignal.timeout(10_000),
+      method: 'POST',
+      headers: { 'api-key': key, 'content-type': 'application/json', accept: 'application/json' },
+      body: JSON.stringify({ sender: { email: from, name: process.env.MAIL_FROM_NAME || 'Yggdrasil' }, to: [{ email: to }], ...mail }),
+      signal: AbortSignal.timeout(mail.attachment ? 25_000 : 10_000),
     })
   } catch (err) {
     throw new EmailSendFailed(`Brevo unreachable: ${(err as Error)?.message || err}`)
@@ -85,4 +86,29 @@ export async function sendCodeEmail(to: string, code: string, purpose: Purpose, 
     const detail = await res.text().catch(() => '')
     throw new EmailSendFailed(`Brevo ${res.status}: ${detail.slice(0, 200)}`)
   }
+}
+
+export function sendCodeEmail(to: string, code: string, purpose: Purpose, minutes: number): Promise<void> {
+  return send(to, { subject: COPY[purpose].subject, htmlContent: html(code, purpose, minutes), textContent: text(code, purpose, minutes) }, `[email:${purpose}] code for ${to}: ${code}`)
+}
+
+// Mail services turn big messages away; a bigger file stays in the app only
+const MAX_ATTACHED = 7 * 1024 * 1024
+
+/** The month's backup as a file. A .txt, as Brevo doesn't pass .json on; the app reads either. */
+export function sendBackupEmail(to: string, file: string, at: Date, titles: number): Promise<void> {
+  const day = at.toISOString().slice(0, 10)
+  const fits = Buffer.byteLength(file) <= MAX_ATTACHED
+  const lines = [
+    `Your lists on ${day}: ${titles.toLocaleString('en')} ${titles === 1 ? 'title' : 'titles'}, with your ratings, reviews, Top 10s, smart lists and history.`,
+    fits ? 'Keep the attached file somewhere safe. To bring it back, open Account, then Backup & import, and choose the file.'
+      : 'The file is too big to email now. Download it from Account, then Backup & import.',
+    'It holds your private reviews and ratings, so don’t pass it on. You can turn these emails off on the same page.',
+  ]
+  return send(to, {
+    subject: `Your Yggdrasil backup, ${day}`,
+    textContent: lines.join('\n\n'),
+    htmlContent: `<!doctype html><html><body style="margin:0;padding:32px 12px;background:#070d1b;"><div style="max-width:460px;margin:0 auto;padding:28px;background:#0e1a2e;border:1px solid #3a3220;border-radius:14px;color:#d5deea;font:15px/1.6 Arial,Helvetica,sans-serif;"><h1 style="margin:0 0 12px;color:#f3dc95;font:600 22px Georgia,'Times New Roman',serif;">Your monthly backup</h1>${lines.map(l => `<p style="margin:0 0 12px;">${l.replace('&', '&amp;')}</p>`).join('')}</div></body></html>`,
+    ...(fits ? { attachment: [{ name: `yggdrasil-backup-${day}.txt`, content: Buffer.from(file).toString('base64') }] } : {}),
+  }, `[email:backup] ${titles} titles for ${to}`)
 }

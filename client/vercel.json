@@ -5,6 +5,9 @@
       "destination": "/index.html"
     }
   ],
+  "crons": [
+    { "path": "/api/account/backup-run", "schedule": "0 5 * * *" }
+  ],
   "headers": [
     {
       "source": "/(.*)",

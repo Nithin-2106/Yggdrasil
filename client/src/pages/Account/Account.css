@@ -45,6 +45,20 @@
 .ya-file input:disabled + span { opacity: .5; }
 .ya-plan { display: grid; gap: 12px; padding: 20px 24px; border-radius: 4px; background: rgba(6, 6, 10, .4); box-shadow: inset 0 0 0 1px var(--sg-line); }
 
+.ya-copies { display: grid; }
+.ya-copies li { display: grid; gap: 14px; padding: 14px 0; }
+.ya-copies li + li { border-top: 1px solid var(--sg-line); }
+.ya-copy { display: flex; align-items: center; justify-content: space-between; gap: 12px 20px; }
+.ya-copy p { min-width: 0; line-height: 1.4; }
+.ya-copy b { display: block; font: 400 19px/1.3 var(--head); color: var(--sg-text); }
+.ya-copy span { color: var(--sg-soft); }
+.ya-copy .sg-btn { flex: none; }
+.ya-choice { display: grid; gap: 4px; min-width: 0; margin: 0; padding: 0; border: 0; }
+.ya-choice legend { padding: 0 0 8px; color: var(--sg-text); }
+.ya-choice label { display: grid; grid-template-columns: 22px minmax(0, 1fr); gap: 14px; padding: 12px 0; line-height: 1.45; color: var(--sg-soft); cursor: pointer; }
+.ya-choice input { width: 20px; height: 20px; margin: 2px 0 0; accent-color: #ffd68a; color-scheme: dark; }
+.ya-choice b { display: block; font: 400 18px/1.3 var(--head); color: var(--sg-text); }
+
 /* ── public profile ── */
 .ypp-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 28px; }
 .yp .ypp-head h2 { color: var(--c); }
@@ -87,6 +101,7 @@
 @media (max-width: 640px) {
   .ya-side a { font-size: 16px; }
   .ya-switch-row:has(> .sg-btn) { flex-direction: column; align-items: flex-start; gap: 14px; }
+  .ya-copy .sg-btn { padding-inline: 18px; }
   .ya-hero { min-height: 460px; padding-bottom: 24px; }
   .ypp-top { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .yr-favs { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 28px 16px; }

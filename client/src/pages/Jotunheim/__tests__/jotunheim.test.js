@@ -8,7 +8,7 @@ import { quickAddPayload } from '../../TmdbRealm/entryShared'
 import { REALM_KEYS, REALM_META, entryHref } from '../../../components/featureTheme'
 import { compareToken, parseCompareIds } from '../../../utils/compare'
 import { previewTarget } from '../../../utils/preview'
-import { parseBackup } from '../../../utils/importers'
+import { countBackup } from '../../../utils/importers'
 import { describeEvent } from '../../../utils/history'
 import { ageFrom } from '../../TmdbRealm/tmdb'
 import { creditKey, formatOf, genreHref, lengthBand } from '../../Oracle/tasteModel'
@@ -90,10 +90,10 @@ describe('the shared helpers', () => {
     expect(ageFrom('1940-05-10', '2020-05-10')).toBe(80)
     expect(ageFrom('1940-05-10', '2020-05-09')).toBe(79)
   })
-  it('reads its list from a backup, and copes with one made before it existed', () => {
+  it('counts its list in a backup, and copes with one made before it existed', () => {
     const file = data => JSON.stringify({ app: 'Yggdrasil', ...data })
-    expect(parseBackup(file({ screen: [{ _id: 'x', title: 'Heat' }] })).screen).toEqual([{ title: 'Heat' }])
-    expect(parseBackup(file({ anime: [] })).screen).toEqual([])
+    expect(countBackup(file({ screen: [{ title: 'Heat' }] })).screen).toBe(1)
+    expect(countBackup(file({ anime: [] })).screen).toBe(0)
   })
   it('counts in the Oracle', () => {
     const e = { __type: 'screen', tmdbId: 7, tmdbKind: 'tv', format: 'Series', status: 'Completed', episodes: { current: 8, total: 8 } }

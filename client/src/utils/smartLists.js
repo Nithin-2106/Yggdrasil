@@ -134,6 +134,9 @@ async function changeSmartLists(fn) {
   return saveSmartLists(fn(lists))
 }
 
+/** Reads the set again if a page already has it (a backup was brought back). */
+export function reloadSmartLists() { if (lists) loadSmartLists(true).catch(() => { lists = null }) }
+
 /** Forget the cached set (sign-out). */
 export function resetSmartLists() { generation++; lists = null; loading = null; emit() }
 
