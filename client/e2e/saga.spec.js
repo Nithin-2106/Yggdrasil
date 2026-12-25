@@ -33,7 +33,7 @@ test('Chronicle: the year wheel, the story, realms and removing a line', async (
   await page.getByRole('button', { name: 'Open this day' }).click()
   await expect(page.locator('.ch-date').first()).toBeFocused()
 
-  const story = page.getByRole('region', { name: 'Your story, newest first' })
+  const story = page.getByRole('region', { name: /^Your story in \d+, newest first$/ })
   await expect(story.getByRole('link', { name: 'Berserk' })).toBeVisible()
   await page.getByRole('radio', { name: 'Alfheim' }).click()
   await expect(story.getByRole('link', { name: 'Berserk' })).toHaveCount(0)
@@ -46,6 +46,46 @@ test('Chronicle: the year wheel, the story, realms and removing a line', async (
 
   await page.setViewportSize({ width: 375, height: 812 })
   expect(await noSideways(page)).toBeLessThanOrEqual(0)
+})
+
+test('Chronicle: earlier years, and the way back up', async ({ page, signedIn: _ }) => {
+  // A line a day for two and a half years, in pages of 500
+  const events = Array.from({ length: 900 }, (_, i) => ({
+    _id: String(i).padStart(24, '0'), realm: 'anime', entryId: 'a'.repeat(24), externalId: 1004, title: 'Cowboy Bebop', coverImage: '',
+    kind: 'progress', from: 0, to: 1, at: new Date(Date.now() - i * 86400000).toISOString(),
+  }))
+  await page.route(/\/api\/account\/history\?/, route => {
+    const before = new URL(route.request().url()).searchParams.get('before')
+    const rest = events.filter(e => !before || e.at < before)
+    return route.fulfill({ json: { events: rest.slice(0, 500), more: rest.length > 500, ...(before ? {} : { first: events.at(-1).at }) } })
+  })
+  const year = new Date().getFullYear()
+  await page.goto('/chronicle')
+  const shown = page.getByRole('group', { name: 'Year' }).getByRole('heading')
+  await expect(shown).toHaveText(String(year))
+  await expect(page.getByRole('button', { name: `Nothing for ${year + 1}` })).toBeVisible()
+
+  await page.getByRole('button', { name: `Show ${year - 1}` }).click()
+  await expect(shown).toHaveText(String(year - 1))
+  await expect(page).toHaveURL(new RegExp(`year=${year - 1}$`))
+  const days = new Date(year - 1, 1, 29).getMonth() === 1 ? 366 : 365
+  await expect(page.locator('.ch-lede')).toContainText(`In ${year - 1} you kept your story going on ${days} days`)
+  await page.reload()
+  await expect(shown).toHaveText(String(year - 1))
+  await page.getByRole('slider').focus()
+  await page.keyboard.press('Home')
+  await page.getByRole('button', { name: 'Open this day' }).click()
+  await expect(page.locator(`#day-${year - 1}-01-01`)).toBeFocused()
+
+  // All of that year is open now, so its foot leads to the one before
+  const up = page.getByRole('button', { name: 'Back to top' })
+  await page.getByRole('button', { name: `Go back to ${year - 2}` }).click()
+  await expect(shown).toHaveText(String(year - 2))
+  await expect(shown).toBeInViewport()
+  await expect(up).toHaveCount(0) // hidden near the top
+  await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight))
+  await up.click()
+  await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(0)
 })
 
 test('Oracle: picks can be planned, hidden and brought back; realms switch', async ({ page, request, baseURL, signedIn }) => {

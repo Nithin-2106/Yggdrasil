@@ -12,7 +12,18 @@
 .ch-start { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; margin-top: 22px; }
 
 /* ── the tapestry ── */
-.ch-loom { width: min(100%, 1080px); margin: clamp(26px, 3vw, 40px) auto 0; }
+.ch-hung { scroll-margin-top: 16px; }
+.ch-years { display: flex; align-items: center; justify-content: center; gap: 10px; margin-top: clamp(22px, 2.6vw, 34px); }
+.ch-years h2 { min-width: 3.2em; text-align: center; font: 400 clamp(30px, 2.6vw, 38px)/1.1 var(--head); color: #fbe3ae; }
+.ch-years h2:focus { outline: none; }
+.ch .ch-years button {
+  display: grid; place-items: center; width: 44px; height: 44px; border-radius: 50%; color: #ffdc9a; transition: box-shadow .2s, opacity .2s;
+  background: linear-gradient(180deg, #3a2a20, #211712); box-shadow: 0 0 0 1px #0a0a0e, 0 0 0 2px color-mix(in srgb, var(--brass) 62%, transparent);
+}
+.ch .ch-years button:hover:not([aria-disabled="true"]) { box-shadow: 0 0 0 1px #0a0a0e, 0 0 0 2px var(--sg-accent), 0 0 18px -2px var(--sg-accent); }
+.ch .ch-years button[aria-disabled="true"] { opacity: .35; cursor: default; }
+.ch-years svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.ch-loom { width: min(100%, 1080px); margin: clamp(18px, 2vw, 26px) auto 0; }
 .ch-loom.is-tall { max-width: 520px; }
 .ch-loom-wait { height: clamp(520px, 44vw, 620px); }
 .ch-rack { position: relative; }

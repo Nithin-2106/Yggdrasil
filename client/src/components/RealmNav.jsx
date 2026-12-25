@@ -23,6 +23,7 @@ import { flushSync } from 'react-dom'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
 import ProfileIcon from './ProfileIcon'
 import NavSearch from './NavSearch'
+import BackToTop from './BackToTop'
 import { useAuth } from '../context/AuthContext'
 import { compareHref, readCompareSet } from '../utils/compare'
 import './RealmNav.css'
@@ -432,6 +433,7 @@ export default function RealmNav({ C, FONT, realmKey, name, runes, Emblem, Tree,
           </div>
         </>
       )}
+      <BackToTop style={{ '--bt-c': C.gold, '--bt-bg': C.surface }} />
     </div>
   )
 }

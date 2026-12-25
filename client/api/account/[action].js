@@ -209,16 +209,20 @@ async function handler(req, res) {
     }
 
     // GET /api/account/history?realm=&entryId=&before=&limit= — newest first.
-    // `before` (an ISO date) pages back through older events.
+    // `before` (an ISO date) pages back through older events. The first page
+    // also says when the very first event was (`first`).
     if (action === 'history' && req.method === 'GET') {
       const q = validateBody(historyQuery, req.query)
       const filter = { userId: user._id }
       if (q.realm) filter.realm = q.realm
       if (q.entryId) filter.entryId = q.entryId
       if (q.before) filter.at = { $lt: new Date(q.before) }
-      const events = await HistoryEvent.find(filter).sort({ at: -1, _id: -1 }).limit(q.limit).lean()
+      const [events, first] = await Promise.all([
+        HistoryEvent.find(filter).sort({ at: -1, _id: -1 }).limit(q.limit).lean(),
+        q.before || q.entryId ? null : HistoryEvent.findOne(filter, { at: 1 }).sort({ at: 1 }).lean(),
+      ])
       res.setHeader('Cache-Control', 'no-store')
-      return res.json({ events, more: events.length === q.limit })
+      return res.json({ events, more: events.length === q.limit, ...(first && { first: first.at }) })
     }
 
     // POST /api/account/history-delete { id } — removes one mistaken line.

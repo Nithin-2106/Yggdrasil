@@ -6,6 +6,7 @@ import { useState } from 'react'
 import { Link, NavLink, useLocation } from 'react-router-dom'
 import { useAuth } from '../context/AuthContext'
 import ProfileIcon from './ProfileIcon'
+import BackToTop from './BackToTop'
 import { REALM_META } from './featureTheme'
 import { radioKeys } from '../utils/radioKeys'
 import '@fontsource/metamorphous/400.css'
@@ -34,6 +35,7 @@ export default function SagaShell({ className, children }) {
         {atProfile ? <span /> : <ProfileIcon size={36} />}
       </header>
       <main className="sg-main">{children}</main>
+      <BackToTop style={{ '--bt-c': 'var(--sg-accent)', '--bt-bg': 'var(--sg-bg)' }} />
     </div>
   )
 }

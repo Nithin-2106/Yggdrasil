@@ -11,7 +11,6 @@
 //
 // The view lives in the URL (?tab=&type=&genre=&year=), so Back, reloads and
 // shared links restore it. More titles load only when "Show more" is pressed.
-import { useEffect, useRef, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { paramsNow } from '../../utils/urlNow'
 import { useIsCompact } from '../../hooks/useMediaQuery'
@@ -26,23 +25,6 @@ import './Archive.css'
 
 const isOffline = () => typeof navigator !== 'undefined' && navigator.onLine === false
 
-function BackToTop({ onTop }) {
-  const [shown, setShown] = useState(false)
-  useEffect(() => {
-    let frame = 0
-    const check = () => { frame = 0; setShown(window.scrollY > Math.max(1200, window.innerHeight * 1.5)) }
-    const onScroll = () => { if (!frame) frame = requestAnimationFrame(check) }
-    window.addEventListener('scroll', onScroll, { passive: true })
-    onScroll()
-    return () => { window.removeEventListener('scroll', onScroll); cancelAnimationFrame(frame) }
-  }, [])
-  return (
-    <button type="button" className={`ar-top${shown ? ' is-shown' : ''}`} onClick={onTop} aria-label="Back to top" title="Back to top" tabIndex={shown ? 0 : -1} aria-hidden={!shown}>
-      <svg className="yf-i" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 19V5M6 11l6-6 6 6" /></svg>
-    </button>
-  )
-}
-
 export default function ArchivePage({ realm, name, C, source, Card, ornaments }) {
   usePageTitle(`Archive · ${name}`)
   const { Emblem, RuneStone, KnotRule, Filigree } = ornaments
@@ -51,7 +33,6 @@ export default function ArchivePage({ realm, name, C, source, Card, ornaments })
   const [params, setParams] = useSearchParams()
   const view = readView(params, source)
   const { items, status, more, done, showMore, retry, gridRef, announce } = useArchive(realm, source, view)
-  const tabsRef = useRef(null)
 
   // Filter changes replace the history entry, so Back leaves the page. A
   // choice the new view doesn't have (Romance among series) goes with it.
@@ -67,16 +48,9 @@ export default function ArchivePage({ realm, name, C, source, Card, ornaments })
   const genreGroups = [{ id: 'genre', options: [{ value: '', label: 'All genres' }, ...source.genresFor(view.type)] }]
   const loading = status === 'loading'
 
-  const backToTop = () => {
-    const reduced = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
-    window.scrollTo({ top: 0, behavior: reduced ? 'instant' : 'smooth' })
-    // Keyboard users land on the tabs, not wherever focus was
-    tabsRef.current?.querySelector('[aria-pressed="true"]')?.focus({ preventScroll: true })
-  }
-
   return (
     <div className="yf ar" style={{ ...themeVars(C), '--ar-veil': C.veil }}>
-      <div className="ar-tabs" role="group" aria-label="Show" ref={tabsRef}>
+      <div className="ar-tabs" role="group" aria-label="Show">
         {TABS.map(t => (
           <button key={t.key} type="button" className="ar-tab" aria-pressed={t.key === view.tab} aria-label={t.label} onClick={() => change({ tab: t.key })}>
             <span className="ar-tab-rune"><RuneStone rune={t.rune} color={t.key === view.tab ? C.gold : C.textMuted} size={isCompact ? 22 : 24} /></span>
@@ -157,7 +131,6 @@ export default function ArchivePage({ realm, name, C, source, Card, ornaments })
         )}
       </div>
 
-      <BackToTop onTop={backToTop} />
     </div>
   )
 }

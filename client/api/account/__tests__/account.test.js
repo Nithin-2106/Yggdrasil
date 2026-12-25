@@ -251,6 +251,9 @@ describe('watch history', () => {
     expect(first._json.more).toBe(true)
     const rest = await run(account, { query: { action: 'history', limit: '2', before: new Date(first._json.events[1].at).toISOString() } })
     expect(rest._json.events.map(e => e.kind)).toEqual(['added'])
+    // Only the first page says when the story began
+    expect(new Date(first._json.first).getTime()).toBe(new Date(rest._json.events[0].at).getTime())
+    expect(rest._json.first).toBeUndefined()
   })
 
   it('counts a new drama season from zero, not as a step back', async () => {

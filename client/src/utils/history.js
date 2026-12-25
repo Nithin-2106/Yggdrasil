@@ -15,17 +15,18 @@ export async function fetchHistory({ realm, entryId, before, limit = 100 } = {})
   if (entryId) params.entryId = entryId
   if (before) params.before = before
   const res = await axios.get('/api/account/history', { params })
-  return { events: Array.isArray(res.data?.events) ? res.data.events : [], more: !!res.data?.more }
+  return { events: Array.isArray(res.data?.events) ? res.data.events : [], more: !!res.data?.more, first: res.data?.first || null }
 }
 
 /**
  * A bit more than a year of events, newest first (at most 3,000).
- * `more`: there are older ones.
+ * `more`: there are older ones; `first`: when the oldest of all was.
  */
 export async function fetchHistoryYear() {
   const stop = Date.now() - 400 * 86400000
   let events = []
   let more = true
+  let first = null
   for (let page = 0; page < 6 && more; page++) {
     const last = events[events.length - 1]
     if (last && new Date(last.at).getTime() < stop) break
@@ -34,8 +35,9 @@ export async function fetchHistoryYear() {
     try { r = await fetchHistory({ limit: 500, before: last?.at }) } catch (err) { if (!page) throw err; break }
     events = [...events, ...r.events]
     more = r.more
+    first ||= r.first
   }
-  return { events, more }
+  return { events, more, first }
 }
 
 export async function deleteHistoryEvent(id) {

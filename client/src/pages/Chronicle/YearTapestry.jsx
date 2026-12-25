@@ -1,4 +1,4 @@
-// The last year as a tapestry hung from a carved beam: a column for each week
+// One year as a tapestry hung from a carved beam: a column for each week
 // (Monday on top) and a stitch for each day you logged something. A bigger
 // stitch is a busier day; its colours are the realms, one inside another when
 // there were several. Point, drag or use the arrow keys to read a day.
@@ -34,15 +34,17 @@ const Pine = () => (
   </>
 )
 
-export default function YearTapestry({ days, onOpenDay, compact }) {
+export default function YearTapestry({ year, days, onOpenDay, compact }) {
   const n = days.length
+  // Days still to come are left bare and can't be chosen
+  const end = useMemo(() => { const i = days.findIndex(d => d.ahead); return i < 0 ? n - 1 : Math.max(0, i - 1) }, [days, n])
   const first = (days[0].date.getDay() + 6) % 7 // weekday of the first stitch
   const weeks = Math.ceil((n + first) / 7)
   const strips = compact ? 3 : 1
   const cols = Math.ceil(weeks / strips)
   const wide = cols * CELL + SIDE * 2
   const high = TOP + strips * STRIP + FOOT
-  const latest = useMemo(() => { const i = days.map(d => d.events > 0).lastIndexOf(true); return i < 0 ? n - 1 : i }, [days, n])
+  const latest = useMemo(() => { const i = days.map(d => d.events > 0).lastIndexOf(true); return i < 0 ? end : Math.min(i, end) }, [days, end])
   const [pinned, setPinned] = useState(null)
   const [hover, setHover] = useState(null)
   const at = hover ?? pinned ?? latest
@@ -57,10 +59,11 @@ export default function YearTapestry({ days, onOpenDay, compact }) {
     // The scale tops out at a very busy day, so one binge doesn't flatten the year
     const busy = days.map(d => d.units).filter(Boolean).sort((a, b) => a - b)
     const top = busy[Math.floor(busy.length * 0.97)] || 1
-    const paths = { rest: '', quiet: '' }
+    const paths = { rest: '', quiet: '', ahead: '' }
     const stitches = []
     days.forEach((d, i) => {
       const [x, y] = spot(i)
+      if (d.ahead) { paths.ahead += gem(x, y, 1.6); return }
       if (!d.events) { paths.rest += gem(x, y, 2); return }
       if (!d.units) { paths.quiet += gem(x, y, 4.5); return }
       const size = 6 + Math.sqrt(Math.min(1, d.units / top)) * 5
@@ -83,7 +86,7 @@ export default function YearTapestry({ days, onOpenDay, compact }) {
     const row = Math.floor((y - strip * STRIP - 32) / CELL)
     if (col < 0 || col >= cols || strip < 0 || strip >= strips || row < 0 || row > 6) return null
     const i = (strip * cols + col) * 7 + row - first
-    return i >= 0 && i < n ? i : null
+    return i >= 0 && i <= end ? i : null
   }
   const onKeyDown = e => {
     const step = { ArrowRight: 1, ArrowUp: 1, ArrowLeft: -1, ArrowDown: -1, PageUp: 30, PageDown: -30 }[e.key]
@@ -91,7 +94,7 @@ export default function YearTapestry({ days, onOpenDay, compact }) {
     if (!step && e.key !== 'Home' && e.key !== 'End') return
     e.preventDefault()
     setHover(null)
-    setPinned(e.key === 'Home' ? 0 : e.key === 'End' ? n - 1 : Math.max(0, Math.min(n - 1, at + step)))
+    setPinned(e.key === 'Home' ? 0 : e.key === 'End' ? end : Math.max(0, Math.min(end, at + step)))
   }
 
   const amount = amountText(day)
@@ -120,6 +123,7 @@ export default function YearTapestry({ days, onOpenDay, compact }) {
             {Array.from({ length: figures }, (_, i) => <g key={i} transform={`translate(${(SIDE + (wide - SIDE * 2) * (i + .5) / figures).toFixed(1)} ${TOP - 16}) scale(${i % 2 ? .98 : 1})`}>{i % 2 ? <Pine /> : <Ship />}</g>)}
           </g>
           <g stroke="none">
+            <path d={woven.paths.ahead} fill="#c98a6a" fillOpacity=".22" />
             <path d={woven.paths.rest} fill="#c98a6a" fillOpacity=".5" />
             <path d={woven.paths.quiet} fill={THREAD.cream} />
             {woven.stitches}
@@ -142,8 +146,8 @@ export default function YearTapestry({ days, onOpenDay, compact }) {
     <div className={`ch-loom${strips > 1 ? ' is-tall' : ''}`}>
       <div className="ch-rack">
       <svg
-        viewBox={`0 0 ${wide} ${high}`} role="slider" tabIndex={0} aria-label="Your last year, day by day"
-        aria-valuemin={1} aria-valuemax={n} aria-valuenow={at + 1} aria-valuetext={`${fullDate(day.date)}: ${said}`}
+        viewBox={`0 0 ${wide} ${high}`} role="slider" tabIndex={0} aria-label={`${year}, day by day`}
+        aria-valuemin={1} aria-valuemax={end + 1} aria-valuenow={at + 1} aria-valuetext={`${fullDate(day.date)}: ${said}`}
         onKeyDown={onKeyDown}
         onPointerMove={e => setHover(dayAt(e))}
         onPointerLeave={e => { if (e.pointerType === 'mouse') setHover(null) }}

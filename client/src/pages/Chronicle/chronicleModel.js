@@ -4,8 +4,6 @@ import { REALM_KEYS } from '../../components/featureTheme'
 import { listed } from '../../utils/display'
 import { dayKey, groupByDay, mergeRuns, unitsOf } from '../../utils/history'
 
-export const YEAR_DAYS = 365
-
 /** "12 episodes, 1 movie and 3 chapters"; '' when none. */
 export function amountText({ episodes = 0, movies = 0, chapters = 0 }) {
   const say = (n, one) => (n ? `${n.toLocaleString()} ${one}${n === 1 ? '' : 's'}` : '')
@@ -26,15 +24,19 @@ export function totals(events) {
 }
 
 /**
- * The last 365 days, oldest first and ending today. Each: { key, date,
- * a count of units per realm key, units, events, episodes, movies, chapters, titles }.
+ * Every day of a calendar year, oldest first. Each: { key, date, ahead (still
+ * to come), a count of units per realm key, units, events, episodes, movies,
+ * chapters, titles }.
  */
-export function yearDays(events, now = new Date()) {
+export function yearDays(events, year, now = new Date()) {
+  const today = dayKey(now)
   const days = []
   const at = new Map()
-  for (let i = YEAR_DAYS - 1; i >= 0; i--) {
-    const date = new Date(now.getFullYear(), now.getMonth(), now.getDate() - i, 12)
-    const day = { key: dayKey(date), date, units: 0, events: 0, episodes: 0, movies: 0, chapters: 0, titles: [] }
+  for (let i = 1; ; i++) {
+    const date = new Date(year, 0, i, 12)
+    if (date.getFullYear() !== year) break
+    const key = dayKey(date)
+    const day = { key, date, ahead: key > today, units: 0, events: 0, episodes: 0, movies: 0, chapters: 0, titles: [] }
     for (const r of REALM_KEYS) day[r] = 0
     days.push(day)
     at.set(day.key, day)

@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { YEAR_DAYS, amountText, onThisDay, timeline, totals, yearDays } from '../chronicleModel'
+import { amountText, onThisDay, timeline, totals, yearDays } from '../chronicleModel'
 
 const now = new Date(2026, 11, 23, 15)
 let id = 0
@@ -22,14 +22,19 @@ describe('chronicle', () => {
     expect(totals([film, { ...film, tmdbKind: 'tv', to: 4 }])).toMatchObject({ episodes: 4, movies: 1 })
   })
 
-  it('draws 365 days ending today, split by realm, leaving out older ones', () => {
-    const days = yearDays([ev(0, 'progress', 1, 4), ev(0, 'progress', 0, 10, manga), ev(1, 'rating', null, 9), ev(YEAR_DAYS, 'progress', 0, 5)], now)
-    expect(days).toHaveLength(YEAR_DAYS)
-    expect(new Set(days.map(d => d.key)).size).toBe(YEAR_DAYS)
-    expect(days.at(-1)).toMatchObject({ key: '2026-12-23', anime: 3, manga: 10, units: 13, episodes: 3, chapters: 10, events: 2 })
-    expect(days.at(-1).titles).toHaveLength(2)
-    expect(days.at(-2)).toMatchObject({ units: 0, events: 1 })
+  it('draws a whole calendar year, split by realm, leaving out other years', () => {
+    const days = yearDays([ev(0, 'progress', 1, 4), ev(0, 'progress', 0, 10, manga), ev(1, 'rating', null, 9), ev(365, 'progress', 0, 5)], 2026, now)
+    expect(days).toHaveLength(365)
+    expect([days[0].key, days.at(-1).key]).toEqual(['2026-01-01', '2026-12-31'])
+    expect(days.filter(d => d.ahead).map(d => d.key)[0]).toBe('2026-12-24')
+    const today = days.findIndex(d => d.key === '2026-12-23')
+    expect(days[today]).toMatchObject({ key: '2026-12-23', anime: 3, manga: 10, units: 13, episodes: 3, chapters: 10, events: 2 })
+    expect(days[today].titles).toHaveLength(2)
+    expect(days[today - 1]).toMatchObject({ units: 0, events: 1 })
     expect(days.reduce((n, d) => n + d.events, 0)).toBe(3)
+    const leap = yearDays([], 2024, now)
+    expect(leap).toHaveLength(366)
+    expect(leap.some(d => d.ahead)).toBe(false)
   })
 
   it('groups the story by month, day and title, and totals whole months', () => {
