@@ -1,7 +1,6 @@
 // Valhalla's My List: the shared page (components/mylist) with the manga list
 import { useCallback, useMemo } from 'react'
 import { useAuth } from '../../context/AuthContext'
-import { useIsCompact } from '../../hooks/useMediaQuery'
 import { storedAnilistPosterProps } from '../../utils/display'
 import { entryHref } from '../../components/featureTheme'
 import MyListPage from '../../components/mylist/MyListPage'
@@ -39,7 +38,7 @@ export default function MyList({ onDialogChange }) {
     sort: (e, key) => (key === 'behind' ? behindOf(e, latest) : key === 'type' ? e.type || null : null),
     behind: e => behindOf(e, latest),
   }), [latest])
-  const offline = useListIsOfflineCopy(user), isCompact = useIsCompact()
+  const offline = useListIsOfflineCopy(user)
   const { addGap, fixGapTotal, gapNodeHref, gapEntryHref } = useListGaps(user)
   const onSaved = useCallback(saved => { if (!saved?._id && user) refreshMangaList(user).catch(() => {}) }, [user])
   return (
@@ -49,7 +48,7 @@ export default function MyList({ onDialogChange }) {
       gaps={{ onAdd: addGap, onFixTotal: fixGapTotal, nodeHref: gapNodeHref, entryHref: gapEntryHref }}
       list={{ entries: manga, offline, signedIn: !!user, retry, state: loading ? 'loading' : error ? 'error' : 'ready' }}
       form={(entry, close) => (
-        <EntryModal key={entry._id} mangaData={null} existingEntry={entry} onClose={close} onSaved={saved => { close(); onSaved(saved) }} onDeleted={close} isCompact={isCompact} />
+        <EntryModal key={entry._id} mangaData={null} existingEntry={entry} onClose={close} onSaved={saved => { close(); onSaved(saved) }} onDeleted={close} />
       )}
       onEditing={onDialogChange}
     />

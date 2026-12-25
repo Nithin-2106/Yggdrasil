@@ -277,14 +277,16 @@ function withoutSent(ops, op) {
 
 // An add can reach the server and its answer still be lost; sending it again
 // then finds the title already there. Returns that entry if it was made when
-// this add was (it wasn't added on another device some other day), else null.
+// this add was sent (not on another device some other day), else null. An Undo
+// carries the title's original date, which then has to be the same.
 async function alreadyAdded(op) {
   const idField = ID_FIELDS[op.type]
   if (op.data[idField] == null) return null
   const { data } = await axios.get(op.path, { params: { [idField]: op.data[idField] }, _ygReplay: true })
   const entry = Array.isArray(data) && data.find(e => !isOfflineId(e._id) && sameTitle(op.type, e, op.data))
-  const after = entry ? new Date(entry.createdAt) - new Date(op.at) : NaN
-  return after > -5 * 60000 && after < 5 * 60000 ? entry : null
+  if (!entry) return null
+  if (op.data.createdAt) return +new Date(entry.createdAt) === +new Date(op.data.createdAt) ? entry : null
+  return new Date(entry.createdAt) - new Date(op.sentAt || op.at) > -5 * 60000 ? entry : null
 }
 
 /** Send everything saved offline. Safe to call any time. */
@@ -301,7 +303,21 @@ export function flushOutbox() {
     const types = new Set()
     let synced = 0
     while (ops.length) {
-      const op = ops[0]
+      let op = ops[0]
+      if (op.method === 'post' && !op.sentAt) {
+        // When it first went out, for alreadyAdded should its answer be lost
+        const next = await exclusive(async () => {
+          if (userId() !== uid) return null
+          const [first, ...rest] = await readOutbox(uid)
+          if (first?.method !== 'post' || first.entry._id !== op.entry._id) return null
+          const marked = [{ ...first, sentAt: new Date().toISOString() }, ...rest]
+          await writeOutbox(uid, marked)
+          return marked
+        }).catch(() => null)
+        if (!next) break
+        ops = next
+        op = ops[0]
+      }
       const id = op.id && (idMap[op.id] || op.id)
       const url = op.method === 'post' ? op.path : op.path.replace(/[^/]+$/, id)
       let edits = null // made to an add whose first answer was lost: still to send
@@ -324,7 +340,7 @@ export function flushOutbox() {
         types.add(op.type)
       } catch (err) {
         const s = err.response?.status
-        if (!err.response || s === 401 || s >= 500) { // try again later
+        if (!err.response || s === 401 || s === 408 || s === 429 || s >= 500) { // try again later
           if (s !== 401) retryLater()
           break
         }

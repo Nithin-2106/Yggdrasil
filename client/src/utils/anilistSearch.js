@@ -257,6 +257,7 @@ export async function fetchMangaDetail(id) {
             url
             site
             type
+            isDisabled
           }
         }
       }

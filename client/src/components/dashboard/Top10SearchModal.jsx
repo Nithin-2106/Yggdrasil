@@ -7,7 +7,7 @@ import axios from 'axios'
 import { useDashTheme } from './dashTheme'
 import { clickable } from './dashKit'
 
-export default function Top10SearchModal({ adapter, position, region, existingIds, onClose, onSaved, isCompact }) {
+export default function Top10SearchModal({ adapter, position, region, existingIds, onClose, onSaved, onFailed, isCompact }) {
   const { C, FONT, Filigree, RuneStone, prefix, overlay, searchEnd } = useDashTheme()
   const { labels, modal: look, ResultCover, SearchBusy, SearchError, useDialog } = adapter
   const [query,   setQuery]   = useState('')
@@ -54,7 +54,11 @@ export default function Top10SearchModal({ adapter, position, region, existingId
 
   // Focus starts in the search field and returns to what opened the picker;
   // Escape closes; Tab stays inside; the page behind doesn't scroll
-  const dialogRef = useDialog(onClose, inputRef)
+  const close = useCallback(() => onClose(position), [onClose, position])
+  const dialogRef = useDialog(close, inputRef)
+  // Closed while saving: the board says how it went
+  const open = useRef(true)
+  useEffect(() => { open.current = true; return () => { open.current = false } }, [])
 
   const select = async (item) => {
     if (saving || existingIds.includes(adapter.resultId(item))) return
@@ -63,10 +67,12 @@ export default function Top10SearchModal({ adapter, position, region, existingId
       const body = adapter.itemBody(item, position, region)
       const res = await axios.put(adapter.api.slot(region, position), body)
       onSaved(res?.data, body, position)
-      onClose()
+      close()
     } catch (err) {
       console.error('Top10 save error:', err)
-      setError(err.response?.data?.message || 'Could not save this pick. Try again.')
+      const message = err.response?.data?.message || 'Could not save this pick. Try again.'
+      if (open.current) setError(message)
+      else onFailed(message)
     } finally {
       setSaving(false)
     }
@@ -78,7 +84,7 @@ export default function Top10SearchModal({ adapter, position, region, existingId
 
   return (
     <div
-      onClick={e => e.target === e.currentTarget && onClose()}
+      onClick={e => e.target === e.currentTarget && close()}
       style={{
         position: 'fixed', inset: 0, zIndex: 600,
         background: overlay,
@@ -123,7 +129,7 @@ export default function Top10SearchModal({ adapter, position, region, existingId
             </span>
           )}
           <button
-            onClick={onClose} aria-label="Close"
+            onClick={close} aria-label="Close"
             style={{ width: isCompact ? 44 : look.closeFull, height: isCompact ? 44 : look.closeFull, flexShrink: 0, borderRadius: '50%', background: 'rgba(255,255,255,0.04)', border: `1px solid rgba(255,255,255,0.08)`, color: C.textMuted, fontSize: 18, cursor: 'pointer', lineHeight: 1 }}
           >×</button>
         </div>

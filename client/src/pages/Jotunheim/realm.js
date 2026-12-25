@@ -31,7 +31,7 @@ export const jotunheim = createRealm({
   },
   words: {
     realmLine: 'Realm of Giants · Cinema',
-    series: 'series', seriesMany: 'series', film: 'Movie', films: 'movies', Films: 'Movies',
+    series: 'series', film: 'Movie', films: 'movies', Films: 'Movies',
     all: 'series and movies',
     seeList: 'See all: your list',
     top10Tabs: 'Top 10 of',
@@ -39,9 +39,6 @@ export const jotunheim = createRealm({
     startPlanned: 'Nothing underway. Set out with one from your Plan to Watch, or find something new.',
     startNew: 'Nothing underway. Find a series or movie to set out with.',
     refresh: 'Stir the Snow',
-    loadingMore: 'Digging through the snow…',
     searching: 'Listening…',
-    lost: 'The blizzard swallowed this tale.',
-    review: 'Your thoughts on this title…',
   },
 })

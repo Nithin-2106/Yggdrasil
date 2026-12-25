@@ -208,7 +208,7 @@ function Backdrop() {
     const size = () => {
       const nw = window.innerWidth, nh = window.innerHeight
       if (w && nw === w) {
-        if (nh !== h) { h = nh; cv.height = h; if (reduced) draw(performance.now(), 0) }
+        if (nh !== h) { h = nh; cv.height = h; draw(performance.now(), 0) }
         return
       }
       w = nw; h = nh
@@ -219,7 +219,7 @@ function Backdrop() {
         s: 1.4 + Math.random() * 2, ph: Math.random() * 6.28, sp: .3 + Math.random(), base: .15 + Math.random() * .3,
       }))
       embers = Array.from({ length: phone ? 18 : 42 }, () => spawnEmber(true))
-      if (reduced) draw(performance.now(), 0)
+      draw(performance.now(), 0)
     }
     const draw = (now, dt) => {
       ctx.clearRect(0, 0, w, h)

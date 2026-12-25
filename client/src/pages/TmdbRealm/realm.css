@@ -33,10 +33,6 @@
 /* no "save image" sheet or drag ghost on a long press over the posters */
 .mid-top10, .mid-top10 img { -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }
 
-/* Recent searches dropdown */
-
-/* hover-only feedback stays off touch screens (no sticky hover states) */
-
 /* Form fields are at least 16px on small screens, so iOS doesn't zoom in */
 @media (max-width: 760px) {
   .mid-root input, .mid-root select, .mid-root textarea { font-size: 16px !important; }
@@ -79,9 +75,3 @@
   .mid-root * { animation-duration: .01ms !important; animation-iteration-count: 1 !important; animation-delay: 0s !important; transition-duration: .01ms !important; }
 }
 
-/* My List cover grid: the Dashboard cards' hover (the whole card lifts,
-   status-coloured glow, filigree corners fading in); touch screens skip
-   the lift */
-
-/* My List covers skip the art's own lift: the whole card lifts instead
-   (and touch screens that also report hover get neither) */

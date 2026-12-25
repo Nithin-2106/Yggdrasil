@@ -28,13 +28,13 @@ export function railArtCentre(scroller) {
 }
 
 // The arrows' `top` for a rail whose scroller is `scrollerRef`: a number
-// of px once a poster can be measured, else `fallback`. Measured again
+// of px once a poster can be measured, else `fallback` (always, unless `on`). Measured again
 // whenever the rail resizes or its cards change.
-export function useRailArrowTop(scrollerRef, fallback = '50%') {
+export function useRailArrowTop(scrollerRef, fallback = '50%', on = true) {
   const [top, setTop] = useState(null)
   useLayoutEffect(() => {
     const el = scrollerRef.current
-    if (!el) return undefined
+    if (!el || !on) return undefined
     const measure = () => {
       const next = railArtCentre(el)
       setTop(prev => (prev === next ? prev : next))
@@ -50,6 +50,6 @@ export function useRailArrowTop(scrollerRef, fallback = '50%') {
       mo?.disconnect()
       window.removeEventListener('resize', measure)
     }
-  }, [scrollerRef])
+  }, [scrollerRef, on])
   return top ?? fallback
 }

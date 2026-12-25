@@ -49,7 +49,7 @@ function buildCredits(person) {
     if (c.episode_count) row.episodes = Math.max(row.episodes, c.episode_count)
   }
   for (const c of cc.cast || []) add(c, c.character?.trim() ? `as ${c.character.trim()}` : '')
-  for (const c of cc.crew || []) add(c, c.job || c.department || '', false)
+  for (const c of cc.crew || []) add(c, c.job || c.department || '')
   return [...byKey.values()]
 }
 

@@ -1,5 +1,5 @@
-// TMDB helpers for the realms it fills (Archive, Person, Coming soon, Search
-// people/trending, Info episodes and recommendations). What belongs in a
+// TMDB helpers for the realms it fills (Archive, Person, Coming soon,
+// Info episodes and recommendations). What belongs in a
 // realm is decided by its rules (utils/tmdbRules.js).
 import { withCache, Uncached } from '../../utils/apiCache'
 import { ASIAN, isRealmItem, withoutBlocked } from '../../utils/tmdbRules'

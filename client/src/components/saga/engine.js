@@ -1,10 +1,11 @@
 // Draws one of the places on a canvas and keeps it moving while it can be seen.
 import { clamp, mk, rng } from '../../pages/Yggdrasil/bifrost/art'
+import { onTheMove } from '../../utils/moving'
 import { PAD, PLACES } from './places'
 
 const MAX_PIXELS = 2.4e6
 // Every frame of an ordinary screen; phones and tablets about half, to save battery
-const gap = () => (window.matchMedia('(pointer: coarse)').matches ? 30 : 14)
+const gap = () => (window.matchMedia('(pointer: coarse)').matches ? 30 : 12)
 
 /**
  * still: one picture, no movement. `ground()` gives the height, in pixels from
@@ -41,7 +42,10 @@ export function createScene(cv, name, { still = false, ground } = {}) {
     raf = requestAnimationFrame(frame)
     const wait = now - last
     if (wait < GAP) return
-    last = now; px += (tx - px) * (1 - Math.exp(-wait / 500)); draw(now)
+    last = now
+    // It holds still while the page is scrolled, so every bit of a frame goes to that
+    if (onTheMove()) return
+     px += (tx - px) * (1 - Math.exp(-wait / 500)); draw(now)
     // A device that can't keep up gets a softer picture, and at worst a still one
     slow = wait > 60 ? slow + 1 : Math.max(0, slow - 1)
     if (slow < 40) return
@@ -58,7 +62,7 @@ export function createScene(cv, name, { still = false, ground } = {}) {
   let resizing, size = ''
   const measure = () => `${cv.clientWidth}:${cv.clientHeight}:${Math.round(ground?.() || 0)}`
   const watchSize = new ResizeObserver(() => { clearTimeout(resizing); resizing = setTimeout(() => { if (dead || measure() === size) return; size = measure(); build(); run() }, size ? 90 : 0) })
-  const watchView = new IntersectionObserver(([e]) => { seen = e.isIntersecting; run() })
+  const watchView = new IntersectionObserver(es => { seen = es.at(-1).isIntersecting; run() })
   sprites()
   watchSize.observe(cv); watchView.observe(cv)
   const base = cv.parentElement?.querySelector('[data-ground]')

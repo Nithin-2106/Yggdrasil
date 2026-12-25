@@ -11,7 +11,6 @@ export const C = {
   primary:       '#FF9F5A', // hearth-fire ember
   primarySoft:   'rgba(255,159,90,0.12)',
   aurora:        '#9DB8E6', // valkyrie steel
-  auroraSoft:    'rgba(157,184,230,0.14)',
   crystal:       '#C7A6FF', // raven-wing sheen
   green:         '#B9D98A', // mead-hall herbs
   gold:          '#F5CF78', // shield gold
@@ -23,7 +22,6 @@ export const C = {
   textMuted:     '#C2B3A6',
   textDim:       '#8C7B6E',
   borderPrimary: 'rgba(255,159,90,0.2)',
-  borderAurora:  'rgba(157,184,230,0.22)',
   borderGold:    'rgba(245,207,120,0.28)',
   veil:          'rgba(12,8,6,0.86)', // dark glass behind badges on posters
 }

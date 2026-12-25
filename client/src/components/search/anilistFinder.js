@@ -101,8 +101,8 @@ export function createAnilistFinder({ source, mediaType, types, characterTo, per
     date: m.startDate?.year ? [m.startDate.year, m.startDate.month || 1, m.startDate.day || 1].map(n => String(n).padStart(2, '0')).join('-') : '',
     run: RUN[m.status] || '',
     count: countOf(m),
+    thumb: m.coverImage?.medium || m.coverImage?.large || '',
     place,
-    raw: m,
   })
   const collect = (pages, adult) => {
     const seen = new Set(), out = []

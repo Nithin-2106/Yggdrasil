@@ -1,24 +1,17 @@
 // Style values the realm's pieces share, built from its colours
 import { FONT } from './fonts'
 
-export function createStyles({ C, Emblem }) {
+export function createStyles({ C }) {
   const tinyLabel = {
     fontSize: 'max(9.5px, var(--fs-min))', letterSpacing: 'min(0.28em, var(--ls-max))', color: C.textMuted, fontFamily: FONT.display,
     fontWeight: 600, textTransform: 'uppercase',
   }
   return {
     tinyLabel,
-    statLabel: { ...tinyLabel, marginBottom: 6 },
     shimmerBg: {
       background: `linear-gradient(110deg, ${C.surface} 30%, ${C.surfaceHover} 50%, ${C.surface} 70%)`,
       backgroundSize: '200% 100%', animation: 'shimmer 1.6s infinite',
     },
-    // Where a missing cover would be
-    placeholder: (size = 30) => (
-      <div style={{ width: '100%', height: '100%', display: 'grid', placeItems: 'center', background: `radial-gradient(circle at 50% 40%, ${C.surfaceHover}, ${C.bg})` }}>
-        <Emblem size={size} color={C.textDim} strokeWidth={1.2} />
-      </div>
-    ),
     // A segmented-control option (season switcher, view toggle)
     segStyle: on => ({
       display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: 7, boxSizing: 'border-box',

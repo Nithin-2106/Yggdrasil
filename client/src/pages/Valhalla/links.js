@@ -9,9 +9,6 @@ export function infoPath(id) {
   return `/valhalla?page=Info&id=${encodeURIComponent(id)}`
 }
 
-/** A saved platform URL as a safe href, or null (http(s) only). */
-export { safeHttpUrl } from '../../utils/safeUrl'
-
 // AniList's CDN keeps each cover size in its own folder:
 // extraLarge → cover/large, large → cover/medium, medium → cover/small.
 const COVER_FOLDER = { large: 'medium', medium: 'small' }

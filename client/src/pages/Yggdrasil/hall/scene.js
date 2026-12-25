@@ -104,10 +104,10 @@ export function createHall(cv, { still = false } = {}) {
     crawl = wait > .15 ? crawl + 1 : 0
     if (crawl > 3) { settle(); return }
     if (now - t0 < 3000) return
-    slow = dt > .024 ? slow + 1 : Math.max(0, slow - 1)
+    slow = dt > .04 ? slow + 1 : Math.max(0, slow - 1)
     if (slow <= 50) return
     slow = 0
-    if (quality > .55) { quality *= .8; build(); finish() } else if (dt >= .05) settle()
+    if (quality > .55) { quality *= .8; build(); finish(); render(now) } else if (dt >= .05) settle()
   }
   function settle() { still = true; run() }
   // Draws once when still, or keeps drawing while the hall is on screen.

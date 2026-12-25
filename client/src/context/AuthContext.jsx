@@ -25,9 +25,10 @@ function forgetLogin() {
 // The login ran out by itself: keep what this person was doing for when
 // they're back (see login)
 function loginRanOut() {
+  // (noted first: another tab tells this from a sign-out by it)
   const id = idOf(readCachedUser())
-  forgetLogin()
   if (id) localStorage.setItem(EXPIRED_USER_KEY, id)
+  forgetLogin()
 }
 
 // What the person signed in was doing, kept on this device by the search
@@ -166,7 +167,11 @@ export function AuthProvider({ children }) {
   useEffect(() => {
     const onStorage = e => {
       if (e.key === TOKEN_KEY) {
-        if (!e.newValue) { setUser(null); return }
+        if (!e.newValue) {
+          if (!localStorage.getItem(EXPIRED_USER_KEY)) forgetActivity()
+          setUser(null)
+          return
+        }
         setSessionExpired(false)
         // The other tab saves the profile alongside the token; if it isn't
         // there, ask the server who this token belongs to

@@ -140,7 +140,7 @@ export default function EntryForm({ f, kit, kinds = [], season }) {
                 <DateField id={id('from')} label="Started" value={form.dateStarted} onChange={v => f.setDate('dateStarted', v)} />
                 <DateField id={id('to')} label="Finished" value={form.dateCompleted} onChange={v => f.setDate('dateCompleted', v)} />
                 <div className="ef-field" role="group" aria-labelledby={id('again')}><span id={id('again')}>{kit.again}</span>
-                  <div className="ef-count is-small">
+                  <div className="ef-count">
                     <button type="button" onClick={() => setTimes(again - 1)} disabled={again <= 0} aria-label="One less">−</button>
                     <output>{again}</output>
                     <button type="button" onClick={() => setTimes(again + 1)} aria-label="One more">+</button>

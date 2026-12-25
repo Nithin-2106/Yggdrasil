@@ -1,6 +1,6 @@
 // Small building blocks shared by the TMDB realms' sections: a horizontal
 // rail of poster cards (Coming soon, a person's "Known for",
-// Info recommendations, Search's trending row), its header, skeleton and
+// Info recommendations), its header, skeleton and
 // error notice. Every card is a real link to the title's Info page, so the
 // app-wide hover preview, middle-click and "open in new tab" all work.
 import { RuneStone, KnotRule } from './ornaments'
@@ -17,7 +17,7 @@ const CARD = { compact: { w: 124, h: 178 }, full: { w: 156, h: 225 } }
 
 
 // ── Header ────────────────────────────────────────────────────────────────────
-export function RailHeader({ title, rune, count, action, sub, isCompact, as: Tag = 'h2', id }) {
+export function RailHeader({ title, rune, action, isCompact, id }) {
   const { C } = useRealm()
   return (
     <div style={{ marginBottom: isCompact ? 12 : 18 }}>
@@ -25,19 +25,12 @@ export function RailHeader({ title, rune, count, action, sub, isCompact, as: Tag
         <div style={{ display: 'flex', alignItems: 'center', gap: isCompact ? 10 : 14, minWidth: 0 }}>
           {rune && <RuneStone rune={rune} color={C.gold} size={isCompact ? 26 : 30} />}
           <div style={{ minWidth: 0 }}>
-            <Tag id={id} style={{
+            <h2 id={id} style={{
               fontFamily: FONT.display, fontSize: 15, fontWeight: 700,
               letterSpacing: 'min(0.24em, var(--ls-max))', color: C.text, margin: 0,
               textTransform: 'uppercase', overflowWrap: 'anywhere',
-            }}>{title}</Tag>
-            {sub && <div style={{ marginTop: 3, fontFamily: FONT.story, fontStyle: 'italic', fontSize: isCompact ? 14 : 15, color: C.textMuted }}>{sub}</div>}
+            }}>{title}</h2>
           </div>
-          {count > 0 && (
-            <span style={{
-              fontSize: 'max(11px, var(--fs-min))', color: C.primary, fontFamily: FONT.display, fontWeight: 600, flexShrink: 0,
-              border: `1px solid ${C.primary}44`, padding: '2px 9px', borderRadius: 999, background: C.primarySoft,
-            }}>{count}</span>
-          )}
         </div>
         {action}
       </div>
@@ -88,7 +81,7 @@ export function PosterCard({ item, kind = 'tv', isCompact, badge, sub, note, wid
         </div>
         <div style={{ marginTop: 8, padding: '0 2px' }}>
           <div className="mid-pcard-title" style={{
-            fontSize: isCompact ? 13 : 13, fontWeight: 600, color: C.textMuted, lineHeight: 1.35,
+            fontSize: 13, fontWeight: 600, color: C.textMuted, lineHeight: 1.35,
             overflow: 'hidden', display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflowWrap: 'anywhere',
           }}>{title}</div>
           <div style={{ marginTop: 4, fontSize: 'max(11px, var(--fs-min))', color: C.textDim, lineHeight: 1.35, overflowWrap: 'anywhere' }}>

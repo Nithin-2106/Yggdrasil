@@ -7,6 +7,7 @@ import { useAuth } from '../../context/AuthContext'
 import { useIsCompact } from '../../hooks/useMediaQuery'
 import { usePageTitle } from '../../hooks/usePageTitle'
 import { calendarDate } from '../../utils/display'
+import { isFilm } from '../Analytics/analyticsModel'
 import SagaShell, { Columns, Cover } from '../../components/SagaShell'
 import Scene from '../../components/saga/Scene'
 import { REALM_KEYS, REALM_META, entryHref } from '../../components/featureTheme'
@@ -38,8 +39,9 @@ function summarise(lists, year) {
     for (const e of done) {
       finished.push({ ...e, realm })
       months[calendarDate(e.dateCompleted).getMonth()]++
-      // A finished title counts in full (its total, else what was logged).
-      progress[REALM_META[realm].unit] += totalOf(e) ?? progressOf(e)
+      // A finished title counts in full (its total, else what was logged);
+      // a movie isn't an episode
+      if (!isFilm(e)) progress[REALM_META[realm].unit] += totalOf(e) ?? progressOf(e)
       for (const g of e.genres || []) genres.set(g, (genres.get(g) || 0) + 1)
     }
     for (const e of fresh) added.push({ ...e, realm })

@@ -14,9 +14,9 @@ export const midgard = createRealm({
   Emblem: SerpentEmblem, Filigree, Backdrop,
   rune: 'ᛗ', runes: 'ᛗᛁᛞᚷᚨᚱᛞ',
   types: [
-    { key: 'Kdrama', label: 'Korean',   short: 'KR', country: 'Korea', color: C.primary },
-    { key: 'Cdrama', label: 'Chinese',  short: 'CN', country: 'China', color: C.aurora },
-    { key: 'Jdrama', label: 'Japanese', short: 'JP', country: 'Japan', color: C.crystal },
+    { key: 'Kdrama', label: 'Korean',   short: 'KR', color: C.primary },
+    { key: 'Cdrama', label: 'Chinese',  short: 'CN', color: C.aurora },
+    { key: 'Jdrama', label: 'Japanese', short: 'JP', color: C.crystal },
   ],
   hasOrigin: true,
   votes: { trusted: 20 },
@@ -34,7 +34,7 @@ export const midgard = createRealm({
   },
   words: {
     realmLine: 'Realm of Mortals · Drama',
-    series: 'drama', seriesMany: 'dramas', film: 'Film', films: 'films', Films: 'Films',
+    series: 'drama', film: 'Film', films: 'films', Films: 'Films',
     all: 'dramas',
     seeList: 'See all: your drama list',
     top10Tabs: 'Top 10 region',
@@ -42,9 +42,6 @@ export const midgard = createRealm({
     startPlanned: 'Nothing underway. Set sail with one from your Plan to Watch, or find something new.',
     startNew: 'Nothing underway. Find a drama to set sail with.',
     refresh: 'Cast the Nets',
-    loadingMore: 'Casting nets…',
     searching: 'Sounding…',
-    lost: 'The tide carried this tale away.',
-    review: 'Your thoughts on this drama…',
   },
 })

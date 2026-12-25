@@ -55,11 +55,11 @@ function RecentlyAddedCard({ manga, isCompact }) {
         }}>{manga.title}</div>
         <div style={{ fontSize: 'max(11px, var(--fs-min))', color: C.textDim, marginTop: 5, display: 'flex', gap: 10, letterSpacing: '0.04em', alignItems: 'center', minWidth: 0, overflow: 'hidden', whiteSpace: 'nowrap' }}>
           <span style={{ color: tColor, opacity: .8, fontFamily: FONT.display, letterSpacing: '0.1em' }}>{type}</span>
-          {!isCompact && manga.year && !isCompact && <span>{manga.year}</span>}
+          {!isCompact && manga.year && <span>{manga.year}</span>}
           {!isCompact && manga.genres?.[0] && <span>{manga.genres[0]}</span>}
           {manga.pendingSync
             ? <PendingSyncMark entry={manga} small style={{ letterSpacing: 0 }} />
-            : <RelTime date={manga.createdAt} prefix="Added " style={{ fontFamily: FONT.story, fontStyle: 'italic', fontSize: 12.5, letterSpacing: 0, overflow: 'hidden', textOverflow: 'ellipsis' }} />}
+            : <RelTime date={manga.createdAt} style={{ overflow: 'hidden', textOverflow: 'ellipsis', minWidth: 0 }} />}
         </div>
       </div>
 

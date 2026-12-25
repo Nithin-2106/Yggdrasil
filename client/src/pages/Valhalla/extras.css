@@ -1,5 +1,5 @@
-/* Valhalla: cards, rails, portraits and the list grid
-   for the newer pages. Palette values mirror theme.js. */
+/* Valhalla: cards, rails and portraits for the
+   newer pages. Palette values mirror theme.js. */
 
 @keyframes val-x-turn { to { transform: rotate(360deg); } }
 @keyframes val-x-shimmer { 0% { background-position: -200% 0; } 100% { background-position: 200% 0; } }

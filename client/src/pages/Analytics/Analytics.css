@@ -108,7 +108,7 @@ a.an-title:hover b { text-decoration: underline; text-decoration-thickness: 1px;
   .an-fame { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 }
 @media (max-width: 720px) {
-  .an-read { grid-template-columns: minmax(0, 1fr); margin-top: 52px; }
+  .an-read { grid-template-columns: minmax(0, 1fr); margin-top: 52px; min-height: 380px; }
   .an-row { grid-template-columns: repeat(5, minmax(0, 1fr)); }
   .an-tally article, .an-tally.is-one article { grid-template-columns: 112px minmax(0, 1fr); align-items: start; gap: 18px; }
   .an-numbers { grid-template-columns: repeat(2, minmax(0, 1fr)); }

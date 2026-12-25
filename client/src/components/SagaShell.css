@@ -91,7 +91,6 @@
 .sg-cover img[hidden] { display: none; }
 .sg a:hover > .sg-cover img { transform: scale(1.05); }
 /* cut like the button that crosses the bridge: a rim (::before) round a heart (::after) */
-.sg .sg [hidden] { display: none; }
 .sg-btn {
   --cut: 12px; --rim: linear-gradient(180deg, #e9cf94, #a27f43 60%, #d8b876); --heart: color-mix(in srgb, var(--wood) 80%, #000);
   position: relative; isolation: isolate; display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 48px; padding: 0 28px;
@@ -147,7 +146,9 @@
 .sg-stone:not(.is-none)::after { content: ""; position: absolute; z-index: 2; inset: 0; background: linear-gradient(90deg, rgba(255, 244, 225, .5), transparent 16%, transparent 55%, rgba(0, 0, 0, .55)), linear-gradient(180deg, rgba(255, 244, 225, .35), transparent 16px), linear-gradient(0deg, rgba(0, 0, 0, .5), transparent 70px), var(--grit); }
 .sg-cols-x { position: absolute; top: calc(100% + 12px); left: 50%; translate: -50%; font: 400 15px/1.2 var(--head); white-space: nowrap; color: var(--sg-soft); }
 .sg-cols > button:hover .sg-stone { filter: brightness(1.18); }
-.sg-cols > [aria-checked="true"] .sg-stone { filter: brightness(1.12) drop-shadow(0 0 14px rgba(255, 224, 170, .55)); }
+.sg-cols > [aria-checked="true"] .sg-stone { filter: brightness(1.12); }
+/* on the column, since the stone's own cut edge would clip it away */
+.sg-cols > [aria-checked="true"] { filter: drop-shadow(0 0 14px rgba(255, 224, 170, .45)); }
 .sg-cols > [aria-checked="true"] :is(b, .sg-cols-x) { color: #ffe7b0; }
 .sg-cols > [aria-checked="true"]::after { content: ""; position: absolute; top: calc(100% + 34px); left: 50%; width: 9px; height: 9px; rotate: 45deg; translate: -50%; background: #ffe0a0; }
 .sg-cols.is-many { gap: 2px; }

@@ -57,7 +57,6 @@
 .yp-row2 { display: grid; grid-template-columns: 1fr 1fr; gap: 20px 16px; }
 .yp-field { display: grid; gap: 6px; min-width: 0; align-content: start; }
 .yp-label { font-weight: 700; }
-.yp-label em { margin-left: 6px; font-style: normal; font-weight: 500; color: var(--sg-soft); }
 .yp-control { position: relative; }
 .yp-input {
   width: 100%; min-height: 50px; padding: 10px 14px; border-radius: 4px; font: 500 19px/1.3 "Saga Text", Georgia, serif; font-variant-numeric: lining-nums;

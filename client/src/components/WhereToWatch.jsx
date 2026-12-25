@@ -85,11 +85,8 @@ export default function WhereToWatch({ theme, tmdb, anime, links = [], verb = 'W
           <span>Official</span>
           <div className="yf-ww-list">
             {safeLinks.map(l => (
-              <a key={l.url} className={`yf-ww-item${l.icon ? '' : ' is-text'}`} href={l.url} target="_blank" rel="noopener noreferrer">
-                {l.icon
-                  ? <span className="yf-ww-dot" style={{ background: l.color || 'var(--yf-surface-2)' }}><img src={l.icon} alt="" loading="lazy" style={{ width: 20, height: 20, borderRadius: 4 }} /></span>
-                  : null}
-                <span>{l.name}{l.language ? ` · ${l.language}` : ''}</span>
+              <a key={l.url} className="yf-ww-item is-text" href={l.url} target="_blank" rel="noopener noreferrer">
+                <span>{l.name}</span>
                 {I.external}
               </a>
             ))}

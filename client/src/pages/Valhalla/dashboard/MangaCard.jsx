@@ -93,7 +93,7 @@ export default function MangaCard({ item, isCompact, because }) {
           </div>
           {because && (
             <div style={{
-              marginTop: 5, fontFamily: FONT.story, fontStyle: 'italic', fontSize: isCompact ? 13 : 13,
+              marginTop: 5, fontFamily: FONT.story, fontStyle: 'italic', fontSize: 13,
               color: C.textDim, lineHeight: 1.3,
               overflow: 'hidden', display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical',
               overflowWrap: 'anywhere',

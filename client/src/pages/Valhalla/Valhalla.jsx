@@ -130,7 +130,6 @@ export default function Valhalla() {
     // Start from a clean slate so stale q/id params don't linger on other pages
     const next = new URLSearchParams({ page })
     if (page === 'Search') next.set('q', payload)
-    if (ID_PAGES.includes(page)) next.set('id', payload)
     setSearchParams(next)
   }
 

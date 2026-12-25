@@ -10,7 +10,6 @@ export const C = {
   primary:       '#7DF2C4', // aurora jade
   primarySoft:   'rgba(125,242,196,0.12)',
   aurora:        '#B9A6FF', // lilac aurora
-  auroraSoft:    'rgba(185,166,255,0.14)',
   crystal:       '#9AD8FF', // ice light
   gold:          '#F2CF7E', // Freyr's sunlight
   goldSoft:      'rgba(242,207,126,0.14)',

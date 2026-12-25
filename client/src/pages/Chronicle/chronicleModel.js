@@ -1,21 +1,25 @@
 // What the Chronicle draws, worked out from the history events and kept free
 // of React so it can be tested.
 import { REALM_KEYS } from '../../components/featureTheme'
+import { listed } from '../../utils/display'
 import { dayKey, groupByDay, mergeRuns, unitsOf } from '../../utils/history'
 
 export const YEAR_DAYS = 365
 
-/** "12 episodes and 3 chapters"; '' when neither. */
-export function amountText({ episodes = 0, chapters = 0 }) {
+/** "12 episodes, 1 movie and 3 chapters"; '' when none. */
+export function amountText({ episodes = 0, movies = 0, chapters = 0 }) {
   const say = (n, one) => (n ? `${n.toLocaleString()} ${one}${n === 1 ? '' : 's'}` : '')
-  return [say(episodes, 'episode'), say(chapters, 'chapter')].filter(Boolean).join(' and ')
+  return listed([say(episodes, 'episode'), say(movies, 'movie'), say(chapters, 'chapter')].filter(Boolean))
 }
 
-/** Episodes, chapters and finished titles in some events. */
+// What an event counts towards
+const countOf = ev => (ev.realm === 'manga' ? 'chapters' : ev.tmdbKind === 'movie' ? 'movies' : 'episodes')
+
+/** Episodes, movies, chapters and finished titles in some events. */
 export function totals(events) {
-  const t = { episodes: 0, chapters: 0, finished: 0 }
+  const t = { episodes: 0, movies: 0, chapters: 0, finished: 0 }
   for (const ev of events) {
-    t[ev.realm === 'manga' ? 'chapters' : 'episodes'] += unitsOf(ev)
+    t[countOf(ev)] += unitsOf(ev)
     if (ev.kind === 'status' && ev.to === 'Completed') t.finished++
   }
   return t
@@ -23,14 +27,14 @@ export function totals(events) {
 
 /**
  * The last 365 days, oldest first and ending today. Each: { key, date,
- * a count of units per realm key, units, events, episodes, chapters, titles }.
+ * a count of units per realm key, units, events, episodes, movies, chapters, titles }.
  */
 export function yearDays(events, now = new Date()) {
   const days = []
   const at = new Map()
   for (let i = YEAR_DAYS - 1; i >= 0; i--) {
     const date = new Date(now.getFullYear(), now.getMonth(), now.getDate() - i, 12)
-    const day = { key: dayKey(date), date, units: 0, events: 0, episodes: 0, chapters: 0, titles: [] }
+    const day = { key: dayKey(date), date, units: 0, events: 0, episodes: 0, movies: 0, chapters: 0, titles: [] }
     for (const r of REALM_KEYS) day[r] = 0
     days.push(day)
     at.set(day.key, day)
@@ -42,7 +46,7 @@ export function yearDays(events, now = new Date()) {
     day[ev.realm] += n
     day.units += n
     day.events++
-    day[ev.realm === 'manga' ? 'chapters' : 'episodes'] += n
+    day[countOf(ev)] += n
     if (!day.titles.some(t => t.entryId === ev.entryId)) day.titles.push(ev)
   }
   return days

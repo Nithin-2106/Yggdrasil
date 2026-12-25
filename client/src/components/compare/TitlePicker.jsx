@@ -1,18 +1,16 @@
 // The field that adds a title to the comparison: type, and the likeliest
 // matches drop down (the Search page's finder and order, first page only)
-import { useEffect, useId, useRef, useState } from 'react'
+import { useEffect, useId, useState } from 'react'
 import { rankLikely } from '../../utils/searchRank'
 
 const SHOW = 8
-// AniList sends cover sizes, TMDB a path
-const thumb = ({ raw }) => raw.coverImage?.medium || raw.coverImage?.large || (raw.poster_path ? `https://image.tmdb.org/t/p/w92${raw.poster_path}` : '')
 const Glass = () => <svg className="yf-i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.500" cy="10.500" r="6.500" /><path d="M15.500 15.500L21 21" /></svg>
 
 /** find: a finder's; taken: Set of "kind:id" already compared; owned: Set of those in your list */
 export default function TitlePicker({ find, adult, taken, owned, onPick, label }) {
   const [q, setQ] = useState('')
   const [found, setFound] = useState({ q: '', items: null, failed: false })
-  const id = useId(), box = useRef(null)
+  const id = useId()
   const term = q.trim()
 
   useEffect(() => {
@@ -29,10 +27,10 @@ export default function TitlePicker({ find, adult, taken, owned, onPick, label }
   const keyOf = i => `${i.kind || 'tv'}:${i.id}`
   const ready = found.q === term
   const shown = ready && found.items ? rankLikely(term, found.items, { owned: i => owned.has(keyOf(i)) }).slice(0, SHOW).map(r => r.item) : []
-  const pick = i => { onPick({ id: String(i.id), kind: i.kind || 'tv' }); setQ('') }
+  const pick = (i, e) => { onPick({ id: String(i.id), kind: i.kind || 'tv' }, e); setQ('') }
 
   return (
-    <div className="cp-pick" ref={box} onKeyDown={e => { if (e.key === 'Escape' && q) { e.stopPropagation(); setQ('') } }}>
+    <div className="cp-pick" onKeyDown={e => { if (e.key === 'Escape' && q) { e.stopPropagation(); setQ('') } }}>
       <label htmlFor={id}>{label}</label>
       <div className="cp-field">
         <Glass />
@@ -47,8 +45,8 @@ export default function TitlePicker({ find, adult, taken, owned, onPick, label }
                 const have = taken.has(keyOf(i))
                 return (
                   <li key={i.key}>
-                    <button type="button" disabled={have} onClick={() => pick(i)}>
-                      {thumb(i) ? <img src={thumb(i)} alt="" /> : <span className="cp-blank" />}
+                    <button type="button" disabled={have} onClick={e => pick(i, e)}>
+                      {i.thumb ? <img src={i.thumb} alt="" /> : <span className="cp-blank" />}
                       <span><b>{i.title}</b><small>{[i.type, i.year, have ? 'already here' : owned.has(keyOf(i)) ? 'in your list' : ''].filter(Boolean).join(' · ')}</small></span>
                     </button>
                   </li>

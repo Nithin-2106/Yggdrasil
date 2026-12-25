@@ -121,7 +121,3 @@
   .alf-root *, .alf-backdrop * { animation-duration: .01ms !important; animation-iteration-count: 1 !important; animation-delay: 0s !important; transition-duration: .01ms !important; }
 }
 
-/* My List cover grid: the Dashboard cards' hover (lift, status-coloured
-   glow, filigree corners fading in). Phones skip the lift. */
-
-/* Info page slots for the shared panels: no gap when a panel has nothing to show */

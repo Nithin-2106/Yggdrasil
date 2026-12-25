@@ -126,7 +126,6 @@ async function handler(req, res) {
         hasPassword: !!user.password,
         googleConnected: !!user.googleId,
         isPublic: !!user.isPublic,
-        createdAt: user.createdAt,
       })
     }
 

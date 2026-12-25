@@ -13,7 +13,13 @@ describe('chronicle', () => {
   it('says amounts in words', () => {
     expect(amountText({ episodes: 1, chapters: 0 })).toBe('1 episode')
     expect(amountText({ episodes: 2, chapters: 3 })).toBe('2 episodes and 3 chapters')
+    expect(amountText({ episodes: 2, movies: 1, chapters: 3 })).toBe('2 episodes, 1 movie and 3 chapters')
     expect(amountText({})).toBe('')
+  })
+
+  it('counts a movie as a movie, not an episode', () => {
+    const film = { kind: 'progress', realm: 'screen', tmdbKind: 'movie', from: 0, to: 1 }
+    expect(totals([film, { ...film, tmdbKind: 'tv', to: 4 }])).toMatchObject({ episodes: 4, movies: 1 })
   })
 
   it('draws 365 days ending today, split by realm, leaving out older ones', () => {
@@ -42,7 +48,7 @@ describe('chronicle', () => {
     expect(short.months[0].episodes).toBe(3)
     expect(short.dayCount).toBe(3)
     expect(short.dayIndex('2026-12-20')).toBe(1)
-    expect(totals([])).toEqual({ episodes: 0, chapters: 0, finished: 0 })
+    expect(totals([])).toEqual({ episodes: 0, movies: 0, chapters: 0, finished: 0 })
   })
 
   it('remembers this date in earlier years only', () => {

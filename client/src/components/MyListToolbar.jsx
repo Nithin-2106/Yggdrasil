@@ -217,7 +217,7 @@ function ViewSwitch({ view, onChange }) {
  *   search onSearch
  *   sort={{ onOpen, lit, open }}
  *   view onView                       ('list' | 'grid')
- *   pick={{ onClick } | null} gaps={{ onClick, open, title } | null} gapsRef
+ *   pick={{ onClick } | null} gaps={{ onClick, open, title } | null}
  *   smart={<SmartListBar …/> | null} tag onClearTag
  *   week={{ label, onClear } | null}  (This Week's statuses, shown together)
  *   note={<OfflineNote/> | null}
@@ -226,7 +226,7 @@ function ViewSwitch({ view, onChange }) {
 export default function MyListToolbar({
   theme, tabs, activeTab, onTab,
   search, onSearch,
-  sort, view, onView, pick, gaps, gapsRef,
+  sort, view, onView, pick, gaps,
   smart, tag, onClearTag, week,
   note, count,
 }) {
@@ -237,21 +237,19 @@ export default function MyListToolbar({
       <div className="ymt-bar">
         <SearchField value={search} onChange={onSearch} placeholder="Filter by title…" />
         <div className="ymt-tools">
-          {sort && (
-            <button
-              type="button"
-              className={`ymt-btn ymt-sort${sort.lit ? ' is-lit' : ''}`}
-              onClick={sort.onOpen}
-              aria-haspopup="dialog"
-              aria-expanded={!!sort.open}
-              aria-label={`Sort & filter${sort.lit ? ' (changed)' : ''}`}
-              title="Sort & filter"
-            >
-              <SortIcon /><span className="ymt-btn-text">Sort &amp; filter</span>
-              {sort.lit && <span className="ymt-dot" aria-hidden="true" />}
-            </button>
-          )}
-          {onView && <ViewSwitch view={view} onChange={onView} />}
+          <button
+            type="button"
+            className={`ymt-btn ymt-sort${sort.lit ? ' is-lit' : ''}`}
+            onClick={sort.onOpen}
+            aria-haspopup="dialog"
+            aria-expanded={!!sort.open}
+            aria-label={`Sort & filter${sort.lit ? ' (changed)' : ''}`}
+            title="Sort & filter"
+          >
+            <SortIcon /><span className="ymt-btn-text">Sort &amp; filter</span>
+            {sort.lit && <span className="ymt-dot" aria-hidden="true" />}
+          </button>
+          <ViewSwitch view={view} onChange={onView} />
           {(pick || gaps) && (
             <div className="ymt-actions">
               {pick && (
@@ -261,7 +259,6 @@ export default function MyListToolbar({
               )}
               {gaps && (
                 <button
-                  ref={gapsRef}
                   type="button"
                   className="ymt-btn ymt-gaps"
                   onClick={gaps.onClick}

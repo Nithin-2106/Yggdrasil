@@ -44,7 +44,7 @@ export function useFeatureDialog(open, onClose) {
         const active = document.activeElement
         // Focus may have fallen to the page (the focused button was removed)
         const outside = !ref.current.contains(active)
-        if (e.shiftKey && (outside || active === first || active === ref.current)) { e.preventDefault(); last.focus() }
+        if (e.shiftKey && (outside || active === first || !list.includes(active))) { e.preventDefault(); last.focus() }
         else if (!e.shiftKey && (outside || active === last)) { e.preventDefault(); first.focus() }
       }
     }

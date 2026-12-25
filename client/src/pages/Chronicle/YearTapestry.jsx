@@ -140,6 +140,7 @@ export default function YearTapestry({ days, onOpenDay, compact }) {
   }, [woven, wide, high, cols])
   return (
     <div className={`ch-loom${strips > 1 ? ' is-tall' : ''}`}>
+      <div className="ch-rack">
       <svg
         viewBox={`0 0 ${wide} ${high}`} role="slider" tabIndex={0} aria-label="Your last year, day by day"
         aria-valuemin={1} aria-valuemax={n} aria-valuenow={at + 1} aria-valuetext={`${fullDate(day.date)}: ${said}`}
@@ -149,15 +150,17 @@ export default function YearTapestry({ days, onOpenDay, compact }) {
         onClick={e => { const i = dayAt(e); if (i != null) setPinned(i) }}
       >
         {cloth}
-        <g className="ch-cloth"><path className="ch-pick" d={gem(hx, hy, 14)} /></g>
         {beam}
       </svg>
+      {/* apart, so moving it never redraws the cloth */}
+      <svg className="ch-mark" viewBox={`0 0 ${wide} ${high}`} aria-hidden="true"><path d={gem(hx, hy, 14)} /></svg>
+      </div>
       <div className="ch-day">
         {day.titles.length > 0 && (
           <span className="ch-day-covers" aria-hidden="true">{day.titles.slice(0, 3).map(t => <Cover key={t.entryId} src={t.coverImage} realm={t.realm} />)}</span>
         )}
         <p><strong>{day.date.toLocaleDateString(undefined, { day: 'numeric', month: 'long' })}</strong><span>{said}</span></p>
-        <button type="button" className="sg-btn" onClick={() => onOpenDay(day.key)} hidden={!day.events}>Open this day</button>
+        <button type="button" className={`sg-btn${day.events ? '' : ' is-off'}`} onClick={() => onOpenDay(day.key)}>Open this day</button>
       </div>
       <p className="ch-key">Every stitch is a day. The bigger it is, the more you watched and read.</p>
     </div>

@@ -65,7 +65,7 @@ function RecentlyAddedCard({ drama, onEdit, isCompact }) {
           {!isCompact && drama.genres?.[0] && <span>{drama.genres[0]}</span>}
           {drama.pendingSync
             ? <PendingSyncMark compact={isCompact} style={{ minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis' }} />
-            : <RelTime date={drama.createdAt} short={isCompact} style={{ whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', minWidth: 0 }} />}
+            : <RelTime date={drama.createdAt} short style={{ whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', minWidth: 0 }} />}
         </div>
       </div>
 

@@ -13,6 +13,7 @@
 // shared links restore it. More titles load only when "Show more" is pressed.
 import { useEffect, useRef, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
+import { paramsNow } from '../../utils/urlNow'
 import { useIsCompact } from '../../hooks/useMediaQuery'
 import { usePageTitle } from '../../hooks/usePageTitle'
 import { useAniListBusy } from '../../hooks/useAniListBusy'
@@ -55,8 +56,8 @@ export default function ArchivePage({ realm, name, C, source, Card, ornaments })
   // Filter changes replace the history entry, so Back leaves the page. A
   // choice the new view doesn't have (Romance among series) goes with it.
   const change = patch => setParams(prev => {
-    const next = readView(withView(prev, patch), source)
-    return withView(prev, next)
+    const now = paramsNow(prev)
+    return withView(now, readView(withView(now, patch), source))
   }, { replace: true })
   const filtered = view.type !== 'all' || !!view.genre || !!view.year
   const clear = () => change({ type: 'all', genre: '', year: '' })

@@ -67,11 +67,11 @@ export default function InfoHero({ view, onTrailer }) {
           <h2>{title}{year && <span> ({year})</span>}</h2>
           {[...new Set(subtitles)].filter(s => s.toLowerCase() !== title.toLowerCase()).map((s, i) => <p key={s} className={i ? 'nf-native' : 'nf-alt'}>{s}</p>)}
         </div>
-        <dl className="nf-stats">
+        {((!phone && score) || crowd?.score || numbers.length > 0) && <dl className="nf-stats">
           {!phone && score}
           {crowd?.score && <Stat label={crowd.from} note={crowd.note}><b className="nf-score"><span aria-hidden="true">★</span> {crowd.score}</b><i>/10</i></Stat>}
           {numbers.map(n => <Stat key={n.label} label={n.label}><b>{n.value}</b></Stat>)}
-        </dl>
+        </dl>}
         {genres.length > 0 && <ul className="nf-genres" aria-label="Genres">{genres.map(g => <li key={g.label}>{g.to ? <Link to={g.to} title={`Find more ${g.label}`}>{g.label}</Link> : <span>{g.label}</span>}</li>)}</ul>}
         {credits.filter(c => c.people.length).map(c => (
           <p key={c.label} className="nf-credit"><span>{c.label}</span>{c.people.map((p, i) => (

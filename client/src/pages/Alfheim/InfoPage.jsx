@@ -79,7 +79,6 @@ export default function InfoPage({ anilistId }) {
       // Saving as new hit "already in your list": the modal switches to
       // the stored entry and the page follows it
       onFoundExisting={setExisting}
-      isCompact={isCompact}
     />
   )
 

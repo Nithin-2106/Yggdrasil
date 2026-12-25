@@ -116,10 +116,8 @@ function latestReleases(results) {
 function summarize(series, releases) {
   const isMu = url => typeof url === "string" && url.startsWith("https://www.mangaupdates.com/");
   return {
-    id: series.series_id,
     url: isMu(series.url) ? series.url : null,
     title: series.title,
-    type: series.type || null,
     year: series.year ? Number(series.year) || null : null,
     status: statusLines(series.status),
     latestChapter: series.latest_chapter || null,
@@ -134,7 +132,6 @@ function summarize(series, releases) {
     lists: {
       reading: series.rank?.lists?.reading ?? 0,
       wish: series.rank?.lists?.wish ?? 0,
-      complete: series.rank?.lists?.complete ?? 0,
     },
     publishers: (series.publishers || [])
       .filter(p => p.publisher_name && (p.type === "Original" || p.type === "English"))

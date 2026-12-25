@@ -1,6 +1,6 @@
 /* Alfheim: styles for the newer pages and sections (Character, Person,
-   Dashboard coming soon, Search
-   people, Info episodes and recommendations, My List grid). Palette values
+   Dashboard coming soon, Info
+   episodes and recommendations). Palette values
    mirror theme.js. */
 
 .alf-x-btn {
@@ -88,8 +88,6 @@
 .alf-x-ep-thumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
 .alf-x-ep a { color: #7DF2C4; }
 @media (max-width: 420px) { .alf-x-eps { grid-template-columns: minmax(0, 1fr); } .alf-x-ep-thumb { width: 80px; } }
-
-/* My List view switch + grid */
 
 @media (prefers-reduced-motion: reduce) {
   .alf-x-tile-art img, .alf-x-tile:hover .alf-x-tile-art img { transition: none; transform: none; }

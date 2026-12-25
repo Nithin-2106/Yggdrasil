@@ -5,6 +5,7 @@ import { infoPath } from './links'
 /** Tags removed and entities decoded (DOMParser never runs scripts). */
 export function toPlain(raw) {
   const withBreaks = String(raw || '')
+    .replace(/\b(?:img\d*%?|youtube|webm)\s*\([^)]*\)/gi, '') // embeds
     .replace(/<br\s*\/?>/gi, '\n')
     .replace(/<\/p>\s*<p>/gi, '\n\n')
   const text = typeof DOMParser !== 'undefined'

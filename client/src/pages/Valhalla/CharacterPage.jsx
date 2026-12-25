@@ -87,7 +87,7 @@ export default function CharacterPage({ characterId, onBack }) {
 
       {hasDescription(info.description) && (
         <section className="val-section" style={{ marginBottom: isCompact ? 40 : 56 }}>
-          <SectionHead title="Lore" rune="ᛊ" isCompact={isCompact} />
+          <SectionHead title="About" rune="ᛊ" isCompact={isCompact} />
           <RichText text={info.description} />
         </section>
       )}

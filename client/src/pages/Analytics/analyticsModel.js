@@ -37,12 +37,18 @@ export function minutesFor(e) {
   return units * AVG_MINUTES[e.__type]
 }
 
+/** Tells whether a logged change was to a film. */
+function filmEvents(entries) {
+  const films = new Set(entries.filter(isFilm).map(e => String(e._id)))
+  return ev => ev.tmdbKind === 'movie' || films.has(String(ev.entryId))
+}
+
 /** Minutes a logged change took. Films count as films, not one episode. */
 export function eventMinutes(entries) {
-  const films = new Set(entries.filter(isFilm).map(e => String(e._id)))
+  const ofFilm = filmEvents(entries)
   return ev => {
     const units = unitsOf(ev)
-    if (units > 0 && MOVIE_MINUTES[ev.realm] && (ev.tmdbKind === 'movie' || films.has(String(ev.entryId)))) return MOVIE_MINUTES[ev.realm]
+    if (units > 0 && MOVIE_MINUTES[ev.realm] && ofFilm(ev)) return MOVIE_MINUTES[ev.realm]
     return units * (AVG_MINUTES[ev.realm] || 24)
   }
 }
@@ -99,7 +105,8 @@ export function overview({ entries, events, range, now = new Date() }) {
   const done = entries.filter(e => statusOf(e) === 'done')
   const logged = events.filter(ev => inRange(new Date(ev.at)))
   const minutes = eventMinutes(entries)
-  const units = manga => logged.filter(ev => (ev.realm === 'manga') === manga).reduce((n, ev) => n + unitsOf(ev), 0)
+  const ofFilm = filmEvents(entries)
+  const units = manga => logged.filter(ev => (ev.realm === 'manga') === manga && (manga || !ofFilm(ev))).reduce((n, ev) => n + unitsOf(ev), 0)
   const days = done
     .filter(e => e.dateStarted && e.dateCompleted)
     .map(e => Math.max(1, Math.round((new Date(e.dateCompleted) - new Date(e.dateStarted)) / DAY) + 1))

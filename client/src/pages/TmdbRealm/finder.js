@@ -4,7 +4,7 @@
 // both and shows them as one list.
 import { withCache } from '../../utils/apiCache'
 import { fetchTvSlim, mapLimit } from '../../utils/tmdbSearch'
-import { inRealm, itemKind } from '../../utils/tmdbRules'
+import { inRealm } from '../../utils/tmdbRules'
 import { cleanSearchTerm, fallbackTerms, matchScore, MATCH_MIN } from '../../utils/searchRank'
 import { EPISODES, hasPortrait, splitYear, yearSpan } from '../../components/search/searchModel'
 import { itemTitle, tmdbImg } from './entryShared'
@@ -18,7 +18,7 @@ const DISCOVER_PAGES = 5
 // Choosing by length sifts what comes back, so it reads more at a time, best
 // known first (TMDB's "popular" is mostly soaps with hundreds of episodes)
 const SIFT_PAGES = 8
-const LOOK_UPS = 400       // series asked about one by one; earlier answers are kept
+const LOOK_UPS = 150       // series asked about one by one, per go; answers are kept
 const MAX_PAGES = 500      // TMDB's own limit
 // TMDB found it by a name it doesn't send us ("goblin" → Guardian)
 const HIDDEN_NAME = 560
@@ -48,8 +48,10 @@ export function createTmdbFinder(rules, source, { votes }) {
     date: dateOf(raw),
     run: !dateOf(raw) || dateOf(raw) > isoDay() ? 'upcoming' : kind === 'movie' ? 'finished' : '',
     count: kind === 'movie' ? null : undefined, // a series' own page says
-    place, floor, raw,
+    thumb: tmdbImg(raw.poster_path, 'w92') || '',
+    place, floor,
   })
+  const known = new Map() // series id → { run, count }, for this visit
   const unique = items => { const seen = new Set(); return items.filter(i => !seen.has(i.key) && seen.add(i.key)) }
 
   // Every page of `term` in both catalogues, from page `from` on
@@ -97,7 +99,6 @@ export function createTmdbFinder(rules, source, { votes }) {
         items = unique([...items, ...(near.length || items.length ? near : more.items)])
         if (items.length >= 4 && !year) break
       }
-      if (!items.length) next = null
       return { items, characters: [], people: persons, next }
     },
 
@@ -117,13 +118,19 @@ export function createTmdbFinder(rules, source, { votes }) {
       return { items: unique(parts.flat()), next }
     },
 
-    /** What TMDB's lists don't say of a series: whether it still runs, and its episodes. */
+    /**
+     * What TMDB's lists don't say of a series: whether it still runs, and its
+     * episodes. The first ones not known yet are looked up; `missed` is how
+     * many are still unknown (asking again goes on with those).
+     */
     async details(items) {
-      const unknown = items.filter(i => i.kind === 'tv').slice(0, LOOK_UPS)
-      const read = await mapLimit(unknown, AT_ONCE, i => fetchTvSlim(i.id))
-      return new Map(unknown.flatMap((i, n) => (read[n].status !== 'fulfilled' ? [] : [[i.key, { run: RAN_OUT.has(read[n].value.status) ? 'finished' : 'running', count: read[n].value.number_of_episodes }]])))
+      const series = items.filter(i => i.kind === 'tv')
+      const ask = series.filter(i => !known.has(i.id)).slice(0, LOOK_UPS)
+      const read = await mapLimit(ask, AT_ONCE, i => fetchTvSlim(i.id))
+      read.forEach((r, n) => { if (r.status === 'fulfilled') known.set(ask[n].id, { run: RAN_OUT.has(r.value.status) ? 'finished' : 'running', count: r.value.number_of_episodes }) })
+      const map = new Map(series.flatMap(i => (known.has(i.id) ? [[i.key, known.get(i.id)]] : [])))
+      return { map, missed: series.length - map.size }
     },
-    kindOf: itemKind,
   }
 }
 

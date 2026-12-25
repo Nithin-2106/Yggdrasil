@@ -15,7 +15,7 @@ import { useRealm } from './realmContext'
 function loadComingSoon(rules) {
   const today = isoDay()
   const kinds = rules === ASIAN ? ['tv'] : ['tv', 'movie']
-  return withCache(`tmdb:dash:${rules.cachePart}coming:${today}`, 3 * HOUR, async () => {
+  return withCache(`tmdb:dash:${rules.cachePart}coming`, 3 * HOUR, async () => {
     const settled = await Promise.allSettled(kinds.flatMap(kind => rules.languages.map(lang => tmdbGet(`discover/${kind}`, {
       with_original_language: lang,
       [kind === 'movie' ? 'primary_release_date.gte' : 'first_air_date.gte']: today,
@@ -54,7 +54,8 @@ export default function ComingSoon({ isCompact, Header }) {
     if (!inView) return undefined
     let live = true
     loadComingSoon(rules)
-      .then(items => { if (live) setState({ status: 'ready', items }) })
+      // A kept list can be from yesterday: what came out since is no longer coming
+      .then(items => { if (live) setState({ status: 'ready', items: items.filter(it => itemDate(it) >= isoDay()) }) })
       .catch(err => {
         console.error('Coming soon load error:', err)
         if (live) setState({ status: 'error', items: [] })

@@ -108,6 +108,6 @@ export function findAnimeOnTmdb({ titles, year, isMovie }) {
 export function anilistLinks(externalLinks) {
   return (externalLinks || [])
     .filter(l => l && l.type === 'STREAMING' && !l.isDisabled && l.url)
-    .map(l => ({ name: l.site, url: l.url, color: l.color || '', icon: l.icon || '', language: l.language || '' }))
-    .filter((l, i, all) => all.findIndex(x => x.name === l.name && x.language === l.language) === i)
+    .map(l => ({ name: l.site, url: l.url }))
+    .filter((l, i, all) => all.findIndex(x => x.name === l.name) === i)
 }

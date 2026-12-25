@@ -2,11 +2,12 @@
 // backup / import, and deleting the account. A menu beside carved boards, in
 // the forge.
 import { useEffect, useState } from 'react'
-import { Navigate, useNavigate } from 'react-router-dom'
+import { Navigate } from 'react-router-dom'
 import axios from 'axios'
 import { useAuth } from '../../context/AuthContext'
 import { usePageTitle } from '../../hooks/usePageTitle'
 import SagaShell from '../../components/SagaShell'
+import { dayKey } from '../../utils/history'
 import { announceListChange } from '../../utils/quickAdd'
 import Scene from '../../components/saga/Scene'
 import { REALM_KEYS, REALM_META } from '../../components/featureTheme'
@@ -245,7 +246,7 @@ function BackupSection() {
       const url = URL.createObjectURL(blob)
       const a = document.createElement('a')
       a.href = url
-      a.download = `yggdrasil-backup-${new Date().toISOString().slice(0, 10)}.json`
+      a.download = `yggdrasil-backup-${dayKey(new Date())}.json`
       document.body.appendChild(a); a.click(); a.remove()
       setTimeout(() => URL.revokeObjectURL(url), 1000)
     } catch (err) {
@@ -391,7 +392,6 @@ function BackupSection() {
 // ── Delete account ────────────────────────────────────────────────────────────
 function DeleteSection({ hasPassword }) {
   const { logout } = useAuth()
-  const navigate = useNavigate()
   const [open, setOpen] = useState(false)
   const [password, setPassword] = useState('')
   const [confirm, setConfirm] = useState('')
@@ -404,7 +404,8 @@ function DeleteSection({ hasPassword }) {
     try {
       await axios.post(`${API}/delete`, { password, confirm })
       logout()
-      navigate('/', { replace: true })
+      // A fresh start: nothing of the account stays in memory
+      window.location.replace('/')
     } catch (err) {
       setError(fail(err, 'Couldn’t delete the account.'))
       setBusy(false)

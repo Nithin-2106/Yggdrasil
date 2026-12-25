@@ -125,8 +125,6 @@
 /* text for screen readers only */
 .val-sr { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
 
-/* menus open with a short drop */
-
 /* iOS zooms the page into any field under 16px: never let that happen */
 @media (max-width: 1023px), (pointer: coarse) {
   .val-root input, .val-root select, .val-root textarea { font-size: 16px !important; }
@@ -144,8 +142,3 @@
   .val-flash, .val-bolt { display: none; }
 }
 
-/* Shared feature panels on the Info page: a panel that renders nothing
-   leaves no gap */
-
-/* My List cover grid: the Dashboard cards' hover (lift, status-coloured
-   glow, filigree corners fading in); touch screens skip the lift */

@@ -65,8 +65,6 @@ export function comingText(m, now = Date.now()) {
   return 'TBA'
 }
 
-/** Only http(s) links leave the app; anything else is dropped. */
-
 /**
  * The episode list for the Info page: AniList's airing schedule (what aired
  * and when, what's next) joined with the streaming episodes (titles,

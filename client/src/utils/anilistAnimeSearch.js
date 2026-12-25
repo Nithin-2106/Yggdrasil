@@ -309,6 +309,7 @@ export async function fetchAnimeDetail(id) {
             url
             site
             type
+            isDisabled
           }
         }
       }

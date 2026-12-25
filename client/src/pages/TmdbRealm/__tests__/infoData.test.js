@@ -1,10 +1,8 @@
 import { describe, it, expect } from 'vitest'
-import { formatDate, formatAirDate, normalizeMovie, filmRuntime, isValidTmdbId, playableVideos, isTrailer } from '../info/infoData'
+import { formatAirDate, normalizeMovie, filmRuntime, isValidTmdbId, playableVideos, isTrailer } from '../info/infoData'
 
 describe('Info page helpers', () => {
   it('formats stored and TMDB dates without shifting a day', () => {
-    expect(formatDate('2026-01-31T00:00:00.000Z')).toBe('31 Jan 2026')
-    expect(formatDate('')).toBeNull()
     expect(formatAirDate('2024-12-01')).toBe('01 Dec 2024')
     expect(formatAirDate('not a date')).toBe('not a date')
     expect(formatAirDate(null)).toBeNull()

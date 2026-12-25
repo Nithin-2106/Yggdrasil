@@ -61,6 +61,9 @@ export function useEntryForm({ mangaData = null, existingEntry, onClose, onSaved
   const coverTyped = coverOverride.trim()
   const coverClean = coverTyped ? safeHttpUrl(coverTyped) : null
   const coverSrc = coverTyped ? (coverClean || '') : form.coverImage
+  // Offered when the cover isn't AniList's own
+  const original = mangaData ? getCover(mangaData) : ''
+  const restoreCover = original && coverSrc !== original ? () => { setCover(''); set('coverImage', original) } : null
 
   const isDirty = () =>
     JSON.stringify(form) !== JSON.stringify(initial) ||
@@ -167,7 +170,7 @@ export function useEntryForm({ mangaData = null, existingEntry, onClose, onSaved
       fill: () => setCh('current', form.chapters.total),
     },
     times: [form.rereadCount, v => set('rereadCount', v)],
-    coverOverride, setCover, coverTyped, coverSrc, setCoverBroken,
+    coverOverride, setCover, coverTyped, coverSrc, setCoverBroken, restoreCover,
     platName, setPlatName, platUrl, setPlatUrl, addPlat, removePlat, tagEntries: listEntries,
     saving, deleting, confirmDelete, error,
     requestClose, signedOut, signIn: signInAgain, save: handleSave, remove: handleDelete,

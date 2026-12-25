@@ -56,7 +56,6 @@ export default function InfoPage({ anilistId }) {
   // The shell keys this page by id, so a new title always starts afresh
   useEffect(() => {
     if (!numericId) return undefined
-    window.scrollTo({ top: 0, behavior: 'instant' })
     let live = true
     fetchMangaDetail(numericId)
       .catch(err => { if (live) console.error('InfoPage fetch error:', err); return null })
@@ -76,7 +75,6 @@ export default function InfoPage({ anilistId }) {
       onSaved={saved => { setModal(null); if (saved?._id) setExisting(saved); else fetchExisting() }}
       onDeleted={() => { setModal(null); setExisting(null) }}
       onFoundExisting={setExisting}
-      isCompact={isCompact}
     />
   )
 

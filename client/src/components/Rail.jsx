@@ -8,6 +8,8 @@ import { useRailArrowTop } from './dashboard/railArrows'
 import './Rail.css'
 
 const REST_MS = 120
+// A touch screen shows no arrows (Rail.css), so there is nothing to place there
+const ARROWS = typeof window === 'undefined' || !window.matchMedia?.('(hover: none), (pointer: coarse)').matches
 
 const readSpot = key => {
   try { return Number(sessionStorage.getItem(key)) || 0 } catch { return 0 }
@@ -35,7 +37,7 @@ function Arrow({ side, top, onClick, label }) {
 export default function Rail({ children, label, colors: { C, glass }, storeKey, style, bleed }) {
   const ref = useRef(null)
   const [edges, setEdges] = useState({ left: false, right: false })
-  const arrowTop = useRailArrowTop(ref, '40%')
+  const arrowTop = useRailArrowTop(ref, '40%', ARROWS)
   // Reading the row's width makes the browser lay the page out, so it is read
   // when it can have changed and not on every scroll
   const room = useRef(0)
@@ -43,14 +45,14 @@ export default function Rail({ children, label, colors: { C, glass }, storeKey, 
 
   const showEdges = useCallback(() => {
     const el = ref.current
-    if (!el) return
+    if (!el || !ARROWS) return
     const at = el.scrollLeft, left = at > 8, right = at < room.current - 8
     setEdges(e => (e.left === left && e.right === right ? e : { left, right }))
   }, [])
 
   const measure = useCallback(() => {
     const el = ref.current
-    if (!el) return
+    if (!el || (!ARROWS && waiting.current === 0)) return
     room.current = el.scrollWidth - el.clientWidth
     if (waiting.current === null) waiting.current = storeKey ? readSpot(storeKey) : 0
     if (waiting.current > 0 && room.current >= waiting.current) {

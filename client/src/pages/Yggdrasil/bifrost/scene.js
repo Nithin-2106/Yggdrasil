@@ -189,10 +189,10 @@ export async function createBifrost(cv, { still: calm = false, settled = false, 
     render()
     // A device that can't keep up gets a softer picture, and at worst a still one.
     if (grown < 1 || dive) return
-    slowFrames = dt > .027 ? slowFrames + 1 : Math.max(0, slowFrames - .5)
+    slowFrames = dt > .04 ? slowFrames + 1 : Math.max(0, slowFrames - .5)
     if (slowFrames <= 70) return
     slowFrames = 0
-    if (quality > .55) { quality *= .8; build() } else if (dt >= .05) settle()
+    if (quality > .55) { quality *= .8; build(); render() } else if (dt >= .05) settle()
   }
   // Too slow for movement: finish the picture and leave it at that.
   function settle() { cancelAnimationFrame(raf); still = true; grown = 1; hot = 0; render() }

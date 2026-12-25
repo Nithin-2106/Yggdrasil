@@ -3,6 +3,7 @@
 // Everything said comes from those numbers: your ratings per genre, titles
 // you rated whose fans like this one, the public score, and the time it takes.
 import { tasteProfile } from '../../utils/recommend'
+import { listed } from '../../utils/display'
 import { isTmdbRealm } from '../../utils/tmdbRules'
 
 const MIN_RATED = 3
@@ -13,8 +14,6 @@ const HOUR = 60
 const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v))
 const mean = xs => (xs.length ? xs.reduce((a, b) => a + b, 0) / xs.length : 0)
 const one = x => (Math.round(x * 10) / 10).toFixed(1)
-/** "Drama, Action and Comedy" */
-export const listed = xs => (xs.length < 2 ? xs[0] || '' : `${xs.slice(0, -1).join(', ')} and ${xs.at(-1)}`)
 
 /** What matters most to you right now */
 export const MOODS = [
@@ -34,8 +33,8 @@ export function hours(minutes) {
 /** How long that is at an hour a day: "one evening", "9 evenings", "5 weeks" */
 export function pace(minutes) {
   if (!minutes) return ''
+  if (minutes <= 110) return 'one evening'
   const days = Math.ceil(minutes / HOUR)
-  if (days <= 3) return days === 1 || minutes <= 200 ? 'one evening' : `${days} evenings`
   if (days < 14) return `${days} evenings`
   if (days < 60) return `${Math.round(days / 7)} weeks`
   return days < 700 ? `${Math.round(days / 30)} months` : `${Math.round(days / 365)} years`
@@ -120,7 +119,7 @@ function reasons(c, all, read) {
   if (taste?.liked.length) good.push(`You score ${listed(taste.liked.slice(0, 3))} above your average`)
   if (rivals.length && t.score && t.trusted && rivals.every(o => (o.t.score || 0) + 0.15 < t.score)) good.push(`Best public score of the ${all.length === 2 ? 'two' : 'three'}: ${one(t.score)}`)
   if (rivals.length && left && rivals.every(o => !o.left || o.left > left * 1.25)) good.push(`The quickest: ${hours(left)}, ${pace(left)} at an hour a day`)
-  if (entry && left < t.minutes && entry.status !== 'Completed') good.push(`You’ve already started, with ${hours(left)} to go`)
+  if (entry && left != null && left < t.minutes && entry.status !== 'Completed') good.push(left ? `You’ve already started, with ${hours(left)} to go` : 'You’re all caught up with it')
   if (t.state === 'finished' && !t.film && rivals.some(o => o.t.state !== 'finished')) good.push('The whole story is out')
   if (c.novelty >= 0.75) good.push(`Not your usual: you rarely ${read} ${listed(t.genres.slice(0, 2))}`)
   if (taste?.dropped.length) bad.push(`You’ve dropped ${taste.dropped[0].times} ${taste.dropped[0].genre} titles`)
@@ -202,9 +201,9 @@ export function differences(cards, realm) {
   const rough = c => (c.t.rough ? 'About ' : '')
   const rows = [
     ['foryou', 'You’d likely give it', c => ({ text: c.score ? one(c.score) : '', best: liked(c) })],
-    ['time', cards.some(c => c.left < c.t.minutes) ? 'Time left' : manga ? 'Time to read' : 'Time to watch', c => ({ text: c.left ? `${rough(c)}${hours(c.left)}` : c.t.state === 'upcoming' ? '' : 'Unknown', sub: c.left ? `${pace(c.left)} at an hour a day` : '', best: quickest(c) })],
+    ['time', cards.some(c => c.left < c.t.minutes) ? 'Time left' : manga ? 'Time to read' : 'Time to watch', c => ({ text: c.left ? `${rough(c)}${hours(c.left)}` : c.t.state === 'upcoming' ? '' : c.left === 0 ? 'Nothing left' : 'Unknown', sub: c.left ? `${pace(c.left)} at an hour a day` : '', best: quickest(c) })],
     ['length', 'Length', c => ({ text: c.t.film ? hours(c.t.minutes) : count(c.t.units, manga ? 'chapter' : 'episode'), sub: [count(c.t.seasons, 'season'), count(c.t.volumes, 'volume'), !manga && !c.t.film && c.t.units ? `${c.t.unitMinutes} min each` : ''].filter(Boolean).join(', ') })],
-    ['state', 'Is it finished?', c => ({ text: STATES[c.t.state] || '', sub: c.t.nextAt ? `Next episode ${day(c.t.nextAt)}` : '' })],
+    ['state', 'Is it finished?', c => ({ text: STATES[c.t.state] || '', sub: c.t.nextAt > Date.now() ? `Next episode ${day(c.t.nextAt)}` : '' })],
     ['score', tmdb ? 'TMDB score' : 'AniList score', c => ({ text: c.t.score ? one(c.t.score) : '', sub: c.t.score && !c.t.trusted ? 'From few votes' : '', best: scored(c) })],
     ['followers', tmdb ? 'Votes' : manga ? 'Readers' : 'Viewers', c => ({ text: c.t.followers ? short(c.t.followers) : '', best: known(c) })],
     ['genres', 'Genres', c => ({ tags: c.t.genres.map(g => ({ text: g, shared: shared.includes(g), liked: !!c.taste?.liked.includes(g) })) })],

@@ -49,7 +49,7 @@ export function readSearch(params, source) {
     length: oneOf(source.length.options, params.get('length')),
     mine: oneOf(MINE, params.get('mine')),
     sort: oneOf(SORTS, params.get('sort')),
-    view: params.get('view') || '',
+    view: ['titles', 'characters', 'people'].includes(params.get('view')) ? params.get('view') : '',
   }
 }
 

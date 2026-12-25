@@ -9,7 +9,10 @@ export default function Door({ id }) {
   useEffect(() => {
     let gone = false
     const [world, frame, awake] = box.current.querySelectorAll('canvas')
-    const paint = () => { queue = queue.then(() => import('./paintDoor')).then(({ paintDoor }) => new Promise(done => setTimeout(() => { if (!gone) { paintDoor(id, { world, frame, awake }, Math.min(window.devicePixelRatio || 1, 2) * .95); box.current.dataset.ready = 'true' } done() }, 20))).catch(() => {}) }
+    const paint = () => { queue = queue.then(() => import('./paintDoor')).then(({ paintDoor }) => new Promise(done => setTimeout(() => {
+      // A door that can't be painted must not hold up the next one
+      try { if (!gone) { paintDoor(id, { world, frame, awake }, Math.min(window.devicePixelRatio || 1, 2) * .95); box.current.dataset.ready = 'true' } } finally { done() }
+    }, 20))).catch(() => {}) }
     paint()
     frame.addEventListener('contextrestored', paint)
     return () => { gone = true; frame.removeEventListener('contextrestored', paint); for (const c of [world, frame, awake]) c.width = c.height = 0 }

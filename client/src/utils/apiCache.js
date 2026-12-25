@@ -20,7 +20,13 @@ function getCached(key) {
   return entry.value
 }
 
+// A tab can stay open for days: past this many, expired entries go, then the oldest
+const MAX_KEPT = 400
 function setCached(key, value, ttlMs) {
+  if (cache.size >= MAX_KEPT) {
+    for (const [k, e] of cache) if (e.expiresAt < Date.now()) cache.delete(k)
+    for (const k of cache.keys()) { if (cache.size < MAX_KEPT * .75) break; cache.delete(k) }
+  }
   cache.set(key, { value, expiresAt: Date.now() + ttlMs })
 }
 

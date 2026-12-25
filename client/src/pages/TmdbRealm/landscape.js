@@ -58,7 +58,8 @@ export function runSky(cv, { scatter, draw }) {
     view.phone = view.w < 760
     lowPower = view.phone || window.matchMedia('(pointer: coarse)').matches
     if (view.w !== laidOutFor) { laidOutFor = view.w; scatter(view.w, view.phone) }
-    if (reduced) paint(performance.now())
+    // Resizing wipes the canvas, and no frame is drawn while the page is scrolling
+    paint(performance.now())
   }
   const frame = now => {
     raf = requestAnimationFrame(frame)

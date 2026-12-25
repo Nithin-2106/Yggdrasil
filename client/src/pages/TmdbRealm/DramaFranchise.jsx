@@ -79,8 +79,13 @@ function SeriesSeasons({ data, entry, signedIn }) {
   const finishedUpTo = Math.max(current, Number(entry?.season?.total) || 0) || lastSeason
   const today = localDay()
   const ep = episodeProgress(entry?.episodes)
-  const items = seasons.map(s => {
+  // With no season set, your episodes count across the whole show
+  const items = seasons.map((s, at) => {
     const n = s.season_number
+    const length = Number(s.episode_count) || 0
+    const before = seasons.slice(0, at).reduce((sum, x) => sum + (Number(x.episode_count) || 0), 0)
+    const seen = current ? 0 : Math.max(0, Math.min(length, ep.current - before))
+    const here = !current && ep.current >= before && ep.current < before + length
     const aired = s.air_date ? s.air_date <= today : s.episode_count > 0 // undated: only if it has episodes
     let mine = signedIn ? null : undefined
     if (signedIn && entry) {
@@ -90,6 +95,10 @@ function SeriesSeasons({ data, entry, signedIn }) {
       else if (current && n === current) {
         mine = { label: entry.status === 'Watching' ? (ep.hasTotal ? `EPS ${ep.current}/${ep.total}` : `EPS ${ep.current}`) : entry.status, done: false }
       } else if (current && n > current) mine = { label: 'Still ahead', done: false }
+      else if (!current && ep.current > 0) {
+        if (length && seen >= length) mine = { label: 'Watched', done: true }
+        else mine = { label: here ? (entry.status === 'Watching' ? `EPS ${seen}/${length}` : entry.status) : 'Still ahead', done: false }
+      }
       else mine = { label: entry.status, done: false }
     }
     const year = s.air_date ? s.air_date.slice(0, 4) : ''

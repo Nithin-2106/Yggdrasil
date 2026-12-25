@@ -98,6 +98,7 @@ export default function ChroniclePage() {
   }
 
   const has = shown.length > 0
+  const oldest = story.dayCount <= limit ? story.months.at(-1) : null
   return (
     <SagaShell className="ch">
       <section className="sg-place ch-hero" aria-labelledby="ch-title">
@@ -154,7 +155,8 @@ export default function ChroniclePage() {
             <section key={m.key} className="sg-board ch-month" aria-labelledby={`m-${m.key}`}>
               <header>
                 <h2 id={`m-${m.key}`}>{m.date.toLocaleDateString(undefined, { month: 'long' })} <span>{m.date.getFullYear()}</span></h2>
-                <p>{[amountText(m), m.finished ? `${m.finished} finished` : ''].filter(Boolean).join(', ')}</p>
+                {/* the oldest month's sums wait until all of it is loaded */}
+                {!(more && m === oldest) && <p>{[amountText(m), m.finished ? `${m.finished} finished` : ''].filter(Boolean).join(', ')}</p>}
               </header>
               <ol>
                 {m.days.map(d => (

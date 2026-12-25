@@ -14,7 +14,7 @@ import { fullDate } from '../../utils/display'
 import { radioKeys } from '../../utils/radioKeys'
 import {
   backlogOf, buildStones, decadeColumns, fameOf, genresOf, groupBy, isFilm, kindOf, minutesFor, overview,
-  progressOf, repeatsOf, scoreColumns, stoneColumns, tagsOf, totalOf,
+  progressOf, rangeStart, repeatsOf, scoreColumns, stoneColumns, tagsOf, totalOf,
 } from './analyticsModel'
 import Tally from './Tally'
 import './Analytics.css'
@@ -174,7 +174,7 @@ export default function AnalyticsPage() {
       setFailed(REALM_KEYS.filter((_, i) => rs[i].status === 'rejected'))
       setLoadedFor(userKey)
     })
-    fetchHistoryYear().catch(() => ({ events: [], more: false }))
+    fetchHistoryYear().catch(() => ({ events: [], more: false, failed: true }))
       .then(r => { if (live) setHistOf({ key: userKey, ...r }) })
     return () => { live = false }
   }, [userKey, attempt])
@@ -202,7 +202,9 @@ export default function AnalyticsPage() {
   // there are only finish dates
   const hasHours = range !== 'all' && s.hours != null
   const metric = hasHours ? wanted : 'finished'
-  const partial = histOf.more && hist.length > 0 && range !== '12m' && (range === 'all' || new Date(hist[hist.length - 1].at) > new Date(new Date().getFullYear(), 0, 1))
+  const oldest = histOf.more && hist.length > 0 ? new Date(hist[hist.length - 1].at) : null
+  const partial = !!oldest && (range === 'all' || oldest > rangeStart(range))
+  const noHistory = !loading && !!histOf.failed
   const loved = genres.filter(g => g.rated >= 2).sort((a, b) => b.score - a.score)[0]
   const favourite = scores.reduce((a, b) => (b.value > a.value ? b : a))
   const unit = realm === 'all' ? 'episode or chapter' : unitOf(realm)
@@ -252,9 +254,16 @@ export default function AnalyticsPage() {
         </div>
       )}
 
+      {ready && noHistory && (
+        <div className="sg-alert" role="alert">
+          <span>Couldn’t load your history, so hours, streaks and what you logged are left out.</span>
+          <button type="button" className="sg-btn" onClick={retry}>Try again</button>
+        </div>
+      )}
+
       {ready && (
         <>
-          <section className="sg-board" aria-labelledby="an-numbers">
+          {!noHistory && <section className="sg-board" aria-labelledby="an-numbers">
             <h2 id="an-numbers" className="sg-sr">In numbers</h2>
             <dl className="an-numbers">
               {realm !== 'manga' && <div><dt>{s.episodes === 1 ? 'episode' : 'episodes'} logged</dt><dd>{fmt(s.episodes)}</dd></div>}
@@ -263,8 +272,8 @@ export default function AnalyticsPage() {
               <div><dt>{s.streak === 1 ? 'day' : 'days'} in a row now, {s.longestStreak} at best</dt><dd>{s.streak}</dd></div>
               {s.averageDays != null && <div><dt>{s.averageDays === 1 ? 'day' : 'days'} to finish a title, on average</dt><dd>{s.averageDays}</dd></div>}
             </dl>
-            {partial && <p className="sg-note an-partial">Your loaded history begins {fullDate(hist[hist.length - 1].at)}. Hours for all time are estimated from your lists.</p>}
-          </section>
+            {partial && <p className="sg-note an-partial">Your loaded history begins {fullDate(oldest)}{range === 'all' ? '. Hours for all time are estimated from your lists.' : ', so what you logged before then isn’t counted.'}</p>}
+          </section>}
 
           <section className="sg-board" aria-labelledby="an-stand">
             <h2 id="an-stand">Where things stand</h2>
@@ -329,10 +338,10 @@ export default function AnalyticsPage() {
             </section>
           )}
 
-          <section className="sg-board" aria-labelledby="an-days">
+          {!noHistory && <section className="sg-board" aria-labelledby="an-days">
             <h2 id="an-days">Day by day</h2>
             {s.byDay.size ? <Days days={s.byDay} unit={unit} units={units} /> : <p className="an-say">Every episode or chapter you log lights a square here.</p>}
-          </section>
+          </section>}
 
           <div className="an-two">
             {decades.length > 0 && (

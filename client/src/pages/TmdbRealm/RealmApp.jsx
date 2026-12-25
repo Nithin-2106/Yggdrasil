@@ -117,7 +117,7 @@ export default function RealmApp({ realm }) {
   const [listModalOpen, setListModalOpen] = useState(false)
 
   // Central navigation handler — navigate is stable here at the top level
-  const handleNavigate = (page, payload = '', kind = 'tv') => {
+  const handleNavigate = (page, payload = '') => {
     // While auth is still resolving, let the render guard below decide
     if (page === 'My List' && !user && !loading) {
       signIn(`${location.pathname}?${new URLSearchParams({ page })}`)
@@ -126,8 +126,6 @@ export default function RealmApp({ realm }) {
     // Start from a clean slate so stale q/id params don't linger on other pages
     const next = new URLSearchParams({ page })
     if (page === 'Search') { next.set('q', payload); remember(payload) }
-    if (page === 'Info' || page === 'Person') next.set('id', payload)
-    if (page === 'Info' && kind === 'movie') next.set('kind', 'movie')
     setSearchParams(next)
   }
 

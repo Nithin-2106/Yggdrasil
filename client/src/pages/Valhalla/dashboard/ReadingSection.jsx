@@ -82,7 +82,7 @@ function ReadingCard({ manga, isCompact, behind }) {
           </div>
         )}
         <div style={{
-          marginTop: 8, fontSize: isCompact ? 13 : 13, fontWeight: 600,
+          marginTop: 8, fontSize: 13, fontWeight: 600,
           color: hovered ? C.text : C.textMuted,
           transition: 'color .3s', lineHeight: 1.3,
           overflow: 'hidden', display: '-webkit-box',

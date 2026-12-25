@@ -101,7 +101,7 @@ function Backdrop() {
           ctx.globalAlpha = s.base * (0.55 + 0.45 * Math.sin(now * 0.001 * s.sp + s.ph))
           ctx.drawImage(starSprite, s.fx * w - s.s / 2, s.fy * h - s.s / 2, s.s, s.s)
         }
-        // the moon sits at 74vw (phones: 80vw); its light spreads wider nearer the shore
+        // the moon sits at 74vw (phones: 88vw); its light spreads wider nearer the shore
         const mx = w * (phone ? 0.88 : 0.74), top = h - h * 0.19
         ctx.fillStyle = 'rgb(255,244,214)'
         for (const g of glints) {

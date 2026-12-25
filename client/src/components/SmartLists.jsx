@@ -180,6 +180,7 @@ function SmartListEditor({ realm, theme, entries, statuses, formats, unit, initi
     if (!clean) { setError('Give the list a name.'); return }
     if (rules.minRating != null && rules.maxRating != null && rules.minRating > rules.maxRating) { setError('The lowest rating is above the highest.'); return }
     if (rules.minLength != null && rules.maxLength != null && rules.minLength > rules.maxLength) { setError('The shortest length is above the longest.'); return }
+    if (rules.yearFrom != null && rules.yearTo != null && rules.yearFrom > rules.yearTo) { setError('The first year is after the last.'); return }
     setBusy(true); setError('')
     try {
       await onSave({ id: initial?.id || newSmartListId(), realm, name: clean.slice(0, 40), rules, sort: initial?.sort || '' })

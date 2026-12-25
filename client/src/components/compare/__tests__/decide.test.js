@@ -74,6 +74,7 @@ describe('the table', () => {
   })
   it('writes times plainly', () => {
     expect([hours(45), hours(120), hours(null)]).toEqual(['45 min', '2 h', ''])
+    expect(pace(180)).toBe('3 evenings')
     expect([pace(110), pace(600), pace(60 * 35), pace(60 * 90)]).toEqual(['one evening', '10 evenings', '5 weeks', '3 months'])
   })
 })

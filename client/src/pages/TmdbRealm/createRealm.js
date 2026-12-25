@@ -5,7 +5,7 @@
 //   rules                    what belongs in it (utils/tmdbRules.js)
 //   C, STATUS_COLOR, RANK_COLOR, searchEnd   its colours
 //   Emblem, Filigree, Backdrop, rune, runes  its ornaments
-//   types      [{ key, label, short, country?, color }]
+//   types      [{ key, label, short, color }]
 //   hasOrigin  whether entries have an origin besides their format
 //   votes      how many votes a score needs before it is trusted
 //   quickTypes [type of its Archive, label, colour], Search's row of types

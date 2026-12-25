@@ -10,12 +10,13 @@
 //   recents    useRecentSearches(realm)
 //   adult      { on, set } where a realm offers 18+ titles
 //   label      what the field is called: "Search anime"
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { useIsCompact } from '../../hooks/useMediaQuery'
 import { useGrowingList } from '../../hooks/useGrowingList'
 import { usePageTitle } from '../../hooks/usePageTitle'
 import { useAniListBusy } from '../../hooks/useAniListBusy'
+import { paramsNow } from '../../utils/urlNow'
 import { REALM_KEYS, REALM_META, themeVars } from '../featureTheme'
 import PopSelect from '../PopSelect'
 import AdvancedPanel from './AdvancedPanel'
@@ -46,7 +47,7 @@ function Portrait({ p }) {
 export default function SearchPage({ realm, name, C, glass, source, Card, ornaments, useStatusOf, recents, adult, label }) {
   const { Emblem, RuneStone, KnotRule, Filigree } = ornaments
   const [params, setParams] = useSearchParams()
-  const view = readSearch(params, source)
+  const view = useMemo(() => readSearch(params, source), [params, source])
   const { q } = view
   usePageTitle(q ? `Search: ${q} · ${name}` : `Search · ${name}`)
   const isCompact = useIsCompact()
@@ -54,6 +55,8 @@ export default function SearchPage({ realm, name, C, glass, source, Card, orname
   const statusOf = useStatusOf()
   const s = useSearch({ realm, source, view, adult: !!adult?.on, statusOf })
   const drawn = useGrowingList(s.items)
+  // Kept, so typing in the field doesn't draw every card again
+  const cards = useMemo(() => drawn.map(item => <Card key={item.key} item={item} isCompact={isCompact} />), [drawn, Card, isCompact])
   const chosen = countFilters(view)
   const [open, setOpen] = useState(chosen > 0)
   const [typed, setTyped] = useState(q)
@@ -67,7 +70,7 @@ export default function SearchPage({ realm, name, C, glass, source, Card, orname
 
   // Choices replace the history entry, so Back leaves the page; new words add one
   const change = (patch, options = { replace: true }) => setParams(prev => {
-    const next = withSearch(prev, patch)
+    const next = withSearch(paramsNow(prev), patch)
     return withSearch(next, readSearch(next, source))
   }, options)
   const search = said => {
@@ -131,7 +134,7 @@ export default function SearchPage({ realm, name, C, glass, source, Card, orname
             <div className="ar-grid" aria-busy={s.loading}>
               {s.loading
                 ? Array.from({ length: isCompact ? 12 : 18 }, (_, i) => <div key={i} className="ar-skel" aria-hidden="true"><i /><b /><s /></div>)
-                : drawn.map(item => <Card key={item.key} item={item} isCompact={isCompact} />)}
+                : cards}
             </div>
           )}
           {!titles && <div className="se-faces">{s[shownView].map(p => <Portrait key={p.id} p={p} />)}</div>}
@@ -148,11 +151,18 @@ export default function SearchPage({ realm, name, C, glass, source, Card, orname
             <div className="ar-note">
               <Filigree color={C.gold} size={12} opacity={0.45} />
               <Emblem size={44} color={C.gold} strokeWidth={1} style={{ opacity: 0.6 }} />
-              <p>{s.total > 0 ? `${s.total} ${s.total === 1 ? 'title matches' : 'titles match'} “${q}”, but none fit your choices.` : q ? `Nothing in ${name} matches “${q}”.` : 'Nothing fits these choices.'}</p>
+              <p>{q && s.total > 0 ? `${s.total} ${s.total === 1 ? 'title matches' : 'titles match'} “${q}”, but none fit your choices.` : q ? `Nothing in ${name} matches “${q}”.` : 'Nothing fits these choices.'}</p>
               {chosen > 0 && <button type="button" className="yf-btn" onClick={clear}>Clear the choices</button>}
               {q && !s.total && (
                 <p className="se-elsewhere">Try it in {REALM_KEYS.filter(r => r !== realm).map(r => <Link key={r} to={searchHref(r, q)}>{REALM_META[r].name}</Link>)}</p>
               )}
+            </div>
+          )}
+
+          {titles && !s.loading && !s.failed && s.unchecked > 0 && (
+            <div className="ar-end">
+              <p role="status">{`${s.unchecked} series ${s.unchecked === 1 ? 'isn’t' : 'aren’t'} checked for this yet.`}</p>
+              <button type="button" className="ar-more" onClick={s.checkRest} disabled={s.asking}>{s.asking ? 'Checking…' : 'Check more'}</button>
             </div>
           )}
 

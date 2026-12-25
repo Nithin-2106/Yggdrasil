@@ -185,7 +185,7 @@ function Backdrop() {
         for (const s of stars) s.y *= k
         for (const p of motes) p.y *= k
         h = nh; cv.height = h
-        if (reduced) draw(performance.now(), 0)
+        draw(performance.now(), 0)
         return
       }
       w = nw; h = nh
@@ -198,7 +198,7 @@ function Backdrop() {
         return { x: Math.random() * w, y: Math.pow(Math.random(), 1.4) * h * 0.72, s: big ? 5 + Math.random() * 3 : 1.6 + Math.random() * 2.2, ph: Math.random() * 6.28, sp: .4 + Math.random() * 1.4, base: big ? .7 : .25 + Math.random() * .45 }
       })
       motes = Array.from({ length: phone ? 14 : 30 }, () => spawnMote(true))
-      if (reduced) draw(performance.now(), 0)
+      draw(performance.now(), 0)
     }
     const draw = (now, dt) => {
       ctx.clearRect(0, 0, w, h)
@@ -207,7 +207,7 @@ function Backdrop() {
         ctx.globalAlpha = s.base * (0.55 + 0.45 * Math.sin(now * 0.001 * s.sp + s.ph))
         ctx.drawImage(starSprite, s.x - s.s / 2, s.y - s.s / 2, s.s, s.s)
       }
-      if (dt) {
+      if (!reduced) {
         for (const p of motes) {
           p.y -= p.vy * dt
           p.x += Math.sin(now * .0005 * p.sw + p.ph) * .25 * dt

@@ -35,9 +35,22 @@ export default defineConfig({
           // Public TMDB proxy only. Personal /api data (lists, profile) is
           // never cached, so it can't be read by the next person on a shared
           // device after logout.
+          // Searches aren't kept, and the Archive's and advanced search's pages
+          // have a small store of their own, so neither pushes out the titles
           {
             urlPattern: ({ url, request }) =>
-              request.method === 'GET' && url.pathname === '/api/tmdb',
+              request.method === 'GET' && url.pathname === '/api/tmdb' && /^\/?discover\//.test(url.searchParams.get('path') || ''),
+            handler: 'NetworkFirst',
+            options: {
+              cacheName: 'yggdrasil-tmdb-discover',
+              networkTimeoutSeconds: 4,
+              expiration: { maxEntries: 60, maxAgeSeconds: 60 * 60 * 24 * 7, purgeOnQuotaError: true },
+              cacheableResponse: { statuses: [0, 200] },
+            },
+          },
+          {
+            urlPattern: ({ url, request }) =>
+              request.method === 'GET' && url.pathname === '/api/tmdb' && !/^\/?(search|discover)\//.test(url.searchParams.get('path') || ''),
             handler: 'NetworkFirst',
             options: {
               cacheName: 'yggdrasil-tmdb-cache',

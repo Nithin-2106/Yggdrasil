@@ -97,7 +97,6 @@ describe('GET /api/mangaupdates', () => {
 
     expect(res.statusCode).toBe(200)
     const m = res._json.match
-    expect(m.id).toBe(111)
     expect(m.status).toEqual(['200 Chapters (Complete)', '15 Volumes (Complete)'])
     expect(m.publishers.map(p => p.type)).toEqual(['Original', 'English'])
     // Same chapter from two groups on one day is merged into one row.

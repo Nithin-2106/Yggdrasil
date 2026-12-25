@@ -84,14 +84,16 @@ export function useSearch({ realm, source, view, adult, statusOf }) {
 
   // TMDB's lists don't say whether a series is still running, or how many
   // episodes it has: looked up when that is asked
-  const [looked, setLooked] = useState({ key: '', map: new Map() })
+  const [looked, setLooked] = useState({ key: '', map: new Map(), missed: 0 })
+  const [round, setRound] = useState(0)
+  const [asking, setAsking] = useState(false)
   const needsLook = !!source.details && ((!!view.status && items.some(i => !i.run)) || (!!view.length && items.some(i => i.count === undefined)))
   useEffect(() => {
     if (!needsLook) return undefined
     let live = true
-    source.details(items).then(map => { if (live) setLooked({ key, map }) }).catch(() => { if (live) setLooked({ key, map: new Map() }) })
+    source.details(items).then(r => { if (live) { setLooked({ key, ...r }); setAsking(false) } })
     return () => { live = false }
-  }, [needsLook, items, source, key])
+  }, [needsLook, items, source, key, round])
   const checking = needsLook && looked.key !== key
   const runOf = useCallback(i => i.run || looked.map.get(i.key)?.run || '', [looked])
   const countOf = useCallback(i => i.count ?? looked.map.get(i.key)?.count ?? null, [looked])
@@ -116,5 +118,7 @@ export function useSearch({ realm, source, view, adult, statusOf }) {
     active, byWords, loading: loading || checking, failed, retry: () => { setState({ key: '', data: null, failed: false }); setAttempt(a => a + 1) },
     items: checking ? [] : shown.items, counts: shown.counts, total: items.length, characters: others.characters, people: others.people, opening,
     hasMore: !!data?.next, more, showMore,
+    // Series whose status or length isn't known yet, so they can't be shown
+    unchecked: needsLook && !checking ? looked.missed : 0, asking, checkRest: () => { setAsking(true); setRound(n => n + 1) },
   }
 }

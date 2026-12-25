@@ -391,7 +391,7 @@
 /* phone menu: the dropdown sits in the menu's flow, pushing the links down */
 .rn-search.is-mobile .rn-sdrop {
   position: relative; top: auto; right: auto; width: auto; max-width: none; margin-top: 8px;
-  box-shadow: none; -webkit-backdrop-filter: none; backdrop-filter: none;
+  box-shadow: none;
 }
 .rn-search.is-mobile .rn-sdrop-list { max-height: none; padding: 6px; }
 .rn-search.is-mobile .rn-sopt { min-height: 52px; }

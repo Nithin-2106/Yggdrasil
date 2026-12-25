@@ -47,6 +47,10 @@ export function useEntryForm({ animeData, existingEntry: existingProp, onClose, 
   const coverClean = coverTyped ? safeHttpUrl(coverTyped) : null
   const coverSrc = coverTyped ? (coverClean || '') : form.coverImage
 
+  // Offered when the cover isn't AniList's own
+  const original = animeData ? getCover(animeData) : ''
+  const restoreCover = original && coverSrc !== original ? () => { setCover(''); set('coverImage', original) } : null
+
   // Unsaved = the form moved away from its snapshot, or there is typed text
   // (cover URL, platform name/url) that hasn't made it into the form yet.
   const dirty =
@@ -179,7 +183,7 @@ export function useEntryForm({ animeData, existingEntry: existingProp, onClose, 
       fill: () => setEp('current', form.episodes.total),
     },
     times: [form.rewatchCount, v => set('rewatchCount', v)],
-    coverOverride, setCover, coverTyped, coverSrc, setCoverBroken,
+    coverOverride, setCover, coverTyped, coverSrc, setCoverBroken, restoreCover,
     platName, setPlatName, platUrl, setPlatUrl, addPlat, removePlat, tagEntries: listEntries,
     saving, deleting, confirmDelete, error,
     requestClose, signedOut, signIn: goSignIn, save: handleSave, remove: handleDelete,

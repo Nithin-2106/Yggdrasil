@@ -12,17 +12,17 @@ import SharedRail from '../../components/Rail'
 import './extras.css'
 
 // ── Section heading ──────────────────────────────────────────────────────────
-export function SectionHead({ title, rune, count, right, isCompact, id, as: H = 'h2' }) {
+export function SectionHead({ title, rune, count, right, isCompact }) {
   return (
     <div style={{ marginBottom: isCompact ? 14 : 20 }}>
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: isCompact ? 10 : 14 }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: isCompact ? 10 : 14, minWidth: 0 }}>
           {rune && <RuneStone rune={rune} color={C.gold} size={isCompact ? 26 : 30} />}
-          <H id={id} style={{
+          <h2 style={{
             fontFamily: FONT.display, fontSize: 15, fontWeight: 700,
             letterSpacing: 'min(0.26em, var(--ls-max))', color: C.text, margin: 0,
             textTransform: 'uppercase', minWidth: 0, overflowWrap: 'anywhere',
-          }}>{title}</H>
+          }}>{title}</h2>
           {count > 0 && (
             <span style={{
               fontSize: 'max(11px, var(--fs-min))', color: C.primary, fontFamily: FONT.display, fontWeight: 600,
@@ -122,8 +122,6 @@ export function RailSkeleton({ count = 7, width = 150, gap = 14 }) {
     </div>
   )
 }
-
-// ── Portrait link (characters and people) ────────────────────────────────────
 
 // ── Buttons ──────────────────────────────────────────────────────────────────
 export function ShowMoreButton({ onClick, busy, children = 'Show more' }) {

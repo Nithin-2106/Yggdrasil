@@ -128,9 +128,9 @@ export function createRails(rules) {
   const valid = item => isRealmItem(rules, item)
   const asian = rules === ASIAN
   // Trending: TMDB's weekly chart, kept to the realm's titles
-  const loadTrending = () => cachedRail(`tmdb:dash:${rules.cachePart}trending-week:${isoDay()}`, async () =>
+  const loadTrending = () => cachedRail(`tmdb:dash:${rules.cachePart}trending-week`, async () =>
     (await (asian ? asianTrending : englishTrending)(valid)).slice(0, RAIL_SIZE))
-  const loadRecentlyReleased = () => cachedRail(`tmdb:dash:${rules.cachePart}recent:${isoDay()}`, async () =>
+  const loadRecentlyReleased = () => cachedRail(`tmdb:dash:${rules.cachePart}recent`, async () =>
     (await (asian ? asianRecent : englishRecent)(valid, rules)).slice(0, RAIL_SIZE))
   // Explore's pool (tmdb.js, loadExplorePool), minus what Trending and
   // Recently Released already show

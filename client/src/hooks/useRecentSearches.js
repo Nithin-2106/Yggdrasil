@@ -1,4 +1,4 @@
-import { useCallback, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 
 // The last few searches in a realm, kept only on this device.
 const MAX = 6
@@ -19,6 +19,13 @@ function read(realm) {
  */
 export function useRecentSearches(realm) {
   const [recent, setRecent] = useState(() => read(realm))
+
+  // Someone else's login: their searches, not the last person's
+  useEffect(() => {
+    const again = () => setRecent(read(realm))
+    window.addEventListener('ygg:account-changed', again)
+    return () => window.removeEventListener('ygg:account-changed', again)
+  }, [realm])
 
   const save = useCallback(next => {
     setRecent(next)

@@ -123,3 +123,6 @@ export function tmdbPosterProps(pathOrUrl, sizes = '180px') {
 export const fade = (on, time = '.3s') => ({
   opacity: on ? 1 : 0, visibility: on ? 'visible' : 'hidden', transition: `opacity ${time}, visibility ${time}`,
 })
+
+/** "Drama, Action and Comedy" */
+export const listed = xs => (xs.length < 2 ? xs[0] || '' : `${xs.slice(0, -1).join(', ')} and ${xs.at(-1)}`)

@@ -35,6 +35,7 @@ export default function ExploreSection({ rails, list, isCompact }) {
       failed={rails.error && <RailFallback title="Explore" rune="ᚱ" rails={rails} isCompact={isCompact} />}
       refreshLabel="Cast the Runes"
       renderItem={item => <AnimeCard key={item.id} item={item} isCompact={isCompact} />}
+      memoryKey="explore"
       isCompact={isCompact}
     />
   )

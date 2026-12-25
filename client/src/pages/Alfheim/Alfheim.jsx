@@ -119,7 +119,6 @@ export default function Alfheim() {
   const handleNavigate = (page, payload = '') => {
     const next = new URLSearchParams({ page })
     if (page === 'Search') next.set('q', payload)
-    if (ID_PAGES.includes(page) && payload) next.set('id', payload)
     // While auth is still resolving, let the render guard below decide
     if (page === 'My List' && !user && !loading) { signIn(`${location.pathname}?${next}`); return }
     setSearchParams(next)
@@ -183,7 +182,7 @@ export default function Alfheim() {
         <PageTitle activePage={activePage} />
 
         <ErrorBoundary
-          key={pageKey}
+          key={ID_PAGES.includes(activePage) ? pageKey : activePage}
           colors={C}
           realmName="Alfheim"
           onReturnHome={() => handleNavigate('Dashboard')}

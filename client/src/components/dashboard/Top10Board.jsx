@@ -161,7 +161,8 @@ export default function Top10Board({ adapter, showUndo, isCompact }) {
     patch(userKey, region, () => ({ actionError: '', modalSlot: pos }))
   }
 
-  const closeModal = useCallback(() => patch(userKey, region, () => ({ modalSlot: null })), [patch, userKey, region])
+  // (only its own: another slot's picker may be open by the time a save answers)
+  const closeModal = useCallback(pos => patch(userKey, region, s => ({ modalSlot: s.modalSlot === pos ? null : s.modalSlot })), [patch, userKey, region])
 
   // Titles already in a different slot: the picker won't take them twice
   const existingIdsForSlot = (pos) =>
@@ -352,6 +353,7 @@ export default function Top10Board({ adapter, showUndo, isCompact }) {
           existingIds={existingIdsForSlot(modalSlot)}
           isCompact={isCompact}
           onClose={closeModal}
+          onFailed={setActionError}
           onSaved={(data, body, slot) => applySaved(userKey, region, data, body, slot)}
         />
       )}

@@ -6,12 +6,6 @@ import { safeFetch } from '../../../utils/tmdbSearch'
 const TMDB_BASE = '/api/tmdb'
 export const IMG_BASE  = 'https://image.tmdb.org/t/p'
 
-export function formatDate(iso) {
-  if (!iso) return null
-  // Stored dates are UTC midnight — format in UTC so they don't shift a day
-  return new Date(iso).toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric', timeZone: 'UTC' })
-}
-
 // TMDB air dates are plain 'YYYY-MM-DD' strings
 export function formatAirDate(str) {
   if (!str) return null

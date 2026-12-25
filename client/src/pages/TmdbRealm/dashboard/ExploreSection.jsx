@@ -43,6 +43,7 @@ export default function ExploreSection({ dramas, listReady, isCompact }) {
       failed={rail.error && <RailError title="Explore" rune="ᚱ" onRetry={rail.retry} isCompact={isCompact} />}
       refreshLabel={words.refresh}
       renderItem={item => <DramaCard key={item.id} item={item} isCompact={isCompact} />}
+      memoryKey="explore"
       isCompact={isCompact}
     />
   )

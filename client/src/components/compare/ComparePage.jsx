@@ -11,10 +11,11 @@ import { Link, useSearchParams } from 'react-router-dom'
 import { usePageTitle } from '../../hooks/usePageTitle'
 import { COMPARE_MAX, compareToken, fetchCompare, parseCompareIds, writeCompareSet } from '../../utils/compare'
 import { addToPlan, startEntry } from '../../utils/quickAdd'
+import { listed } from '../../utils/display'
 import { radioKeys } from '../../utils/radioKeys'
 import { REALM_META, infoHref, themeVars } from '../featureTheme'
 import SerpentScore from '../score/SerpentScore'
-import { decide, differences, fromPlan, indexList, keyOf, listed, MOODS } from './decide'
+import { decide, differences, fromPlan, indexList, keyOf, MOODS } from './decide'
 import TitlePicker from './TitlePicker'
 import '../carved.css'
 import '../Features.css'
@@ -63,7 +64,13 @@ export default function ComparePage({ realm, look, finder, adult = false, entrie
     const fresh = more.filter((m, i) => !latest.current.some(o => keyOf(o) === keyOf(m)) && more.findIndex(o => keyOf(o) === keyOf(m)) === i)
     setItems([...latest.current, ...fresh.map(({ id, kind }) => ({ id: String(id), kind }))].slice(0, COMPARE_MAX))
   }
-  const remove = item => setItems(latest.current.filter(o => keyOf(o) !== keyOf(item)))
+  // The button pressed goes away with its title, so the keyboard carries on from
+  // the search field, or the heading once the comparison is full. A tap or click
+  // moves nothing: on a phone that would bring the keyboard up.
+  const page = useRef(null)
+  const carryOn = e => { if (e?.detail === 0) setTimeout(() => (page.current?.querySelector('.cp-field input') || page.current?.querySelector('#cp-h'))?.focus()) }
+  const pick = (item, e) => { add(item); carryOn(e) }
+  const remove = (item, e) => { setItems(latest.current.filter(o => keyOf(o) !== keyOf(item))); carryOn(e) }
 
   const mine = entries || NONE
   const titles = useMemo(() => items.map(i => facts[keyOf(i)]).filter(Boolean), [items, facts])
@@ -77,9 +84,9 @@ export default function ComparePage({ realm, look, finder, adult = false, entrie
   const verb = manga ? 'Read' : 'Watch'
 
   return (
-    <section className="yf cp" style={themeVars(C)} aria-labelledby="cp-h">
+    <section ref={page} className="yf cp" style={themeVars(C)} aria-labelledby="cp-h">
       <header className="cp-top">
-        <h2 id="cp-h" className="cv-head">{items.length > 1 ? 'Which one first?' : `Can’t decide what to ${verb.toLowerCase()}?`}</h2>
+        <h2 id="cp-h" className="cv-head" tabIndex={-1}>{items.length > 1 ? 'Which one first?' : `Can’t decide what to ${verb.toLowerCase()}?`}</h2>
         <p>{items.length > 1 ? 'Say what matters most, and here is the one to start with.' : 'Put two or three titles side by side. You’ll get one to start with, and the reasons why.'}</p>
       </header>
 
@@ -92,13 +99,13 @@ export default function ComparePage({ realm, look, finder, adult = false, entrie
               <span className="cp-slot-name">
                 {!t ? 'Loading…' : t.error ? <>Couldn’t load this title. <button type="button" onClick={() => { setFacts(f => ({ ...f, [keyOf(i)]: null })); setAttempt(n => n + 1) }}>Try again</button></> : <Link to={infoHref(realm, t.id, t.kind)}>{t.title}</Link>}
               </span>
-              <button type="button" className="cp-x" onClick={() => remove(i)} aria-label={`Remove ${t?.title || 'this title'} from the comparison`}><Cross /></button>
+              <button type="button" className="cp-x" onClick={e => remove(i, e)} aria-label={`Remove ${t?.title || 'this title'} from the comparison`}><Cross /></button>
             </li>
           )
         })}
         {free > 0 && (
           <li className="cp-slot is-free">
-            <TitlePicker find={finder.find} adult={adult} taken={taken} owned={owned} onPick={add} label={items.length ? 'Add another title' : 'Add a title'} />
+            <TitlePicker find={finder.find} adult={adult} taken={taken} owned={owned} onPick={pick} label={items.length ? 'Add another title' : 'Add a title'} />
           </li>
         )}
       </ul>
