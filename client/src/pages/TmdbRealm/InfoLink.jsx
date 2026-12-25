@@ -5,7 +5,7 @@
 // Never put a <button> inside this: render buttons as siblings.
 // `kind` 'movie' links to a film's Info page.
 import { Link } from 'react-router-dom'
-import { clickable } from './a11y'
+import { clickable } from '../../components/dashboard/dashKit'
 import { infoPath } from './entryShared'
 
 export default function InfoLink({ id, kind = 'tv', onActivate, onClick, style, children, ...rest }) {

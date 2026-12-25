@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { initialEntryForm, applyStatus, applySeason, formError, keepEdits, realSeasons } from '../entry/entryForm'
+import { initialEntryForm, applyStatus, applySeason, formError, keepEdits, realSeasons, seasonCount } from '../entry/entryForm'
 
 const TODAY = '2026-12-19'
 const base = { title: 'X', status: 'Plan to Watch', episodes: { current: 3, total: 16 }, dateStarted: null, dateCompleted: null }
@@ -22,6 +22,18 @@ describe('initialEntryForm', () => {
     expect(f).toMatchObject({ tmdbId: 9, season: { current: 1, total: 2 }, episodes: { current: 0, total: 12 }, year: 2020, genres: ['Drama'], format: 'Series' })
     const film = initialEntryForm({ existingEntry: null, tmdb: null, tmdbSeasons: null, isFilm: true, entryKind: 'movie', title: 'F', poster: '', type: 'Jdrama', year: null })
     expect(film).toMatchObject({ format: 'Movie', episodes: { current: 0, total: 1 }, season: { current: null, total: null }, year: null })
+  })
+
+  it('raises a tracked season to what TMDB lists now', () => {
+    const existing = { _id: '1', season: { current: 2, total: 2 }, episodes: { current: 4, total: 6 } }
+    const tmdbSeasons = [{ season_number: 1, episode_count: 16 }, { season_number: 2, episode_count: 10 }]
+    expect(initialEntryForm({ existingEntry: existing, tmdb: { number_of_episodes: 26 }, tmdbSeasons }).episodes).toEqual({ current: 4, total: 10 })
+  })
+
+  it('counts only seasons that are out', () => {
+    const seasons = [{ season_number: 0, air_date: '2020-01-01' }, { season_number: 1, air_date: '2020-01-01' }, { season_number: 2, episode_count: 8 }, { season_number: 3, air_date: '2099-01-01', episode_count: 8 }, { season_number: 4, episode_count: 0 }]
+    expect(seasonCount(seasons)).toBe(2)
+    expect(seasonCount(seasons, 3)).toBe(3)
   })
 
   it('orders real seasons', () => {

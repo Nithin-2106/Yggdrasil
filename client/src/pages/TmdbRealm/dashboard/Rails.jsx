@@ -7,7 +7,6 @@ import DramaCard from './DramaCard'
 import { itemKey } from '../../../utils/tmdbRules'
 import { useRealm } from '../realmContext'
 
-// ── 2. TRENDING ───────────────────────────────────────────────────────────────
 export function TrendingSection({ isCompact }) {
   const { rails, path, words } = useRealm()
   const { items, loading, error, retry } = useRail(rails.loadTrending)
@@ -20,14 +19,13 @@ export function TrendingSection({ isCompact }) {
   return (
     <section className="mid-section" style={sectionGap(isCompact)}>
       <SectionHeader title="Trending This Week" rune="ᚦ" count={items.length} isCompact={isCompact} right={<SeeAllLink to={`${path}?page=Archive&tab=trending`} label={`See all trending ${words.all}`} />} />
-      <HorizontalScroll memoryKey="trending" isCompact={isCompact} gap={isCompact ? '10px' : '16px'}>
+      <HorizontalScroll label="Trending This Week" memoryKey="trending" isCompact={isCompact} gap={isCompact ? '10px' : '16px'}>
         {items.map(item => <DramaCard key={itemKey(item)} item={item} isCompact={isCompact} />)}
       </HorizontalScroll>
     </section>
   )
 }
 
-// ── 5. RECENTLY RELEASED ──────────────────────────────────────────────────────
 export function RecentlyReleasedSection({ isCompact }) {
   const { rails, path, words } = useRealm()
   const { items, loading, error, retry } = useRail(rails.loadRecentlyReleased)
@@ -40,7 +38,7 @@ export function RecentlyReleasedSection({ isCompact }) {
   return (
     <section className="mid-section" style={sectionGap(isCompact)}>
       <SectionHeader title="Recently Released" rune="ᚾ" count={items.length} isCompact={isCompact} right={<SeeAllLink to={`${path}?page=Archive&tab=recent`} label={`See all recently released ${words.all}`} />} />
-      <HorizontalScroll memoryKey="recent" isCompact={isCompact} gap={isCompact ? '10px' : '16px'}>
+      <HorizontalScroll label="Recently Released" memoryKey="recent" isCompact={isCompact} gap={isCompact ? '10px' : '16px'}>
         {items.map(item => <DramaCard key={itemKey(item)} item={item} isCompact={isCompact} />)}
       </HorizontalScroll>
     </section>

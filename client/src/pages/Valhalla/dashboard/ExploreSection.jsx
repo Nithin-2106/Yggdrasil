@@ -7,7 +7,6 @@ import { franchiseKeys, scoreWeight } from '../../../utils/explorePick'
 import MangaCard from './MangaCard'
 import { RailError } from './Rails'
 
-// ── 6. EXPLORE ────────────────────────────────────────────────────────────────
 // Eight titles drawn from the bundle's broad Explore pool (see
 // utils/explorePick): no duplicates or adult titles, one per franchise,
 // nothing already in your list (or a sequel of it), and no repeats on

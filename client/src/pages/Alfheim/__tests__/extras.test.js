@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest'
 import { parseDescription, internalPath, tidyDescription } from '../anilistMarkdown'
-import { buildEpisodes, comingText } from '../extrasUtil'
+import { buildEpisodes } from '../extrasUtil'
 
 describe('parseDescription', () => {
   it('splits leading facts, hides spoilers and keeps AniList links in-app', () => {
@@ -17,6 +17,12 @@ describe('parseDescription', () => {
     expect(internalPath('javascript:alert(1)')).toBeNull()
     expect(internalPath('https://example.com/anime/1')).toBeNull()
     expect(tidyDescription('a img220(https://x/y.png) b&amp;c<br>d')).toBe('a  b&c\nd')
+  })
+  it('keeps an opening line that starts with a bold name in the text', () => {
+    const { facts, body } = parseDescription('__Levi Ackerman__ is the captain of the squad.')
+    expect(facts).toEqual([])
+    expect(JSON.stringify(body)).toContain('is the captain')
+    expect(parseDescription('__Age__: 30').facts).toHaveLength(1)
   })
   it('leaves snake_case words alone', () => {
     expect(parseDescription('a snake_case_word').body).toEqual([{ t: 'text', v: 'a snake_case_word' }])
@@ -35,14 +41,5 @@ describe('buildEpisodes', () => {
     expect(rows[0]).toMatchObject({ title: 'Start', url: 'https://site.example/1', thumbnail: null, aired: true })
     expect(rows[1].next).toBe(true)
     expect(rows[2].next).toBe(false)
-  })
-})
-
-describe('comingText', () => {
-  it('counts down to a known date, else names the season', () => {
-    const now = new Date(2026, 11, 1).getTime()
-    expect(comingText({ startDate: { year: 2026, month: 12, day: 13 } }, now)).toBe('in 12 days')
-    expect(comingText({ startDate: { year: 2027 }, season: 'SPRING', seasonYear: 2027 }, now)).toBe('Spring 2027')
-    expect(comingText({}, now)).toBe('TBA')
   })
 })

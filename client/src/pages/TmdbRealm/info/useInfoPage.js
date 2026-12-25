@@ -24,6 +24,7 @@ export function useInfoPage({ tmdbId, kind, validId }) {
   const [keywords, setKeywords] = useState([])
   const [existing, setExisting] = useState(null)
   const [loading, setLoading]   = useState(true)
+  const [missing, setMissing]   = useState(false) // TMDB has no such title
   const [showModal,    setShowModal]    = useState(false)
   // The entry the modal was opened for. Captured on open so the modal keeps
   // its form (and its key) if the session ends mid-edit and myEntry drops
@@ -95,6 +96,7 @@ export function useInfoPage({ tmdbId, kind, validId }) {
       .catch(err => {
         if (cancelled) return
         console.error('InfoPage fetch error:', err)
+        setMissing(err.status === 404)
       })
       .finally(() => { if (!cancelled) setLoading(false) })
 
@@ -137,7 +139,7 @@ export function useInfoPage({ tmdbId, kind, validId }) {
 
   return {
     myList, user, signIn,
-    data, credits, images, videos, keywords, loading, origSynopsis,
+    data, credits, images, videos, keywords, loading, missing, origSynopsis,
     entryKnown, myEntry, retry, lookupFailed, retryLookup,
     showModal, modalEntry, openModal, closeModal, handleConflict, handleSaved, handleDeleted,
   }

@@ -31,6 +31,16 @@ export async function recordAttempt(key: string, windowMs: number): Promise<stri
   return String(doc._id)
 }
 
+// Counts this request in, then says whether it is over the limit (and takes it
+// back out if so). Recorded first, so requests sent at the same moment can't
+// all slip under it.
+export async function overLimit(key: string, windowMs: number, max: number): Promise<boolean> {
+  const id = await recordAttempt(key, windowMs)
+  if (await countRecentAttempts(key, windowMs) <= max) return false
+  await removeAttempts([id])
+  return true
+}
+
 // Undo specific recorded attempts (e.g. ones that turned out to succeed).
 export async function removeAttempts(ids: string[]): Promise<void> {
   if (ids.length) await RateLimitAttempt.deleteMany({ _id: { $in: ids } })

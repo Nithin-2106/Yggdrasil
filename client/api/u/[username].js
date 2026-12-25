@@ -20,7 +20,8 @@ async function realmStats(Model, userId, progressField) {
         total: { $sum: 1 },
         rated: { $sum: { $cond: [{ $ne: ['$rating', null] }, 1, 0] } },
         ratingSum: { $sum: { $ifNull: ['$rating', 0] } },
-        progress: { $sum: { $ifNull: [`$${progressField}.current`, 0] } },
+        // A film isn't an episode
+        progress: { $sum: { $cond: [{ $or: [{ $eq: ['$tmdbKind', 'movie'] }, { $eq: ['$format', 'Movie'] }] }, 0, { $ifNull: [`$${progressField}.current`, 0] }] } },
       },
     }]),
   ])

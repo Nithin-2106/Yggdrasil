@@ -15,7 +15,7 @@ function Platforms({ list }) {
 
 export default function MyRecord({ mine }) {
   const { entry, status, progress, times, on } = mine
-  const { createdAt, updatedAt, platforms = [], tags = [], review } = entry
+  const { createdAt, updatedAt, platforms = [], customTags: tags = [], review } = entry
   const changed = createdAt && updatedAt && new Date(updatedAt) - new Date(createdAt) > 60_000
   const facts = [
     entry.dateStarted && ['Started', formatDate(entry.dateStarted)],

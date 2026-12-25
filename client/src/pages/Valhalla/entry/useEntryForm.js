@@ -6,7 +6,7 @@ import { useNavigate, useLocation } from 'react-router-dom'
 import { useAuth } from '../../../context/AuthContext'
 import { detectMangaType, detectMangaFormat, getTitle, getYear, getCover } from '../../../utils/anilistSearch'
 import { safeHttpUrl } from '../../../utils/safeUrl'
-import { upsertCachedEntry, removeCachedEntry, resolveEntryId, useCachedList } from '../listCache'
+import { upsertCachedEntry, removeCachedEntry, resolveEntryId, liveCachedEntry, useCachedList } from '../listCache'
 import { announceRemoved } from '../listActions'
 import { EDITABLE, same, formError, withStatus, buildInitialForm } from './entryForm'
 
@@ -80,6 +80,9 @@ export function useEntryForm({ mangaData = null, existingEntry, onClose, onSaved
   const autoFilled = useRef({})
   const setStatus = (newStatus) => setForm(withStatus(form, newStatus, undefined, autoFilled.current))
 
+  // A date the reader picks is theirs: a later status change leaves it alone
+  const setDate = (k, v) => { delete autoFilled.current[k]; set(k, v || null) }
+
   const addPlat = () => {
     if (!platName.trim()) return
     set('platforms', [...(form.platforms || []), { name: platName.trim(), url: platUrl.trim() }])
@@ -115,7 +118,7 @@ export function useEntryForm({ mangaData = null, existingEntry, onClose, onSaved
       // Already in the list (the "is it in my list?" check failed earlier):
       // load the stored entry and switch to editing it, keeping whatever the
       // reader changed in this form on top of it (and the typed cover URL
-      // and platform), so one more press of Update saves their edits.
+      // and platform), so pressing Save changes keeps their edits.
       if (err.response?.status === 409 && !entry?._id && form.anilistId != null) {
         try {
           const r = await axios.get(API, { params: { anilistId: form.anilistId } })
@@ -150,11 +153,12 @@ export function useEntryForm({ mangaData = null, existingEntry, onClose, onSaved
     setDeleting(true)
     try {
       const id = await resolveEntryId(entry)
+      const latest = liveCachedEntry(entry)
       await axios.delete(`${API}/${id}`)
       removeCachedEntry(id)
       if (id !== entry._id) removeCachedEntry(entry._id)
       // "Removed “X” — Undo": Undo posts the old entry back
-      announceRemoved(entry)
+      announceRemoved(latest)
       onDeleted(entry._id)
     } catch {
       setError('Delete failed')
@@ -164,7 +168,7 @@ export function useEntryForm({ mangaData = null, existingEntry, onClose, onSaved
   }
 
   return {
-    entry, notice: note, title, year, form, set, setStatus, setDate: set,
+    entry, notice: note, title, year, form, set, setStatus, setDate,
     counter: {
       ...form.chapters, setCurrent: v => setCh('current', v), setTotal: v => setCh('total', v),
       fill: () => setCh('current', form.chapters.total),

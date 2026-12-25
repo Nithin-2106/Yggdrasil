@@ -11,13 +11,13 @@ import { infoPath, cardCover } from './links'
 import { useListEntry } from './listIndex'
 import { STATUS_CONFIG } from './entryStatus'
 import { addFromMedia } from './listActions'
-import { visibleMedia, startsText, fuzzyDateText } from './extraUtil'
+import { visibleMedia } from './extraUtil'
+import { shortDate, startsText } from '../../utils/releaseDates'
 import { CoverCard, Rail, RailSkeleton } from './extras'
 import DashSpotlight, { SpotlightSkeleton, PlusIcon } from '../../components/DashSpotlight'
 import { SeeAllLink } from '../../components/dashboard/DashUI'
 
 const SLIDES = 5
-
 
 // "+ Plan to read", or the title's status when it's already in the list
 function HeroListButton({ slide, onAdded }) {
@@ -100,11 +100,11 @@ export function ComingSoon({ extras, isCompact, Header }) {
   return (
     <section className="val-section" style={{ marginBottom: isCompact ? 44 : 64 }} aria-label="Coming soon">
       <Header title="Coming Soon" rune="ᚾ" count={items.length} right={<SeeAllLink to="/valhalla?page=Archive&tab=upcoming" label="See all upcoming manga" />} isCompact={isCompact} />
-      {extras.status === 'loading' ? <RailSkeleton width={width} count={isCompact ? 4 : 7} gap={isCompact ? 10 : 14} /> : (
-        <Rail bleed label="Coming soon" gap={isCompact ? 10 : 14}>
+      {extras.status === 'loading' ? <RailSkeleton width={width} count={isCompact ? 4 : 7} isCompact={isCompact} /> : (
+        <Rail bleed label="Coming soon" isCompact={isCompact}>
           {items.map(m => {
             const when = startsText(m.startDate)
-            const exact = fuzzyDateText(m.startDate)
+            const exact = shortDate(m.startDate)
             return (
               <CoverCard
                 key={m.id} item={m} width={width} isCompact={isCompact}

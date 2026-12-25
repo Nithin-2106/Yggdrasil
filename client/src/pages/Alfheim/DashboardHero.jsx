@@ -10,7 +10,8 @@ import { infoTo } from './infoLink'
 import { useAnimeList, useListStatus, addEntry, resolveId, fieldsFromMedia, showUndo, removeEntryLocal } from './listStore'
 import { STATUS_CONFIG } from './entryShared'
 import { plainText } from '../../utils/preview'
-import { titleOf, scoreOf, comingText, fuzzyDateText, FORMAT_LABEL, yearOf } from './extrasUtil'
+import { titleOf, scoreOf, FORMAT_LABEL, seasonLabel, yearOf } from './extrasUtil'
+import { shortDate, startsText } from '../../utils/releaseDates'
 import { MediaTile, Rail, TileSkeletons } from './extrasUi'
 import DashSpotlight, { SpotlightSkeleton, PlusIcon } from '../../components/DashSpotlight'
 import { SeeAllLink } from '../../components/dashboard/DashUI'
@@ -97,13 +98,12 @@ export function DashboardSpotlight({ extras }) {
  * Dashboard's section header, so this row looks like every other one.
  */
 export function ComingSoonSection({ extras, isCompact, Header }) {
-  const [now] = useState(() => Date.now())
   const w = isCompact ? 124 : 150
   const seeAll = <SeeAllLink to="/alfheim?page=Archive&tab=upcoming" label="See all upcoming anime" />
   if (extras.status === 'error') {
     return (
       <section style={{ marginBottom: isCompact ? 44 : 64 }}>
-        <Header title="Coming Soon" rune="ᚾ" isCompact={isCompact} />
+        <Header title="Coming Soon" rune="ᚾ" right={seeAll} isCompact={isCompact} />
         <InlineError message="Couldn’t load upcoming titles from AniList." onRetry={extras.retry} />
       </section>
     )
@@ -114,15 +114,15 @@ export function ComingSoonSection({ extras, isCompact, Header }) {
     <section className="alf-section" style={{ marginBottom: isCompact ? 44 : 64 }} aria-label="Coming soon">
       <Header title="Coming Soon" rune="ᚾ" count={items.length} right={seeAll} isCompact={isCompact} />
       {extras.status !== 'ready'
-        ? <TileSkeletons count={isCompact ? 4 : 7} width={w} />
+        ? <TileSkeletons count={isCompact ? 4 : 7} width={w} isCompact={isCompact} />
         : (
-          <Rail bleed label="Coming soon">
+          <Rail bleed label="Coming soon" isCompact={isCompact}>
             {items.map(m => {
-              const when = comingText(m, now)
-              const exact = fuzzyDateText(m.startDate)
+              const when = startsText(m.startDate, seasonLabel(m.season, m.seasonYear))
+              const exact = shortDate(m.startDate)
               return (
                 <MediaTile
-                  key={m.id} media={m} width={w} badge={null} corner={when}
+                  key={m.id} media={m} width={w} corner={when}
                   sub={[FORMAT_LABEL[m.format] || m.format, exact && exact !== when ? exact : m.popularity ? `${m.popularity.toLocaleString()} waiting` : null].filter(Boolean).join(' · ')}
                 />
               )

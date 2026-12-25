@@ -2,7 +2,7 @@ import mongoose, { Document, Model, Types } from 'mongoose'
 
 // A saved copy of everything in an account (see ../backup.js): made each
 // month, when asked for, and just before going back to an older copy.
-export interface IBackup extends Document {
+interface IBackup extends Document {
   userId: Types.ObjectId
   at: Date
   kind: 'monthly' | 'manual' | 'before'

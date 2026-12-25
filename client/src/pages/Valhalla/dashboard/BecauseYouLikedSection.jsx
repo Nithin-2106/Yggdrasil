@@ -8,7 +8,6 @@ import { readAdultPref } from '../adultPref'
 import MangaCard from './MangaCard'
 import { RailError } from './Rails'
 
-// ── 6b. BECAUSE YOU LIKED ─────────────────────────────────────────────────────
 // AniList's best-rated recommendations for the reader's three highest-rated
 // titles (7 or more), in one request, minus anything already in the list.
 // Kept for the tab for an hour (never in localStorage: it reveals the list).
@@ -109,7 +108,7 @@ export default function BecauseYouLikedSection({ manga, isCompact }) {
       {loading ? <RailSkeleton isCompact={isCompact} /> : state.failed ? (
         <RailError onRetry={() => { setState(s => ({ ...s, key: null })); setAttempt(a => a + 1) }} />
       ) : (
-        <HorizontalScroll memoryKey="because" isCompact={isCompact} gap={isCompact ? '10px' : '16px'}>
+        <HorizontalScroll label="Because You Liked…" memoryKey="because" isCompact={isCompact} gap={isCompact ? '10px' : '16px'}>
           {picks.map(({ item, because }) => <MangaCard key={item.id} item={item} because={because} isCompact={isCompact} />)}
         </HorizontalScroll>
       )}

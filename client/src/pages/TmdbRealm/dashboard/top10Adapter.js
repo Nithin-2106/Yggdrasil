@@ -67,6 +67,5 @@ export function createTop10({ C, short, rules, words, typeColor, typeLabel, dete
       searching:     words.searching,
       subtitle:      region => ({ text: `${region} only`, color: typeColor(tab(region).type) }),
     },
-    modal: { closeFull: 44, inputFontCompact: 16, buttonPadCompact: '0 16px', errorSize: 12 },
   }
 }

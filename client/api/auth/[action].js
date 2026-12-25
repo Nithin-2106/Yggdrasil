@@ -8,7 +8,7 @@ import { validateBody, ValidationError } from '../_lib/validate.js'
 import {
   registerSchema, loginSchema, verifyEmailSchema, resendSchema, forgotSchema, resetSchema, googleSchema,
 } from '../_lib/schemas/auth.js'
-import { rateLimitKey, countRecentAttempts, recordAttempt, removeAttempts, clearAttempts } from '../_lib/rateLimit.js'
+import { rateLimitKey, countRecentAttempts, recordAttempt, removeAttempts, clearAttempts, overLimit } from '../_lib/rateLimit.js'
 import { EmailNotConfigured, EmailSendFailed } from '../_lib/email.js'
 import { HttpError, issueCode, consumeCode, CODE_TTL_MIN, SEND_WINDOW_MS, SEND_MAX_PER_NETWORK } from '../_lib/codes.js'
 import bcrypt from 'bcryptjs'
@@ -206,9 +206,8 @@ async function handler(req, res) {
       const { email: rawEmail } = validateBody(forgotSchema, req.body)
       const email = rawEmail.toLowerCase()
       const netKey = rateLimitKey(req, 'forgot')
-      if (await countRecentAttempts(netKey, SEND_WINDOW_MS) >= SEND_MAX_PER_NETWORK)
+      if (await overLimit(netKey, SEND_WINDOW_MS, SEND_MAX_PER_NETWORK))
         return res.status(429).json({ message: 'Too many requests. Please try again in an hour.' })
-      await recordAttempt(netKey, SEND_WINDOW_MS)
       if (await User.exists({ email })) {
         try {
           await issueCode(req, email, 'reset')

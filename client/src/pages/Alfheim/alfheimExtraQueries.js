@@ -223,8 +223,8 @@ export async function fetchInfoExtras(id) {
     scheduleCut: !!m.schedule?.pageInfo?.hasNextPage,
     streaming: m.streamingEpisodes || [],
     recommendations: (m.recommendations?.nodes || [])
-      .filter(n => n?.mediaRecommendation && !n.mediaRecommendation.isAdult)
-      .map(n => ({ rating: n.rating || 0, media: n.mediaRecommendation })),
+      .filter(n => n?.rating > 0 && n.mediaRecommendation && !n.mediaRecommendation.isAdult)
+      .map(n => ({ rating: n.rating, media: n.mediaRecommendation })),
     vaByChar,
   }
 }

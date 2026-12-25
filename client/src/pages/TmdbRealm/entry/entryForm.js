@@ -1,6 +1,7 @@
 // The add/edit form's pure rules: the starting values, what a status or
 // season change does to the form, and the checks before saving (no React
 // here, so they can be unit-tested).
+import { todayInputDate } from '../entryShared'
 
 // The fields the user edits in the form
 const EDITABLE = ['type', 'format', 'coverImage', 'status', 'rating', 'season', 'episodes', 'rewatchCount', 'dateStarted', 'dateCompleted', 'review', 'platforms', 'customTags']
@@ -12,22 +13,27 @@ export function keepEdits(form, from, stored) {
   return { form: { ...stored, ...Object.fromEntries(kept.map(k => [k, form[k]])) }, any: kept.length > 0 }
 }
 
-export const IMG_BASE = 'https://image.tmdb.org/t/p'
-
 // The show's real seasons (season 0 = specials is left out), in order
 export const realSeasons = seasons => (seasons || [])
   .filter(s => s.season_number > 0)
   .sort((a, b) => a.season_number - b.season_number)
 
+// How many seasons there are to watch: TMDB lists announced ones too, long
+// before they air. Never fewer than the one being watched.
+export function seasonCount(seasons, picked = 0, today = todayInputDate()) {
+  const out = realSeasons(seasons).filter(s => (s.air_date ? s.air_date <= today : s.episode_count > 0))
+  return Math.max(out.length, Number(picked) || 0)
+}
+
 // The form's starting values. For an existing entry, TMDB's fresh episode
 // count wins when it is larger: TMDB often only counted aired episodes when
 // the title was added, which leaves a stale, too-low total that blocks
 // saving progress past it. (Not when a season is tracked: the total is then
-// that season's.)
+// that season's count, also refreshed when TMDB lists more by now.)
 export function initialEntryForm({ existingEntry, tmdb, tmdbSeasons, isFilm, entryKind, title, poster, type, format = isFilm ? 'Movie' : 'Series', year }) {
   if (existingEntry) {
-    if (existingEntry.season?.current) return existingEntry
-    const fresh  = Number(tmdb?.number_of_episodes)
+    const tracked = Number(existingEntry.season?.current) || 0
+    const fresh  = Number(tracked ? tmdbSeasons?.find(s => s.season_number === tracked)?.episode_count : tmdb?.number_of_episodes)
     const stored = Number(existingEntry.episodes?.total) || 0
     if (Number.isFinite(fresh) && fresh > 0 && fresh > stored) {
       return { ...existingEntry, episodes: { ...(existingEntry.episodes || { current: 0 }), total: fresh } }
@@ -40,7 +46,7 @@ export function initialEntryForm({ existingEntry, tmdb, tmdbSeasons, isFilm, ent
   return {
     tmdbId:        tmdb?.id ?? null,
     tmdbKind:      entryKind,
-    season:        startSeason ? { current: startSeason.season_number, total: seasons.length } : { current: null, total: null },
+    season:        startSeason ? { current: startSeason.season_number, total: seasonCount(seasons, startSeason.season_number) } : { current: null, total: null },
     title,
     coverImage:    poster,
     status:        'Plan to Watch',
@@ -112,7 +118,7 @@ export function applySeason(f, n, seasonList, showEpisodes, keepCurrent, saved) 
     : 0
   return {
     ...f,
-    season: { current: n ?? null, total: seasonList.length || null },
+    season: { current: n ?? null, total: seasonCount(seasonList, n) || null },
     episodes: { ...f.episodes, total, current },
   }
 }
@@ -121,6 +127,7 @@ export function applySeason(f, n, seasonList, showEpisodes, keepCurrent, saved) 
 export function formError(form, platName, platUrl) {
   if (!(form.title || '').trim()) return 'Title is required'
   const cur = form.episodes?.current, tot = form.episodes?.total
+  if ([cur, tot].some(n => n != null && (!Number.isInteger(n) || n < 0))) return 'Episodes must be whole numbers'
   if (cur != null && tot > 0 && cur > tot) return 'Episodes watched can’t be more than the total'
   if (form.dateStarted && form.dateCompleted && form.dateCompleted.slice(0, 10) < form.dateStarted.slice(0, 10)) {
     return 'Completion date is before the start date'

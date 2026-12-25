@@ -7,7 +7,6 @@ import InfoLink from '../InfoLink'
 import { useRealm } from '../realmContext'
 import { FONT } from '../fonts'
 
-// ── 3. CURRENTLY WATCHING ─────────────────────────────────────────────────────
 // "Ep 7 · Fri": the next episode, when it airs within the next month
 function nextAirLabel(next) {
   const diff = dayDiff(next?.air_date)
@@ -21,7 +20,7 @@ function WatchingCard({ drama, next, onEdit, isCompact }) {
   const type     = entryType(drama) || 'Drama'
   const tColor   = typeColor(type)
   // Unknown total (null/0) still shows "EP n", just without the bar
-  const ep       = episodeProgress(drama.episodes)
+  const ep       = episodeProgress(kindOf(drama) === 'movie' ? null : drama.episodes)
   const progress = ep.pct
   const canNav = !!drama.tmdbId
   // "S2 · Ep 5/16" when a season is tracked
@@ -133,7 +132,7 @@ export default function CurrentlyWatchingSection({ dramas, airing, onEdit, isCom
   return (
     <section className="mid-section" style={sectionGap(isCompact)}>
       <SectionHeader title="Currently Watching" rune="ᚹ" count={watching.length} isCompact={isCompact} />
-      <HorizontalScroll memoryKey="watching" isCompact={isCompact} gap={isCompact ? '10px' : '16px'}>
+      <HorizontalScroll label="Currently Watching" memoryKey="watching" isCompact={isCompact} gap={isCompact ? '10px' : '16px'}>
         {watching.map(d => (
           <WatchingCard
             key={d._id} drama={d} onEdit={onEdit} isCompact={isCompact}

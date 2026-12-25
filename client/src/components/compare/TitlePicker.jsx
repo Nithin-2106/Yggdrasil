@@ -38,7 +38,7 @@ export default function TitlePicker({ find, adult, taken, owned, onPick, label }
       </div>
       {term.length >= 2 && (
         <div className="cp-found">
-          <p role="status">{!ready ? 'Searching…' : found.failed ? 'Search didn’t answer. Try again in a moment.' : !shown.length ? 'Nothing by that name.' : <span className="cp-sr">{shown.length} titles found</span>}</p>
+          <p role="status">{!ready ? 'Searching…' : found.failed ? 'Search didn’t answer. Try again in a moment.' : !shown.length ? 'Nothing by that name.' : <span className="cp-sr">{shown.length} {shown.length === 1 ? 'title' : 'titles'} found</span>}</p>
           {shown.length > 0 && (
             <ul>
               {shown.map(i => {

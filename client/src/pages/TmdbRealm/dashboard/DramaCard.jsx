@@ -61,7 +61,7 @@ export default function DramaCard({ item, kind = itemKind(item), because, isComp
         {/* soft shade so badges read on bright art */}
         <div style={{ position: 'absolute', inset: 0, background: `linear-gradient(180deg, rgba(${C.rgb.shade},0.45), transparent 28%, transparent 62%, rgba(${C.rgb.shade},0.7))` }} />
         <PosterBadge color={tColor} style={{ top: 8, left: 8, fontSize: 'max(9px, var(--fs-badge))' }}>{typeLabel(type, isCompact)}</PosterBadge>
-        <ListStatusChip entry={entry} compact={isCompact} style={isCompact ? { top: 30, left: 8 } : { bottom: 8, left: 8, maxWidth: hasRating ? '58%' : 'calc(100% - 16px)' }} />
+        <ListStatusChip entry={entry} compact={isCompact} style={{ top: isCompact ? 30 : 33, left: 8 }} />
         {hasRating && (
           <PosterBadge color={C.gold} style={{ bottom: 8, right: 8, fontSize: 'max(10px, var(--fs-badge))', fontWeight: 700 }}>
             ★ {rating}

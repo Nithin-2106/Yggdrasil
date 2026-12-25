@@ -15,7 +15,6 @@ export const C = {
   goldSoft:      'rgba(242,207,126,0.14)',
   red:           '#FF8A9A', // rose
   redSoft:       'rgba(255,138,154,0.12)',
-  silver:        '#B8C4D6',
   text:          '#EEF3F8',
   textMuted:     '#A9B8CC',
   textDim:       '#74839C',

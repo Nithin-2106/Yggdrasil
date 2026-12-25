@@ -41,7 +41,7 @@ export function ringSerpent(score) {
   return rings.get(key)
 }
 
-// ── Laid out straight: a 400 x 44 box, a mark every 36 ─────────────────────
+// ── Laid out straight: a 400 x 70 box, a mark every 36 ─────────────────────
 export const LINE_WIDTH = 400
 export const markX = points => 20 + points * 36
 const lineAt = points => [markX(points), 24 + Math.sin(points * TURN) * 5]

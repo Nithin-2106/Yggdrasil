@@ -1,8 +1,8 @@
 // Valhalla's pieces of the shared Top 10 board (see top10Adapter.js)
 import { Link } from 'react-router-dom'
+import { storedAnilistPosterProps } from '../../../utils/display'
 import { Placeholder } from '../../../components/dashboard/DashUI'
 import { infoPath, cardCover, apiPosterProps } from '../links'
-import CoverImg from '../CoverImg'
 import { ErrorNotice, AniListBusyNote } from '../StatusNotes'
 
 export function PosterLink({ entry, style, children, ...rest }) {
@@ -10,7 +10,7 @@ export function PosterLink({ entry, style, children, ...rest }) {
 }
 
 export function Cover({ src, width }) {
-  return <CoverImg src={src} sizes={`${width}px`} alt="" loading="lazy" draggable={false} style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
+  return <img {...storedAnilistPosterProps(src, `${width}px`)} alt="" loading="lazy" draggable={false} style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
 }
 
 export function ResultCover({ item, isCompact }) {

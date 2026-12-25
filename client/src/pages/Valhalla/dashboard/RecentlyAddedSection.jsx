@@ -1,14 +1,13 @@
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
+import { storedAnilistPosterProps } from '../../../utils/display'
 import { SectionHeader, Placeholder, SeeAllLink } from '../../../components/dashboard/DashUI'
 import { sectionGap } from '../../../components/dashboard/dashKit'
 import { C, FONT, TYPE_COLOR, STATUS_COLOR } from '../theme'
 import { infoPath } from '../links'
 import { RelTime, PendingSyncMark } from '../ui'
 import { myScoreColor, myScoreHint } from '../uiShared'
-import CoverImg from '../CoverImg'
 
-// ── 7. RECENTLY ADDED ─────────────────────────────────────────────────────────
 function RecentlyAddedCard({ manga, isCompact }) {
   const [hovered, setHovered] = useState(false)
   const type   = manga.type || 'Manga'
@@ -42,7 +41,7 @@ function RecentlyAddedCard({ manga, isCompact }) {
         overflow: 'hidden', transition: 'border-color .25s',
       }}>
         {manga.coverImage
-          ? <CoverImg src={manga.coverImage} size="medium" sizes={isCompact ? '36px' : '44px'} alt="" loading="lazy" style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
+          ? <img {...storedAnilistPosterProps(manga.coverImage, isCompact ? '36px' : '44px')} alt="" loading="lazy" style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
           : <Placeholder size={16} />
         }
       </div>

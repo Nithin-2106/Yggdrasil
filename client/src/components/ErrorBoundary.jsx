@@ -76,7 +76,7 @@ function ErrorFallback({ colors: C, realmName, error, onRetry, onReturnHome, ret
           marginBottom: '32px',
         }}>
           Something went wrong rendering {realmName ? `this corner of ${realmName}` : 'this page'}.
-          The rest of the realm is safe — try again, or head back to the dashboard.
+          {realmName ? 'The rest of the realm is safe. Try again, or head back to the dashboard.' : 'The rest of the site is safe. Try again, or head back.'}
         </div>
 
         <div style={{ display: 'flex', gap: '10px', justifyContent: 'center', flexWrap: 'wrap' }}>

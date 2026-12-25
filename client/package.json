@@ -2,7 +2,7 @@
   "name": "yggdrasil",
   "private": true,
   "version": "1.0.0",
-  "description": "Personal Asian media tracker — dramas, anime, and manga across three Norse realms.",
+  "description": "Personal media tracker — anime, manga, dramas, movies and series across four Norse realms.",
   "type": "module",
   "engines": {
     "node": "^20.19.0 || >=22.12.0"

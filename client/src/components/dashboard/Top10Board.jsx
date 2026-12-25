@@ -18,7 +18,7 @@
 //   SearchBusy, SearchError, LoadError                realm notices
 //   useDialog(onClose, inputRef)   the realm's dialog hook; returns the ref
 //   railMemoryKey         the rail's scroll-memory name (or none)
-//   labels, modal         wording, and the picker's few per-realm sizes
+//   labels                wording
 import { useState, useEffect, useRef, useCallback, useMemo } from 'react'
 import axios from 'axios'
 import { useNavigate, useLocation } from 'react-router-dom'
@@ -321,7 +321,7 @@ export default function Top10Board({ adapter, showUndo, isCompact }) {
       ) : status === 'error' ? (
         <LoadError region={region} onRetry={retry} isCompact={isCompact} />
       ) : (
-        <HorizontalScroll
+        <HorizontalScroll label={labels.title}
           memoryKey={adapter.railMemoryKey}
           isCompact={isCompact}
           gap="6px" paddingTop="18px" paddingBottom="6px"

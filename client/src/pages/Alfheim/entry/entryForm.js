@@ -102,6 +102,7 @@ export function keepEdits(form, from, stored) {
 export function formFieldError(form) {
   if (!form.title?.trim()) return 'Title is required'
   const cur = form.episodes?.current, tot = form.episodes?.total
+  if ([cur, tot].some(n => n != null && (!Number.isInteger(n) || n < 0))) return 'Episodes must be whole numbers'
   if (cur != null && tot != null && cur > tot) return 'Episodes watched can’t be more than the total'
   if (form.dateStarted && form.dateCompleted && form.dateCompleted.slice(0, 10) < form.dateStarted.slice(0, 10)) {
     return 'Completion date is before the start date'

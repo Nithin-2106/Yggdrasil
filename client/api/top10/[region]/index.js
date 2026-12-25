@@ -1,7 +1,7 @@
 import Top10 from "../../_lib/models/Top10.js";
 import { requireAuth } from "../../_lib/auth.js";
 import { withSentry } from "../../_lib/sentry.js";
-import { isTop10Region, reorderSchema, reorderEntries } from "../../_lib/schemas/top10.js";
+import { isTop10Region, reorderSchema, reorderTop10 } from "../../_lib/schemas/top10.js";
 import { validateBody, ValidationError } from "../../_lib/validate.js";
 
 const emptySlots = () =>
@@ -35,10 +35,8 @@ async function handler(req, res) {
       if (err instanceof ValidationError) return res.status(400).json({ message: err.message });
       throw err;
     }
-    const doc = await Top10.findOne({ region, userId: auth.user._id });
+    const doc = await reorderTop10(Top10, { region, userId: auth.user._id }, order);
     if (!doc) return res.status(404).json({ message: "Region not found" });
-    doc.entries = reorderEntries(doc.entries, order);
-    await doc.save();
     return res.json(doc);
   }
 

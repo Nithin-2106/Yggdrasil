@@ -10,7 +10,7 @@ function initSentry() {
     dsn,
     environment: process.env.VERCEL_ENV || process.env.NODE_ENV || 'development',
     // Error-only monitoring — no perf tracing, keeps this well within the
-    // free tier for a single-user hobby project.
+    // free tier for a hobby project.
     tracesSampleRate: 0,
   })
   initialized = true

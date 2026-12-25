@@ -4,7 +4,6 @@ import { withCache } from '../../../utils/apiCache'
 import { safeFetch } from '../../../utils/tmdbSearch'
 
 const TMDB_BASE = '/api/tmdb'
-export const IMG_BASE  = 'https://image.tmdb.org/t/p'
 
 // TMDB air dates are plain 'YYYY-MM-DD' strings
 export function formatAirDate(str) {

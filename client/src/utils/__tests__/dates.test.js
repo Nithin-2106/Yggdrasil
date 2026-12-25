@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest'
 import { calendarDate } from '../display'
 import { untilText } from '../../pages/Alfheim/extrasUtil'
+import { shortDate, startsText } from '../releaseDates'
 import { roleGroup } from '../../pages/Valhalla/extraUtil'
 
 describe('dates', () => {
@@ -24,5 +25,18 @@ describe('roles', () => {
     expect(roleGroup('Original Creator')).toBe('Story')
     expect(roleGroup('Original Character Design')).toBe('Other')
     expect(roleGroup('Story & Art')).toBe('Story & Art')
+  })
+})
+
+describe('release dates', () => {
+  const now = new Date(2026, 11, 1)
+  it('writes what is known of a date', () => {
+    expect([{ year: 2000, month: 12, day: 5 }, { year: 2000, month: 12 }, { year: 2000 }, { month: 12, day: 5 }, {}, null].map(shortDate)).toEqual(['5 Dec 2000', 'Dec 2000', '2000', '5 Dec', '', ''])
+  })
+  it('says when a title starts', () => {
+    const says = (year, month, day, season) => startsText({ year, month, day }, season, now)
+    expect([says(2026, 12, 1), says(2026, 12, 2), says(2026, 12, 13), says(2027, 3, 9), says(2026, 12), says(2027, 3)]).toEqual(['today', 'tomorrow', 'in 12 days', 'Mar 2027', 'this month', 'Mar 2027'])
+    expect([says(2026, 5), says(2026, 11, 20), says(2025), says(2025, null, null, 'Fall 2025')]).toEqual(['soon', 'soon', 'soon', 'soon']) // late, and still not out
+    expect([says(2027, null, null, 'Spring 2027'), says(2027), startsText(null)]).toEqual(['Spring 2027', '2027', 'TBA'])
   })
 })

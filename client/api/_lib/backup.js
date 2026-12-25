@@ -57,15 +57,22 @@ export async function buildBackup(user, { historyCap = MAX_HISTORY, covers = tru
 }
 
 const countsOf = file => Object.fromEntries([...MEDIA_TYPES, 'history'].map(k => [k, file[k].length]))
-const isEmpty = file => !file.history.length && MEDIA_TYPES.every(t => !file[t].length)
+const filled = slots => (Array.isArray(slots) ? slots : []).some(s => s?.title)
+const slotsOf = ({ top10: t }) => [t?.anime, t?.manga, ...Object.values({ ...t?.drama, ...t?.screen })]
+const isEmpty = file => !file.history.length && !file.smartLists.length && MEDIA_TYPES.every(t => !file[t].length) && !slotsOf(file).some(filled)
 
-/** Saves a copy and lets go of the oldest of its kind. Null when there is nothing to save. */
-export async function saveCopy(user, kind) {
+/** Lets go of the oldest copies of a kind. */
+export async function dropOldCopies(user, kind) {
+  const old = await Backup.find({ userId: user._id, kind }, { _id: 1 }).sort({ at: -1, _id: -1 }).skip(KEEP[kind]).lean()
+  if (old.length) await Backup.deleteMany({ _id: { $in: old.map(o => o._id) } })
+}
+
+/** Saves a copy, in place of the oldest of its kind (unless keepAll). Null when there is nothing to save. */
+export async function saveCopy(user, kind, { keepAll = false } = {}) {
   const file = await buildBackup(user)
   if (kind === 'monthly' && isEmpty(file)) return null
   const copy = await Backup.create({ userId: user._id, kind, counts: countsOf(file), data: gzipSync(JSON.stringify(file)) })
-  const old = await Backup.find({ userId: user._id, kind }, { _id: 1 }).sort({ at: -1, _id: -1 }).skip(KEEP[kind]).lean()
-  if (old.length) await Backup.deleteMany({ _id: { $in: old.map(o => o._id) } })
+  if (!keepAll) await dropOldCopies(user, kind)
   return copy
 }
 
@@ -115,9 +122,9 @@ function readTitles(type, file, userId, own) {
   const docs = []
   let invalid = 0
   for (const raw of rows(file[type], MAX_TITLES)) {
-    const parsed = MEDIA_SCHEMAS[type].safeParse(raw)
-    if (!parsed.success && !own) { invalid++; continue }
-    const data = parsed.success && !own ? parsed.data : raw
+    const parsed = own ? { success: true, data: raw } : MEDIA_SCHEMAS[type].safeParse(raw)
+    if (!parsed.success) { invalid++; continue }
+    const data = parsed.data
     const key = keyOf(type, data)
     // (Our own copy may hold two old titles of one name, neither with a number)
     if (seen.has(key) && !own) continue
@@ -137,7 +144,6 @@ function readSlots(schema, given) {
     return { position: i + 1, ...(s.success ? s.data : schema.parse({})) }
   })
 }
-const filled = slots => (slots || []).some(s => s.title)
 
 /** Every Top 10 in a file: [Model, what finds it, its ten slots]. */
 function readTop10s(file, userId) {
@@ -175,7 +181,11 @@ export async function restore(user, file, mode, own) {
   const top10s = readTop10s(file, userId)
   const smart = rows(file.smartLists, MAX_SMART_LISTS).map(l => smartListSchema.safeParse(l)).filter(r => r.success).map(r => r.data)
   const history = rows(file.history, MAX_HISTORY).map(e => historySchema.safeParse(e)).filter(r => r.success).map(r => r.data)
-  if (!history.length && lists.every(l => !l.docs.length)) throw new HttpError(400, 'There is nothing in that backup to bring back.')
+  if (!history.length && !smart.length && !top10s.length && lists.every(l => !l.docs.length)) throw new HttpError(400, 'There is nothing in that backup to bring back.')
+
+  // A big account's downloaded file holds only its newest history: what is
+  // older than that isn't in question, and stays
+  const since = replace && file.historyTruncated && history.length ? history.reduce((a, e) => (e.at < a ? e.at : a), history[0].at) : null
 
   return together(async session => {
     const opt = { session }
@@ -199,7 +209,7 @@ export async function restore(user, file, mode, own) {
       added += add.length
       kept += docs.length - add.length
       // Lines already in the history follow a title that came back
-      const numbered = replace ? [] : add.filter(d => d.doc[EXTERNAL_ID[type]] != null)
+      const numbered = replace && !since ? [] : add.filter(d => d.doc[EXTERNAL_ID[type]] != null)
       if (numbered.length) {
         await HistoryEvent.bulkWrite(numbered.map(d => ({
           updateMany: {
@@ -221,9 +231,15 @@ export async function restore(user, file, mode, own) {
     await User.updateOne({ _id: userId }, { $set: { smartLists } }, opt)
 
     const line = e => `${keyOf(e.realm, e)}|${e.kind}|${new Date(e.at).getTime()}|${e.to}`
-    let there = new Set()
-    if (replace) await HistoryEvent.deleteMany({ userId }, opt)
-    else there = new Set((await HistoryEvent.find({ userId }, { realm: 1, externalId: 1, tmdbKind: 1, title: 1, kind: 1, to: 1, at: 1 }, opt).lean()).map(line))
+    const there = new Set()
+    if (replace) await HistoryEvent.deleteMany({ userId, ...(since && { at: { $gte: since } }) }, opt)
+    if (!replace || since) {
+      for (const e of await HistoryEvent.find({ userId }, { realm: 1, entryId: 1, externalId: 1, tmdbKind: 1, title: 1, kind: 1, to: 1, at: 1 }, opt).lean()) {
+        there.add(line(e))
+        const k = keyOf(e.realm, e)
+        if (!ids.has(k)) ids.set(k, e.entryId)
+      }
+    }
     const events = history.filter(e => !there.has(line(e))).map(({ tmdbKind, ...e }) => {
       const k = keyOf(e.realm, { ...e, tmdbKind })
       // Its title may have left the list since: its lines still belong together
@@ -237,14 +253,14 @@ export async function restore(user, file, mode, own) {
 }
 
 // ── Every month ─────────────────────────────────────────────────────────────
-export const monthOf = (d = new Date()) => d.toISOString().slice(0, 7)
+const monthOf = (d = new Date()) => d.toISOString().slice(0, 7)
 
 /**
  * Makes this month's copy for every account that has none yet, and emails it
  * to those who asked. Runs daily: once a month's work is done a run finds
  * nothing to do, and what failed or didn't fit is picked up by the next one.
  */
-export async function runMonthly({ now = new Date(), budgetMs = 50_000 } = {}) {
+export async function runMonthly({ now = new Date(), budgetMs = 25_000 } = {}) {
   const month = monthOf(now)
   const stop = Date.now() + budgetMs
   const result = { saved: 0, emailed: 0, failed: 0 }
@@ -255,18 +271,24 @@ export async function runMonthly({ now = new Date(), budgetMs = 50_000 } = {}) {
   for (const user of due) {
     if (Date.now() > stop) break
     for (const [field, step] of [
-      ['backupMonth', async () => { if (await saveCopy(user, 'monthly')) result.saved++ }],
+      ['backupMonth', async () => {
+        const copy = await saveCopy(user, 'monthly')
+        if (copy) result.saved++
+        return copy
+      }],
       ['backupEmailMonth', async () => {
-        const copy = await Backup.findOne({ userId: user._id, kind: 'monthly' }).sort({ at: -1 })
-        if (!copy) return
+        const copy = await Backup.findOne({ userId: user._id, kind: 'monthly', at: { $gte: new Date(`${month}-01`) } }).sort({ at: -1 })
+        if (!copy) return null
         await sendBackupEmail(user.email, unzip(copy.data), copy.at, MEDIA_TYPES.reduce((n, t) => n + (copy.counts?.[t] || 0), 0))
         result.emailed++
+        return copy
       }],
     ]) {
       if (field === 'backupEmailMonth' && !user.emailBackups) continue
       if (!await claim(user._id, field)) continue
       try {
-        await step()
+        // An empty account has nothing to copy yet: look again tomorrow
+        if (!await step()) await release(user._id, field)
       } catch (err) {
         console.error(`Monthly backup (${field}) failed:`, err?.message || err)
         result.failed++

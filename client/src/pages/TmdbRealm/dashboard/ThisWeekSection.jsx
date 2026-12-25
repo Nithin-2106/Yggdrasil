@@ -95,7 +95,7 @@ export default function ThisWeekSection({ dramas, airing, error, onRetry, isComp
     <section className="mid-section" style={sectionGap(isCompact)} aria-label="This week">
       <SectionHeader title="This Week" rune="ᛃ" count={total} isCompact={isCompact} right={<SeeAllLink to={weekListPath(slug)} label={`See all: ${words.all} you’re watching or plan to`} />} />
       {isCompact ? (
-        <HorizontalScroll memoryKey="week" isCompact gap="8px" paddingTop="2px" paddingBottom="6px">{columns}</HorizontalScroll>
+        <HorizontalScroll label="This Week" memoryKey="week" isCompact gap="8px" paddingTop="2px" paddingBottom="6px">{columns}</HorizontalScroll>
       ) : (
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(7, minmax(0, 1fr))', gap: 8, alignItems: 'start' }}>{columns}</div>
       )}

@@ -86,7 +86,9 @@ export default function EpisodeList({ tvId, seasons, entry, isCompact }) {
   const episodes = current?.status === 'ready' ? current.data.episodes || [] : []
   const shown = showAll ? episodes : episodes.slice(0, FIRST)
   const upTo = watchedIn(season, entry, list.regular)
-  const watchedCount = upTo === Infinity ? episodes.filter(e => (daysUntil(e.air_date) ?? 1) <= 0).length : Math.min(upTo, episodes.length)
+  // TMDB leaves some old episodes undated: those count as out once you've passed them
+  const isFuture = e => (e.air_date ? daysUntil(e.air_date) > 0 : e.episode_number > upTo)
+  const watchedCount = upTo === Infinity ? episodes.filter(e => !isFuture(e)).length : Math.min(upTo, episodes.length)
   const seasonName = s => (s.season_number === 0 ? 'Specials' : `Season ${s.season_number}`)
 
   return (
@@ -112,7 +114,7 @@ export default function EpisodeList({ tvId, seasons, entry, isCompact }) {
       {shown.length > 0 && (
         <ol style={{ listStyle: 'none', margin: 0, padding: 0, display: 'flex', flexDirection: 'column', gap: 10 }}>
           {shown.map(ep => {
-            const future = (daysUntil(ep.air_date) ?? 0) > 0 || !ep.air_date
+            const future = isFuture(ep)
             const watched = !future && ep.episode_number <= upTo
             return <EpisodeRow key={ep.id ?? ep.episode_number} ep={ep} future={future} watched={watched} isCompact={isCompact} />
           })}

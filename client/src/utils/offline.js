@@ -101,7 +101,7 @@ async function readList(uid, type) {
   return Array.isArray(hit?.data) ? hit.data : null
 }
 async function writeList(uid, type, list) {
-  await idbSet(prefix(uid) + `/api/media/${type}`, { data: list, at: Date.now() })
+  await idbSet(prefix(uid) + `/api/media/${type}`, { data: list })
 }
 function patchList(uid, type, fn) {
   return exclusive(async () => {
@@ -152,7 +152,7 @@ function pick(list, type, params) {
 }
 
 // ── answering from the device ────────────────────────────────────────────────
-async function answerRead(config, path, params, uid) {
+async function answerRead(path, params, uid) {
   const m = path.match(MEDIA)
   if (m && !m[2]) {
     const type = m[1]
@@ -427,7 +427,7 @@ export function installOffline() {
           // Only the newest page of history (no `before`): older pages would pile up
           const olderPage = path === '/api/account/history' && params.before
           if (!olderPage && (!m || (!m[2] && !Object.keys(params).length) || READ_ONLY.test(path))) {
-            await idbSet(prefix(uid) + cacheKey(path, params), { data: res.data, at: Date.now() })
+            await idbSet(prefix(uid) + cacheKey(path, params), { data: res.data })
           }
           // Changes still waiting to be sent show in what the server returns too
           if (m && !m[2] && Array.isArray(res.data)) {
@@ -437,9 +437,9 @@ export function installOffline() {
         } else if (TOP10_WRITE.test(path) && Array.isArray(res.data?.entries)) {
           // The answer is the whole board: keep it under the address it's read from
           const [, , kind, region] = path.split('/')
-          await idbSet(`${prefix(uid)}/api/${kind}/${kind === 'top10' ? region : 'list'}`, { data: res.data, at: Date.now() })
+          await idbSet(`${prefix(uid)}/api/${kind}/${kind === 'top10' ? region : 'list'}`, { data: res.data })
         } else if (method === 'put' && path === '/api/account/smart-lists' && Array.isArray(res.data?.lists)) {
-          await idbSet(prefix(uid) + path, { data: res.data, at: Date.now() })
+          await idbSet(prefix(uid) + path, { data: res.data })
         } else if (m) {
           // Keep the device copy in step with changes the server accepted
           const type = m[1]
@@ -459,7 +459,7 @@ export function installOffline() {
       const m = path.match(MEDIA)
 
       if (method === 'get' && (m || READ_ONLY.test(path))) {
-        const data = await answerRead(config, path, paramsOf(config), uid)
+        const data = await answerRead(path, paramsOf(config), uid)
         if (data == null) throw err
         return fakeResponse(config, data, 200, { fromOfflineCopy: true })
       }

@@ -68,6 +68,9 @@ describe('My List wording', () => {
     expect(progressOf({ chapters: { current: 45.5 } })).toEqual({ text: '45.5 / ?', pct: null })
     expect(progressOf({ chapters: { current: 130, total: 120 } }).pct).toBe(100)
     expect(progressOf({ episodes: { current: 0 } })).toBeNull()
+    // a film has no episodes to count
+    expect(progressOf({ tmdbKind: 'movie', episodes: { current: 0, total: 1 } })).toBeNull()
+    expect(progressOf({ format: 'Movie', episodes: { current: 0, total: 1 } })).toBeNull()
   })
   it('names the season being watched when there are several', () => {
     expect(progressOf({ episodes: { current: 3, total: 12 }, season: { current: 2, total: 3 } }).text).toBe('S2 · 3 / 12')

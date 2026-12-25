@@ -3,20 +3,13 @@
 // section comes near the screen; adult titles follow the reader's choice.
 import { useEffect, useState } from 'react'
 import Section from '../../components/info/Section'
+import Votes from '../../components/info/Votes'
 import { C, FONT } from './theme'
 import { look } from './look'
 import { ErrorNotice } from './StatusNotes'
 import { fetchRecommendations } from './anilistExtra'
 import { visibleMedia, useWhenVisible } from './extraUtil'
 import { CoverCard, Rail, RailSkeleton } from './extras'
-
-function ThumbIcon() {
-  return (
-    <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-      <path d="M7 11v9H4v-9h3zM7 11l4-8a2 2 0 0 1 3 2l-1 5h6a2 2 0 0 1 2 2.3l-1.2 6A2 2 0 0 1 17.8 20H7" />
-    </svg>
-  )
-}
 
 export default function CommunityRecs({ anilistId, isCompact }) {
   const [ref, visible] = useWhenVisible('400px')
@@ -41,21 +34,17 @@ export default function CommunityRecs({ anilistId, isCompact }) {
   if (state.status === 'idle' && !items.length) return <div ref={ref} />
   return (
     <Section ref={ref} look={look} title="You may also like" rune="ᚷ" count={items.length}>
-      {state.status === 'loading' ? <RailSkeleton width={width} count={isCompact ? 3 : 7} /> : state.status === 'error' ? (
+      {state.status === 'loading' ? <RailSkeleton width={width} count={isCompact ? 3 : 7} isCompact={isCompact} /> : state.status === 'error' ? (
         <ErrorNotice compact message="Couldn't load recommendations." onRetry={() => { setState({ status: 'loading', nodes: [] }); setAttempt(a => a + 1) }} />
       ) : (
-        <Rail label="Readers also recommend" gap={isCompact ? 10 : 16}>
+        <Rail label="Readers also recommend" isCompact={isCompact}>
           {items.map(m => {
             const r = ratingOf.get(m.id) || 0
             return (
               <CoverCard
                 key={m.id} item={m} width={width} isCompact={isCompact}
                 label={`recommended by ${r} reader${r === 1 ? '' : 's'}`}
-                corner={(
-                  <span title={r === 1 ? '1 reader recommends this' : `${r} readers recommend this`} style={{ position: 'absolute', bottom: 8, right: 8, display: 'inline-flex', alignItems: 'center', gap: 4, padding: '3px 8px', borderRadius: 999, background: C.veil, border: `1px solid ${C.green}66`, color: C.green, fontFamily: FONT.display, fontSize: 'max(10px, var(--fs-min))', fontWeight: 700 }}>
-                    <ThumbIcon />{r.toLocaleString()}
-                  </span>
-                )}
+                corner={<Votes n={r} who="reader" C={C} color={C.green} font={FONT.display} />}
                 sub={m.startDate?.year ? String(m.startDate.year) : null}
               />
             )

@@ -75,7 +75,7 @@ export function PosterCard({ item, kind = 'tv', isCompact, badge, sub, note, wid
           )}
           {badge && <span style={{ ...chip(C.gold, C), bottom: 7, right: 7, fontSize: 'max(9.5px, var(--fs-badge))' }}>{badge}</span>}
           {!badge && rating && <span aria-hidden="true" style={{ ...chip(C.gold, C), bottom: 7, right: 7, fontWeight: 700 }}>★ {rating}</span>}
-          <ListStatusChip entry={entry} compact mark={!isCompact} style={isCompact ? { top: showType && type ? 30 : 7, left: 7 } : { bottom: 7, left: 7 }} />
+          <ListStatusChip entry={entry} compact={isCompact} style={{ top: !(showType && type) ? 7 : isCompact ? 30 : 33, left: 7 }} />
           <span className="mid-pcard-glow" aria-hidden="true" />
           <span className="mid-pcard-corners" aria-hidden="true"><Filigree color={tColor} size={isCompact ? 10 : 13} opacity={0.9} /></span>
         </div>

@@ -8,7 +8,6 @@ import { RailLoading } from './RailStates'
 import DramaCard from './DramaCard'
 import { useRealm } from '../realmContext'
 
-// ── 9. BECAUSE YOU LIKED… ────────────────────────────────────────────────────
 // TMDB recommendations for the three highest-rated entries (7 or more),
 // kept to the realm's titles not already in the list.
 const REC_COUNT = 12
@@ -64,7 +63,7 @@ export default function BecauseYouLikedSection({ dramas, isCompact }) {
   return (
     <section className="mid-section" style={sectionGap(isCompact)}>
       <SectionHeader title={title} rune="ᚷ" count={state.items.length} isCompact={isCompact} right={<SeeAllLink to="/oracle" label="See all recommendations for you" />} />
-      <HorizontalScroll memoryKey="because" isCompact={isCompact} gap={isCompact ? '10px' : '16px'}>
+      <HorizontalScroll label={title} memoryKey="because" isCompact={isCompact} gap={isCompact ? '10px' : '16px'}>
         {state.items.map(({ item, kind, because }) => (
           <DramaCard key={`${kind}-${item.id}`} item={item} kind={kind} because={because} isCompact={isCompact} />
         ))}

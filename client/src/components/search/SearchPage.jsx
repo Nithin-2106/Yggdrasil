@@ -127,7 +127,7 @@ export default function SearchPage({ realm, name, C, glass, source, Card, orname
               ))}
             </div>
           )}
-          <p className="ar-sr" role="status">{s.loading ? 'Searching…' : s.failed ? '' : `${s.items.length} titles`}</p>
+          <p className="ar-sr" role="status">{s.loading ? 'Searching…' : s.failed ? '' : `${s.items.length} ${s.items.length === 1 ? 'title' : 'titles'}`}</p>
           {source.site === 'AniList' && busy && s.loading && <p className="se-busy" role="status">AniList is busy, retrying…</p>}
 
           {titles && (s.loading || drawn.length > 0) && (

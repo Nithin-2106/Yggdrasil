@@ -11,7 +11,8 @@ import { useCreditPages } from './useCreditPages'
 import { ErrorNotice, AniListBusyNote } from './StatusNotes'
 import { useMangaList } from './listCache'
 import { fetchStaff } from './anilistExtra'
-import { visibleMedia, fuzzyDateText, roleGroup, mergeRoles } from './extraUtil'
+import { visibleMedia, roleGroup, mergeRoles } from './extraUtil'
+import { shortDate } from '../../utils/releaseDates'
 import { SectionHead, CoverCard, SkeletonCard, ShowMoreButton, BackButton, FactTile } from './extras'
 import RichText from './RichText'
 import { hasDescription } from './richTextUtil'
@@ -82,8 +83,8 @@ export default function PersonPage({ personId, onBack }) {
   const counts = { All: works.length }
   for (const w of works) counts[w.group] = (counts[w.group] || 0) + 1
   const shown = role === 'All' ? works : works.filter(w => w.group === role)
-  const birthday = fuzzyDateText(info.dateOfBirth)
-  const died = fuzzyDateText(info.dateOfDeath)
+  const birthday = shortDate(info.dateOfBirth)
+  const died = shortDate(info.dateOfDeath)
   const facts = [
     info.primaryOccupations?.length && { label: 'Occupation', value: info.primaryOccupations.join(', '), rune: 'ᚲ' },
     yearsActiveText(info.yearsActive, info.dateOfDeath) && { label: 'Years active', value: yearsActiveText(info.yearsActive, info.dateOfDeath), rune: 'ᛃ' },

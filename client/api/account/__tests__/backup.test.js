@@ -146,6 +146,48 @@ describe('restoring', () => {
   })
 })
 
+describe('what a restore must not cost', () => {
+  it('keeps history older than a big account’s shortened file', async () => {
+    const file = (await act('export'))._json
+    file.history = file.history.slice(0, 1) // the newest line only
+    file.historyTruncated = true
+    const packed = gzipSync(JSON.stringify(file)).toString('base64')
+    expect((await act('restore', 'POST', { file: packed, mode: 'replace' })).statusCode).toBe(200)
+    expect((await M.HistoryEvent.find().sort({ at: 1 })).map(e => e.title)).toEqual(['Long gone', 'Cowboy Bebop'])
+  })
+
+  it('a file with nothing in it leaves the older undo copies alone', async () => {
+    const [mine] = await M.Backup.create([{ userId: user._id, kind: 'before', data: Buffer.from('a') }, { userId: user._id, kind: 'before', data: Buffer.from('b') }])
+    const empty = gzipSync(JSON.stringify({ app: 'Yggdrasil' })).toString('base64')
+    for (let i = 0; i < 2; i++) expect((await act('restore', 'POST', { file: empty, mode: 'replace' })).statusCode).toBe(400)
+    expect(await M.Backup.countDocuments({ kind: 'before' })).toBe(2)
+    expect(await M.Backup.exists({ _id: mine._id })).toBeTruthy()
+    expect(await M.Anime.countDocuments()).toBe(1)
+  })
+
+  it('a Top 10 alone is worth copying and can be brought back', async () => {
+    await Promise.all(['Anime', 'Drama', 'HistoryEvent'].map(n => M[n].deleteMany({})))
+    await M.User.updateOne({ _id: user._id }, { $set: { smartLists: [] } })
+    expect((await runMonthly()).saved).toBe(1)
+    await M.AnimeTop10.deleteMany({})
+    const [copy] = await copies()
+    expect((await act('restore', 'POST', { id: copy.id, mode: 'missing' })).statusCode).toBe(200)
+    expect((await M.AnimeTop10.findOne({ userId: user._id })).entries[0].title).toBe('Cowboy Bebop')
+  })
+
+  it('a title no longer in the list keeps one place in the history', async () => {
+    await act('backup-now', 'POST')
+    const [copy] = await copies()
+    const gone = await M.HistoryEvent.findOne({ title: 'Long gone' })
+    await M.HistoryEvent.create({ userId: user._id, realm: 'manga', entryId: gone.entryId, externalId: 77, title: 'Long gone', kind: 'rating', to: 7, at: new Date('2023-03-01') })
+    await gone.deleteOne()
+    await act('restore', 'POST', { id: copy.id, mode: 'missing' })
+    const lines = await M.HistoryEvent.find({ title: 'Long gone' })
+    expect(lines).toHaveLength(2)
+    expect(new Set(lines.map(l => String(l.entryId))).size).toBe(1)
+  })
+})
+
 describe('every month', () => {
   const at = m => new Date(`2026-${m}-03T05:00:00Z`)
   it('saves one copy a month, keeps six, and emails only those who asked', async () => {
@@ -159,6 +201,14 @@ describe('every month', () => {
     for (const m of ['02', '03', '04', '05', '06', '07', '08']) await runMonthly({ now: at(m) })
     expect(await copies()).toHaveLength(6)
     expect(mail.sent).toHaveLength(8)
+  })
+
+  it('copies an account that was empty at the start of the month once it has titles', async () => {
+    const late = await M.User.create({ username: 'Late', email: 'late@example.com', password: 'hunter22', emailBackups: true })
+    expect(await runMonthly({ now: at('01') })).toEqual({ saved: 1, emailed: 0, failed: 0 })
+    await M.Anime.create({ userId: late._id, title: 'Mushishi', anilistId: 457, status: 'Watching', format: 'Series' })
+    expect(await runMonthly({ now: at('01') })).toEqual({ saved: 1, emailed: 1, failed: 0 })
+    expect(mail.sent[0].to).toBe('late@example.com')
   })
 
   it('tries a failed email again, without a second copy', async () => {

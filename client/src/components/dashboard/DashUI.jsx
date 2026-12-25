@@ -130,10 +130,10 @@ export function SkeletonCard({ isCompact }) {
 }
 
 // A rail's worth of skeleton cards
-export function RailSkeleton({ isCompact, count }) {
+export function RailSkeleton({ isCompact }) {
   return (
     <div style={{ display: 'flex', gap: isCompact ? 10 : 16, overflow: 'hidden', ...(isCompact && { padding: '14px 0', marginRight: -16 }) }}>
-      {Array.from({ length: count ?? (isCompact ? 4 : 7) }).map((_, i) => <SkeletonCard key={i} isCompact={isCompact} />)}
+      {Array.from({ length: isCompact ? 4 : 7 }).map((_, i) => <SkeletonCard key={i} isCompact={isCompact} />)}
     </div>
   )
 }

@@ -136,7 +136,7 @@ export function SmartListBar({ realm, theme, entries, statuses, formats, unit = 
 
 const ADDED_CHOICES = [[null, 'Any time'], [7, 'Last week'], [30, 'Last month'], [90, 'Last 3 months'], [365, 'Last year']]
 
-function NumberInput({ value, onChange, min, max, step = 1, label, placeholder }) {
+function NumberInput({ value, onChange, min, max, step = 1, label, placeholder, disabled }) {
   return (
     <input
       className="yf-input"
@@ -147,6 +147,7 @@ function NumberInput({ value, onChange, min, max, step = 1, label, placeholder }
       step={step}
       value={value ?? ''}
       placeholder={placeholder}
+      disabled={disabled}
       aria-label={label}
       onChange={e => onChange(e.target.value === '' ? null : Number(e.target.value))}
     />
@@ -166,12 +167,15 @@ function SmartListEditor({ realm, theme, entries, statuses, formats, unit, initi
   // The server keeps at most 15 tags or genres per list.
   const toggleIn = (key, v) => set({ [key]: rules[key].includes(v) ? rules[key].filter(x => x !== v) : rules[key].length >= 15 ? rules[key] : [...rules[key], v] })
 
+  // What the list was saved with stays on offer, however rare
+  const [chosen] = useState(rules)
   const genres = useMemo(() => {
     const m = new Map()
     for (const e of entries || []) for (const g of e.genres || []) m.set(g, (m.get(g) || 0) + 1)
-    return [...m.entries()].sort((a, b) => b[1] - a[1]).slice(0, 24).map(([g]) => g)
-  }, [entries])
-  const tags = useMemo(() => collectTags(entries).slice(0, 30), [entries])
+    const top = [...m.entries()].sort((a, b) => b[1] - a[1]).slice(0, 24).map(([g]) => g)
+    return [...new Set([...top, ...chosen.genres])]
+  }, [entries, chosen])
+  const tags = useMemo(() => [...new Set([...collectTags(entries).slice(0, 30), ...chosen.tags])], [entries, chosen])
   const matches = useMemo(() => (entries || []).filter(e => matchesRules(e, rules)), [entries, rules])
 
   const save = async () => {
@@ -233,11 +237,11 @@ function SmartListEditor({ realm, theme, entries, statuses, formats, unit, initi
             <div className="yf-field">
               <span className="yf-label">Your rating</span>
               <div className="yf-pair">
-                <NumberInput label="Lowest rating" min={0} max={10} step={0.5} value={rules.unrated ? null : rules.minRating} onChange={v => set({ minRating: v })} placeholder="Min" />
+                <NumberInput label="Lowest rating" min={0} max={10} step={0.5} value={rules.unrated ? null : rules.minRating} onChange={v => set({ minRating: v })} placeholder="Min" disabled={rules.unrated} />
                 <span>to</span>
-                <NumberInput label="Highest rating" min={0} max={10} step={0.5} value={rules.unrated ? null : rules.maxRating} onChange={v => set({ maxRating: v })} placeholder="Max" />
+                <NumberInput label="Highest rating" min={0} max={10} step={0.5} value={rules.unrated ? null : rules.maxRating} onChange={v => set({ maxRating: v })} placeholder="Max" disabled={rules.unrated} />
               </div>
-              <label className="yf-switch"><span>Only unrated titles</span><input type="checkbox" checked={rules.unrated} onChange={e => set({ unrated: e.target.checked })} /></label>
+              <label className="yf-switch"><span>Only unrated titles</span><input type="checkbox" checked={rules.unrated} onChange={e => set(e.target.checked ? { unrated: true, minRating: null, maxRating: null } : { unrated: false })} /></label>
             </div>
             <div className="yf-field">
               <span className="yf-label">Length ({unit})</span>

@@ -12,7 +12,7 @@ import SharedRail from '../../components/Rail'
 import './extras.css'
 
 // ── Section heading ──────────────────────────────────────────────────────────
-export function SectionHead({ title, rune, count, right, isCompact }) {
+export function SectionHead({ title, rune, count, isCompact }) {
   return (
     <div style={{ marginBottom: isCompact ? 14 : 20 }}>
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: isCompact ? 10 : 14 }}>
@@ -30,7 +30,6 @@ export function SectionHead({ title, rune, count, right, isCompact }) {
             }}>{count}</span>
           )}
         </div>
-        {right && <div style={{ minWidth: 0 }}>{right}</div>}
       </div>
       <KnotRule color={C.gold} style={{ marginTop: 12 }} />
     </div>
@@ -111,24 +110,24 @@ export function SkeletonCard({ width }) {
 }
 
 // ── Horizontal rail ──────────────────────────────────────────────────────────
-export function Rail({ children, label, gap = 14, bleed }) {
-  return <SharedRail bleed={bleed} label={label} colors={{ C, glass: '16,11,8' }} style={{ gap }}>{children}</SharedRail>
+export function Rail({ children, label, isCompact, bleed }) {
+  return <SharedRail bleed={bleed} label={label} colors={{ C, glass: '16,11,8' }} style={{ gap: isCompact ? 10 : 16 }}>{children}</SharedRail>
 }
 
-export function RailSkeleton({ count = 7, width = 150, gap = 14 }) {
+export function RailSkeleton({ count, width, isCompact }) {
   return (
-    <div style={{ display: 'flex', gap, overflow: 'hidden', padding: '6px 2px' }} aria-hidden="true">
+    <div style={{ display: 'flex', gap: isCompact ? 10 : 16, overflow: 'hidden', padding: '6px 2px' }} aria-hidden="true">
       {Array.from({ length: count }, (_, i) => <SkeletonCard key={i} width={width} />)}
     </div>
   )
 }
 
 // ── Buttons ──────────────────────────────────────────────────────────────────
-export function ShowMoreButton({ onClick, busy, children = 'Show more' }) {
+export function ShowMoreButton({ onClick, busy }) {
   return (
     <button type="button" className="val-x-btn" onClick={onClick} disabled={busy} aria-busy={busy || undefined}>
       <ShieldEmblem size={13} color={C.gold} strokeWidth={2} style={busy ? { animation: 'val-x-turn 2.4s linear infinite' } : undefined} />
-      {busy ? 'Seeking more…' : children}
+      {busy ? 'Seeking more…' : 'Show more'}
     </button>
   )
 }

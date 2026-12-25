@@ -15,7 +15,6 @@ export function RailError({ onRetry }) {
   return <ErrorNotice compact message="Couldn't load this rail from AniList." onRetry={onRetry} />
 }
 
-// ── 2. TRENDING ───────────────────────────────────────────────────────────────
 // Manhwa + manhua only (the header says so). Comes from the Dashboard's
 // single AniList request (fetchMangaDashboard), which filters by country on
 // AniList's side.
@@ -40,14 +39,13 @@ export function TrendingSection({ dash, isCompact }) {
   return (
     <section className="val-section" style={sectionGap(isCompact)}>
       <SectionHeader title="Trending Manhwa & Manhua" rune="ᚦ" count={items.length} isCompact={isCompact} right={<SeeAllLink to="/valhalla?page=Archive&tab=trending" label="See all trending manga" />} />
-      <HorizontalScroll memoryKey="trending" isCompact={isCompact} gap={isCompact ? '10px' : '16px'}>
+      <HorizontalScroll label="Trending Manhwa & Manhua" memoryKey="trending" isCompact={isCompact} gap={isCompact ? '10px' : '16px'}>
         {items.map(item => <MangaCard key={item.id} item={item} isCompact={isCompact} />)}
       </HorizontalScroll>
     </section>
   )
 }
 
-// ── 5. RECENTLY RELEASED ──────────────────────────────────────────────────────
 // Manhwa only (headed "New Manhwa"), newest start dates first; titles that
 // haven't started yet are excluded on AniList's side. Shares the Dashboard's
 // single request.
@@ -66,7 +64,7 @@ export function RecentlyReleasedSection({ dash, isCompact }) {
   return (
     <section className="val-section" style={sectionGap(isCompact)}>
       <SectionHeader title="New Manhwa" rune="ᚾ" count={items.length} isCompact={isCompact} right={<SeeAllLink to="/valhalla?page=Archive&tab=recent&type=manhwa" label="See all new manhwa" />} />
-      <HorizontalScroll memoryKey="new-manhwa" isCompact={isCompact} gap={isCompact ? '10px' : '16px'}>
+      <HorizontalScroll label="New Manhwa" memoryKey="new-manhwa" isCompact={isCompact} gap={isCompact ? '10px' : '16px'}>
         {items.map(item => <MangaCard key={item.id} item={item} isCompact={isCompact} />)}
       </HorizontalScroll>
     </section>

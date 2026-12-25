@@ -59,7 +59,7 @@ export function Cover({ src, srcSet, realm, className = '' }) {
   return (
     <span className={`sg-cover ${className}`} style={{ '--c': REALM_META[realm]?.accent }}>
       <i aria-hidden="true">{REALM_META[realm]?.rune}</i>
-      {src && <img key={src} src={src} srcSet={srcSet} sizes={srcSet ? '300px' : undefined} alt="" loading="lazy" decoding="async" onError={e => { e.currentTarget.hidden = true }} />}
+      {src && <img key={src} src={src} srcSet={srcSet} sizes={srcSet ? '300px' : undefined} alt="" loading="lazy" decoding="async" onError={e => { e.currentTarget.hidden = true }} onLoad={e => { e.currentTarget.hidden = false }} />}
     </span>
   )
 }

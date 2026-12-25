@@ -1,5 +1,4 @@
-// Focus handling shared by Alfheim's dialogs and sheets (EntryModal, the
-// Top 10 picker): on open, focus moves into the dialog and
+// Focus handling shared by Alfheim's Top 10 picker: on open, focus moves into the dialog and
 // the page behind stops scrolling; Tab and Shift+Tab loop inside it; Escape
 // closes it; on close, focus returns to whatever opened it.
 import { useEffect, useRef } from 'react'

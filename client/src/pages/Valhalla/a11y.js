@@ -30,8 +30,7 @@ function useFocusTrap(dialogRef) {
 }
 
 /**
- * Dialog behaviour shared by every Valhalla sheet and modal (same approach
- * as EntryModal): focus moves into the dialog on open (to `initialFocus()`
+ * The Top 10 picker's dialog behaviour: focus moves into the dialog on open (to `initialFocus()`
  * if it returns an element, else the dialog itself, which needs
  * tabIndex={-1}), Tab stays inside it, Escape calls `onClose`, the page
  * behind stops scrolling, and focus returns to whatever opened the dialog

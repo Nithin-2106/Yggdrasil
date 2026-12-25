@@ -5,12 +5,18 @@
 import { useEffect, useState } from 'react'
 import { withCache, Uncached } from '../../utils/apiCache'
 import { Rail, PosterCard, CardSkeleton, Notice } from './MidRail'
-import { tmdbGet, isoDay, countdownText, formatDay, HOUR } from './tmdb'
+import { tmdbGet, isoDay, formatDay, HOUR } from './tmdb'
 import { itemDate } from './entryShared'
+import { startsText } from '../../utils/releaseDates'
 import { ASIAN, isRealmItem, itemKey, itemKind, withoutBlocked } from '../../utils/tmdbRules'
 import { useInView } from './useInView'
 import { SeeAllLink } from '../../components/dashboard/DashUI'
 import { useRealm } from './realmContext'
+
+const starts = item => {
+  const [year, month, day] = itemDate(item).split('-').map(Number)
+  return startsText({ year, month, day })
+}
 
 function loadComingSoon(rules) {
   const today = isoDay()
@@ -82,9 +88,9 @@ export default function ComingSoon({ isCompact, Header }) {
               kind={itemKind(item)}
               isCompact={isCompact}
               width={width}
-              badge={countdownText(itemDate(item))}
+              badge={starts(item)}
               sub={[realmType(item) ? typeLabel(realmType(item), true) : null, formatDay(itemDate(item))].filter(Boolean).join(' · ')}
-              note={`premieres ${countdownText(itemDate(item))}, ${formatDay(itemDate(item))}`}
+              note={`premieres ${starts(item)}, ${formatDay(itemDate(item))}`}
             />
           ))}
         </Rail>

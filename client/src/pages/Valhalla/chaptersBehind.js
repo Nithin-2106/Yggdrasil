@@ -154,7 +154,9 @@ async function pump() {
       if (isOffline()) break
       const ids = [...queued].filter(id => !fresh(id))
       if (!ids.length) { queued.clear(); break }
+      const mine = account
       try { await lookUp(ids) } catch (err) { console.error('Latest chapter lookup failed:', err) }
+      if (mine !== account) continue // another reader's queue by now
       if (isOffline()) {
         ids.forEach(id => { if (fresh(id)) queued.delete(id) })
         break

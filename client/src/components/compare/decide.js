@@ -236,5 +236,5 @@ export function fromPlan(entries, { realm, plan, taken = [] }) {
     .filter(e => e.status === plan && !/undefined|null/.test(idOf(e, realm)) && !skip.has(idOf(e, realm)))
     .map(e => ({ e, fit: fit(e), at: new Date(e.createdAt || 0).getTime() }))
     .sort((a, b) => b.fit - a.fit || b.at - a.at)
-    .map(({ e }) => { const [kind, id] = idOf(e, realm).split(':'); return { id, kind, title: e.title, cover: e.coverImage, year: e.year, genres: e.genres || [] } })
+    .map(({ e }) => { const [kind, id] = idOf(e, realm).split(':'); return { id, kind, title: e.title, cover: e.coverImage } })
 }

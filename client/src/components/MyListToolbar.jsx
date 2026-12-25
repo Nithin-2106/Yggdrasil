@@ -163,10 +163,12 @@ function StatusStrip({ tabs, active, onChange }) {
 
 // ── 2. Title filter ─────────────────────────────────────────────────────────
 function SearchField({ value, onChange, placeholder }) {
+  const input = useRef(null)
   return (
     <div className="ymt-search">
       <span className="ymt-search-icon"><SearchIcon /></span>
       <input
+        ref={input}
         type="search"
         aria-label="Filter your list by title"
         placeholder={placeholder}
@@ -179,7 +181,7 @@ function SearchField({ value, onChange, placeholder }) {
         spellCheck="false"
       />
       {value && (
-        <button type="button" className="ymt-search-clear" onClick={() => onChange('')} aria-label="Clear filter">
+        <button type="button" className="ymt-search-clear" onClick={() => { onChange(''); input.current?.focus() }} aria-label="Clear filter">
           <CloseIcon size={13} />
         </button>
       )}

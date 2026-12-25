@@ -1,8 +1,7 @@
 import { anilistPosterProps } from '../../utils/display'
 
 // Small helpers shared by Valhalla's cards and lists: real link targets for
-// Info pages, safe outbound URLs and right-sized
-// AniList covers.
+// Info pages and right-sized AniList covers.
 
 /** The Info page of an AniList title, as a router path (for <Link to>). */
 export function infoPath(id) {
@@ -10,23 +9,20 @@ export function infoPath(id) {
 }
 
 // AniList's CDN keeps each cover size in its own folder:
-// extraLarge → cover/large, large → cover/medium, medium → cover/small.
-const COVER_FOLDER = { large: 'medium', medium: 'small' }
-
+// extraLarge → cover/large, large → cover/medium.
 /**
  * A stored cover URL (usually the extraLarge one) swapped for a smaller
- * size from AniList's CDN. Other URLs are returned unchanged.
+ * size (~230px wide) from AniList's CDN. Other URLs are returned unchanged.
  */
-export function smallerCoverUrl(url, size = 'large') {
+function smallerCoverUrl(url) {
   if (!url || !/anilistcdn\/media\/(manga|anime)\/cover\/large\//.test(url)) return url || ''
-  return url.replace('/cover/large/', `/cover/${COVER_FOLDER[size] || 'medium'}/`)
+  return url.replace('/cover/large/', '/cover/medium/')
 }
 
 /** Cover for posters and rails: `large` (~230px wide), never extraLarge. */
-export function cardCover(item, size = 'large') {
+export function cardCover(item) {
   const c = item?.coverImage || {}
-  if (size === 'medium') return c.medium || c.large || smallerCoverUrl(c.extraLarge, 'medium')
-  return c.large || c.medium || smallerCoverUrl(c.extraLarge, 'large')
+  return c.large || c.medium || smallerCoverUrl(c.extraLarge)
 }
 
 /** A top-level Valhalla page (Dashboard, Archive, My List …) as a router path. */

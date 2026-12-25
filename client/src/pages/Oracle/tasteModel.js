@@ -78,7 +78,7 @@ export function rankGroups(entries, keysOf, { prior, min = MIN_TITLES, m = PRIOR
 /** The overall picture for a set of entries. */
 export function overview(entries) {
   const rated = entries.filter(e => ratingOf(e) != null)
-  return { rated, n: rated.length, mean: mean(rated.map(ratingOf)), enough: rated.length >= MIN_RATED }
+  return { n: rated.length, mean: mean(rated.map(ratingOf)), enough: rated.length >= MIN_RATED }
 }
 
 // ── creators ────────────────────────────────────────────────────────────────
@@ -137,7 +137,7 @@ export function crowdModel(entries, credits, { minGenre = 3 } = {}) {
     pairs.push({ e, you, crowd, diff: you - crowd })
   }
   const n = pairs.length
-  if (n < MIN_RATED) return { n, ready: false, pairs }
+  if (n < MIN_RATED) return { n, ready: false }
   const offset = mean(pairs.map(p => p.diff))
   const above = pairs.filter(p => p.diff >= HOT_TAKE).sort((a, b) => b.diff - a.diff)
   const below = pairs.filter(p => p.diff <= -HOT_TAKE).sort((a, b) => a.diff - b.diff)
@@ -184,7 +184,7 @@ const LENGTH_BANDS = {
     { max: 50, label: 'short reads (up to 50 chapters)' },
     { max: 150, label: 'mid-length reads (51 to 150 chapters)' },
     { max: 400, label: 'long reads (151 to 400 chapters)' },
-    { max: Infinity, label: 'marathon reads (400+ chapters)' },
+    { max: Infinity, label: 'marathon reads (401+ chapters)' },
   ],
   drama: [
     { max: 12, label: 'short dramas (up to 12 episodes)' },

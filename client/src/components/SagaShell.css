@@ -83,7 +83,7 @@
 .sg-cover::after { content: ""; position: absolute; inset: 0; border-radius: inherit; box-shadow: inset 0 0 0 1px rgba(255, 236, 200, .28); }
 .sg-cover i { font-style: normal; color: var(--c); opacity: .7; }
 .sg-cover img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; transition: transform .7s var(--ease); }
-.sg-cover img[hidden] { display: none; }
+.sg-cover img[hidden] { display: block; visibility: hidden; } /* still there, so its second try can load */
 .sg a:hover > .sg-cover img { transform: scale(1.05); }
 /* cut like the button that crosses the bridge: a rim (::before) round a heart (::after) */
 .sg-btn {

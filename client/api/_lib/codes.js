@@ -1,7 +1,7 @@
 // One-time emailed codes: issuing (with sending limits) and checking.
 import crypto from 'node:crypto'
 import EmailCode from './models/EmailCode.js'
-import { rateLimitKey, countRecentAttempts, recordAttempt } from './rateLimit.js'
+import { rateLimitKey, countRecentAttempts, recordAttempt, overLimit } from './rateLimit.js'
 import { sendCodeEmail } from './email.js'
 
 // Emailed codes
@@ -35,9 +35,7 @@ export async function issueCode(req, email, purpose, payload) {
   }
   const netKey = rateLimitKey(req, 'code-send')
   const mailKey = `code-send-email:${email}`
-  const [netCount, mailCount] = await Promise.all([
-    countRecentAttempts(netKey, SEND_WINDOW_MS), countRecentAttempts(mailKey, SEND_WINDOW_MS)])
-  if (netCount >= SEND_MAX_PER_NETWORK || mailCount >= SEND_MAX_PER_EMAIL)
+  if (await overLimit(mailKey, SEND_WINDOW_MS, SEND_MAX_PER_EMAIL) || await overLimit(netKey, SEND_WINDOW_MS, SEND_MAX_PER_NETWORK))
     throw new HttpError(429, 'Too many codes requested. Please try again in an hour.')
 
   const code = newCode()
@@ -54,7 +52,6 @@ export async function issueCode(req, email, purpose, payload) {
     },
     { upsert: true, setDefaultsOnInsert: true },
   )
-  await Promise.all([recordAttempt(netKey, SEND_WINDOW_MS), recordAttempt(mailKey, SEND_WINDOW_MS)])
   try {
     await sendCodeEmail(email, code, purpose, CODE_TTL_MIN)
   } catch (err) {

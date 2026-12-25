@@ -1,8 +1,8 @@
 // Backdrops and posters as a tile grid, opening a full-size viewer
 import { useState, useEffect, useCallback, useRef } from 'react'
-import { clickable } from '../a11y'
+import { clickable } from '../../../components/dashboard/dashKit'
 import { useDialog } from '../useDialog'
-import { IMG_BASE } from './infoData'
+import { IMG_BASE } from '../entryShared'
 import { useRealm } from '../realmContext'
 import { FONT } from '../fonts'
 import { fade } from '../../../utils/display'
@@ -114,7 +114,7 @@ function ImageTile({ img, isBack, index, onOpen }) {
   const [hov, setHov] = useState(false)
   return (
     <div
-      {...clickable(() => onOpen(index), true, { role: 'button' })}
+      {...clickable(() => onOpen(index), true, 'button')}
       aria-label={`Open ${isBack ? 'backdrop' : 'poster'} ${index + 1}`}
       onMouseEnter={() => setHov(true)} onMouseLeave={() => setHov(false)}
       style={{ aspectRatio: isBack ? '16 / 9' : '2 / 3', overflow: 'hidden', position: 'relative', cursor: 'zoom-in', borderRadius: 10, background: C.surface, border: `1px solid ${hov ? C.primary + '77' : 'rgba(255,255,255,0.06)'}`, transition: 'border-color .25s', boxShadow: '0 6px 16px rgba(0,0,0,0.35)' }}

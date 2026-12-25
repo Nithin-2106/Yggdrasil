@@ -4,13 +4,13 @@ import { relativeTime, fullDate } from '../../utils/display'
 
 // ── Dates ────────────────────────────────────────────────────────────────────
 /** "Added 3 days ago", with the full date as a tooltip and for screen readers. */
-export function RelTime({ date, prefix = '', style }) {
+export function RelTime({ date, style }) {
   const rel = relativeTime(date)
   if (!rel) return null
   const full = fullDate(date)
   return (
     <time dateTime={new Date(date).toISOString()} title={full} style={style}>
-      {prefix}{rel}
+      {rel}
       {full && <span className="val-sr"> ({full})</span>}
     </time>
   )

@@ -5,6 +5,7 @@
 import { anilistFetchCached } from './anilistClient'
 import { withCache } from './apiCache'
 import { safeFetch } from './tmdbSearch'
+import { dayKey } from './history'
 import { REALM_META, filmWord } from '../components/featureTheme'
 import { isTmdbRealm } from './tmdbRules'
 
@@ -146,7 +147,7 @@ export function fromAniList(m, realm) {
 }
 
 const TMDB_STATE = { Ended: 'finished', Released: 'finished', Canceled: 'stopped', Cancelled: 'stopped' }
-export function fromTmdb(d, kind, realm, today = new Date().toISOString().slice(0, 10)) {
+export function fromTmdb(d, kind, realm, today = dayKey(new Date())) {
   const film = kind === 'movie'
   const from = film ? d.release_date : d.first_air_date
   const year = Number(from?.slice(0, 4)) || null

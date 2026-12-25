@@ -9,7 +9,8 @@ import { ElvenStar } from './ornaments'
 import { ErrorNotice, InlineError, BusyNote } from './feedback'
 import { fetchPerson, fetchPersonRoles, fetchPersonVoiced } from './alfheimExtraQueries'
 import { parseDescription, tidyDescription } from './anilistMarkdown'
-import { fuzzyDateText, titleOf, ROLE_LABEL } from './extrasUtil'
+import { titleOf, ROLE_LABEL } from './extrasUtil'
+import { shortDate } from '../../utils/releaseDates'
 import { characterTo, infoTo } from './infoLink'
 import { BackButton, SectionHead, Panel, MediaTile, MoreButton, Description, ImageFallback, EmptyLine } from './extrasUi'
 import { ProfileSkeleton, NamesBlock, Facts } from './CharacterPage'
@@ -89,7 +90,7 @@ export default function PersonPage({ id, onBack }) {
       <>
         <BackButton onBack={onBack} />
         <ErrorNotice
-          message={state.status === 'error' ? 'AniList could not be reached. This person did not load.' : 'No such person — this link doesn’t point to one.'}
+          message={state.status === 'error' ? 'This person couldn’t be loaded. The link may be wrong, or AniList may be busy.' : 'No such person — this link doesn’t point to one.'}
           onRetry={state.status === 'error' ? () => { setState({ status: 'loading', person: null }); setReload(r => r + 1) } : undefined}
         />
       </>
@@ -97,13 +98,13 @@ export default function PersonPage({ id, onBack }) {
   }
 
   const years = p.yearsActive || []
-  const active = years[0] ? `${years[0]}${years[1] ? ` – ${years[1]}` : ' – present'}` : null
+  const active = years[0] ? `${years[0]}${years[1] ? ` – ${years[1]}` : p.dateOfDeath?.year ? ` – ${p.dateOfDeath.year}` : ' – present'}` : null
   const facts = [
     { label: 'Occupation', value: (p.primaryOccupations || []).join(', ') },
     { label: 'Years active', value: active },
     { label: 'Home town', value: p.homeTown },
-    { label: 'Birthday', value: fuzzyDateText(p.dateOfBirth) },
-    { label: 'Died', value: fuzzyDateText(p.dateOfDeath) },
+    { label: 'Birthday', value: shortDate(p.dateOfBirth) },
+    { label: 'Died', value: shortDate(p.dateOfDeath) },
     { label: 'Age', value: p.age ? String(p.age) : null },
     { label: 'Gender', value: p.gender },
     { label: 'Blood type', value: p.bloodType },
@@ -150,7 +151,7 @@ export default function PersonPage({ id, onBack }) {
         {roles.items.length ? (
           <div className="alf-x-grid">
             {roles.items.map(({ media, roles: rs }) => (
-              <MediaTile key={media.id} media={media} width="100%" style={{ width: '100%' }} sub={rs.join(', ') || undefined} />
+              <MediaTile key={media.id} media={media} width="100%" sub={rs.join(', ') || undefined} />
             ))}
           </div>
         ) : <EmptyLine>No anime roles are listed.</EmptyLine>}

@@ -88,7 +88,7 @@ export default function InfoPage({ anilistId }) {
   const cover = getCover(data)
   const score = formatScore(data.averageScore)
   const titles = [data.title?.english, data.title?.romaji].filter(Boolean)
-  const progress = progressOf(existing?.episodes)
+  const progress = format === 'Movie' ? null : progressOf(existing?.episodes)
 
   const view = {
     look, accent, title, year: getYear(data),

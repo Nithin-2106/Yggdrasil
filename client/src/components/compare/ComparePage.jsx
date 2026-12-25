@@ -136,7 +136,7 @@ export default function ComparePage({ realm, look, finder, adult = false, entrie
                 <h3><Link to={infoHref(realm, best.t.id, best.t.kind)}>{best.t.title}</Link></h3>
                 <Reasons card={best} />
                 {best.t.about && <p className="cp-about">{best.t.about}</p>}
-                <Act realm={realm} card={best} signedIn={signedIn} main />
+                <Act key={keyOf(best.t)} realm={realm} card={best} signedIn={signedIn} main />
               </div>
               {best.score != null && <Fit score={best.score} />}
             </article>

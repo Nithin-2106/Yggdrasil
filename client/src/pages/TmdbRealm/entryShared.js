@@ -1,4 +1,4 @@
-// Helpers shared by the Info page and the add/edit entry modal.
+// Helpers shared by the TMDB realms' pages, cards and entry form.
 // Kept out of the .jsx files so those only export components (fast refresh).
 import { ASIAN } from '../../utils/tmdbRules'
 import { GENRE_NAME } from './tmdb'
@@ -61,8 +61,8 @@ export const itemYear  = item => {
 
 // ── TMDB image sizes ──────────────────────────────────────────────────────────
 // Small cards and rails use w185/w342; only the Info hero uses w500 and up.
-const TMDB_IMG = 'https://image.tmdb.org/t/p'
-export const tmdbImg = (path, size = 'w342') => (path ? `${TMDB_IMG}/${size}${path}` : '')
+export const IMG_BASE = 'https://image.tmdb.org/t/p'
+export const tmdbImg = (path, size = 'w342') => (path ? `${IMG_BASE}/${size}${path}` : '')
 
 // ── Quick add from a poster card ─────────────────────────────────────────────
 // The entry a quick "Add as …" creates for a TMDB list item

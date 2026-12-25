@@ -89,18 +89,18 @@ function Stones({ stones, metric, isCompact }) {
 }
 
 // ── bars ────────────────────────────────────────────────────────────────────
-function Bars({ rows, limit = 8, score = true }) {
-  const shown = rows.slice(0, limit)
+function Bars({ rows }) {
+  const shown = rows.slice(0, 8)
   const max = Math.max(1, ...shown.map(r => r.value))
   return (
     <table className="an-bars">
-      <thead><tr><th scope="col"><span className="sg-sr">Name</span></th><th scope="col">Titles</th>{score && <th scope="col">Your score</th>}</tr></thead>
+      <thead><tr><th scope="col"><span className="sg-sr">Name</span></th><th scope="col">Titles</th><th scope="col">Your score</th></tr></thead>
       <tbody>
         {shown.map(r => (
           <tr key={r.label}>
             <th scope="row"><span>{r.label}</span><i style={{ width: `${(r.value / max) * 100}%` }} /></th>
             <td>{r.value}</td>
-            {score && <td>{r.score == null ? '–' : r.score.toFixed(1)}</td>}
+            <td>{r.score == null ? '–' : r.score.toFixed(1)}</td>
           </tr>
         ))}
       </tbody>
@@ -291,7 +291,7 @@ export default function AnalyticsPage() {
                   <h3>Untouched for a month</h3>
                   <div className="an-list">
                     {backlog.stalled.slice(0, 3).map(({ e, days }) => (
-                      <Title key={`${e.__type}:${e._id}`} e={e}>{isFilm(e) ? 'Movie not finished' : `${progressOf(e)}${totalOf(e) ? ` of ${totalOf(e)}` : ''} ${unitOf(e.__type)}s`}, left {days} days ago</Title>
+                      <Title key={`${e.__type}:${e._id}`} e={e}>{isFilm(e) ? 'Movie not finished' : `${progressOf(e)}${totalOf(e) ? ` of ${totalOf(e)}` : ''} ${unitOf(e.__type)}${(totalOf(e) || progressOf(e)) === 1 ? '' : 's'}`}, left {days} days ago</Title>
                     ))}
                   </div>
                 </>

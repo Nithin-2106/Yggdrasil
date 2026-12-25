@@ -9,7 +9,7 @@ import { clickable } from './dashKit'
 
 export default function Top10SearchModal({ adapter, position, region, existingIds, onClose, onSaved, onFailed, isCompact }) {
   const { C, FONT, Filigree, RuneStone, prefix, overlay, searchEnd } = useDashTheme()
-  const { labels, modal: look, ResultCover, SearchBusy, SearchError, useDialog } = adapter
+  const { labels, ResultCover, SearchBusy, SearchError, useDialog } = adapter
   const [query,   setQuery]   = useState('')
   const [results, setResults] = useState([])
   const [loading, setLoading] = useState(false)
@@ -130,7 +130,7 @@ export default function Top10SearchModal({ adapter, position, region, existingId
           )}
           <button
             onClick={close} aria-label="Close"
-            style={{ width: isCompact ? 44 : look.closeFull, height: isCompact ? 44 : look.closeFull, flexShrink: 0, borderRadius: '50%', background: 'rgba(255,255,255,0.04)', border: `1px solid rgba(255,255,255,0.08)`, color: C.textMuted, fontSize: 18, cursor: 'pointer', lineHeight: 1 }}
+            style={{ width: 44, height: 44, flexShrink: 0, borderRadius: '50%', background: 'rgba(255,255,255,0.04)', border: `1px solid rgba(255,255,255,0.08)`, color: C.textMuted, fontSize: 18, cursor: 'pointer', lineHeight: 1 }}
           >×</button>
         </div>
 
@@ -153,7 +153,8 @@ export default function Top10SearchModal({ adapter, position, region, existingId
                 width: '100%', height: 44, padding: `0 ${isCompact ? 46 : 36}px 0 40px`, borderRadius: 999,
                 background: C.input,
                 border: `1px solid ${focused ? C.primary + '88' : C.borderPrimary}`,
-                color: C.text, fontSize: isCompact ? look.inputFontCompact : 14, fontFamily: 'inherit',
+                color: C.text, fontSize: isCompact ? 16 : 14, // (iOS zooms into anything smaller)
+                fontFamily: 'inherit',
                 outline: 'none', boxSizing: 'border-box', transition: 'border-color .2s',
                 textOverflow: 'ellipsis',
               }}
@@ -171,14 +172,14 @@ export default function Top10SearchModal({ adapter, position, region, existingId
             style={{
               fontFamily: FONT.display, fontSize: 'max(11px, var(--fs-min))', fontWeight: 600, letterSpacing: 'min(0.16em, var(--ls-max))',
               color: C.bg, background: `linear-gradient(135deg, ${C.primary}, ${searchEnd})`,
-              border: 'none', borderRadius: 999, padding: isCompact ? look.buttonPadCompact : '0 20px', minHeight: 44,
+              border: 'none', borderRadius: 999, padding: '0 20px', minHeight: 44,
               cursor: loading || saving ? 'wait' : 'pointer', opacity: loading || saving ? 0.6 : 1,
               whiteSpace: 'nowrap',
             }}
           >{loading ? labels.searching : saving ? 'Saving…' : 'Search'}</button>
         </div>
 
-        {error && <div role="alert" style={{ padding: '0 24px 12px', color: C.red, fontSize: look.errorSize }}>{error}</div>}
+        {error && <div role="alert" style={{ padding: '0 24px 12px', color: C.red, fontSize: 13 }}>{error}</div>}
 
         {SearchBusy && <SearchBusy loading={loading} sidePad={sidePad} />}
 

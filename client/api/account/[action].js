@@ -12,10 +12,10 @@ import { MEDIA_SCHEMAS } from '../_lib/schemas/media.js'
 import { requireAuth } from '../_lib/auth.js'
 import { connectDB } from '../_lib/mongodb.js'
 import Backup from '../_lib/models/Backup.js'
-import { buildBackup, openCopy, openUpload, restore, runMonthly, saveCopy } from '../_lib/backup.js'
+import { buildBackup, dropOldCopies, openCopy, openUpload, restore, runMonthly, saveCopy } from '../_lib/backup.js'
 import { smartListSchema, MAX_SMART_LISTS } from '../_lib/schemas/smartLists.js'
 import { validateBody, ValidationError } from '../_lib/validate.js'
-import { rateLimitKey, countRecentAttempts, recordAttempt, removeAttempts } from '../_lib/rateLimit.js'
+import { rateLimitKey, countRecentAttempts, recordAttempt, removeAttempts, overLimit } from '../_lib/rateLimit.js'
 import { HttpError, issueCode, consumeCode, CODE_TTL_MIN } from '../_lib/codes.js'
 import { EmailNotConfigured, EmailSendFailed } from '../_lib/email.js'
 import { withSentry } from '../_lib/sentry.js'
@@ -61,8 +61,8 @@ const importSchema = z.object({
   entries: z.array(z.record(z.string(), z.unknown())).max(1000, 'Import at most 1,000 entries at a time'),
 })
 
-// Password checks here share the login's per-account limit, so settings
-// can't be used to guess a password faster than the sign-in form.
+// Wrong passwords are limited here like on the sign-in form, so settings
+// can't be used to guess one faster.
 const CHECK_WINDOW_MS = 15 * 60 * 1000
 const CHECK_MAX = 5
 async function checkPassword(user, password) {
@@ -88,10 +88,8 @@ const restoreSchema = z.object({
 
 const BACKUPS_PER_HOUR = 12
 async function limitBackups(user, what) {
-  const key = `${what}:${user._id}`
-  if (await countRecentAttempts(key, 60 * 60 * 1000) >= BACKUPS_PER_HOUR)
+  if (await overLimit(`${what}:${user._id}`, 60 * 60 * 1000, BACKUPS_PER_HOUR))
     throw new HttpError(429, 'That’s a lot of backups. Please try again in an hour.')
-  await recordAttempt(key, 60 * 60 * 1000)
 }
 
 async function handler(req, res) {
@@ -285,18 +283,24 @@ async function handler(req, res) {
       const copy = id ? await Backup.findOne({ _id: id, userId: user._id }) : null
       if (id && !copy) return res.status(404).json({ message: 'That copy is no longer kept.' })
       const data = copy ? openCopy(copy) : openUpload(file)
-      if (mode === 'replace') await saveCopy(user, 'before')
-      return res.json(await restore(user, data, mode, !!copy))
+      const before = mode === 'replace' ? await saveCopy(user, 'before', { keepAll: true }) : null
+      try {
+        const result = await restore(user, data, mode, !!copy)
+        // Only now: a restore that failed must not cost an older copy
+        if (before) await dropOldCopies(user, 'before')
+        return res.json(result)
+      } catch (err) {
+        if (before && err instanceof HttpError) await before.deleteOne() // refused: nothing was changed
+        throw err
+      }
     }
 
     // POST /api/account/import — adds entries to one realm. Titles already in
     // the list (same AniList/TMDB id) are skipped; invalid rows are counted.
     if (action === 'import' && req.method === 'POST') {
       const { type, entries } = validateBody(importSchema, req.body)
-      const key = rateLimitKey(req, 'import')
-      if (await countRecentAttempts(key, 60 * 60 * 1000) >= 30)
+      if (await overLimit(rateLimitKey(req, 'import'), 60 * 60 * 1000, 30))
         return res.status(429).json({ message: 'Too many imports. Please try again in an hour.' })
-      await recordAttempt(key, 60 * 60 * 1000)
 
       const Model = MEDIA_MODELS[type]
       const idField = EXTERNAL_ID[type]

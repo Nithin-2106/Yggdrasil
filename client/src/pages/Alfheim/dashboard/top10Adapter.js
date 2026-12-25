@@ -52,5 +52,4 @@ export const ALF_TOP10 = {
     noResults:     q => `No anime found for “${q}”`,
     searching:     'Seeking…',
   },
-  modal: { closeFull: 36, inputFontCompact: 16, buttonPadCompact: '0 20px', errorSize: 13 },
 }

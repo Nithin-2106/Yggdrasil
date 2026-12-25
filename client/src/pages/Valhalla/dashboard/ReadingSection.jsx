@@ -5,12 +5,10 @@ import { CARD_W, CARD_H, RADIUS, sectionGap, lastTouched } from '../../../compon
 import { C, FONT, TYPE_COLOR } from '../theme'
 import { Filigree } from '../ornaments'
 import { infoPath } from '../links'
-import CoverImg from '../CoverImg'
 import { BehindChip } from '../quickActions'
 import { useLatestChapters, behindOf } from '../chaptersBehind'
-import { fade } from '../../../utils/display'
+import { fade, storedAnilistPosterProps } from '../../../utils/display'
 
-// ── 3. CURRENTLY READING ──────────────────────────────────────────────────────
 function ReadingCard({ manga, isCompact, behind }) {
   const [hovered, setHovered] = useState(false)
   const type     = manga.type || 'Manga'
@@ -54,7 +52,7 @@ function ReadingCard({ manga, isCompact, behind }) {
           transition: 'border-color .3s ease, box-shadow .3s ease',
         }}>
           {manga.coverImage
-            ? <CoverImg src={manga.coverImage} sizes={`${w}px`} alt="" loading="lazy" style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
+            ? <img {...storedAnilistPosterProps(manga.coverImage, `${w}px`)} alt="" loading="lazy" style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
             : <Placeholder size={isCompact ? 26 : 34} />
           }
           <div style={{ position: 'absolute', inset: 0, background: 'linear-gradient(180deg, rgba(12,8,6,0.45), transparent 30%, transparent 55%, rgba(12,8,6,0.85))' }} />
@@ -120,7 +118,7 @@ export default function CurrentlyReadingSection({ manga, isCompact, signedIn }) 
   return (
     <section className="val-section" style={sectionGap(isCompact)}>
       <SectionHeader title="Currently Reading" rune="ᚹ" count={reading.length} isCompact={isCompact} />
-      <HorizontalScroll memoryKey="reading" isCompact={isCompact} gap={isCompact ? '10px' : '16px'}>
+      <HorizontalScroll label="Currently Reading" memoryKey="reading" isCompact={isCompact} gap={isCompact ? '10px' : '16px'}>
         {reading.map(m => <ReadingCard key={m._id} manga={m} isCompact={isCompact} behind={behindOf(m, latest)} />)}
       </HorizontalScroll>
     </section>

@@ -1,7 +1,7 @@
 // client/src/pages/Valhalla/info/useInfoEntry.js
 import { useState, useEffect, useCallback } from 'react'
 import axios from 'axios'
-import { useCachedList } from '../listCache'
+import { useCachedList, changeCount, syncCachedEntry } from '../listCache'
 
 const API = '/api/media/manga'
 
@@ -11,22 +11,29 @@ export function useInfoEntry({ user, authLoading, anilistId, numericId, attempt 
   // until then the Add/Edit button shows a neutral placeholder rather than
   // flashing "Add to My List". Signed out, there is nothing to look up.
   // The list shared with the Dashboard and My List answers at once when
-  // it has been loaded this visit; the lookup below confirms it.
+  // it has been loaded this visit; the lookup below brings it up to date.
   const [lookup, setLookup] = useState({ user: null, id: null, entry: null })
   const cachedList    = useCachedList(user)
   const cachedEntry   = cachedList && numericId ? (cachedList.find(m => Number(m.anilistId) === numericId) ?? null) : null
   const lookupFresh   = !!user && lookup.user === user && lookup.id === anilistId
-  // A lookup that found nothing still yields to the shared list, so an
-  // entry brought back with Undo (or quick-added elsewhere) shows again.
-  const existing      = lookupFresh ? (lookup.entry ?? cachedEntry) : cachedEntry
+  // The shared list wins, so an entry removed, brought back or changed
+  // anywhere else shows here too.
+  const existing      = cachedList ? cachedEntry : lookupFresh ? lookup.entry : null
   const entryChecked  = !authLoading && (!user || lookupFresh || !!cachedList)
   const setExisting   = useCallback(entry => setLookup({ user, id: anilistId, entry }), [user, anilistId])
 
   // Resolves to the reader's entry, null (none), or undefined when the
   // lookup failed (the page still works, and says it couldn't check).
   const lookUpEntry = useCallback(
-    () => axios.get(API, { params: { anilistId: numericId } }).then(r => (Array.isArray(r.data) ? (r.data[0] ?? null) : null), () => undefined),
-    [numericId],
+    () => {
+      const since = changeCount()
+      return axios.get(API, { params: { anilistId: numericId } }).then(r => {
+        const entry = Array.isArray(r.data) ? (r.data[0] ?? null) : null
+        if (!r.fromOfflineCopy) syncCachedEntry(user, numericId, entry, since)
+        return entry
+      }, () => undefined)
+    },
+    [numericId, user],
   )
   const fetchExisting = () => {
     if (!user) return

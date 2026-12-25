@@ -102,8 +102,9 @@ export function formatDate(iso) {
   return new Date(iso).toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric', timeZone: 'UTC' })
 }
 
-/** "12 / 25", "S2 · 12 / 25", "12 / ?" with no known total; null for nothing. */
+/** "12 / 25", "S2 · 12 / 25", "12 / ?" with no known total; null for nothing (and for films: seen or not is their status). */
 export function progressOf(entry) {
+  if (entry.tmdbKind === 'movie' || (entry.episodes && entry.format === 'Movie')) return null
   const amount = entry.chapters ?? entry.episodes
   const now = Number(amount?.current) || 0, total = Number(amount?.total) || 0
   const season = Number(entry.season?.total) > 1 ? Number(entry.season.current) || 0 : 0

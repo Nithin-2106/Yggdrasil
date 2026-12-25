@@ -2,7 +2,8 @@
 // The signed-in user's own list entry for the title on the Info page
 import { useState, useEffect, useCallback } from 'react'
 import axios from 'axios'
-import { subscribeEntryChanges } from '../listStore'
+import { subscribeEntryChanges, useAnimeList } from '../listStore'
+import { isOfflineId } from '../../../utils/offline'
 
 const API = '/api/media/anime'
 
@@ -14,7 +15,10 @@ export function useOwnEntry({ user, authLoading, anilistId, validId }) {
   const lookupKey = `${userKey}:${anilistId}`
   const [lookup, setLookup] = useState({ key: null, entry: null, failed: false })
   const lookupCurrent = !!user && lookup.key === lookupKey
-  const existing      = lookupCurrent ? lookup.entry : null
+  const found         = lookupCurrent ? lookup.entry : null
+  // Added offline and sent since: the shared list has it with its real id
+  const { byAnilistId } = useAnimeList()
+  const existing      = found && isOfflineId(found._id) ? byAnilistId.get(Number(anilistId)) || found : found
   const existingReady = !authLoading && (!user || lookupCurrent)
   // The check itself failed: not the same as "not in your list"
   const lookupFailed  = lookupCurrent && lookup.failed && !lookup.entry

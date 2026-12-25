@@ -9,7 +9,6 @@ import { RailError } from './RailStates'
 import DramaCard from './DramaCard'
 import { useRealm } from '../realmContext'
 
-// ── 6. EXPLORE ────────────────────────────────────────────────────────────────
 // Eight titles drawn from a broad pool (dramaRails.js, loadExplore), minus what
 // Trending and Recently Released already show. The draw itself
 // (utils/explorePick): no duplicates, one per franchise, nothing already in

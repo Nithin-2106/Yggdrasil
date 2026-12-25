@@ -24,12 +24,10 @@ export const C = {
   borderGold:    'rgba(238,199,114,0.28)',
   veil:          'rgba(6,12,16,0.86)', // dark glass behind badges on posters
   goldEnd:       '#D9A856', // where gold buttons shade to
-  goldDeep:      '#D39A55',
   sheen:         '#D8F2FF', // the gleam across page titles
   // Surfaces used see-through, as rgb triplets
   rgb: {
     raised: '21,35,46', panel: '14,24,32', glass: '9,16,21', shade: '6,12,16', deep: '3,7,10',
-    crystal: '143,227,208', gold: '238,199,114',
   },
 }
 

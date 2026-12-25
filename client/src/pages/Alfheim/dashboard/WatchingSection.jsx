@@ -8,6 +8,7 @@ import { Filigree } from '../ornaments'
 import { episodeProgress } from '../entryShared'
 import { infoTo, linkReset } from '../infoLink'
 import { DAY_MS, nextEpisode, whenLabel } from './airing'
+import { useNow } from './hooks'
 
 function CalendarGlyph({ size = 10 }) {
   return (
@@ -17,11 +18,10 @@ function CalendarGlyph({ size = 10 }) {
   )
 }
 
-// ── 3. CURRENTLY WATCHING ─────────────────────────────────────────────────────
 function WatchingCard({ anime, isCompact, airing, now }) {
   const [hovered, setHovered] = useState(false)
   // With an unknown total, episodes watched still show ("EP 5"), just no bar
-  const ep = episodeProgress(anime.episodes)
+  const ep = anime.format === 'Movie' ? null : episodeProgress(anime.episodes)
   const progress = ep?.pct ?? null
   const canNav = !!anime.anilistId
 
@@ -108,7 +108,8 @@ function WatchingCard({ anime, isCompact, airing, now }) {
 }
 
 
-export default function CurrentlyWatchingSection({ anime, isCompact, airingMap, now, signedIn }) {
+export default function CurrentlyWatchingSection({ anime, isCompact, airingMap, signedIn }) {
+  const now = useNow()
   const watching = anime
     .filter(a => a.status === 'Watching')
     .sort((a, b) => lastTouched(b) - lastTouched(a))
@@ -131,7 +132,7 @@ export default function CurrentlyWatchingSection({ anime, isCompact, airingMap, 
   return (
     <section className="alf-section" style={sectionGap(isCompact)}>
       <SectionHeader title="Currently Watching" rune="ᚹ" count={watching.length} isCompact={isCompact} />
-      <HorizontalScroll memoryKey="watching" isCompact={isCompact} gap={isCompact ? '10px' : '16px'}>
+      <HorizontalScroll label="Currently Watching" memoryKey="watching" isCompact={isCompact} gap={isCompact ? '10px' : '16px'}>
         {watching.map(a => (
           <WatchingCard
             key={a._id} anime={a} isCompact={isCompact} now={now}

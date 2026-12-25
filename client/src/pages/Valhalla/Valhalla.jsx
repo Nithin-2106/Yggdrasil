@@ -115,8 +115,7 @@ export default function Valhalla() {
   // Recent searches (this device only), shared by the navbar field and the
   // Search page's own field; every search that runs is remembered.
   const recentSearches = useRecentSearches('valhalla')
-  const { remember } = recentSearches
-  const runSearch = q => { remember(q); handleNavigate('Search', q) }
+  const runSearch = q => handleNavigate('Search', q)
 
   // The realm's one Undo toast (removed entries, cleared Top 10 slots,
   // quick-action messages), kept here so it survives page changes

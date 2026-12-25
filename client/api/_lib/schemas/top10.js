@@ -59,7 +59,23 @@ export const reorderSchema = z.object({
 })
 
 // The entries rearranged into `order`, renumbered 1–10.
-export function reorderEntries(entries, order) {
+function reorderEntries(entries, order) {
   const byPos = new Map(entries.map(e => [e.position, typeof e.toObject === 'function' ? e.toObject() : { ...e }]))
   return order.map((pos, i) => ({ ...byPos.get(pos), position: i + 1 }))
+}
+
+/**
+ * Reorders the Top 10 that `where` finds; null when there is none. A slot
+ * changed on another device in between is read again, not written over.
+ */
+export async function reorderTop10(Model, where, order) {
+  for (let tries = 0; ; tries++) {
+    const doc = await Model.findOne(where)
+    if (!doc) return null
+    const done = await Model.findOneAndUpdate(
+      { _id: doc._id, ...(tries < 3 ? { updatedAt: doc.updatedAt ?? null } : {}) },
+      { $set: { entries: reorderEntries(doc.entries, order) } },
+      { returnDocument: 'after', runValidators: true })
+    if (done || tries >= 3) return done
+  }
 }

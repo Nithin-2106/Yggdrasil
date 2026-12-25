@@ -107,14 +107,20 @@ export function createItemHandler() {
     if (req.method === 'PUT') {
       try {
         const data = validateBody(MEDIA_UPDATE_SCHEMAS[type as keyof typeof MEDIA_UPDATE_SCHEMAS], req.body)
-        // The entry as it was, so the history log can record what changed
-        const before = await Model.findOne({ _id: id, userId: user._id }).lean()
-        if (!before) return res.status(404).json({ message: 'Not found' })
-        const item = await Model.findOneAndUpdate(
-          { _id: id, userId: user._id },
-          data,
-          { returnDocument: 'after', runValidators: true }
-        )
+        // The entry as it was, so the history log can record what changed. If
+        // another change got in between, look again: both logged from the same
+        // start would count its episodes twice.
+        let before, item
+        for (let tries = 0; !item && tries < 4; tries++) {
+          before = await Model.findOne({ _id: id, userId: user._id }).lean()
+          if (!before) return res.status(404).json({ message: 'Not found' })
+          const unchanged = tries < 3 ? { updatedAt: (before as { updatedAt?: Date }).updatedAt ?? null } : {}
+          item = await Model.findOneAndUpdate(
+            { _id: id, userId: user._id, ...unchanged },
+            data,
+            { returnDocument: 'after', runValidators: true }
+          )
+        }
         if (!item) return res.status(404).json({ message: 'Not found' })
         await recordHistory(type as MediaType, before as never, item.toObject(), changedAt(req.headers?.['x-changed-at']))
         return res.json(item)

@@ -80,7 +80,7 @@ describe('history', () => {
     const s = summariseHistory(events, now)
     expect(s.current).toBe(3)
     expect(s.longest).toBe(3)
-    expect(s.activeDays).toBe(5)
+    expect(s.days.size).toBe(5)
   })
   it('merges back-to-back progress on one title and groups by day', () => {
     const at = h => new Date(2026, 11, 19, h).toISOString()
@@ -92,6 +92,11 @@ describe('history', () => {
     expect(merged).toHaveLength(2)
     expect(merged[0]).toMatchObject({ from: 3, to: 5, merged: 2 })
     expect(groupByDay(merged)).toHaveLength(1)
+  })
+  it('keeps a step back apart from the progress around it', () => {
+    const at = h => new Date(2026, 11, 19, h).toISOString()
+    const lines = [ev({ from: 5, to: 6, at: at(22) }), ev({ from: 6, to: 5, at: at(21) }), ev({ from: 5, to: 6, at: at(20) })]
+    expect(mergeRuns(lines).map(describeEvent)).toEqual(['Watched episode 6', 'Went back to episode 5', 'Watched episode 6'])
   })
 })
 

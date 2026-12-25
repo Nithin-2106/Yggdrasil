@@ -1,6 +1,5 @@
 // Small "Waiting to sync" mark for entries changed while offline (they
-// carry `pendingSync` until the outbox is sent and the list reloads), and
-// the "Offline copy" note shown beside My List's count.
+// carry `pendingSync` until the outbox is sent and the list reloads).
 import { C, FONT } from './theme'
 
 function ClockIcon({ size = 11 }) {

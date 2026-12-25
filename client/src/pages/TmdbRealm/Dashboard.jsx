@@ -41,8 +41,6 @@ export default function Dashboard({ isCompact = false }) {
   // editor here; the modal updates the shared list itself.
   const [editing, setEditing] = useState(null)
   const closeEdit = useCallback(() => setEditing(null), [])
-  const handleSaved = () => setEditing(null)
-  const handleDeleted = () => setEditing(null)
 
   return (
     <DashThemeContext.Provider value={dash}>
@@ -70,9 +68,9 @@ export default function Dashboard({ isCompact = false }) {
             tmdbData={null}
             existingEntry={myList.resolve(editing)}
             onClose={closeEdit}
-            onSaved={handleSaved}
-            onDeleted={handleDeleted}
-            isCompact={isCompact}
+            onSaved={closeEdit}
+            onDeleted={closeEdit}
+           
           />
         )}
       </div>

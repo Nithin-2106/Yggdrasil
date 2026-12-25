@@ -195,6 +195,7 @@ function Backdrop() {
     const starSprite = sprite('rgba(220,226,255,.7)')
     let stars = [], embers = []
     let raf = 0, last = performance.now(), w = 0, h = 0
+    let lowPower = false // phones and touch tablets: half the frames
 
     const spawnEmber = anywhere => ({
       x: Math.random() * w * 1.1 - w * 0.05, y: anywhere ? h * 0.3 + Math.random() * h * 0.7 : h + 10,
@@ -214,6 +215,7 @@ function Backdrop() {
       w = nw; h = nh
       cv.width = w; cv.height = h
       const phone = w < 760
+      lowPower = phone || window.matchMedia('(pointer: coarse)').matches
       stars = Array.from({ length: phone ? 30 : 64 }, () => ({
         x: Math.random() * w, y: Math.pow(Math.random(), 1.6) * h * 0.45,
         s: 1.4 + Math.random() * 2, ph: Math.random() * 6.28, sp: .3 + Math.random(), base: .15 + Math.random() * .3,
@@ -242,7 +244,7 @@ function Backdrop() {
     }
     const frame = now => {
       raf = requestAnimationFrame(frame)
-      if ((w < 760 && now - last < 30) || onTheMove()) return
+      if ((lowPower && now - last < 30) || onTheMove()) return
       const dt = Math.min(48, now - last) / 16.7; last = now
       draw(now, dt)
     }

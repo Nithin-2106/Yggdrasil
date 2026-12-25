@@ -10,8 +10,8 @@ import './StatusBar.css'
 // Changes to the user's own data (not searches or lookups).
 const SAVE_URL = /^\/api\/(media|top10|animetop10|mangatop10|account)\//
 const WRITE = new Set(['post', 'put', 'patch', 'delete'])
-// Account actions that only send an email or read data aren't "saved".
-const NOT_A_SAVE = /^\/api\/account\/(email-start|export|summary)/
+// Account actions that only send an email aren't "saved".
+const NOT_A_SAVE = /^\/api\/account\/email-start/
 
 function useOnline() {
   const [online, setOnline] = useState(() => (typeof navigator === 'undefined' ? true : navigator.onLine !== false))

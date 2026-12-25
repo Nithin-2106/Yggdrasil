@@ -1,7 +1,7 @@
 // Which AniList titles are already in the reader's list, read from the
 // shared list cache (no request of its own).
 import { useAuth } from '../../context/AuthContext'
-import { useCachedList } from './listCache'
+import { useCached } from './listCache'
 
 const indexCache = new WeakMap()
 function indexList(entries) {
@@ -22,8 +22,8 @@ function indexList(entries) {
  */
 export function useListEntry(anilistId) {
   const { user } = useAuth()
-  const list = useCachedList(user)
-  const entry = list && anilistId != null ? (indexList(list).get(Number(anilistId)) ?? null) : null
-  return { signedIn: !!user, ready: !!user && !!list, entry, user }
+  const ready = useCached(user, list => !!list)
+  const entry = useCached(user, list => (list && anilistId != null ? (indexList(list).get(Number(anilistId)) ?? null) : null))
+  return { signedIn: !!user, ready, entry, user }
 }
 

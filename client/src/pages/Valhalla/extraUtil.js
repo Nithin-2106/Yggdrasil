@@ -1,5 +1,5 @@
 // Small helpers shared by Valhalla's newer pages (characters, people,
-// spotlight): the reader's 18+ choice, dates, roles.
+// spotlight): the reader's 18+ choice, roles.
 import { useEffect, useRef, useState } from 'react'
 import { readAdultPref } from './adultPref'
 import { getCover } from '../../utils/anilistSearch'
@@ -15,43 +15,6 @@ export function visibleMedia(list) {
     seen.add(m.id)
     return true
   })
-}
-
-const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December']
-
-/** "5 May", "5 May 1997", "May 1997", "1997" or null. */
-export function fuzzyDateText(d) {
-  if (!d) return null
-  const { year, month, day } = d
-  if (month && day) return `${day} ${MONTHS[month - 1]}${year ? ` ${year}` : ''}`
-  if (month && year) return `${MONTHS[month - 1]} ${year}`
-  if (year) return String(year)
-  return null
-}
-
-/**
- * When an upcoming title starts, relative to `now`: "Today", "Tomorrow",
- * "in 12 days", "in 3 months", "March 2027", "2027" or "Date to be announced".
- */
-export function startsText(d, now = new Date()) {
-  if (!d?.year) return 'Date to be announced'
-  if (!d.month) return d.year === now.getFullYear() ? 'Later this year' : String(d.year)
-  if (!d.day) {
-    const months = (d.year - now.getFullYear()) * 12 + (d.month - 1 - now.getMonth())
-    if (months <= 0) return 'This month'
-    if (months === 1) return 'Next month'
-    return `${MONTHS[d.month - 1]} ${d.year}`
-  }
-  const start = new Date(d.year, d.month - 1, d.day)
-  const today = new Date(now.getFullYear(), now.getMonth(), now.getDate())
-  const days = Math.round((start - today) / 86400000)
-  if (days < 0) return 'Starting soon'
-  if (days === 0) return 'Today'
-  if (days === 1) return 'Tomorrow'
-  if (days < 60) return `in ${days} days`
-  const months = Math.round(days / 30.4)
-  if (months < 12) return `in ${months} months`
-  return `${MONTHS[d.month - 1]} ${d.year}`
 }
 
 /** A staff role grouped as Story / Art / Story & Art / Other. */

@@ -9,7 +9,6 @@ import PendingSyncMark from '../PendingSync'
 import { useRealm } from '../realmContext'
 import { FONT } from '../fonts'
 
-// ── 7. RECENTLY ADDED (my list) ───────────────────────────────────────────────
 function RecentlyAddedCard({ drama, onEdit, isCompact }) {
   const { C, STATUS_COLOR, myRatingColor, typeLabel, typeColor, entryType } = useRealm()
   const [hovered, setHovered] = useState(false)

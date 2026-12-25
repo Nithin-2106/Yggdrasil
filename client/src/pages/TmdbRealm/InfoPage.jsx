@@ -19,7 +19,8 @@ import { archiveGenre } from './archiveSource'
 import { personPath } from './tmdb'
 import { useRealm } from './realmContext'
 import { useInfoPage } from './info/useInfoPage'
-import { IMG_BASE, isValidTmdbId, playableVideos, isTrailer, formatAirDate, filmRuntime } from './info/infoData'
+import { IMG_BASE } from './entryShared'
+import { isValidTmdbId, playableVideos, isTrailer, formatAirDate, filmRuntime } from './info/infoData'
 
 const firstOf = people => people.filter((p, i, all) => all.findIndex(x => x.id === p.id) === i).slice(0, 3)
 const named = people => people.map(p => ({ name: p.name, to: p.id && personPath(p.id) }))
@@ -32,7 +33,7 @@ export default function InfoPage({ tmdbId, kind = 'tv' }) {
   const isFilm = kind === 'movie'
   const isCompact = useIsCompact()
   const {
-    myList, user, signIn, data, credits, images, videos, keywords, loading, origSynopsis,
+    myList, user, signIn, data, credits, images, videos, keywords, loading, missing, origSynopsis,
     entryKnown, myEntry, retry, lookupFailed, retryLookup,
     showModal, modalEntry, openModal, closeModal, handleConflict, handleSaved, handleDeleted,
   } = useInfoPage({ tmdbId, kind, validId })
@@ -47,12 +48,12 @@ export default function InfoPage({ tmdbId, kind = 'tv' }) {
       onClose={closeModal}
       onSaved={saved => handleSaved(saved, data?.id ?? tmdbId)}
       onDeleted={handleDeleted}
-      isCompact={isCompact}
+     
     />
   )
 
   if (validId && loading) return <InfoSkeleton C={C} />
-  if (!data) return <InfoLost C={C} Emblem={Emblem} path={path} valid={validId} entry={myEntry} onRetry={retry} onEdit={openModal}>{entryModal}</InfoLost>
+  if (!data) return <InfoLost C={C} Emblem={Emblem} path={path} valid={validId && !missing} entry={myEntry} onRetry={retry} onEdit={openModal}>{entryModal}</InfoLost>
 
   const type = detectType(data)
   const accent = typeColor(type)

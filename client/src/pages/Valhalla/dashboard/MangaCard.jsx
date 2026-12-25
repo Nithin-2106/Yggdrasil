@@ -37,7 +37,7 @@ export default function MangaCard({ item, isCompact, because }) {
       <Link
         to={infoPath(item.id)}
         className="val-card"
-        aria-label={entry ? `${title} (in your list: ${entry.status})` : title}
+        aria-label={[entry ? `${title} (in your list: ${entry.status})` : title, because && `because you liked ${because}`].filter(Boolean).join(', ')}
         style={{
           display: 'block', color: 'inherit', textDecoration: 'none',
           width: w, cursor: 'pointer', borderRadius: RADIUS,

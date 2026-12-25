@@ -103,7 +103,7 @@ export function summariseHistory(events, now = new Date()) {
     while (active.has(dayKey(c))) { len++; c = step(c, 1) }
     longest = Math.max(longest, len)
   }
-  return { days, activeDays: active.size, current, longest }
+  return { days, current, longest }
 }
 
 /** Groups events by local day, newest day first. */
@@ -124,7 +124,8 @@ export function mergeRuns(events) {
   for (const ev of events) {
     const prev = out[out.length - 1]
     if (prev && ev.kind === 'progress' && prev.kind === 'progress' && String(prev.entryId) === String(ev.entryId)
-        && dayKey(prev.at) === dayKey(ev.at) && Number(ev.to) === Number(prev.from)) {
+        && dayKey(prev.at) === dayKey(ev.at) && Number(ev.to) === Number(prev.from)
+        && unitsOf(ev) > 0 && unitsOf(prev) > 0) { // a step back stays its own line
       // events are newest first: prev covers later progress
       out[out.length - 1] = { ...prev, from: ev.from, merged: (prev.merged || 1) + 1 }
       continue

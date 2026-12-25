@@ -103,7 +103,8 @@ function tokenize(text) {
   return out.map(tok => (tok.t === 'text' ? { ...tok, v: tok.v.replace(/~!|!~/g, '') } : tok))
 }
 
-const FACT = /^\s*__([^_\n]{1,40}?)\s*:?\s*__\s*:?\s*(.+?)\s*$/
+// (the colon tells a fact from an opening line that starts with a bold name)
+const FACT = /^\s*__([^_\n]{1,40}?)\s*(?::\s*__|__\s*:)\s*(.+?)\s*$/
 
 /**
  * Splits a description into the "__Height:__ 176cm" facts AniList puts at
@@ -120,7 +121,7 @@ export function parseDescription(raw) {
     if (!line.trim()) continue
     const m = FACT.exec(line)
     if (!m) break
-    facts.push({ label: m[1].replace(/:$/, '').trim(), value: tokenize(m[2]) })
+    facts.push({ label: m[1].trim(), value: tokenize(m[2]) })
   }
   const body = lines.slice(i).join('\n').trim()
   return { facts, body: tokenize(body) }

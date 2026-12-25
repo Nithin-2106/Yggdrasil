@@ -4,11 +4,11 @@ import { useState, useMemo, useRef, useCallback, useEffect } from 'react'
 import { useNavigate, useLocation } from 'react-router-dom'
 import axios from 'axios'
 import { useAuth } from '../../../context/AuthContext'
-import { todayInputDate, normKind } from '../entryShared'
+import { IMG_BASE, todayInputDate, normKind } from '../entryShared'
 import { safeHttpUrl } from '../../../utils/safeUrl'
 import { fetchTvSlim } from '../../../utils/tmdbSearch'
 import { useMyList } from '../myListStore'
-import { IMG_BASE, initialEntryForm, applyStatus, applySeason, formError, keepEdits, realSeasons } from './entryForm'
+import { initialEntryForm, applyStatus, applySeason, formError, keepEdits, realSeasons } from './entryForm'
 import { useRealm } from '../realmContext'
 
 export function useEntryForm({ tmdbData, existingEntry: existingProp, kind, onConflict, onClose, onSaved, onDeleted }) {

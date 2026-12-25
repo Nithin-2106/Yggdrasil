@@ -63,6 +63,4 @@ export const VAL_TOP10 = {
     noResults:     q => `No manga found for “${q}”`,
     searching:     'Seeking…',
   },
-  // 16px input text on phones: iOS doesn't zoom into it
-  modal: { closeFull: 44, inputFontCompact: 16, buttonPadCompact: '0 20px', errorSize: 13 },
 }

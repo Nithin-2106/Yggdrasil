@@ -1,6 +1,6 @@
 // The copies of an account the site keeps (one a month, plus those saved by
 // hand), the monthly email, and bringing a copy or a file back.
-import { useEffect, useState } from 'react'
+import { useEffect, useId, useState } from 'react'
 import axios from 'axios'
 import { announceListChange } from '../../utils/quickAdd'
 import { reloadSmartLists } from '../../utils/smartLists'
@@ -38,6 +38,7 @@ const MODES = [
 
 /** Asks how to bring a backup back, then does it. `getWhat` gives what to send. */
 export function RestoreChoice({ label, getWhat, onCancel, onDone, fail }) {
+  const id = useId()
   const [mode, setMode] = useState('missing')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
@@ -56,7 +57,7 @@ export function RestoreChoice({ label, getWhat, onCancel, onDone, fail }) {
         <legend>{label}</legend>
         {MODES.map(([k, name, text]) => (
           <label key={k}>
-            <input type="radio" name="ya-restore" checked={mode === k} onChange={() => setMode(k)} />
+            <input type="radio" name={id} checked={mode === k} onChange={() => setMode(k)} />
             <span><b>{name}</b>{text}</span>
           </label>
         ))}

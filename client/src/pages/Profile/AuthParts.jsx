@@ -96,7 +96,7 @@ export function CodeInput({ id, value, onChange, onComplete, invalid, disabled, 
         <span
           key={i}
           aria-hidden="true"
-          className={`yp-code-box${d ? ' is-filled' : ''}${focused && i === active ? ' is-active' : ''}${i === 2 ? ' is-mid' : ''}`}
+          className={`yp-code-box${d ? ' is-filled' : ''}${focused && i === active ? ' is-active' : ''}`}
         >{d}</span>
       ))}
     </div>

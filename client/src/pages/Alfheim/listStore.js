@@ -146,10 +146,11 @@ const todayString = () => {
  */
 export async function updateEntry(entry, patch) {
   if (!entry?._id) return entry
-  const before = state.entries.find(e => e._id === entry._id) || entry
+  const id = resolveId(entry) // it may have synced since
+  const before = { ...(state.entries.find(e => e._id === id) || entry), _id: id }
   upsertEntry({ ...before, ...patch })
   try {
-    const res = await axios.put(`${API}/${resolveId(entry)}`, patch)
+    const res = await axios.put(`${API}/${id}`, patch)
     if (res?.data?._id) upsertEntry(res.data)
     return res?.data
   } catch (err) {
@@ -214,15 +215,10 @@ export async function restoreEntry(entry) {
   }
 }
 
-/**
- * The shared list. Loads it once per signed-in user; `fresh` also refetches
- * quietly when the copy on hand is older than half a minute (pages that
- * show the whole list use it, so edits from another device show up).
- */
-export function useAnimeList({ fresh = false } = {}) {
+// Makes sure the signed-in user's list is loaded; resolves to whose it is
+function useListKey(fresh = false) {
   const { user, loading: authLoading } = useAuth()
   const key = userKeyOf(user)
-  const snap = useSyncExternalStore(subscribe, getSnapshot, getSnapshot)
 
   useEffect(() => {
     if (authLoading) return
@@ -230,9 +226,21 @@ export function useAnimeList({ fresh = false } = {}) {
       if (state.key) { loadSeq++; setState({ key: null, entries: [], status: 'idle', loadedAt: 0, offline: false }) }
       return
     }
-    if (state.key !== key || state.status === 'idle') { load(key); return }
+    if (state.key !== key || state.status === 'idle' || (fresh && state.status === 'error')) { load(key); return }
     if (fresh && state.status === 'ready' && Date.now() - state.loadedAt > 30_000) load(key, { quiet: true })
   }, [key, authLoading, fresh])
+  return { key, authLoading }
+}
+
+/**
+ * The shared list. Loads it once per signed-in user; `fresh` also refetches
+ * quietly when the copy on hand is older than half a minute, and again after
+ * a failed load (pages that show the whole list use it, so edits from
+ * another device show up).
+ */
+export function useAnimeList({ fresh = false } = {}) {
+  const { key, authLoading } = useListKey(fresh)
+  const snap = useSyncExternalStore(subscribe, getSnapshot, getSnapshot)
 
   const current = !!key && snap.key === key
   const entries = current ? snap.entries : EMPTY
@@ -250,13 +258,18 @@ export function useAnimeList({ fresh = false } = {}) {
 }
 const EMPTY = []
 
-/** The status of a title in the user's list, or null (signed out, not in it, still loading). */
+/**
+ * The status of a title in the user's list, or null (signed out, not in it,
+ * still loading). Re-renders only when that status changes.
+ */
 export function useListStatus(anilistId) {
-  const { status, byAnilistId } = useAnimeList()
-  if (status !== 'ready' || anilistId == null) return null
-  return byAnilistId.get(Number(anilistId))?.status || null
+  const { key } = useListKey()
+  return useSyncExternalStore(subscribe, () => (
+    key && state.key === key && state.status === 'ready' && anilistId != null
+      ? mapFor(state.entries).get(Number(anilistId))?.status || null
+      : null
+  ))
 }
-
 
 // One AniList-id lookup per list version, shared by every card on the page
 let mapCache = { entries: null, map: new Map() }

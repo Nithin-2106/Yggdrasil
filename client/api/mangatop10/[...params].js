@@ -1,7 +1,7 @@
 import MangaTop10 from '../_lib/models/MangaTop10.js'
 import { requireAuth } from '../_lib/auth.js'
 import { validateBody, ValidationError } from '../_lib/validate.js'
-import { mangaSlotSchema, positionSchema, reorderSchema, reorderEntries } from '../_lib/schemas/top10.js'
+import { mangaSlotSchema, positionSchema, reorderSchema, reorderTop10 } from '../_lib/schemas/top10.js'
 import { withSentry } from '../_lib/sentry.js'
 
 const emptySlots = () =>
@@ -27,7 +27,7 @@ const isList = first === "list";
 const isReorder = first === "reorder";
 const position = isList || isReorder ? null : (first ? parseInt(first) : null);
 
-  // GET /api/mangatop10
+  // GET /api/mangatop10/list
   if (isList && req.method === "GET") {
     // Atomic get-or-create, so two first visits at once can't create two lists
     const doc = await MangaTop10.findOneAndUpdate(
@@ -47,10 +47,8 @@ const position = isList || isReorder ? null : (first ? parseInt(first) : null);
       if (err instanceof ValidationError) return res.status(400).json({ message: err.message })
       throw err
     }
-    const doc = await MangaTop10.findOne({ userId: user._id })
+    const doc = await reorderTop10(MangaTop10, { userId: user._id }, order)
     if (!doc) return res.status(404).json({ message: 'List not found' })
-    doc.entries = reorderEntries(doc.entries, order)
-    await doc.save()
     return res.json(doc)
   }
 

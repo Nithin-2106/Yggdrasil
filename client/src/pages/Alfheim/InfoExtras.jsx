@@ -3,10 +3,11 @@
 // from one request (useInfoExtras), separate from the main title query.
 import { useMemo, useState, useId } from 'react'
 import Section from '../../components/info/Section'
+import Votes from '../../components/info/Votes'
 import { C, FONT } from './theme'
 import { look } from './look'
 import { InlineError } from './feedback'
-import { buildEpisodes, untilText } from './extrasUtil'
+import { buildEpisodes, untilText, yearOf } from './extrasUtil'
 import { MediaTile, Rail, TileSkeletons, ChevronIcon } from './extrasUi'
 
 const FIRST = 12
@@ -91,7 +92,7 @@ export function EpisodeList({ extras }) {
 }
 
 export function CommunityRecs({ extras, isCompact }) {
-  const w = isCompact ? 124 : 140
+  const w = isCompact ? 124 : 150
   if (extras.status === 'error') {
     return (
       <Section look={look} title="You may also like" rune="ᚷ">
@@ -104,15 +105,14 @@ export function CommunityRecs({ extras, isCompact }) {
   return (
     <Section look={look} title="You may also like" rune="ᚷ" count={items.length}>
       {extras.status !== 'ready'
-        ? <TileSkeletons count={isCompact ? 3 : 7} width={w} />
+        ? <TileSkeletons count={isCompact ? 3 : 7} width={w} isCompact={isCompact} />
         : (
-          <Rail label="Community recommendations">
+          <Rail label="Community recommendations" isCompact={isCompact}>
             {items.map(({ media, rating }) => (
-              <MediaTile key={media.id} media={media} width={w} badge={rating > 0 ? `+${rating.toLocaleString()}` : null} badgeColor={C.primary} />
+              <MediaTile key={media.id} media={media} width={w} sub={yearOf(media) ? String(yearOf(media)) : ''} corner={<Votes n={rating} who="viewer" C={C} color={C.primary} font={FONT.display} />} />
             ))}
           </Rail>
         )}
-      {extras.status === 'ready' && <div style={{ fontSize: 12, color: C.textDim, fontFamily: FONT.story, fontStyle: 'italic' }}>Recommended by AniList members; the number is how many agreed.</div>}
     </Section>
   )
 }

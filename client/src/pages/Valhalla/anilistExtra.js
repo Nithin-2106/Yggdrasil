@@ -1,6 +1,6 @@
 // AniList requests for Valhalla's newer pages and panels: characters,
-// people, the Dashboard spotlight and Coming soon, community
-// recommendations and the Search page's people results.
+// people, the Dashboard spotlight and Coming soon, and community
+// recommendations.
 //
 // Every call goes through the shared, throttled `anilistFetchCached`
 // (AniList allows ~30 requests a minute for the whole app), so a page

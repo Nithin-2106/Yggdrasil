@@ -1,9 +1,8 @@
 // Small helpers shared by Alfheim's newer pages (Character, Person,
-// the Dashboard spotlight, Search people).
+// the Dashboard spotlight).
 // Plain functions only, so the .jsx files can keep exporting components.
 import { safeHttpUrl } from '../../utils/safeUrl'
 
-const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
 const DAY_MS = 24 * 60 * 60 * 1000
 
 export const FORMAT_LABEL = {
@@ -16,17 +15,8 @@ export const titleOf = m => m?.title?.english || m?.title?.romaji || m?.title?.n
 export const yearOf = m => m?.seasonYear || m?.startDate?.year || null
 export const scoreOf = m => (m?.averageScore > 0 ? (m.averageScore / 10).toFixed(1) : null)
 
-const seasonLabel = (season, year) =>
-  season ? `${season.charAt(0)}${season.slice(1).toLowerCase()}${year ? ` ${year}` : ''}` : (year ? String(year) : '')
-
-/** "5 Dec 2000", "Dec 2000", "5 Dec" (no year), or '' */
-export function fuzzyDateText(d) {
-  if (!d) return ''
-  const { year, month, day } = d
-  if (!month && !year) return ''
-  if (!month) return String(year)
-  return [day || '', MONTHS[month - 1], year || ''].filter(Boolean).join(' ')
-}
+/** "Spring 2027", or '' until both are known */
+export const seasonLabel = (season, year) => (season && year ? `${season.charAt(0)}${season.slice(1).toLowerCase()} ${year}` : '')
 
 /** "in 5h" / "tomorrow" / "in 3 days" for a time in ms, counted in calendar days. */
 export function untilText(at, now = Date.now()) {
@@ -40,29 +30,6 @@ export function untilText(at, now = Date.now()) {
   if (d < 60) return `in ${d} days`
   const mo = Math.round(d / 30.4)
   return `in ${mo} months`
-}
-
-/**
- * When an upcoming title starts: an exact countdown when AniList knows the
- * day ("in 12 days"), else the season or month it's planned for
- * ("Spring 2027", "Mar 2027"), else the year, else "TBA".
- */
-export function comingText(m, now = Date.now()) {
-  if (m?.nextAiringEpisode?.airingAt) return untilText(m.nextAiringEpisode.airingAt * 1000, now)
-  const d = m?.startDate
-  if (d?.year && d.month && d.day) {
-    const at = new Date(d.year, d.month - 1, d.day).getTime()
-    const today = new Date(now); today.setHours(0, 0, 0, 0)
-    const days = Math.round((at - today.getTime()) / DAY_MS)
-    if (days <= 0) return 'out now'
-    if (days === 1) return 'tomorrow'
-    if (days < 60) return `in ${days} days`
-    return `${MONTHS[d.month - 1]} ${d.year}`
-  }
-  if (m?.season && m?.seasonYear) return seasonLabel(m.season, m.seasonYear)
-  if (d?.year && d.month) return `${MONTHS[d.month - 1]} ${d.year}`
-  if (d?.year) return String(d.year)
-  return 'TBA'
 }
 
 /**

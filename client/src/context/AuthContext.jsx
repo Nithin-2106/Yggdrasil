@@ -32,9 +32,9 @@ function loginRanOut() {
 }
 
 // What the person signed in was doing, kept on this device by the search
-// fields, Pick for me, Compare, the dashboard counters and the lookups made
+// fields, Pick for me, Compare, and the lookups made
 // for titles in their lists
-const ACTIVITY = ['ygg:recent-search:', 'ygg:pick:shown', 'ygg:compare:', 'ygg:counter:', 'val:latest-ch:', 'mid:tv-slim:']
+const ACTIVITY = ['ygg:recent-search:', 'ygg:pick:shown', 'ygg:compare:', 'val:latest-ch:', 'mid:tv-slim:']
 function forgetActivity() {
   for (const name of ['localStorage', 'sessionStorage']) {
     try {

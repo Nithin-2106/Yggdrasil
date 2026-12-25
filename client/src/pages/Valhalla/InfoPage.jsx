@@ -91,7 +91,7 @@ export default function InfoPage({ anilistId }) {
   const score = formatScore(data.averageScore)
   const progress = progressOf(existing?.chapters)
   // Unnamed people are left out (AniList sometimes has no name for one)
-  const staff = (data.staff?.edges || []).filter(e => e?.node?.name?.full && MAKERS.includes(e.role)).slice(0, 8)
+  const staff = (data.staff?.edges || []).filter(e => e?.node?.name?.full && MAKERS.includes((e.role || '').replace(/\s*\(.*\)\s*$/, ''))).slice(0, 8)
   const links = anilistLinks(data.externalLinks)
 
   const view = {

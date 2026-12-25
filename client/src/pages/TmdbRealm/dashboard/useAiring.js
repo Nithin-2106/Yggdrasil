@@ -2,7 +2,6 @@ import { useState, useEffect, useMemo } from 'react'
 import { fetchTvSlim, mapLimit } from '../../../utils/tmdbSearch'
 import { kindOf } from '../entryShared'
 
-// ── 8. AIRING: next episodes of listed shows ─────────────────────────────────
 // tv/{id} for each listed series that is Watching or Plan to Watch, at most
 // four requests at a time, kept for the browser session. Resolves to
 // `airing`: { [tmdbId]: next_episode_to_air | null }; `error` when none could

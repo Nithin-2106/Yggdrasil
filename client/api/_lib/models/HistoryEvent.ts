@@ -37,6 +37,8 @@ const historySchema = new mongoose.Schema<IHistoryEvent>({
 
 historySchema.index({ userId: 1, at: -1 })
 historySchema.index({ userId: 1, entryId: 1, at: -1 })
+// A title put back, or restored from a copy, looks its lines up by number
+historySchema.index({ userId: 1, realm: 1, externalId: 1 })
 
 export default (mongoose.models.HistoryEvent as Model<IHistoryEvent>)
   || mongoose.model<IHistoryEvent>('HistoryEvent', historySchema)

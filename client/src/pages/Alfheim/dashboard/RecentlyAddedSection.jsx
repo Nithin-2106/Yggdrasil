@@ -8,7 +8,6 @@ import { infoTo, linkReset } from '../infoLink'
 import RelativeDate from '../RelativeDate'
 import { SyncMarker } from '../SyncMarker'
 
-// ── 7. RECENTLY ADDED ─────────────────────────────────────────────────────────
 function RecentlyAddedCard({ anime, isCompact }) {
   const [hovered, setHovered] = useState(false)
   const sc     = STATUS_COLOR[anime.status] || C.textMuted
@@ -58,7 +57,7 @@ function RecentlyAddedCard({ anime, isCompact }) {
           {!isCompact && anime.genres?.[0] && <span>{anime.genres[0]}</span>}
           {anime.pendingSync
             ? <SyncMarker entry={anime} compact={isCompact} />
-            : <RelativeDate at={anime.createdAt} prefix="" style={{ color: C.textDim, overflow: 'hidden', textOverflow: 'ellipsis', minWidth: 0 }} />}
+            : <RelativeDate at={anime.createdAt} style={{ color: C.textDim, overflow: 'hidden', textOverflow: 'ellipsis', minWidth: 0 }} />}
         </div>
       </div>
 

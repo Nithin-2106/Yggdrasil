@@ -126,12 +126,36 @@ export function removeCachedEntry(id) {
   store(cache.key, cache.entries.filter(m => m._id !== id))
 }
 
-/** Re-renders whenever the cached list changes; the list for `user` or null. */
-export function useCachedList(user) {
-  const snap = useSyncExternalStore(subscribe, getSnapshot)
-  const key = userKey(user)
-  return key && snap.key === key ? snap.entries : null
+/** How many changes were made here so far (to tell whether an answer is out of date). */
+export const changeCount = () => changes
+
+/**
+ * What the server just said about one title (its entry, or null) goes into
+ * the cached list, unless something changed here since it was asked.
+ */
+export function syncCachedEntry(user, anilistId, entry, since) {
+  if (since !== changes || !cache.entries || cache.key !== userKey(user)) return
+  const mine = m => Number(m.anilistId) === Number(anilistId)
+  const old = cache.entries.find(mine)
+  if (!old && !entry) return
+  if (old && entry && old._id === entry._id && old.updatedAt === entry.updatedAt) return
+  store(cache.key, old
+    ? cache.entries.flatMap(m => (!mine(m) ? [m] : entry && m === old ? [entry] : []))
+    : [entry, ...cache.entries])
 }
+
+/**
+ * `pick(list)` for `user`'s cached list (null until it has loaded).
+ * Re-renders only when what it picks changes.
+ */
+export function useCached(user, pick) {
+  const key = userKey(user)
+  return useSyncExternalStore(subscribe, () => pick(key && cache.key === key ? cache.entries : null))
+}
+
+const whole = list => list
+/** The cached list for `user`, or null. */
+export const useCachedList = user => useCached(user, whole)
 
 /** True when the list on screen came from this device's offline copy. */
 export function useListIsOfflineCopy(user) {

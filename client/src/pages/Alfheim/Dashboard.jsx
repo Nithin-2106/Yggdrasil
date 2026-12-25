@@ -9,7 +9,7 @@ import { useAnimeList } from './listStore'
 import { DashboardSpotlight, ComingSoonSection } from './DashboardHero'
 import { useDashboardExtras } from './useAlfheimExtras'
 import { ALF_DASH } from './dashboard/theme'
-import { useDashboardRails, useAiring, useNow } from './dashboard/hooks'
+import { useDashboardRails, useAiring } from './dashboard/hooks'
 import { TrendingSection, RecentlyReleasedSection } from './dashboard/Rails'
 import CurrentlyWatchingSection from './dashboard/WatchingSection'
 import ThisWeekSection from './dashboard/ThisWeekSection'
@@ -25,7 +25,6 @@ export default function Dashboard({ isCompact = false }) {
   const rails = useDashboardRails()
   // The spotlight and Coming soon: one more AniList request, shared
   const extras = useDashboardExtras()
-  const now   = useNow()
 
   const anime   = list.entries
   const loading = list.status === 'loading'
@@ -46,8 +45,8 @@ export default function Dashboard({ isCompact = false }) {
           />
         )}
         <TrendingSection rails={rails} isCompact={isCompact} />
-        {!loading && !error && <CurrentlyWatchingSection anime={anime} isCompact={isCompact} airingMap={airing.map} now={now} signedIn={ready} />}
-        {ready && <ThisWeekSection anime={anime} airing={airing} isCompact={isCompact} now={now} />}
+        {!loading && !error && <CurrentlyWatchingSection anime={anime} isCompact={isCompact} airingMap={airing.map} signedIn={ready} />}
+        {ready && <ThisWeekSection anime={anime} airing={airing} isCompact={isCompact} />}
         <Top10Section isCompact={isCompact} />
         <RecommendationsSection anime={anime} enabled={ready} isCompact={isCompact} />
         <RecentlyReleasedSection rails={rails} isCompact={isCompact} />

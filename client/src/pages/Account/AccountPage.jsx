@@ -193,7 +193,7 @@ function EmailForm({ summary, onDone }) {
         <CodeInput id="ya-email-code" value={code} onChange={setCode} onComplete={confirm} invalid={!!msg.error} disabled={busy} autoFocus />
         <Note>{msg.error}</Note>
         <div className="ya-acts">
-          <button type="button" className="sg-btn" onClick={() => { setStep('form'); setMsg({}) }}>Back</button>
+          <button type="button" className="sg-btn" onClick={() => { setStep('form'); setCode(''); setMsg({}) }}>Back</button>
           <SubmitButton busy={busy} busyLabel="Checking…">Confirm</SubmitButton>
         </div>
       </form>
@@ -466,7 +466,7 @@ export default function AccountPage() {
       .then(r => setSummary(r.data))
       .catch(err => setLoadError(fail(err, 'Couldn’t load your account.')))
   }
-  useEffect(() => { if (user) load() }, [user?.id]) // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { setSummary(null); if (user) load() }, [user?.id]) // eslint-disable-line react-hooks/exhaustive-deps
 
   if (!loading && !user) return <Navigate to="/profile" replace state={{ from: '/account' }} />
 

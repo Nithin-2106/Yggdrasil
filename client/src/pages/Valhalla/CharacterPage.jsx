@@ -10,7 +10,8 @@ import { useCreditPages } from './useCreditPages'
 import { ErrorNotice, AniListBusyNote } from './StatusNotes'
 import { useMangaList } from './listCache'
 import { fetchCharacter } from './anilistExtra'
-import { visibleMedia, fuzzyDateText } from './extraUtil'
+import { visibleMedia } from './extraUtil'
+import { shortDate } from '../../utils/releaseDates'
 import { SectionHead, CoverCard, SkeletonCard, ShowMoreButton, BackButton, FactTile } from './extras'
 import RichText from './RichText'
 import { hasDescription } from './richTextUtil'
@@ -62,7 +63,7 @@ export default function CharacterPage({ characterId, onBack }) {
   }
   const shown = visibleMedia([...seen.values()].map(e => e.node))
   const roleOf = new Map([...seen.values()].map(e => [e.node.id, e.characterRole]))
-  const birthday = fuzzyDateText(info.dateOfBirth)
+  const birthday = shortDate(info.dateOfBirth)
   const facts = [
     info.gender && { label: 'Gender', value: info.gender, rune: 'ᛗ' },
     info.age && { label: 'Age', value: info.age, rune: 'ᛃ' },

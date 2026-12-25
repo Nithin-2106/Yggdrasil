@@ -6,9 +6,9 @@ import { sectionGap } from '../../../components/dashboard/dashKit'
 import { C, FONT, STATUS_COLOR } from '../theme'
 import { infoTo, linkReset } from '../infoLink'
 import { InlineError } from '../feedback'
+import { useNow } from './hooks'
 import { DAY_MS, timeLabel, startOfDay } from './airing'
 
-// ── 3b. THIS WEEK ─────────────────────────────────────────────────────────────
 // The next seven days of episodes for titles you're watching or plan to.
 
 function ScheduleItem({ item, isCompact, now }) {
@@ -47,7 +47,8 @@ function ScheduleItem({ item, isCompact, now }) {
   )
 }
 
-export default function ThisWeekSection({ anime, airing, isCompact, now }) {
+export default function ThisWeekSection({ anime, airing, isCompact }) {
+  const now = useNow()
   const days = useMemo(() => {
     const start = startOfDay(now)
     const list = Array.from({ length: 7 }, (_, i) => {
@@ -134,7 +135,7 @@ export default function ThisWeekSection({ anime, airing, isCompact, now }) {
       <SectionHeader title="This Week" rune="ᛃ" count={total} isCompact={isCompact} right={<SeeAllLink to={weekListPath('alfheim')} label="See all: anime you’re watching or plan to" />} />
       {isCompact ? (
         <div role="list">
-          <HorizontalScroll memoryKey="week" isCompact gap="8px" paddingTop="2px" paddingBottom="6px">
+          <HorizontalScroll label="This Week" memoryKey="week" isCompact gap="8px" paddingTop="2px" paddingBottom="6px">
             {days.map(dayColumn)}
           </HorizontalScroll>
         </div>

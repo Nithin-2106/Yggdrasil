@@ -8,7 +8,8 @@ import { ElvenStar } from './ornaments'
 import { ErrorNotice, InlineError, BusyNote } from './feedback'
 import { fetchCharacter, fetchCharacterMedia } from './alfheimExtraQueries'
 import { parseDescription, tidyDescription } from './anilistMarkdown'
-import { fuzzyDateText, ROLE_LABEL } from './extrasUtil'
+import { ROLE_LABEL } from './extrasUtil'
+import { shortDate } from '../../utils/releaseDates'
 import { personTo } from './infoLink'
 import { BackButton, SectionHead, Panel, MediaTile, PortraitTile, MoreButton, Tokens, Description, ImageFallback, EmptyLine } from './extrasUi'
 
@@ -134,14 +135,14 @@ export default function CharacterPage({ id, onBack }) {
       <>
         <BackButton onBack={onBack} />
         <ErrorNotice
-          message={state.status === 'error' ? 'AniList could not be reached. This character did not load.' : 'No such character — this link doesn’t point to one.'}
+          message={state.status === 'error' ? 'This character couldn’t be loaded. The link may be wrong, or AniList may be busy.' : 'No such character — this link doesn’t point to one.'}
           onRetry={state.status === 'error' ? () => { setState({ status: 'loading', data: null }); setReload(r => r + 1) } : undefined}
         />
       </>
     )
   }
 
-  const birthday = fuzzyDateText(ch.dateOfBirth)
+  const birthday = shortDate(ch.dateOfBirth)
   const facts = [
     { label: 'Favourites', value: ch.favourites ? ch.favourites.toLocaleString() : null },
     { label: 'Gender', value: ch.gender },
@@ -203,7 +204,7 @@ export default function CharacterPage({ id, onBack }) {
         {extra.items.length ? (
           <div className="alf-x-grid">
             {extra.items.map(({ media, role }) => (
-              <MediaTile key={media.id} media={media} width="100%" badge={ROLE_LABEL[role] || null} badgeColor={role === 'MAIN' ? C.gold : C.primary} style={{ width: '100%' }} />
+              <MediaTile key={media.id} media={media} width="100%" badge={ROLE_LABEL[role] || null} badgeColor={role === 'MAIN' ? C.gold : C.primary} />
             ))}
           </div>
         ) : <EmptyLine>No anime appearances are listed.</EmptyLine>}

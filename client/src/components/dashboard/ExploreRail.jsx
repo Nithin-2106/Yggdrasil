@@ -56,7 +56,7 @@ export default function ExploreRail({ explore, loading, failed, refreshLabel, re
     <section className={`${prefix}-section`} style={sectionGap(isCompact)}>
       <SectionHeader title="Explore" rune="ᚱ" right={RefreshButton} isCompact={isCompact} />
       <div style={{ opacity: spinning ? 0.4 : 1, transition: 'opacity .2s' }}>
-        <HorizontalScroll memoryKey={memoryKey} isCompact={isCompact} gap={isCompact ? '10px' : '16px'}>
+        <HorizontalScroll label="Explore" memoryKey={memoryKey} isCompact={isCompact} gap={isCompact ? '10px' : '16px'}>
           {loading
             ? Array.from({ length: EXPLORE_COUNT }).map((_, i) => <SkeletonCard key={i} isCompact={isCompact} />)
             : explore.items.map(renderItem)

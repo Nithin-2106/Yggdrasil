@@ -21,7 +21,7 @@ export default function InfoRecommendations({ items, kind, isCompact }) {
       <Rail isCompact={isCompact} label="Recommended titles">
         {picks.map(it => {
           const k = it.media_type === 'movie' ? 'movie' : it.media_type === 'tv' ? 'tv' : kind
-          return <PosterCard key={`${k}:${it.id}`} item={it} kind={k} isCompact={isCompact} />
+          return <PosterCard key={`${k}:${it.id}`} item={it} kind={k} isCompact={isCompact} width={isCompact ? 124 : 150} />
         })}
       </Rail>
     </Section>

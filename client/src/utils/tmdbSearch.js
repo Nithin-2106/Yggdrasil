@@ -20,7 +20,7 @@ export async function safeFetch(url, timeoutMs = 6000) {
   try {
     const res = await fetch(url, { signal: controller.signal })
     clearTimeout(timer)
-    if (!res.ok) throw new Error(`HTTP ${res.status}`)
+    if (!res.ok) throw Object.assign(new Error(`HTTP ${res.status}`), { status: res.status })
     return await res.json()
   } catch (err) {
     clearTimeout(timer)

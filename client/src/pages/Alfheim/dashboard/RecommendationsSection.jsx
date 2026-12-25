@@ -7,7 +7,6 @@ import { fetchRecommendations } from '../alfheimQueries'
 import AnimeCard from './AnimeCard'
 import { RailFallback } from './Rails'
 
-// ── 4b. BECAUSE YOU LIKED… ────────────────────────────────────────────────────
 // Recommendations from AniList for your three best-rated titles (7 or
 // higher), one request, minus anything already in your list.
 const REC_COUNT = 12
@@ -77,7 +76,7 @@ export default function RecommendationsSection({ anime, enabled, isCompact }) {
   return (
     <section className="alf-section" style={sectionGap(isCompact)}>
       <SectionHeader title="Because You Liked…" rune="ᚷ" count={items.length} isCompact={isCompact} right={<SeeAllLink to="/oracle" label="See all recommendations for you" />} />
-      <HorizontalScroll memoryKey="because" isCompact={isCompact} gap={isCompact ? '10px' : '16px'}>
+      <HorizontalScroll label="Because You Liked…" memoryKey="because" isCompact={isCompact} gap={isCompact ? '10px' : '16px'}>
         {items.map(({ media, because }) => (
           <AnimeCard key={media.id} item={media} isCompact={isCompact} note={because ? `Because you liked ${because}` : null} />
         ))}
