@@ -23,7 +23,7 @@ export default function PersonPage({ id }) {
   const p = data?.person
   usePageTitle(p?.name?.full ? `${p.name.full} · Valhalla` : 'Person · Valhalla')
   const about = useMemo(() => parseDescription(p?.description, '/valhalla'), [p?.description])
-  const works = useMemo(() => visibleMedia(manga.items, i => i.media).map(({ media, roles }) => anilistWork('manga', media, source.toItem(media), {
+  const works = useMemo(() => visibleMedia(manga.items, i => i.media).map(({ media, roles }) => anilistWork(media, source.toItem(media), {
     group: mergeRoles(roles.map(roleGroup)), roles: [{ name: roles.join(', ') || 'Credit' }], length: media.chapters,
   })), [manga.items])
 

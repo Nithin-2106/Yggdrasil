@@ -49,6 +49,7 @@ const QUERY = `
         averageScore
         episodes
         chapters
+        genres
         startDate { year }
       }
     }
@@ -83,17 +84,29 @@ export function createAnilistSource({ mediaType, types, typeOf, hrefOf }) {
   const count = m => (mediaType === 'ANIME'
     ? (m.episodes > 0 ? `${m.episodes} ep${m.episodes === 1 ? '' : 's'}` : null)
     : (m.chapters > 0 ? `${m.chapters} ch` : null))
-  const toItem = m => ({
-    key: String(m.id),
-    id: m.id,
-    title: m.title?.english || m.title?.romaji || m.title?.native || '',
-    cover: m.coverImage,
-    type: typeOf(m),
-    year: m.startDate?.year || null,
-    score: m.averageScore ? (m.averageScore / 10).toFixed(1) : null,
-    detail: count(m),
-    to: hrefOf(m.id),
-  })
+  const realm = mediaType === 'ANIME' ? 'anime' : 'manga'
+  const toItem = m => {
+    const title = m.title?.english || m.title?.romaji || m.title?.native || '', year = m.startDate?.year || null
+    return {
+      key: String(m.id),
+      id: m.id,
+      title,
+      cover: m.coverImage,
+      type: typeOf(m),
+      year,
+      score: m.averageScore ? (m.averageScore / 10).toFixed(1) : null,
+      detail: count(m),
+      to: hrefOf(m.id),
+      // What a quick add saves (utils/quickAdd.js)
+      part: {
+        realm, id: m.id,
+        item: {
+          id: m.id, title, cover: m.coverImage?.extraLarge || m.coverImage?.large, year, genres: m.genres,
+          format: m.format, countryOfOrigin: m.countryOfOrigin, episodes: m.episodes, chapters: m.chapters,
+        },
+      },
+    }
+  }
   return {
     site: 'AniList',
     toItem,

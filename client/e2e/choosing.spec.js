@@ -46,13 +46,27 @@ for (const realm of REALMS) {
 
     // Without words the choices alone find titles
     await page.goto(`${realm.path}?page=Search&genre=Drama`)
-    await expect(main.locator('.ar-card').first()).toBeVisible()
+    await expect(main.locator('.se-tile').first()).toBeVisible()
     await main.getByRole('button', { name: 'Clear all' }).first().click()
     await expect(page).not.toHaveURL(/genre=/)
 
     // By length, which leaves films out
     await page.goto(`${realm.path}?page=Search&length=1-${realm.active === 'Reading' ? 25 : 12}`)
-    await expect(main.locator('.ar-card, .ar-note').first()).toBeVisible()
-    await expect(main.locator('.ar-note.is-error')).toHaveCount(0)
+    await expect(main.locator('.se-grid .se-tile, .se-none').first()).toBeVisible()
+    await expect(main.locator('.se-none[role="alert"]')).toHaveCount(0)
+  })
+
+  test(`${realm.name}: a title found by Search is planned with + and taken back with Undo`, async ({ page, signedIn: _ }) => {
+    await page.goto(`${realm.path}?page=Search&q=${realm.query}`)
+    const main = page.getByRole('main'), found = main.locator('.se-tile').filter({ has: page.locator('b').getByText(realm.title, { exact: true }) }).first()
+    const plus = found.getByRole('button', { name: `Add ${realm.title} to` })
+    await found.scrollIntoViewIfNeeded()
+    await found.hover()
+    await plus.click()
+    await expect(found.locator('.is-listed')).toHaveText('Planned')
+    await expect(plus).toHaveCount(0)
+    await page.getByRole('button', { name: 'Undo' }).click()
+    await expect(found.locator('.is-listed')).toHaveCount(0)
+    await expect(plus).toHaveCount(1)
   })
 }

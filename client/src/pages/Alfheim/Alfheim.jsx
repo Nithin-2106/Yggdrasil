@@ -133,7 +133,7 @@ export default function Alfheim() {
   useScrollMemory(pageKey)
 
   // Pages that bring their own heading (My List only when it's yours to see)
-  const ownTitle = isStory || ID_PAGES.includes(activePage) || (activePage === 'My List' && (user || loading || listEditing))
+  const ownTitle = isStory || activePage === 'Search' || ID_PAGES.includes(activePage) || (activePage === 'My List' && (user || loading || listEditing))
 
   // Which navbar entry is lit (Archive and Compare light Discover)
   const navActive =

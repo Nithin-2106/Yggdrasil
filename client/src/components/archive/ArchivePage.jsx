@@ -60,28 +60,24 @@ export default function ArchivePage({ realm, name, C, source, Card, ornaments })
         ))}
       </div>
 
-      <div className="ar-filters" role="group" aria-label="Filters">
-        <PopSelect label="Type" groups={source.typeGroups} value={view.type} onChange={type => change({ type })} display={typeOption.full || typeOption.label} className={view.type !== 'all' ? 'is-set' : ''} />
-        <PopSelect label="Genre" groups={genreGroups} value={view.genre} onChange={genre => change({ genre })} display={view.genre || 'All genres'} className={view.genre ? 'is-set' : ''} />
-        <PopSelect label="Year" groups={yearGroups(view.tab)} value={view.year} onChange={year => change({ year })} display={view.year || 'Any year'} className={view.year ? 'is-set' : ''} />
-        {filtered && (
-          <button type="button" className="yf-btn ar-clear" onClick={clear}>
-            <svg className="yf-i" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" /></svg>
-            Clear filters
-          </button>
-        )}
-      </div>
-
       <div className="ar-head">
         <div className="ar-head-row">
           <RuneStone rune={active.rune} color={C.gold} size={isCompact ? 26 : 30} />
           <div className="ar-head-text">
-            <h2>{active.label}</h2>
+            <h2>{active.label}{status === 'ready' && items.length > 0 && <b className="ar-count"><span className="ar-sr">Showing </span>{items.length.toLocaleString()}</b>}</h2>
             <p>{active.note}</p>
           </div>
-          <span className="ar-count" role="status">
-            {loading ? 'Searching the archive…' : status === 'ready' && items.length > 0 && <>Showing <b>{items.length.toLocaleString()}</b>{done && ' · all'}</>}
-          </span>
+          <div className="ar-filters" role="group" aria-label="Filters">
+            <PopSelect label="Type" groups={source.typeGroups} value={view.type} onChange={type => change({ type })} display={view.type === 'all' ? 'All types' : typeOption.full || typeOption.label} className={view.type !== 'all' ? 'is-set' : ''} />
+            <PopSelect label="Genre" groups={genreGroups} value={view.genre} onChange={genre => change({ genre })} display={view.genre || 'All genres'} className={view.genre ? 'is-set' : ''} />
+            <PopSelect label="Year" groups={yearGroups(view.tab)} value={view.year} onChange={year => change({ year })} display={view.year || 'Any year'} className={view.year ? 'is-set' : ''} />
+            {filtered && (
+              <button type="button" className="yf-btn ar-clear" onClick={clear}>
+                <svg className="yf-i" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" /></svg>
+                Clear
+              </button>
+            )}
+          </div>
         </div>
         <KnotRule color={C.gold} style={{ marginTop: 12 }} />
         {source.site === 'AniList' && busy && (loading || more === 'loading') && <p role="status">AniList is busy, retrying…</p>}

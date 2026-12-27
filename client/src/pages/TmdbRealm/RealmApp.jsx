@@ -138,7 +138,7 @@ export default function RealmApp({ realm }) {
   )
 
   // Pages that bring their own heading (My List only when it's yours to see)
-  const ownTitle = isStory || ['Info', 'Person'].includes(activePage) || (activePage === 'My List' && (user || loading || listModalOpen))
+  const ownTitle = isStory || ['Info', 'Person', 'Search'].includes(activePage) || (activePage === 'My List' && (user || loading || listModalOpen))
 
   // Which navbar entry is lit (Archive and Compare light Discover)
   const navActive =

@@ -72,6 +72,9 @@ const GENRES = [
 // Midgard has no animation, and next to no westerns
 const genresIn = rules => GENRES.filter(g => !g.english || rules === ENGLISH)
 const genreOf = value => GENRES.find(g => g.value === value)
+// A card has room for one word: "Sci-Fi & Fantasy" is "Sci-Fi" there
+const shortGenre = name => name?.replace('Science Fiction', 'Sci-Fi').replace(/ & .*/, '') || null
+
 /** A realm's Archive genre for one of TMDB's genre names, or null when it has none. */
 export const archiveGenre = (name, rules = ASIAN) => genresIn(rules).find(g => name && (GENRE_NAME[g.tv] === name || GENRE_NAME[g.movie] === name))?.value || null
 
@@ -202,8 +205,9 @@ export function createTmdbSource(rules, { path, typeLabel }) {
     year: dateOf(item).slice(0, 4) || null,
     score: item.vote_average > 0 ? item.vote_average.toFixed(1) : null,
     // Beside the year: what the badge doesn't say
-    detail: asian ? (kind === 'movie' ? 'Film' : 'Series') : GENRE_NAME[(item.genre_ids || []).find(g => g !== TV_MOVIE)] || null,
+    detail: asian ? (kind === 'movie' ? 'Film' : 'Series') : shortGenre(GENRE_NAME[(item.genre_ids || []).find(g => g !== TV_MOVIE)]),
     to: `${path}?page=Info&id=${item.id}${kind === 'movie' ? '&kind=movie' : ''}`,
+    part: { id: item.id, tmdbKind: kind, item }, // what a quick add saves
   })
 
   const kindsOf = (type, genres = []) => types.get(type).kinds.filter(k => genres.every(g => genreOf(g)[k]))

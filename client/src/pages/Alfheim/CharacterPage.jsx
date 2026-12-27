@@ -44,7 +44,7 @@ export default function CharacterPage({ id }) {
   const ch = data?.character
   usePageTitle(ch?.name?.full ? `${ch.name.full} · Alfheim` : 'Character · Alfheim')
   const about = useMemo(() => parseDescription(ch?.description), [ch?.description])
-  const works = useMemo(() => anime.items.map(({ media, role }) => anilistWork('anime', media, source.toItem(media), {
+  const works = useMemo(() => anime.items.map(({ media, role }) => anilistWork(media, source.toItem(media), {
     group: formatGroup(media), roles: [{ name: roleName(role) }], length: media.episodes,
   })), [anime.items])
   const voices = useMemo(() => voicesIn(anime.items), [anime.items])

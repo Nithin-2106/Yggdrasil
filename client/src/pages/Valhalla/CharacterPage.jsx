@@ -23,7 +23,7 @@ export default function CharacterPage({ id }) {
   const ch = data?.character
   usePageTitle(ch?.name?.full ? `${ch.name.full} · Valhalla` : 'Character · Valhalla')
   const about = useMemo(() => parseDescription(ch?.description, '/valhalla'), [ch?.description])
-  const works = useMemo(() => visibleMedia(manga.items, i => i.media).map(({ media, role }) => anilistWork('manga', media, source.toItem(media), {
+  const works = useMemo(() => visibleMedia(manga.items, i => i.media).map(({ media, role }) => anilistWork(media, source.toItem(media), {
     group: formatGroup(media), roles: [{ name: roleName(role) }], length: media.chapters,
   })), [manga.items])
 

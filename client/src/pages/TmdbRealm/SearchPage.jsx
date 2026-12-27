@@ -1,23 +1,18 @@
 // The realm's Search: the shared page (components/search) with TMDB's titles
-import { useCallback } from 'react'
 import Search from '../../components/search/SearchPage'
-import { RuneStone, KnotRule } from './ornaments'
-import { useMyList } from './myListStore'
+import { useWorkList } from '../../components/profile/useWorkList'
+import { tmdbPosterProps } from '../../utils/display'
 import { useRealm } from './realmContext'
-import TitleCard from './TitleCard'
+import { useRealmList } from './useRealmList'
 
-function useStatusOf() {
-  const { find } = useMyList()
-  return useCallback(item => find(item.kind, item.id)?.status || null, [find])
+const poster = item => tmdbPosterProps(item.cover, '(max-width: 1023px) 30vw, 180px')
+
+function useList() {
+  const { STATUS_CONFIG } = useRealm()
+  return { ...useWorkList(useRealmList(), 'Plan to Watch'), STATUS_CONFIG }
 }
 
 export default function SearchPage({ recents }) {
-  const { key, name, C, Emblem, Filigree, finder, words } = useRealm()
-  return (
-    <Search
-      realm={key} name={name} C={C} glass={C.rgb.glass} source={finder} Card={TitleCard} useStatusOf={useStatusOf} recents={recents}
-      ornaments={{ Emblem, RuneStone, KnotRule, Filigree }}
-      label={`Search ${words.all}`}
-    />
-  )
+  const { key, name, look, finder, words } = useRealm()
+  return <Search realm={key} name={name} look={look} source={finder} useList={useList} poster={poster} recents={recents} label={`Search ${words.all}`} />
 }

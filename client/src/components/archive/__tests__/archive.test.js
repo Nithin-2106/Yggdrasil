@@ -74,12 +74,16 @@ describe('AniList', () => {
   it('makes cards, and fails when AniList is unreachable', async () => {
     const source = createAnilistSource({ mediaType: 'MANGA', types: [{ value: 'all', label: 'All' }], typeOf: () => 'Manhwa', hrefOf: id => `/i/${id}` })
     anilistFetchCached.mockResolvedValueOnce({ Page: { pageInfo: { hasNextPage: true }, media: [
-      { id: 1, title: { romaji: 'R', english: 'E' }, coverImage: { large: 'x' }, averageScore: 87, chapters: 12, startDate: { year: 2020 } },
+      { id: 1, title: { romaji: 'R', english: 'E' }, coverImage: { large: 'x' }, averageScore: 87, chapters: 12, genres: ['Action'], format: 'MANGA', countryOfOrigin: 'KR', startDate: { year: 2020 } },
       { id: 2, title: { romaji: 'No cover' }, coverImage: {} },
     ] } })
     const page = await source.loadPage(view(), null)
     expect(page).toMatchObject({ cursor: 2, done: false })
-    expect(page.items).toEqual([{ key: '1', id: 1, title: 'E', cover: { large: 'x' }, type: 'Manhwa', year: 2020, score: '8.7', detail: '12 ch', to: '/i/1' }])
+    expect(page.items).toEqual([{
+      key: '1', id: 1, title: 'E', cover: { large: 'x' }, type: 'Manhwa', year: 2020, score: '8.7', detail: '12 ch', to: '/i/1',
+      // enough for a quick add to save the whole title
+      part: { realm: 'manga', id: 1, item: { id: 1, title: 'E', cover: 'x', year: 2020, genres: ['Action'], format: 'MANGA', countryOfOrigin: 'KR', episodes: undefined, chapters: 12 } },
+    }])
     anilistFetchCached.mockResolvedValueOnce(null)
     await expect(source.loadPage(view(), null)).rejects.toThrow()
   })

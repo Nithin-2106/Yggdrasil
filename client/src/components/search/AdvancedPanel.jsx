@@ -24,9 +24,9 @@ export default function AdvancedPanel({ view, source, change, clear, chosen, adu
         {field('mine', 'My list', MINE)}
       </div>
       <div className="se-foot">
-        <p>{view.length && source.length.note ? source.length.note : view.q ? 'Your choices narrow the results below.' : 'Leave the field above empty to search by these alone.'}</p>
+        <p>{view.length && source.length.note ? source.length.note : view.q ? 'Your choices narrow the results below.' : 'Leave the field empty to search by these alone.'}</p>
         {adult && <label className="se-adult"><input type="checkbox" role="switch" checked={adult.on} onChange={e => adult.set(e.target.checked)} /><i aria-hidden="true" />Include 18+ titles</label>}
-        <button type="button" className="cv-btn" onClick={clear} disabled={!chosen}>Clear all</button>
+        <button type="button" className="ip-link" onClick={clear} disabled={!chosen}>Clear all</button>
       </div>
     </div>
   )

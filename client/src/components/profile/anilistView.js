@@ -35,19 +35,12 @@ export function characterView(c, about, works) {
 }
 
 /** One title as a row. item: the realm's own card data (source.toItem); more: { group, roles, length } */
-export const anilistWork = (realm, media, item, more) => ({
+export const anilistWork = (media, item, more) => ({
   key: `${media.id}:${more.group}`, id: media.id,
   title: item.title, to: item.to, year: item.year, score: item.score,
   fame: media.popularity || 0,
   thumb: media.coverImage?.medium || media.coverImage?.large || null,
   poster: anilistPosterProps(media.coverImage, '150px'),
-  part: {
-    realm, id: media.id,
-    item: {
-      id: media.id, title: item.title, cover: media.coverImage?.extraLarge || media.coverImage?.large,
-      format: media.format, countryOfOrigin: media.countryOfOrigin, year: item.year, genres: media.genres,
-      episodes: media.episodes, chapters: media.chapters,
-    },
-  },
+  part: item.part,
   ...more,
 })

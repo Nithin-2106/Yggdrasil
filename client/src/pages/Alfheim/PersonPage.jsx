@@ -18,7 +18,7 @@ import { useProfileList } from './useProfileList'
 const roleKey = i => i.media.id
 const voicedKey = i => `${i.character.id}-${i.media.id}`
 
-const workOf = (media, more) => anilistWork('anime', media, source.toItem(media), { ...more, length: media.episodes })
+const workOf = (media, more) => anilistWork(media, source.toItem(media), { ...more, length: media.episodes })
 
 /** A title once, with everyone they voiced in it */
 function voiceWorks(voiced) {
