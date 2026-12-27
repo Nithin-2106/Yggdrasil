@@ -9,8 +9,6 @@ export const FORMAT_LABEL = {
   TV: 'TV', TV_SHORT: 'TV Short', MOVIE: 'Movie', SPECIAL: 'Special', OVA: 'OVA', ONA: 'ONA', MUSIC: 'Music',
 }
 
-export const ROLE_LABEL = { MAIN: 'Main', SUPPORTING: 'Supporting', BACKGROUND: 'Background' }
-
 export const titleOf = m => m?.title?.english || m?.title?.romaji || m?.title?.native || 'Untitled'
 export const yearOf = m => m?.seasonYear || m?.startDate?.year || null
 export const scoreOf = m => (m?.averageScore > 0 ? (m.averageScore / 10).toFixed(1) : null)

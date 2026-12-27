@@ -24,7 +24,7 @@ describe('roles', () => {
   it('only original story credits count as story', () => {
     expect(roleGroup('Original Creator')).toBe('Story')
     expect(roleGroup('Original Character Design')).toBe('Other')
-    expect(roleGroup('Story & Art')).toBe('Story & Art')
+    expect(roleGroup('Story & Art')).toBe('Story and art')
   })
 })
 

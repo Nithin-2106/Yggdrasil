@@ -6,6 +6,7 @@
 // memory only, so no browsing history is left behind.
 // Adult titles are always left out.
 import { anilistFetchCached } from '../../utils/anilistClient'
+import { firstPage, morePages, readPages } from '../../components/profile/anilistPages'
 
 const HOUR = 60 * 60 * 1000
 
@@ -35,8 +36,7 @@ async function run(query, variables, opts) {
 const clean = list => (list || []).filter(m => m && !m.isAdult)
 
 // ── Character page ─────────────────────────────────────────────────────────
-const CHAR_MEDIA = `
-  media(type: ANIME, sort: [POPULARITY_DESC, ID], page: $page, perPage: 24) {
+const charMedia = page => `media(type: ANIME, sort: [POPULARITY_DESC, ID], page: ${page}, perPage: 25) {
     pageInfo { hasNextPage }
     edges {
       characterRole
@@ -47,18 +47,14 @@ const CHAR_MEDIA = `
   }
 `
 
-function characterMedia(media) {
-  const edges = (media?.edges || []).filter(e => e?.node && !e.node.isAdult)
-  return {
-    items: edges.map(e => ({ role: e.characterRole, media: e.node, jp: e.jp || [], en: e.en || [] })),
-    hasNext: !!media?.pageInfo?.hasNextPage,
-  }
-}
+const appearances = edges => edges
+  .filter(e => e?.node && !e.node.isAdult)
+  .map(e => ({ role: e.characterRole, media: e.node, jp: e.jp || [], en: e.en || [] }))
 
-/** Resolves { character, appearances: { items, hasNext } }, or null when AniList has no such id. */
+/** Resolves { character, appearances: { items, next } }, or null when AniList has no such id. */
 export async function fetchCharacter(id) {
   const data = await run(`
-    query ($id: Int, $page: Int) {
+    query ($id: Int) {
       Character(id: $id) {
         id
         name { full native alternative alternativeSpoiler }
@@ -69,33 +65,30 @@ export async function fetchCharacter(id) {
         bloodType
         dateOfBirth { year month day }
         favourites
-        ${CHAR_MEDIA}
+        ${charMedia(1)}
       }
-    }`, { id: Number(id), page: 1 }, { ttl: 6 * HOUR })
+    }`, { id: Number(id) }, { ttl: 6 * HOUR })
   const c = data.Character
   if (!c) return null
   const { media, ...character } = c
-  return { character, appearances: characterMedia(media) }
+  return { character, appearances: firstPage(media, appearances) }
 }
 
-/** One more page of a character's anime. */
-export async function fetchCharacterMedia(id, page) {
-  const data = await run(`
-    query ($id: Int, $page: Int) {
-      Character(id: $id) { id ${CHAR_MEDIA} }
-    }`, { id: Number(id), page }, { ttl: 6 * HOUR })
-  return characterMedia(data.Character?.media)
+/** More of a character's anime, from a page on. */
+export async function fetchCharacterMedia(id, from) {
+  const data = await run(`query ($id: Int) { Character(id: $id) { id ${morePages(charMedia, from)} } }`, { id: Number(id) }, { ttl: 6 * HOUR })
+  return readPages(data.Character, appearances, from)
 }
 
 // ── Person (staff) page ────────────────────────────────────────────────────
-const STAFF_ROLES = `
-  staffMedia(type: ANIME, sort: [START_DATE_DESC, ID], page: $rp, perPage: 25) {
+// Best known first, so what they are known for is there from the start; the
+// page itself puts the newest on top
+const staffRoles = page => `staffMedia(type: ANIME, sort: [POPULARITY_DESC, ID], page: ${page}, perPage: 25) {
     pageInfo { hasNextPage }
     edges { staffRole node { ${CARD} } }
   }
 `
-const STAFF_VOICED = `
-  characterMedia(sort: [START_DATE_DESC, ID], page: $cp, perPage: 25) {
+const staffVoiced = page => `characterMedia(sort: [POPULARITY_DESC, ID], page: ${page}, perPage: 25) {
     pageInfo { hasNextPage }
     edges {
       characterRole
@@ -106,10 +99,10 @@ const STAFF_VOICED = `
 `
 
 // The same title can appear several times (one row per role): one item each
-function staffRoles(list) {
+function creditsIn(edges) {
   const out = []
   const byId = new Map()
-  for (const e of list?.edges || []) {
+  for (const e of edges) {
     if (!e?.node || e.node.isAdult) continue
     const had = byId.get(e.node.id)
     if (had) { if (e.staffRole && !had.roles.includes(e.staffRole)) had.roles.push(e.staffRole); continue }
@@ -117,24 +110,24 @@ function staffRoles(list) {
     byId.set(e.node.id, item)
     out.push(item)
   }
-  return { items: out, hasNext: !!list?.pageInfo?.hasNextPage }
+  return out
 }
 
-function voicedRoles(list) {
+function voicedIn(edges) {
   const items = []
-  for (const e of list?.edges || []) {
+  for (const e of edges) {
     if (!e?.node || e.node.isAdult || (e.node.type && e.node.type !== 'ANIME')) continue
     for (const ch of e.characters || []) {
       if (ch?.id) items.push({ character: ch, role: e.characterRole, media: e.node })
     }
   }
-  return { items, hasNext: !!list?.pageInfo?.hasNextPage }
+  return items
 }
 
-/** Resolves { person, roles: { items, hasNext }, voiced: { items, hasNext } }, or null when unknown. */
+/** Resolves { person, roles: { items, next }, voiced: { items, next } }, or null when unknown. */
 export async function fetchPerson(id) {
   const data = await run(`
-    query ($id: Int, $rp: Int, $cp: Int) {
+    query ($id: Int) {
       Staff(id: $id) {
         id
         name { full native alternative }
@@ -150,24 +143,24 @@ export async function fetchPerson(id) {
         homeTown
         languageV2
         favourites
-        ${STAFF_ROLES}
-        ${STAFF_VOICED}
+        ${staffRoles(1)}
+        ${staffVoiced(1)}
       }
-    }`, { id: Number(id), rp: 1, cp: 1 }, { ttl: 6 * HOUR })
+    }`, { id: Number(id) }, { ttl: 6 * HOUR })
   const s = data.Staff
   if (!s) return null
   const { staffMedia, characterMedia: cm, ...person } = s
-  return { person, roles: staffRoles(staffMedia), voiced: voicedRoles(cm) }
+  return { person, roles: firstPage(staffMedia, creditsIn), voiced: firstPage(cm, voicedIn) }
 }
 
-export async function fetchPersonRoles(id, page) {
-  const data = await run(`query ($id: Int, $rp: Int) { Staff(id: $id) { id ${STAFF_ROLES} } }`, { id: Number(id), rp: page }, { ttl: 6 * HOUR })
-  return staffRoles(data.Staff?.staffMedia)
+export async function fetchPersonRoles(id, from) {
+  const data = await run(`query ($id: Int) { Staff(id: $id) { id ${morePages(staffRoles, from)} } }`, { id: Number(id) }, { ttl: 6 * HOUR })
+  return readPages(data.Staff, creditsIn, from)
 }
 
-export async function fetchPersonVoiced(id, page) {
-  const data = await run(`query ($id: Int, $cp: Int) { Staff(id: $id) { id ${STAFF_VOICED} } }`, { id: Number(id), cp: page }, { ttl: 6 * HOUR })
-  return voicedRoles(data.Staff?.characterMedia)
+export async function fetchPersonVoiced(id, from) {
+  const data = await run(`query ($id: Int) { Staff(id: $id) { id ${morePages(staffVoiced, from)} } }`, { id: Number(id) }, { ttl: 6 * HOUR })
+  return readPages(data.Staff, voicedIn, from)
 }
 
 // ── Dashboard: spotlight + coming soon (one request) ───────────────────────

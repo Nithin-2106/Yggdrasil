@@ -106,6 +106,13 @@ function tokenize(text, home) {
   return out.map(tok => (tok.t === 'text' ? { ...tok, v: tok.v.replace(/~!|!~/g, '') } : tok))
 }
 
+// Some open with a row of links to other sites, which lead nowhere here
+const LINK_ROW = /^(?:\s*\[[^\]\n]+\]\(\s*(?:[^()\s]|\([^()\s]*\))+\s*\)[ \t]*[|·•,/-]?){2,}[ \t]*(?:\n|$)/
+const withoutLinkRow = s => {
+  const row = LINK_ROW.exec(s)?.[0]
+  return row && !/anilist\.co\//i.test(row) ? s.slice(row.length).trim() : s
+}
+
 // (the colon tells a fact from an opening line that starts with a bold name)
 const FACT = /^\s*__([^_\n]{1,40}?)\s*(?::\s*__|__\s*:)\s*(.+?)\s*$/
 
@@ -115,7 +122,7 @@ const FACT = /^\s*__([^_\n]{1,40}?)\s*(?::\s*__|__\s*:)\s*(.+?)\s*$/
  * { facts: [{ label, value: tokens }], body: tokens, length }.
  */
 export function parseDescription(raw, home) {
-  const s = tidyDescription(raw)
+  const s = withoutLinkRow(tidyDescription(raw))
   if (!s) return { facts: [], body: [], length: 0 }
   const lines = s.split('\n')
   const facts = []

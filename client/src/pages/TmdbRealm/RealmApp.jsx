@@ -31,10 +31,7 @@ const SAFE_TOP = 'env(safe-area-inset-top, 0px)'
 // ── Page title bar ────────────────────────────────────────────────────────────
 function PageTitle({ activePage }) {
   const { C, words } = useRealm()
-  const title =
-    activePage === 'Search' ? 'SEARCH'     :
-    activePage === 'Person' ? 'PERSON' :
-    activePage.toUpperCase()
+  const title = activePage.toUpperCase()
 
   return (
     <div style={{ marginBottom: 14 }}>
@@ -132,13 +129,6 @@ export default function RealmApp({ realm }) {
     setSearchParams(next)
   }
 
-  // Back from Info: return to wherever the user came from if there is in-app
-  // history; opened directly, land on the Dashboard.
-  const handleBack = () => {
-    if (window.history.state?.idx > 0) navigate(-1)
-    else handleNavigate('Dashboard')
-  }
-
   // New pages (a new search is one too) start at the top; Back returns to
   // where you were
   useScrollMemory(
@@ -148,7 +138,7 @@ export default function RealmApp({ realm }) {
   )
 
   // Pages that bring their own heading (My List only when it's yours to see)
-  const ownTitle = isStory || activePage === 'Info' || (activePage === 'My List' && (user || loading || listModalOpen))
+  const ownTitle = isStory || ['Info', 'Person'].includes(activePage) || (activePage === 'My List' && (user || loading || listModalOpen))
 
   // Which navbar entry is lit (Archive and Compare light Discover)
   const navActive =
@@ -222,7 +212,7 @@ export default function RealmApp({ realm }) {
             <SearchPage recents={recentSearches} />
           )}
           {activePage === 'Person' && (
-            <PersonPage key={selectedDramaId} id={selectedDramaId} onBack={handleBack} />
+            <PersonPage key={selectedDramaId} id={selectedDramaId} />
           )}
           {activePage === 'Compare' && (
             <RealmCompare />

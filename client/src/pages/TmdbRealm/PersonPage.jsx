@@ -1,22 +1,26 @@
-// An actor or director: who they are, the titles they're known for and all
-// their work, series and films, with the part they had in each. Credits aren't
-// limited to the realm (an actor may also have worked abroad); adult titles
-// are dropped. ?page=Person&id=<TMDB person id>
-import { useMemo, useState } from 'react'
+// An actor or director: who they are and all their work, series and films,
+// with the part they had in each. Credits aren't limited to the realm (an
+// actor may also have worked abroad); adult titles are dropped.
+// ?page=Person&id=<TMDB person id>
+import { useMemo } from 'react'
 import { usePageTitle } from '../../hooks/usePageTitle'
 import { withCache } from '../../utils/apiCache'
+import { tmdbPosterProps } from '../../utils/display'
 import ProfileView from '../../components/profile/ProfileView'
-import { ProfileLost, ProfileSkeleton } from '../../components/profile/ProfileStates'
-import Works from '../../components/profile/Works'
+import { InfoLost, InfoSkeleton } from '../../components/info/InfoStates'
 import { useProfile } from '../../components/profile/useProfile'
+import { useWorkList } from '../../components/profile/useWorkList'
+import EntryModal from './EntryModal'
 import { tmdbImg } from './entryShared'
-import { tmdbGet, ageFrom, formatDay, HOUR } from './tmdb'
-import { buildCredits, byYearDesc, knownFor, partIn } from './personCredits'
+import { useMyList } from './myListStore'
+import { creditWorks } from './personCredits'
 import { useRealm } from './realmContext'
-import TitleCard from './TitleCard'
+import { tmdbGet, ageFrom, formatDay, HOUR } from './tmdb'
+import { useRealmList } from './useRealmList'
 
-const STEP = 24
 const GENDER = { 1: 'Female', 2: 'Male', 3: 'Non-binary' }
+const JOB = { Acting: 'Actor', Directing: 'Director', Writing: 'Writer', Production: 'Producer', Editing: 'Editor' }
+const MOST_PHOTOS = 12
 
 const fetchPerson = id =>
   withCache(`tmdb:person:${id}`, HOUR, async () => {
@@ -35,63 +39,39 @@ function factsOf(d) {
     { label: 'Birthday', value: formatDay(d.birthday) },
     { label: 'Died', value: formatDay(d.deathday) },
     { label: 'Age', value: age != null && String(age) },
-    { label: 'Place of birth', value: d.place_of_birth },
+    { label: 'Born in', value: d.place_of_birth },
     { label: 'Gender', value: GENDER[d.gender] },
-  ].filter(f => f.value)
+  ]
 }
 
-function photosOf(d) {
-  const paths = (d.images?.profiles || []).map(p => p.file_path).filter(Boolean).slice(0, 12)
-  if (!paths.length && d.profile_path) paths.push(d.profile_path)
-  return paths.map(path => ({ src: tmdbImg(path, 'w500'), small: tmdbImg(path, 'w185') }))
-}
+const coversOf = path => ({ thumb: path ? tmdbImg(path, 'w92') : null, poster: tmdbPosterProps(path, '150px') })
 
-export default function PersonPage({ id, onBack }) {
-  const { look, name, words, source } = useRealm()
+export default function PersonPage({ id }) {
+  const { look, name, path, source, STATUS_CONFIG } = useRealm()
   const { status, data, retry } = useProfile(id, fetchPerson)
-  const [kind, setKind] = useState('all')
-  const [limit, setLimit] = useState(STEP)
+  const { resolve } = useMyList()
+  const list = useWorkList(useRealmList(), 'Plan to Watch')
   usePageTitle(data?.name ? `${data.name} · ${name}` : `Person · ${name}`)
+  const works = useMemo(() => creditWorks(data, source.toItem, coversOf), [data, source])
+  const photos = useMemo(() => {
+    const paths = (data?.images?.profiles || []).map(p => p.file_path).filter(Boolean).slice(0, MOST_PHOTOS)
+    return paths.length > 1 ? paths.map(p => ({ thumb: tmdbImg(p, 'w185'), large: tmdbImg(p, 'h632') })) : []
+  }, [data])
 
-  const [best, all] = useMemo(() => {
-    const credits = buildCredits(data)
-    const toItem = r => ({
-      ...source.toItem(r.item, r.kind),
-      type: r.kind === 'movie' ? words.film : 'Series',
-      // A handful of votes says nothing
-      score: r.item.vote_count >= 5 && r.item.vote_average > 0 ? r.item.vote_average.toFixed(1) : null,
-      detail: partIn(r),
-    })
-    return [knownFor(credits).map(toItem), credits.sort(byYearDesc).map(toItem)]
-  }, [data, source, words])
-
-  if (status === 'loading') return <ProfileSkeleton C={look.C} onBack={onBack} />
-  if (status !== 'ready') return <ProfileLost C={look.C} Emblem={look.Emblem} what="person" failed={status === 'error'} onRetry={retry} onBack={onBack} />
+  if (status === 'loading') return <InfoSkeleton look={look} what="person" />
+  if (status !== 'ready') return <InfoLost look={look} what="person" path={path} valid={status === 'error'} onRetry={retry} />
 
   // Its pasted-in unbreakable spaces would split words at the line's end
   const bio = (data.biography || '').replace(/\u00a0/g, ' ').trim()
+  const portrait = data.profile_path || data.images?.profiles?.[0]?.file_path
   const view = {
-    look,
-    photos: photosOf(data),
+    look, person: true, works, photos, unit: 'Eps', none: 'No series or films are listed.',
     name: data.name, others: data.also_known_as || [],
+    meta: [JOB[data.known_for_department] || data.known_for_department, data.place_of_birth?.split(',')[0].trim()],
+    photo: portrait && tmdbImg(portrait, 'w500'),
     facts: factsOf(data),
     about: { tokens: bio ? [{ t: 'text', v: bio }] : [], length: bio.length },
   }
-  const of = k => (k === 'all' ? all : all.filter(i => i.kind === k))
-  const shown = of(kind)
-  const options = [['all', 'All'], ['tv', 'Series'], ['movie', words.Films]]
-    .map(([value, label]) => ({ value, label, count: of(value).length }))
-    .filter(o => o.value === 'all' || o.count)
-
-  return (
-    <ProfileView view={view} onBack={onBack}>
-      {best.length > 0 && <Works row look={look} title="Known for" rune="ᚹ" items={best} Card={TitleCard} />}
-      <Works
-        look={look} title="All works" rune="ᚾ" count={all.length} items={shown.slice(0, limit)} Card={TitleCard}
-        filters={options.length > 2 && { label: 'Show their', value: kind, onChange: k => { setKind(k); setLimit(STEP) }, options }}
-        pages={{ hasNext: shown.length > limit, more: () => setLimit(l => l + STEP) }}
-        empty={!all.length && 'No series or films are listed.'}
-      />
-    </ProfileView>
-  )
+  const form = (entry, close) => <EntryModal key={entry._id} tmdbData={null} existingEntry={resolve(entry)} onClose={close} onSaved={close} onDeleted={close} />
+  return <ProfileView view={view} list={{ ...list, STATUS_CONFIG, form }} />
 }

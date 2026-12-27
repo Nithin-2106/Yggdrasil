@@ -7,6 +7,7 @@
 // visited twice costs nothing. Public lists are also kept on this device
 // (`persist`) so they show at once next time.
 import { anilistFetchCached } from '../../utils/anilistClient'
+import { firstPage, morePages, readPages } from '../../components/profile/anilistPages'
 
 const MIN = 60 * 1000
 const HOUR = 60 * MIN
@@ -28,51 +29,49 @@ const CARD_FIELDS = `
   isAdult
 `
 
-const DETAIL_PAGE = 25
-
 // ── Character ────────────────────────────────────────────────────────────────
-const characterQuery = withInfo => `
-  query ($id: Int, $page: Int) {
+const characterMedia = page => `media(type: MANGA, sort: [POPULARITY_DESC, ID], page: ${page}, perPage: 25) {
+  pageInfo { hasNextPage }
+  edges { characterRole node { ${CARD_FIELDS} } }
+}`
+const CHARACTER_QUERY = `
+  query ($id: Int) {
     Character(id: $id) {
       id
-      ${withInfo ? `
       name { full native alternative alternativeSpoiler }
       image { large }
       description(asHtml: false)
       gender age bloodType
       dateOfBirth { year month day }
-      favourites` : ''}
-      media(type: MANGA, sort: [POPULARITY_DESC], page: $page, perPage: ${DETAIL_PAGE}) {
-        pageInfo { hasNextPage }
-        edges { characterRole node { ${CARD_FIELDS} } }
-      }
+      favourites
+      ${characterMedia(1)}
     }
   }
 `
 
-const pageOf = (list, toItem) => ({
-  items: (list?.edges || []).filter(e => e?.node).map(toItem),
-  hasNext: !!list?.pageInfo?.hasNextPage,
-})
-const appearances = c => pageOf(c?.media, e => ({ media: e.node, role: e.characterRole }))
+const appearances = edges => edges.filter(e => e?.node).map(e => ({ media: e.node, role: e.characterRole }))
 
-/** Resolves { character, works: { items, hasNext } }, or null when AniList has no such id. */
+/** Resolves { character, works: { items, next } }, or null when AniList has no such id. */
 export async function fetchCharacter(id) {
-  const { Character: c } = reached(await anilistFetchCached(characterQuery(true), { id: Number(id), page: 1 }, { ttl: 6 * HOUR }))
-  return c ? { character: c, works: appearances(c) } : null
+  const { Character: c } = reached(await anilistFetchCached(CHARACTER_QUERY, { id: Number(id) }, { ttl: 6 * HOUR }))
+  return c ? { character: c, works: firstPage(c.media, appearances) } : null
 }
 
-/** One more page of a character's manga. */
-export async function fetchCharacterMedia(id, page) {
-  return appearances(reached(await anilistFetchCached(characterQuery(false), { id: Number(id), page }, { ttl: 6 * HOUR })).Character)
+/** More of a character's manga, from a page on. */
+export async function fetchCharacterMedia(id, from) {
+  const d = reached(await anilistFetchCached(`query ($id: Int) { Character(id: $id) { id ${morePages(characterMedia, from)} } }`, { id: Number(id) }, { ttl: 6 * HOUR }))
+  return readPages(d.Character, appearances, from)
 }
 
 // ── Person (staff) ───────────────────────────────────────────────────────────
-const staffQuery = withInfo => `
-  query ($id: Int, $page: Int) {
+const staffMedia = page => `staffMedia(type: MANGA, sort: [POPULARITY_DESC, ID], page: ${page}, perPage: 25) {
+  pageInfo { hasNextPage }
+  edges { staffRole node { ${CARD_FIELDS} } }
+}`
+const STAFF_QUERY = `
+  query ($id: Int) {
     Staff(id: $id) {
       id
-      ${withInfo ? `
       name { full native alternative }
       image { large }
       description(asHtml: false)
@@ -82,26 +81,24 @@ const staffQuery = withInfo => `
       dateOfDeath { year month day }
       yearsActive
       homeTown
-      favourites` : ''}
-      staffMedia(type: MANGA, sort: [POPULARITY_DESC], page: $page, perPage: ${DETAIL_PAGE}) {
-        pageInfo { hasNextPage }
-        edges { staffRole node { ${CARD_FIELDS} } }
-      }
+      favourites
+      ${staffMedia(1)}
     }
   }
 `
 
-const credits = p => pageOf(p?.staffMedia, e => ({ media: e.node, roles: e.staffRole ? [e.staffRole] : [] }))
+const credits = edges => edges.filter(e => e?.node).map(e => ({ media: e.node, roles: e.staffRole ? [e.staffRole] : [] }))
 
-/** Resolves { person, works: { items, hasNext } }, or null when AniList has no such id. */
+/** Resolves { person, works: { items, next } }, or null when AniList has no such id. */
 export async function fetchPerson(id) {
-  const { Staff: p } = reached(await anilistFetchCached(staffQuery(true), { id: Number(id), page: 1 }, { ttl: 6 * HOUR }))
-  return p ? { person: p, works: credits(p) } : null
+  const { Staff: p } = reached(await anilistFetchCached(STAFF_QUERY, { id: Number(id) }, { ttl: 6 * HOUR }))
+  return p ? { person: p, works: firstPage(p.staffMedia, credits) } : null
 }
 
-/** One more page of a person's manga. */
-export async function fetchPersonMedia(id, page) {
-  return credits(reached(await anilistFetchCached(staffQuery(false), { id: Number(id), page }, { ttl: 6 * HOUR })).Staff)
+/** More of a person's manga, from a page on. */
+export async function fetchPersonMedia(id, from) {
+  const d = reached(await anilistFetchCached(`query ($id: Int) { Staff(id: $id) { id ${morePages(staffMedia, from)} } }`, { id: Number(id) }, { ttl: 6 * HOUR }))
+  return readPages(d.Staff, credits, from)
 }
 
 // `anilistFetchCached` resolves null when AniList couldn't be reached; turn

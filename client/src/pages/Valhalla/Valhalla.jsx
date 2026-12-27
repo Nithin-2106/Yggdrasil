@@ -40,10 +40,7 @@ const SAFE_TOP = 'env(safe-area-inset-top, 0px)'
 
 // ── Page title bar ────────────────────────────────────────────────────────────
 function PageTitle({ activePage }) {
-  const title =
-    activePage === 'Search' ? 'SEARCH'     :
-    activePage === 'Person' ? 'PERSON'     :
-    activePage.toUpperCase()
+  const title = activePage.toUpperCase()
 
   return (
     <div style={{ marginBottom: 14 }}>
@@ -135,15 +132,8 @@ export default function Valhalla() {
     setSearchParams(next)
   }
 
-  // Back from Info: return to wherever the user came from (Dashboard, Archive,
-  // My List, Search) if there is in-app history; otherwise land on Dashboard.
-  const handleBack = () => {
-    if (window.history.state?.idx > 0) navigate(-1)
-    else handleNavigate('Dashboard')
-  }
-
   // Pages that bring their own heading (My List only when it's yours to see)
-  const ownTitle = isStory || activePage === 'Info' || (activePage === 'My List' && (user || loading || listDialogOpen))
+  const ownTitle = isStory || ID_PAGES.includes(activePage) || (activePage === 'My List' && (user || loading || listDialogOpen))
 
   // Which navbar entry is lit (Archive and Compare light Discover)
   const navActive =
@@ -226,10 +216,10 @@ export default function Valhalla() {
             />
           )}
           {activePage === 'Character' && (
-            <CharacterPage key={selectedMangaId} id={selectedMangaId} onBack={handleBack} />
+            <CharacterPage key={selectedMangaId} id={selectedMangaId} />
           )}
           {activePage === 'Person' && (
-            <PersonPage key={selectedMangaId} id={selectedMangaId} onBack={handleBack} />
+            <PersonPage key={selectedMangaId} id={selectedMangaId} />
           )}
           {activePage === 'Compare' && <CompareView />}
           {isStory && (

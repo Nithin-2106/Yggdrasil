@@ -1,5 +1,5 @@
-// Loads a character's or a person's page, and the lists on it that come a
-// page at a time. The realm's page is remounted for every id.
+// Loads a character's or a person's page, and the rest of what they are in.
+// The realm's page is remounted for every id.
 import { useEffect, useMemo, useState } from 'react'
 
 /** load(id) resolves what the page needs, or null when the site knows no such id. Keep it stable. */
@@ -32,17 +32,45 @@ export function joinPages(items, keyOf) {
   return [...byKey.values()]
 }
 
-/** first: { items, hasNext } from the profile; fetchPage(n) resolves the same for page n. */
-export function usePages(first, fetchPage, keyOf) {
-  const [rest, setRest] = useState({ items: [], page: 1, hasNext: null, loading: false, failed: false })
+/**
+ * first: { items, next } from the profile; next is the page that follows, or
+ * null. fetchMore(id, page) resolves the same for the pages from there on (a
+ * few at a time). The first of those are asked for at once, so the tables are
+ * whole for nearly everyone; after that it is up to the reader.
+ */
+export function usePages(id, first, fetchMore, keyOf) {
+  const [rest, setRest] = useState({ items: [], next: undefined, state: 'waiting' })
+  const next = rest.next === undefined ? first?.next ?? null : rest.next
+  const load = from => fetchMore(id, from).then(
+    page => setRest(r => ({ items: [...r.items, ...page.items], next: page.next, state: 'idle' })),
+    () => setRest(r => ({ ...r, state: 'failed' })))
+
+  const start = first?.next
+  useEffect(() => {
+    if (!start) return undefined
+    let live = true
+    fetchMore(id, start).then(
+      page => { if (live) setRest({ items: page.items, next: page.next, state: 'idle' }) },
+      () => { if (live) setRest(r => ({ ...r, state: 'failed' })) })
+    return () => { live = false }
+  }, [id, start, fetchMore])
+
   const items = useMemo(() => joinPages([...(first?.items || []), ...rest.items], keyOf), [first, rest.items, keyOf])
-  const more = () => {
-    if (rest.loading) return
-    const page = rest.page + 1
-    setRest(r => ({ ...r, loading: true, failed: false }))
-    fetchPage(page)
-      .then(res => setRest(r => ({ items: [...r.items, ...res.items], page, hasNext: res.hasNext, loading: false, failed: false })))
-      .catch(() => setRest(r => ({ ...r, loading: false, failed: true })))
+  return {
+    items, next,
+    loading: !!next && (rest.state === 'waiting' || rest.state === 'loading'),
+    failed: rest.state === 'failed',
+    more: () => { setRest(r => ({ ...r, state: 'loading' })); load(next) },
   }
-  return { items, hasNext: rest.hasNext ?? !!first?.hasNext, loading: rest.loading, failed: rest.failed, more }
+}
+
+/** Several lists of pages as one "load more". */
+export function together(...lists) {
+  const open = lists.filter(l => l.next)
+  return {
+    hasMore: open.length > 0,
+    loading: open.some(l => l.loading),
+    failed: open.some(l => l.failed),
+    more: () => open.filter(l => !l.loading).forEach(l => l.more()),
+  }
 }

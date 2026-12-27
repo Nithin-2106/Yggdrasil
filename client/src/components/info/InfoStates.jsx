@@ -1,4 +1,5 @@
-// The Info page while it loads, and when its title can't be found
+// A title's, a person's or a character's page while it loads, and when there
+// is nothing to show. what: 'title' | 'person' | 'character'
 import { Link } from 'react-router-dom'
 import { themeVars } from '../featureTheme'
 import { Doorway } from './Carving'
@@ -9,11 +10,11 @@ import './InfoView.css'
 
 const Wait = ({ h, w }) => <span className="ip-wait" style={{ height: h, width: w }} />
 
-export function InfoSkeleton({ look, note }) {
+export function InfoSkeleton({ look, note, what = 'title' }) {
   return (
     <div className="yf ip" style={{ ...themeVars(look.C), '--ip-knot': knot(look.C.gold) }} aria-busy="true">
       {note}
-      <span className="ip-sr" role="status">Loading this title</span>
+      <span className="ip-sr" role="status">Loading this {what}</span>
       <div className="ip-page" aria-hidden="true">
         <div className="ip-col">
           <div className="ip-top">
@@ -33,18 +34,18 @@ export function InfoSkeleton({ look, note }) {
 }
 
 // valid: the link holds a real id, so asking again may help
-export function InfoLost({ look: { C, Emblem }, path, valid, entry, onRetry, onEdit, children }) {
+export function InfoLost({ look: { C, Emblem }, path, valid, entry, onRetry, onEdit, what = 'title', children }) {
   return (
     <div className="yf ip" style={themeVars(C)}>
       <div className="ip-lost">
         <Emblem size={48} color={C.gold} strokeWidth={1} />
-        <h1>{valid ? 'This title couldn’t be loaded' : 'This link leads nowhere'}</h1>
-        <p>{valid ? 'The site it comes from didn’t answer. Try again in a moment.' : 'There is no title at this address.'}</p>
+        <h1>{valid ? `This ${what} couldn’t be loaded` : 'This link leads nowhere'}</h1>
+        <p>{valid ? 'The site it comes from didn’t answer. Try again in a moment.' : `There is no ${what} at this address.`}</p>
         {entry && <p>It is still in your list as <b>{entry.title}</b>.</p>}
         <div>
           {valid && <button type="button" className="ip-btn is-main" onClick={onRetry}>Try again</button>}
           {entry && <button type="button" className="ip-btn" onClick={onEdit}>Edit my entry</button>}
-          <Link className="ip-btn" to={`${path}?page=Search`}>Search for a title</Link>
+          <Link className="ip-btn" to={`${path}?page=Search`}>Search for a {what}</Link>
         </div>
       </div>
       {children}

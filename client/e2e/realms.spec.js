@@ -128,26 +128,70 @@ for (const realm of REALMS) {
       await expect(main.getByRole('row').filter({ hasText: /1\s*\/\s*\d+/ })).toHaveCount(1)
     })
 
-    test('people and characters share one layout, and a wrong link says so', async ({ page }) => {
+    test('people and characters share one layout, and a wrong link says so', async ({ page, signedIn: _ }) => {
+      const main = page.getByRole('main')
       for (const [kind, id] of [['Person', realm.personId], ['Character', realm.characterId]]) {
         if (!id) continue // TMDB has no character pages
         await page.goto(`${realm.path}?page=${kind}&id=${id}`)
-        await expect(page.getByRole('heading', { name: kind.toUpperCase(), level: 1 })).toBeVisible()
-        await expect(page.locator('.pf .nf-poster img')).toBeVisible()
-        await expect(page.locator('.pf-facts dt', { hasText: 'Birthday' })).toBeVisible()
-        await expect(page.getByRole('region', { name: 'About' })).toContainText('used by the end-to-end tests')
-        // Their titles, last on the page, each with the part they had in it
-        const works = page.locator('.pf .nf-section').last()
-        await expect(works.locator('.ar-card').first()).toBeVisible()
-        expect(await works.locator('.ar-detail').count()).toBe(await works.locator('.ar-card').count())
-        await works.locator('.ar-card').first().click()
+        await expect(main.getByRole('heading', { level: 1 })).toHaveCount(1)
+        await expect(main.locator('.ip-door img')).toBeVisible()
+        await expect(main.locator('dt', { hasText: 'Birthday' })).toBeVisible()
+        await expect(main.locator('.ip-story')).toContainText('used by the end-to-end tests')
+        for (const tab of (await main.getByRole('tab').all()).slice(1)) {
+          await tab.click()
+          await expect(main.getByRole('tabpanel').locator('.ip-card').first()).toBeVisible()
+        }
+        if (await main.getByRole('tab').count()) await main.getByRole('tab').first().click()
+
+        // Their work, newest first; a heading sorts by it
+        const table = main.getByRole('table').first()
+        const years = async () => (await table.locator('td.is-year').allTextContents()).map(y => Number(y) || 9999)
+        const newest = await years()
+        expect(newest).toEqual([...newest].sort((a, b) => b - a))
+        await table.getByRole('button', { name: 'Year' }).click()
+        await table.getByRole('button', { name: 'Year' }).click()
+        await expect(table.getByRole('columnheader', { name: 'Year' })).toHaveAttribute('aria-sort', 'ascending')
+        const oldest = await years()
+        expect(oldest).toEqual([...oldest].sort((a, b) => a - b))
+
+        await table.getByRole('row').nth(1).getByRole('link').first().click()
         await expect(page).toHaveURL(/page=Info/)
         await page.goBack()
-        await expect(page.locator('.pf .nf-hero')).toBeVisible()
+        await expect(table).toBeVisible()
       }
       await page.goto(`${realm.path}?page=Person&id=nobody`)
-      await expect(page.getByRole('alert')).toContainText('This link leads nowhere')
-      await expect(page.getByRole('button', { name: 'Back', exact: true })).toBeVisible()
+      await expect(page.getByRole('alert').or(page.getByRole('heading', { name: 'This link leads nowhere' }))).toBeVisible()
+    })
+
+    test('a person: + plans a title, Undo takes it out, and yours can be shown alone', async ({ page, signedIn: _ }) => {
+      const plan = realm.active === 'Reading' ? 'Plan to Read' : 'Plan to Watch'
+      const main = page.getByRole('main')
+      await page.goto(`${realm.path}?page=Person&id=${realm.personId}`)
+      const adds = main.getByRole('button', { name: `to ${plan}` })
+      const onList = main.locator('.pr-tally button')
+      await expect(onList).toContainText('0')
+      await expect(onList).toBeDisabled()
+
+      const title = (await adds.first().getAttribute('aria-label')).replace(/^Add | to Plan to \w+$/g, '')
+      const add = main.getByRole('button', { name: `Add ${title} to ${plan}`, exact: true }).first()
+      const planned = main.getByRole('button', { name: `${title}: ${plan}. Edit it` }).first()
+      await add.click()
+      await expect(planned).toBeVisible()
+      await expect(onList).toContainText('1')
+      await page.getByRole('button', { name: 'Undo' }).click()
+      await expect(add).toBeVisible()
+      await expect(onList).toContainText('0')
+
+      // Added again it is saved, and the page can show just those
+      await add.click()
+      await expect(planned).toBeVisible()
+      await page.reload()
+      await expect(planned).toBeVisible()
+      await onList.click()
+      await expect(onList).toHaveAttribute('aria-pressed', 'true')
+      await expect(adds).toHaveCount(0)
+      await planned.click()
+      await expect(page.getByRole('dialog')).toBeVisible()
     })
 
     test('search → Info → add to My List, edit, delete and undo', async ({ page, signedIn: _ }) => {

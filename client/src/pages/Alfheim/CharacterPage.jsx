@@ -1,75 +1,62 @@
-// A character: who they are, who voices them and the anime they appear in.
+// A character: who they are, the anime they appear in and who voices them.
 // ?page=Character&id=<AniList character id>
-import { useMemo, useState } from 'react'
+import { useMemo } from 'react'
 import { usePageTitle } from '../../hooks/usePageTitle'
 import ProfileView from '../../components/profile/ProfileView'
-import { ProfileLost, ProfileSkeleton } from '../../components/profile/ProfileStates'
-import Works, { ProfileSection } from '../../components/profile/Works'
-import { usePages, useProfile } from '../../components/profile/useProfile'
+import { InfoLost, InfoSkeleton } from '../../components/info/InfoStates'
+import { together, usePages, useProfile } from '../../components/profile/useProfile'
 import { parseDescription } from '../../components/profile/anilistText'
-import { characterFacts } from '../../components/profile/anilistFacts'
-import Person from '../../components/profile/Person'
+import { anilistWork, characterView, formatGroup, roleName } from '../../components/profile/anilistView'
 import { look } from './look'
 import { source } from './catalogue'
 import { fetchCharacter, fetchCharacterMedia } from './alfheimExtraQueries'
-import { ROLE_LABEL, titleOf } from './extrasUtil'
+import { titleOf } from './extrasUtil'
+import { BusyNote } from './feedback'
 import { personTo } from './infoLink'
-import TitleCard from './TitleCard'
+import { useProfileList } from './useProfileList'
 
 const mediaKey = i => i.media.id
-const LANGUAGES = [{ value: 'jp', label: 'Japanese' }, { value: 'en', label: 'English' }]
+const LANGUAGES = [['jp', 'Japanese'], ['en', 'English']]
 
-// Every voice actor of one language across the character's anime, once each
-function voiceActors(items, lang) {
-  const byId = new Map()
-  for (const it of items) {
-    for (const va of it[lang] || []) {
-      if (!va?.id) continue
-      const had = byId.get(va.id)
-      if (had) { had.count++; continue }
-      byId.set(va.id, { va, count: 1, first: it.media })
+/** Everyone who voiced them, once each and the most often heard first; Japanese, then English */
+function voicesIn(items) {
+  return LANGUAGES.flatMap(([lang, word]) => {
+    const byId = new Map()
+    for (const { media, [lang]: actors } of items) {
+      for (const a of actors) {
+        if (!a?.id) continue
+        const had = byId.get(a.id)
+        if (had) had.count++
+        else byId.set(a.id, { a, count: 1, first: media })
+      }
     }
-  }
-  return [...byId.values()].sort((a, b) => b.count - a.count)
+    return [...byId.values()].sort((x, y) => y.count - x.count).map(({ a, count, first }) => ({
+      key: `${lang}-${a.id}`, image: a.image?.large || a.image?.medium, name: a.name?.full || a.name?.native, to: personTo(a.id),
+      sub: `${word} · ${count > 1 ? `${count} titles` : titleOf(first)}`,
+    }))
+  })
 }
 
-export default function CharacterPage({ id, onBack }) {
+export default function CharacterPage({ id }) {
   const { status, data, retry } = useProfile(id, fetchCharacter)
-  const anime = usePages(data?.appearances, page => fetchCharacterMedia(id, page), mediaKey)
-  const [lang, setLang] = useState('jp')
+  const anime = usePages(id, data?.appearances, fetchCharacterMedia, mediaKey)
+  const list = useProfileList()
   const ch = data?.character
   usePageTitle(ch?.name?.full ? `${ch.name.full} · Alfheim` : 'Character · Alfheim')
   const about = useMemo(() => parseDescription(ch?.description), [ch?.description])
-  const voices = useMemo(() => voiceActors(anime.items, lang), [anime.items, lang])
+  const works = useMemo(() => anime.items.map(({ media, role }) => anilistWork('anime', media, source.toItem(media), {
+    group: formatGroup(media), roles: [{ name: roleName(role) }], length: media.episodes,
+  })), [anime.items])
+  const voices = useMemo(() => voicesIn(anime.items), [anime.items])
 
-  if (status === 'loading') return <ProfileSkeleton C={look.C} onBack={onBack} />
-  if (status !== 'ready') return <ProfileLost C={look.C} Emblem={look.Emblem} what="character" failed={status === 'error'} onRetry={retry} onBack={onBack} />
+  if (status === 'loading') return <InfoSkeleton look={look} what="character" note={<BusyNote style={{ marginBottom: 18 }} />} />
+  if (status !== 'ready') return <InfoLost look={look} what="character" path="/alfheim" valid={status === 'error'} onRetry={retry} />
 
   const view = {
-    look,
-    photos: ch.image?.large ? [{ src: ch.image.large }] : [],
-    name: ch.name?.full, native: ch.name?.native, others: ch.name?.alternative || [],
-    spoilerNames: (ch.name?.alternativeSpoiler || []).filter(Boolean),
-    favourites: ch.favourites,
-    facts: characterFacts(ch, about.facts),
-    about: { tokens: about.body, length: about.length },
+    ...characterView(ch, about, anime.next ? null : works),
+    look, works, unit: 'Eps', none: 'No anime appearances are listed.',
+    people: { title: 'Voices', rune: 'ᛗ', items: voices },
+    rest: together(anime),
   }
-  const works = anime.items.map(({ media, role }) => ({ ...source.toItem(media), detail: ROLE_LABEL[role] || 'Appears' }))
-
-  return (
-    <ProfileView view={view} onBack={onBack}>
-      <ProfileSection
-        look={look} title="Voice actors" rune="ᚨ" count={voices.length}
-        filters={anime.items.some(i => i.en?.length) && { label: 'Voice actor language', value: lang, onChange: setLang, options: LANGUAGES }}
-        empty={!voices.length && `No ${lang === 'jp' ? 'Japanese' : 'English'} voice actor is listed.`}
-      >
-        <ul className="nf-people">
-          {voices.map(({ va, count, first }) => (
-            <Person key={va.id} look={look} p={{ to: personTo(va.id), image: va.image?.large || va.image?.medium, name: va.name?.full, sub: count > 1 ? `${count} titles` : titleOf(first) }} />
-          ))}
-        </ul>
-      </ProfileSection>
-      <Works look={look} title="Anime appearances" rune="ᚹ" count={works.length} items={works} Card={TitleCard} pages={anime} empty={!works.length && 'No anime appearances are listed.'} />
-    </ProfileView>
-  )
+  return <ProfileView view={view} list={list} />
 }

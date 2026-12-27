@@ -5,8 +5,8 @@ import { Link } from 'react-router-dom'
 
 function Spoiler({ tokens }) {
   const [open, setOpen] = useState(false)
-  if (!open) return <button type="button" className="pf-spoiler" onClick={() => setOpen(true)}>Show spoiler</button>
-  return <span className="pf-spoiled"><RichText tokens={tokens} /></span>
+  if (!open) return <button type="button" className="pr-spoiler" onClick={() => setOpen(true)}>Show spoiler</button>
+  return <span className="pr-spoiled"><RichText tokens={tokens} /></span>
 }
 
 export default function RichText({ tokens }) {

@@ -17,21 +17,21 @@ export function visibleMedia(list, mediaOf = m => m) {
   })
 }
 
-/** A staff role grouped as Story / Art / Story & Art / Other. */
+/** A staff role grouped as Story / Art / Story and art / Other. */
 export function roleGroup(role) {
   const r = String(role || '')
   const story = /story|original (creator|work|author|concept|plan)|^original$|writer|script/i.test(r)
   const art = /\bart\b|artist|illustrat/i.test(r)
-  if (story && art) return 'Story & Art'
+  if (story && art) return 'Story and art'
   if (story) return 'Story'
   if (art) return 'Art'
   return 'Other'
 }
 
-/** "Story" and "Art" for the same title merge into "Story & Art". */
+/** "Story" and "Art" for the same title merge into "Story and art". */
 export function mergeRoles(groups) {
   const set = new Set(groups)
-  if (set.has('Story & Art') || (set.has('Story') && set.has('Art'))) return 'Story & Art'
+  if (set.has('Story and art') || (set.has('Story') && set.has('Art'))) return 'Story and art'
   if (set.has('Story')) return 'Story'
   if (set.has('Art')) return 'Art'
   return 'Other'

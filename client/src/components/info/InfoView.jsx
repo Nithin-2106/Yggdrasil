@@ -21,8 +21,7 @@
 //   photos      [{ title, rune, poster, images }], see Photos.jsx
 //   related     titles for Tiles in Lists.jsx
 //   recs        { state, items, onRetry, ref } for Tiles
-import { useEffect, useRef, useState } from 'react'
-import { useSearchParams } from 'react-router-dom'
+import { useState } from 'react'
 import { useMediaQuery } from '../../hooks/useMediaQuery'
 import { themeVars } from '../featureTheme'
 import { Doorway, End } from './Carving'
@@ -31,62 +30,22 @@ import { People, Tiles } from './Lists'
 import { Details, Story } from './Story'
 import Photos from './Photos'
 import Record from './Record'
+import Tabs, { Side } from './Tabs'
 import Trailers from './Trailers'
 import WhereToWatch from './WhereToWatch'
 import { knot } from './infoFormat'
+import { useTab } from './useTab'
 import '@fontsource/metamorphous/400.css'
 import '../carved.css'
 import './InfoView.css'
 
 const count = list => list.reduce((n, g) => n + (g.items || g.images).length, 0)
 
-/** A side column that stays in view; its height decides where it stops. */
-function Side({ children }) {
-  const ref = useRef(null)
-  useEffect(() => {
-    const el = ref.current
-    if (!el || typeof ResizeObserver === 'undefined') return undefined
-    const watch = new ResizeObserver(() => el.style.setProperty('--ip-h', `${el.offsetHeight}px`))
-    watch.observe(el)
-    return () => watch.disconnect()
-  }, [])
-  return <div className="ip-col ip-side" ref={ref}>{children}</div>
-}
-
-function Tabs({ tabs, open, phone, onOpen }) {
-  const ref = useRef(null)
-  // The open one is never out of sight at the edge of a narrow screen
-  useEffect(() => {
-    const bar = ref.current, tab = bar?.querySelector('[aria-selected="true"]')
-    if (tab) bar.scrollLeft = tab.offsetLeft - (bar.clientWidth - tab.offsetWidth) / 2
-  }, [open, tabs.length])
-  const onKeyDown = e => {
-    const at = tabs.findIndex(t => t.key === open)
-    const to = { ArrowRight: (at + 1) % tabs.length, ArrowLeft: (at - 1 + tabs.length) % tabs.length, Home: 0, End: tabs.length - 1 }[e.key]
-    if (to === undefined) return
-    e.preventDefault()
-    onOpen(tabs[to].key)
-    ref.current.children[to].focus()
-  }
-  return (
-    <div className="ip-tabs" role="tablist" aria-label="About this title" ref={ref} onKeyDown={onKeyDown}>
-      {tabs.map(t => (
-        <button key={t.key} type="button" role="tab" id={`ip-tab-${t.key}`} aria-controls="ip-panel" aria-selected={t.key === open} tabIndex={t.key === open ? 0 : -1} onClick={() => onOpen(t.key)}>
-          {!phone && <i aria-hidden="true">{t.rune}</i>}{t.label}{!phone && t.count > 0 && <small aria-hidden="true">{t.count}</small>}
-        </button>
-      ))}
-    </div>
-  )
-}
-
 export default function InfoView({ view, children }) {
   const { look, art, mine, trailers = [], episodes, releases, people: groups = [], photos = [], related = [], recs } = view
   const { C } = look
   const wide = useMediaQuery('(min-width: 1180px)'), phone = useMediaQuery('(max-width: 759px)')
   const [playing, setPlaying] = useState(false)
-  // The open tab is in the address, so Back returns to it
-  const [params, setParams] = useSearchParams()
-  const panel = useRef(null)
   const people = groups.filter(g => g.items.length)
   const alike = recs && (recs.state !== 'ready' || recs.items.length > 0)
 
@@ -97,25 +56,7 @@ export default function InfoView({ view, children }) {
     photos.length > 0 && { key: 'photos', label: 'Photos', rune: 'ᛒ', count: count(photos) },
     (related.length > 0 || alike) && { key: 'related', label: related.length ? 'Related' : 'Similar', rune: 'ᚦ' },
   ].filter(Boolean)
-  const asked = params.get('tab')
-  const open = tabs.some(t => t.key === asked) ? asked : 'overview'
-
-  const openTab = key => {
-    setParams(prev => {
-      const next = new URLSearchParams(prev)
-      if (key === 'overview') next.delete('tab')
-      else next.set('tab', key)
-      return next
-    }, { replace: true })
-  }
-  // From further down, a tab opens at its top
-  const shown = useRef(open)
-  useEffect(() => {
-    if (shown.current === open) return
-    shown.current = open
-    const el = panel.current
-    if (el && el.getBoundingClientRect().top < (parseFloat(getComputedStyle(el).scrollMarginTop) || 0)) el.scrollIntoView({ block: 'start', behavior: 'instant' })
-  }, [open])
+  const { open, openTab, panel } = useTab(tabs)
   // "See all" is gone once its tab opens, so the tab's content takes the focus
   const seeAll = key => { openTab(key); requestAnimationFrame(() => panel.current?.focus({ preventScroll: true })) }
 
@@ -131,7 +72,7 @@ export default function InfoView({ view, children }) {
 
   const main = (
     <>
-      <Tabs tabs={tabs} open={open} phone={phone} onOpen={openTab} />
+      <Tabs label="About this title" tabs={tabs} open={open} phone={phone} onOpen={openTab} />
       <div className="ip-panel" id="ip-panel" role="tabpanel" aria-labelledby={`ip-tab-${open}`} tabIndex={-1} ref={panel}>
         {open === 'overview' && (
           <>

@@ -34,10 +34,7 @@ const pageTo = page => `/alfheim?${new URLSearchParams({ page })}`
 
 // ── Page title bar ────────────────────────────────────────────────────────────
 function PageTitle({ activePage }) {
-  const title =
-    activePage === 'Search' ? 'SEARCH'     :
-    activePage === 'Person' ? 'PERSON'     :
-    activePage.toUpperCase()
+  const title = activePage.toUpperCase()
 
   return (
     <div style={{ marginBottom: 14 }}>
@@ -127,13 +124,6 @@ export default function Alfheim() {
     setSearchParams(next)
   }
 
-  // Back from Info: return to wherever the user came from (Dashboard, Archive,
-  // My List, Search) if there is in-app history; otherwise land on Dashboard.
-  const handleBack = () => {
-    if (window.history.state?.idx > 0) navigate(-1)
-    else handleNavigate('Dashboard')
-  }
-
   // Each new page starts at the top; Back/Forward returns to where you were
   // (a new search is a new page too, so it starts at the top)
   const pageKey =
@@ -143,7 +133,7 @@ export default function Alfheim() {
   useScrollMemory(pageKey)
 
   // Pages that bring their own heading (My List only when it's yours to see)
-  const ownTitle = isStory || activePage === 'Info' || (activePage === 'My List' && (user || loading || listEditing))
+  const ownTitle = isStory || ID_PAGES.includes(activePage) || (activePage === 'My List' && (user || loading || listEditing))
 
   // Which navbar entry is lit (Archive and Compare light Discover)
   const navActive =
@@ -215,10 +205,10 @@ export default function Alfheim() {
             />
           )}
           {activePage === 'Character' && (
-            <CharacterPage key={selectedAnimeId} id={selectedAnimeId} onBack={handleBack} />
+            <CharacterPage key={selectedAnimeId} id={selectedAnimeId} />
           )}
           {activePage === 'Person' && (
-            <PersonPage key={selectedAnimeId} id={selectedAnimeId} onBack={handleBack} />
+            <PersonPage key={selectedAnimeId} id={selectedAnimeId} />
           )}
           {activePage === 'Compare' && <AlfheimCompare />}
           {isStory && (
