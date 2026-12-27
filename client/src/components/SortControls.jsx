@@ -7,7 +7,7 @@ const svg = { viewBox: '0 0 24 24', width: 12, height: 12, fill: 'none', stroke:
 
 /** Up or down for a sorted column, both ways for one that isn't. */
 export function SortArrow({ dir }) {
-  return <svg {...svg}><path d={dir === 'asc' ? 'M12 19V5M6 11l6-6 6 6' : dir ? 'M12 5v14M6 13l6 6 6-6' : 'M8 10l4-4 4 4M8 14l4 4 4-4'} /></svg>
+  return <svg {...svg} className={dir ? undefined : 'is-idle'}><path d={dir === 'asc' ? 'M12 19V5M6 11l6-6 6 6' : dir ? 'M12 5v14M6 13l6 6 6-6' : 'M8 10l4-4 4 4M8 14l4 4 4-4'} /></svg>
 }
 
 /** One <th>. `chain` and `onSort` come from useSortChain. */

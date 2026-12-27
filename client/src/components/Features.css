@@ -110,24 +110,6 @@ button.yf-chip:hover { color: var(--yf-text); border-color: color-mix(in srgb, v
 }
 .yf-tagline > .is-more { color: var(--yf-dim); background: transparent; padding: 0 4px; }
 
-/* ── Smart lists bar ─────────────────────────────────────────────────────── */
-.yf-slbar { display: flex; align-items: center; gap: 8px; min-width: 0; }
-.yf-slbar-label { flex: none; display: inline-flex; align-items: center; gap: 6px; font-family: var(--yf-head); font-size: max(9px, var(--fs-min)); letter-spacing: min(0.24em, var(--ls-max)); text-transform: uppercase; color: var(--yf-gold); }
-.yf-slbar-scroll { display: flex; gap: 8px; overflow-x: auto; scrollbar-width: none; min-width: 0; padding: 2px; }
-.yf-slbar-scroll::-webkit-scrollbar { display: none; }
-.yf-slbar-scroll .yf-chip { flex: none; }
-.yf-slbar-scroll { position: relative; }
-.yf-sl-pill {
-  position: absolute; left: 0; top: 0; width: 0; height: 0; border-radius: 999px; pointer-events: none;
-  background: var(--yf-gold); opacity: 0;
-  transition: transform .32s cubic-bezier(.2,.8,.2,1), width .32s cubic-bezier(.2,.8,.2,1), opacity .2s;
-}
-.yf-slbar-scroll .yf-chip { position: relative; }
-.yf-slbar-scroll[data-pill="on"] .yf-chip.is-gold[aria-pressed="true"] { background: transparent; }
-@media (prefers-reduced-motion: reduce) { .yf-sl-pill { transition: none; } }
-.yf-sl-active { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; font-size: 13px; color: var(--yf-muted); }
-.yf-sl-active b { color: var(--yf-gold); font-weight: 600; }
-
 /* ── Dialog (smart list editor, gaps, pick) ──────────────────────────────
    One layout for every dialog: a fixed header (.yf-dialog-h), a body that
    alone scrolls (.yf-dialog-b), and a fixed footer (.yf-dialog-f). The

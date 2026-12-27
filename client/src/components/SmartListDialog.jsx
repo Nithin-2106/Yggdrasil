@@ -1,7 +1,6 @@
-// Smart lists in My List: a bar of saved filters (with live counts) and the
-// editor that builds them. One component for every realm; pass the realm's
-// palette as `theme`.
-import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react'
+// Builds or changes a smart list of My List (a saved filter), the same in every
+// realm; pass the realm's palette as `theme`.
+import { useId, useMemo, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { EMPTY_RULES, matchesRules, describeRules, newSmartListId, useSmartLists } from '../utils/smartLists'
 import { collectTags } from '../utils/tags'
@@ -10,129 +9,6 @@ import { useFeatureDialog } from './useFeatureDialog'
 import { I } from './FeatureIcons'
 import './Features.css'
 import { radioKeys } from '../utils/radioKeys'
-
-// The chosen smart list's highlight: one gold pill behind the chips that
-// slides from chip to chip (like the status tabs above it), fading in when a
-// list is chosen and out when it's cleared. Reduced motion: it jumps.
-function useSlidingPill(activeId, enabled, chipKeys) {
-  const scrollRef = useRef(null)
-  const pillRef = useRef(null)
-  const shown = useRef(false)
-
-  // animate: slide (or fade in) from where the pill is; otherwise snap there
-  const place = useCallback(animate => {
-    const box = scrollRef.current
-    const pill = pillRef.current
-    if (!box || !pill) return
-    const on = activeId && box.querySelector(`[data-sl="${CSS.escape(activeId)}"]`)
-    if (!on) { pill.style.opacity = '0'; delete box.dataset.pill; shown.current = false; return }
-    const w = `${on.offsetWidth}px`, h = `${on.offsetHeight}px`
-    const t = `translate(${on.offsetLeft}px, ${on.offsetTop}px)`
-    // Nothing moved (a resize that didn't touch the chips): leave a running slide alone
-    if (!animate && shown.current && pill.style.width === w && pill.style.height === h && pill.style.transform === t) return
-    // The first placement snaps into position and only fades in
-    const slide = animate && shown.current
-    if (!slide) pill.style.transition = 'opacity .2s'
-    pill.style.width = w
-    pill.style.height = h
-    pill.style.transform = t
-    pill.style.opacity = '1'
-    box.dataset.pill = 'on'
-    shown.current = true
-    if (!slide) { void pill.offsetWidth; pill.style.transition = '' }
-  }, [activeId])
-
-  // When the chosen list (or the chips) change; not on every render, which
-  // would cancel a slide under way
-  useLayoutEffect(() => { if (enabled) place(true) }, [enabled, chipKeys, place])
-
-  // Sizes that change without a render: window resizes, fonts loading
-  useEffect(() => {
-    const box = scrollRef.current
-    if (!enabled || !box) return undefined
-    let alive = true
-    const again = () => { if (alive) place(false) }
-    let ro
-    if (typeof ResizeObserver !== 'undefined') {
-      ro = new ResizeObserver(again)
-      ro.observe(box)
-      for (const c of box.querySelectorAll('[data-sl]')) ro.observe(c)
-    }
-    document.fonts?.ready?.then(again).catch(() => {})
-    return () => { alive = false; ro?.disconnect() }
-  }, [enabled, chipKeys, place])
-
-  return { scrollRef, pillRef }
-}
-
-/**
- * realm: a REALM_META key
- * entries: the realm's list
- * statuses / formats: the choices that realm uses (formats may include types
- *   such as Manhwa or Kdrama: either field matches)
- * unit: 'eps' or 'ch' for lengths
- * activeId / onSelect(id | null): which smart list is showing
- * enabled: false while signed out
- */
-export function SmartListBar({ realm, theme, entries, statuses, formats, unit = 'eps', activeId, onSelect, enabled = true }) {
-  const { lists, upsert, remove } = useSmartLists(realm, enabled)
-  const [editing, setEditing] = useState(null) // list object or 'new'
-  const counts = useMemo(() => {
-    return Object.fromEntries(lists.map(l => [l.id, (entries || []).filter(e => matchesRules(e, l.rules)).length]))
-  }, [lists, entries])
-  const active = lists.find(l => l.id === activeId) || null
-  const chipKeys = lists.map(l => `${l.id}:${l.name}:${counts[l.id] ?? 0}`).join('|')
-  const { scrollRef, pillRef } = useSlidingPill(active?.id ?? null, enabled, chipKeys)
-
-  if (!enabled) return null
-  return (
-    <div className="yf" style={themeVars(theme)}>
-      <div className="yf-slbar" role="group" aria-label="Smart lists">
-        <span className="yf-slbar-label">{I.spark}<span>Smart lists</span></span>
-        <div className="yf-slbar-scroll" ref={scrollRef}>
-          <span className="yf-sl-pill" ref={pillRef} aria-hidden="true" />
-          {lists.map(l => (
-            <button
-              key={l.id}
-              type="button"
-              className="yf-chip is-gold"
-              data-sl={l.id}
-              aria-pressed={l.id === activeId}
-              title={describeRules(l.rules, unit)}
-              onClick={() => onSelect(l.id === activeId ? null : l.id)}
-            >
-              <span>{l.name}</span><b>{counts[l.id] ?? 0}</b>
-            </button>
-          ))}
-          <button type="button" className="yf-chip" onClick={() => setEditing('new')}>
-            {I.plus}<span>{lists.length ? 'New' : 'New smart list'}</span>
-          </button>
-        </div>
-      </div>
-      {active && (
-        <div className="yf-sl-active" style={{ marginTop: 8 }}>
-          <span>Showing <b>{active.name}</b>: {describeRules(active.rules, unit)}</span>
-          <button type="button" className="yf-btn is-small" onClick={() => setEditing(active)}>{I.edit}<span>Edit</span></button>
-          <button type="button" className="yf-btn is-small" onClick={() => onSelect(null)}>{I.x}<span>Clear</span></button>
-        </div>
-      )}
-      {editing && (
-        <SmartListEditor
-          realm={realm}
-          theme={theme}
-          entries={entries}
-          statuses={statuses}
-          formats={formats}
-          unit={unit}
-          initial={editing === 'new' ? null : editing}
-          onClose={() => setEditing(null)}
-          onSave={async list => { await upsert(list); onSelect(list.id); setEditing(null) }}
-          onDelete={editing === 'new' ? null : async () => { await remove(editing.id); if (activeId === editing.id) onSelect(null); setEditing(null) }}
-        />
-      )}
-    </div>
-  )
-}
 
 const ADDED_CHOICES = [[null, 'Any time'], [7, 'Last week'], [30, 'Last month'], [90, 'Last 3 months'], [365, 'Last year']]
 
@@ -203,7 +79,7 @@ function SmartListEditor({ realm, theme, entries, statuses, formats, unit, initi
     <div className="yf yf-overlay" style={themeVars(theme)} onMouseDown={e => { if (e.target === e.currentTarget) onClose() }}>
       <div className="yf-dialog" role="dialog" aria-modal="true" aria-labelledby={`${id}-t`} ref={ref}>
         <div className="yf-dialog-h">
-          <span className="yf-rune" aria-hidden="true">ᛋ</span>
+          <span className="yf-rune" aria-hidden="true">ᛚ</span>
           <div>
             <h2 id={`${id}-t`}>{initial ? 'Edit smart list' : 'New smart list'}</h2>
             <p>A saved filter that keeps itself up to date as your list changes.</p>
@@ -311,5 +187,25 @@ function SmartListEditor({ realm, theme, entries, statuses, formats, unit, initi
       </div>
     </div>,
     document.body,
+  )
+}
+
+/**
+ * realm: a REALM_META key; entries: its list
+ * statuses / formats: the choices that realm uses (formats may include types
+ *   such as Manhwa or Kdrama: either field matches)
+ * unit: 'eps' or 'ch' for lengths
+ * editing: the list to change, or 'new'
+ * activeId / onSelect(id | null): which smart list is showing
+ */
+export default function SmartListDialog({ editing, activeId, onSelect, onClose, ...rest }) {
+  const { upsert, remove } = useSmartLists(rest.realm)
+  const list = editing === 'new' ? null : editing
+  return (
+    <SmartListEditor
+      {...rest} initial={list} onClose={onClose}
+      onSave={async saved => { await upsert(saved); onSelect(saved.id); onClose() }}
+      onDelete={list && (async () => { await remove(list.id); if (activeId === list.id) onSelect(null); onClose() })}
+    />
   )
 }

@@ -5,12 +5,16 @@ import { storedAnilistPosterProps } from '../../utils/display'
 import { entryHref } from '../../components/featureTheme'
 import MyListPage from '../../components/mylist/MyListPage'
 import { createListModel } from '../../components/mylist/listModel'
+import { askAniList } from '../../components/mylist/useOneMore'
+import { storyList } from '../../components/story/storyList'
+import { fetchMangaDetail } from '../../utils/anilistSearch'
 import { C, STATUS_COLOR, TYPE_COLOR } from './theme'
-import { Filigree, ShieldEmblem } from './ornaments'
+import { ShieldEmblem } from './ornaments'
 import EntryModal from './EntryModal'
-import { useMangaList, refreshMangaList, useListIsOfflineCopy } from './listCache'
+import { useMangaList, refreshMangaList, resolveEntryId, upsertCachedEntry, useListIsOfflineCopy } from './listCache'
 import { behindOf, useLatestChapters } from './chaptersBehind'
 import { useListGaps } from './useListGaps'
+import { announce } from './realmToast'
 
 const TYPE_KEYS = Object.keys(TYPE_COLOR)
 const TYPES = TYPE_KEYS.map(t => ({ type: t, label: t, color: TYPE_COLOR[t] }))
@@ -22,11 +26,14 @@ const model = createListModel({
   extra: [{ key: 'behind', label: 'Most behind' }],
 })
 const look = {
-  C, STATUS_COLOR, Filigree, Emblem: ShieldEmblem, source: 'AniList', unit: 'CH', repeatKey: 'rereadCount',
+  C, STATUS_COLOR, Emblem: ShieldEmblem, source: 'AniList', repeatKey: 'rereadCount',
   href: e => entryHref('manga', e),
   poster: storedAnilistPosterProps,
-  kind: e => ({ label: e.type, color: TYPE_COLOR[e.type] || C.gold }),
-  formatColor: () => C.textMuted,
+  kind: e => e.type,
+}
+const steps = {
+  counter: 'chapters', about: askAniList(fetchMangaDetail),
+  list: { ...storyList({ api: '/api/media/manga', upsert: upsertCachedEntry, idOf: resolveEntryId }), toast: announce },
 }
 
 export default function MyList({ onDialogChange }) {
@@ -43,7 +50,7 @@ export default function MyList({ onDialogChange }) {
   const onSaved = useCallback(saved => { if (!saved?._id && user) refreshMangaList(user).catch(() => {}) }, [user])
   return (
     <MyListPage
-      realm="manga" look={look} model={model} types={TYPES} typeOf={typeOf} smartFormats={SMART_FORMATS}
+      realm="manga" look={look} model={model} types={TYPES} typeOf={typeOf} smartFormats={SMART_FORMATS} steps={steps}
       ownSort={own.sort} behindOf={own.behind}
       gaps={{ onAdd: addGap, onFixTotal: fixGapTotal, nodeHref: gapNodeHref, entryHref: gapEntryHref }}
       list={{ entries: manga, offline, signedIn: !!user, retry, state: loading ? 'loading' : error ? 'error' : 'ready' }}

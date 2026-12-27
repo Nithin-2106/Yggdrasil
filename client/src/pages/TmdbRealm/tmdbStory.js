@@ -31,6 +31,12 @@ export function seasonStory(show, realm, day = localDay()) {
   }
 }
 
+/** A show's seasons as your progress counts them (info/progress.js); the newest may still be airing. */
+export function countedSeasons(show, realm) {
+  const parts = seasonStory(show, realm).parts.flat()
+  return { seasons: parts.map(p => ({ n: p.season, count: p.n, out: p.out })), ongoing: parts.some(p => p.ongoing) }
+}
+
 export function filmStory(collection, realm, word, runtimes = {}, day = localDay()) {
   const name = (collection.name || '').replace(/\s*(-|–)?\s*(the )?collection$/i, '').trim()
   return {

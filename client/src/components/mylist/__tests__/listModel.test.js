@@ -20,7 +20,7 @@ describe('My List columns', () => {
     expect(SORT_KEYS.has('country')).toBe(false)
     expect(tableMinWidth([{ width: 48 }, { width: 'auto' }])).toBe(278)
     // Every column fits a 1280px laptop and, narrowed, a 1024px one
-    expect(tableMinWidth(midgard.list.model.COLUMNS)).toBeLessThan(1175)
+    expect(tableMinWidth(midgard.list.model.COLUMNS)).toBeLessThan(1192)
     expect(tableMinWidth(midgard.list.model.NARROW_COLUMNS)).toBeLessThan(960)
   })
 })

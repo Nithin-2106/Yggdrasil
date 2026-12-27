@@ -47,6 +47,14 @@ export const markX = points => 20 + points * 36
 const lineAt = points => [markX(points), 24 + Math.sin(points * TURN) * 5]
 export const LINE_GROOVE = trace(lineAt, 200)
 export const lineSerpent = score => body(lineAt, score, Math.ceil(score * 20), 8)
+// Small, under your progress in My List: fewer points, and each drawn once
+export const SMALL_GROOVE = trace(lineAt, 80)
+const small = new Map()
+export function smallSerpent(pct) {
+  const key = Math.round(pct)
+  if (!small.has(key)) small.set(key, body(lineAt, key / 10, Math.max(6, Math.ceil(key * 0.8)), 9))
+  return small.get(key)
+}
 /** The score at `x` (0 to 1 across the box), to the nearest half; null at the very start. */
 export function scoreAt(x) {
   const points = Math.min(10, Math.round(((x * LINE_WIDTH - 20) / 36) * 2) / 2)

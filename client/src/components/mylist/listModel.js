@@ -4,17 +4,17 @@
 
 // Everything in the table, left to right. The cover sits in the Title cell.
 const columnsFor = ({ origin, repeat }) => [
-  { key: 'index',         label: '#',         sortable: false, width: 44,     align: 'center' },
+  { key: 'index',         label: '#',         sortable: false, width: 42,     align: 'center' },
   { key: 'title',         label: 'Title',     sortable: true,  width: 'auto', align: 'left'   },
-  ...(origin ? [{ ...origin, sortable: true, width: 102, align: 'center' }] : []),
-  { key: 'year',          label: 'Year',      sortable: true,  width: 72,     align: 'center' },
-  { key: 'createdAt',     label: 'Added',     sortable: true,  width: 114,    align: 'left'   },
+  ...(origin ? [{ ...origin, sortable: true, width: 98, align: 'left' }] : []),
+  { key: 'year',          label: 'Year',      sortable: true,  width: 66,     align: 'center' },
+  { key: 'createdAt',     label: 'Added',     sortable: true,  width: 112,    align: 'left'   },
   { key: 'dateCompleted', label: 'Completed', sortable: true,  width: 114,    align: 'left'   },
-  { key: 'format',        label: 'Format',    sortable: true,  width: 92,     align: 'center' },
-  { ...repeat,                                sortable: true,  width: 110,    align: 'center' },
-  { key: 'rating',        label: 'My Score',  sortable: true,  width: 108,    align: 'center' },
-  { key: 'progress',      label: 'Progress',  sortable: true,  width: 112,    align: 'center' },
-  { key: 'edit',          label: 'Action',    sortable: false, width: 76,     align: 'center' },
+  { key: 'format',        label: 'Format',    sortable: true,  width: 82,     align: 'left'   },
+  { ...repeat,                                sortable: true,  width: 104,    align: 'center' },
+  { key: 'rating',        label: 'My Score',  sortable: true,  width: 98,     align: 'center' },
+  { key: 'progress',      label: 'Progress',  sortable: true,  width: 124,    align: 'center' },
+  { key: 'edit',          label: 'Action',    sortable: false, width: 102,    align: 'center' },
 ]
 // Narrower desktops drop the least useful columns, so the table fits without
 // scrolling sideways; the Sort & filter window still sorts by them
@@ -102,9 +102,14 @@ export function formatDate(iso) {
   return new Date(iso).toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric', timeZone: 'UTC' })
 }
 
-/** "12 / 25", "S2 · 12 / 25", "12 / ?" with no known total; null for nothing (and for films: seen or not is their status). */
+/** A film is seen or not, which its status says. */
+const isFilm = entry => entry.tmdbKind === 'movie' || !!(entry.episodes && entry.format === 'Movie')
+/** Whether it gets a + : on the go, and counted. */
+export const canGoOn = (entry, active) => entry.status === active && !isFilm(entry)
+
+/** "12 / 25", "S2 · 12 / 25", "12 / ?" with no known total; null for nothing, and for films. */
 export function progressOf(entry) {
-  if (entry.tmdbKind === 'movie' || (entry.episodes && entry.format === 'Movie')) return null
+  if (isFilm(entry)) return null
   const amount = entry.chapters ?? entry.episodes
   const now = Number(amount?.current) || 0, total = Number(amount?.total) || 0
   const season = Number(entry.season?.total) > 1 ? Number(entry.season.current) || 0 : 0

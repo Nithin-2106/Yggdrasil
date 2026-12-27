@@ -46,6 +46,7 @@ function RouteLoading() {
 
 // Neutral palette for the app-wide crash screen (outside any realm).
 const APP_COLORS = {
+  bg: '#080D1A',
   primary: '#E9C46A',
   primarySoft: 'rgba(233,196,106,0.12)',
   borderPrimary: 'rgba(233,196,106,0.3)',

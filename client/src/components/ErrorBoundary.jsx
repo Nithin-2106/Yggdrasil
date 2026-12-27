@@ -31,7 +31,8 @@ function ErrorFallback({ colors: C, realmName, error, onRetry, onReturnHome, ret
 
   return (
     <div style={{
-      minHeight: '50vh',
+      // Outside the realms nothing is drawn behind it
+      ...(realmName ? { minHeight: '50vh' } : { minHeight: '100vh', boxSizing: 'border-box', background: C.bg }),
       display: 'flex',
       alignItems: 'center',
       justifyContent: 'center',
@@ -75,7 +76,7 @@ function ErrorFallback({ colors: C, realmName, error, onRetry, onReturnHome, ret
           letterSpacing: '0.02em',
           marginBottom: '32px',
         }}>
-          Something went wrong rendering {realmName ? `this corner of ${realmName}` : 'this page'}.
+          Something went wrong rendering {realmName ? `this corner of ${realmName}` : 'this page'}.{' '}
           {realmName ? 'The rest of the realm is safe. Try again, or head back to the dashboard.' : 'The rest of the site is safe. Try again, or head back.'}
         </div>
 

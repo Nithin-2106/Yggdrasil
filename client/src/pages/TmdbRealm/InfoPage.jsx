@@ -12,7 +12,7 @@ import EntryModal from './EntryModal'
 import EpisodeList from './EpisodeList'
 import { storyHref } from '../../components/featureTheme'
 import { storyList } from '../../components/story/storyList'
-import { hasStory, seasonStory } from './tmdbStory'
+import { countedSeasons, hasStory } from './tmdbStory'
 import { archiveGenre } from './archiveSource'
 import { personPath } from './tmdb'
 import { useRealm } from './realmContext'
@@ -38,11 +38,7 @@ export default function InfoPage({ tmdbId, kind = 'tv' }) {
     setExisting, showModal, modalEntry, openModal, closeModal, handleConflict, handleSaved, handleDeleted,
   } = useInfoPage({ tmdbId, kind, validId })
 
-  // The show's seasons as your progress counts them; the newest may still be airing
-  const { seasons, ongoing } = useMemo(() => {
-    const parts = data && !isFilm ? seasonStory(data, realmKey).parts.flat() : []
-    return { seasons: parts.map(p => ({ n: p.season, count: p.n, out: p.out })), ongoing: parts.some(p => p.ongoing) }
-  }, [data, isFilm, realmKey])
+  const { seasons, ongoing } = useMemo(() => (data && !isFilm ? countedSeasons(data, realmKey) : { seasons: [], ongoing: false }), [data, isFilm, realmKey])
   // Your list may not have loaded yet, so the page's own copy is changed too
   const list = {
     ...storyList({ api: API, upsert: entry => { myList.upsert(entry); setExisting(entry) }, idOf: entry => myList.resolve(entry)._id }),

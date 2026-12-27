@@ -177,3 +177,70 @@ for (const { realm, path, api, id, status } of [
     await expect(rows.last()).toContainText('Long 150')
   })
 }
+
+// The + in a row, the smart lists and the phone's menu, the same in every realm
+for (const { realm, api, id, counter, unit, type } of [
+  { realm: 'alfheim', api: 'anime', id: 'anilistId', counter: 'episodes', unit: 'episode' },
+  { realm: 'valhalla', api: 'manga', id: 'anilistId', counter: 'chapters', unit: 'chapter', type: 'Manga' },
+  { realm: 'midgard', api: 'drama', id: 'tmdbId', counter: 'episodes', unit: 'episode', type: 'Kdrama' },
+  { realm: 'jotunheim', api: 'screen', id: 'tmdbId', counter: 'episodes', unit: 'episode' },
+]) {
+  const status = realm === 'valhalla' ? 'Reading' : 'Watching'
+  const entries = [
+    { title: 'Cowboy Bebop', [id]: 1004, type, status, rating: 9, [counter]: { current: 4, total: 26 } },
+    { title: 'Mob Psycho 100', [id]: 1005, type, status: 'Completed', rating: 6, [counter]: { current: 12, total: 12 } },
+  ]
+
+  test(`${realm}: + adds one ${unit}, keeps it, and can be undone`, async ({ page, request, baseURL, signedIn }) => {
+    await seed(request, baseURL, signedIn.token, api, entries)
+    await page.goto(`/${realm}?page=My+List`)
+    const row = page.getByRole('main').getByRole('row').filter({ hasText: 'Cowboy Bebop' })
+    const more = row.getByRole('button', { name: `One more ${unit} of Cowboy Bebop` })
+    await expect(row).toContainText('4 / 26')
+    // Two quick presses both count
+    await more.click()
+    await more.click()
+    await expect(row).toContainText('6 / 26')
+    await page.getByRole('button', { name: 'Undo' }).click()
+    await expect(row).toContainText('5 / 26')
+    await expect(page.getByRole('button', { name: `One more ${unit} of Mob Psycho 100` })).toHaveCount(0)
+    await expect(async () => {
+      const res = await request.get(`${baseURL}/api/media/${api}`, { headers: { Authorization: `Bearer ${signedIn.token}` } })
+      expect((await res.json()).find(e => e.title === 'Cowboy Bebop')[counter].current).toBe(5)
+    }).toPass({ timeout: 10000 })
+    await page.reload()
+    await expect(row).toContainText('5 / 26')
+  })
+
+  test(`${realm}: a smart list is made, shown and cleared; phones have it under More`, async ({ page, request, baseURL, signedIn }) => {
+    await seed(request, baseURL, signedIn.token, api, entries)
+    await page.goto(`/${realm}?page=My+List`)
+    const rows = page.getByRole('main').getByRole('row')
+    await expect(rows.filter({ hasText: 'Mob Psycho 100' })).toBeVisible()
+    const trigger = page.getByRole('button', { name: 'Smart lists' })
+    await trigger.click()
+    await page.keyboard.press('Escape')
+    await expect(page.getByRole('menu')).toHaveCount(0)
+    await expect(trigger).toBeFocused()
+    await trigger.click()
+    await page.getByRole('menuitem', { name: /New smart list/ }).click()
+    const dialog = page.getByRole('dialog')
+    await dialog.getByRole('textbox').first().fill('On the go')
+    await dialog.getByRole('button', { name: status, exact: true }).click()
+    await dialog.getByRole('button', { name: /^(Save|Create)/ }).click()
+    await expect(dialog).toHaveCount(0)
+    await expect(rows.filter({ hasText: 'Cowboy Bebop' })).toBeVisible()
+    await expect(rows.filter({ hasText: 'Mob Psycho 100' })).toHaveCount(0)
+    await page.getByRole('button', { name: 'Clear', exact: true }).click()
+    await expect(rows.filter({ hasText: 'Mob Psycho 100' })).toBeVisible()
+
+    await page.setViewportSize({ width: 390, height: 800 })
+    await page.getByRole('main').getByRole('button', { name: 'More', exact: true }).click()
+    await expect(page.getByRole('menuitem', { name: /Find gaps/ })).toBeVisible()
+    await page.getByRole('menuitemradio', { name: /On the go/ }).click()
+    const cards = page.getByRole('main').getByRole('listitem')
+    await expect(cards.filter({ hasText: 'Cowboy Bebop' })).toBeVisible()
+    await expect(cards.filter({ hasText: 'Mob Psycho 100' })).toHaveCount(0)
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0)
+  })
+}

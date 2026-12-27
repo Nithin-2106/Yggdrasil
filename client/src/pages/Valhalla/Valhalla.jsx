@@ -142,6 +142,9 @@ export default function Valhalla() {
     else handleNavigate('Dashboard')
   }
 
+  // Pages that bring their own heading (My List only when it's yours to see)
+  const ownTitle = isStory || activePage === 'Info' || (activePage === 'My List' && (user || loading || listDialogOpen))
+
   // Which navbar entry is lit (Archive and Compare light Discover)
   const navActive =
     activePage === 'My List'  ? 'myList' :
@@ -193,7 +196,7 @@ export default function Valhalla() {
           ? `calc(92px + ${SAFE_TOP}) max(16px, env(safe-area-inset-right, 0px)) 64px max(16px, env(safe-area-inset-left, 0px))`
           : `calc(112px + ${SAFE_TOP}) 44px 96px`,
       }}>
-        {!isStory && activePage !== 'Info' && <PageTitle activePage={activePage} />}
+        {!ownTitle && <PageTitle activePage={activePage} />}
 
         <ErrorBoundary
           key={ID_PAGES.includes(activePage) ? `${activePage}-${selectedMangaId}` : activePage}

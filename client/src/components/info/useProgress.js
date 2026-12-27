@@ -16,6 +16,7 @@ import { placeIn, placePatch, stepTo } from './progress'
 export function useProgress(title, entry, list) {
   const [line] = useState(createSaveLine)
   const now = useRef(entry)
+  const undoLast = useRef(null) // a message may still be about the press before the last
   useLayoutEffect(() => { now.current = entry })
   if (!title || !entry) return null
 
@@ -31,7 +32,8 @@ export function useProgress(title, entry, list) {
     const { current } = patch[title.counter]
     const finished = patch.status === 'Completed'
     const text = finished ? 'Finished! It’s in Completed now' : `${title.unit} ${current}${patch.season ? ` of season ${patch.season.current}` : ''}: saved`
-    change(from, patch, { text, undo: () => change(now.current?._id === from._id ? now.current : from, undoPatch(from, patch)) })
+    undoLast.current = () => change(now.current?._id === from._id ? now.current : from, undoPatch(from, patch))
+    change(from, patch, { text, undo: () => undoLast.current() })
   }
   return {
     unit: title.unit, verb: title.verb, ...placeIn(title, entry),
