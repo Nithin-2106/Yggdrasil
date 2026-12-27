@@ -1,32 +1,27 @@
-// "Your history" for one list entry on an Info page: when you started, each
-// stretch of episodes or chapters, status changes and ratings.
+// Your history of one title, in "My record": when you started, each stretch
+// of episodes or chapters, status changes and ratings.
 import { useEffect, useMemo, useState } from 'react'
-import { fetchHistory, deleteHistoryEvent, describeEvent, mergeRuns } from '../utils/history'
-import { fullDate, relativeTime } from '../utils/display'
-import { isOfflineId } from '../utils/offline'
-import { themeVars } from './featureTheme'
-import { I } from './FeatureIcons'
-import './Features.css'
+import { fetchHistory, deleteHistoryEvent, describeEvent, mergeRuns } from '../../utils/history'
+import { fullDate, relativeTime } from '../../utils/display'
+import { I } from '../FeatureIcons'
 
 const SHOWN = 8
 
-/** realm, entryId: the list entry's _id. Renders nothing without one. */
-export default function EntryHistory({ realm, entryId, theme }) {
+/** realm, entryId: the list entry's _id (a saved one, not one still offline) */
+export default function EntryHistory({ realm, entryId }) {
   const [state, setState] = useState({ loading: true, events: [], more: false, error: '' })
   const [all, setAll] = useState(false)
   const [armed, setArmed] = useState(null)
   const [tick, setTick] = useState(0)
-  const usable = entryId && !isOfflineId(entryId)
 
   useEffect(() => {
-    if (!usable) return undefined
     let live = true
     setState(s => (s.loading ? s : { ...s, loading: true, error: '' }))
     fetchHistory({ realm, entryId, limit: 500 })
       .then(r => { if (live) setState({ loading: false, events: r.events, more: r.more, error: '' }) })
       .catch(() => { if (live) setState(s => ({ ...s, loading: false, error: 'Couldn’t load your history.' })) })
     return () => { live = false }
-  }, [realm, entryId, usable, tick])
+  }, [realm, entryId, tick])
 
   // Refresh after a save on this page.
   useEffect(() => {
@@ -48,8 +43,6 @@ export default function EntryHistory({ realm, entryId, theme }) {
     return { first: oldest.at, finished: finished?.at || null, days, sessions }
   }, [state.events, state.more])
 
-  if (!usable) return null
-
   const remove = async ev => {
     if (armed !== ev._id) { setArmed(ev._id); return }
     setArmed(null)
@@ -63,38 +56,31 @@ export default function EntryHistory({ realm, entryId, theme }) {
 
   const shown = all ? events : events.slice(0, SHOWN)
   return (
-    <section className="yf yf-panel" style={themeVars(theme)} aria-labelledby={`hist-${entryId}`}>
-      <div className="yf-panel-h">
-        <span className="yf-rune" aria-hidden="true">ᛞ</span>
-        <div>
-          <h2 className="yf-title" id={`hist-${entryId}`}>Your history</h2>
-          {summary && (
-            <p className="yf-sub">
-              First logged {fullDate(summary.first)}
-              {summary.finished && <> · finished {fullDate(summary.finished)}{summary.days ? ` (${summary.days} ${summary.days === 1 ? 'day' : 'days'})` : ''}</>}
-              {summary.sessions > 0 && <> · {summary.sessions} {summary.sessions === 1 ? 'session' : 'sessions'}</>}
-            </p>
-          )}
-        </div>
-      </div>
-      {state.loading && <p className="yf-note" role="status">Reading the runes…</p>}
-      {state.error && <p className="yf-error" role="alert">{state.error}</p>}
+    <section className="ip-hist" aria-label="My history">
+      {summary && (
+        <p>
+          First logged {fullDate(summary.first)}
+          {summary.finished && <> · finished {fullDate(summary.finished)}{summary.days ? ` (${summary.days} ${summary.days === 1 ? 'day' : 'days'})` : ''}</>}
+          {summary.sessions > 0 && <> · {summary.sessions} {summary.sessions === 1 ? 'session' : 'sessions'}</>}
+        </p>
+      )}
+      {state.loading && !events.length && <p role="status">Reading the runes…</p>}
+      {state.error && <p role="alert">{state.error}</p>}
       {!state.loading && !state.error && events.length === 0 && (
-        <p className="yf-empty">Nothing logged yet. Progress, status changes and ratings you save from now on appear here.</p>
+        <p>Nothing logged yet. Progress, status changes and ratings you save from now on appear here.</p>
       )}
       {events.length > 0 && (
-        <ol className="yf-hist">
+        <ol>
           {shown.map(ev => (
             <li key={ev._id}>
-              <span className={`yf-hist-dot is-${ev.kind}`} aria-hidden="true" />
-              <span className="yf-hist-txt">
-                <b>{describeEvent(ev)}</b>
+              <span>
+                {describeEvent(ev)}
                 <time dateTime={new Date(ev.at).toISOString()} title={fullDate(ev.at)}>{relativeTime(ev.at)} · {new Date(ev.at).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' })}</time>
               </span>
               {!ev.merged && (
                 <button
                   type="button"
-                  className={`yf-icon-btn${armed === ev._id ? ' is-armed' : ''}`}
+                  className={armed === ev._id ? 'is-armed' : undefined}
                   onClick={() => remove(ev)}
                   onBlur={() => setArmed(a => (a === ev._id ? null : a))}
                   aria-label={armed === ev._id ? 'Tap again to remove this line' : `Remove “${describeEvent(ev)}” from your history`}
@@ -106,7 +92,7 @@ export default function EntryHistory({ realm, entryId, theme }) {
         </ol>
       )}
       {events.length > SHOWN && (
-        <button type="button" className="yf-btn is-small" style={{ justifySelf: 'start' }} onClick={() => setAll(v => !v)}>
+        <button type="button" className="ip-link" aria-expanded={all} onClick={() => setAll(v => !v)}>
           {all ? 'Show less' : `Show all ${events.length}`}
         </button>
       )}

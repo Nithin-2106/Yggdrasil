@@ -1,4 +1,4 @@
-// A section of the Info page under its carved heading
+// A section of a character's or person's page under its carved heading
 import { useId } from 'react'
 
 export default function Section({ look: { C, RuneStone, KnotRule }, title, rune, count, right, children, ref }) {

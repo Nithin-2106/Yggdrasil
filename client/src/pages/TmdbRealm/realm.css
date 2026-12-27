@@ -59,9 +59,6 @@
 }
 
 /* Touch screens: every control at least 44px */
-@media (pointer: coarse) {
-  .mid-tap { min-height: 44px !important; min-width: 44px; }
-}
 
 @media (prefers-reduced-motion: reduce) {
   .mid-pcard-lift:hover { transform: none; }

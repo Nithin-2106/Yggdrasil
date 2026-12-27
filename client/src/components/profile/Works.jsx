@@ -2,7 +2,7 @@
 // narrow it down, a grid (or a sideways row) and more on request
 import { useIsCompact } from '../../hooks/useMediaQuery'
 import Rail from '../Rail'
-import Section from '../info/Section'
+import Section from './Section'
 
 /** filters: { label, value, onChange, options: [{ value, label, count }] } */
 function Filters({ filters: { label, value, onChange, options } }) {

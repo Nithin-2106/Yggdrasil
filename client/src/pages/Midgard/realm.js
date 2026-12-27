@@ -34,7 +34,7 @@ export const midgard = createRealm({
   },
   words: {
     realmLine: 'Realm of Mortals · Drama',
-    series: 'drama', film: 'Film', films: 'films', Films: 'Films',
+    film: 'Film', films: 'films', Films: 'Films',
     all: 'dramas',
     seeList: 'See all: your drama list',
     top10Tabs: 'Top 10 region',

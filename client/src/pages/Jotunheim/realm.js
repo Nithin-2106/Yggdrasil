@@ -31,7 +31,7 @@ export const jotunheim = createRealm({
   },
   words: {
     realmLine: 'Realm of Giants · Cinema',
-    series: 'series', film: 'Movie', films: 'movies', Films: 'Movies',
+    film: 'Movie', films: 'movies', Films: 'Movies',
     all: 'series and movies',
     seeList: 'See all: your list',
     top10Tabs: 'Top 10 of',

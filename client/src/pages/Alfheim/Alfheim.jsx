@@ -36,7 +36,6 @@ const pageTo = page => `/alfheim?${new URLSearchParams({ page })}`
 function PageTitle({ activePage }) {
   const title =
     activePage === 'Search' ? 'SEARCH'     :
-    activePage === 'Info'   ? 'ANIME INFO' :
     activePage === 'Person' ? 'PERSON'     :
     activePage.toUpperCase()
 
@@ -183,7 +182,7 @@ export default function Alfheim() {
           ? `calc(92px + ${SAFE_TOP}) max(16px, env(safe-area-inset-right, 0px)) 64px max(16px, env(safe-area-inset-left, 0px))`
           : `calc(112px + ${SAFE_TOP}) 44px 96px`,
       }}>
-        {!isStory && <PageTitle activePage={activePage} />}
+        {!isStory && activePage !== 'Info' && <PageTitle activePage={activePage} />}
 
         <ErrorBoundary
           key={ID_PAGES.includes(activePage) ? pageKey : activePage}

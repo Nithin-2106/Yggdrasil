@@ -3,7 +3,6 @@ import { useAniListBusy } from '../../hooks/useAniListBusy'
 import { themeVars } from '../featureTheme'
 import '../Features.css'
 import '../carved.css'
-import '../info/Info.css'
 import './Profile.css'
 
 export function BackButton({ onBack }) {

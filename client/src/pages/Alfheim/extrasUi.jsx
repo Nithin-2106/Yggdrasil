@@ -12,14 +12,6 @@ import { detectAnimeFormat } from '../../utils/anilistAnimeSearch'
 import { titleOf, yearOf, scoreOf } from './extrasUtil'
 import './extras.css'
 
-export function ChevronIcon({ dir = 1, size = 14 }) {
-  return (
-    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-      <path d={dir < 0 ? 'M15 5l-7 7 7 7' : 'M9 5l7 7-7 7'} />
-    </svg>
-  )
-}
-
 function ImageFallback({ size = 26 }) {
   return (
     <div style={{ width: '100%', height: '100%', display: 'grid', placeItems: 'center', background: `radial-gradient(circle at 50% 40%, ${C.surfaceHover}, ${C.bg})` }}>

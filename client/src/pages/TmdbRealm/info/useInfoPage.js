@@ -141,6 +141,6 @@ export function useInfoPage({ tmdbId, kind, validId }) {
     myList, user, signIn,
     data, credits, images, videos, keywords, loading, missing, origSynopsis,
     entryKnown, myEntry, retry, lookupFailed, retryLookup,
-    showModal, modalEntry, openModal, closeModal, handleConflict, handleSaved, handleDeleted,
+    setExisting, showModal, modalEntry, openModal, closeModal, handleConflict, handleSaved, handleDeleted,
   }
 }

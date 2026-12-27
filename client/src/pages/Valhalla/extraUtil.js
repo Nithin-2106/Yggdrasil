@@ -1,6 +1,5 @@
 // Small helpers shared by Valhalla's newer pages (characters, people,
 // spotlight): the reader's 18+ choice, roles.
-import { useEffect, useRef, useState } from 'react'
 import { readAdultPref } from './adultPref'
 import { getCover } from '../../utils/anilistSearch'
 
@@ -36,21 +35,4 @@ export function mergeRoles(groups) {
   if (set.has('Story')) return 'Story'
   if (set.has('Art')) return 'Art'
   return 'Other'
-}
-
-/** `[ref, visible]`: visible turns true once the element is near the screen. */
-export function useWhenVisible(margin = '300px') {
-  const ref = useRef(null)
-  const [visible, setVisible] = useState(false)
-  useEffect(() => {
-    if (visible) return undefined
-    const el = ref.current
-    if (!el || typeof IntersectionObserver === 'undefined') { setVisible(true); return undefined }
-    const io = new IntersectionObserver(entries => {
-      if (entries.some(e => e.isIntersecting)) setVisible(true)
-    }, { rootMargin: margin })
-    io.observe(el)
-    return () => io.disconnect()
-  }, [visible, margin])
-  return [ref, visible]
 }

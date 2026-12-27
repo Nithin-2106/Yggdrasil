@@ -10,11 +10,11 @@
 //   about       { tokens, length }
 import { useState } from 'react'
 import { themeVars } from '../featureTheme'
-import Section from '../info/Section'
+import Section from './Section'
 import RichText from './RichText'
 import { BackButton } from './ProfileStates'
+import '@fontsource/metamorphous/400.css'
 import '../carved.css'
-import '../info/Info.css'
 import '../archive/Archive.css'
 import './Profile.css'
 

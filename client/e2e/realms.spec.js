@@ -59,6 +59,50 @@ for (const realm of REALMS) {
       }
     })
 
+    test('Info: every tab opens, and your place moves by button and by episode', async ({ page, signedIn: _ }) => {
+      const unit = realm.active === 'Reading' ? 'Chapter' : 'Episode'
+      await page.goto(`${realm.path}?page=Info&id=${realm.infoId}`)
+      const main = page.getByRole('main')
+      const tabs = main.getByRole('tab')
+      await expect(tabs.first()).toHaveAttribute('aria-selected', 'true')
+      const names = await tabs.evaluateAll(els => els.map(el => el.id))
+      for (const id of names.slice(1)) {
+        await main.locator(`#${id}`).click()
+        await expect(main.locator(`#${id}`)).toHaveAttribute('aria-selected', 'true')
+        await expect(main.getByRole('tabpanel').locator('.ip-card').first()).toBeVisible()
+      }
+      // The open tab is in the link, so it is there again after a reload
+      await expect(page).toHaveURL(/tab=/)
+      await page.reload()
+      await expect(main.locator(`#${names.at(-1)}`)).toHaveAttribute('aria-selected', 'true')
+
+      await main.getByRole('button', { name: '+ Add to My List' }).click()
+      const dialog = page.getByRole('dialog')
+      await dialog.getByRole('radio', { name: realm.active, exact: true }).check()
+      await dialog.getByRole('spinbutton', { name: realm.progress }).fill('3')
+      await dialog.getByRole('button', { name: 'Add to my list' }).click()
+      await expect(dialog).toBeHidden()
+
+      const step = main.locator('.ip-step')
+      await expect(step).toContainText(`${unit} 3`)
+      await step.getByRole('button').last().click()
+      await expect(step).toContainText(`${unit} 4`)
+      await page.getByRole('button', { name: 'Undo' }).click()
+      await expect(step).toContainText(`${unit} 3`)
+
+      if (names.includes('ip-tab-episodes')) {
+        await main.locator('#ip-tab-episodes').click()
+        await main.getByRole('button', { name: 'Mark watched: episode 5', exact: true }).click()
+        await expect(step).toContainText(`${unit} 5`)
+        await main.getByRole('button', { name: 'Watched: episode 5', exact: true }).click()
+        await expect(step).toContainText(`${unit} 4`)
+      }
+      // It is saved
+      const place = names.includes('ip-tab-episodes') ? 4 : 3
+      await page.reload()
+      await expect(step).toContainText(`${unit} ${place}`)
+    })
+
     test('Story map: opened from Info, it keeps your place in My List', async ({ page, signedIn: _ }) => {
       const [unit, verb] = realm.active === 'Reading' ? ['chapter', 'Read'] : ['episode', 'Watched']
       await page.goto(`${realm.path}?page=Info&id=${realm.infoId}`)
@@ -117,7 +161,7 @@ for (const realm of REALMS) {
       const main = page.getByRole('main')
       await main.getByRole('link', { name: realm.title, exact: true }).first().click()
       await expect(page).toHaveURL(new RegExp(`page=Info.*id=${realm.infoId}`))
-      await expect(main.getByRole('heading', { level: 2, name: new RegExp(`^${escape(realm.title)}`) })).toBeVisible()
+      await expect(main.getByRole('heading', { level: 1, name: new RegExp(`^${escape(realm.title)}`) })).toBeVisible()
 
       // Add it with a status, progress and score
       await main.getByRole('button', { name: '+ Add to My List' }).click()

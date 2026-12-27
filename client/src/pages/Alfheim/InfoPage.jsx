@@ -3,39 +3,39 @@
 import { useState, useCallback } from 'react'
 import { useNavigate, useLocation } from 'react-router-dom'
 import { useAuth } from '../../context/AuthContext'
-import { useIsCompact } from '../../hooks/useMediaQuery'
 import { usePageTitle } from '../../hooks/usePageTitle'
 import { detectAnimeFormat, getTitle, getYear, getCover, formatScore, formatStatus, formatSource } from '../../utils/anilistAnimeSearch'
 import { anilistPosterProps } from '../../utils/display'
 import { anilistLinks } from '../../utils/whereToWatch'
 import { compareWithHref } from '../../utils/compare'
 import InfoView from '../../components/info/InfoView'
+import Episodes from '../../components/info/Episodes'
 import { InfoSkeleton, InfoLost } from '../../components/info/InfoStates'
-import { anilistDateToString, cleanDescription, orderCharacters, anilistTags, relatedTitles, progressOf } from '../../components/info/infoFormat'
-import EntryHistory from '../../components/EntryHistory'
-import WhereToWatch from '../../components/WhereToWatch'
+import { useProgress } from '../../components/info/useProgress'
+import { anilistDateToString, cleanDescription, orderCharacters, anilistTags, relatedTitles, howMany, votes } from '../../components/info/infoFormat'
 import { storyHref } from '../../components/featureTheme'
 import { hasStory } from '../../components/story/anilistStory'
+import { storyList } from '../../components/story/storyList'
 import { C, FORMAT_COLOR } from './theme'
-import { ElvenStar } from './ornaments'
 import { look } from './look'
 import EntryModal from './EntryModal'
 import { BusyNote } from './feedback'
 import { STATUS_CONFIG } from './entryShared'
-import { characterTo, personTo } from './infoLink'
+import { characterTo, infoTo, personTo } from './infoLink'
+import { resolveId, showUndo, upsertEntry, useAnimeList } from './listStore'
 import { useInfoExtras } from './useAlfheimExtras'
-import { EpisodeList, CommunityRecs } from './InfoExtras'
-import { pickStaff, formatRuntime } from './info/infoUtil'
+import { titleOf, yearOf } from './extrasUtil'
+import { pickStaff, formatRuntime, episodeRows } from './info/infoUtil'
 import { useAnimeDetail } from './info/useAnimeDetail'
 import { useOwnEntry } from './info/useOwnEntry'
 
 const capital = s => s.charAt(0).toUpperCase() + s.slice(1).toLowerCase()
+const myList = { ...storyList({ api: '/api/media/anime', upsert: upsertEntry, idOf: resolveId }), toast: showUndo }
 
 export default function InfoPage({ anilistId }) {
   const navigate = useNavigate()
   const location = useLocation()
   const { user, loading: authLoading } = useAuth()
-  const isCompact = useIsCompact()
   // ?id= must be a positive whole number; anything else (missing, "abc",
   // "0") goes straight to the error state instead of loading forever
   const validId = /^[1-9]\d*$/.test(anilistId || '')
@@ -43,6 +43,8 @@ export default function InfoPage({ anilistId }) {
   // alongside the title's own
   const extras = useInfoExtras(validId ? anilistId : null)
   const { data, loading, retry } = useAnimeDetail(anilistId, validId)
+  const { byAnilistId } = useAnimeList()
+  const [now] = useState(() => Date.now())
   // The open form, with the entry captured when it was opened: the live
   // entry goes null if the session ends, and the form must not lose what
   // was typed (or vanish) when it does
@@ -51,6 +53,9 @@ export default function InfoPage({ anilistId }) {
   // neither "Add" nor the entry)
   const { existing, existingReady, lookupFailed, setExisting, fetchExisting, retryLookup } =
     useOwnEntry({ user, authLoading, anilistId, validId })
+  const format = data && detectAnimeFormat(data), isFilm = format === 'Movie'
+  const airing = data?.status === 'RELEASING'
+  const progress = useProgress(data && !isFilm && { counter: 'episodes', active: 'Watching', total: data.episodes, ongoing: airing, unit: 'Episode', verb: 'Watched' }, existing, myList)
 
   usePageTitle(data ? `${getTitle(data)} · Alfheim` : 'Alfheim')
 
@@ -79,38 +84,25 @@ export default function InfoPage({ anilistId }) {
     />
   )
 
-  if (loading) return <InfoSkeleton C={C} note={<BusyNote style={{ marginBottom: 18 }} />} />
-  if (!data) return <InfoLost C={C} Emblem={ElvenStar} path="/alfheim" valid={validId} entry={existing} onRetry={retry} onEdit={openModal}>{entryModal}</InfoLost>
+  if (loading) return <InfoSkeleton look={look} note={<BusyNote style={{ marginBottom: 18 }} />} />
+  if (!data) return <InfoLost look={look} path="/alfheim" valid={validId} entry={existing} onRetry={retry} onEdit={openModal}>{entryModal}</InfoLost>
 
-  const format = detectAnimeFormat(data)
-  const accent = FORMAT_COLOR[format] || C.primary
-  const title = getTitle(data)
-  const cover = getCover(data)
-  const score = formatScore(data.averageScore)
+  const title = getTitle(data), cover = getCover(data), score = formatScore(data.averageScore)
   const titles = [data.title?.english, data.title?.romaji].filter(Boolean)
-  const progress = format === 'Movie' ? null : progressOf(existing?.episodes)
+  const rows = isFilm ? [] : episodeRows(extras.data, now)
+  const upTo = existing?.status === 'Completed' ? Infinity : Number(existing?.episodes?.current) || 0
+  const aired = airing && rows.find(r => !r.out)
 
   const view = {
-    look, accent, title, year: getYear(data),
+    look, realm: 'anime', title, accent: FORMAT_COLOR[format] || C.primary,
     art: { src: data.bannerImage || cover, soft: !data.bannerImage },
-    cover: cover ? anilistPosterProps(data.coverImage, '268px') : null,
-    subtitles: [data.title?.romaji !== title && data.title?.romaji, data.title?.native].filter(Boolean),
-    badges: [
-      { text: format, color: accent },
-      data.status && { text: formatStatus(data.status), live: data.status === 'RELEASING', color: data.status === 'FINISHED' ? undefined : C.primary },
-      data.countryOfOrigin && data.countryOfOrigin !== 'JP' && { text: data.countryOfOrigin, color: C.aurora },
-    ].filter(Boolean),
-    crowd: { from: 'AniList score', score: Number(score) > 0 && score, note: data.favourites > 0 && `${data.favourites.toLocaleString()} favourites` },
-    numbers: [
-      data.popularity > 0 && { label: 'Members', value: data.popularity.toLocaleString() },
-      data.episodes > 0 && { label: 'Episodes', value: data.episodes },
-      data.duration > 0 && { label: 'Length', value: formatRuntime(data.duration, format) },
-    ].filter(Boolean),
-    genres: (data.genres || []).map(g => ({ label: g, to: `/alfheim?${new URLSearchParams({ page: 'Search', genre: g })}` })),
-    credits: [{ label: 'Studio', people: (data.studios?.edges || []).filter(e => e.isMain).map(e => ({ name: e.node.name })) }],
+    cover: cover ? anilistPosterProps(data.coverImage, '232px') : null,
+    subtitles: [data.title?.romaji, data.title?.native],
+    meta: [`Anime ${format.toLowerCase().replace('ova', 'OVA')}`, getYear(data) && String(getYear(data)), !isFilm && howMany(data.episodes, 'episode'), airing && { text: formatStatus(data.status), live: true }],
+    crowd: { from: 'AniList', score: Number(score) > 0 && score },
     mine: {
       state: lookupFailed ? 'failed' : !existingReady ? 'checking' : existing ? 'in' : 'out',
-      entry: existing, status: STATUS_CONFIG[existing?.status], progress: progress && { label: 'Episode', ...progress },
+      entry: existing, status: STATUS_CONFIG[existing?.status], progress,
       times: { label: 'Rewatched', count: existing?.rewatchCount }, on: 'Watching on',
       onOpen: () => (user ? openModal() : signIn()), onRetry: retryLookup,
     },
@@ -118,20 +110,34 @@ export default function InfoPage({ anilistId }) {
     storyTo: hasStory({ ...data, type: 'ANIME' }) && storyHref('anime', anilistId),
     trailers: data.trailer?.id && data.trailer.site === 'youtube' ? [{ key: data.trailer.id }] : [],
     synopsis: { text: cleanDescription(data.description) },
+    genres: (data.genres || []).map(g => ({ label: g, to: `/alfheim?${new URLSearchParams({ page: 'Search', genre: g })}` })),
+    tags: anilistTags(data),
     facts: [
-      { label: 'Source', value: formatSource(data.source) },
+      { label: 'Type', value: { TV: 'TV series', TV_SHORT: 'TV short' }[data.format] || format },
+      { label: 'Status', value: formatStatus(data.status) },
+      { label: 'Episodes', value: data.episodes },
+      { label: 'Length', value: formatRuntime(data.duration, format) },
+      { label: 'Next episode', value: aired && `Episode ${aired.n}, ${aired.day}` },
       { label: 'Season', value: data.season && data.seasonYear && `${capital(data.season)} ${data.seasonYear}` },
       { label: 'Started', value: anilistDateToString(data.startDate) },
       { label: 'Ended', value: anilistDateToString(data.endDate) },
+      { label: 'Source', value: formatSource(data.source) },
+      { label: 'Studio', people: (data.studios?.edges || []).filter(e => e.isMain).map(e => ({ name: e.node.name })) },
+      { label: 'Country', value: data.countryOfOrigin !== 'JP' && data.countryOfOrigin },
+      { label: 'Members', value: data.popularity > 0 && data.popularity.toLocaleString() },
+      { label: 'Favourites', value: data.favourites > 0 && data.favourites.toLocaleString() },
     ],
-    tags: { label: 'Tags', list: anilistTags(data) },
-    where: (
-      <WhereToWatch
-        theme={C} verb="Watch" links={anilistLinks(data.externalLinks)}
-        anime={titles.length ? { titles, year: getYear(data), isMovie: format === 'Movie' } : undefined}
-      />
-    ),
-    parts: <EpisodeList extras={extras} />,
+    where: { links: anilistLinks(data.externalLinks), anime: titles.length ? { titles, year: getYear(data), isMovie: isFilm } : undefined },
+    episodes: rows.length > 0 && {
+      count: rows.length,
+      render: props => (
+        <Episodes
+          {...props} look={look} list={rows} count={rows.length} upTo={upTo} tracking={!!existing}
+          onMark={progress && ((n, watched) => progress.goTo({ season: 0, at: watched ? n - 1 : n }))}
+          note={extras.data.scheduleCut && 'AniList lists more aired episodes than shown here.'}
+        />
+      ),
+    },
     people: [
       {
         title: 'Characters', rune: 'ᛗ',
@@ -146,8 +152,16 @@ export default function InfoPage({ anilistId }) {
       { title: 'Staff', rune: 'ᚾ', items: pickStaff(data).map(({ node, role }, i) => ({ key: `${node?.id}-${i}`, image: node?.image?.large, name: node?.name?.full, sub: role, to: node?.id && personTo(node.id) })) },
     ],
     related: relatedTitles(data),
-    history: existing?._id && <EntryHistory realm="anime" entryId={existing._id} theme={C} />,
-    recs: <CommunityRecs extras={extras} isCompact={isCompact} />,
+    recs: {
+      state: extras.status === 'idle' ? 'ready' : extras.status, onRetry: extras.retry,
+      items: (extras.data?.recommendations || []).map(({ media, rating }) => {
+        const status = byAnilistId.get(media.id)?.status
+        return {
+          key: media.id, to: infoTo(media.id), cover: anilistPosterProps(media.coverImage, '150px'), title: titleOf(media), sub: yearOf(media) && String(yearOf(media)),
+          ...votes(rating, 'viewer'), listed: status && { text: status, color: STATUS_CONFIG[status]?.color },
+        }
+      }),
+    },
   }
   return <InfoView view={view}>{entryModal}</InfoView>
 }

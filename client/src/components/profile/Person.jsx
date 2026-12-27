@@ -1,10 +1,7 @@
-// Characters, cast and staff: the first dozen, the rest on request
-import { useState } from 'react'
+// One face and name on a character's or person's page
 import { Link } from 'react-router-dom'
 
-const FIRST = 12
-
-export function Person({ p, look: { C, Emblem } }) {
+export default function Person({ p, look: { C, Emblem } }) {
   const tag = p.tag || (p.main && 'Main')
   const Top = p.to ? Link : 'div', Sub = p.subTo ? Link : 'span'
   return (
@@ -18,15 +15,5 @@ export function Person({ p, look: { C, Emblem } }) {
       </Top>
       {p.sub && <Sub className="nf-sub" {...(p.subTo ? { to: p.subTo, 'aria-label': p.subLabel } : {})}>{p.sub}</Sub>}
     </li>
-  )
-}
-
-export default function People({ items, what, look }) {
-  const [all, setAll] = useState(false)
-  return (
-    <>
-      <ul className="nf-people">{(all ? items : items.slice(0, FIRST)).map(p => <Person key={p.key} p={p} look={look} />)}</ul>
-      {items.length > FIRST && <button type="button" className="cv-btn nf-all" aria-expanded={all} onClick={() => setAll(a => !a)}>{all ? 'Show fewer' : `Show all ${items.length} ${what}`}</button>}
-    </>
   )
 }

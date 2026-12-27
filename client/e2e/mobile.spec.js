@@ -23,7 +23,7 @@ for (const realm of REALMS) {
       await expectNoSideways(page)
 
       await page.goto(`${realm.path}?page=Info&id=${realm.infoId}`)
-      await expect(page.getByRole('main').getByRole('heading', { level: 2, name: new RegExp(`^${realm.title.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}`) })).toBeVisible()
+      await expect(page.getByRole('main').getByRole('heading', { level: 1, name: new RegExp(`^${realm.title.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}`) })).toBeVisible()
       await expect(page.getByRole('button', { name: '+ Add to My List' })).toBeVisible()
       await expectNoSideways(page)
 
