@@ -1,5 +1,6 @@
-/* Your hall: Profile, sign-in, Account, Year in Review and the public
-   profile. Dark timber by torchlight. Built on SagaShell.css. */
+/* Your hall: sign-in, Account, Year in Review and the public profile. Dark
+   timber by torchlight. Built on SagaShell.css. (Your own profile is in
+   ProfileView.css.) */
 .yp { --sg-bg: #0e0f15; --sg-accent: #ffcf8f; --wood: #24232c; }
 .yp h1 { overflow-wrap: anywhere; }
 .yp-sub { max-width: 34em; font-size: clamp(20px, 1.7vw, 24px); line-height: 1.4; color: #efe4cd; }
@@ -12,32 +13,7 @@
 .yp-hero .sg-title { margin-top: 24px; padding: 0 .1em .08em; font-size: clamp(38px, 5.4vw, 78px); }
 .yp-hero .yp-sub { margin-top: 6px; }
 
-.yp-realms { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: clamp(8px, 2vw, 28px); margin-top: 8px; }
-.yp-realms a { display: block; text-align: center; text-decoration: none; border-radius: 5px; }
-.yp-realms .sg-door { max-width: 290px; margin-inline: auto; }
-.yp-realm { display: grid; line-height: 1.35; color: var(--sg-soft); }
-.yp-realm b { font: 400 clamp(21px, 2vw, 28px)/1.3 var(--head); color: var(--c); transition: text-shadow .3s; }
-.yp-realms a:hover .yp-realm b { text-shadow: 0 0 18px var(--c); }
-.yp-count { font-weight: 700; color: var(--sg-text); }
-
-.yp-now { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 28px clamp(14px, 1.8vw, 26px); margin-top: 24px; }
-.yp-now a { display: grid; text-decoration: none; line-height: 1.25; }
-.yp-now .sg-cover { margin-bottom: 12px; }
-.yp-now b { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
-.yp-now a:hover b { text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 4px; }
-.yp-now a > span:last-child { margin-top: 4px; font-size: 18px; color: var(--c); }
-
 .yp-pair { display: grid; grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr); gap: clamp(24px, 3vw, 40px); }
-.yp-pages { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; margin-top: 20px; }
-.yp-pages a { display: grid; align-content: start; height: 100%; padding: 20px; border-radius: 4px; text-decoration: none; line-height: 1.3; color: var(--sg-soft); background: rgba(6, 6, 10, .38); box-shadow: inset 0 0 0 1px var(--sg-line); transition: background-color .25s, box-shadow .25s; }
-.yp-pages a:hover { background: rgba(6, 6, 10, .6); box-shadow: inset 0 0 0 1px var(--brass); }
-.yp-pages svg { width: 40px; height: 40px; margin-bottom: 12px; color: var(--brass); transition: color .25s, filter .25s; }
-.yp-pages a:hover svg { color: #ffe0a0; filter: drop-shadow(0 0 8px rgba(255, 210, 130, .6)); }
-.yp-pages b { margin-bottom: 4px; font: 400 21px/1.25 var(--head); color: #fbe3ae; }
-.yp-account { display: flex; flex-direction: column; align-items: flex-start; gap: 14px; }
-.yp-account > .sg-btn { margin-top: 8px; }
-.yp-out { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 18px; }
-.yp-out .yp-note { flex-basis: 100%; }
 
 /* ── the great doors ── */
 .sg-main:has(.yp-gate) { padding-bottom: 0; }
@@ -107,10 +83,7 @@
 .yp-strength[data-score="3"] .is-on, .yp-strength[data-score="4"] .is-on { background: #9fe0a8; }
 .yp-strength-label { font-size: 18px; white-space: nowrap; }
 
-@media (max-width: 1000px) {
-  .yp-now { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-  .yp-pair { grid-template-columns: minmax(0, 1fr); }
-}
+@media (max-width: 1000px) { .yp-pair { grid-template-columns: minmax(0, 1fr); } }
 @media (max-width: 959px) {
   .yp-gate { padding-top: 330px; }
   .yp-doors > div { position: relative; height: 360px; min-height: 0; }
@@ -118,8 +91,6 @@
 }
 @media (max-width: 720px) {
   .yp-hero { min-height: 560px; }
-  .yp-realms { grid-template-columns: repeat(2, minmax(0, 1fr)); row-gap: 28px; }
-  .yp-now { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
-@media (max-width: 480px) { .yp-row2 { grid-template-columns: 1fr; } .yp-code { gap: 6px; } .yp-code-box { height: 54px; } .yp-pages a { padding: 16px 14px; } .yp-pages b { font-size: 19px; } }
+@media (max-width: 480px) { .yp-row2 { grid-template-columns: 1fr; } .yp-code { gap: 6px; } .yp-code-box { height: 54px; } }
 @media (prefers-reduced-motion: reduce) { .yp-code-box::after { animation: none !important; } }

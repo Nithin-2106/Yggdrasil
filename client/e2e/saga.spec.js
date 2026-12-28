@@ -154,14 +154,29 @@ test('Oracle: picks can be planned, hidden and brought back; realms switch', asy
   }
 })
 
-test('Profile: the four realms, what is under way, and signing out twice-tapped', async ({ page, request, baseURL, signedIn }) => {
+test('Profile: your numbers, what is under way, your Top 10s and signing out twice-tapped', async ({ page, request, baseURL, signedIn }) => {
   await seed(request, baseURL, signedIn.token)
+  const headers = { Authorization: `Bearer ${signedIn.token}` }
+  await request.get(`${baseURL}/api/animetop10/list`, { headers }) // sets out its ten empty places
+  const put = await request.put(`${baseURL}/api/animetop10/1`, { headers, data: { title: 'Cowboy Bebop', anilistId: 1004 } })
+  expect(put.ok(), await put.text()).toBe(true)
   await page.goto('/profile')
-  await expect(page.getByText('5 titles gathered across the four realms.')).toBeVisible()
+  await expect(page.locator('.hs-words')).toHaveText(/^Gathering stories in four realms since \w+ \d{4}\.$/)
+  await expect(page.locator('.hs-sums')).toHaveText(/5titles gathered3finished2under way0planned9\.0your average score/)
+  await expect(page.getByRole('link', { name: 'Your public page' })).toHaveCount(0) // not shared yet
   await expect(page.getByRole('link', { name: 'Enter Alfheim, anime, 2 titles' })).toHaveAttribute('href', '/alfheim')
   const now = page.getByRole('region', { name: 'In the middle of' })
   await expect(now.getByRole('listitem')).toHaveCount(2)
   await expect(now).toContainText('Episode 4 of 12')
+  const lately = page.getByRole('region', { name: 'Lately' })
+  await expect(lately.getByRole('listitem')).toHaveCount(5)
+  await expect(lately).toContainText('Read chapters 1–5')
+
+  const best = page.getByRole('region', { name: 'Your Top 10s' })
+  await expect(best.getByRole('link', { name: /Cowboy Bebop/ })).toHaveAttribute('href', /^\/alfheim\?/)
+  await best.getByRole('radio', { name: 'Midgard' }).click()
+  await best.getByRole('radio', { name: 'Japanese' }).click()
+  await expect(best).toContainText('No Japanese Top 10 here yet.')
   const out = page.getByRole('button', { name: 'Sign out', exact: true })
   await out.click()
   await expect(page.getByRole('button', { name: 'Tap again to sign out' })).toBeVisible()
