@@ -100,8 +100,6 @@
 .sg .sg-btn.is-solid { --rim: linear-gradient(180deg, #fff3cc, #d9a552 55%, #ffe7a9); }
 .sg .sg-btn:disabled { opacity: .55; cursor: default; }
 .sg-btn svg { width: 18px; height: 18px; }
-.sg .sg-btn.is-danger { --rim: linear-gradient(180deg, #ff9d96, #a8323a); --heart: #46151a; color: #ffdcda; }
-.sg .sg-btn.is-danger:hover:not(:disabled) { color: #2a0508; }
 
 /* ── a shield with someone's sigil, and the doors of the great hall ── */
 .sg-shield { position: relative; width: clamp(230px, 25vw, 350px); aspect-ratio: 1; text-shadow: none; }

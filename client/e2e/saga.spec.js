@@ -222,12 +222,25 @@ test('Analytics: the stones, the ranges and the realms', async ({ page, request,
   expect(await noSideways(page)).toBeLessThanOrEqual(0)
 })
 
-test('Account and Year in Review: sections, sharing and the public page', async ({ page, request, baseURL, signedIn }) => {
+test('Account and Year in Review: tabs, your name, sharing and the public page', async ({ page, request, baseURL, signedIn }) => {
   await seed(request, baseURL, signedIn.token)
   await page.goto('/account')
-  await page.getByRole('link', { name: 'Backup & import' }).click()
-  await expect(page.getByRole('heading', { name: 'Backup & import' })).toBeFocused()
-  await page.getByRole('switch').first().click()
+  const glance = page.locator('.ac-glance')
+  await expect(glance).toContainText('Private')
+  await expect(glance).toContainText('None yet')
+  // What was typed is still there after a look at another tab
+  const name = `${signedIn.username} II`
+  await page.getByRole('textbox', { name: 'Username' }).fill(name)
+  await page.getByRole('button', { name: /your last saved copy/ }).click()
+  await expect(page).toHaveURL(/tab=backups/)
+  await expect(page.getByRole('heading', { name: 'Saved copies' })).toBeVisible()
+  await expect(page.getByRole('textbox', { name: 'Username' })).toBeHidden()
+  await page.getByRole('tab', { name: 'Profile' }).click()
+  await expect(page.getByRole('textbox', { name: 'Username' })).toHaveValue(name)
+  await page.getByRole('button', { name: 'Save name' }).click()
+  await expect(page.getByText('Saved.', { exact: true })).toBeVisible()
+  await page.getByRole('switch', { name: 'Public profile' }).click()
+  await expect(glance).toContainText('Public')
   const link = page.getByRole('link', { name: /\/u\// })
   await expect(link).toBeVisible()
   const shared = await link.getAttribute('href')
@@ -246,7 +259,7 @@ test('Backups: save a copy, lose a title, bring it back, and go back completely'
   await seed(request, baseURL, signedIn.token)
   const headers = { Authorization: `Bearer ${signedIn.token}` }
   const list = async realm => (await (await request.get(`${baseURL}/api/media/${realm}`, { headers })).json())
-  await page.goto('/account')
+  await page.goto('/account?tab=backups')
   await page.getByRole('button', { name: 'Back up now' }).click()
   await expect(page.getByText('A copy of everything is saved.')).toBeVisible()
   await expect(page.getByRole('list', { name: 'Saved copies' })).toContainText('5 titles')
@@ -265,11 +278,13 @@ test('Backups: save a copy, lose a title, bring it back, and go back completely'
   // The same from a file, all the way back
   const file = await (await request.get(`${baseURL}/api/account/export`, { headers })).json()
   file.anime = file.anime.filter(e => e.title !== 'Later one')
+  await page.getByRole('tab', { name: 'Import' }).click()
   await page.locator('input[type=file]').setInputFiles({ name: 'yggdrasil-backup.txt', mimeType: 'text/plain', buffer: Buffer.from(JSON.stringify(file)) })
   await page.getByRole('radio', { name: /Go back to it completely/ }).click()
   await page.getByRole('button', { name: 'Bring it back' }).click()
   await expect(page.getByText('Done. Everything is as it was, with 5 titles.')).toBeVisible()
   expect((await list('anime')).map(e => e.title)).toEqual(['Cowboy Bebop', 'Mob Psycho 100'])
+  await page.getByRole('tab', { name: 'Backups' }).click()
   await expect(page.getByRole('list', { name: 'Saved copies' })).toContainText('Saved before going back')
 })
 

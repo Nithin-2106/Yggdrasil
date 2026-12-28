@@ -26,7 +26,7 @@ const PAGES = [
   { label: 'Chronicle', hint: 'Everything you watched and read', to: '/chronicle', rune: 'ᛞ', words: 'history log activity timeline streak calendar' },
   { label: 'Analytics', hint: 'Stats and charts', to: '/analytics', rune: 'ᚨ', words: 'stats charts numbers tags' },
   { label: 'Year in Review', hint: 'Your saga of the year', to: '/review', rune: 'ᛃ', words: 'year review recap wrapped' },
-  { label: 'Account settings', hint: 'Password, email, backup', to: '/account', rune: 'ᚱ', words: 'settings password email export import backup delete' },
+  { label: 'Account settings', hint: 'Password, email, backups', to: '/account', rune: 'ᚱ', words: 'settings password email export import backup delete' },
   { label: 'Profile', hint: 'Your legend', to: '/profile', rune: 'ᛗ', words: 'profile sign in sign out' },
 ]
 

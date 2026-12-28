@@ -41,9 +41,9 @@ export function Note({ kind = 'error', children }) {
   return <p className={`yp-note is-${kind}`} role={kind === 'error' ? 'alert' : 'status'}>{children}</p>
 }
 
-export function SubmitButton({ busy, busyLabel, children, className = 'is-solid', disabled }) {
+export function SubmitButton({ busy, busyLabel, children, disabled }) {
   return (
-    <button type="submit" className={`sg-btn ${className}`} disabled={busy || disabled} aria-busy={busy || undefined}>
+    <button type="submit" className="sg-btn is-solid" disabled={busy || disabled} aria-busy={busy || undefined}>
       {busy ? busyLabel : children}
     </button>
   )

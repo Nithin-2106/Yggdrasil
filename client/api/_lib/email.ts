@@ -101,8 +101,8 @@ export function sendBackupEmail(to: string, file: string, at: Date, titles: numb
   const fits = Buffer.byteLength(file) <= MAX_ATTACHED
   const lines = [
     `Your lists on ${day}: ${titles.toLocaleString('en')} ${titles === 1 ? 'title' : 'titles'}, with your ratings, reviews, Top 10s, smart lists and history.`,
-    fits ? 'Keep the attached file somewhere safe. To bring it back, open Account, then Backup & import, and choose the file.'
-      : 'The file is too big to email now. Download it from Account, then Backup & import.',
+    fits ? 'Keep the attached file somewhere safe. To bring it back, open Account, then Import, and choose the file.'
+      : 'The file is too big to email now. Download it from Account, then Backups.',
     'It holds your private reviews and ratings, so don’t pass it on. You can turn these emails off on the same page.',
   ]
   return send(to, {
