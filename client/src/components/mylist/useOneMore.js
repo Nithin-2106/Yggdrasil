@@ -2,6 +2,7 @@
 // once, in turn (story/saveLine.js), with an Undo.
 import { useLayoutEffect, useRef, useState } from 'react'
 import { useStableCallback } from '../../hooks/useStableCallback'
+import { isOfflineId } from '../../utils/offline'
 import { createSaveLine } from '../story/saveLine'
 import { undoPatch } from '../story/storyModel'
 import { placeIn, placePatch, stepTo } from '../info/progress'
@@ -38,6 +39,9 @@ export const nearEnd = (entry, counter) => {
   return !!total && Math.floor(current) + 1 >= total
 }
 
+// One added offline has a new id once it has synced
+const sameTitle = (a, b) => isOfflineId(b._id) && ['anilistId', 'tmdbId'].some(k => b[k] != null && String(a[k]) === String(b[k])) && (a.tmdbKind || '') === (b.tmdbKind || '')
+
 /**
  * steps    { counter, list, about(entry) }: `list` as in info/useProgress.js;
  *          `about` asks the catalogue for { total, ongoing, seasons? }
@@ -51,7 +55,7 @@ export function useOneMore({ counter, list, about }, { active, unit, entries }) 
   const [undos] = useState(() => new Map())
   const live = useRef(entries)
   useLayoutEffect(() => { live.current = entries })
-  const now = entry => live.current.find(e => e._id === entry._id) || entry
+  const now = entry => live.current.find(e => e._id === entry._id) || live.current.find(e => sameTitle(e, entry)) || entry
 
   const tell = note => { if (note) list.toast(note.text, note.undo && (async () => { note.undo() })) }
   return useStableCallback(async pressed => {

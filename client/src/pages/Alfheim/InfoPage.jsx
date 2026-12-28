@@ -85,11 +85,11 @@ export default function InfoPage({ anilistId }) {
   )
 
   if (loading) return <InfoSkeleton look={look} note={<BusyNote style={{ marginBottom: 18 }} />} />
-  if (!data) return <InfoLost look={look} path="/alfheim" valid={validId} entry={existing} onRetry={retry} onEdit={openModal}>{entryModal}</InfoLost>
+  if (!data) return <InfoLost look={look} path="/alfheim" valid={validId && data !== false} entry={existing} onRetry={retry} onEdit={openModal}>{entryModal}</InfoLost>
 
   const title = getTitle(data), cover = getCover(data), score = formatScore(data.averageScore)
   const titles = [data.title?.english, data.title?.romaji].filter(Boolean)
-  const rows = isFilm ? [] : episodeRows(extras.data, now)
+  const rows = isFilm ? [] : episodeRows(extras.data, now, data.episodes)
   const upTo = existing?.status === 'Completed' ? Infinity : Number(existing?.episodes?.current) || 0
   const aired = airing && rows.find(r => !r.out)
 

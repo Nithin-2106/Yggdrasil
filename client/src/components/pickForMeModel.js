@@ -85,7 +85,7 @@ export function lengthText(e, realm) {
 /**
  * True when an entry belongs to the chosen source. `smartLists` are the
  * smart lists on offer; a smart list only ever matches titles of its own
- * realm, with the same matcher My List uses for its tab.
+ * realm, with the same matcher My List uses.
  */
 export function inSource(entry, source, smartLists = []) {
   const [kind, ...rest] = String(source || DEFAULT_SOURCE).split(':')

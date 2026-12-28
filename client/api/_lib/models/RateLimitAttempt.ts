@@ -12,7 +12,7 @@ const rateLimitAttemptSchema = new mongoose.Schema<IRateLimitAttempt>({
 }, { timestamps: true })
 
 // TTL cleanup so the collection doesn't grow unbounded. Actual rate-limit
-// counting below uses an explicit `createdAt` time-window query, NOT this
+// counting (rateLimit.ts) uses an explicit `createdAt` time-window query, NOT this
 // index — MongoDB's TTL monitor only sweeps roughly once a minute, so it's
 // housekeeping, not the source of truth for "is this request allowed."
 rateLimitAttemptSchema.index({ expiresAt: 1 }, { expireAfterSeconds: 0 })

@@ -211,6 +211,15 @@ describe('every month', () => {
     expect(mail.sent[0].to).toBe('late@example.com')
   })
 
+  it('picks up what a run that was cut off left claimed, but not what another is doing', async () => {
+    const claimed = ago => M.User.updateOne({ _id: user._id }, { $set: { backupMonth: `2026-01~${Date.now() - ago}` } })
+    await claimed(60_000)
+    expect((await runMonthly({ now: at('01') })).saved).toBe(0)
+    await claimed(2 * 60 * 60_000)
+    expect((await runMonthly({ now: at('01') })).saved).toBe(1)
+    expect((await M.User.findById(user._id)).backupMonth).toBe('2026-01')
+  })
+
   it('tries a failed email again, without a second copy', async () => {
     await act('backup-email', 'PUT', { on: true })
     mail.fail = true

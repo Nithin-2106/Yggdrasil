@@ -16,9 +16,9 @@ import { installOffline } from './utils/offline'
 // Your lists stay readable offline, and changes made offline sync later.
 installOffline()
 
-// Older builds cached personal /api responses for offline use. Drop that
-// cache so no one's list data lingers on a shared device.
-if ('caches' in window) for (const old of ['yggdrasil-api-cache', 'yggdrasil-landing-art']) caches.delete(old).catch(() => {})
+// What older builds cached and nothing uses now: personal /api responses,
+// which mustn't linger on a shared device, and pictures, which take up room.
+if ('caches' in window) for (const old of ['yggdrasil-api-cache', 'yggdrasil-landing-art', 'yggdrasil-cover-images', 'yggdrasil-cover-images-v2']) caches.delete(old).catch(() => {})
 
 // After a deploy, a tab that was already open still runs the old app, whose
 // page files no longer exist on the server — opening a realm then fails and

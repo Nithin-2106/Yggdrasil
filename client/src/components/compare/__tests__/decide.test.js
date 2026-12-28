@@ -55,6 +55,11 @@ describe('choosing between titles', () => {
     const started = entry(10, null, ['Drama'], { status: 'Watching', episodes: { current: 6, total: 12 } })
     expect(run([title(10), title(11)], { entries: [...LIST, started] }).cards[0].left).toBe(144)
   })
+  it('counts the seasons before the one you are in', () => {
+    const seasons = [{ season_number: 0, episode_count: 9 }, { season_number: 1, episode_count: 6 }, { season_number: 2, episode_count: 6 }]
+    const started = entry(10, null, ['Drama'], { status: 'Watching', season: { current: 2 }, episodes: { current: 2, total: 6 } })
+    expect(run([title(10, { add: { seasons } }), title(11)], { entries: [...LIST, started] }).cards[0].left).toBe(288 - 8 * 24)
+  })
   it('gives no choice for one title, and skips one that failed to load', () => {
     expect(run([title(10)]).best).toBeNull()
     expect(run([title(10), { id: '11', kind: 'tv', error: true }]).cards).toHaveLength(1)

@@ -1,6 +1,6 @@
 // The sums behind Analytics, from your lists and your watch/read history.
 // Entries carry `__type`, their realm's key.
-import { dayKey, summariseHistory, unitsOf } from '../../utils/history'
+import { dayKey, isFilmEvent, summariseHistory, unitsOf } from '../../utils/history'
 import { calendarDate } from '../../utils/display'
 
 const AVG_MINUTES = { anime: 24, manga: 5, drama: 65, screen: 45 }
@@ -40,7 +40,7 @@ export function minutesFor(e) {
 /** Tells whether a logged change was to a film. */
 function filmEvents(entries) {
   const films = new Set(entries.filter(isFilm).map(e => String(e._id)))
-  return ev => ev.tmdbKind === 'movie' || films.has(String(ev.entryId))
+  return ev => isFilmEvent(ev) || films.has(String(ev.entryId))
 }
 
 /** Minutes a logged change took. Films count as films, not one episode. */
@@ -108,7 +108,7 @@ export function overview({ entries, events, range, now = new Date() }) {
   const ofFilm = filmEvents(entries)
   const units = manga => logged.filter(ev => (ev.realm === 'manga') === manga && (manga || !ofFilm(ev))).reduce((n, ev) => n + unitsOf(ev), 0)
   const days = done
-    .filter(e => e.dateStarted && e.dateCompleted)
+    .filter(e => e.dateStarted && e.dateCompleted && inRange(finishedAt(e)))
     .map(e => Math.max(1, Math.round((new Date(e.dateCompleted) - new Date(e.dateStarted)) / DAY) + 1))
   const { current, longest } = summariseHistory(events)
   return {
@@ -177,7 +177,9 @@ export function backlogOf({ entries, events, now = Date.now() }) {
   const planned = entries.filter(e => statusOf(e) === 'plan')
   const minutes = eventMinutes(entries)
   const planMinutes = planned.reduce((n, e) => n + (isFilm(e) ? MOVIE_MINUTES[e.__type] || 100 : (totalOf(e) || 12) * AVG_MINUTES[e.__type]), 0)
-  const weekly = events.filter(ev => now - new Date(ev.at) < 90 * DAY).reduce((n, ev) => n + minutes(ev), 0) / 13
+  // Over thirteen weeks, or as long as there has been a history (newest first)
+  const weeks = events.length ? Math.min(13, Math.max(1, (now - new Date(events[events.length - 1].at)) / (7 * DAY))) : 13
+  const weekly = events.filter(ev => now - new Date(ev.at) < 90 * DAY).reduce((n, ev) => n + minutes(ev), 0) / weeks
   return {
     planned: planned.length,
     hours: planMinutes / 60,

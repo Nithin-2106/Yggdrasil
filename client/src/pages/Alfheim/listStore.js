@@ -51,14 +51,7 @@ function load(key, { quiet = false } = {}) {
       // A quick change made while this was in flight is newer than this answer
       if (quiet && state.status === 'ready' && startedAt !== mutationSeq) return load(key, { quiet: true })
       const offline = !!r.fromOfflineCopy
-      let entries = r.data
-      // The device's copy doesn't mark entries edited offline: keep the
-      // "waiting to sync" marks this page already knows about
-      if (offline) {
-        const pending = new Set(state.entries.filter(e => e.pendingSync).map(e => e._id))
-        if (pending.size) entries = entries.map(e => (pending.has(e._id) && !e.pendingSync ? { ...e, pendingSync: true } : e))
-      }
-      setState({ entries, status: 'ready', loadedAt: Date.now(), offline })
+      setState({ entries: r.data, status: 'ready', loadedAt: Date.now(), offline })
       // Changed while the first load was out: ask again, quietly
       if (startedAt !== mutationSeq) load(key, { quiet: true })
     })

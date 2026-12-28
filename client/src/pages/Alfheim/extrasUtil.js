@@ -32,14 +32,14 @@ export function untilText(at, now = Date.now()) {
 
 /**
  * The episode list for the Info page: AniList's airing schedule (what aired
- * and when, what's next) joined with the streaming episodes (titles,
- * thumbnails, links). Sorted by episode number. Each row:
- * { episode, airingAt (ms) | null, aired, next, title, thumbnail, url, site }
+ * and when) joined with the streaming episodes (titles, thumbnails, links).
+ * total: how many episodes there are, when known. Sorted by episode number.
+ * Each row: { episode, airingAt (ms) | null, aired, title, thumbnail, url, site }
  */
-export function buildEpisodes({ schedule = [], streaming = [], now = Date.now() }) {
+export function buildEpisodes({ schedule = [], streaming = [], total = null, now = Date.now() }) {
   const byEp = new Map()
   const row = ep => {
-    if (!byEp.has(ep)) byEp.set(ep, { episode: ep, airingAt: null, aired: null, next: false, title: '', thumbnail: null, url: null, site: '' })
+    if (!byEp.has(ep)) byEp.set(ep, { episode: ep, airingAt: null, aired: null, title: '', thumbnail: null, url: null, site: '' })
     return byEp.get(ep)
   }
   for (const s of schedule) {
@@ -48,11 +48,13 @@ export function buildEpisodes({ schedule = [], streaming = [], now = Date.now() 
     r.airingAt = s.airingAt ? s.airingAt * 1000 : null
     r.aired = r.airingAt ? r.airingAt <= now : null
   }
-  for (const s of streaming) {
-    if (!s) continue
-    const m = /episode\s*(\d+)/i.exec(s.title || '') || /^(\d+)\b/.exec(s.title || '')
-    const ep = m ? Number(m[1]) : null
-    if (!ep) continue
+  const numbered = streaming.filter(Boolean)
+    .map(s => ({ s, ep: Number((/episode\s*(\d+)/i.exec(s.title || '') || /^(\d+)\b/.exec(s.title || ''))?.[1]) || 0 }))
+    .filter(({ ep }) => ep > 0)
+  // Later seasons are sometimes numbered on from the first: those numbers
+  // aren't this title's own, so none of them can be matched
+  const foreign = total > 0 && numbered.some(({ ep }) => ep > total)
+  for (const { s, ep } of foreign ? [] : numbered) {
     const r = row(ep)
     if (r.title) continue // the first source wins
     r.title = String(s.title || '').replace(/^\s*episode\s*\d+\s*[-–:.]?\s*/i, '').trim()
@@ -62,7 +64,5 @@ export function buildEpisodes({ schedule = [], streaming = [], now = Date.now() 
     if (r.aired == null) r.aired = true // a streaming episode is out
   }
   const rows = [...byEp.values()].sort((a, b) => a.episode - b.episode)
-  const next = rows.find(r => r.aired === false)
-  if (next) next.next = true
   return { rows }
 }

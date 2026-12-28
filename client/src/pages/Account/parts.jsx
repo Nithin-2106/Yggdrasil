@@ -33,19 +33,21 @@ const MODES = [
   ['replace', 'Go back to it completely', 'Makes everything exactly as it was then, so titles added since are removed. How things are now is saved first, so you can undo this.'],
 ]
 
-/** Asks how to bring a backup back, then does it. `getWhat` gives what to send. */
-export function RestoreChoice({ label, getWhat, onCancel, onDone }) {
+/** Asks how to bring a backup back, then does it. `getWhat` gives what to send; onBusy(bool) as it starts and ends. */
+export function RestoreChoice({ label, getWhat, onBusy, onCancel, onDone }) {
   const id = useId()
   const [mode, setMode] = useState('missing')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const go = async () => {
-    setBusy(true); setError('')
+    setBusy(true); onBusy?.(true); setError('')
     try {
       onDone(await bringBack(await getWhat(), mode))
     } catch (err) {
       setError(fail(err, 'Couldn’t bring it back. Nothing was changed.'))
       setBusy(false)
+    } finally {
+      onBusy?.(false)
     }
   }
   return (

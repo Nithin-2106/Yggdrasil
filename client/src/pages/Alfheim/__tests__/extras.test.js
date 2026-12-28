@@ -2,7 +2,7 @@ import { describe, it, expect } from 'vitest'
 import { buildEpisodes } from '../extrasUtil'
 
 describe('buildEpisodes', () => {
-  it('joins the schedule with streaming episodes and marks the next one', () => {
+  it('joins the schedule with streaming episodes and says what is out', () => {
     const now = 2_000_000_000_000
     const { rows } = buildEpisodes({
       now,
@@ -11,7 +11,11 @@ describe('buildEpisodes', () => {
     })
     expect(rows.map(r => r.episode)).toEqual([1, 2, 3])
     expect(rows[0]).toMatchObject({ title: 'Start', url: 'https://site.example/1', thumbnail: null, aired: true })
-    expect(rows[1].next).toBe(true)
-    expect(rows[2].next).toBe(false)
+    expect(rows.map(r => r.aired)).toEqual([true, false, false])
+  })
+  it('leaves out streaming episodes numbered on from an earlier season', () => {
+    const streaming = [{ title: 'Episode 12 - Old' }, { title: 'Episode 13 - New' }]
+    expect(buildEpisodes({ streaming, total: 12 }).rows).toEqual([])
+    expect(buildEpisodes({ streaming, total: null }).rows.map(r => r.episode)).toEqual([12, 13])
   })
 })

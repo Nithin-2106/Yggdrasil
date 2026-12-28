@@ -1,5 +1,5 @@
 import { withCache, Uncached } from './apiCache'
-import { anilistFetch } from './anilistClient'
+import { anilistFetch, NOT_FOUND } from './anilistClient'
 import { rankResults, fallbackTerms, anilistTitles, keepRelevant, cleanSearchTerm, ANILIST_RANK } from './searchRank'
 
 const TTL_SEARCH = 5 * 60 * 1000
@@ -237,6 +237,7 @@ export async function fetchAnimeDashboard() {
   }, { persist: true })
 }
 
+/** Resolves the title; null when AniList didn't answer, false when it has no such title. */
 export async function fetchAnimeDetail(id) {
   return withCache(`anilist:anime:detail:${id}`, TTL_DETAIL, async () => {
     const q = `
@@ -316,6 +317,7 @@ export async function fetchAnimeDetail(id) {
     `
     const data = await anilistFetch(q, { id })
     if (!data) throw new Uncached(null)
+    if (data === NOT_FOUND) throw new Uncached(false)
     return data?.Media || null
   })
 }

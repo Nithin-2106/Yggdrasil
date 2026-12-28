@@ -89,7 +89,8 @@ export default function AnalyticsPage() {
   // there are only finish dates
   const hasHours = range !== 'all' && s.hours != null
   const metric = hasHours ? wanted : 'finished'
-  const oldest = histOf.more && hist.length > 0 ? new Date(hist[hist.length - 1].at) : null
+  const begins = histOf.more ? hist[hist.length - 1]?.at : hist.length > 0 && histOf.first
+  const oldest = begins ? new Date(begins) : null
   const partial = !!oldest && (range === 'all' || oldest > rangeStart(range))
 
   return (
@@ -139,7 +140,7 @@ export default function AnalyticsPage() {
             <Roof />
             <div className="an-hall">
               {!noHistory && <Sums s={s} realm={realm} />}
-              {!noHistory && partial && <p className="ip-note an-partial">Your loaded history begins {fullDate(oldest)}{range === 'all' ? '. Hours for all time are estimated from your lists.' : ', so what you logged before then isn’t counted.'}</p>}
+              {!noHistory && partial && <p className="ip-note an-partial">Your {histOf.more ? 'loaded ' : ''}history begins {fullDate(oldest)}{range === 'all' ? '. Hours for all time are estimated from your lists.' : ', so what you watched or read before then isn’t counted.'}</p>}
               <Tabs label="Your numbers" tabs={tabs} open={open} phone={compact} onOpen={openTab} />
               <div className="ip-panel" id="ip-panel" role="tabpanel" aria-labelledby={`ip-tab-${open}`} tabIndex={-1} ref={panel}>
                 {open === 'stand' && <Standing key={realm} entries={entries} events={events} realm={realm} failed={failed} />}

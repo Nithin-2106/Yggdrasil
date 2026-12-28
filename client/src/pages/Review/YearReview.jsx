@@ -60,10 +60,13 @@ export default function YearReview() {
   const asked = Number.isInteger(wanted) && wanted > 1900 && wanted < thisYear ? wanted : thisYear
   const story = useYearEvents(uid, asked)
   const years = useMemo(() => (lists ? yearsOf(lists, story.first) : [thisYear]), [lists, story.first, thisYear])
-  const year = !lists || years.includes(asked) ? asked : thisYear
+  const year = asked, known = !!lists && (!!story.events || story.failed)
+  // A year with nothing in it: this one instead
+  const empty = known && !years.includes(asked)
+  useEffect(() => { if (empty) setParams(prev => { const p = new URLSearchParams(prev); p.delete('year'); return p }, { replace: true }) }, [empty, setParams])
   usePageTitle(`Your ${year} in Review`)
-  const ready = !!lists && (!!story.events || story.failed)
-  const r = useMemo(() => (ready ? reviewOf({ lists, events: story.events, year }) : null), [ready, lists, story.events, year])
+  const ready = known && !empty
+  const r = useMemo(() => (ready ? reviewOf({ lists, events: story.events, year, first: story.first }) : null), [ready, lists, story.events, year, story.first])
 
   if (!loading && !user) return <Navigate to="/profile" replace state={{ from: '/review' }} />
 

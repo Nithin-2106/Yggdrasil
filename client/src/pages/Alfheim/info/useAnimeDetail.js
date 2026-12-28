@@ -1,5 +1,5 @@
 // client/src/pages/Alfheim/info/useAnimeDetail.js
-// The title's AniList data, with Retry
+// The title's AniList data (false when it has no such title), with Retry
 import { useState, useEffect } from 'react'
 import { fetchAnimeDetail } from '../../../utils/anilistAnimeSearch'
 

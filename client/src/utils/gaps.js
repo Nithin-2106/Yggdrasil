@@ -55,6 +55,8 @@ export async function findGaps(entries, { onProgress, signal } = {}) {
     onProgress?.(Math.min(i + BATCH, ids.length), ids.length)
   }
 
+  if (failed && failed === ids.length) throw new Error('AniList didn’t answer')
+
   const nextUp = []
   const skipped = []
   const totals = []

@@ -44,6 +44,9 @@ export async function deleteHistoryEvent(id) {
   await axios.post('/api/account/history-delete', { id })
 }
 
+/** Whether it is about a film, which counts as one, not as an episode. */
+export const isFilmEvent = ev => ev.tmdbKind === 'movie' || !!ev.film
+
 /** One line for an event: "Watched episodes 3–5", "Marked Completed". */
 export function describeEvent(ev) {
   const u = REALM_UNIT[ev.realm] || REALM_UNIT.anime
@@ -53,7 +56,7 @@ export function describeEvent(ev) {
   if (ev.kind === 'progress') {
     const from = Number(ev.from) || 0
     const to = Number(ev.to) || 0
-    if (ev.tmdbKind === 'movie') return to > from ? 'Watched it' : 'Marked it not watched'
+    if (isFilmEvent(ev)) return to > from ? 'Watched it' : 'Marked it not watched'
     if (to < from) return `Went back to ${u.one} ${to}`
     if (to > from && to - from <= 1) return `${u.verb} ${u.one} ${to}`
     if (from === 0) return `${u.verb} ${u.many} 1–${to}`

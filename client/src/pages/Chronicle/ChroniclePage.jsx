@@ -126,6 +126,7 @@ export default function ChroniclePage() {
   if (!loading && !user) return <Navigate to="/profile" replace state={{ from: '/chronicle' }} />
 
   const remove = async ev => {
+    setError('')
     try {
       await deleteHistoryEvent(ev._id)
       setStory(s => ({ ...s, events: s.events.filter(x => x._id !== ev._id) }))
@@ -191,7 +192,7 @@ export default function ChroniclePage() {
               <div className="ip-panel" id="ip-panel" role="tabpanel" aria-labelledby={`ip-tab-${open}`} tabIndex={-1} ref={panel}>
                 {open === 'days' && <Days {...story} />}
                 {open === 'finished' && <Finished key={`${realm}${year}`} titles={titles.filter(t => t.done)} year={year} now={now} />}
-                {open === 'titles' && <Companions key={`${realm}${year}`} titles={titles} />}
+                {open === 'titles' && <Companions key={`${realm}${year}`} titles={titles} now={now} />}
               </div>
             </div>
           </>

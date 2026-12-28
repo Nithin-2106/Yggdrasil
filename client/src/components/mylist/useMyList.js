@@ -61,6 +61,8 @@ export function useMyListView({ realm, list: { entries, signedIn }, statuses, ty
   const smart = (signedIn && smartId && smartLists.lists.find(l => l.id === smartId)) || null
   // One deleted on another device drops out of the URL
   useEffect(() => { if (smartId && smartLists.ready && signedIn && !smart) update({ sl: null }) }, [smartId, smartLists.ready, signedIn, smart, update])
+  // Said out loud: the whole list would look like what the smart list found
+  const smartLost = signedIn && smartId && smartLists.failed ? { onRetry: smartLists.retry, onClear: () => update({ sl: null }) } : null
   const statusParam = params.get('status')
   const status = !smart && statuses.includes(statusParam) ? statusParam : 'All'
   // This Week's "See all" shows two statuses at once
@@ -87,7 +89,7 @@ export function useMyListView({ realm, list: { entries, signedIn }, statuses, ty
 
   const setSearch = q => { setText(q); update({ find: q || null }) }
   return {
-    sort, search, setSearch, tag, status, smart, week, selected, counts, typeCounts, shown,
+    sort, search, setSearch, tag, status, smart, smartLost, week, selected, counts, typeCounts, shown,
     typesNarrowed: selected.length < allTypes.length,
     setStatus: s => update({ status: s === 'All' ? null : s, sl: null }),
     setSmart: id => update({ sl: id || null, status: null }),

@@ -9,7 +9,7 @@ import { API, fail } from './accountApi'
 import { Setting } from './parts'
 import { LOOK } from './look'
 
-const SEEN = ['Your name and your shield', 'Your Top 10s', 'How many titles you have in each realm', 'Your average scores']
+const SEEN = ['Your name, your shield and when you joined', 'Your Top 10s', 'How many titles, episodes and chapters you have in each realm', 'How many you finished, and your average scores']
 const HIDDEN = ['Your lists', 'What you scored or wrote about a title', 'Your history', 'Your email']
 
 export default function ProfileTab({ summary, onSaved }) {

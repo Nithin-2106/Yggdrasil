@@ -23,7 +23,7 @@ export function useFeatureDialog(open, onClose) {
     }
     stack.push(token)
     const before = document.activeElement
-    const focusables = () => [...(ref.current?.querySelectorAll('button:not(:disabled), [href], input:not(:disabled), select:not(:disabled), textarea:not(:disabled), [tabindex]:not([tabindex="-1"])') || [])]
+    const focusables = () => [...(ref.current?.querySelectorAll('button:not(:disabled), [href], input:not(:disabled), select:not(:disabled), textarea:not(:disabled), iframe, [tabindex]:not([tabindex="-1"])') || [])]
       .filter(el => el.offsetParent !== null || el === document.activeElement)
     const t = setTimeout(() => {
       const el = ref.current?.querySelector('[data-autofocus]') || focusables()[0]

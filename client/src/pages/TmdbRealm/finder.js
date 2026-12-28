@@ -113,9 +113,11 @@ export function createTmdbFinder(rules, source, { votes }) {
         if (last < total) next = from + batch
         const raw = [...(first?.results || []), ...await readPages(`discover/${kind}`, params, from + 1, last)]
         // Asked for by status already, so TMDB's word is taken for it
-        return raw.filter(r => inRealm(rules, r)).map(r => ({ ...toItem(r, kind, 0), ...(v.status && { run: v.status }) }))
+        return raw.filter(r => inRealm(rules, r)).map(r => [r.popularity || 0, { ...toItem(r, kind, 0), ...(v.status && { run: v.status }) }])
       }))
-      return { items: unique(parts.flat()), next }
+      // Series and films side by side, the best known of either first (Sort by
+      // orders them its own way later)
+      return { items: unique(parts.flat().sort((a, b) => b[0] - a[0]).map(([, item]) => item)), next }
     },
 
     /**

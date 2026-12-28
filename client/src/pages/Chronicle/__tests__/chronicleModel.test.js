@@ -30,6 +30,20 @@ describe('chronicle', () => {
     expect(totals([ev(0, 'added', null, 'Plan to Watch')]).finished).toBe(0)
   })
 
+  it('leaves out a finish taken back the same day, and one from long before', () => {
+    const slip = [ev(0, 'status', 'Completed', 'Watching', { status: 'Watching' }), ev(0, 'status', 'Watching', 'Completed'), ev(0, 'progress', 0, 1)]
+    expect(totals(slip).finished).toBe(0)
+    expect(companions(slip)[0]).toMatchObject({ done: null, status: 'Watching' })
+    expect(totals([ev(0, 'status', 'Completed', 'Watching'), ev(9, 'status', 'Watching', 'Completed')]).finished).toBe(1) // watched again
+    expect(totals([ev(0, 'added', null, 'Completed', { past: true })]).finished).toBe(0)
+  })
+
+  it('counts an anime film as a movie', () => {
+    const film = ev(0, 'progress', 0, 1, { film: true })
+    expect(totals([film])).toMatchObject({ episodes: 0, movies: 1 })
+    expect(companions([film])[0].film).toBe(true)
+  })
+
   it('draws a whole calendar year, split by realm, leaving out other years', () => {
     const days = yearDays([ev(0, 'progress', 1, 4), ev(0, 'progress', 0, 10, manga), ev(1, 'rating', null, 9), ev(365, 'progress', 0, 5)], 2026, now)
     expect(days).toHaveLength(365)
@@ -37,7 +51,6 @@ describe('chronicle', () => {
     expect(days.filter(d => d.ahead).map(d => d.key)[0]).toBe('2026-12-24')
     const today = days.findIndex(d => d.key === '2026-12-23')
     expect(days[today]).toMatchObject({ key: '2026-12-23', anime: 3, manga: 10, units: 13, episodes: 3, chapters: 10, events: 2 })
-    expect(days[today].titles).toHaveLength(2)
     expect(days[today - 1]).toMatchObject({ units: 0, events: 1 })
     expect(days.reduce((n, d) => n + d.events, 0)).toBe(3)
     const leap = yearDays([], 2024, now)
@@ -69,6 +82,7 @@ describe('chronicle', () => {
     expect(list.map(t => t.title)).toEqual(['A', 'B', 'M']) // C was only planned
     expect(list[0]).toMatchObject({ days: 2, units: 3, rating: 9, first: story[5].at, last: story[0].at, done: story[1].at })
     expect(list[1]).toMatchObject({ days: 1, units: 7, done: null, rating: undefined })
+    expect(list.map(t => t.status)).toEqual(['Completed', '', ''])
   })
 
   it('remembers this date in earlier years only', () => {

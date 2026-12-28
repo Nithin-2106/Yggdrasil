@@ -1,5 +1,6 @@
 // A title found by Search: its cover with your status or a + that plans it
 import { Link } from 'react-router-dom'
+import { workKey } from '../profile/useWorkList'
 
 const SHORT = { 'Plan to Watch': 'Planned', 'Plan to Read': 'Planned' }
 const Plus = () => <svg className="ml-i" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14" /></svg>
@@ -16,7 +17,7 @@ export default function SearchTile({ item, list, poster, Emblem }) {
         {entry && <span className="is-listed" style={{ '--sc': list.STATUS_CONFIG[entry.status]?.color }}>{SHORT[entry.status] || entry.status}</span>}
         {item.score && <span>★ {item.score}</span>}
         {!entry && list.ready && (
-          <button type="button" className="se-plus" onClick={() => list.onAdd(item)} disabled={list.adding.has(item.id)} aria-label={`Add ${item.title} to ${list.plan}`} title={list.plan}><Plus /></button>
+          <button type="button" className="se-plus" onClick={() => list.onAdd(item)} disabled={list.adding.has(workKey(item))} aria-label={`Add ${item.title} to ${list.plan}`} title={list.plan}><Plus /></button>
         )}
       </span>
       <b>{item.title}</b>

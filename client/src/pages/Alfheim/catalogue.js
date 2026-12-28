@@ -2,7 +2,6 @@
 import { createAnilistSource } from '../../components/archive/anilistSource'
 import { createAnilistFinder } from '../../components/search/anilistFinder'
 import { detectAnimeFormat } from '../../utils/anilistAnimeSearch'
-import { C, FORMAT_COLOR } from './theme'
 import { characterTo, infoTo, personTo } from './infoLink'
 
 const TYPES = [
@@ -16,5 +15,5 @@ const TYPES = [
 export const source = createAnilistSource({ mediaType: 'ANIME', types: TYPES, typeOf: detectAnimeFormat, hrefOf: infoTo })
 export const finder = {
   ...createAnilistFinder({ source, mediaType: 'ANIME', types: TYPES, characterTo, personTo }),
-  quickTypes: TYPES.map(({ value, label }) => ({ value, label, color: FORMAT_COLOR[label] || C.primary })),
+  quickTypes: TYPES.map(({ value, label }) => ({ value, label })),
 }

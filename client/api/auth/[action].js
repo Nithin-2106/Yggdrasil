@@ -271,7 +271,7 @@ async function handler(req, res) {
             user.password = undefined
             user.tokenVersion = (user.tokenVersion ?? 0) + 1
           }
-          user.googleId = claims.sub
+          user.googleId ??= claims.sub // (linked already: that Google account still gets in too)
           user.emailVerified = true
           await user.save()
         } else {

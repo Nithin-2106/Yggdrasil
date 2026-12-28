@@ -5,7 +5,7 @@
 //   realm, name
 //   look       its colours and ornaments: { C, glass, Emblem, Filigree }
 //   source     its finder (anilistFinder.js, TmdbRealm/finder.js), with
-//              quickTypes: [{ value, label, color }] for the row of types
+//              quickTypes: [{ value, label }] for the row of types
 //   useList()  its list, as useWorkList gives it, with STATUS_CONFIG
 //   poster(item)   its cover's image props
 //   recents    useRecentSearches(realm)

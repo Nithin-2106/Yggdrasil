@@ -3,7 +3,6 @@
    phone. Colours come from the realm (--yf-*, featureTheme.js). */
 .ip {
   --ip-line: color-mix(in srgb, var(--yf-gold) 13%, transparent);
-  --ip-hard: rgba(255, 255, 255, .17);
   --ip-head: "Metamorphous", "Cinzel", Georgia, serif;
   --ip-caps: "Cinzel", Georgia, serif;
   --ip-rune: "Segoe UI Historic", "Noto Sans Runic", serif;

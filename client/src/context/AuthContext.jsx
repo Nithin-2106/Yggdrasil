@@ -36,6 +36,8 @@ function loginRanOut() {
 // for titles in their lists
 const ACTIVITY = ['ygg:recent-search:', 'ygg:pick:shown', 'ygg:compare:', 'val:latest-ch:', 'mid:tv-slim:']
 function forgetActivity() {
+  // The titles opened lately, as the service worker keeps them (vite.config.js)
+  window.caches?.delete('yggdrasil-tmdb-cache').catch(() => { /* storage blocked */ })
   for (const name of ['localStorage', 'sessionStorage']) {
     try {
       const store = window[name]
@@ -52,7 +54,7 @@ function forgetActivity() {
 async function checkLogin() {
   const sentWith = localStorage.getItem(TOKEN_KEY)
   if (!sentWith) return null
-  const { data } = await axios.get('/api/auth/me')
+  const { data } = await axios.get('/api/auth/me', { timeout: 10_000 })
   if (localStorage.getItem(TOKEN_KEY) !== sentWith) return readCachedUser()
   const { token, ...profile } = data
   if (token) localStorage.setItem(TOKEN_KEY, token)
@@ -209,19 +211,18 @@ export function AuthProvider({ children }) {
         }, { once: true })
         return
       }
-      // A network blip or a cold-start 5xx is retried, then falls back to
-      // the last known profile; only a rejected token signs you out.
+      // A network blip or a cold-start 5xx is retried, and meanwhile you carry
+      // on as the last known profile; only a rejected token signs you out.
       for (const delay of [0, 1500, 4000]) {
         if (delay) await new Promise(r => setTimeout(r, delay))
         if (cancelled) return
         const token = localStorage.getItem(TOKEN_KEY)
         try {
           const profile = await checkLogin()
-          if (profile && !cancelled) setUser(profile)
+          if (profile && !cancelled) show(profile)
           return
         } catch (err) {
-          const status = err.response?.status
-          if (status === 401 || status === 404) {
+          if (err.response?.status === 401) {
             // Another tab signed in while this was on its way: that login stands
             const now = localStorage.getItem(TOKEN_KEY)
             if (now && now !== token) { if (!cancelled) setUser(readCachedUser()); return }
@@ -229,9 +230,11 @@ export function AuthProvider({ children }) {
             setSessionExpired(true)
             return
           }
+          if (cancelled) return
+          setUser(readCachedUser())
+          setLoading(false)
         }
       }
-      if (!cancelled) setUser(readCachedUser())
     }
     check().finally(() => { if (!cancelled) setLoading(false) })
     return () => { cancelled = true }
@@ -261,13 +264,15 @@ export function AuthProvider({ children }) {
   }
 
   // Signing out also wipes the offline copy of your lists and what you
-  // searched, compared and were shown from this device.
+  // searched, compared and were shown from this device. Resolves once the
+  // copy is gone.
   const logout = () => {
-    clearOfflineData()
+    const cleared = clearOfflineData()
     forgetLogin()
     localStorage.removeItem(EXPIRED_USER_KEY)
     forgetActivity()
     setUser(null)
+    return cleared
   }
 
   // Ends the login on every device (the server rejects all older tokens).

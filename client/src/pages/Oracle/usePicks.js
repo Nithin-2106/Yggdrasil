@@ -22,7 +22,7 @@ function fromAniList(realm, c) {
   return {
     key: `${realm}:${item.id}`, realm, item, title: item.title, cover: item.cover || item.thumb, href: infoHref(realm, item.id),
     year: item.year, length: length || (realm === 'anime' && item.format === 'MOVIE' ? 'Film' : ''), score: item.score, from: c.seedTitle, others: (c.seeds || 1) - 1,
-    reason: c.reason, seedCover: c.seedCover, seedRealm: c.seedRealm,
+    seedRealm: c.seedRealm,
   }
 }
 function fromTmdb(c) {

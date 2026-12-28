@@ -1,4 +1,4 @@
-// A title's card in Alfheim's Archive and Search
+// A title's card in Alfheim's Archive
 import ArchiveCard from '../../components/archive/ArchiveCard'
 import { anilistPosterProps } from '../../utils/display'
 import { C, FORMAT_COLOR } from './theme'

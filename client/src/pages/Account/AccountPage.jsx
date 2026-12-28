@@ -65,7 +65,7 @@ export default function AccountPage() {
 
   const parts = summary && {
     profile: <ProfileTab summary={summary} onSaved={u => setSummary(s => ({ ...s, ...u }))} />,
-    security: <SecurityTab summary={summary} onPassword={() => setSummary(s => ({ ...s, hasPassword: true }))} onEmail={load} onBackup={() => openTab('backups')} />,
+    security: <SecurityTab summary={summary} onPassword={() => setSummary(s => ({ ...s, hasPassword: true }))} onEmail={email => setSummary(s => ({ ...s, email }))} onBackup={() => openTab('backups')} />,
     backups: <BackupTab kept={kept} />,
     import: <ImportTab onRestored={kept.load} />,
   }

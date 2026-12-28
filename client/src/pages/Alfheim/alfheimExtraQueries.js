@@ -177,7 +177,6 @@ export async function fetchDashboardExtras() {
       soon: Page(page: 1, perPage: 24) {
         media(type: ANIME, sort: [POPULARITY_DESC], status: NOT_YET_RELEASED, isAdult: false, format_not_in: [MUSIC]) {
           ${CARD}
-          nextAiringEpisode { airingAt episode }
         }
       }
     }`, {}, { ttl: 3 * HOUR, persist: true })

@@ -12,10 +12,10 @@ import { detectAnimeFormat } from '../../utils/anilistAnimeSearch'
 import { titleOf, yearOf, scoreOf } from './extrasUtil'
 import './extras.css'
 
-function ImageFallback({ size = 26 }) {
+function ImageFallback() {
   return (
     <div style={{ width: '100%', height: '100%', display: 'grid', placeItems: 'center', background: `radial-gradient(circle at 50% 40%, ${C.surfaceHover}, ${C.bg})` }}>
-      <ElvenStar size={size} color={C.textDim} strokeWidth={1.2} />
+      <ElvenStar size={26} color={C.textDim} strokeWidth={1.2} />
     </div>
   )
 }
@@ -36,7 +36,7 @@ function TileHover({ color }) {
  * title (defaults to format · year), `badge` sits on the art (top left,
  * defaults to the format), `corner` bottom right (defaults to the score).
  */
-export function MediaTile({ media, width, sub, badge, badgeColor, corner }) {
+export function MediaTile({ media, width, sub, corner }) {
   const fluid = typeof width !== 'number'
   const isCompact = useIsCompact()
   const title = titleOf(media)
@@ -46,13 +46,12 @@ export function MediaTile({ media, width, sub, badge, badgeColor, corner }) {
   const line = sub !== undefined ? sub : [format, year].filter(Boolean).join(' · ')
   const bottom = corner !== undefined ? corner : (score ? `★ ${score}` : null)
   const tone = FORMAT_COLOR[format] || C.primary
-  const top = badge ?? format, topColor = badgeColor || tone
   return (
     <Link to={infoTo(media.id)} className="alf-x-tile alf-x-lift" style={{ width, '--tc': tone }} aria-label={[title, line].filter(Boolean).join(', ')}>
       <div className="alf-x-tile-art" data-rail-art="" style={{ aspectRatio: '2 / 3' }}>
         {media.coverImage ? <img {...anilistPosterProps(media.coverImage, fluid ? '170px' : `${width}px`)} alt="" loading="lazy" /> : <ImageFallback />}
         <div aria-hidden="true" style={{ position: 'absolute', inset: 0, background: 'linear-gradient(180deg, rgba(7,11,22,0.4), transparent 28%, transparent 65%, rgba(7,11,22,0.7))' }} />
-        <span className="alf-x-badge" style={{ top: 7, left: 7, color: topColor, border: `1px solid ${topColor}66` }}>{top}</span>
+        <span className="alf-x-badge" style={{ top: 7, left: 7, color: tone, border: `1px solid ${tone}66` }}>{format}</span>
         <InListChip anilistId={media.id} compact={isCompact} style={{ top: isCompact ? 30 : 33, left: 7 }} />
         {typeof bottom !== 'string' ? bottom : <span className="alf-x-badge" style={{ bottom: 7, right: 7, color: C.gold, border: `1px solid ${C.gold}66` }}>{bottom}</span>}
         <TileHover color={tone} />

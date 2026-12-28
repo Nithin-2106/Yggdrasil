@@ -45,12 +45,17 @@ function fullestDay(events) {
     if (units > (best?.units || 1)) best = { units, at: new Date(`${k}T12:00:00`), list }
   }
   if (!best) return null
-  const lead = [...best.list].sort((a, b) => unitsOf(b) - unitsOf(a))[0]
+  const by = new Map()
+  for (const e of best.list) { const k = `${e.realm}:${e.entryId}`; by.set(k, { e, n: (by.get(k)?.n || 0) + unitsOf(e) }) }
+  const lead = [...by.values()].sort((a, b) => b.n - a.n)[0].e
   return { ...totals(best.list), at: best.at, units: best.units, lead }
 }
 
-/** Everything the page shows of one year. `events` are that year's; null when they couldn't be read. */
-export function reviewOf({ lists, events, year }) {
+/**
+ * Everything the page shows of one year. `events` are that year's (newest
+ * first), or null when they couldn't be read; `first`: when your history began.
+ */
+export function reviewOf({ lists, events, year, first }) {
   const entries = REALM_KEYS.flatMap(realm => (lists[realm] || []).map(e => ({ ...e, realm })))
   const days = new Map((events ? companions(events) : []).map(t => [t.key, t]))
   const spent = e => days.get(`${e.realm}:${e._id}`)?.days || 0
@@ -67,10 +72,14 @@ export function reviewOf({ lists, events, year }) {
     const done = finished.filter(e => e.realm === k)
     return [k, { finished: done.length, added: added.filter(e => e.realm === k).length, mean: mean(done), units: done.reduce((n, e) => n + (isFilm(e) ? 0 : totalOf(e)), 0) }]
   }))
-  // What you logged that year; before your history began, what the titles you finished hold
-  const logged = events?.length ? totals(events) : null
-  const units = logged?.episodes || logged?.chapters || logged?.movies ? { episodes: logged.episodes, chapters: logged.chapters }
-    : { episodes: REALM_KEYS.filter(k => REALM_META[k].unit === 'episodes').reduce((n, k) => n + realms[k].units, 0), chapters: realms.manga.units }
+  // What you logged that year. A history that began later knows only a part of
+  // it: then at least what the titles you finished hold
+  const logged = totals(events || []), whole = !!first && new Date(first) <= new Date(year, 0, 2)
+  const atLeast = (n, held) => (whole ? n : Math.max(n, held))
+  const units = {
+    episodes: atLeast(logged.episodes, REALM_KEYS.filter(k => REALM_META[k].unit === 'episodes').reduce((n, k) => n + realms[k].units, 0)),
+    chapters: atLeast(logged.chapters, realms.manga.units),
+  }
 
   return {
     finished, added, months, realms, units,

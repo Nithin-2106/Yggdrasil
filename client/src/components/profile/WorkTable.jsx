@@ -2,6 +2,7 @@
 // a heading sorts by it. On a narrow screen a row folds up into a small card.
 import { useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
+import { workKey } from './useWorkList'
 import { useMediaQuery } from '../../hooks/useMediaQuery'
 import SerpentScore from '../score/SerpentScore'
 import { Card } from '../info/Carving'
@@ -25,7 +26,7 @@ function Mine({ work, entry, list }) {
   if (entry) return <button type="button" className="pr-plus is-in" onClick={() => list.onEdit(entry)} aria-label={`${title}: ${entry.status}. Edit it`}><i aria-hidden="true">{list.STATUS_CONFIG[entry.status]?.rune}</i></button>
   // "Add" is never offered for one that may be on your list already
   if (!list.ready) return null
-  const busy = list.adding.has(work.id)
+  const busy = list.adding.has(workKey(work))
   return <button type="button" className="pr-plus" aria-disabled={busy} onClick={() => !busy && list.onAdd(work)} aria-label={`Add ${title} to ${list.plan}`}><Plus /></button>
 }
 

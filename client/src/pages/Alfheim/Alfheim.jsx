@@ -156,7 +156,7 @@ export default function Alfheim() {
           {activePage === 'Archive' && (
             <ArchivePage />
           )}
-          {activePage === 'My List' && (user || listEditing) && (
+          {activePage === 'My List' && (user || loading || listEditing) && (
             <MyList onEditingChange={setListEditing} />
           )}
           {activePage === 'My List' && !user && !loading && !listEditing && (

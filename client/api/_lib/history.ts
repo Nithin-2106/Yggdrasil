@@ -20,11 +20,18 @@ function base(realm: Realm, d: Doc) {
     entryId: d._id,
     externalId: (d[EXTERNAL_ID[realm]] as number | null | undefined) ?? null,
     ...(hasTmdbKind(realm) ? { tmdbKind: (d.tmdbKind as string) || 'tv' } : {}),
+    ...(realm === 'anime' && d.format === 'Movie' ? { film: true } : {}),
     title: String(d.title || ''),
     coverImage: String(d.coverImage || ''),
     status: String(d.status || ''),
   }
 }
+
+// Two days, so no time zone makes today look like the past
+const LONG_AGO = 2 * 86400000
+/** Whether it is marked Completed with a finish date that has long gone by. */
+const finishedBefore = (d: Doc, at: Date) => d.status === 'Completed' && !!d.dateCompleted
+  && at.getTime() - new Date(d.dateCompleted as string | Date).getTime() > LONG_AGO
 
 /** Events for one change. `before` is null for a newly added entry. */
 function historyEventsFor(realm: Realm, beforeIn: object | null, afterIn: object, at: Date) {
@@ -32,10 +39,12 @@ function historyEventsFor(realm: Realm, beforeIn: object | null, afterIn: object
   const after = afterIn as Doc
   const b = base(realm, after)
   const events: Record<string, unknown>[] = []
+  // Something you finished long ago wasn't watched on the day you wrote it down
+  const past = before?.status !== 'Completed' && finishedBefore(after, at) ? { past: true } : {}
   if (!before) {
-    events.push({ ...b, kind: 'added', from: null, to: after.status ?? null, at })
+    events.push({ ...b, ...past, kind: 'added', from: null, to: after.status ?? null, at })
     const p = progressOf(realm, after)
-    if (p > 0) events.push({ ...b, kind: 'progress', from: 0, to: p, at })
+    if (p > 0 && !past.past) events.push({ ...b, kind: 'progress', from: 0, to: p, at })
     if (typeof after.rating === 'number') events.push({ ...b, kind: 'rating', from: null, to: after.rating, at })
     return events
   }
@@ -47,8 +56,8 @@ function historyEventsFor(realm: Realm, beforeIn: object | null, afterIn: object
   const newSeason = hasTmdbKind(realm) && s0 != null && s1 != null && s0 !== s1
   const p0 = newSeason ? 0 : progressOf(realm, before)
   const p1 = progressOf(realm, after)
-  if (p1 !== p0) events.push({ ...b, kind: 'progress', from: p0, to: p1, at })
-  if (before.status !== after.status) events.push({ ...b, kind: 'status', from: before.status ?? null, to: after.status ?? null, at })
+  if (p1 !== p0 && !(past.past && !p0)) events.push({ ...b, kind: 'progress', from: p0, to: p1, at })
+  if (before.status !== after.status) events.push({ ...b, ...past, kind: 'status', from: before.status ?? null, to: after.status ?? null, at })
   const r0 = typeof before.rating === 'number' ? before.rating : null
   const r1 = typeof after.rating === 'number' ? after.rating : null
   if (r0 !== r1) events.push({ ...b, kind: 'rating', from: r0, to: r1, at })

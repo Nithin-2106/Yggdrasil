@@ -150,7 +150,8 @@ export function crowdModel(entries, credits, { minGenre = 3 } = {}) {
   const byGenre = [...g.values()]
     .filter(r => r.diffs.length >= minGenre)
     .map(r => ({ genre: r.genre, n: r.diffs.length, offset: mean(r.diffs) }))
-    .filter(r => Math.abs(r.offset - offset) >= 0.4)
+    // (One that comes out level with the crowd isn't a difference)
+    .filter(r => Math.abs(r.offset - offset) >= 0.4 && Math.abs(r.offset) >= 0.05)
     .sort((a, b) => Math.abs(b.offset - offset) - Math.abs(a.offset - offset))
   return { n, ready: true, offset, above, below, agree, byGenre }
 }

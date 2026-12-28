@@ -80,6 +80,7 @@ export default function MyListPage({ realm, list, look, model, types, typeOf, sm
         />
         <Narrowed
           smart={v.smart && { name: v.smart.name, rules: describeRules(v.smart.rules, meta.short), onEdit: () => setSmartEdit(v.smart), onClear: () => v.setSmart(null) }}
+          lost={v.smartLost}
           week={v.week && { label: WEEK_LABEL, onClear: () => v.setStatus('All') }}
           tag={v.tag && { name: v.tag, onClear: () => v.setTag(null) }}
           offline={list.offline && ready}

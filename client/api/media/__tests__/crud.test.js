@@ -186,6 +186,22 @@ describe('createListHandler — POST /api/media/anime', () => {
     expect((await HistoryEvent.find({}).lean()).map(e => [e.kind, e.from, e.to])).toEqual([['progress', 0, 3]])
   })
 
+  it('doesn’t count something finished long ago as watched today, and knows an anime film', async () => {
+    const { recordHistory } = await import('../../_lib/history.js')
+    const { default: HistoryEvent } = await import('../../_lib/models/HistoryEvent.js')
+    const now = Date.parse('2026-12-20T12:00:00Z')
+    const anime = more => ({ _id: new mongoose.Types.ObjectId(), userId: new mongoose.Types.ObjectId(), title: 'A', status: 'Completed', episodes: { current: 12 }, ...more })
+    const told = async (before, after) => {
+      await HistoryEvent.deleteMany({})
+      await recordHistory('anime', before, after, now)
+      return (await HistoryEvent.find({}).sort({ at: 1 }).lean()).map(e => [e.kind, e.to, !!e.past, !!e.film])
+    }
+    expect(await told(null, anime({ dateCompleted: new Date('2019-05-01') }))).toEqual([['added', 'Completed', true, false]])
+    expect(await told(null, anime({ dateCompleted: new Date('2026-12-20') }))).toEqual([['added', 'Completed', false, false], ['progress', 12, false, false]])
+    expect(await told(anime({ status: 'Plan to Watch', episodes: { current: 0 } }), anime({ dateCompleted: new Date('2019-05-01') }))).toEqual([['status', 'Completed', true, false]])
+    expect(await told(null, anime({ status: 'Watching', format: 'Movie', episodes: { current: 1 } }))).toEqual([['added', 'Watching', false, true], ['progress', 1, false, true]])
+  })
+
   it('dates a change synced later by when it was made, when that is believable', async () => {
     const { changedAt } = await import('../../_lib/history.js')
     const { default: HistoryEvent } = await import('../../_lib/models/HistoryEvent.js')

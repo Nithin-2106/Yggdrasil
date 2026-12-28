@@ -1,4 +1,4 @@
-// Saves made on the Story map wait in line: every press shows at once and is
+// Saves made one after another (the Story map, the + buttons) wait in line: every press shows at once and is
 // sent in turn, so quick presses in a row all count. If one can't be saved,
 // those behind it are let go and your list shows what was really kept.
 const FAILED = 'That couldn’t be saved. Check your connection and try again.'

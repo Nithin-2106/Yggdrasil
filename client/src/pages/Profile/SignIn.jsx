@@ -115,11 +115,9 @@ function LoginForm({ onForgot, initialEmail }) {
 // ── Register Form ─────────────────────────────────────────────────────────────
 // Step 1 of sign-up: the details. The server emails a code; the account is
 // created once it's entered (VerifyForm).
-function RegisterForm({ onCodeSent, draft }) {
-  const [username,     setUsername]     = useState(draft?.username || '')
-  const [email,        setEmail]        = useState(draft?.email || '')
-  const [password,     setPassword]     = useState(draft?.password || '')
-  const [confirm,      setConfirm]      = useState(draft?.password || '')
+function RegisterForm({ onCodeSent, draft, setDraft, codeSentFor, onHaveCode }) {
+  const { username, email, password, confirm } = draft
+  const typed = key => e => { const { value } = e.target; setDraft(d => ({ ...d, [key]: value })) }
   const [loading,      setLoading]      = useState(false)
   const [error,        setError]        = useState('')
   const google = useGoogleSignIn(setError)
@@ -138,6 +136,8 @@ function RegisterForm({ onCodeSent, draft }) {
       email:        email.trim().toLowerCase(),
       password,
     }
+    // Nothing changed since the code was sent: it still counts
+    if (JSON.stringify(details) === codeSentFor) { onHaveCode(); return }
     try {
       const res = await axios.post(`${AUTH_API}/register`, details)
       onCodeSent(details, res.data?.expiresInMinutes, res.data?.signupToken)
@@ -154,26 +154,26 @@ function RegisterForm({ onCodeSent, draft }) {
       <GoogleButton mode="signup" onCredential={google.onCredential} disabled={google.busy} />
       <Field
         id="yp-reg-username" label="Username"
-        value={username} onChange={e => setUsername(e.target.value)}
+        value={username} onChange={typed('username')}
         placeholder="What should we call you?" autoComplete="username"
       />
       <Field
         id="yp-reg-email" label="Email" type="email"
-        value={email} onChange={e => setEmail(e.target.value)}
+        value={email} onChange={typed('email')}
         placeholder="your@email.com" autoComplete="email" inputMode="email"
       />
       <div className="si-pair">
         <div className="yp-field">
           <Field
             id="yp-reg-password" label="Password" password
-            value={password} onChange={e => setPassword(e.target.value)}
+            value={password} onChange={typed('password')}
             placeholder="Min. 8 characters" autoComplete="new-password"
           />
           <StrengthMeter password={password} />
         </div>
         <Field
           id="yp-reg-confirm" label="Password again" password
-          value={confirm} onChange={e => setConfirm(e.target.value)}
+          value={confirm} onChange={typed('confirm')}
           placeholder="The same again" autoComplete="new-password"
           invalid={passwordMismatch}
           hint={passwordMismatch ? 'These don’t match yet.' : ''}
@@ -416,9 +416,9 @@ const Steps = ({ names, at }) => (
 export default function SignIn() {
   // login | register | verify (sign-up code) | forgot | reset
   const [mode, setMode] = useState(useLocation().state?.create ? 'register' : 'login')
-  // The sign-up details, kept so "Change email" returns to a filled form.
-  const [draft,   setDraft]   = useState(null)
-  const [pending, setPending] = useState(null) // { email, minutes }
+  // What's typed to sign up: kept while you look at the other tab or the code
+  const [draft,   setDraft]   = useState({ username: '', email: '', password: '', confirm: '' })
+  const [pending, setPending] = useState(null) // { email, minutes, token, details }
   const copy = COPY[mode], first = !copy.steps
   usePageTitle(copy.page)
 
@@ -445,10 +445,10 @@ export default function SignIn() {
             {mode === 'register' && (
               <RegisterForm
                 key="register"
-                draft={draft}
+                draft={draft} setDraft={setDraft}
+                codeSentFor={pending?.details} onHaveCode={() => setMode('verify')}
                 onCodeSent={(details, minutes, token) => {
-                  setDraft(details)
-                  setPending({ email: details.email, minutes, token })
+                  setPending({ email: details.email, minutes, token, details: JSON.stringify(details) })
                   setMode('verify')
                 }}
               />
@@ -460,7 +460,7 @@ export default function SignIn() {
                 minutes={pending.minutes}
                 token={pending.token}
                 onBack={() => setMode('register')}
-                onRestart={() => { setDraft(d => d && { ...d, password: '' }); setMode('register') }}
+                onRestart={() => { setDraft(d => ({ ...d, password: '', confirm: '' })); setPending(null); setMode('register') }}
               />
             )}
             {mode === 'forgot' && (

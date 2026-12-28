@@ -166,7 +166,7 @@ export default function Valhalla() {
           {activePage === 'Archive' && (
             <ArchivePage />
           )}
-          {activePage === 'My List' && (user || listDialogOpen) && (
+          {activePage === 'My List' && (user || loading || listDialogOpen) && (
             <MyList onDialogChange={setListDialogOpen} />
           )}
           {activePage === 'My List' && !user && !loading && !listDialogOpen && (

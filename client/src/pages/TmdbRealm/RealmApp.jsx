@@ -80,7 +80,6 @@ export default function RealmApp({ realm }) {
   const myList = useMyListState(realm)
   // Recent searches (this device only), shared by the navbar and Search page
   const recentSearches = useRecentSearches(slug)
-  const { remember } = recentSearches
 
   // An edit open on My List when the session ends keeps My List (and the
   // modal's form) on screen until the modal closes.
@@ -90,7 +89,7 @@ export default function RealmApp({ realm }) {
   const handleNavigate = (page, payload = '') => {
     // Start from a clean slate so stale q/id params don't linger on other pages
     const next = new URLSearchParams({ page })
-    if (page === 'Search') { next.set('q', payload); remember(payload) }
+    if (page === 'Search') next.set('q', payload)
     setSearchParams(next)
   }
 
@@ -166,7 +165,7 @@ export default function RealmApp({ realm }) {
           {activePage === 'Archive' && (
             <ArchivePage />
           )}
-          {activePage === 'My List' && (user || listModalOpen) && (
+          {activePage === 'My List' && (user || loading || listModalOpen) && (
             <MyList onModalChange={setListModalOpen} />
           )}
           {activePage === 'My List' && !user && !loading && !listModalOpen && (

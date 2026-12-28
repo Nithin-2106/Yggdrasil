@@ -183,9 +183,13 @@ export function beginPatch(part, entry, { whole = false, seasons = null } = {}) 
   const count = { current: whole ? n || 0 : 0, total: n }
   const season = part.season == null ? {} : { season: { current: part.season, total: seasons } }
   if (whole) return { ...finishing(entry), [counterKey(part)]: count }
-  return { status: REALM_META[part.realm].active, dateStarted: entry?.dateStarted || today(), ...season,
-    // Picking a dropped title up again keeps your place in it
-    ...(entry && !season.season && num(entry[counterKey(part)]?.current) ? {} : { [counterKey(part)]: count }) }
+  // Picking a dropped title up again keeps your place in it (one with no
+  // season marked is counted across the whole show)
+  const tracked = num(entry?.season?.current)
+  const resume = num(entry?.[counterKey(part)]?.current) > 0 && (part.season == null || !tracked || tracked === part.season)
+  return { status: REALM_META[part.realm].active, dateStarted: entry?.dateStarted || today(),
+    ...(entry?.dateCompleted ? { dateCompleted: null } : {}),
+    ...(resume ? {} : { ...season, [counterKey(part)]: count }) }
 }
 
 /** What puts an entry back as it was before `patch`. */

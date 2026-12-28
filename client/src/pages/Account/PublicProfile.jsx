@@ -86,7 +86,7 @@ function Sums({ stats }) {
   const total = sum(all.map(s => s.total))
   const cells = [
     [total, total === 1 ? 'title gathered' : 'titles gathered'],
-    [sum(all.map(s => s.byStatus?.Completed || 0)), 'finished'],
+    [sum(all.map(s => s.finished || 0)), 'finished'],
     episodes > 0 && [episodes, episodes === 1 ? 'episode watched' : 'episodes watched'],
     chapters > 0 && [chapters, chapters === 1 ? 'chapter read' : 'chapters read'],
     rated > 0 && [(sum(all.map(s => (s.meanRating || 0) * (s.rated || 0))) / rated).toFixed(1), 'average score'],
@@ -113,7 +113,7 @@ function Share({ name }) {
 }
 
 const facts = (k, s) => [
-  ['Titles', s.total], ['Finished', s.byStatus?.Completed || 0],
+  ['Titles', s.total], ['Finished', s.finished || 0],
   [k === 'manga' ? 'Chapters' : 'Episodes', Math.round(s.progress)],
   s.meanRating != null && ['Average', s.meanRating],
 ].filter(Boolean)

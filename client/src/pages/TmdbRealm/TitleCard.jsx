@@ -1,4 +1,4 @@
-// A title's card in the realm's Archive and Search
+// A title's card in the realm's Archive
 import ArchiveCard from '../../components/archive/ArchiveCard'
 import { tmdbPosterProps } from '../../utils/display'
 import { useMyList } from './myListStore'

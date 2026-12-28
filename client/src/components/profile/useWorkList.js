@@ -3,6 +3,9 @@
 import { useCallback, useState } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
 
+/** Tells works apart: TMDB numbers its films and series separately. */
+export const workKey = work => `${work.kind || work.part?.kind || ''}:${work.id}`
+
 /**
  * list: the realm's hand on its list (story/storyList.js) with
  * toast(message, undo). find must stay the same function while the list does.
@@ -15,15 +18,16 @@ export function useWorkList(list, plan) {
 
   const onAdd = async work => {
     if (!signedIn) { navigate('/profile', { state: { from: pathname + search } }); return }
-    if (adding.has(work.id)) return
-    setAdding(s => new Set(s).add(work.id))
+    const key = workKey(work)
+    if (adding.has(key)) return
+    setAdding(s => new Set(s).add(key))
     try {
       const entry = await list.create(work.part, { status: plan })
       toast(entry ? `Added “${work.title}” to ${plan}` : `“${work.title}” was already in your list`, entry ? () => list.drop(entry) : null)
     } catch (err) {
       toast(err?.response?.data?.message || `Couldn’t add “${work.title}”. Try again.`, null)
     }
-    setAdding(s => { const left = new Set(s); left.delete(work.id); return left })
+    setAdding(s => { const left = new Set(s); left.delete(key); return left })
   }
   return { signedIn, ready, failed, retry, find, plan, adding, onAdd }
 }

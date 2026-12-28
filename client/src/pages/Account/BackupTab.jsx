@@ -14,7 +14,7 @@ const KINDS = { monthly: 'Saved automatically', manual: 'Saved by you', before: 
 const time = at => new Date(at).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' })
 const total = counts => REALM_KEYS.reduce((n, k) => n + (counts[k] || 0), 0)
 
-function Copies({ copies, onDone }) {
+function Copies({ copies, busy, onBusy, onDone }) {
   const [open, setOpen] = useState(null) // the copy being brought back
   return (
     <ul className="ac-copies" aria-label="Saved copies">
@@ -23,10 +23,10 @@ function Copies({ copies, onDone }) {
           <div>
             <p><b>{day(c.at)}</b><small>{KINDS[c.kind]}, {time(c.at)}</small></p>
             <span>{titles(total(c.counts))}</span>
-            {open !== c.id && <button type="button" className="ip-btn" aria-label={`Bring back the copy from ${day(c.at)}, ${time(c.at)}`} onClick={() => { setOpen(c.id); onDone('') }}>Bring back</button>}
+            {open !== c.id && <button type="button" className="ip-btn" aria-label={`Bring back the copy from ${day(c.at)}, ${time(c.at)}`} disabled={busy} onClick={() => { setOpen(c.id); onDone('') }}>Bring back</button>}
           </div>
           {open === c.id && (
-            <RestoreChoice label={`Bring back the copy from ${day(c.at)}`} getWhat={() => ({ id: c.id })}
+            <RestoreChoice label={`Bring back the copy from ${day(c.at)}`} getWhat={() => ({ id: c.id })} onBusy={onBusy}
               onCancel={() => setOpen(null)} onDone={ok => { setOpen(null); onDone(ok) }} />
           )}
         </li>
@@ -86,7 +86,7 @@ export default function BackupTab({ kept }) {
         {error && <div className="ac-form"><Note>{error}</Note><div className="ac-acts"><button type="button" className="ip-btn" onClick={load}>Try again</button></div></div>}
         {!data && !error && <p className="ip-note" role="status">Fetching your copies…</p>}
         {data && (data.copies.length
-          ? <Copies copies={data.copies} onDone={ok => { setMsg({ of: 'copies', ok }); if (ok) load() }} />
+          ? <Copies copies={data.copies} busy={busy} onBusy={setBusy} onDone={ok => { setMsg({ of: 'copies', ok }); if (ok) load() }} />
           : <p className="ip-note">No copies yet. The first is made within a day, or press “Back up now”.</p>)}
       </Card>
       <div className="ac-stack">

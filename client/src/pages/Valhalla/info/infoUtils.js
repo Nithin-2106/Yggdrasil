@@ -1,10 +1,4 @@
 // The MangaUpdates ledger's dates and its "hidden for this title" memory
-// ── Release Ledger (MangaUpdates) ─────────────────────────────────────────────
-// Publishers, English licence, scanlation status and the latest releases,
-// which AniList doesn't track. Loads after the page; hidden when MangaUpdates
-// has no confident match, or when the reader says the match is the wrong
-// series (remembered per AniList id on this device). When MangaUpdates
-// can't be reached, a one-line notice offers a retry.
 const MU_HIDDEN_KEY = 'val:mu:hidden'
 export function readHiddenLedgers() {
   try {

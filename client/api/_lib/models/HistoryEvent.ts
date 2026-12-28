@@ -9,6 +9,10 @@ interface IHistoryEvent extends Document {
   entryId: mongoose.Types.ObjectId
   externalId: number | null
   tmdbKind?: 'tv' | 'movie'
+  // An anime film (TMDB's films say so in tmdbKind)
+  film?: boolean
+  // Marked Completed with a finish date from days before: not finished that day
+  past?: boolean
   title: string
   coverImage: string
   kind: 'added' | 'progress' | 'status' | 'rating'
@@ -26,6 +30,8 @@ const historySchema = new mongoose.Schema<IHistoryEvent>({
   entryId:    { type: mongoose.Schema.Types.ObjectId, required: true },
   externalId: { type: Number, default: null },
   tmdbKind:   { type: String, enum: ['tv', 'movie'] },
+  film:       { type: Boolean },
+  past:       { type: Boolean },
   title:      { type: String, required: true },
   coverImage: { type: String, default: '' },
   kind:       { type: String, enum: ['added', 'progress', 'status', 'rating'], required: true },

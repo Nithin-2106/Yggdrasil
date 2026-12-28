@@ -175,11 +175,12 @@ export function ControlBar({ isCompact, find, sort, layout: [view, setView], sma
 
 // ── What narrows the list besides the tab, each with a way out ──────────────
 /** smart: { name, rules (in words), onEdit, onClear }, week: { label, onClear }, tag: { name, onClear }, offline */
-export function Narrowed({ smart, week, tag, offline }) {
-  if (!smart && !week && !tag && !offline) return null
+export function Narrowed({ smart, lost, week, tag, offline }) {
+  if (!smart && !lost && !week && !tag && !offline) return null
   return (
     <div className="ml-now">
       {smart && <div><span>Showing <b>{smart.name}</b>: {smart.rules}</span><button type="button" onClick={smart.onEdit}>Edit</button><button type="button" onClick={smart.onClear}>Clear</button></div>}
+      {lost && <div role="alert"><span>Couldn’t load this smart list, so all of your list is here.</span><button type="button" onClick={lost.onRetry}>Try again</button><button type="button" onClick={lost.onClear}>Clear</button></div>}
       {week && <div><span>Showing <b>{week.label}</b></span><button type="button" onClick={week.onClear} aria-label={`Showing ${week.label}. Show every status`}>Show all</button></div>}
       {tag && <div><span>Tagged <b>#{tag.name}</b></span><button type="button" onClick={tag.onClear} aria-label={`Showing titles tagged ${tag.name}. Clear the tag filter`}>Clear</button></div>}
       {offline && <div role="status"><span>Offline copy. Changes will sync.</span></div>}

@@ -82,5 +82,8 @@ describe('analytics model', () => {
     expect(b.hours).toBeCloseTo(110 / 60)
     expect(b.weeks).toBeNull()
     expect(b.stalled.map(s => s.e._id)).toEqual(['m'])
+    // Your pace is over the weeks there has been a history for: two hours in two of them
+    const recent = [progress('anime', 0, 5, new Date(now.getTime() - 14 * 86400000))]
+    expect(backlogOf({ entries, events: recent, now: now.getTime() }).weeks).toBe(Math.ceil(110 / 60))
   })
 })

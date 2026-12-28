@@ -1,4 +1,4 @@
-// A title's card in Valhalla's Archive and Search
+// A title's card in Valhalla's Archive
 import ArchiveCard from '../../components/archive/ArchiveCard'
 import { anilistPosterProps } from '../../utils/display'
 import { C, TYPE_COLOR } from './theme'

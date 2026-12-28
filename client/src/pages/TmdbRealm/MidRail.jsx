@@ -87,15 +87,14 @@ export function CardSkeleton({ isCompact, width }) {
 }
 
 // ── Notices ───────────────────────────────────────────────────────────────────
-export function Notice({ text, onRetry, tone = 'error' }) {
+export function Notice({ text, onRetry }) {
   const { C } = useRealm()
-  const color = tone === 'error' ? C.red : C.gold
   return (
-    <div role={tone === 'error' ? 'alert' : 'status'} style={{
+    <div role="alert" style={{
       display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap',
       gap: 12, padding: '12px 16px', borderRadius: 14, minWidth: 0,
-      background: `linear-gradient(90deg, ${color}12, rgba(${C.rgb.panel},0.55) 60%)`,
-      border: `1px solid ${color}33`,
+      background: `linear-gradient(90deg, ${C.red}12, rgba(${C.rgb.panel},0.55) 60%)`,
+      border: `1px solid ${C.red}33`,
     }}>
       <span style={{ fontFamily: FONT.story, fontStyle: 'italic', fontSize: 16, color: C.textMuted, minWidth: 0 }}>{text}</span>
       {onRetry && (

@@ -4,7 +4,7 @@ import { SectionHeader, HorizontalScroll, SeeAllLink } from '../../../components
 import { sectionGap, lastTouched } from '../../../components/dashboard/dashKit'
 import { kindOf, normKind } from '../entryShared'
 import { useMyList } from '../myListStore'
-import { RailLoading } from './RailStates'
+import { RailError, RailLoading } from './RailStates'
 import DramaCard from './DramaCard'
 import { useRealm } from '../realmContext'
 
@@ -23,7 +23,8 @@ export default function BecauseYouLikedSection({ dramas, isCompact }) {
       .map(d => ({ kind: kindOf(d), id: d.tmdbId, title: d.title }))
   ), [dramas])
   // Picks for the seeds in `key` (a different key: still loading)
-  const [state, setState] = useState({ key: '', items: [] })
+  const [state, setState] = useState({ key: '', items: [], failed: false })
+  const [attempt, setAttempt] = useState(0)
   // "Already in the list" as of when the picks load (a quick add from this
   // rail then keeps its card, with the new status chip)
   const findRef = useRef(myList.find)
@@ -50,14 +51,15 @@ export default function BecauseYouLikedSection({ dramas, isCompact }) {
           picks.push(p)
         }
       }
-      setState({ key: seedsKey, items: picks })
+      setState({ key: seedsKey, items: picks, failed: settled.every(r => r.status === 'rejected') })
     })
     return () => { cancelled = true }
-  }, [seedsKey, isRealmItem])
+  }, [seedsKey, isRealmItem, attempt])
 
   if (seedsKey === '[]') return null
   const title = 'Because You Liked…'
   if (state.key !== seedsKey) return <RailLoading title={title} rune="ᚷ" isCompact={isCompact} />
+  if (state.failed) return <RailError title={title} rune="ᚷ" isCompact={isCompact} onRetry={() => { setState(s => ({ ...s, key: '' })); setAttempt(a => a + 1) }} />
   if (!state.items.length) return null
 
   return (

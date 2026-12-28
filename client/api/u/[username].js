@@ -12,26 +12,24 @@ import { withSentry } from '../_lib/sentry.js'
 const escapeRegex = (str) => str.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
 
 async function realmStats(Model, userId, progressField) {
-  const [byStatus, overall] = await Promise.all([
-    Model.aggregate([{ $match: { userId } }, { $group: { _id: '$status', n: { $sum: 1 } } }]),
-    Model.aggregate([{ $match: { userId } }, {
-      $group: {
-        _id: null,
-        total: { $sum: 1 },
-        rated: { $sum: { $cond: [{ $ne: ['$rating', null] }, 1, 0] } },
-        ratingSum: { $sum: { $ifNull: ['$rating', 0] } },
-        // A film isn't an episode
-        progress: { $sum: { $cond: [{ $or: [{ $eq: ['$tmdbKind', 'movie'] }, { $eq: ['$format', 'Movie'] }] }, 0, { $ifNull: [`$${progressField}.current`, 0] }] } },
-      },
-    }]),
-  ])
-  const o = overall[0] || { total: 0, rated: 0, ratingSum: 0, progress: 0 }
+  const overall = await Model.aggregate([{ $match: { userId } }, {
+    $group: {
+      _id: null,
+      total: { $sum: 1 },
+      finished: { $sum: { $cond: [{ $eq: ['$status', 'Completed'] }, 1, 0] } },
+      rated: { $sum: { $cond: [{ $ne: ['$rating', null] }, 1, 0] } },
+      ratingSum: { $sum: { $ifNull: ['$rating', 0] } },
+      // A film isn't an episode
+      progress: { $sum: { $cond: [{ $or: [{ $eq: ['$tmdbKind', 'movie'] }, { $eq: ['$format', 'Movie'] }] }, 0, { $ifNull: [`$${progressField}.current`, 0] }] } },
+    },
+  }])
+  const o = overall[0] || { total: 0, finished: 0, rated: 0, ratingSum: 0, progress: 0 }
   return {
     total: o.total,
+    finished: o.finished,
     rated: o.rated,
     meanRating: o.rated ? Math.round((o.ratingSum / o.rated) * 10) / 10 : null,
     progress: o.progress,
-    byStatus: Object.fromEntries(byStatus.map(s => [s._id, s.n])),
   }
 }
 

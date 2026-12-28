@@ -51,7 +51,10 @@ const ratingOf = e => (Number(e?.rating) > 0 ? Number(e.rating) : null)
 function minutesLeft(t, entry) {
   if (!t.minutes) return null
   if (t.film || !entry || entry.status === 'Completed') return t.minutes
-  const done = Number((entry.episodes || entry.chapters)?.current) || 0
+  // An entry that marks its season counts within it: the ones before are behind you
+  const season = Number(entry.season?.current) || 0
+  const before = season > 1 ? (t.add?.seasons || []).filter(s => s.season_number > 0 && s.season_number < season).reduce((n, s) => n + (s.episode_count || 0), 0) : 0
+  const done = before + (Number((entry.episodes || entry.chapters)?.current) || 0)
   return Math.max(0, t.minutes - done * t.unitMinutes)
 }
 

@@ -36,7 +36,7 @@ export async function buildBackup(user, { historyCap = MAX_HISTORY, covers = tru
     AnimeTop10.findOne({ userId: user._id }).lean(),
     MangaTop10.findOne({ userId: user._id }).lean(),
     Top10.find({ userId: user._id }).lean(),
-    HistoryEvent.find({ userId: user._id }, { _id: 0, realm: 1, externalId: 1, tmdbKind: 1, title: 1, kind: 1, from: 1, to: 1, at: 1, ...(covers ? { coverImage: 1, status: 1 } : {}) })
+    HistoryEvent.find({ userId: user._id }, { _id: 0, realm: 1, externalId: 1, tmdbKind: 1, film: 1, past: 1, title: 1, kind: 1, from: 1, to: 1, at: 1, ...(covers ? { coverImage: 1, status: 1 } : {}) })
       .sort({ at: -1 }).limit(historyCap + 1).lean(),
   ])
   return {
@@ -95,6 +95,8 @@ const historySchema = z.object({
   kind: z.enum(['added', 'progress', 'status', 'rating']),
   externalId: z.number().int().nullish().transform(v => v ?? null),
   tmdbKind: z.enum(['tv', 'movie']).nullish(),
+  film: z.literal(true).optional().catch(undefined),
+  past: z.literal(true).optional().catch(undefined),
   title: z.string().min(1).max(500),
   coverImage: z.string().max(2048).nullish().transform(v => v || ''),
   status: z.string().max(30).nullish().transform(v => v || ''),
@@ -253,6 +255,7 @@ export async function restore(user, file, mode, own) {
 }
 
 // ── Every month ─────────────────────────────────────────────────────────────
+const CLAIM_MS = 60 * 60 * 1000
 const monthOf = (d = new Date()) => d.toISOString().slice(0, 7)
 
 /**
@@ -264,8 +267,17 @@ export async function runMonthly({ now = new Date(), budgetMs = 25_000 } = {}) {
   const month = monthOf(now)
   const stop = Date.now() + budgetMs
   const result = { saved: 0, emailed: 0, failed: 0 }
-  // Each step is claimed first, so two runs at once can't both do it
-  const claim = (_id, field) => User.updateOne({ _id, [field]: { $ne: month } }, { $set: { [field]: month } }, { timestamps: false }).then(r => r.modifiedCount > 0)
+  // Each step is claimed first ("2026-03~<when>"), so two runs at once can't
+  // both do it; a claim still there an hour later is from a run that was cut off.
+  const set = async (user, field, value) => {
+    const { modifiedCount } = await User.updateOne({ _id: user._id, [field]: user[field] ?? null }, { $set: { [field]: value } }, { timestamps: false })
+    if (modifiedCount) user[field] = value
+    return modifiedCount > 0
+  }
+  const claim = async (user, field) => {
+    if (user[field] === month || Date.now() - Number(user[field]?.split('~')[1] || 0) < CLAIM_MS) return false
+    return set(user, field, `${month}~${Date.now()}`)
+  }
   const release = (_id, field) => User.updateOne({ _id }, { $unset: { [field]: 1 } }, { timestamps: false })
   const due = await User.find({ $or: [{ backupMonth: { $ne: month } }, { emailBackups: true, backupEmailMonth: { $ne: month } }] }).select('-password').sort({ _id: 1 })
   for (const user of due) {
@@ -285,10 +297,11 @@ export async function runMonthly({ now = new Date(), budgetMs = 25_000 } = {}) {
       }],
     ]) {
       if (field === 'backupEmailMonth' && !user.emailBackups) continue
-      if (!await claim(user._id, field)) continue
+      if (!await claim(user, field)) continue
       try {
         // An empty account has nothing to copy yet: look again tomorrow
-        if (!await step()) await release(user._id, field)
+        if (await step()) await set(user, field, month)
+        else await release(user._id, field)
       } catch (err) {
         console.error(`Monthly backup (${field}) failed:`, err?.message || err)
         result.failed++

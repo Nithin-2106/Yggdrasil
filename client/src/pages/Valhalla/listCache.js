@@ -52,7 +52,8 @@ export function refreshMangaList(user, { fresh = false } = {}) {
   const startedAt = changes
   const promise = axios.get(API)
     .then(r => {
-      const list = Array.isArray(r.data) ? r.data : []
+      if (!Array.isArray(r.data)) throw new Error('Not a list')
+      const list = r.data
       if (id !== newest) return inflight?.key === key ? inflight.promise : list
       if (startedAt !== changes) return refreshMangaList(user)
       store(key, list, { offline: !!r.fromOfflineCopy, loadedAt: Date.now() })

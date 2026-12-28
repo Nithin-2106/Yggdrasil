@@ -71,7 +71,8 @@ export function Crowd({ crowd, cred, realm }) {
   const how = progress(cred, realm)
   if (!crowd.ready) return (
     <Card look={LOOK} title="You and the crowd" rune="ᚹ">
-      <p className="ip-note">{how.busy ? 'Reading community scores…' : how.offline ? 'Community scores need a connection.' : `This needs ${MIN_RATED} rated titles that have a community score.`}</p>
+      {!how.busy && !how.offline && <Status {...how} retry={cred.retry} />}
+      <p className="ip-note">{how.busy ? 'Reading community scores…' : how.offline ? 'Community scores need a connection.' : how.bad.length ? 'Too few community scores came through to compare yours with.' : `This needs ${MIN_RATED} rated titles that have a community score.`}</p>
     </Card>
   )
   const up = crowd.above.slice(0, 5), down = crowd.below.slice(0, 5)

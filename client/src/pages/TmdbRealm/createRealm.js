@@ -8,7 +8,7 @@
 //   types      [{ key, label, short, color }]
 //   hasOrigin  whether entries have an origin besides their format
 //   votes      how many votes a score needs before it is trusted
-//   quickTypes [type of its Archive, label, colour], Search's row of types
+//   quickTypes [type of its Archive, label], Search's row of types
 //   top10      its Top 10 tabs
 //   words      its wording
 import { ratingColor } from '../../utils/display'
@@ -58,7 +58,7 @@ export function createRealm(config) {
   realm.list = createListSetup(realm)
   realm.source = createTmdbSource(rules, realm)
   realm.finder = createTmdbFinder(rules, realm.source, { votes: config.votes })
-  realm.finder.quickTypes = config.quickTypes.map(([value, label, color]) => ({ value, label, color }))
+  realm.finder.quickTypes = config.quickTypes.map(([value, label]) => ({ value, label }))
   realm.rails = createRails(rules)
   realm.look = { C, glass: C.rgb.glass, shade: C.rgb.shade, Emblem, RuneStone, KnotRule, Filigree }
   realm.top10 = createTop10(realm)

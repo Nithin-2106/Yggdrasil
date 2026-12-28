@@ -28,12 +28,26 @@ describe('year in review', () => {
   it('tells the year in the order it happened', () => {
     const a = entry('A', '2026-03-20', { dateStarted: '2026-01-10' }), b = entry('B', '2026-06-01')
     const events = [ev(a, 1, 1, 0, 1), ev(a, 1, 2, 1, 2), ev(a, 1, 3, 2, 3), ev(a, 1, 4, 3, 9), ev(b, 4, 1, 0, 2)].reverse() // newest first, as they load
-    const r = reviewOf({ lists: lists([a, b]), events, year: 2026 })
+    const r = reviewOf({ lists: lists([a, b]), events, year: 2026, first: '2025-06-01T12:00:00Z' })
     expect(r.moments.map(m => m.key)).toEqual(['run', 'friend', 'full', 'first', 'road', 'last'])
     expect(r.moments[0]).toMatchObject({ days: 4 })
     expect(r.moments[2]).toMatchObject({ episodes: 6, title: { title: 'A' } })
     expect(r.moments[4].days).toBe(70)
     expect(r).toMatchObject({ activeDays: 5, units: { episodes: 11 } })
+  })
+
+  it('goes by your lists while your history knows only a part of the year', () => {
+    const a = entry('A', '2026-03-20')
+    const units = (events, first) => reviewOf({ lists: lists([a]), events, year: 2026, first }).units.episodes
+    expect(units([ev(a, 11, 20, 0, 3)], '2026-12-19T12:00:00Z')).toBe(12)
+    expect(units([ev(a, 11, 20, 0, 30)], '2026-12-19T12:00:00Z')).toBe(30)
+    expect(units([ev(a, 11, 20, 0, 3)], '2025-12-19T12:00:00Z')).toBe(3)
+  })
+
+  it('names the title that filled the fullest day, however many presses it took', () => {
+    const a = entry('A', null), b = entry('B', null)
+    const events = [ev(b, 4, 1, 0, 3), ...[0, 1, 2, 3].map(n => ev(a, 4, 1, n, n + 1))].reverse()
+    expect(reviewOf({ lists: lists([a, b]), events, year: 2026 }).moments.find(m => m.key === 'full').title.title).toBe('A')
   })
 
   it('keeps a run going over a change of the clocks and a month’s end', () => {

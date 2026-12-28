@@ -1,4 +1,4 @@
-// Smart lists: saved filters shown as extra tabs in My List. The rules are
+// Smart lists: saved filters shown as extra choices in My List. The rules are
 // checked here, in the browser, against the realm's list; the set of lists
 // is stored on the account (GET/PUT /api/account/smart-lists).
 import { useEffect, useState } from 'react'
@@ -161,5 +161,6 @@ export function useSmartLists(realm, enabled = true) {
     ? cur.map(l => (l.id === list.id ? list : l))
     : [...cur, list]))
   const remove = id => changeSmartLists(cur => cur.filter(l => l.id !== id))
-  return { lists: mine, ready: all !== null, failed: all === null && failed, upsert, remove }
+  const retry = () => { setFailed(false); loadSmartLists().catch(() => setFailed(true)) }
+  return { lists: mine, ready: all !== null, failed: all === null && failed, retry, upsert, remove }
 }

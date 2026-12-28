@@ -1,5 +1,5 @@
-// "In my list" rune chip that sits on the realm's poster cards (Search,
-// Archive, Dashboard rails). Signed out it doesn't show.
+// "In my list" rune chip that sits on the realm's poster cards (its
+// Dashboard rails). Signed out it doesn't show.
 import { useRealm } from './realmContext'
 import { FONT } from './fonts'
 

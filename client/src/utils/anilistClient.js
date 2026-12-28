@@ -105,8 +105,10 @@ async function rawFetch(query, variables) {
  * (falls back to exponential backoff if the header is missing) instead
  * of failing immediately. Returns the `data` object on success, or null
  * if the query ultimately fails — matching the old per-realm anilistFetch
- * return shape so call sites don't need to change their handling.
+ * return shape so call sites don't need to change their handling. When
+ * AniList says there is no such title or person (404), returns NOT_FOUND.
  */
+export const NOT_FOUND = Object.freeze({})
 export async function anilistFetch(query, variables = {}, attempt = 0) {
   try {
     const res = await enqueue(() => rawFetch(query, variables), costOf(query))
@@ -125,6 +127,7 @@ export async function anilistFetch(query, variables = {}, attempt = 0) {
       return anilistFetch(query, variables, attempt + 1)
     }
 
+    if (res.status === 404) return NOT_FOUND
     if (!res.ok) throw new Error(`HTTP ${res.status}`)
 
     const json = await res.json()
@@ -172,6 +175,7 @@ export function anilistFetchCached(query, variables = {}, { ttl = 10 * 60 * 1000
   return withCache(key, ttl, async () => {
     const data = await anilistFetch(query, variables)
     if (!data) throw new Uncached(null)
+    if (data === NOT_FOUND) throw new Uncached(NOT_FOUND)
     return data
   }, { persist })
 }

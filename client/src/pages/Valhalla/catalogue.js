@@ -2,7 +2,6 @@
 import { createAnilistSource } from '../../components/archive/anilistSource'
 import { createAnilistFinder } from '../../components/search/anilistFinder'
 import { detectMangaType } from '../../utils/anilistSearch'
-import { C, TYPE_COLOR } from './theme'
 import { infoPath, pagePath } from './links'
 
 const TYPES = [
@@ -18,5 +17,5 @@ export const finder = {
     source, mediaType: 'MANGA', types: TYPES,
     characterTo: id => `${pagePath('Character')}&id=${id}`, personTo: id => `${pagePath('Person')}&id=${id}`,
   }),
-  quickTypes: TYPES.map(({ value, label }) => ({ value, label, color: TYPE_COLOR[label] || C.primary })),
+  quickTypes: TYPES.map(({ value, label }) => ({ value, label })),
 }

@@ -87,9 +87,10 @@ function EmailCard({ summary, onDone }) {
       updateUser(res.data.user)
       setStep('form'); setEmail(''); setPassword(''); setCode('')
       setMsg({ ok: `Your email is now ${res.data.user.email}.` })
-      onDone()
+      onDone(res.data.user.email)
     } catch (err) {
       setCode('')
+      if (err.response?.data?.expired) setStep('form') // where a new one is asked for
       setMsg({ error: fail(err, 'That code didn’t work.') })
     } finally {
       setBusy(false)
@@ -136,7 +137,7 @@ function WaysIn({ summary }) {
 }
 
 function DeleteCard({ hasPassword, onBackup }) {
-  const { logout } = useAuth()
+  const { user, logout } = useAuth()
   const [open, setOpen] = useState(false)
   const [password, setPassword] = useState('')
   const [confirm, setConfirm] = useState('')
@@ -148,8 +149,9 @@ function DeleteCard({ hasPassword, onBackup }) {
     setBusy(true); setError('')
     try {
       await axios.post(`${API}/delete`, { password, confirm })
-      logout()
-      // A fresh start: nothing of the account stays in memory
+      // A fresh start: nothing of the account stays on this device or in memory
+      localStorage.removeItem(`ygg:fy-hidden:${user.id}`)
+      await logout()
       window.location.replace('/')
     } catch (err) {
       setError(fail(err, 'Couldn’t delete the account.'))

@@ -88,7 +88,7 @@ export default function InfoPage({ anilistId }) {
 
   if (numericId && loading) return <InfoSkeleton look={look} note={<AniListBusyNote style={{ marginBottom: 18 }} />} />
   if (!data) return (
-    <InfoLost look={look} path="/valhalla" valid={!!numericId} entry={existing} onRetry={() => { setLoading(true); setAttempt(a => a + 1) }} onEdit={openModal}>{entryModal}</InfoLost>
+    <InfoLost look={look} path="/valhalla" valid={!!numericId && data !== false} entry={existing} onRetry={() => { setLoading(true); setAttempt(a => a + 1) }} onEdit={openModal}>{entryModal}</InfoLost>
   )
 
   const title = getTitle(data), cover = getCover(data), score = formatScore(data.averageScore)

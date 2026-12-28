@@ -106,6 +106,8 @@ export function useEntryForm({ tmdbData, existingEntry: existingProp, kind, onCo
 
   // What a status filled in by itself (see applyStatus)
   const autoFilled = useRef({})
+  // A date you pick yourself is yours: changing the status leaves it alone
+  const setDate = (key, value) => { delete autoFilled.current[key]; set(key, value || null) }
   const setStatus = (newStatus) => setForm(applyStatus(form, newStatus, autoFilled.current, todayInputDate()))
 
   const addPlat = () => {
@@ -184,7 +186,7 @@ export function useEntryForm({ tmdbData, existingEntry: existingProp, kind, onCo
   }
 
   return {
-    entry: existingEntry, notice, title, year, form, set, setStatus, setDate: set,
+    entry: existingEntry, notice, title, year, form, set, setStatus, setDate,
     counter: isFilm ? null : {
       ...form.episodes, setCurrent: v => { typedCurrent.current = true; setEp('current', v) }, setTotal: v => setEp('total', v),
       fill: () => setEp('current', form.episodes.total),

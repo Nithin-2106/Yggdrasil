@@ -139,9 +139,7 @@ export async function recommendAniList(lists, hidden = new Set(), perRealm = 12)
       cross.set(n.id, {
         item: shapeAniList(n),
         realm,
-        reason: realm === 'manga' ? 'Read the story behind' : 'Watch the anime of',
         seedTitle: seed.entry.title,
-        seedCover: seed.entry.coverImage,
         seedRealm: seed.realm,
         score: seed.weight,
       })

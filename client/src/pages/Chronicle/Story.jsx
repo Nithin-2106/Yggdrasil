@@ -9,7 +9,7 @@ import SerpentScore from '../../components/score/SerpentScore'
 import { REALM_META, infoHref } from '../../components/featureTheme'
 import { dayKey, describeEvent } from '../../utils/history'
 import { fullDate } from '../../utils/display'
-import { amountText, isFinish } from './chronicleModel'
+import { amountText } from './chronicleModel'
 import { LOOK } from './look'
 
 const monthName = (date, month = 'long') => date.toLocaleDateString(undefined, { month })
@@ -104,7 +104,7 @@ function Entry({ t, tidy, onRemove }) {
       <p><Title t={t} /><small><Realm t={t} /></small></p>
       <ul>
         {t.events.map(ev => {
-          const what = describeEvent(ev), end = isFinish(ev)
+          const what = describeEvent(ev), end = t.finished && ev.to === 'Completed'
           const line = <span className={end ? 'is-end' : undefined}>{end && <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2l10 10-10 10L2 12zM7.5 12l3 3 6-6" /></svg>}{what}</span>
           return (
             <li key={ev._id} title={new Date(ev.at).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' })}>
@@ -150,17 +150,20 @@ export function Finished({ titles, year, now }) {
 }
 
 // ── Longest companions ──────────────────────────────────────────────────────
-export function Companions({ titles }) {
+// Where a title stood after the last thing you logged of it
+const STOOD = { Completed: 'Finished', Dropped: 'Dropped', 'On Hold': 'On hold' }
+
+export function Companions({ titles, now }) {
   const [count, setCount] = useState(12)
   const top = titles[0]?.days || 1
   return (
     <Card look={LOOK} title="Longest companions" rune="ᛒ">
       {titles.length ? (
         <table className="ch-table">
-          <thead><tr><th scope="col">Title</th><th scope="col">Days</th><th scope="col" className="is-much">Watched or read</th><th scope="col" className="is-when">When</th><th scope="col" className="is-now">Now</th></tr></thead>
+          <thead><tr><th scope="col">Title</th><th scope="col">Days</th><th scope="col" className="is-much">Watched or read</th><th scope="col" className="is-when">When</th><th scope="col" className="is-now">{now ? 'Now' : 'By then'}</th></tr></thead>
           <tbody>
             {titles.slice(0, count).map(t => {
-              const much = t.realm === 'manga' ? { chapters: t.units } : t.tmdbKind === 'movie' ? { movies: t.units } : { episodes: t.units }
+              const much = t.realm === 'manga' ? { chapters: t.units } : t.film ? { movies: t.units } : { episodes: t.units }
               const [a, b] = [dayKey(t.first), dayKey(t.last)]
               return (
                 <tr key={t.key} style={colour(t)}>
@@ -168,7 +171,7 @@ export function Companions({ titles }) {
                   <td className="is-days"><b>{t.days || '–'}</b><s aria-hidden="true"><u style={{ width: `${t.days / top * 100}%` }} /></s></td>
                   <td className="is-much">{amountText(much) || '–'}</td>
                   <td className="is-when">{a === b ? shortDate(t.first) : `${shortDate(t.first)} – ${shortDate(t.last)}`}</td>
-                  <td className="is-now">{t.done ? <i>Finished</i> : 'Still going'}</td>
+                  <td className="is-now">{t.status === 'Completed' ? <i>Finished</i> : STOOD[t.status] || (now ? 'Still going' : 'Under way')}</td>
                 </tr>
               )
             })}

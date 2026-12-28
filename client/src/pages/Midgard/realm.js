@@ -21,8 +21,8 @@ export const midgard = createRealm({
   hasOrigin: true,
   votes: { trusted: 20 },
   quickTypes: [
-    ['all', 'All', C.primary], ['korean', 'Korean', C.primary], ['chinese', 'Chinese', C.aurora], ['japanese', 'Japanese', C.crystal],
-    ['series', 'Series', C.gold], ['films', 'Films', C.gold],
+    ['all', 'All'], ['korean', 'Korean'], ['chinese', 'Chinese'], ['japanese', 'Japanese'],
+    ['series', 'Series'], ['films', 'Films'],
   ],
   top10: {
     title: 'Top 10 Dramas', noun: 'drama',

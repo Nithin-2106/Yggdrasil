@@ -21,7 +21,7 @@ export const jotunheim = createRealm({
   ],
   hasOrigin: false,
   votes: { trusted: 100 },
-  quickTypes: [['all', 'All', C.primary], ['series', 'Series', C.primary], ['films', 'Movie', C.aurora], ['specials', 'Special', C.crystal]],
+  quickTypes: [['all', 'All'], ['series', 'Series'], ['films', 'Movie'], ['specials', 'Special']],
   top10: {
     title: 'Top 10 Titles', noun: 'title',
     tabs: [

@@ -81,6 +81,7 @@ export async function runDramaGaps(entries, { onProgress, signal } = {}) {
   })
   aborted(signal)
   let failed = results.filter(r => r?.status === 'rejected').length
+  if (failed && failed === jobs.length) throw new Error('TMDB didn’t answer')
 
   // One collection lookup per series of films, however many you finished
   const nextUp = []

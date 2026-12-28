@@ -80,9 +80,9 @@ Every realm ships the same page set: a Dashboard (trending, currently watching, 
 client/
 ├── api/                     Vercel serverless functions
 │   ├── _lib/                 shared DB/auth/validation/rate-limit utilities
-│   │   ├── crudFactory.ts       generic list+item handlers, reused across all 3 media types
+│   │   ├── crudFactory.ts       generic list+item handlers, reused across all 4 media types
 │   │   └── models/               Mongoose schemas (partial TypeScript)
-│   ├── media/[type]/           dynamic CRUD routes (anime | manga | drama)
+│   ├── media/[type]/           dynamic CRUD routes (anime | manga | drama | screen)
 │   ├── auth/[action].js        sign-up, sign-in (email or Google), email codes, password reset
 │   ├── account/[action].js     settings, history, smart lists, backups, import, deletion
 │   ├── u/[username].js         public profiles

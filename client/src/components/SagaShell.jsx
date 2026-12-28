@@ -73,7 +73,9 @@ export function Columns({ data, label, unit, picked, onPick, height = 220 }) {
   const [hover, setHover] = useState(null)
   const max = Math.max(1, ...data.map(d => d.value))
   const every = Math.ceil(data.length / 14) // long ranges name every few stones
-  const says = d => `${d.full || d.label}: ${Math.round(d.value).toLocaleString()} ${unit}`
+  // A little is still something
+  const amount = v => (v > 0 && v < 0.5 ? '<1' : Math.round(v).toLocaleString())
+  const says = d => `${d.full || d.label}: ${amount(d.value)} ${unit}`
   const props = onPick
     ? { role: 'radiogroup', onKeyDown: radioKeys, 'aria-label': label }
     : { role: 'img', 'aria-label': `${label}. ${data.map(says).join(', ')}` }
@@ -83,7 +85,7 @@ export function Columns({ data, label, unit, picked, onPick, height = 220 }) {
         const on = onPick && picked === i
         const inner = (
           <>
-            <b aria-hidden="true">{d.value > 0 && (data.length <= 14 || on || hover === i) ? Math.round(d.value).toLocaleString() || '' : ''}</b>
+            <b aria-hidden="true">{d.value > 0 && (data.length <= 14 || on || hover === i) ? amount(d.value) : ''}</b>
             <span className={`sg-stone${d.value > 0 ? '' : ' is-none'}`} style={{ height: `${(d.value / max) * 100}%` }}>
               {d.parts?.filter(p => p.value > 0).map(p => <i key={p.key} style={{ flexGrow: p.value, background: p.color }} />)}
             </span>
