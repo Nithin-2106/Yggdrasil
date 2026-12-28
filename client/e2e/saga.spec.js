@@ -185,6 +185,46 @@ test('Profile: your numbers, what is under way, your Top 10s and signing out twi
   expect(await noSideways(page)).toBeLessThanOrEqual(0)
 })
 
+test('Public profile: hidden until shared, then your numbers and Top 10s without an account', async ({ page, context, request, baseURL, signedIn }) => {
+  await seed(request, baseURL, signedIn.token)
+  const headers = { Authorization: `Bearer ${signedIn.token}` }
+  for (const [url, title, id] of [['animetop10', 'Cowboy Bebop', 1004], ['mangatop10', 'Berserk', 2002]]) {
+    await request.get(`${baseURL}/api/${url}/list`, { headers }) // sets out its ten empty places
+    const put = await request.put(`${baseURL}/api/${url}/1`, { headers, data: { title, anilistId: id } })
+    expect(put.ok(), await put.text()).toBe(true)
+  }
+  const address = `/u/${encodeURIComponent(signedIn.username)}`
+  await page.goto(address)
+  await expect(page.getByRole('heading', { name: 'No such hall' })).toBeVisible()
+  const open = await request.put(`${baseURL}/api/account/profile`, { headers, data: { isPublic: true } })
+  expect(open.ok(), await open.text()).toBe(true)
+
+  // Your own page says it's the one others see
+  await page.reload()
+  await expect(page.getByRole('heading', { name: signedIn.username, level: 1 })).toBeVisible()
+  await expect(page.getByText('This is the page others see.')).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Raise a hall of your own' })).toHaveCount(0)
+  await context.grantPermissions(['clipboard-read', 'clipboard-write'])
+  await page.getByRole('button', { name: 'Share this page' }).click()
+  await expect(page.getByRole('button', { name: 'Link copied' })).toBeVisible()
+  expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(`${baseURL}${address}`)
+
+  // Signed out
+  await page.evaluate(() => localStorage.clear())
+  await page.reload()
+  await expect(page.locator('.hs-sums')).toHaveText(/^5titles gathered3finished\d+episodes watched\d+chapters read9\.0average score$/)
+  await expect(page.locator('main')).not.toContainText(signedIn.email)
+  const best = page.getByRole('region', { name: 'Top 10s' })
+  await expect(best.getByRole('radio')).toHaveCount(2) // the empty ones aren't hung
+  await expect(best.getByRole('link', { name: /Cowboy Bebop/ })).toHaveAttribute('href', '/alfheim?page=Info&id=1004')
+  await best.getByRole('radio', { name: /Anime/ }).press('ArrowRight')
+  await expect(best.getByRole('link', { name: /Berserk/ })).toHaveAttribute('href', '/valhalla?page=Info&id=2002')
+  await page.setViewportSize({ width: 375, height: 812 })
+  expect(await noSideways(page)).toBeLessThanOrEqual(0)
+  await page.getByRole('link', { name: 'Create an account' }).click()
+  await expect(page.getByRole('heading', { name: 'Plant your tree' })).toBeVisible()
+})
+
 test('Analytics: the stones, the ranges and the realms', async ({ page, request, baseURL, signedIn }) => {
   await seed(request, baseURL, signedIn.token)
   await page.goto('/analytics')
@@ -250,8 +290,8 @@ test('Account and Year in Review: tabs, your name, sharing and the public page',
   await expect(page.getByRole('heading', { name: `Your ${new Date().getFullYear()}` })).toBeVisible()
   expect(await noSideways(page)).toBeLessThanOrEqual(0)
   await page.goto(shared)
-  await expect(page.getByText(/5 titles gathered/)).toBeVisible()
-  await expect(page.getByRole('heading', { name: 'Jotunheim' })).toBeVisible()
+  await expect(page.locator('.hs-sums')).toContainText('5titles gathered')
+  await expect(page.getByRole('link', { name: /^Enter Jotunheim/ })).toBeVisible()
   expect(await noSideways(page)).toBeLessThanOrEqual(0)
 })
 

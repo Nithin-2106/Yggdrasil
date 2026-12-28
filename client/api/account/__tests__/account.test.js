@@ -297,6 +297,6 @@ describe('public profile', () => {
     expect(res.statusCode).toBe(200)
     expect(res._json.username).toBe('Runa')
     expect(res._json.email).toBeUndefined()
-    expect(res._json.stats.anime).toMatchObject({ total: 1, meanRating: 9, progress: 28 })
+    expect(res._json.stats.anime).toMatchObject({ total: 1, rated: 1, meanRating: 9, progress: 28 })
   })
 })

@@ -415,7 +415,7 @@ const Steps = ({ names, at }) => (
 
 export default function SignIn() {
   // login | register | verify (sign-up code) | forgot | reset
-  const [mode, setMode] = useState('login')
+  const [mode, setMode] = useState(useLocation().state?.create ? 'register' : 'login')
   // The sign-up details, kept so "Change email" returns to a filled form.
   const [draft,   setDraft]   = useState(null)
   const [pending, setPending] = useState(null) // { email, minutes }

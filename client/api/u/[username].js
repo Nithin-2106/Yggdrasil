@@ -28,6 +28,7 @@ async function realmStats(Model, userId, progressField) {
   const o = overall[0] || { total: 0, rated: 0, ratingSum: 0, progress: 0 }
   return {
     total: o.total,
+    rated: o.rated,
     meanRating: o.rated ? Math.round((o.ratingSum / o.rated) * 10) / 10 : null,
     progress: o.progress,
     byStatus: Object.fromEntries(byStatus.map(s => [s._id, s.n])),

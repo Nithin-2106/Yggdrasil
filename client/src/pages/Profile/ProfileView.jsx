@@ -17,10 +17,10 @@ import { progressOf } from '../../components/mylist/listModel'
 import { SMALL_GROOVE, smallSerpent } from '../../components/score/serpent'
 import Scene from '../../components/saga/Scene'
 import Shield from '../../components/saga/Shield'
-import Door from '../../components/saga/Door'
 import { daysOf } from '../Chronicle/chronicleModel'
 import { Note } from './AuthParts'
 import Favourites from './Favourites'
+import Realms from './Realms'
 import { LOOK, VARS } from './look'
 import '../../components/info/InfoView.css'
 import '../../components/mylist/MyList.css'
@@ -171,28 +171,11 @@ function Lately({ titles }) {
   )
 }
 
-function Realms({ lists }) {
-  return (
-    <Card look={LOOK} title="Your realms" rune="ᛖ">
-      <ul className="hs-realms">
-        {REALM_KEYS.map(k => {
-          const m = REALM_META[k], mine = lists[k], n = status => mine.filter(e => e.status === status).length
-          return (
-            <li key={k} style={tint(k)}>
-              <Link to={m.path} aria-label={`Enter ${m.name}, ${m.sub.toLowerCase()}${mine ? `, ${titles(mine.length)}` : ''}`}>
-                <Door id={m.path.slice(1)} />
-                <span aria-hidden="true">
-                  <b>{m.name}</b><small>{m.sub}</small>
-                  {mine && <span className="hs-facts">{[[m.active, m.active], ['Completed', 'Finished'], [m.plan, 'Planned']].map(([s, word]) => <span key={s}>{word}<em>{n(s).toLocaleString()}</em></span>)}</span>}
-                  {mine === null && <small>Couldn’t load your list</small>}
-                </span>
-              </Link>
-            </li>
-          )
-        })}
-      </ul>
-    </Card>
-  )
+/** How a realm's list stands, beside its door. */
+function listed(k, mine) {
+  const m = REALM_META[k], n = status => mine.filter(e => e.status === status).length
+  if (mine === null) return { note: 'Couldn’t load your list' }
+  return mine ? { say: titles(mine.length), facts: [[m.active, n(m.active)], ['Finished', n('Completed')], ['Planned', n(m.plan)]] } : {}
 }
 
 export default function ProfileView() {
@@ -266,7 +249,7 @@ export default function ProfileView() {
             {lately !== false && lately !== null && <Lately titles={last} />}
           </div>
         )}
-        <Realms lists={lists} />
+        <Realms title="Your realms" about={k => listed(k, lists[k])} />
         <div className="hs-cols">
           <Favourites />
           <div className="hs-stack">

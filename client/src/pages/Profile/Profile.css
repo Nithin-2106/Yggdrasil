@@ -1,6 +1,5 @@
-/* Your hall: the colours of your profile and sign-in, and the look of Year in
-   Review and the public profile. Dark timber by torchlight. Built on
-   SagaShell.css. */
+/* Your hall: the colours of your profile, sign-in and public page, and the
+   look of Year in Review. Dark timber by torchlight. Built on SagaShell.css. */
 .yp { --sg-bg: #0e0f15; --sg-accent: #ffcf8f; --wood: #24232c; }
 .yp h1 { overflow-wrap: anywhere; }
 .yp-sub { max-width: 34em; font-size: clamp(20px, 1.7vw, 24px); line-height: 1.4; color: #efe4cd; }
@@ -8,14 +7,6 @@
 .yp strong { overflow-wrap: anywhere; }
 .yp .yp-wait { padding-top: 34vh; text-align: center; font-size: 22px; color: var(--sg-soft); }
 
-/* ── the high seat ── */
-.yp-hero { display: grid; justify-items: center; align-content: end; text-align: center; min-height: clamp(600px, 54vw, 800px); padding-block: 56px clamp(26px, 3vw, 44px); }
-.yp-hero .sg-title { margin-top: 24px; padding: 0 .1em .08em; font-size: clamp(38px, 5.4vw, 78px); }
-.yp-hero .yp-sub { margin-top: 6px; }
-
 .yp-pair { display: grid; grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr); gap: clamp(24px, 3vw, 40px); }
 
 @media (max-width: 1000px) { .yp-pair { grid-template-columns: minmax(0, 1fr); } }
-@media (max-width: 720px) {
-  .yp-hero { min-height: 560px; }
-}
