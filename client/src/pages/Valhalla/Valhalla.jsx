@@ -102,7 +102,7 @@ export default function Valhalla() {
   }
 
   // Pages that bring their own heading
-  const ownTitle = isStory || activePage === 'Search' || ID_PAGES.includes(activePage) || activePage === 'My List'
+  const ownTitle = isStory || activePage === 'Search' || ID_PAGES.includes(activePage) || ['Dashboard', 'My List'].includes(activePage)
 
   // Which navbar entry is lit (Archive and Compare light Discover)
   const navActive =

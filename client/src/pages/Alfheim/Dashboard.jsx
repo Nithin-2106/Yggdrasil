@@ -1,59 +1,42 @@
-// Alfheim's Dashboard: the same blueprint as every realm's, built
-// from the shared pieces in components/dashboard (themed by ./dashboard/theme)
-// and Alfheim's own sections in ./dashboard.
+// Alfheim's Dashboard: the shared page (components/dashboard) with your anime
+import { useMemo } from 'react'
 import { usePageTitle } from '../../hooks/usePageTitle'
 import { DashThemeContext } from '../../components/dashboard/dashTheme'
-import { SectionHeader } from '../../components/dashboard/DashUI'
-import { ErrorNotice } from './feedback'
-import { useAnimeList } from './listStore'
-import { DashboardSpotlight, ComingSoonSection } from './DashboardHero'
-import { useDashboardExtras } from './useAlfheimExtras'
+import DashView from '../../components/dashboard/DashView'
+import { anilistItem, anilistPoster, useAnilistDash } from '../../components/dashboard/useAnilistDash'
+import { useOneMore } from '../../components/mylist/useOneMore'
+import { fetchAnimeDashboard } from '../../utils/anilistAnimeSearch'
+import { storedAnilistPosterProps } from '../../utils/display'
+import { fetchRecommendations } from './alfheimQueries'
+import { source } from './catalogue'
 import { ALF_DASH } from './dashboard/theme'
-import { useDashboardRails, useAiring } from './dashboard/hooks'
-import { TrendingSection, RecentlyReleasedSection } from './dashboard/Rails'
-import CurrentlyWatchingSection from './dashboard/WatchingSection'
-import ThisWeekSection from './dashboard/ThisWeekSection'
 import Top10Section from './dashboard/Top10Section'
-import RecommendationsSection from './dashboard/RecommendationsSection'
-import ExploreSection from './dashboard/ExploreSection'
-import RecentlyAddedSection from './dashboard/RecentlyAddedSection'
+import { useAiring } from './dashboard/useAiring'
+import { BusyNote } from './feedback'
+import { useAnimeList } from './listStore'
+import { look } from './look'
+import { steps } from './oneMoreSteps'
+import { STATUS_COLOR } from './theme'
+import { useProfileList } from './useProfileList'
+
+const words = { line: 'Realm of the Elves · Anime', all: 'anime', plan: 'Plan to watch', cast: 'Cast the runes' }
+const toItem = anilistItem(source)
+const loadLiked = async seeds => (await fetchRecommendations(seeds.map(e => e.anilistId))).map(g => g.items.map(toItem))
 
 export default function Dashboard({ isCompact = false }) {
   usePageTitle('Alfheim')
-  // The realm's shared copy of your list (quick changes anywhere show here)
-  const list  = useAnimeList({ fresh: true })
-  const rails = useDashboardRails()
-  // The spotlight and Coming soon: one more AniList request, shared
-  const extras = useDashboardExtras()
-
-  const anime   = list.entries
-  const loading = list.status === 'loading'
-  const error   = list.status === 'error'
-  const ready   = list.status === 'ready'
-  const airing  = useAiring(anime, ready)
-
+  const { entries, status, reload } = useAnimeList({ fresh: true })
+  const list = useMemo(() => ({ entries, retry: reload, state: status === 'idle' ? 'off' : status }), [entries, status, reload])
+  const work = useProfileList()
+  const boxes = useAnilistDash({ fetchBoard: fetchAnimeDashboard, toItem, loadLiked, list, find: work.find, memoryKey: 'alf:explore' })
+  const airing = useAiring(entries, status === 'ready')
+  const onMore = useOneMore(steps, { active: 'Watching', unit: 'episode', entries })
   return (
-    <DashThemeContext.Provider value={ALF_DASH}>
-      <div style={{ width: '100%', minWidth: 0 }}>
-        <DashboardSpotlight extras={extras} />
-        {error && (
-          <ErrorNotice
-            message="Couldn’t load your list, so the rows made from it are hidden."
-            onRetry={list.reload}
-            compact={isCompact}
-            style={{ marginBottom: isCompact ? 40 : 60 }}
-          />
-        )}
-        <TrendingSection rails={rails} isCompact={isCompact} />
-        {!loading && !error && <CurrentlyWatchingSection anime={anime} isCompact={isCompact} airingMap={airing.map} signedIn={ready} />}
-        {ready && <ThisWeekSection anime={anime} airing={airing} isCompact={isCompact} />}
-        <Top10Section isCompact={isCompact} />
-        <RecommendationsSection anime={anime} enabled={ready} isCompact={isCompact} />
-        <RecentlyReleasedSection rails={rails} isCompact={isCompact} />
-        <ComingSoonSection extras={extras} isCompact={isCompact} Header={SectionHeader} />
-        <ExploreSection rails={rails} list={list} isCompact={isCompact} />
-        {!loading && !error && <RecentlyAddedSection anime={anime} isCompact={isCompact} />}
-      </div>
-    </DashThemeContext.Provider>
+    <DashView
+      realm="anime" look={look} words={words} list={list} work={work} boxes={boxes} airing={airing}
+      poster={anilistPoster} entryPoster={storedAnilistPosterProps} statusColor={STATUS_COLOR} onMore={onMore} form={work.form}
+      top10={<DashThemeContext.Provider value={ALF_DASH}><Top10Section isCompact={isCompact} /></DashThemeContext.Provider>}
+      note={<BusyNote active={boxes.trending.state === 'loading'} style={{ marginTop: 14 }} />}
+    />
   )
 }

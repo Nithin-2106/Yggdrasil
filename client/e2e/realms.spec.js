@@ -59,7 +59,7 @@ for (const realm of REALMS) {
       }
     })
 
-    test('Info: every tab opens, and your place moves by button and by episode', async ({ page, signedIn: _ }) => {
+    test('Info: every tab opens, and your place moves by button and by episode', async ({ page, request, baseURL, signedIn }) => {
       const unit = realm.active === 'Reading' ? 'Chapter' : 'Episode'
       await page.goto(`${realm.path}?page=Info&id=${realm.infoId}`)
       const main = page.getByRole('main')
@@ -99,6 +99,11 @@ for (const realm of REALMS) {
       }
       // It is saved
       const place = names.includes('ip-tab-episodes') ? 4 : 3
+      const api = { alfheim: 'anime', valhalla: 'manga', midgard: 'drama', jotunheim: 'screen' }[realm.key]
+      await expect.poll(async () => {
+        const res = await request.get(`${baseURL}/api/media/${api}`, { headers: { Authorization: `Bearer ${signedIn.token}` } })
+        return (await res.json())[0][`${unit.toLowerCase()}s`].current
+      }).toBe(place)
       await page.reload()
       await expect(step).toContainText(`${unit} ${place}`)
     })

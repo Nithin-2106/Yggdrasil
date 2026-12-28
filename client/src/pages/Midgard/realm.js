@@ -36,12 +36,8 @@ export const midgard = createRealm({
     realmLine: 'Realm of Mortals · Drama',
     film: 'Film', films: 'films', Films: 'Films',
     all: 'dramas',
-    seeList: 'See all: your drama list',
     top10Tabs: 'Top 10 region',
-    start: 'Start a new voyage',
-    startPlanned: 'Nothing underway. Set sail with one from your Plan to Watch, or find something new.',
-    startNew: 'Nothing underway. Find a drama to set sail with.',
-    refresh: 'Cast the Nets',
+    refresh: 'Cast the nets',
     searching: 'Sounding…',
   },
 })

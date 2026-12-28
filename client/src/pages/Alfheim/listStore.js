@@ -8,7 +8,6 @@
 import { useEffect, useSyncExternalStore } from 'react'
 import axios from 'axios'
 import { useAuth } from '../../context/AuthContext'
-import { detectAnimeFormat, getCover, getTitle, getYear } from '../../utils/anilistAnimeSearch'
 import { isOfflineId } from '../../utils/offline'
 
 const API = '/api/media/anime'
@@ -273,22 +272,6 @@ function mapFor(entries) {
     mapCache = { entries, map }
   }
   return mapCache.map
-}
-
-/**
- * The fields a new entry takes from AniList card data (search results,
- * rails, recommendations).
- */
-export function fieldsFromMedia(item) {
-  return {
-    anilistId:  item.id,
-    title:      getTitle(item),
-    coverImage: getCover(item),
-    format:     detectAnimeFormat(item),
-    year:       getYear(item),
-    genres:     item.genres || [],
-    episodes:   { current: 0, total: item.episodes || null },
-  }
 }
 
 // ── Undo toast, shown once for the whole realm (see RealmUndo.jsx) ──────────

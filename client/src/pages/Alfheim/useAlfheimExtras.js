@@ -1,7 +1,7 @@
 // Loading hooks for Alfheim's newer sections. Each keeps { data, status }
 // with a retry, and ignores answers that arrive after the page has gone.
 import { useState, useEffect, useCallback } from 'react'
-import { fetchDashboardExtras, fetchInfoExtras } from './alfheimExtraQueries'
+import { fetchInfoExtras } from './alfheimExtraQueries'
 
 function useLoad(fetcher, key, enabled = true) {
   const [st, setSt] = useState({ key: null, data: null, status: 'loading' })
@@ -22,10 +22,6 @@ function useLoad(fetcher, key, enabled = true) {
     retry,
   }
 }
-
-const dash = () => fetchDashboardExtras()
-/** The Dashboard spotlight and "Coming soon" (one AniList request). */
-export const useDashboardExtras = () => useLoad(dash, 'dashboard')
 
 /** Info page extras (episodes, recommendations, voice actor ids) for an AniList id. */
 export const useInfoExtras = id => useLoad(fetchInfoExtras, id || null)

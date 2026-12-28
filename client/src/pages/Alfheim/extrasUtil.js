@@ -1,20 +1,11 @@
-// Small helpers shared by Alfheim's newer pages (Character, Person,
-// the Dashboard spotlight).
+// Small helpers shared by Alfheim's Info and Character pages.
 // Plain functions only, so the .jsx files can keep exporting components.
 import { safeHttpUrl } from '../../utils/safeUrl'
 
 const DAY_MS = 24 * 60 * 60 * 1000
 
-export const FORMAT_LABEL = {
-  TV: 'TV', TV_SHORT: 'TV Short', MOVIE: 'Movie', SPECIAL: 'Special', OVA: 'OVA', ONA: 'ONA', MUSIC: 'Music',
-}
-
 export const titleOf = m => m?.title?.english || m?.title?.romaji || m?.title?.native || 'Untitled'
 export const yearOf = m => m?.seasonYear || m?.startDate?.year || null
-export const scoreOf = m => (m?.averageScore > 0 ? (m.averageScore / 10).toFixed(1) : null)
-
-/** "Spring 2027", or '' until both are known */
-export const seasonLabel = (season, year) => (season && year ? `${season.charAt(0)}${season.slice(1).toLowerCase()} ${year}` : '')
 
 /** "in 5h" / "tomorrow" / "in 3 days" for a time in ms, counted in calendar days. */
 export function untilText(at, now = Date.now()) {

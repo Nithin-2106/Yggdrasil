@@ -1,5 +1,6 @@
 import { withCache, Uncached } from './apiCache'
 import { anilistFetch, NOT_FOUND } from './anilistClient'
+import { tellFirst } from './explorePick'
 import { rankResults, fallbackTerms, anilistTitles, keepRelevant, cleanSearchTerm, ANILIST_RANK } from './searchRank'
 
 const TTL_SEARCH = 5 * 60 * 1000
@@ -153,10 +154,9 @@ export async function searchAnime(query) {
 }
 
 // ── Dashboard bundle ──────────────────────────────────────────────────────────
-// Trending, this season's airing shows and the Explore pool in ONE request.
-// AniList allows ~30 requests a minute per IP and supports several `Page`
-// blocks in a single GraphQL query, so the Dashboard costs 1 request instead
-// of 6. The lists barely move, so the result is kept in the browser for a
+// Trending, this season's airing shows, what's announced and the Explore pool
+// in ONE request. AniList allows ~30 requests a minute per IP and supports
+// several `Page` blocks in a single GraphQL query. The lists barely move, so the result is kept in the browser for a
 // few hours and survives a reload.
 const TTL_DASHBOARD  = 3 * 60 * 60 * 1000
 const RAIL_COUNT     = 45
@@ -190,7 +190,7 @@ const withCover = list => (list || []).filter(item => getCover(item) !== '')
 
 export async function fetchAnimeDashboard() {
   const { year, season } = getCurrentSeason()
-  return withCache(`anilist:anime:dashboard:v2:${season}:${year}`, TTL_DASHBOARD, async () => {
+  return withCache(`anilist:anime:dashboard:v3:${season}:${year}`, TTL_DASHBOARD, async () => {
     const vars = { year, season, genre: randomOf(EXPLORE_GENRES) }
     ;[vars.from, vars.to] = randomOf(EXPLORE_ERAS)
     EXPLORE_SLICES.forEach((s, i) => { vars[`p${i}`] = Math.floor(Math.random() * s.pages) + 1 })
@@ -207,9 +207,9 @@ export async function fetchAnimeDashboard() {
             sort: [TRENDING_DESC]
             status_not: NOT_YET_RELEASED
             isAdult: false
-          ) { ${MEDIA_FIELDS} }
+          ) { ${MEDIA_FIELDS} bannerImage description(asHtml: false) }
         }
-        seasonal: Page(page: 1, perPage: ${RAIL_COUNT}) {
+        recent: Page(page: 1, perPage: ${RAIL_COUNT}) {
           media(
             type: ANIME
             format_not_in: [MUSIC]
@@ -219,21 +219,24 @@ export async function fetchAnimeDashboard() {
             status_not: NOT_YET_RELEASED
             isAdult: false
           ) { ${MEDIA_FIELDS} }
+        }
+        soon: Page(page: 1, perPage: 24) {
+          media(type: ANIME, format_not_in: [MUSIC], sort: [POPULARITY_DESC], status: NOT_YET_RELEASED, isAdult: false) { ${MEDIA_FIELDS} }
         }${explore}
       }
     `
     const data = await anilistFetch(q, vars)
     if (!data) throw new Uncached(null)
 
-    const trending = withCover(data.trending?.media)
-    const seasonal = withCover(data.seasonal?.media)
+    const trending = tellFirst(withCover(data.trending?.media))
+    const recent = withCover(data.recent?.media)
     // Explore leaves out what the rails above it already show
-    const seen = new Set([...trending, ...seasonal].map(item => item.id))
+    const seen = new Set([...trending, ...recent].map(item => item.id))
     const explorePool = EXPLORE_SLICES
       .flatMap((_, i) => withCover(data[`explore${i}`]?.media))
       .filter(item => !item.isAdult && !seen.has(item.id) && seen.add(item.id))
 
-    return { trending, seasonal, explore: explorePool }
+    return { trending, recent, soon: withCover(data.soon?.media), explore: explorePool }
   }, { persist: true })
 }
 

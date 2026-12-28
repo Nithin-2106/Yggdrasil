@@ -2,15 +2,13 @@
 import { C, FORMAT_COLOR, STATUS_COLOR } from './theme'
 import { ElvenStar } from './ornaments'
 import EntryModal from './EntryModal'
-import { useAnimeList, addEntry, updateEntry, liveEntry, resolveId, showUndo, upsertEntry } from './listStore'
+import { useAnimeList, addEntry, updateEntry, liveEntry } from './listStore'
+import { steps } from './oneMoreSteps'
 import { storedAnilistPosterProps } from '../../utils/display'
-import { fetchAnimeDetail } from '../../utils/anilistAnimeSearch'
 import { anilistPayload } from '../../utils/quickAdd'
 import { entryHref, infoHref } from '../../components/featureTheme'
 import MyListPage from '../../components/mylist/MyListPage'
 import { createListModel } from '../../components/mylist/listModel'
-import { askAniList } from '../../components/mylist/useOneMore'
-import { storyList } from '../../components/story/storyList'
 
 const FORMATS = Object.keys(FORMAT_COLOR)
 const TYPES = FORMATS.map(f => ({ type: f, label: f, color: FORMAT_COLOR[f] }))
@@ -21,10 +19,6 @@ const look = {
   href: e => entryHref('anime', e),
   poster: storedAnilistPosterProps,
   kind: () => null,
-}
-const steps = {
-  counter: 'episodes', about: askAniList(fetchAnimeDetail),
-  list: { ...storyList({ api: '/api/media/anime', upsert: upsertEntry, idOf: resolveId }), toast: showUndo },
 }
 const gaps = {
   nodeHref: node => infoHref('anime', node.id),

@@ -33,8 +33,6 @@ async function run(query, variables, opts) {
   return data
 }
 
-const clean = list => (list || []).filter(m => m && !m.isAdult)
-
 // ── Character page ─────────────────────────────────────────────────────────
 const charMedia = page => `media(type: ANIME, sort: [POPULARITY_DESC, ID], page: ${page}, perPage: 25) {
     pageInfo { hasNextPage }
@@ -161,26 +159,6 @@ export async function fetchPersonRoles(id, from) {
 export async function fetchPersonVoiced(id, from) {
   const data = await run(`query ($id: Int) { Staff(id: $id) { id ${morePages(staffVoiced, from)} } }`, { id: Number(id) }, { ttl: 6 * HOUR })
   return readPages(data.Staff, voicedIn, from)
-}
-
-// ── Dashboard: spotlight + coming soon (one request) ───────────────────────
-export async function fetchDashboardExtras() {
-  const data = await run(`
-    query {
-      spotlight: Page(page: 1, perPage: 12) {
-        media(type: ANIME, sort: [TRENDING_DESC], status_not: NOT_YET_RELEASED, isAdult: false, format_not_in: [MUSIC]) {
-          ${CARD}
-          bannerImage
-          description(asHtml: false)
-        }
-      }
-      soon: Page(page: 1, perPage: 24) {
-        media(type: ANIME, sort: [POPULARITY_DESC], status: NOT_YET_RELEASED, isAdult: false, format_not_in: [MUSIC]) {
-          ${CARD}
-        }
-      }
-    }`, {}, { ttl: 3 * HOUR, persist: true })
-  return { spotlight: clean(data.spotlight?.media), soon: clean(data.soon?.media) }
 }
 
 // ── Info page: episodes, community recommendations, voice actor ids ────────

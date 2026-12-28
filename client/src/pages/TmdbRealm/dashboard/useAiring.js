@@ -1,12 +1,13 @@
-import { useState, useEffect, useMemo } from 'react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
 import { fetchTvSlim, mapLimit } from '../../../utils/tmdbSearch'
 import { kindOf } from '../entryShared'
 
 // tv/{id} for each listed series that is Watching or Plan to Watch, at most
-// four requests at a time, kept for the browser session. Resolves to
-// `airing`: { [tmdbId]: next_episode_to_air | null }; `error` when none could
-// be loaded.
-export const AIRING_STATUSES = new Set(['Watching', 'Plan to Watch'])
+// four requests at a time, kept for the browser session:
+// { state, retry, of(entry) → its next episode, in a list }. `state` is
+// 'loading' until the first answers are in, 'error' when none could be loaded.
+const NONE = []
+const AIRING_STATUSES = new Set(['Watching', 'Plan to Watch'])
 
 export function useAiring(dramas, enabled) {
   const idsKey = useMemo(() => {
@@ -18,6 +19,7 @@ export function useAiring(dramas, enabled) {
   }, [dramas])
   const [airing, setAiring] = useState({})
   const [error, setError] = useState(false)
+  const [asked, setAsked] = useState(false)
   const [attempt, setAttempt] = useState(0)
 
   useEffect(() => {
@@ -35,11 +37,17 @@ export function useAiring(dramas, enabled) {
       if (cancelled) return
       clearTimeout(timer)
       show()
+      setAsked(true)
       setError(done.every(d => d.status === 'rejected'))
     })
     return () => { cancelled = true; clearTimeout(timer) }
   }, [idsKey, enabled, attempt])
 
-  const retry = () => { setError(false); setAttempt(n => n + 1) }
-  return { airing, error: error && !!idsKey, retry }
+  const retry = () => { setError(false); setAsked(false); setAttempt(n => n + 1) }
+  const of = useCallback(entry => {
+    const next = kindOf(entry) === 'tv' ? airing[entry.tmdbId] : null
+    const [y, m, d] = (next?.air_date || '').split('-').map(Number)
+    return y && m && d ? [{ ep: next.episode_number, season: next.season_number, at: new Date(y, m - 1, d).getTime(), timed: false }] : NONE
+  }, [airing])
+  return { of, state: !idsKey ? 'ready' : !asked ? 'loading' : error ? 'error' : 'ready', retry }
 }

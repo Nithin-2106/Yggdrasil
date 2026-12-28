@@ -1,58 +1,46 @@
-// Valhalla's Dashboard: the same blueprint as every realm's (only
-// the realm's colours and wording differ), built from the shared pieces in
-// components/dashboard (themed by ./dashboard/theme) and Valhalla's own
-// sections in ./dashboard.
+// Valhalla's Dashboard: the shared page (components/dashboard) with your manga
+import { useCallback, useMemo } from 'react'
 import { useAuth } from '../../context/AuthContext'
 import { usePageTitle } from '../../hooks/usePageTitle'
 import { DashThemeContext } from '../../components/dashboard/dashTheme'
-import { SectionHeader } from '../../components/dashboard/DashUI'
-import { ErrorNotice } from './StatusNotes'
-import { useMangaList } from './listCache'
-import { HeroBanner, ComingSoon } from './DashboardExtras'
-import { useDashExtras } from './useDashExtras'
+import DashView from '../../components/dashboard/DashView'
+import { anilistItem, anilistPoster, useAnilistDash } from '../../components/dashboard/useAnilistDash'
+import { useOneMore } from '../../components/mylist/useOneMore'
+import { fetchMangaDashboard } from '../../utils/anilistSearch'
+import { storedAnilistPosterProps } from '../../utils/display'
+import { fetchLiked } from './anilistExtra'
+import { source } from './catalogue'
+import { behindOf, useLatestChapters } from './chaptersBehind'
 import { VAL_DASH } from './dashboard/theme'
-import { useDashboardData } from './dashboard/useDashboardData'
-import { TrendingSection, RecentlyReleasedSection } from './dashboard/Rails'
-import CurrentlyReadingSection from './dashboard/ReadingSection'
 import Top10Section from './dashboard/Top10Section'
-import BecauseYouLikedSection from './dashboard/BecauseYouLikedSection'
-import ExploreSection from './dashboard/ExploreSection'
-import RecentlyAddedSection from './dashboard/RecentlyAddedSection'
+import { useMangaList } from './listCache'
+import { look } from './look'
+import { steps } from './oneMoreSteps'
+import { AniListBusyNote } from './StatusNotes'
+import { STATUS_COLOR } from './theme'
+import { useProfileList } from './useProfileList'
+
+const words = { line: 'Hall of the Chosen · Manga', all: 'manga', plan: 'Plan to read', cast: 'Stir the embers' }
+const toItem = anilistItem(source)
+const loadLiked = async seeds => (await fetchLiked(seeds.map(e => Number(e.anilistId)))).map(l => l.map(toItem))
 
 export default function Dashboard({ isCompact = false }) {
   usePageTitle('Valhalla')
   const { user, loading: authLoading } = useAuth()
-  const dash = useDashboardData()
-  // Spotlight and Coming soon: one more request, kept for a few hours
-  const extras = useDashExtras()
-
-  // The reader's list, shared with My List: the last copy shows at once and
-  // is refreshed in the background. Signed out, there is nothing to fetch.
-  const { manga, loading, error, retry: retryList } = useMangaList(user, authLoading)
-
+  const { manga: entries, loading, error, retry } = useMangaList(user, authLoading)
+  const state = authLoading ? 'loading' : !user ? 'off' : loading ? 'loading' : error ? 'error' : 'ready'
+  const list = useMemo(() => ({ entries, retry, state }), [entries, retry, state])
+  const work = useProfileList()
+  const boxes = useAnilistDash({ fetchBoard: fetchMangaDashboard, toItem, loadLiked, list, find: work.find, memoryKey: 'val:explore' })
+  const latest = useLatestChapters(entries)
+  const behind = useCallback(entry => behindOf(entry, latest), [latest])
+  const onMore = useOneMore(steps, { active: 'Reading', unit: 'chapter', entries })
   return (
-    <DashThemeContext.Provider value={VAL_DASH}>
-      <div style={{ width: '100%', minWidth: 0 }}>
-        <HeroBanner extras={extras} isCompact={isCompact} />
-        {error && (
-          <ErrorNotice
-            compact
-            message="Couldn’t load your list, so the rows made from it are hidden."
-            onRetry={retryList}
-            style={{ marginBottom: isCompact ? 40 : 60 }}
-          />
-        )}
-        <TrendingSection dash={dash} isCompact={isCompact} />
-        {!loading && !error && <CurrentlyReadingSection manga={manga} isCompact={isCompact} signedIn={!!user} />}
-        <Top10Section isCompact={isCompact} />
-        {/* Signed out (or nothing rated 7+), this hides itself */}
-        {user && !loading && !error && <BecauseYouLikedSection manga={manga} isCompact={isCompact} />}
-        <RecentlyReleasedSection dash={dash} isCompact={isCompact} />
-        <ComingSoon extras={extras} isCompact={isCompact} Header={SectionHeader} />
-        <ExploreSection dash={dash} manga={manga} listReady={!authLoading && !loading} isCompact={isCompact} />
-        {/* Recently Added — uses manga already fetched above, no extra API call */}
-        {!loading && !error && <RecentlyAddedSection manga={manga} isCompact={isCompact} />}
-      </div>
-    </DashThemeContext.Provider>
+    <DashView
+      realm="manga" look={look} words={words} list={list} work={work} boxes={boxes} behindOf={behind}
+      poster={anilistPoster} entryPoster={storedAnilistPosterProps} statusColor={STATUS_COLOR} onMore={onMore} form={work.form}
+      top10={<DashThemeContext.Provider value={VAL_DASH}><Top10Section isCompact={isCompact} /></DashThemeContext.Provider>}
+      note={boxes.trending.state === 'loading' && <AniListBusyNote style={{ marginTop: 14 }} />}
+    />
   )
 }

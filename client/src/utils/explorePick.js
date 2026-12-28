@@ -195,3 +195,8 @@ export function recallExplore(saved, pool, count = EXPLORE_COUNT, opts = {}) {
   const next = items.map(item => (stale(item) ? extra.shift() : item)).filter(Boolean)
   return { items: next, seen: new Set([...fill.seen, ...keptIds]) }
 }
+
+// The Dashboard tells the ten most trending titles in full (the slides and the
+// box after them): the others are kept without their words and banner
+const TOLD = 10
+export const tellFirst = list => list.map((m, i) => (i < TOLD ? m : { ...m, bannerImage: undefined, description: undefined }))

@@ -81,16 +81,15 @@
   transition: border-color .2s, background .2s, box-shadow .2s;
 }
 .ygg-hero-btn > span { overflow: hidden; text-overflow: ellipsis; }
-.ygg-hero-btn > svg, .ygg-hero-btn > .ygg-hero-rune { flex-shrink: 0; }
+.ygg-hero-btn > svg { flex-shrink: 0; }
 .ygg-hero-btn.solid {
   flex-shrink: 0; color: rgb(var(--hero-bg)); border-color: rgb(var(--hero-gold));
   background: linear-gradient(135deg, rgb(var(--hero-gold)), var(--hero-gold-deep)); box-shadow: 0 0 24px rgba(var(--hero-gold), .25);
 }
 .ygg-hero-btn.alt { color: rgb(var(--hero-primary)); background: rgba(var(--hero-primary), .08); border-color: rgba(var(--hero-primary), .3); }
-.ygg-hero-btn.status { cursor: default; }
 .ygg-hero-btn:disabled { opacity: .6; cursor: progress; }
 @media (hover: hover) {
-  .ygg-hero-btn:not(.status):not(.solid):hover { border-color: currentColor; box-shadow: 0 0 18px rgba(var(--hero-gold), .2); }
+  .ygg-hero-btn:not(.solid):hover { border-color: currentColor; box-shadow: 0 0 18px rgba(var(--hero-gold), .2); }
   .ygg-hero-btn.solid:hover { box-shadow: 0 0 30px rgba(var(--hero-gold), .4); }
 }
 

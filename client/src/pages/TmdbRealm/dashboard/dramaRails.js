@@ -1,6 +1,5 @@
-// TMDB data behind the Dashboard's rails: the cached rail loaders, kept to a
-// realm's own titles by its rules, and the hook that loads a rail.
-import { useState, useEffect, useRef, useCallback } from 'react'
+// TMDB data behind the Dashboard's boxes: cached loaders, kept to a realm's own
+// titles by its rules.
 import { safeFetch } from '../../../utils/tmdbSearch'
 import { withCache, Uncached } from '../../../utils/apiCache'
 import { EXPLORE_COUNT } from '../../../utils/explorePick'
@@ -52,28 +51,6 @@ const cachedRail = (key, build) =>
     return list
   }, { persist: true })
 
-// Loads a cached rail; `retry` re-runs it after a failure.
-export function useRail(load) {
-  const [state, setState] = useState({ items: [], loading: true, error: false })
-  const [attempt, setAttempt] = useState(0)
-  const loadRef = useRef(load)
-  useEffect(() => {
-    let cancelled = false
-    loadRef.current()
-      .then(items => { if (!cancelled) setState({ items, loading: false, error: false }) })
-      .catch(err => {
-        console.error(err)
-        if (!cancelled) setState({ items: [], loading: false, error: true })
-      })
-    return () => { cancelled = true }
-  }, [attempt])
-  const retry = useCallback(() => {
-    setState({ items: [], loading: true, error: false })
-    setAttempt(a => a + 1)
-  }, [])
-  return { ...state, retry }
-}
-
 const byPopularity = (a, b) => (b.popularity || 0) - (a.popularity || 0)
 const newestFirst = (a, b) => itemDate(b).localeCompare(itemDate(a))
 const RAIL_SIZE = 45
@@ -124,6 +101,19 @@ async function englishRecent(valid, rules) {
   return dedupe(results).filter(valid).sort(newestFirst)
 }
 
+// The most anticipated titles that haven't premiered yet, the soonest first
+async function comingSoon(valid, rules) {
+  const today = isoDay()
+  const kinds = rules === ASIAN ? ['tv'] : ['tv', 'movie']
+  const settled = await Promise.allSettled(kinds.flatMap(kind => rules.languages.map(lang =>
+    discover(`with_original_language=${lang}&${kind === 'movie' ? 'primary_release_date' : 'first_air_date'}.gte=${today}&without_genres=${withoutBlocked(rules)}&include_adult=false&sort_by=popularity.desc`, kind))))
+  if (settled.every(r => r.status === 'rejected')) throw new Error('Could not reach TMDB', { cause: settled[0].reason })
+  return dedupe(settled.flatMap(r => (r.status === 'fulfilled' ? r.value.slice(0, 12) : [])))
+    .filter(item => itemDate(item) >= today && valid(item))
+    .sort((a, b) => itemDate(a).localeCompare(itemDate(b)) || byPopularity(a, b))
+    .slice(0, 24)
+}
+
 export function createRails(rules) {
   const valid = item => isRealmItem(rules, item)
   const asian = rules === ASIAN
@@ -132,6 +122,9 @@ export function createRails(rules) {
     (await (asian ? asianTrending : englishTrending)(valid)).slice(0, RAIL_SIZE))
   const loadRecentlyReleased = () => cachedRail(`tmdb:dash:${rules.cachePart}recent`, async () =>
     (await (asian ? asianRecent : englishRecent)(valid, rules)).slice(0, RAIL_SIZE))
+  // A kept list can be from yesterday: what came out since is no longer coming
+  const loadComingSoon = async () =>
+    (await cachedRail(`tmdb:dash:${rules.cachePart}coming`, () => comingSoon(valid, rules))).filter(item => itemDate(item) >= isoDay())
   // Explore's pool (tmdb.js, loadExplorePool), minus what Trending and
   // Recently Released already show
   const loadExplore = async () => {
@@ -144,5 +137,5 @@ export function createRails(rules) {
     const fresh = pool.filter(i => !onRails.has(itemKey(i)))
     return fresh.length >= EXPLORE_COUNT * 2 ? fresh : pool
   }
-  return { loadTrending, loadRecentlyReleased, loadExplore }
+  return { loadTrending, loadRecentlyReleased, loadComingSoon, loadExplore }
 }

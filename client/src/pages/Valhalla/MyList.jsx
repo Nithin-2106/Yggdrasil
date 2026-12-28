@@ -5,16 +5,13 @@ import { storedAnilistPosterProps } from '../../utils/display'
 import { entryHref } from '../../components/featureTheme'
 import MyListPage from '../../components/mylist/MyListPage'
 import { createListModel } from '../../components/mylist/listModel'
-import { askAniList } from '../../components/mylist/useOneMore'
-import { storyList } from '../../components/story/storyList'
-import { fetchMangaDetail } from '../../utils/anilistSearch'
 import { C, STATUS_COLOR, TYPE_COLOR } from './theme'
 import { ShieldEmblem } from './ornaments'
 import EntryModal from './EntryModal'
-import { useMangaList, refreshMangaList, resolveEntryId, upsertCachedEntry, useListIsOfflineCopy } from './listCache'
+import { useMangaList, refreshMangaList, useListIsOfflineCopy } from './listCache'
+import { steps } from './oneMoreSteps'
 import { behindOf, useLatestChapters } from './chaptersBehind'
 import { useListGaps } from './useListGaps'
-import { announce } from './realmToast'
 
 const TYPE_KEYS = Object.keys(TYPE_COLOR)
 const TYPES = TYPE_KEYS.map(t => ({ type: t, label: t, color: TYPE_COLOR[t] }))
@@ -31,11 +28,6 @@ const look = {
   poster: storedAnilistPosterProps,
   kind: e => e.type,
 }
-const steps = {
-  counter: 'chapters', about: askAniList(fetchMangaDetail),
-  list: { ...storyList({ api: '/api/media/manga', upsert: upsertCachedEntry, idOf: resolveEntryId }), toast: announce },
-}
-
 export default function MyList({ onDialogChange }) {
   const { user, loading: authLoading } = useAuth()
   const { manga, loading, error, retry } = useMangaList(user, authLoading)

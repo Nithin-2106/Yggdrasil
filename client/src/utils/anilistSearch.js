@@ -1,5 +1,6 @@
 import { withCache, Uncached } from './apiCache'
 import { anilistFetch, NOT_FOUND } from './anilistClient'
+import { tellFirst } from './explorePick'
 import { rankResults, fallbackTerms, anilistTitles, keepRelevant, cleanSearchTerm, ANILIST_RANK } from './searchRank'
 
 const TTL_SEARCH = 5 * 60 * 1000
@@ -122,11 +123,9 @@ export async function searchManga(query, { includeAdult = false } = {}) {
 }
 
 // ── Dashboard bundle ──────────────────────────────────────────────────────────
-// Trending, Recently Released and the Explore pool in ONE request (AniList
-// allows ~30 requests a minute per IP, and one GraphQL query can hold several
-// `Page` blocks). This replaces up to 16 requests: Trending and Recently
-// Released used to page through results 50 at a time and filter in the
-// browser; now the country filter runs on AniList's side.
+// Trending, the best known of the last half year, what's announced and the
+// Explore pool in ONE request (AniList allows ~30 requests a minute per IP,
+// and one GraphQL query can hold several `Page` blocks).
 // Kept in the browser for a few hours, so a reload costs nothing.
 const TTL_DASHBOARD = 3 * 60 * 60 * 1000
 const RAIL_COUNT    = 45
@@ -156,37 +155,36 @@ const randomOf = list => list[Math.floor(Math.random() * list.length)]
 const withCover = list => (list || []).filter(item => getCover(item) !== '')
 
 export async function fetchMangaDashboard() {
-  return withCache('anilist:manga:dashboard:v2', TTL_DASHBOARD, async () => {
+  return withCache('anilist:manga:dashboard:v3', TTL_DASHBOARD, async () => {
     const vars = { genre: randomOf(EXPLORE_GENRES), country: randomOf(EXPLORE_COUNTRIES) }
     EXPLORE_SLICES.forEach((s, i) => { vars[`p${i}`] = Math.floor(Math.random() * s.pages) + 1 })
-    const rail = `type: MANGA, format_not_in: [NOVEL, MUSIC], status_not: NOT_YET_RELEASED, isAdult: false`
+    const since = new Date()
+    since.setMonth(since.getMonth() - 6)
+    vars.since = since.getFullYear() * 10000 + (since.getMonth() + 1) * 100 + since.getDate()
+    const rail = 'type: MANGA, format_not_in: [NOVEL, MUSIC], isAdult: false'
     const explore = EXPLORE_SLICES.map((s, i) => `
         explore${i}: Page(page: $p${i}, perPage: ${EXPLORE_PER_PAGE}) {
           media(${EXPLORE_BASE}${s.extra ? `, ${s.extra}` : ''}, sort: [${s.sort}]) { ${MEDIA_FIELDS} isAdult }
         }`).join('')
     const q = `
-      query ($genre: String, $country: CountryCode, ${EXPLORE_SLICES.map((_, i) => `$p${i}: Int`).join(', ')}) {
-        trendingKR: Page(page: 1, perPage: 50) {
-          media(${rail}, countryOfOrigin: "KR", sort: [TRENDING_DESC]) { ${MEDIA_FIELDS} }
+      query ($genre: String, $country: CountryCode, $since: FuzzyDateInt, ${EXPLORE_SLICES.map((_, i) => `$p${i}: Int`).join(', ')}) {
+        trending: Page(page: 1, perPage: ${RAIL_COUNT}) {
+          media(${rail}, status_not: NOT_YET_RELEASED, sort: [TRENDING_DESC]) { ${MEDIA_FIELDS} bannerImage description(asHtml: false) }
         }
-        trendingCN: Page(page: 1, perPage: 50) {
-          media(${rail}, countryOfOrigin: "CN", sort: [TRENDING_DESC]) { ${MEDIA_FIELDS} }
+        recent: Page(page: 1, perPage: ${RAIL_COUNT}) {
+          media(${rail}, status_not: NOT_YET_RELEASED, startDate_greater: $since, sort: [POPULARITY_DESC]) { ${MEDIA_FIELDS} }
         }
-        recent: Page(page: 1, perPage: 50) {
-          media(${rail}, countryOfOrigin: "KR", startDate_greater: 10000101, sort: [START_DATE_DESC]) { ${MEDIA_FIELDS} }
+        soon: Page(page: 1, perPage: 24) {
+          media(${rail}, status: NOT_YET_RELEASED, sort: [POPULARITY_DESC]) { ${MEDIA_FIELDS} }
         }${explore}
       }
     `
     const data = await anilistFetch(q, vars)
     if (!data) throw new Uncached(null)
 
-    // Manhwa and manhua merged back into one trending order.
-    const trending = withCover([...(data.trendingKR?.media || []), ...(data.trendingCN?.media || [])])
-      .sort((a, b) => (b.trending || 0) - (a.trending || 0))
-      .slice(0, RAIL_COUNT)
-    const recent = withCover(data.recent?.media)
-      .filter(item => item.startDate?.year)
-      .slice(0, RAIL_COUNT)
+    const trending = tellFirst(withCover(data.trending?.media))
+    // (a re-listed older title can slip through AniList's date filter)
+    const recent = withCover(data.recent?.media).filter(m => (m.startDate?.year || 0) >= since.getFullYear())
 
     // Explore leaves out what the rails above it already show
     const seen = new Set([...trending, ...recent].map(item => item.id))
@@ -194,7 +192,7 @@ export async function fetchMangaDashboard() {
       .flatMap((_, i) => withCover(data[`explore${i}`]?.media))
       .filter(item => !item.isAdult && !seen.has(item.id) && seen.add(item.id))
 
-    return { trending, recent, explore: explorePool }
+    return { trending, recent, soon: withCover(data.soon?.media).filter(m => !/to be announced/i.test(getTitle(m))), explore: explorePool }
   }, { persist: true })
 }
 

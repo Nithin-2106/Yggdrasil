@@ -1,79 +1,94 @@
-// The Dashboard: the same blueprint as Alfheim's and Valhalla's (only
-// the realm's colours and wording differ), built from the shared pieces in
-// components/dashboard (themed by realm.dash) and these realms' own
-// sections in ./dashboard.
-import { useState, useCallback, useEffect } from 'react'
-import { useAuth } from '../../context/AuthContext'
+// Midgard's and Jotunheim's Dashboard: the shared page (components/dashboard)
+// with TMDB's titles and your list
+import { useCallback, useEffect, useMemo } from 'react'
 import { usePageTitle } from '../../hooks/usePageTitle'
+import { useExplorePicks } from '../../hooks/useExplorePicks'
 import { DashThemeContext } from '../../components/dashboard/dashTheme'
-import { SectionHeader } from '../../components/dashboard/DashUI'
-import EntryModal from './EntryModal'
-import { useMyList } from './myListStore'
-import DashHero from './DashHero'
-import ComingSoon from './ComingSoon'
-import { useRealm } from './realmContext'
-import { useAiring } from './dashboard/useAiring'
-import { InlineError } from './dashboard/RailStates'
-import { TrendingSection, RecentlyReleasedSection } from './dashboard/Rails'
-import CurrentlyWatchingSection from './dashboard/WatchingSection'
-import ThisWeekSection from './dashboard/ThisWeekSection'
+import { premiere } from '../../components/dashboard/dashData'
+import DashView from '../../components/dashboard/DashView'
+import { useLiked, useLoad } from '../../components/dashboard/useDashData'
+import { useOneMore } from '../../components/mylist/useOneMore'
+import { useWorkList } from '../../components/profile/useWorkList'
+import { tmdbPosterProps } from '../../utils/display'
+import { franchiseKeys, scoreWeight } from '../../utils/explorePick'
+import { itemKind } from '../../utils/tmdbRules'
+import { fetchRecommendations } from '../../utils/tmdbSearch'
 import Top10Section from './dashboard/Top10Section'
-import BecauseYouLikedSection from './dashboard/BecauseYouLikedSection'
-import ExploreSection from './dashboard/ExploreSection'
-import RecentlyAddedSection from './dashboard/RecentlyAddedSection'
+import { useAiring } from './dashboard/useAiring'
+import EntryModal from './EntryModal'
+import { itemDate, kindOf, normKind, tmdbImg } from './entryShared'
+import { useMyList } from './myListStore'
+import { useRealm } from './realmContext'
+import { GENRE_NAME } from './tmdb'
+import { useOneMoreSteps } from './useOneMoreSteps'
+import { useRealmList } from './useRealmList'
+
+const poster = (item, sizes) => tmdbPosterProps(item.cover, sizes)
+// Explore: eight titles drawn from a broad pool (utils/explorePick): one per
+// franchise, nothing you have or a new season of it, and none again until the
+// whole pool has been shown. Kept for the tab.
+const exploreKeys = m => franchiseKeys(m.name || m.title, m.original_name || m.original_title)
+const exploreWeight = m => scoreWeight(m.vote_count >= 20 ? m.vote_average * 10 : null)
+const NONE = []
 
 export default function Dashboard({ isCompact = false }) {
-  const { name, dash } = useRealm()
+  const { key, name, short, look, dash, words, rails, source, isRealmItem, STATUS_COLOR } = useRealm()
   usePageTitle(name)
-  const { user, loading: authLoading } = useAuth()
-  // The realm's shared list (fetched once by RealmApp)
-  const myList    = useMyList()
-  const dramas    = myList.entries
-  const loading   = myList.loading
-  const listError = myList.error
-  const retryList = myList.retry
-  const listReady = myList.ready && !!user
-  const { freshen } = myList
+  const my = useMyList(), { entries, freshen, resolve, find: findEntry, retry } = my
   useEffect(() => { freshen() }, [freshen])
-  const { airing, error: airingError, retry: retryAiring } = useAiring(dramas, listReady)
+  const state = my.loading ? 'loading' : !my.signedIn ? 'off' : my.error ? 'error' : 'ready'
+  const list = useMemo(() => ({ entries, retry, state }), [entries, retry, state])
+  const work = useWorkList(useRealmList(), 'Plan to Watch')
 
-  // Entries without a TMDB link can't open the Info page, so they open the
-  // editor here; the modal updates the shared list itself.
-  const [editing, setEditing] = useState(null)
-  const closeEdit = useCallback(() => setEditing(null), [])
+  const toItem = useCallback((raw, kind = itemKind(raw)) => {
+    const item = source.toItem(raw, kind)
+    return {
+      ...item,
+      score: raw.vote_count >= 5 ? item.score : null, // a handful of votes says little
+      genres: (raw.genre_ids || []).map(id => GENRE_NAME[id]).filter(Boolean).slice(0, 3),
+      text: (raw.overview || '').trim(),
+      art: raw.backdrop_path ? { src: tmdbImg(raw.backdrop_path, 'w1280') } : { src: tmdbImg(raw.poster_path, 'w500'), isCover: true },
+    }
+  }, [source])
+  const loadLiked = useCallback(async seeds => {
+    const asked = await Promise.allSettled(seeds.map(e => fetchRecommendations(kindOf(e), e.tmdbId)))
+    if (asked.every(r => r.status === 'rejected')) throw asked[0].reason
+    return asked.map((r, i) => (r.status === 'fulfilled' ? r.value : []).filter(m => m.poster_path && isRealmItem(m)).map(m => toItem(m, normKind(m.media_type || kindOf(seeds[i])))))
+  }, [isRealmItem, toItem])
 
+  const trending = useLoad(rails.loadTrending), recent = useLoad(rails.loadRecentlyReleased), soon = useLoad(rails.loadComingSoon), pool = useLoad(rails.loadExplore)
+  const liked = useLiked({ list, idKey: 'tmdbId', load: loadLiked, find: work.find })
+  // What you have already (by kind: a film can share a series' id)
+  const exclude = useMemo(() => new Set((pool.data || NONE).filter(m => findEntry(itemKind(m), m.id)).map(m => m.id)), [pool.data, findEntry])
+  const avoidKeys = useMemo(() => new Set(entries.flatMap(e => franchiseKeys(e.title))), [entries])
+  // Waits for your list, so the first draw already leaves it out
+  const picks = useExplorePicks({ pool: pool.data, ready: state !== 'loading', memoryKey: `${short}:explore`, exclude, avoidKeys, keysOf: exploreKeys, weightOf: exploreWeight })
+
+  const boxes = {
+    trending: useBox(trending, toItem), recent: useBox(recent, toItem), liked,
+    soon: useBox(soon, useCallback(raw => {
+      const [year, month, day] = itemDate(raw).split('-').map(Number)
+      return { ...toItem(raw), ...premiere({ year, month, day }) }
+    }, [toItem])),
+    explore: {
+      ...pool, state: pool.state === 'ready' && !picks.ready ? 'loading' : pool.state, cast: picks.refresh,
+      items: useMemo(() => picks.items.map(m => toItem(m)), [picks.items, toItem]),
+    },
+  }
+  const airing = useAiring(entries, state === 'ready')
+  const onMore = useOneMore(useOneMoreSteps(), { active: 'Watching', unit: 'episode', entries })
   return (
-    <DashThemeContext.Provider value={dash}>
-      <div style={{ width: '100%', minWidth: 0 }}>
-        {/* Spotlight: this week's trending dramas (same cached request as the rail) */}
-        <DashHero isCompact={isCompact} />
-        {listError && (
-          <div className="mid-section" style={{ marginBottom: isCompact ? 40 : 60 }}>
-            <InlineError text="Couldn’t load your list, so the rows made from it are hidden." onRetry={retryList} isCompact={isCompact} />
-          </div>
-        )}
-        <TrendingSection isCompact={isCompact} />
-        {listReady && <CurrentlyWatchingSection dramas={dramas} airing={airing} onEdit={setEditing} isCompact={isCompact} />}
-        {listReady && <ThisWeekSection dramas={dramas} airing={airing} error={airingError} onRetry={retryAiring} isCompact={isCompact} />}
-        <Top10Section isCompact={isCompact} />
-        {listReady && <BecauseYouLikedSection dramas={dramas} isCompact={isCompact} />}
-        <RecentlyReleasedSection isCompact={isCompact} />
-        <ComingSoon isCompact={isCompact} Header={SectionHeader} />
-        <ExploreSection dramas={dramas} listReady={!authLoading && (!user || !loading)} isCompact={isCompact} />
-        {/* Recently Added — uses the shared list, no extra API call */}
-        {listReady && <RecentlyAddedSection dramas={dramas} onEdit={setEditing} isCompact={isCompact} />}
-        {editing && (
-          <EntryModal
-            key={editing._id}
-            tmdbData={null}
-            existingEntry={myList.resolve(editing)}
-            onClose={closeEdit}
-            onSaved={closeEdit}
-            onDeleted={closeEdit}
-           
-          />
-        )}
-      </div>
-    </DashThemeContext.Provider>
+    <DashView
+      realm={key} look={look} words={useMemo(() => ({ line: words.realmLine, all: words.all, plan: 'Plan to watch', cast: words.refresh }), [words])}
+      list={list} work={work} boxes={boxes} airing={airing}
+      poster={poster} entryPoster={tmdbPosterProps} statusColor={STATUS_COLOR} onMore={onMore}
+      form={(entry, close) => <EntryModal key={entry._id} tmdbData={null} existingEntry={resolve(entry)} onClose={close} onSaved={close} onDeleted={close} />}
+      top10={<DashThemeContext.Provider value={dash}><Top10Section isCompact={isCompact} /></DashThemeContext.Provider>}
+    />
   )
+}
+
+function useBox({ state, retry, data }, toItem) {
+  const items = useMemo(() => (data || NONE).filter(m => m.poster_path).map(m => toItem(m)), [data, toItem])
+  return useMemo(() => ({ state, retry, items }), [state, retry, items])
 }

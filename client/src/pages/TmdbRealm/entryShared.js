@@ -94,19 +94,6 @@ export function restorable(entry) {
   return Object.fromEntries(Object.entries(entry || {}).filter(([k, v]) => !SERVER_FIELDS.has(k) && v !== undefined))
 }
 
-// ── Progress text with seasons ───────────────────────────────────────────────
-// "S2 · Ep 5/16" on a multi-season show, "Ep 5/16" otherwise, "Ep 5" with
-// an unknown total; null when there is nothing to show (and for films).
-export function progressLabel(entry) {
-  if (kindOf(entry) === 'movie') return null
-  const ep = episodeProgress(entry?.episodes)
-  const s = Number(entry?.season?.current) || 0
-  const multi = s > 0 && (Number(entry?.season?.total) || 0) > 1
-  const epText = ep.hasTotal ? `Ep ${ep.current}/${ep.total}` : ep.current > 0 ? `Ep ${ep.current}` : null
-  if (multi) return epText ? `S${s} · ${epText}` : `S${s}`
-  return epText
-}
-
 // ── Air dates ─────────────────────────────────────────────────────────────────
 // TMDB air dates are plain 'YYYY-MM-DD' days; compared as local calendar days.
 export function localDay(offsetDays = 0) {
@@ -114,31 +101,4 @@ export function localDay(offsetDays = 0) {
   d.setDate(d.getDate() + offsetDays)
   const pad = n => String(n).padStart(2, '0')
   return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`
-}
-
-export function dayDiff(isoDay) {
-  if (!isoDay) return null
-  const [y, m, d] = isoDay.split('-').map(Number)
-  if (!y || !m || !d) return null
-  const then = new Date(y, m - 1, d)
-  const now = new Date()
-  const today = new Date(now.getFullYear(), now.getMonth(), now.getDate())
-  return Math.round((then - today) / 86400000)
-}
-
-// "Today", "Tomorrow", "Fri" (within a week) or "12 Jan"
-export function airDayLabel(isoDay) {
-  const diff = dayDiff(isoDay)
-  if (diff == null) return ''
-  if (diff === 0) return 'Today'
-  if (diff === 1) return 'Tomorrow'
-  const [y, m, d] = isoDay.split('-').map(Number)
-  const date = new Date(y, m - 1, d)
-  if (diff > 1 && diff < 7) return date.toLocaleDateString('en-GB', { weekday: 'short' })
-  return date.toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })
-}
-
-// Accessible name for a poster card's link that shows the "in my list" chip
-export function cardLabel(title, entry) {
-  return entry ? `${title}, in your list: ${entry.status}` : title
 }

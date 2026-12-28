@@ -1,12 +1,12 @@
 // AniList requests for Valhalla's newer pages and panels: characters,
-// people, the Dashboard spotlight and Coming soon, and community
-// recommendations.
+// people, and community recommendations.
 //
 // Every call goes through the shared, throttled `anilistFetchCached`
 // (AniList allows ~30 requests a minute for the whole app), so a page
 // visited twice costs nothing. Public lists are also kept on this device
 // (`persist`) so they show at once next time.
 import { anilistFetchCached } from '../../utils/anilistClient'
+import { visibleMedia } from './extraUtil'
 import { firstPage, morePages, readPages } from '../../components/profile/anilistPages'
 
 const MIN = 60 * 1000
@@ -109,32 +109,6 @@ function reached(d) {
   return d
 }
 
-// ── Dashboard: spotlight + Coming soon, in one request ───────────────────────
-const DASH_EXTRA_QUERY = `
-  query {
-    spotlight: Page(perPage: 12) {
-      media(type: MANGA, format_not_in: [NOVEL], status_not: NOT_YET_RELEASED, isAdult: false, sort: [TRENDING_DESC]) {
-        ${CARD_FIELDS}
-        bannerImage
-        description(asHtml: false)
-      }
-    }
-    upcoming: Page(perPage: 24) {
-      media(type: MANGA, format_not_in: [NOVEL], status: NOT_YET_RELEASED, isAdult: false, sort: [POPULARITY_DESC]) {
-        ${CARD_FIELDS}
-      }
-    }
-  }
-`
-
-export function fetchDashboardExtras() {
-  return anilistFetchCached(DASH_EXTRA_QUERY, {}, { ttl: 3 * HOUR, persist: true })
-    .then(d => {
-      reached(d)
-      return { spotlight: d.spotlight?.media || [], upcoming: d.upcoming?.media || [] }
-    })
-}
-
 // ── Info: community recommendations ─────────────────────────────────────────
 const RECS_QUERY = `
   query ($id: Int) {
@@ -150,4 +124,28 @@ const RECS_QUERY = `
 export function fetchRecommendations(id) {
   return anilistFetchCached(RECS_QUERY, { id }, { ttl: 12 * HOUR })
     .then(d => reached(d).Media?.recommendations?.nodes || [])
+}
+
+// ── Dashboard: recommendations for the titles you rated highest ─────────────
+const LIKED_QUERY = `
+  query ($ids: [Int]) {
+    Page(perPage: 3) {
+      media(id_in: $ids, type: MANGA) {
+        id
+        recommendations(sort: RATING_DESC, perPage: 20) {
+          nodes { rating mediaRecommendation { ${CARD_FIELDS} } }
+        }
+      }
+    }
+  }
+`
+
+/** For each id its best recommendations: no novels, and adult titles only if you asked for them. */
+export async function fetchLiked(ids) {
+  // (kept in memory only: what is asked for tells what you like)
+  const d = reached(await anilistFetchCached(LIKED_QUERY, { ids }, { ttl: HOUR }))
+  const byId = new Map((d.Page?.media || []).map(m => [m.id, m]))
+  return ids.map(id => visibleMedia((byId.get(id)?.recommendations?.nodes || [])
+    .filter(n => n?.mediaRecommendation && n.mediaRecommendation.format !== 'NOVEL' && (n.rating ?? 0) > 0)
+    .map(n => n.mediaRecommendation)))
 }
