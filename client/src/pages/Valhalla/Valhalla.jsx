@@ -1,7 +1,6 @@
 import { Suspense, lazy, useState, useEffect } from 'react'
 import { useIsCompact } from '../../hooks/useMediaQuery'
-import { useNavigate, useSearchParams, useLocation } from 'react-router-dom'
-import { usePageTitle } from '../../hooks/usePageTitle'
+import { useSearchParams } from 'react-router-dom'
 import SearchPage  from './SearchPage'
 import InfoPage    from './InfoPage'
 import MyList      from './MyList'
@@ -17,7 +16,8 @@ import UndoToast, { useUndoToast } from '../../components/UndoToast'
 import { registerRealmToast } from './realmToast'
 import { useAuth } from '../../context/AuthContext'
 import { currentPage } from '../../components/archive/archiveModel'
-import { C, FONT } from './theme'
+import ListGate from '../../components/mylist/ListGate'
+import { C, FONT, STATUS_COLOR } from './theme'
 import { ShieldEmblem, TreeGlyph, KnotRule } from './ornaments'
 import { pagePath } from './links'
 import { useRecentSearches } from '../../hooks/useRecentSearches'
@@ -65,35 +65,9 @@ function PageTitle({ activePage }) {
   )
 }
 
-// ── Sign-in prompt (My List while logged out) ─────────────────────────────────
-function SignInPrompt({ onSignIn }) {
-  usePageTitle('My List · Valhalla')
-  return (
-    <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', minHeight: '35vh', gap: 18, textAlign: 'center' }}>
-      <ShieldEmblem size={54} color={C.gold} strokeWidth={1} style={{ opacity: .6 }} />
-      <div style={{ fontFamily: FONT.story, fontStyle: 'italic', fontSize: 20, color: C.textMuted }}>
-        Your chronicle waits beyond the gate.
-      </div>
-      <button
-        onClick={onSignIn}
-        style={{
-          fontFamily: FONT.display, fontSize: 'max(11px, var(--fs-min))', fontWeight: 600, letterSpacing: 'min(0.24em, var(--ls-max))',
-          color: C.bg, background: `linear-gradient(135deg, ${C.gold}, #E2A954)`,
-          border: 'none', borderRadius: 999, padding: '13px 30px', minHeight: 44, cursor: 'pointer',
-          boxShadow: `0 0 26px ${C.gold}33`,
-        }}
-      >
-        SIGN IN
-      </button>
-    </div>
-  )
-}
-
 // ── Root component ────────────────────────────────────────────────────────────
 export default function Valhalla() {
   const { user, loading } = useAuth()
-  const navigate    = useNavigate()
-  const location    = useLocation()
   const isCompact   = useIsCompact()
   const [searchParams, setSearchParams] = useSearchParams()
 
@@ -119,12 +93,7 @@ export default function Valhalla() {
   const showToast = undo.show
   useEffect(() => registerRealmToast(showToast), [showToast])
 
-  // Sign-in returns here afterwards (ProfilePage reads state.from)
-  const signedOut = !user && !loading
-  const signIn = () =>
-    navigate('/profile', { state: { from: location.pathname + location.search } })
-
-  // Central navigation handler — navigate is stable here at the top level
+  // Every link inside the realm comes through here
   const handleNavigate = (page, payload = '') => {
     // Start from a clean slate so stale q/id params don't linger on other pages
     const next = new URLSearchParams({ page })
@@ -132,8 +101,8 @@ export default function Valhalla() {
     setSearchParams(next)
   }
 
-  // Pages that bring their own heading (My List only when it's yours to see)
-  const ownTitle = isStory || activePage === 'Search' || ID_PAGES.includes(activePage) || (activePage === 'My List' && (user || loading || listDialogOpen))
+  // Pages that bring their own heading
+  const ownTitle = isStory || activePage === 'Search' || ID_PAGES.includes(activePage) || activePage === 'My List'
 
   // Which navbar entry is lit (Archive and Compare light Discover)
   const navActive =
@@ -167,10 +136,7 @@ export default function Valhalla() {
         links={{
           dashboard: { to: pagePath('Dashboard') },
           archive:   { to: pagePath('Archive') },
-          // Signed out, My List goes to sign-in (and back here afterwards)
-          myList:    signedOut
-            ? { to: '/profile', state: { from: pagePath('My List') } }
-            : { to: pagePath('My List') },
+          myList:    { to: pagePath('My List') },
         }}
         search={{ label: 'Search manga', onSearch: runSearch, recents: recentSearches }}
       />
@@ -204,7 +170,7 @@ export default function Valhalla() {
             <MyList onDialogChange={setListDialogOpen} />
           )}
           {activePage === 'My List' && !user && !loading && !listDialogOpen && (
-            <SignInPrompt onSignIn={signIn} />
+            <ListGate realm="manga" look={{ C, STATUS_COLOR, Emblem: ShieldEmblem }} />
           )}
           {activePage === 'Search' && (
             <SearchPage recents={recentSearches} />

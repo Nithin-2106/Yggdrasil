@@ -103,6 +103,14 @@ function megalith(g, x, y, w, h, seed, c, rim) {
 const blades = (g, x0, x1, y, hh, seed, c) => { const r = rng(seed); g.lineCap = 'round'; for (let x = x0; x < x1; x += 2.4) { const q = hh * (.35 + r() * .9); g.strokeStyle = c[Math.floor(r() * c.length)]; g.lineWidth = .8 + r(); g.beginPath(); g.moveTo(x, y + 3); g.quadraticCurveTo(x + (r() - .3) * q * .2, y - q * .6, x + (r() - .35) * q * .8, y - q); g.stroke() } }
 const raven = (g, x, y, k, f) => { g.save(); g.translate(x, y); g.scale(k, k); g.beginPath(); g.moveTo(-15, -7 * f); g.quadraticCurveTo(-7, -4 * f - 3, 0, 0); g.quadraticCurveTo(7, -4 * f - 3, 15, -7 * f); g.quadraticCurveTo(8, -1 * f + 1, 1, 4); g.lineTo(-1, 4); g.quadraticCurveTo(-8, -1 * f + 1, -15, -7 * f); g.fill(); g.restore() }
 
+// The land's colours through the year, from midwinter to midwinter
+const SEASONS = [[0, '#5c7086'], [1.6, '#56697c'], [2.8, '#3b574a'], [4.6, '#33502f'], [6.6, '#4e5a2c'], [8.4, '#6f5427'], [10.6, '#6e4326'], [11.5, '#53606f'], [12, '#5c7086']]
+const across = (g, L) => { const f = g.createLinearGradient(L.month(0), 0, L.month(12), 0); SEASONS.forEach(([m, c]) => f.addColorStop(m / 12, c)); return f }
+const leafy = (g, x, y, h, r, c) => { // a small birch
+  g.strokeStyle = 'rgba(214,206,190,.55)'; g.lineWidth = Math.max(1, h * .035); g.beginPath(); g.moveTo(x, y + 2); g.quadraticCurveTo(x + h * .04, y - h * .4, x, y - h * .8); g.stroke()
+  for (let i = 0; i < 46; i++) { const a = r() * TAU, q = Math.sqrt(r()), k = .35 + .65 * Math.sin(Math.PI * (.15 + .6 * r())); g.fillStyle = c[Math.floor(r() * c.length)]; g.beginPath(); g.ellipse(x + Math.cos(a) * q * h * .27 * k, y - h * .66 + Math.sin(a) * q * h * .36, h * (.035 + r() * .035), h * (.025 + r() * .025), a, 0, TAU); g.fill() }
+}
+
 /**
  * Each place: `at` works out where things stand, `layers` are drawn once from
  * back to front as [drawing, drift], and `live` draws what moves on top.
@@ -234,6 +242,82 @@ export const PLACES = {
       for (let i = 0; i < 7; i++) { const u = (t * .011 + i * .027 + (i & 1) * .012) % 1.2; raven(g, w * (1.1 - u), ground * (.33 + .06 * Math.sin(i * 2.1)) + Math.sin(t * .5 + i) * 7 * s - u * 60 * s, (.62 + (i % 3) * .16) * s, Math.sin(t * (4 + (i % 3) * .5) + i * 1.8)) }
       for (let i = 0; i < 3; i++) { const x = ((t * 7 + i * 610) % (w + 900)) - 450; g.save(); g.translate(x, ground - 14 * s); g.scale(1, .09); glow(g, 0, 0, 430 * s, '255,196,160', .2); g.restore() }
       g.globalCompositeOperation = 'lighter'; for (const [a, b, c, d] of S.bits.slice(0, 40)) { const z = (1.6 + d * 3) * s; g.globalAlpha = Math.max(0, Math.sin(t * (.6 + d) + a * 20)) * .8; g.drawImage(S.mote, ((a + t * .004 * (c - .3)) % 1) * w - z, ground - (b * 150 - 16) * s + Math.sin(t * .6 + d * 9) * 9 - z, z * 2, z * 2) } g.globalAlpha = 1; g.globalCompositeOperation = 'source-over'
+    },
+  },
+  // Year in Review: one land in all its seasons, from snow through midsummer
+  // back to snow. `ground` is where the months' stones stand
+  year: {
+    // month(m): where the m-th month ends, as the page lays its stones (Review.css)
+    at: L => { const half = Math.min(530, L.w / 2 - Math.min(72, Math.max(18, L.w * .05))); return { ...L, ground: L.ground || L.h * .8, month: m => L.w / 2 - half + half * m / 6 } },
+    layers: [
+      [(g, { w, h, s, ground }) => {
+        g.fillStyle = down(g, 0, ground, '#070a13', '#0d1626', '#1b2c42', '#3a4c5e'); g.fillRect(-PAD, 0, w + PAD * 2, h)
+        g.save(); g.translate(w * .5, ground); g.scale(1.25, 1); glow(g, 0, 0, 560 * s, '255,186,104', .62); g.restore(); starry(g, w, ground * .62, Math.round(w * .16), 21)
+        const north = drawCurtain('96,226,190', '200,255,226', 3), ice = drawCurtain('128,170,255', '214,226,255', 8)
+        g.save(); g.globalCompositeOperation = 'lighter'; g.globalAlpha = .55; g.drawImage(north, -w * .12, ground * .02, w * .5, ground * .72); g.drawImage(ice, w * .68, ground * .06, w * .46, ground * .64); g.restore()
+        const sy = ground - 74 * s, f = g.createRadialGradient(w * .5, sy, 0, w * .5, sy, 62 * s); f.addColorStop(0, '#fff3d2'); f.addColorStop(1, '#ffcf8c'); g.fillStyle = f; g.beginPath(); g.arc(w * .5, sy, 62 * s, 0, TAU); g.fill()
+        const cold = ['#8b9fb8', '#4b5f7a', '#2c3b50', '#24303f', 'rgba(220,236,255,.45)'], warm = ['#8c7a6a', '#5b5450', '#39403f', '#2c3232', 'rgba(255,216,160,.4)']
+        for (const [x, W, H, c, n] of [[.02, 520, 250, cold, 3], [.17, 420, 176, cold, 5], [.34, 440, 118, warm, 8], [.74, 460, 128, warm, 6], [.88, 440, 196, cold, 4], [1.01, 540, 262, cold, 7]]) peak(g, w * x, ground + 8, W * s, H * s, c, n)
+        haze(g, w, ground - 16 * s, 70 * s, '220,214,206', .2)
+      }, 0],
+      [(g, L) => {
+        const { w, h, s, ground, month } = L, r = rng(17), top = u => (20 + 24 * Math.abs(Math.sin(u * 9 + 1))) * s
+        put(g, w * .5, ground, 1, () => land(g, crag(23, -w * .56, w * .56, top, 14 * s), h, across(g, { month: m => month(m) - w * .5 }), 'rgba(255,236,206,.28)'))
+        for (let i = 0; i < Math.round(w / (26 * s)); i++) {
+          const u = r(), x = u * w, y = ground - (4 + r() * 12) * s, q = (30 + r() * 40) * s, part = x < month(2) || x > month(11) ? 0 : x < month(5) ? 1 : x < month(8) ? 2 : 3
+          if (Math.abs(x - w / 2) < 74 * s) continue
+          if (!part) { pine(g, x, y, q * 1.25, r, ['#33465a', '#3f546a', '#2a3a4c'][i % 3]); g.globalAlpha = .5; pine(g, x - 1.5 * s, y - 2 * s, q * 1.2, r, '#a9bdd2'); g.globalAlpha = 1 }
+          else leafy(g, x, y, q, r, [0, ['#55764f', '#7d9a62', '#a8b77c'], ['#38542f', '#4c6a38', '#6f8143'], ['#8a4a22', '#b4682c', '#d69a48']][part])
+        }
+        haze(g, w, ground, 40 * s, '226,210,190', .14)
+      }, 3],
+      [(g, L) => {
+        const { w, h, s, ground, month } = L; g.fillStyle = across(g, L); g.fillRect(-PAD, ground - 5 * s, w + PAD * 2, h - ground + 5 * s)
+        g.fillStyle = down(g, ground - 8 * s, h, 'rgba(15,19,26,.25)', 'rgba(15,19,26,.78)', '#0f131a', '#0f131a'); g.fillRect(-PAD, ground - 5 * s, w + PAD * 2, h - ground + 5 * s)
+        const tufts = [['#b9cadb', '#8ea3b8', '#d5e1ec'], ['#3f6040', '#587a4c', '#2f4a36'], ['#4d6233', '#75803f', '#37492a'], ['#8a5426', '#a66c30', '#5e3a20'], ['#b9cadb', '#8ea3b8', '#d5e1ec']], edge = [-PAD, month(2), month(5), month(8), month(11), w + PAD]
+        tufts.forEach((c, i) => blades(g, edge[i], edge[i + 1], ground - 3 * s, (i % 4 ? 14 : 5) * s, 5 + i, c))
+      }, 5]],
+    sprites: () => ({ mote: drawDot('255,214,150'), snow: drawDot('226,238,255') }),
+    live(g, L, t, S) {
+      const { w, s, ground, month } = L; g.fillStyle = '#0c1119'
+      for (let i = 0; i < 4; i++) { const u = (t * .01 + i * .03) % 1.2; raven(g, w * (1.1 - u), ground * (.4 + .05 * Math.sin(i * 2.1)) - u * 40 * s, (.6 + (i % 3) * .14) * s, Math.sin(t * (4 + (i % 3) * .5) + i * 1.8)) }
+      S.bits.forEach(([a, b, c, d], i) => {
+        const fall = (b + t * (.03 + c * .03)) % 1, y = fall * (ground + 20 * s)
+        if (i % 3 < 2) { // snow at both ends of the year
+          const x = i % 2 ? month(11) + a * (w - month(11)) : a * month(2), z = (1.4 + d * 2.6) * s; g.globalAlpha = .75 * Math.min(1, (1 - fall) * 6, fall * 6); g.drawImage(S.snow, x + Math.sin(t * .7 + d * 12) * 14 * s - z, y - z, z * 2, z * 2)
+        } else if (i % 2) { // leaves in autumn
+          g.save(); g.globalAlpha = .85 * Math.min(1, (1 - fall) * 5); g.translate(month(8.2 + a * 2.6) + Math.sin(t * .9 + d * 9) * 26 * s, ground - (1 - fall) * 190 * s); g.rotate(t * (.6 + c) + a * 6); g.scale(1, .35 + .6 * Math.abs(Math.sin(t * 1.4 + b * 7))); g.fillStyle = ['#c97a35', '#e0a550', '#a4532a'][i % 9 % 3]; g.beginPath(); g.ellipse(0, 0, 4.2 * s, 2.3 * s, 0, 0, TAU); g.fill(); g.restore()
+        } else { // and fireflies at midsummer
+          const z = (1.6 + d * 2.6) * s; g.globalAlpha = Math.max(0, Math.sin(t * (.6 + d) + a * 20)) * .85; g.drawImage(S.mote, month(3.5 + a * 4.5) + Math.sin(t * .4 + d * 9) * 12 - z, ground - b * 90 * s - z, z * 2, z * 2)
+        }
+      }); g.globalAlpha = 1
+    },
+  },
+  // Page not found: a fork in the woods, in fog. `ground` is where the
+  // signpost stands
+  lost: {
+    at: L => ({ ...L, ground: L.ground || L.h * .84 }),
+    layers: [
+      [(g, { w, h, s, ground }) => {
+        g.fillStyle = down(g, 0, ground, '#070b12', '#0e1822', '#1c2e39', '#3a5058'); g.fillRect(-PAD, 0, w + PAD * 2, h); starry(g, w, ground * .4, Math.round(w * .09), 31)
+        const thin = w < 700, mx = w * (thin ? .84 : .74), my = ground * (thin ? .09 : .2); glow(g, mx, my, 330 * s, '196,222,232', .34); g.fillStyle = '#dfe9ea'; g.beginPath(); g.arc(mx, my, 34 * s, 0, TAU); g.fill(); g.fillStyle = 'rgba(120,146,156,.35)'; for (const [a, b, q] of [[-11, -7, 8], [9, 6, 11], [-5, 14, 6]]) { g.beginPath(); g.arc(mx + a * s, my + b * s, q * s, 0, TAU); g.fill() }
+        const r = rng(8); for (const [n, hh, y, c] of [[70, 250, 26, '#31474f'], [44, 330, 12, '#223640']]) { for (let i = 0; i < n * w / 1280; i++) pine(g, r() * (w + 60) - 30, ground - y * s, hh * (.6 + r() * .6) * s, r, c); haze(g, w, ground - (y + 30) * s, 120 * s, '150,180,186', .3) }
+      }, 0],
+      [(g, { w, s, ground }) => {
+        const r = rng(44); for (let i = 0; i < 26; i++) { const e = i % 2 ? 1 - r() * .36 : r() * .36; pine(g, e * w, ground - 2 * s, (330 + r() * 190) * s * (1 - .35 * Math.abs(.5 - Math.abs(e - .5))), r, ['#12222a', '#172a33', '#0f1c24'][i % 3]) }
+        haze(g, w, ground, 80 * s, '150,184,190', .26)
+      }, 4],
+      [(g, { w, h, s, ground }) => {
+        g.fillStyle = down(g, ground - 8 * s, h, '#16252a', '#101a20', '#0e141a'); g.fillRect(-PAD, ground - 6 * s, w + PAD * 2, h - ground + 6 * s)
+        for (const d of [-1, 1]) { g.beginPath(); g.moveTo(w * .5 - 74 * s, h); g.quadraticCurveTo(w * .5 + d * 20 * s, ground + (h - ground) * .4, w * .5 + d * 420 * s, ground - 5 * s); g.lineTo(w * .5 + d * 350 * s, ground - 5 * s); g.quadraticCurveTo(w * .5 - d * 40 * s, ground + (h - ground) * .3, w * .5 + 74 * s, h); g.closePath(); g.fillStyle = 'rgba(150,176,176,.09)'; g.fill() }
+        blades(g, -PAD, w + PAD, ground - 3 * s, 17 * s, 9, ['#1f3436', '#152529', '#2c4644'])
+      }, 7]],
+    sprites: () => ({ mote: drawDot('255,205,120') }),
+    live(g, L, t, S) {
+      const { w, s, ground } = L; g.fillStyle = '#0b1116'
+      for (let i = 0; i < 2; i++) { const u = (t * .016 + i * .035) % 1.3; raven(g, w * (u * 1.1 - .1), ground * (.3 + i * .05) + Math.sin(t * .6 + i) * 9 * s, (1 + i * .2) * s, Math.sin(t * 4.4 + i * 1.6)) }
+      for (let i = 0; i < 4; i++) { const x = ((t * (6 + i * 2) + i * 520) % (w + 1100)) - 550; g.save(); g.translate(x, ground - (16 + i * 34) * s); g.scale(1, .12); glow(g, 0, 0, 480 * s, '164,196,202', .2); g.restore() }
+      for (const [a, b, , d] of S.bits.slice(0, 16)) { const z = (1.6 + d * 2.4) * s; g.globalAlpha = Math.max(0, Math.sin(t * (.5 + d) + a * 20)) * .8; g.drawImage(S.mote, a * w + Math.sin(t * .4 + d * 9) * 16 - z, ground - b * 120 * s - z, z * 2, z * 2) } g.globalAlpha = 1
     },
   },
 }

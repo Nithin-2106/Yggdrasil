@@ -36,21 +36,10 @@
 .sg-main > * { width: min(1296px, 100% - 2 * var(--gut)); margin-inline: auto; }
 .sg-main > * + * { margin-top: clamp(32px, 4vw, 56px); }
 
-/* the page's big carved title */
-.sg-title { font-size: clamp(42px, 6.4vw, 92px); line-height: 1.12; text-shadow: none; background: var(--gold); -webkit-background-clip: text; background-clip: text; color: transparent; filter: drop-shadow(0 2px 5px rgba(4, 4, 8, .9)) drop-shadow(0 4px 22px rgba(4, 4, 8, .7)); }
-
 /* ── the drawn place at the top of a page ── */
 .sg-main > .sg-place { position: relative; isolation: isolate; width: 100%; margin-top: 0; padding-inline: max(var(--gut), (100% - 1296px) / 2); text-shadow: 0 0 5px var(--sg-bg), 0 1px 14px var(--sg-bg); }
 .sg-scene { position: absolute; z-index: -1; inset: 0; width: 100%; height: 100%; opacity: 0; transition: opacity .7s; mask-image: linear-gradient(#000 calc(100% - 110px), transparent); }
 .sg-scene[data-ready="true"] { opacity: 1; }
-
-/* ── a carved board: planks in a brass-edged frame, a plait along the top ── */
-.sg-board {
-  position: relative; min-width: 0; padding: calc(clamp(22px, 2.8vw, 42px) + 16px) clamp(18px, 2.8vw, 42px) clamp(24px, 2.8vw, 42px); border-radius: 5px;
-  background: repeating-linear-gradient(90deg, rgba(0, 0, 0, .3) 0 1px, rgba(255, 240, 210, .028) 1px 2px, transparent 2px 74px), linear-gradient(180deg, color-mix(in srgb, var(--wood) 88%, #fff2d6), var(--wood) 42%, color-mix(in srgb, var(--wood) 74%, #000));
-  box-shadow: 0 0 0 1px #0a0a0e, 0 0 0 2px color-mix(in srgb, var(--brass) 62%, transparent), inset 0 0 40px rgba(0, 0, 0, .35), 0 26px 50px -22px rgba(0, 0, 0, .8);
-}
-.sg-board::before { content: ""; position: absolute; inset: 0 0 auto; height: 18px; border-radius: 5px 5px 0 0; background: var(--plait) center / 40px 16px repeat-x, #0d0d12; border-bottom: 1px solid color-mix(in srgb, var(--brass) 55%, transparent); }
 
 /* ── the beam across the top ── */
 .sg-bar {
@@ -113,13 +102,6 @@
 .sg a:is(:hover, :focus-visible) .sg-door > span canvas { transform: scale(1.13); }
 .sg a:is(:hover, :focus-visible) .sg-door > canvas:last-child { opacity: 1; }
 
-/* ── choosing one of a few ── */
-.sg-seg { display: flex; flex-wrap: wrap; gap: 4px 26px; }
-.sg-seg button { min-height: 44px; font: 400 16px/1 var(--head); color: var(--sg-soft); border-bottom: 2px solid transparent; transition: color .2s, border-color .2s; }
-.sg-seg button:hover:not(:disabled) { color: var(--sg-text); }
-.sg-seg button[aria-checked="true"] { color: #ffe7b0; border-color: var(--brass); }
-.sg-seg button:disabled { opacity: .5; cursor: default; }
-
 /* ── columns: standing stones, painted in layers and worn by weather ── */
 .sg-cols { display: flex; align-items: flex-end; gap: clamp(4px, 1vw, 16px); margin-bottom: 38px; }
 .sg-cols > * { position: relative; flex: 1 1 0; min-width: 0; max-width: 92px; height: calc(var(--h) + 34px); padding-top: 34px; display: flex; flex-direction: column; justify-content: flex-end; }
@@ -145,7 +127,6 @@
 .sg-cols > [aria-checked="true"]::after { content: ""; position: absolute; top: calc(100% + 34px); left: 50%; width: 9px; height: 9px; rotate: 45deg; translate: -50%; background: #ffe0a0; }
 .sg-cols.is-many { gap: 2px; }
 
-.sg-alert { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 18px; padding: 12px 18px; border-radius: 5px; background: #3a171b; box-shadow: 0 0 0 1px #a8525b; color: #ffd9dc; }
 .sg-skel { border-radius: 5px; background: var(--sg-tint); animation: sg-wait 1.6s ease-in-out infinite; }
 @keyframes sg-wait { 50% { opacity: .45; } }
 .sg-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }

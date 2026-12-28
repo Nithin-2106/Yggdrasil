@@ -1,12 +1,6 @@
-/* Your hall: the colours of your profile, sign-in and public page, and the
-   look of Year in Review. Dark timber by torchlight. Built on SagaShell.css. */
+/* Your hall: the colours of your profile, sign-in and public page. Dark timber
+   by torchlight. Built on SagaShell.css. */
 .yp { --sg-bg: #0e0f15; --sg-accent: #ffcf8f; --wood: #24232c; }
 .yp h1 { overflow-wrap: anywhere; }
-.yp-sub { max-width: 34em; font-size: clamp(20px, 1.7vw, 24px); line-height: 1.4; color: #efe4cd; }
-.yp-sub b, .yp strong { font-weight: 700; color: #ffe7b0; }
-.yp strong { overflow-wrap: anywhere; }
+.yp strong { font-weight: 700; color: #ffe7b0; overflow-wrap: anywhere; }
 .yp .yp-wait { padding-top: 34vh; text-align: center; font-size: 22px; color: var(--sg-soft); }
-
-.yp-pair { display: grid; grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr); gap: clamp(24px, 3vw, 40px); }
-
-@media (max-width: 1000px) { .yp-pair { grid-template-columns: minmax(0, 1fr); } }

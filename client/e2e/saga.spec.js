@@ -262,7 +262,7 @@ test('Analytics: the stones, the ranges and the realms', async ({ page, request,
   expect(await noSideways(page)).toBeLessThanOrEqual(0)
 })
 
-test('Account and Year in Review: tabs, your name, sharing and the public page', async ({ page, request, baseURL, signedIn }) => {
+test('Account: tabs, your name, sharing and the public page', async ({ page, request, baseURL, signedIn }) => {
   await seed(request, baseURL, signedIn.token)
   await page.goto('/account')
   const glance = page.locator('.ac-glance')
@@ -286,13 +286,48 @@ test('Account and Year in Review: tabs, your name, sharing and the public page',
   const shared = await link.getAttribute('href')
   await page.setViewportSize({ width: 375, height: 812 })
   expect(await noSideways(page)).toBeLessThanOrEqual(0)
-  await page.goto('/review')
-  await expect(page.getByRole('heading', { name: `Your ${new Date().getFullYear()}` })).toBeVisible()
-  expect(await noSideways(page)).toBeLessThanOrEqual(0)
   await page.goto(shared)
   await expect(page.locator('.hs-sums')).toContainText('5titles gathered')
   await expect(page.getByRole('link', { name: /^Enter Jotunheim/ })).toBeVisible()
   expect(await noSideways(page)).toBeLessThanOrEqual(0)
+})
+
+test('Year in Review: the best of it, its saga, its months and other years', async ({ page, request, baseURL, signedIn }) => {
+  const year = new Date().getFullYear()
+  await seed(request, baseURL, signedIn.token)
+  await add(request, baseURL, signedIn.token, 'drama', { title: 'My Mister', tmdbId: 70006, type: 'Kdrama', status: 'Completed', rating: 10, genres: ['Drama'], dateStarted: `${year - 1}-02-01`, dateCompleted: `${year - 1}-04-20`, episodes: { current: 16, total: 16 } })
+  await page.goto('/review') // added, but nothing with a finish date
+  await expect(page.locator('.yr-words')).toContainText('You added 6 titles')
+  for (const [title, tmdbId, rating] of [['Severance', 70070, 9], ['Dark', 70071, 7]]) await add(request, baseURL, signedIn.token, 'screen', { title, tmdbId, status: 'Completed', rating, genres: ['Mystery'], dateCompleted: `${year}-01-01`, episodes: { current: 9, total: 9 } })
+  await page.reload()
+  const title = page.getByRole('heading', { level: 1 })
+  await expect(title).toHaveText(`Your ${year}`)
+  await expect(page.locator('.yr-words')).toContainText('You finished 2 titles')
+  await expect(page.locator('.hs-sums')).toContainText('2titles finished')
+  await expect(page.locator('.yr-first')).toContainText('Severance')
+  await expect(page.locator('.yr-saga')).toContainText('The first you finished')
+  await expect(page.getByRole('row', { name: 'Finished 1 2' })).toBeVisible()
+  await expect(page.getByRole('link', { name: `Read ${year} day by day` })).toHaveAttribute('href', '/chronicle')
+
+  await page.getByRole('button', { name: `Show ${year - 1}` }).click()
+  await expect(page).toHaveURL(new RegExp(`year=${year - 1}`))
+  await expect(title).toHaveText(`Your ${year - 1}`)
+  await expect(page.locator('.yr-first')).toContainText('My Mister')
+  await expect(page.locator('.yr-saga')).toContainText('79 days from start to finish')
+  await page.setViewportSize({ width: 375, height: 812 })
+  expect(await noSideways(page)).toBeLessThanOrEqual(0)
+  await page.locator('.yr-first').click()
+  await expect(page).toHaveURL(/\/midgard\?/)
+})
+
+test('an address that leads nowhere shows the way back', async ({ page }) => {
+  await page.goto('/no/such/page')
+  await expect(page.getByRole('heading', { name: 'No road leads here' })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Go back' })).toHaveCount(0) // you came straight here
+  await page.setViewportSize({ width: 320, height: 640 })
+  expect(await noSideways(page)).toBeLessThanOrEqual(0)
+  await page.getByRole('navigation', { name: 'Ways out' }).getByRole('link', { name: /Valhalla/ }).click()
+  await expect(page).toHaveURL(/\/valhalla/)
 })
 
 test('Backups: save a copy, lose a title, bring it back, and go back completely', async ({ page, request, baseURL, signedIn }) => {
@@ -326,6 +361,22 @@ test('Backups: save a copy, lose a title, bring it back, and go back completely'
   expect((await list('anime')).map(e => e.title)).toEqual(['Cowboy Bebop', 'Mob Psycho 100'])
   await page.getByRole('tab', { name: 'Backups' }).click()
   await expect(page.getByRole('list', { name: 'Saved copies' })).toContainText('Saved before going back')
+})
+
+test('My List before signing in: the same in every realm, and back to it afterwards', async ({ page, account }) => {
+  for (const realm of ['valhalla', 'midgard', 'jotunheim', 'alfheim']) {
+    await page.goto(`/${realm}`)
+    await page.getByRole('navigation').getByRole('link', { name: 'My List', exact: true }).click()
+    await expect(page.getByRole('heading', { name: 'My List', level: 1 })).toBeVisible()
+    await expect(page.getByRole('heading', { name: 'Your list is kept here' })).toBeVisible()
+    await expect(page.getByRole('main').getByRole('link', { name: 'Create an account' })).toBeVisible()
+  }
+  await page.getByRole('main').getByRole('link', { name: 'Sign in' }).click()
+  await page.getByRole('textbox', { name: 'Email' }).fill(account.email)
+  await page.getByRole('textbox', { name: 'Password', exact: true }).fill(account.password)
+  await page.getByRole('button', { name: 'Sign in', exact: true }).click()
+  await expect(page).toHaveURL(/\/alfheim\?page=My(\+|%20)List/)
+  await expect(page.getByRole('heading', { name: 'Your list is kept here' })).toHaveCount(0)
 })
 
 test('your own pages ask for an account first', async ({ page }) => {

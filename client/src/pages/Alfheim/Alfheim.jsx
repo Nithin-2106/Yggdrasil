@@ -1,7 +1,6 @@
 import { Suspense, lazy, useState } from 'react'
 import { useIsCompact } from '../../hooks/useMediaQuery'
-import { useNavigate, useSearchParams, useLocation } from 'react-router-dom'
-import { usePageTitle } from '../../hooks/usePageTitle'
+import { useSearchParams } from 'react-router-dom'
 import SearchPage  from './SearchPage'
 import InfoPage    from './InfoPage'
 import MyList      from './MyList'
@@ -15,7 +14,8 @@ import RealmNav from '../../components/RealmNav'
 import ErrorBoundary from '../../components/ErrorBoundary'
 import { useAuth } from '../../context/AuthContext'
 import { currentPage } from '../../components/archive/archiveModel'
-import { C, FONT } from './theme'
+import ListGate from '../../components/mylist/ListGate'
+import { C, FONT, STATUS_COLOR } from './theme'
 import { ElvenStar, TreeGlyph, KnotRule } from './ornaments'
 import { useScrollMemory } from '../../hooks/useScrollMemory'
 import RealmUndo from './RealmUndo'
@@ -59,30 +59,6 @@ function PageTitle({ activePage }) {
   )
 }
 
-// ── Sign-in prompt (My List while logged out) ─────────────────────────────────
-function SignInPrompt({ onSignIn }) {
-  usePageTitle('My List · Alfheim')
-  return (
-    <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', minHeight: '35vh', gap: 18, textAlign: 'center' }}>
-      <ElvenStar size={54} color={C.gold} strokeWidth={1} style={{ opacity: .6 }} />
-      <div style={{ fontFamily: FONT.story, fontStyle: 'italic', fontSize: 20, color: C.textMuted }}>
-        Your chronicle waits beyond the gate.
-      </div>
-      <button
-        onClick={onSignIn}
-        style={{
-          fontFamily: FONT.display, fontSize: 'max(11px, var(--fs-min))', fontWeight: 600, letterSpacing: 'min(0.24em, var(--ls-max))',
-          color: C.bg, background: `linear-gradient(135deg, ${C.gold}, #E3B45F)`,
-          border: 'none', borderRadius: 999, padding: '13px 30px', minHeight: 44, cursor: 'pointer',
-          boxShadow: `0 0 26px ${C.gold}33`,
-        }}
-      >
-        SIGN IN
-      </button>
-    </div>
-  )
-}
-
 // ── Root component ────────────────────────────────────────────────────────────
 // Unknown ?page= values fall back to the Dashboard instead of a blank page
 const PAGES = ['Dashboard', 'Archive', 'My List', 'Search', 'Info', 'Character', 'Person', 'Compare', 'Story']
@@ -92,8 +68,6 @@ const ID_PAGES = ['Info', 'Character', 'Person', 'Story']
 
 export default function Alfheim() {
   const { user, loading } = useAuth()
-  const navigate    = useNavigate()
-  const location    = useLocation()
   const isCompact   = useIsCompact()
   const [searchParams, setSearchParams] = useSearchParams()
   // Recent searches (this device only), shared by the navbar and Search page
@@ -110,17 +84,11 @@ export default function Alfheim() {
   // was typed isn't thrown away; the form says to sign in again.
   const [listEditing, setListEditing] = useState(false)
 
-  // Sign-in returns here afterwards (ProfilePage reads state.from)
-  const signIn = (from = location.pathname + location.search) =>
-    navigate('/profile', { state: { from } })
-
-  // Central navigation handler — navigate is stable here at the top level.
+  // Every link inside the realm comes through here
   // Each page starts from clean params: only what the target page needs.
   const handleNavigate = (page, payload = '') => {
     const next = new URLSearchParams({ page })
     if (page === 'Search') next.set('q', payload)
-    // While auth is still resolving, let the render guard below decide
-    if (page === 'My List' && !user && !loading) { signIn(`${location.pathname}?${next}`); return }
     setSearchParams(next)
   }
 
@@ -132,8 +100,8 @@ export default function Alfheim() {
     activePage
   useScrollMemory(pageKey)
 
-  // Pages that bring their own heading (My List only when it's yours to see)
-  const ownTitle = isStory || activePage === 'Search' || ID_PAGES.includes(activePage) || (activePage === 'My List' && (user || loading || listEditing))
+  // Pages that bring their own heading
+  const ownTitle = isStory || activePage === 'Search' || ID_PAGES.includes(activePage) || activePage === 'My List'
 
   // Which navbar entry is lit (Archive and Compare light Discover)
   const navActive =
@@ -158,8 +126,7 @@ export default function Alfheim() {
         links={{
           dashboard: { to: pageTo('Dashboard') },
           archive:   { to: pageTo('Archive') },
-          // Signed out, My List goes to sign-in (and back here afterwards)
-          myList:    { to: pageTo('My List'), onNavigate: () => handleNavigate('My List') },
+          myList:    { to: pageTo('My List') },
         }}
         search={{ label: 'Search anime', onSearch: q => handleNavigate('Search', q), recents }}
       />
@@ -193,7 +160,7 @@ export default function Alfheim() {
             <MyList onEditingChange={setListEditing} />
           )}
           {activePage === 'My List' && !user && !loading && !listEditing && (
-            <SignInPrompt onSignIn={() => signIn()} />
+            <ListGate realm="anime" look={{ C, STATUS_COLOR, Emblem: ElvenStar }} />
           )}
           {activePage === 'Search' && (
             <SearchPage recents={recents} />

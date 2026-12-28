@@ -19,7 +19,8 @@ const AnalyticsPage = lazy(() => import('./pages/Analytics/AnalyticsPage'))
 const OraclePage = lazy(() => import('./pages/Oracle/OraclePage'))
 const AccountPage = lazy(() => import('./pages/Account/AccountPage'))
 const PublicProfile = lazy(() => import('./pages/Account/PublicProfile'))
-const YearReview = lazy(() => import('./pages/Account/YearReview'))
+const YearReview = lazy(() => import('./pages/Review/YearReview'))
+const NotFound = lazy(() => import('./pages/NotFound'))
 const ChroniclePage = lazy(() => import('./pages/Chronicle/ChroniclePage'))
 
 function RouteLoading() {
@@ -56,20 +57,6 @@ const APP_COLORS = {
   textDim: '#5B6A85',
 }
 
-function NotFound() {
-  return (
-    <div style={{ minHeight: '100vh', display: 'grid', placeItems: 'center', background: '#080D1A', color: '#8899B4', padding: 24, textAlign: 'center' }}>
-      <div>
-        <div style={{ fontFamily: '"Cinzel", serif', fontSize: 'max(13px, calc(var(--fs-min) * 1.5))', lineHeight: 1.5, letterSpacing: 'min(0.35em, var(--ls-max))', textTransform: 'uppercase', marginBottom: 18 }}>
-          ᚾ No branch of the tree leads here
-        </div>
-        <a href="/" style={{ fontFamily: '"Cinzel", serif', fontSize: 'max(11px, calc(var(--fs-min) * 1.17))', letterSpacing: 'min(0.22em, var(--ls-max))', color: '#E9C46A', textDecoration: 'none', border: '1px solid rgba(233,196,106,0.35)', borderRadius: 999, padding: '14px 24px', display: 'inline-block' }}>
-          RETURN TO YGGDRASIL
-        </a>
-      </div>
-    </div>
-  )
-}
 
 // The app-wide error screen clears itself when you move to another page
 // (e.g. pressing Back), instead of staying up until a reload.

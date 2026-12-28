@@ -1,6 +1,6 @@
 import { Suspense, lazy, useState } from 'react'
 import { useIsCompact } from '../../hooks/useMediaQuery'
-import { useNavigate, useSearchParams, useLocation } from 'react-router-dom'
+import { useSearchParams } from 'react-router-dom'
 import SearchPage  from './SearchPage'
 import InfoPage    from './InfoPage'
 import MyList      from './MyList'
@@ -15,8 +15,8 @@ import { currentPage } from '../../components/archive/archiveModel'
 import { FONT } from './fonts'
 import { TreeGlyph, KnotRule } from './ornaments'
 import { RealmContext, useRealm } from './realmContext'
-import { usePageTitle } from '../../hooks/usePageTitle'
 import UndoToast from '../../components/UndoToast'
+import ListGate from '../../components/mylist/ListGate'
 import { MyListContext, useMyListState } from './myListStore'
 import { useRecentSearches } from '../../hooks/useRecentSearches'
 import { useScrollMemory } from '../../hooks/useScrollMemory'
@@ -56,31 +56,6 @@ function PageTitle({ activePage }) {
   )
 }
 
-// ── Sign-in prompt (My List while logged out) ─────────────────────────────────
-function SignInPrompt({ onSignIn }) {
-  const { C, Emblem, name } = useRealm()
-  usePageTitle(`My List · ${name}`)
-  return (
-    <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', minHeight: '35vh', gap: 18, textAlign: 'center' }}>
-      <Emblem size={54} color={C.gold} strokeWidth={1} style={{ opacity: .6 }} />
-      <div style={{ fontFamily: FONT.story, fontStyle: 'italic', fontSize: 20, color: C.textMuted }}>
-        Your chronicle waits beyond the gate.
-      </div>
-      <button
-        onClick={onSignIn}
-        style={{
-          fontFamily: FONT.display, fontSize: 'max(11px, var(--fs-min))', fontWeight: 600, letterSpacing: 'min(0.24em, var(--ls-max))',
-          color: C.bg, background: `linear-gradient(135deg, ${C.gold}, ${C.goldEnd})`,
-          border: 'none', borderRadius: 999, padding: '13px 30px', minHeight: 44, cursor: 'pointer',
-          boxShadow: `0 0 26px ${C.gold}33`,
-        }}
-      >
-        SIGN IN
-      </button>
-    </div>
-  )
-}
-
 // ── Root component ────────────────────────────────────────────────────────────
 // Anything else in ?page= (a stale or mistyped link) shows the Dashboard
 const PAGES = new Set(['Dashboard', 'Archive', 'My List', 'Search', 'Info', 'Person', 'Compare', 'Story'])
@@ -90,8 +65,6 @@ export default function RealmApp({ realm }) {
   const { C, name, slug, pageTo, Emblem, Backdrop, words } = realm
 
   const { user, loading } = useAuth()
-  const navigate    = useNavigate()
-  const location    = useLocation()
   const isCompact   = useIsCompact()
   const [searchParams, setSearchParams] = useSearchParams()
 
@@ -109,20 +82,12 @@ export default function RealmApp({ realm }) {
   const recentSearches = useRecentSearches(slug)
   const { remember } = recentSearches
 
-  // Sign-in remembers where to come back to (`from`)
-  const signIn = (from = location.pathname + location.search) => navigate('/profile', { state: { from } })
-
   // An edit open on My List when the session ends keeps My List (and the
   // modal's form) on screen until the modal closes.
   const [listModalOpen, setListModalOpen] = useState(false)
 
-  // Central navigation handler — navigate is stable here at the top level
+  // Every link inside the realm comes through here
   const handleNavigate = (page, payload = '') => {
-    // While auth is still resolving, let the render guard below decide
-    if (page === 'My List' && !user && !loading) {
-      signIn(`${location.pathname}?${new URLSearchParams({ page })}`)
-      return
-    }
     // Start from a clean slate so stale q/id params don't linger on other pages
     const next = new URLSearchParams({ page })
     if (page === 'Search') { next.set('q', payload); remember(payload) }
@@ -137,8 +102,8 @@ export default function RealmApp({ realm }) {
     activePage,
   )
 
-  // Pages that bring their own heading (My List only when it's yours to see)
-  const ownTitle = isStory || ['Info', 'Person', 'Search'].includes(activePage) || (activePage === 'My List' && (user || loading || listModalOpen))
+  // Pages that bring their own heading
+  const ownTitle = isStory || ['Info', 'Person', 'Search'].includes(activePage) || activePage === 'My List'
 
   // Which navbar entry is lit (Archive and Compare light Discover)
   const navActive =
@@ -171,8 +136,7 @@ export default function RealmApp({ realm }) {
         links={{
           dashboard: { to: pageTo('Dashboard') },
           archive:   { to: pageTo('Archive') },
-          // Signed out, My List goes to sign-in (and back here afterwards)
-          myList:    { to: pageTo('My List'), onNavigate: () => handleNavigate('My List') },
+          myList:    { to: pageTo('My List') },
         }}
         search={{ label: `Search ${words.all}`, onSearch: q => handleNavigate('Search', q), recents: recentSearches }}
       />
@@ -206,7 +170,7 @@ export default function RealmApp({ realm }) {
             <MyList onModalChange={setListModalOpen} />
           )}
           {activePage === 'My List' && !user && !loading && !listModalOpen && (
-            <SignInPrompt onSignIn={() => signIn()} />
+            <ListGate realm={realm.key} look={realm.list.look} />
           )}
           {activePage === 'Search' && (
             <SearchPage recents={recentSearches} />
