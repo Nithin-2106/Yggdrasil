@@ -5,9 +5,9 @@ import { Card } from '../../components/info/Carving'
 import { REALM_KEYS } from '../../components/featureTheme'
 import { announceListChange } from '../../utils/quickAdd'
 import { readTextFile, parseMalXml, malRowsToEntries, anilistUserEntries, countBackup, packText } from '../../utils/importers'
-import { Field, Note } from '../Profile/AuthParts'
+import { Field, Note, SubmitButton } from '../Profile/AuthParts'
 import { API, REALM_OF, fail, titles } from './accountApi'
-import { RestoreChoice, Submit, Tiles } from './parts'
+import { RestoreChoice, Tiles } from './parts'
 import { LOOK } from './look'
 
 const SOURCES = [
@@ -116,7 +116,7 @@ export default function ImportTab({ onRestored }) {
                   <Tiles label="Which list" options={[['anime', 'Anime'], ['manga', 'Manga']]} value={anilistType} disabled={status.busy} onChange={setAnilistType} />
                 </div>
               </div>
-              <div className="ac-acts"><Submit busy={status.busy} busyLabel="Reading…" disabled={!anilistName.trim()}>Read list</Submit></div>
+              <div className="ac-acts"><SubmitButton busy={status.busy} busyLabel="Reading…" disabled={!anilistName.trim()}>Read list</SubmitButton></div>
             </form>
           )}
 

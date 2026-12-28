@@ -4,9 +4,9 @@ import axios from 'axios'
 import { useAuth } from '../../context/AuthContext'
 import { Card } from '../../components/info/Carving'
 import Shield from '../../components/saga/Shield'
-import { Field, Note } from '../Profile/AuthParts'
+import { Field, Note, SubmitButton } from '../Profile/AuthParts'
 import { API, fail } from './accountApi'
-import { Setting, Submit } from './parts'
+import { Setting } from './parts'
 import { LOOK } from './look'
 
 const SEEN = ['Your name and your shield', 'Your Top 10s', 'How many titles you have in each realm', 'Your average scores']
@@ -49,7 +49,7 @@ export default function ProfileTab({ summary, onSaved }) {
             <Field id="ya-username" label="Username" value={username} onChange={e => setUsername(e.target.value)} autoComplete="username" maxLength={30} />
             <p className="ip-note">Shown across the realms. Its first letter is your mark on the shield.</p>
             {said('name')}
-            <div className="ac-acts"><Submit busy={busy} busyLabel="Saving…" disabled={!name || name === summary.username}>Save name</Submit></div>
+            <div className="ac-acts"><SubmitButton busy={busy} busyLabel="Saving…" disabled={!name || name === summary.username}>Save name</SubmitButton></div>
           </form>
         </div>
       </Card>

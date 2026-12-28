@@ -5,9 +5,8 @@ import { Link } from 'react-router-dom'
 import axios from 'axios'
 import { useAuth } from '../../context/AuthContext'
 import { Card } from '../../components/info/Carving'
-import { CodeInput, Field, Note, StrengthMeter } from '../Profile/AuthParts'
+import { CodeInput, Field, Note, StrengthMeter, SubmitButton } from '../Profile/AuthParts'
 import { API, fail } from './accountApi'
-import { Submit } from './parts'
 import { LOOK } from './look'
 
 function PasswordCard({ hasPassword, onDone }) {
@@ -50,7 +49,7 @@ function PasswordCard({ hasPassword, onDone }) {
         </div>
         <Note>{msg.error}</Note>
         <Note kind="ok">{msg.ok}</Note>
-        <div className="ac-acts"><Submit busy={busy} busyLabel="Saving…" disabled={!next || !confirm || (hasPassword && !current)}>{hasPassword ? 'Change password' : 'Set password'}</Submit></div>
+        <div className="ac-acts"><SubmitButton busy={busy} busyLabel="Saving…" disabled={!next || !confirm || (hasPassword && !current)}>{hasPassword ? 'Change password' : 'Set password'}</SubmitButton></div>
       </form>
     </Card>
   )
@@ -105,7 +104,7 @@ function EmailCard({ summary, onDone }) {
           <CodeInput id="ya-email-code" value={code} onChange={setCode} onComplete={confirm} invalid={!!msg.error} disabled={busy} autoFocus />
           <Note>{msg.error}</Note>
           <div className="ac-acts">
-            <Submit busy={busy} busyLabel="Checking…">Confirm</Submit>
+            <SubmitButton busy={busy} busyLabel="Checking…">Confirm</SubmitButton>
             <button type="button" className="ip-btn" onClick={() => { setStep('form'); setCode(''); setMsg({}) }}>Back</button>
           </div>
         </form>
@@ -118,7 +117,7 @@ function EmailCard({ summary, onDone }) {
           </div>
           <Note>{msg.error}</Note>
           <Note kind="ok">{msg.ok}</Note>
-          <div className="ac-acts"><Submit busy={busy} busyLabel="Sending…" disabled={!wanted}>Send code</Submit></div>
+          <div className="ac-acts"><SubmitButton busy={busy} busyLabel="Sending…" disabled={!wanted}>Send code</SubmitButton></div>
         </form>
       )}
     </Card>
@@ -170,7 +169,7 @@ function DeleteCard({ hasPassword, onBackup }) {
           <Field id="ya-del-confirm" label="Type DELETE to confirm" value={confirm} onChange={e => setConfirm(e.target.value)} autoComplete="off" />
           <Note>{error}</Note>
           <div className="ac-acts">
-            <Submit className="is-danger" busy={busy} busyLabel="Deleting…" disabled={confirm !== 'DELETE' || (hasPassword && !password)}>Delete forever</Submit>
+            <SubmitButton className="is-danger" busy={busy} busyLabel="Deleting…" disabled={confirm !== 'DELETE' || (hasPassword && !password)}>Delete forever</SubmitButton>
             <button type="button" className="ip-btn" onClick={() => { setOpen(false); setError('') }}>Cancel</button>
           </div>
         </form>

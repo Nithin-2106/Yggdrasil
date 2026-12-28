@@ -4,10 +4,6 @@ import { radioKeys } from '../../utils/radioKeys'
 import { Note } from '../Profile/AuthParts'
 import { bringBack, fail } from './accountApi'
 
-export function Submit({ busy, busyLabel, disabled, className = 'is-main', children }) {
-  return <button type="submit" className={`ip-btn ${className}`} disabled={busy || disabled} aria-busy={busy || undefined}>{busy ? busyLabel : children}</button>
-}
-
 /** A setting that is on or off, with what it means under it. */
 export function Setting({ label, on, onChange, disabled, children }) {
   const id = useId()

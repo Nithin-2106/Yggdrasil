@@ -2,6 +2,7 @@
 // 6-digit code boxes, the password strength meter and Google's button.
 import { useEffect, useRef, useState } from 'react'
 import axios from 'axios'
+import './AuthParts.css'
 
 const Icon = {
   eye: <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z" /><circle cx="12" cy="12" r="3" /></svg>,
@@ -41,9 +42,9 @@ export function Note({ kind = 'error', children }) {
   return <p className={`yp-note is-${kind}`} role={kind === 'error' ? 'alert' : 'status'}>{children}</p>
 }
 
-export function SubmitButton({ busy, busyLabel, children, disabled }) {
+export function SubmitButton({ busy, busyLabel, children, className = 'is-main', disabled }) {
   return (
-    <button type="submit" className="sg-btn is-solid" disabled={busy || disabled} aria-busy={busy || undefined}>
+    <button type="submit" className={`ip-btn ${className}`} disabled={busy || disabled} aria-busy={busy || undefined}>
       {busy ? busyLabel : children}
     </button>
   )
@@ -188,7 +189,7 @@ export function GoogleButton({ mode = 'signin', onCredential, disabled }) {
           type: 'standard',
           theme: 'filled_black',
           size: 'large',
-          shape: 'pill',
+          shape: 'rectangular',
           text: mode === 'signup' ? 'signup_with' : 'continue_with',
           logo_alignment: 'left',
           width,

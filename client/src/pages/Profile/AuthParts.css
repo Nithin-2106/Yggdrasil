@@ -1,0 +1,47 @@
+/* The form pieces of the sign-in page and Account (AuthParts.jsx), in the
+   colours of the page they stand on. */
+.yp-field { display: grid; gap: 6px; min-width: 0; align-content: start; }
+.yp-label { font-size: 14px; font-weight: 600; }
+.yp-control { position: relative; }
+.yp-input { width: 100%; min-height: 48px; padding: 10px 14px; border-radius: 4px; font: 400 16px/1.3 "Segoe UI", system-ui, sans-serif; color: var(--yf-text); background: rgba(0, 0, 0, .36); border: 1px solid color-mix(in srgb, var(--yf-gold) 42%, transparent); box-shadow: inset 0 3px 10px rgba(0, 0, 0, .6); transition: border-color .2s; }
+.yp-input::placeholder { color: #948c80; opacity: 1; }
+.yp-input:hover { border-color: var(--yf-gold); }
+.yp-input[aria-invalid="true"] { border-color: #ff9d9d; }
+.yp .yp-input:focus { outline: 2px solid #ffe0a0; outline-offset: 0; border-color: transparent; }
+.yp-input.has-eye { padding-right: 52px; }
+.yp-eye { position: absolute; right: 3px; top: 2px; width: 44px; height: 44px; display: grid; place-items: center; color: var(--yf-muted); }
+.yp-eye:hover { color: var(--yf-text); }
+.yp-eye svg { width: 21px; height: 21px; }
+.yp-hint { font-size: 13.5px; color: #ffb3b3; }
+.yp .yp-note { padding: 10px 15px; border-radius: 4px; font-size: 14.5px; line-height: 1.45; }
+.yp-note.is-error { background: #3a171b; color: #ffd9dc; }
+.yp-note.is-ok { background: #1c3a2a; color: #d5f5dc; }
+.yp-note.is-info { background: #3a2f12; color: #fbe9bd; }
+
+/* ── Google ── */
+.yp-google { position: relative; display: flex; justify-content: center; min-height: 44px; }
+.yp-google.is-busy { opacity: .55; pointer-events: none; }
+.yp-google-slot { display: flex; justify-content: center; width: 100%; min-height: 44px; color-scheme: normal; }
+.yp-google-ph { position: absolute; inset: 0; border-radius: 4px; background: var(--sg-tint); }
+.yp-or { display: flex; align-items: center; gap: 14px; margin: -2px 0; font-size: 14px; color: var(--yf-muted); }
+.yp-or::before, .yp-or::after { content: ""; flex: 1; height: 1px; background: var(--sg-line); }
+
+/* ── codes and strength ── */
+.yp-code { position: relative; display: grid; grid-template-columns: repeat(6, 1fr); gap: 8px; width: 100%; max-width: 400px; }
+.yp-code-input { position: absolute; inset: 0; width: 100%; height: 100%; z-index: 2; opacity: 0; font-size: 16px; border: 0; padding: 0; color: transparent; background: transparent; }
+.yp-code-box { height: 60px; display: grid; place-items: center; border-radius: 4px; font: 400 27px/1 var(--ip-caps); color: #fbe3ae; background: rgba(0, 0, 0, .36); border: 1px solid #84734f; }
+.yp-code-box.is-active { border-color: transparent; outline: 2px solid #ffe0a0; }
+.yp-code-box.is-active:not(.is-filled)::after { content: ""; width: 2px; height: 26px; background: #ffe0a0; animation: yp-caret 1s steps(1) infinite; }
+@keyframes yp-caret { 50% { opacity: 0; } }
+.yp-code.is-invalid .yp-code-box { border-color: #ff9d9d; }
+.yp-code.is-disabled .yp-code-box { opacity: .6; }
+.yp-strength { display: flex; align-items: center; gap: 12px; font-size: 13.5px; color: var(--yf-muted); }
+.yp-strength-bars { display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; flex: 1; max-width: 110px; }
+.yp-strength-bars span { height: 6px; background: #4a443c; }
+.yp-strength[data-score="1"] .is-on { background: #ff8f98; }
+.yp-strength[data-score="2"] .is-on { background: #eec76a; }
+.yp-strength[data-score="3"] .is-on, .yp-strength[data-score="4"] .is-on { background: #9fe0a8; }
+.yp-strength-label { white-space: nowrap; }
+
+@media (max-width: 480px) { .yp-code { gap: 6px; } .yp-code-box { height: 54px; } }
+@media (prefers-reduced-motion: reduce) { .yp-code-box::after { animation: none !important; } }

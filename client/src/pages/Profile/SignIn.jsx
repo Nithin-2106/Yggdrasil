@@ -1,12 +1,21 @@
 // Signing in, creating an account and resetting a password: one form at a
-// time, beside the doors of your hall.
+// time, before the doors of your hall. The light between them grows as you get
+// closer to being let in.
 import { useEffect, useState } from 'react'
-import { useNavigate, useLocation } from 'react-router-dom'
+import { Link, useNavigate, useLocation } from 'react-router-dom'
 import axios from 'axios'
 import { useAuth } from '../../context/AuthContext'
 import { usePageTitle } from '../../hooks/usePageTitle'
 import Scene from '../../components/saga/Scene'
+import { Stone } from '../../components/info/Carving'
+import Tabs from '../../components/info/Tabs'
+import { Roof } from '../../components/mylist/MyListControls'
+import { REALM_KEYS, REALM_META } from '../../components/featureTheme'
 import { CodeInput, Field, GoogleButton, Note, StrengthMeter, SubmitButton } from './AuthParts'
+import { LOOK, VARS } from './look'
+import '../../components/info/InfoView.css'
+import '../../components/mylist/MyList.css'
+import './SignIn.css'
 
 const AUTH_API = '/api/auth'
 
@@ -44,7 +53,7 @@ function useGoogleSignIn(setError) {
 }
 
 // ── Login Form ────────────────────────────────────────────────────────────────
-function LoginForm({ onSwitch, onForgot, initialEmail }) {
+function LoginForm({ onForgot, initialEmail }) {
   const { login, sessionExpired } = useAuth()
   const navigate  = useNavigate()
   const returnTo  = useReturnPath()
@@ -85,13 +94,13 @@ function LoginForm({ onSwitch, onForgot, initialEmail }) {
         value={email} onChange={e => setEmail(e.target.value)}
         placeholder="your@email.com" autoComplete="email" inputMode="email"
       />
-      <div className="yp-field">
+      <div className="si-pass">
         <Field
           id="yp-login-password" label="Password" password
           value={password} onChange={e => setPassword(e.target.value)}
           placeholder="Your password" autoComplete="current-password"
         />
-        <button type="button" className="yp-forgot" onClick={() => onForgot(email.trim())}>
+        <button type="button" className="si-link" onClick={() => onForgot(email.trim())}>
           Forgot password?
         </button>
       </div>
@@ -99,11 +108,6 @@ function LoginForm({ onSwitch, onForgot, initialEmail }) {
       {error && <Note>{error}</Note>}
 
       <SubmitButton busy={loading || google.busy} busyLabel="Signing in…">Sign in</SubmitButton>
-
-      <p className="yp-switch">
-        No account yet?{' '}
-        <button type="button" className="yp-link" onClick={onSwitch}>Create an account</button>
-      </p>
     </form>
   )
 }
@@ -111,7 +115,7 @@ function LoginForm({ onSwitch, onForgot, initialEmail }) {
 // ── Register Form ─────────────────────────────────────────────────────────────
 // Step 1 of sign-up: the details. The server emails a code; the account is
 // created once it's entered (VerifyForm).
-function RegisterForm({ onSwitch, onCodeSent, draft }) {
+function RegisterForm({ onCodeSent, draft }) {
   const [username,     setUsername]     = useState(draft?.username || '')
   const [email,        setEmail]        = useState(draft?.email || '')
   const [password,     setPassword]     = useState(draft?.password || '')
@@ -158,7 +162,7 @@ function RegisterForm({ onSwitch, onCodeSent, draft }) {
         value={email} onChange={e => setEmail(e.target.value)}
         placeholder="your@email.com" autoComplete="email" inputMode="email"
       />
-      <div className="yp-row2">
+      <div className="si-pair">
         <div className="yp-field">
           <Field
             id="yp-reg-password" label="Password" password
@@ -168,9 +172,9 @@ function RegisterForm({ onSwitch, onCodeSent, draft }) {
           <StrengthMeter password={password} />
         </div>
         <Field
-          id="yp-reg-confirm" label="Confirm" password
+          id="yp-reg-confirm" label="Password again" password
           value={confirm} onChange={e => setConfirm(e.target.value)}
-          placeholder="Repeat password" autoComplete="new-password"
+          placeholder="The same again" autoComplete="new-password"
           invalid={passwordMismatch}
           hint={passwordMismatch ? 'These don’t match yet.' : ''}
         />
@@ -180,10 +184,7 @@ function RegisterForm({ onSwitch, onCodeSent, draft }) {
 
       <SubmitButton busy={loading || google.busy} busyLabel="Sending your code…">Create account</SubmitButton>
 
-      <p className="yp-switch">
-        Already have an account?{' '}
-        <button type="button" className="yp-link" onClick={onSwitch}>Sign in</button>
-      </p>
+      <p className="ip-note">Your lists stay private unless you choose to share your profile.</p>
     </form>
   )
 }
@@ -219,9 +220,9 @@ function useResend(email, purpose, setError, setInfo, token, onRestart) {
 
 function ResendRow({ resend }) {
   return (
-    <p className="yp-resend">
+    <p className="ip-note">
       Didn’t get it? Check your spam folder, or{' '}
-      <button type="button" className="yp-link" onClick={resend.resend} disabled={resend.wait > 0 || resend.sending}>
+      <button type="button" className="si-link" onClick={resend.resend} disabled={resend.wait > 0 || resend.sending}>
         {resend.sending ? 'Sending…' : resend.wait > 0 ? `send a new code in ${resend.wait}s` : 'send a new code'}
       </button>
     </p>
@@ -259,7 +260,7 @@ function VerifyForm({ email, minutes, token, onBack, onRestart }) {
 
   return (
     <form className="yp-form" onSubmit={e => { e.preventDefault(); submit() }} noValidate>
-      <p className="yp-lead">
+      <p className="ip-note">
         We sent a 6-digit code to <strong>{email}</strong>. It expires in {minutes || 10} minutes.
       </p>
       <div className="yp-field">
@@ -274,13 +275,13 @@ function VerifyForm({ email, minutes, token, onBack, onRestart }) {
       {info && !error && <Note kind="ok">{info}</Note>}
 
       {restart
-        ? <button type="button" className="sg-btn is-solid" onClick={onRestart}>Start again</button>
+        ? <button type="button" className="ip-btn is-main" onClick={onRestart}>Start again</button>
         : <SubmitButton busy={loading} busyLabel="Checking…">Confirm email</SubmitButton>}
 
       <ResendRow resend={resend} />
-      <p className="yp-switch">
+      <p className="ip-note">
         Wrong address?{' '}
-        <button type="button" className="yp-link" onClick={onBack}>Change email</button>
+        <button type="button" className="si-link" onClick={onBack}>Change email</button>
       </p>
     </form>
   )
@@ -309,7 +310,7 @@ function ForgotForm({ initialEmail, onCodeSent, onBack }) {
 
   return (
     <form className="yp-form" onSubmit={handleSubmit} noValidate>
-      <p className="yp-lead">Enter your account’s email and we’ll send you a code to choose a new password.</p>
+      <p className="ip-note">Enter your account’s email and we’ll send you a code to choose a new password.</p>
       <Field
         id="yp-forgot-email" label="Email" type="email"
         value={email} onChange={e => setEmail(e.target.value)}
@@ -317,9 +318,9 @@ function ForgotForm({ initialEmail, onCodeSent, onBack }) {
       />
       {error && <Note>{error}</Note>}
       <SubmitButton busy={loading} busyLabel="Sending…">Send reset code</SubmitButton>
-      <p className="yp-switch">
+      <p className="ip-note">
         Remembered it?{' '}
-        <button type="button" className="yp-link" onClick={onBack}>Back to sign in</button>
+        <button type="button" className="si-link" onClick={onBack}>Back to sign in</button>
       </p>
     </form>
   )
@@ -359,14 +360,14 @@ function ResetForm({ email, minutes, onBack }) {
   const mismatch = !!confirm && confirm !== password
   return (
     <form className="yp-form" onSubmit={handleSubmit} noValidate>
-      <p className="yp-lead">
+      <p className="ip-note">
         If <strong>{email}</strong> has an account, a 6-digit code is on its way. It expires in {minutes || 10} minutes.
       </p>
       <div className="yp-field">
         <label className="yp-label" htmlFor="yp-reset-code">Code</label>
         <CodeInput id="yp-reset-code" value={code} onChange={setCode} disabled={loading} autoFocus />
       </div>
-      <div className="yp-row2">
+      <div className="si-pair">
         <div className="yp-field">
           <Field
             id="yp-reset-password" label="New password" password
@@ -376,9 +377,9 @@ function ResetForm({ email, minutes, onBack }) {
           <StrengthMeter password={password} />
         </div>
         <Field
-          id="yp-reset-confirm" label="Confirm" password
+          id="yp-reset-confirm" label="Password again" password
           value={confirm} onChange={e => setConfirm(e.target.value)}
-          placeholder="Repeat password" autoComplete="new-password"
+          placeholder="The same again" autoComplete="new-password"
           invalid={mismatch} hint={mismatch ? 'These don’t match yet.' : ''}
         />
       </div>
@@ -388,99 +389,98 @@ function ResetForm({ email, minutes, onBack }) {
 
       <SubmitButton busy={loading} busyLabel="Saving…">Set new password</SubmitButton>
       <ResendRow resend={resend} />
-      <p className="yp-switch">
-        <button type="button" className="yp-link" onClick={onBack}>Back to sign in</button>
+      <p className="ip-note">
+        <button type="button" className="si-link" onClick={onBack}>Back to sign in</button>
       </p>
     </form>
   )
 }
 
 // ── The screen ────────────────────────────────────────────────────────────────
+const TABS = [{ key: 'login', label: 'Sign in', rune: 'ᛞ' }, { key: 'register', label: 'Create account', rune: 'ᛒ' }]
+const SIGN_UP = ['Your details', 'Confirm email'], RESET = ['Your email', 'New password']
+const COPY = {
+  login:    { page: 'Sign in',         title: 'Welcome back',      sub: 'Your realms are where you left them.' },
+  register: { page: 'Create account',  title: 'Plant your tree',   sub: 'One account for everything you watch and read.' },
+  verify:   { page: 'Confirm email',   title: 'Check your email',  rune: 'ᛖ', steps: SIGN_UP, at: 1 },
+  forgot:   { page: 'Forgot password', title: 'Lost your way in?', rune: 'ᚲ', steps: RESET, at: 0 },
+  reset:    { page: 'Reset password',  title: 'A new password',    rune: 'ᚲ', steps: RESET, at: 1 },
+}
+
+const Steps = ({ names, at }) => (
+  <ol className="si-steps" aria-label="Steps">
+    {names.map((name, i) => <li key={name} className={i < at ? 'is-done' : ''} aria-current={i === at ? 'step' : undefined}><i aria-hidden="true">{i < at ? <svg viewBox="0 0 12 12"><path d="M2.500 6.500l2.400 2.400L9.600 3.600" /></svg> : i + 1}</i>{name}</li>)}
+  </ol>
+)
+
 export default function SignIn() {
   // login | register | verify (sign-up code) | forgot | reset
   const [mode, setMode] = useState('login')
   // The sign-up details, kept so "Change email" returns to a filled form.
   const [draft,   setDraft]   = useState(null)
   const [pending, setPending] = useState(null) // { email, minutes }
-  const COPY = {
-    login:    { tab: 'Sign in',         title: 'Welcome back',      sub: 'Your realms are where you left them.' },
-    register: { tab: 'Register',        title: 'Plant your tree',   sub: 'One account for everything you watch and read.' },
-    verify:   { tab: 'Confirm email',   title: 'Check your email',  sub: '' },
-    forgot:   { tab: 'Forgot password', title: 'Lost your way in?', sub: '' },
-    reset:    { tab: 'Reset password',  title: 'A new password',    sub: '' },
-  }
-  const copy = COPY[mode]
-  usePageTitle(copy.tab)
-
-  // Arrow keys move between the Sign In / Register tabs, as tabs should.
-  const onTabKey = e => {
-    if (!['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(e.key)) return
-    e.preventDefault()
-    const next = e.key === 'Home' ? 'login' : e.key === 'End' ? 'register' : mode === 'login' ? 'register' : 'login'
-    setMode(next)
-    // Both tabs are always rendered, so focus can move right away.
-    e.currentTarget.parentElement?.querySelector(`[data-tab="${next}"]`)?.focus()
-  }
+  const copy = COPY[mode], first = !copy.steps
+  usePageTitle(copy.page)
 
   return (
-    <section className="sg-place yp-gate" aria-labelledby="yp-title">
-      <div className="yp-doors"><div><Scene place="gate" /></div></div>
-      <div className="sg-board">
-        <h1 id="yp-title">{copy.title}</h1>
-        {copy.sub && <p className="yp-sub">{copy.sub}</p>}
-        {(mode === 'login' || mode === 'register') && (
-          <div className="yp-tabs" role="tablist" aria-label="Account">
-            {[['login', 'Sign in'], ['register', 'Register']].map(([key, label]) => (
-              <button
-                key={key} type="button" role="tab" data-tab={key}
-                aria-selected={mode === key} tabIndex={mode === key ? 0 : -1}
-                onKeyDown={onTabKey} onClick={() => setMode(key)}
-              >{label}</button>
-            ))}
+    <section className="sg-place si ip" style={VARS} data-near={copy.at ?? (first ? 0 : 1)} aria-labelledby="si-title">
+      <div className="si-doors"><div><Scene place="gate" /><i /></div></div>
+      <div className="si-hall">
+        <Roof />
+        <div className="ip-card si-card">
+          <LOOK.Filigree color={LOOK.C.gold} size={15} opacity={0.62} inset={5} />
+          {first
+            ? <Tabs label="Account" tabs={TABS} open={mode} onOpen={setMode} />
+            : <Steps names={copy.steps} at={copy.at} />}
+          <div id="ip-panel" className="si-panel" {...(first && { role: 'tabpanel', 'aria-labelledby': `ip-tab-${mode}` })}>
+            <h1 id="si-title">{copy.rune && <Stone rune={copy.rune} />}{copy.title}</h1>
+            {copy.sub && <p className="si-sub">{copy.sub}</p>}
+            {mode === 'login' && (
+              <LoginForm
+                key="login"
+                initialEmail={pending?.email}
+                onForgot={email => { setPending(email ? { email } : null); setMode('forgot') }}
+              />
+            )}
+            {mode === 'register' && (
+              <RegisterForm
+                key="register"
+                draft={draft}
+                onCodeSent={(details, minutes, token) => {
+                  setDraft(details)
+                  setPending({ email: details.email, minutes, token })
+                  setMode('verify')
+                }}
+              />
+            )}
+            {mode === 'verify' && pending && (
+              <VerifyForm
+                key="verify"
+                email={pending.email}
+                minutes={pending.minutes}
+                token={pending.token}
+                onBack={() => setMode('register')}
+                onRestart={() => { setDraft(d => d && { ...d, password: '' }); setMode('register') }}
+              />
+            )}
+            {mode === 'forgot' && (
+              <ForgotForm
+                key="forgot"
+                initialEmail={pending?.email}
+                onBack={() => setMode('login')}
+                onCodeSent={(email, minutes) => { setPending({ email, minutes }); setMode('reset') }}
+              />
+            )}
+            {mode === 'reset' && pending && (
+              <ResetForm key="reset" email={pending.email} minutes={pending.minutes} onBack={() => setMode('login')} />
+            )}
           </div>
-        )}
-        {mode === 'login' && (
-          <LoginForm
-            key="login"
-            initialEmail={pending?.email}
-            onSwitch={() => setMode('register')}
-            onForgot={email => { setPending(email ? { email } : null); setMode('forgot') }}
-          />
-        )}
-        {mode === 'register' && (
-          <RegisterForm
-            key="register"
-            draft={draft}
-            onSwitch={() => setMode('login')}
-            onCodeSent={(details, minutes, token) => {
-              setDraft(details)
-              setPending({ email: details.email, minutes, token })
-              setMode('verify')
-            }}
-          />
-        )}
-        {mode === 'verify' && pending && (
-          <VerifyForm
-            key="verify"
-            email={pending.email}
-            minutes={pending.minutes}
-            token={pending.token}
-            onBack={() => setMode('register')}
-            onRestart={() => { setDraft(d => d && { ...d, password: '' }); setMode('register') }}
-          />
-        )}
-        {mode === 'forgot' && (
-          <ForgotForm
-            key="forgot"
-            initialEmail={pending?.email}
-            onBack={() => setMode('login')}
-            onCodeSent={(email, minutes) => { setPending({ email, minutes }); setMode('reset') }}
-          />
-        )}
-        {mode === 'reset' && pending && (
-          <ResetForm key="reset" email={pending.email} minutes={pending.minutes} onBack={() => setMode('login')} />
-        )}
+        </div>
+        {first && <p className="si-look">Just looking? <Link to="/">Explore without an account</Link></p>}
       </div>
+      <ul className="si-realms" aria-label="One account opens four realms">
+        {REALM_KEYS.map(k => { const m = REALM_META[k]; return <li key={k} style={{ '--c': m.accent }}><i aria-hidden="true">{m.rune}</i><b>{m.name}</b><small>{m.sub}</small></li> })}
+      </ul>
     </section>
   )
 }

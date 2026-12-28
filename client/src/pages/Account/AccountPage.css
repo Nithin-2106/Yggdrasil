@@ -1,6 +1,6 @@
 /* Account settings: the dwarves' forge. Under it, the same boxes and tabs as a
    title's page (components/info), in soot and warm iron (look.js). The form
-   pieces come from Profile.css, set here in the page's plain letters. */
+   pieces are in Profile/AuthParts.css. */
 .sg.ac { --sg-bg: #120d0c; --sg-accent: #ffb27a; --wood: #2b1f19; }
 .ac-page { --ip-top: 0px; --ml-black: #0a0706; font-family: "Segoe UI", system-ui, -apple-system, sans-serif; font-weight: 400; font-variant-numeric: normal; color: var(--yf-text); }
 .ac .ip-h h2 { font: 400 18px/1.3 var(--ip-head); color: var(--yf-text); }
@@ -42,14 +42,6 @@
 .ac-page .ip-btn.is-danger { background: #46151a; box-shadow: 0 0 0 1px var(--ip-black), 0 0 0 2px #a8444d; color: #ffdcda; }
 .ac-page .ip-btn.is-danger:hover:not(:disabled) { box-shadow: 0 0 0 1px var(--ip-black), 0 0 0 2px #ff8f98; }
 .ip-card > .ip-note + .ac-acts, .ip-card > .ip-note + .ac-form, .ip-card > .ip-note + .ip-note { margin-top: 14px; }
-.ac-page .yp-label { font-size: 14px; font-weight: 600; color: var(--yf-text); }
-.ac-page .yp-input { min-height: 48px; font: 400 16px/1.3 "Segoe UI", system-ui, sans-serif; background: rgba(0, 0, 0, .34); border-color: color-mix(in srgb, var(--yf-gold) 42%, transparent); }
-.ac-page .yp-input:hover { border-color: var(--yf-gold); }
-.ac-page .yp-input:focus { outline: 2px solid #ffd49a; border-color: transparent; }
-.ac-page .yp-eye { top: 2px; }
-.ac-page .yp-note { padding: 10px 15px; font-size: 14.5px; line-height: 1.45; }
-.ac-page .yp-strength, .ac-page .yp-strength-label { font-size: 13.5px; }
-.ac-page .yp-code-box { font-family: var(--ip-caps); background: rgba(0, 0, 0, .34); }
 .ac-page .ac-text { font-size: inherit; font-weight: 600; color: var(--yf-accent); text-decoration: underline; text-underline-offset: 3px; }
 .ac-page .ip-note a { font-weight: 600; color: var(--yf-accent); text-decoration: underline; text-underline-offset: 3px; }
 
