@@ -9,8 +9,11 @@ export function useTab(tabs) {
   const first = tabs[0].key, asked = params.get('tab')
   const open = tabs.some(t => t.key === asked) ? asked : first
 
+  // The last one tapped, which may not have opened yet
+  const wanted = useRef(open)
   const openTab = key => {
-    if (key === open) return
+    if (key === wanted.current) return
+    wanted.current = key
     setParams(prev => {
       const next = new URLSearchParams(prev)
       if (key === first) next.delete('tab')
@@ -21,6 +24,7 @@ export function useTab(tabs) {
   // From further down, a tab opens at its top
   const shown = useRef(open)
   useEffect(() => {
+    wanted.current = open
     if (shown.current === open) return
     shown.current = open
     const el = panel.current

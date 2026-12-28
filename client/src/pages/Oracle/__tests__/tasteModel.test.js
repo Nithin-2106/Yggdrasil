@@ -1,8 +1,8 @@
 import { describe, it, expect } from 'vitest'
 import {
   bayes, fmtScore, entriesFor, creditKey, rankGroups, overview, creatorRanks, crowdModel, crowdSentence, crowdLean,
-  genreCrowdSentence, lengthBand, eraOf, originOf, formatOf, sweetSpots, comfortModel, tagSentence, genreHref,
-  blindSpots, blindSpotSentence, headline, personHref,
+  lengthBand, eraOf, originOf, formatOf, sweetSpots, comfortModel, genreHref,
+  blindSpots, headline, personHref,
 } from '../tasteModel'
 import { cleanRole, fromAniList, fromTmdb, pickTmdb } from '../tasteCredits'
 
@@ -99,7 +99,6 @@ describe('crowd', () => {
     expect(crowdLean(0.26)).toBe('kinder')
     expect(crowdSentence(0.6)).toBe('You score 0.6 higher than the crowd on average: generous with your praise.')
     expect(crowdSentence(-1)).toMatch(/^You score 1 lower/)
-    expect(genreCrowdSentence({ genre: 'Romance', offset: -0.8, n: 4 })).toBe('Romance: 0.8 below the crowd across 4 titles.')
   })
 })
 
@@ -141,7 +140,6 @@ describe('comfort and blind spots', () => {
     const c = comfortModel(es)
     expect(c.rewatched.map(e => e.title)).toEqual(['M', 'A1', 'A2'])
     expect(c.tags.map(t => t.label)).toEqual(['cosy'])
-    expect(tagSentence(c.tags[0])).toBe('When you tag something #cosy, you rate it 8.5 on average (2 titles).')
   })
   it('links the Archive by genre per realm', () => {
     expect(genreHref('anime', 'Slice of Life')).toBe('/alfheim?page=Archive&genre=Slice+of+Life')
@@ -161,7 +159,6 @@ describe('comfort and blind spots', () => {
     const b = blindSpots(es)
     expect(b.map(x => x.genre)).toEqual(['Mystery'])
     expect(b[0].href).toBe('/alfheim?page=Archive&genre=Mystery')
-    expect(blindSpotSentence(b[0])).toBe("You've only tried 1 Mystery title in Alfheim, and rated it 9.5.")
   })
 })
 

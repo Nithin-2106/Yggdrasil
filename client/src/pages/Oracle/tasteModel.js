@@ -167,10 +167,6 @@ export function crowdSentence(offset) {
     ? `You score ${fmtScore(d)} higher than the crowd on average: generous with your praise.`
     : `You score ${fmtScore(d)} lower than the crowd on average: a tough critic.`
 }
-export function genreCrowdSentence(row) {
-  if (Math.abs(row.offset) < 0.25) return `${row.genre}: right with the crowd across ${plural(row.n, 'title')}.`
-  return `${row.genre}: ${fmtScore(Math.abs(row.offset))} ${row.offset > 0 ? 'above' : 'below'} the crowd across ${plural(row.n, 'title')}.`
-}
 
 // ── sweet spot ──────────────────────────────────────────────────────────────
 const LENGTH_BANDS = {
@@ -272,9 +268,6 @@ export function comfortModel(entries, { prior } = {}) {
   }), { prior: p }).filter(t => t.avg >= p)
   return { rewatched, tags }
 }
-export function tagSentence(t) {
-  return `When you tag something #${t.label}, you rate it ${fmtScore(t.avg)} on average (${plural(t.n, 'title')}).`
-}
 
 // ── blind spots ─────────────────────────────────────────────────────────────
 /** The Archive with that genre, in its realm; null when it has no such filter. */
@@ -311,9 +304,6 @@ export function blindSpots(entries, { prior, limit = 4 } = {}) {
     }
   }
   return out.sort((a, b) => b.avg - a.avg || b.rated - a.rated || a.genre.localeCompare(b.genre)).slice(0, limit)
-}
-export function blindSpotSentence(b) {
-  return `You've only tried ${plural(b.count, `${b.genre} title`)} in ${REALM_META[b.realm].name}, and rated ${b.rated === 1 ? 'it' : 'them'} ${fmtScore(b.avg)}${b.rated > 1 ? ' on average' : ''}.`
 }
 
 // ── headline ────────────────────────────────────────────────────────────────

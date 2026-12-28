@@ -92,29 +92,53 @@ test('Oracle: picks can be planned, hidden and brought back; realms switch', asy
   await seed(request, baseURL, signedIn.token)
   await page.goto('/for-you') // one of the two pages it replaced
   await expect(page).toHaveURL(/\/oracle$/)
-  await expect(page.getByRole('heading', { level: 1 })).toContainText('You ')
-  await expect(page.getByRole('link', { name: /^Mystery: you average/ })).toBeVisible()
-  await expect(page.getByRole('heading', { name: 'You and the crowd' })).toBeVisible()
+  await expect(page.locator('.or-words')).toContainText('You ')
 
-  const large = page.locator('.or-fate')
-  await expect(large).toHaveCount(3)
-  const title = await large.first().getByRole('heading').innerText()
-  await large.first().getByRole('button', { name: /^Don’t suggest/ }).click()
-  await expect(large.first().getByRole('heading')).not.toHaveText(title)
+  // The one over the well: another, never again, and into the list
+  const shown = page.locator('.or-told h2')
+  await expect(shown).toBeVisible()
+  const title = await shown.innerText()
+  await page.getByRole('button', { name: 'Ask again' }).click()
+  await expect(shown).not.toHaveText(title)
+  const second = await shown.innerText()
+  await page.locator('.or-told').getByRole('button', { name: /^Don’t suggest/ }).click()
+  await expect(shown).not.toHaveText(second)
   await page.getByRole('button', { name: 'Undo' }).click()
-  await expect(large.first().getByRole('heading')).toHaveText(title)
-  await large.first().getByRole('button', { name: /^Add / }).click()
-  await expect(large.first().getByText('In Plan to Watch')).toBeVisible()
+  await expect(page.getByRole('status').filter({ hasText: 'won’t be suggested' })).toHaveCount(0)
+  await page.getByRole('button', { name: 'Plan to Watch', exact: true }).click()
+  await expect(page.locator('.or-told').getByText('In Plan to Watch')).toBeVisible()
+
+  // The rest of the picks have a + and a × of their own
+  const rest = page.locator('.or-grid li')
+  await rest.first().getByRole('button', { name: /^Add / }).click()
+  await expect(rest.first().getByLabel(/^In Plan to/)).toBeVisible()
+
+  // Two quick taps: the last one counts, even before the first has opened
+  await page.getByRole('tablist').evaluate(bar => { bar.children[1].click(); bar.children[0].click() })
+  await page.waitForTimeout(300)
+  await expect(page.getByRole('tab', { name: 'What comes next' })).toHaveAttribute('aria-selected', 'true')
+
+  // Each tab is in the address, so a reload opens it again
+  await page.getByRole('tab', { name: 'Your taste' }).click()
+  await expect(page.getByRole('link', { name: /^Mystery: you average/ })).toBeVisible()
+  await page.getByRole('tab', { name: 'You and the crowd' }).click()
+  await expect(page).toHaveURL(/tab=crowd/)
+  await page.reload()
+  await expect(page.getByRole('heading', { name: 'You liked these more' })).toBeVisible()
+  await page.getByRole('tab', { name: 'People you trust' }).click()
+  await expect(page.getByRole('heading', { name: 'Actors' })).toBeVisible()
 
   await page.getByRole('radio', { name: 'Valhalla' }).click()
-  await expect(large.first()).toContainText('Manga')
+  await expect(page.locator('.or-told')).toContainText('Manga')
   await expect(page.getByRole('heading', { name: 'Actors' })).toHaveCount(0)
-
   await page.getByRole('radio', { name: 'Jotunheim' }).click()
-  await expect(large.first()).toContainText('Series & movies')
+  await expect(page.locator('.or-told')).toContainText('Series & movies')
 
   await page.setViewportSize({ width: 375, height: 812 })
-  expect(await noSideways(page)).toBeLessThanOrEqual(0)
+  for (const name of ['Next', 'Taste', 'People', 'Crowd']) {
+    await page.getByRole('tab', { name }).click()
+    expect(await noSideways(page)).toBeLessThanOrEqual(0)
+  }
 })
 
 test('Profile: the four realms, what is under way, and signing out twice-tapped', async ({ page, request, baseURL, signedIn }) => {
