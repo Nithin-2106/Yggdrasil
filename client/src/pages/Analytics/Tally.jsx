@@ -17,7 +17,7 @@ function field(a, b) {
   return `M${at(s, OUT)}A${OUT} ${OUT} 0 ${big} 1 ${at(e, OUT)}L${at(e, IN)}A${IN} ${IN} 0 ${big} 0 ${at(s, IN)}Z`
 }
 
-function PaintedShield({ counts, total, label }) {
+function PaintedShield({ counts, total, label, unknown }) {
   const some = counts.filter(c => c.n)
   const starts = some.map((_, i) => some.slice(0, i).reduce((n, c) => n + c.n, 0) / total)
   return (
@@ -36,31 +36,28 @@ function PaintedShield({ counts, total, label }) {
       <circle cx="100" cy="100" r="90.5" fill="none" stroke="url(#an-rim)" strokeWidth="11" />
       {RIVETS.map(([x, y]) => <circle key={x + y} cx={x} cy={y} r="2.2" fill="#f3deae" stroke="#2b2115" strokeWidth=".7" />)}
       <circle cx="100" cy="100" r="43" fill="url(#an-boss)" stroke="url(#an-rim)" strokeWidth="5" />
-      <text x="100" y={total > 999 ? 111 : 114} textAnchor="middle" fontSize={total > 999 ? 29 : 38}>{total.toLocaleString()}</text>
+      <text x="100" y={total > 999 ? 111 : 114} textAnchor="middle" fontSize={total > 999 ? 29 : 38}>{unknown ? '–' : total.toLocaleString()}</text>
     </svg>
   )
 }
 
-/** realms: [{ key, entries }]; one realm alone is drawn larger. */
+/** realms: [{ key, entries, failed }]; one realm alone is drawn larger. */
 export default function Tally({ realms }) {
   return (
     <div className={`an-tally${realms.length === 1 ? ' is-one' : ''}`}>
-      {realms.map(({ key, entries }) => {
+      {realms.map(({ key, entries, failed }) => {
         const m = REALM_META[key], counts = statusCounts(entries), total = entries.length
         const rated = entries.filter(e => e.rating)
         const mean = rated.length ? rated.reduce((n, e) => n + e.rating, 0) / rated.length : null
         const words = counts.map(c => (c.key === 'active' ? { ...c, label: m.active } : c))
         return (
           <article key={key} style={{ '--c': m.accent }}>
-            <PaintedShield counts={words} total={total} label={`${total} ${total === 1 ? 'title' : 'titles'} in ${m.name}`} />
+            <PaintedShield counts={words} total={total} unknown={failed} label={failed ? `${m.name} couldn’t be loaded` : `${total} ${total === 1 ? 'title' : 'titles'} in ${m.name}`} />
             <div>
-              <h3><span aria-hidden="true">{m.rune}</span>{m.name}</h3>
-              {total > 0 ? (
-                <>
-                  <p>{mean == null ? 'Nothing rated yet' : <>You rate them <b>{mean.toFixed(1)}</b> on average</>}</p>
-                  <ul>{words.map(c => <li key={c.key} style={{ '--c': c.color }} data-none={c.n ? undefined : ''}>{c.label}<b>{c.n}</b></li>)}</ul>
-                </>
-              ) : <p>Nothing here yet. <Link to={m.path}>Open {m.name}</Link></p>}
+              <h3><span aria-hidden="true">{m.rune}</span>{m.name}{mean != null && <small><b>{mean.toFixed(1)}</b> average</small>}</h3>
+              {total > 0
+                ? <ul>{words.map(c => <li key={c.key} style={{ '--c': c.color }} data-none={c.n ? undefined : ''}>{c.label}<b>{c.n}</b></li>)}</ul>
+                : <p>{failed ? 'Couldn’t be loaded just now.' : <>Nothing here yet. <Link to={m.path}>Open {m.name}</Link></>}</p>}
             </div>
           </article>
         )

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { backlogOf, buildStones, decadeColumns, eventMinutes, groupBy, genresOf, kindOf, overview, rangeStart, scoreColumns, statusCounts, stoneColumns } from '../analyticsModel'
+import { backlogOf, buildStones, decadeColumns, eventMinutes, groupBy, genresOf, kindOf, overview, rangeStart, rhythmOf, scoreColumns, statusCounts, stoneColumns } from '../analyticsModel'
 
 const now = new Date(2026, 11, 24, 12)
 const at = (y, m, d) => new Date(y, m, d, 12).toISOString()
@@ -46,6 +46,23 @@ describe('analytics model', () => {
     expect(overview({ entries, events, range: 'all', now })).toMatchObject({ finished: 2, chapters: 4 })
     // no history is "unknown", not zero hours
     expect(overview({ entries, events: [], range: 'year', now }).hours).toBeNull()
+  })
+
+  it('lays the last 53 weeks out day by day', () => {
+    const events = [
+      progress('anime', 0, 10, at(2026, 11, 19)), progress('anime', 10, 11, at(2026, 11, 12)), progress('screen', 0, 1, at(2026, 11, 14), { entryId: 'f' }),
+      { ...progress('anime', null, 9, at(2026, 11, 15)), kind: 'rating' }, progress('anime', 0, 5, at(2024, 1, 1)),
+    ]
+    const r = rhythmOf({ entries, events, now })
+    expect(r.weeks).toHaveLength(53)
+    expect(r.weeks.at(-1).at(-1).key).toBe('2026-12-24')
+    expect(r.units).toBe(12) // not the one from 2024
+    expect(r.weekdays.map(d => d.value)).toEqual([1, 0, 0, 0, 0, 2, 0]) // Monday first; a score alone is no episode
+    expect(r.busiest.map(d => [d.key, d.minutes])).toEqual([['2026-12-19', 240], ['2026-12-14', 110], ['2026-12-12', 24]])
+    const level = key => r.weeks.flat().find(d => d.key === key).level
+    expect([level('2026-12-12'), level('2026-12-15'), level('2026-12-16')]).toEqual([1, 1, 0])
+    expect(level('2026-12-19')).toBeGreaterThan(level('2026-12-14'))
+    expect(rhythmOf({ entries, events: [], now })).toMatchObject({ units: 0, busiest: [] })
   })
 
   it('groups, scores and sorts what is on the lists', () => {

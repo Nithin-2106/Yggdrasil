@@ -82,7 +82,7 @@ export function buildStones({ entries, events, range, now = new Date() }) {
   const minutes = eventMinutes(entries)
   for (const ev of events) {
     const s = by.get(keyOf(new Date(ev.at)))
-    if (s) s.minutes[ev.realm] = (s.minutes[ev.realm] || 0) + minutes(ev)
+    if (s) { s.minutes[ev.realm] = (s.minutes[ev.realm] || 0) + minutes(ev); s.logged = true }
   }
   for (const s of stones) s.finished.sort((a, b) => (b.rating || 0) - (a.rating || 0))
   return stones
@@ -110,7 +110,7 @@ export function overview({ entries, events, range, now = new Date() }) {
   const days = done
     .filter(e => e.dateStarted && e.dateCompleted)
     .map(e => Math.max(1, Math.round((new Date(e.dateCompleted) - new Date(e.dateStarted)) / DAY) + 1))
-  const { current, longest, days: byDay } = summariseHistory(events)
+  const { current, longest } = summariseHistory(events)
   return {
     finished: done.filter(e => inRange(finishedAt(e))).length,
     // All time is estimated from the lists: history starts later than they do
@@ -119,7 +119,7 @@ export function overview({ entries, events, range, now = new Date() }) {
     episodes: units(false), chapters: units(true),
     activeDays: new Set(logged.map(ev => dayKey(ev.at))).size,
     averageDays: days.length ? Math.round(days.reduce((a, b) => a + b, 0) / days.length) : null,
-    streak: current, longestStreak: longest, byDay,
+    streak: current, longestStreak: longest,
     rated: scores.length,
     mean: scores.length ? scores.reduce((a, b) => a + b, 0) / scores.length : null,
     median: scores.length ? (scores.length % 2 ? scores[Math.floor(mid)] : (scores[mid - 1] + scores[mid]) / 2) : null,
@@ -201,4 +201,37 @@ export function fameOf(entries) {
     repeat: entries.filter(e => repeatsOf(e) > 0).sort((a, b) => repeatsOf(b) - repeatsOf(a))[0],
     fastest: pace.sort((a, b) => progressOf(b.e) / b.days - progressOf(a.e) / a.days)[0],
   }
+}
+
+/**
+ * The last 53 weeks: each day with what was logged on it and the minutes it
+ * took, how often each weekday had something, and the fullest days.
+ */
+export function rhythmOf({ entries, events, now = new Date() }) {
+  const end = new Date(now); end.setHours(12, 0, 0, 0)
+  const start = new Date(end); start.setDate(start.getDate() - 7 * 52 - start.getDay())
+  const minutes = eventMinutes(entries)
+  const by = new Map()
+  for (const ev of events) {
+    const key = dayKey(ev.at), d = by.get(key) || { units: 0, minutes: 0, events: 0 }
+    d.units += unitsOf(ev); d.minutes += minutes(ev); d.events++
+    by.set(key, d)
+  }
+  const days = []
+  for (let d = new Date(start); d <= end; d.setDate(d.getDate() + 1)) {
+    const key = dayKey(d)
+    days.push({ key, date: new Date(d), units: 0, minutes: 0, events: 0, ...by.get(key) })
+  }
+  // Quarters of your own days, so one marathon doesn't dim all the others
+  const sorted = days.filter(d => d.minutes > 0).map(d => d.minutes).sort((a, b) => a - b)
+  const marks = [.35, .65, .9].map(q => sorted[Math.floor(sorted.length * q)])
+  for (const d of days) d.level = d.minutes > 0 ? 1 + marks.filter(m => d.minutes > m).length : d.events ? 1 : 0
+  const weeks = []
+  days.forEach((d, i) => (weeks[Math.floor(i / 7)] ||= []).push(d))
+  // Monday first
+  const weekdays = [1, 2, 3, 4, 5, 6, 0].map(n => {
+    const mine = days.filter(d => d.date.getDay() === n)
+    return { date: mine[0].date, of: mine.length, value: mine.filter(d => d.units > 0).length }
+  })
+  return { weeks, weekdays, units: days.reduce((t, d) => t + d.units, 0), busiest: days.filter(d => d.minutes > 0).sort((a, b) => b.minutes - a.minutes).slice(0, 5) }
 }
