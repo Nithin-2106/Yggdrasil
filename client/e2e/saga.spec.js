@@ -33,16 +33,26 @@ test('Chronicle: the year wheel, the story, realms and removing a line', async (
   await page.getByRole('button', { name: 'Open this day' }).click()
   await expect(page.locator('.ch-date').first()).toBeFocused()
 
-  const story = page.getByRole('region', { name: /^Your story in \d+, newest first$/ })
+  const story = page.getByRole('tabpanel')
   await expect(story.getByRole('link', { name: 'Berserk' })).toBeVisible()
   await page.getByRole('radio', { name: 'Alfheim' }).click()
   await expect(story.getByRole('link', { name: 'Berserk' })).toHaveCount(0)
 
   const line = 'Remove “Watched episodes 1–4” for Mob Psycho 100'
+  await expect(story.getByRole('button', { name: line })).toHaveCount(0) // until you tidy
+  await story.getByRole('button', { name: 'Edit' }).click()
   await story.getByRole('button', { name: line }).click()
   await story.getByRole('button', { name: 'Press again to remove this line' }).click()
   await expect(story.getByText('Watched episodes 1–4')).toHaveCount(0)
   await expect(wheel).toHaveAttribute('aria-valuetext', /26 episodes/)
+
+  await page.getByRole('tab', { name: 'Finished' }).click()
+  await expect(page.getByRole('heading', { name: 'Finished this year' })).toBeVisible()
+  await expect(story.getByRole('link', { name: 'Cowboy Bebop' })).toBeVisible()
+  await expect(story.getByRole('link', { name: 'Mob Psycho 100' })).toHaveCount(0)
+  await page.getByRole('tab', { name: 'Longest companions' }).click()
+  await expect(story.getByRole('row', { name: /Cowboy Bebop.*26 episodes.*Finished/ })).toBeVisible()
+  await page.getByRole('tab', { name: 'Day by day' }).click()
 
   await page.setViewportSize({ width: 375, height: 812 })
   expect(await noSideways(page)).toBeLessThanOrEqual(0)
@@ -69,7 +79,7 @@ test('Chronicle: earlier years, and the way back up', async ({ page, signedIn: _
   await expect(shown).toHaveText(String(year - 1))
   await expect(page).toHaveURL(new RegExp(`year=${year - 1}$`))
   const days = new Date(year - 1, 1, 29).getMonth() === 1 ? 366 : 365
-  await expect(page.locator('.ch-lede')).toContainText(`In ${year - 1} you kept your story going on ${days} days`)
+  await expect(page.locator('.ch-words')).toContainText(`In ${year - 1} you kept your story going on ${days} days`)
   await page.reload()
   await expect(shown).toHaveText(String(year - 1))
   await page.getByRole('slider').focus()
@@ -77,7 +87,10 @@ test('Chronicle: earlier years, and the way back up', async ({ page, signedIn: _
   await page.getByRole('button', { name: 'Open this day' }).click()
   await expect(page.locator(`#day-${year - 1}-01-01`)).toBeFocused()
 
-  // All of that year is open now, so its foot leads to the one before
+  // It opened its month; the foot of the year's first leads to the year before
+  await expect(page.getByRole('heading', { name: `January ${year - 1}`, exact: true })).toBeVisible()
+  await page.getByRole('button', { name: 'Show February' }).click()
+  await page.getByRole('button', { name: 'Read January' }).click()
   const up = page.getByRole('button', { name: 'Back to top' })
   await page.getByRole('button', { name: `Go back to ${year - 2}` }).click()
   await expect(shown).toHaveText(String(year - 2))

@@ -4,7 +4,6 @@
 // there were several. Point, drag or use the arrow keys to read a day.
 import { useMemo, useState } from 'react'
 import { REALM_KEYS, REALM_META } from '../../components/featureTheme'
-import { Cover } from '../../components/SagaShell'
 import { DRAGON } from '../../components/saga/ornament'
 import { fullDate } from '../../utils/display'
 import { amountText } from './chronicleModel'
@@ -34,7 +33,7 @@ const Pine = () => (
   </>
 )
 
-export default function YearTapestry({ year, days, onOpenDay, compact }) {
+export default function YearTapestry({ year, days, onOpenDay, compact, children }) {
   const n = days.length
   // Days still to come are left bare and can't be chosen
   const end = useMemo(() => { const i = days.findIndex(d => d.ahead); return i < 0 ? n - 1 : Math.max(0, i - 1) }, [days, n])
@@ -158,15 +157,9 @@ export default function YearTapestry({ year, days, onOpenDay, compact }) {
       </svg>
       {/* apart, so moving it never redraws the cloth */}
       <svg className="ch-mark" viewBox={`0 0 ${wide} ${high}`} aria-hidden="true"><path d={gem(hx, hy, 14)} /></svg>
+        <p className="ch-key">Every stitch is a day. The bigger it is, the more you watched and read.</p>
       </div>
-      <div className="ch-day">
-        {day.titles.length > 0 && (
-          <span className="ch-day-covers" aria-hidden="true">{day.titles.slice(0, 3).map(t => <Cover key={t.entryId} src={t.coverImage} realm={t.realm} />)}</span>
-        )}
-        <p><strong>{day.date.toLocaleDateString(undefined, { day: 'numeric', month: 'long' })}</strong><span>{said}</span></p>
-        <button type="button" className={`sg-btn${day.events ? '' : ' is-off'}`} onClick={() => onOpenDay(day.key)}>Open this day</button>
-      </div>
-      <p className="ch-key">Every stitch is a day. The bigger it is, the more you watched and read.</p>
+      {children(day, said)}
     </div>
   )
 }

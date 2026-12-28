@@ -13,13 +13,18 @@ export function amountText({ episodes = 0, movies = 0, chapters = 0 }) {
 // What an event counts towards
 const countOf = ev => (ev.realm === 'manga' ? 'chapters' : ev.tmdbKind === 'movie' ? 'movies' : 'episodes')
 
+/** Finishing a title: marking it Completed, or adding it as one you've completed. */
+export const isFinish = ev => (ev.kind === 'status' || ev.kind === 'added') && ev.to === 'Completed'
+
 /** Episodes, movies, chapters and finished titles in some events. */
 export function totals(events) {
   const t = { episodes: 0, movies: 0, chapters: 0, finished: 0 }
+  const done = new Set() // a title finished twice is still one title
   for (const ev of events) {
     t[countOf(ev)] += unitsOf(ev)
-    if (ev.kind === 'status' && ev.to === 'Completed') t.finished++
+    if (isFinish(ev)) done.add(`${ev.realm}:${ev.entryId}`)
   }
+  t.finished = done.size
   return t
 }
 
@@ -65,29 +70,40 @@ function byTitle(events) {
   return [...groups.values()].map(g => ({
     ...g,
     events: mergeRuns(g.events),
-    finished: g.events.some(e => e.kind === 'status' && e.to === 'Completed'),
+    finished: g.events.some(isFinish),
   }))
 }
 
+/** Events (newest first) as days of titles, newest day first. */
+export const daysOf = events => groupByDay(events).map(d => ({ key: d.key, date: d.date, titles: byTitle(d.events) }))
+
+/** The twelve months of a year: { n, date, days (with something logged), events, ...totals }. */
+export function monthsOf(events, year) {
+  const months = Array.from({ length: 12 }, (_, n) => ({ n, date: new Date(year, n, 1), events: [] }))
+  for (const ev of events) months[new Date(ev.at).getMonth()].events.push(ev)
+  return months.map(m => ({ ...m, ...totals(m.events), days: new Set(m.events.map(e => dayKey(e.at))).size }))
+}
+
 /**
- * Events (newest first) as months of days of titles. Only the newest `limit`
- * days are listed, but a month's totals cover all of it.
+ * Every title you moved forward or finished, most days first: { key, realm,
+ * title, coverImage, days, units, movie, first, last, done (when it was
+ * finished, if it was), rating }.
  */
-export function timeline(events, limit) {
-  const days = groupByDay(events)
-  const months = []
-  days.forEach((d, i) => {
-    const key = d.key.slice(0, 7)
-    let m = months[months.length - 1]
-    if (m?.key !== key) { m = { key, date: d.date, days: [], events: [] }; months.push(m) }
-    m.events.push(...d.events)
-    if (i < limit) m.days.push({ key: d.key, date: d.date, titles: byTitle(d.events) })
-  })
-  return {
-    dayCount: days.length,
-    dayIndex: key => days.findIndex(d => d.key === key),
-    months: months.filter(m => m.days.length).map(({ events: all, ...m }) => ({ ...m, ...totals(all) })),
+export function companions(events) {
+  const all = new Map()
+  for (const ev of events) { // newest first
+    const key = `${ev.realm}:${ev.entryId}`
+    let t = all.get(key)
+    if (!t) all.set(key, t = { key, realm: ev.realm, title: ev.title, coverImage: ev.coverImage, externalId: ev.externalId, tmdbKind: ev.tmdbKind, on: new Set(), units: 0, last: ev.at, done: null, rating: undefined })
+    t.first = ev.at
+    const n = unitsOf(ev)
+    if (n) { t.units += n; t.on.add(dayKey(ev.at)) }
+    if (isFinish(ev)) t.done ||= ev.at
+    if (ev.kind === 'rating' && t.rating === undefined) t.rating = ev.to
   }
+  return [...all.values()].filter(t => t.units || t.done)
+    .map(({ on, ...t }) => ({ ...t, days: on.size }))
+    .sort((x, y) => y.days - x.days || y.units - x.units || x.title.localeCompare(y.title))
 }
 
 /** What you did on this date in earlier years, one group per title. */

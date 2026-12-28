@@ -47,6 +47,7 @@ function post(g, x, y, hh, d, k) {
     dragon(g, -d * 6, -H - 8, d, 1.05)
   })
 }
+const LOOM_FIRES = [.52, .74] // the Chronicle's torches, clear of its words
 const sconce = (g, x, y, k) => put(g, x, y, k, () => { glow(g, 0, -20, 150, '255,150,66', .34); poly3(g, [[-3, 40], [-6, 2], [6, 2], [3, 40]], '#17151a', BRASS(.5)); poly3(g, [[-16, -10], [16, -10], [9, 6], [-9, 6]], '#4d4130', BRASS(.8)); g.fillStyle = '#17151a'; g.fillRect(-3, 38, 6, 12) })
 function banner(id, col, edge) { // a long woven banner with its realm's sign
   const c = mk(240, 620), g = c.getContext('2d'); g.scale(2, 2)
@@ -170,10 +171,10 @@ export const PLACES = {
   // Chronicle: the wall where the year's tapestry hangs
   loom: {
     at: L => ({ ...L, floor: L.h * .9 }),
-    layers: [[(g, L) => { const { w, h, s, cx } = L; room(g, L, WARM, w > 700); glow(g, cx, h * .5, 760 * s, '255,150,70', .26); if (w > 900) for (const d of [-1, 1]) sconce(g, cx + d * (w / 2 - 92 * s), h * .3, s * 1.1) }, 0]],
-    front: L => (L.w > 900 ? [[drawRib(L, L.k, L.w / 2 - 2, 76 * L.s, true), 14]] : []),
+    layers: [[(g, L) => { const { w, h, s, cx } = L; room(g, L, WARM, w > 700); glow(g, cx, h * .5, 760 * s, '255,150,70', .26); if (w >= 1180) for (const x of LOOM_FIRES) sconce(g, w * x, 158, .95) }, 0]],
+    front: L => (L.w > 900 ? [[drawRib(L, L.k, L.w / 2 - 2, 76 * L.s, true, false), 14]] : []),
     sprites: warmSprites,
-    live(g, L, t, S) { const { w, h, s, cx } = L; if (w > 900) for (const d of [-1, 1]) { const x = cx + d * (w / 2 - 92 * s), y = h * .3 - 9 * s; firelight(g, x, y, 260 * s, t + d, .34); drawFlames(g, S.ember, x, y, .23 * s, t + d * 3) } embers(g, S, t, cx, h, w, h * .85, 44, s) },
+    live(g, L, t, S) { const { w, h, s, cx } = L; if (w >= 1180) LOOM_FIRES.forEach((x, i) => { firelight(g, w * x, 150, 230, t + i * 2, .34); drawFlames(g, S.ember, w * x, 150, .2, t + i * 6) }); embers(g, S, t, cx, h, w, h * .85, 44, s) },
   },
 
   // Oracle: the seer's well, ringed with stones, under a clear night

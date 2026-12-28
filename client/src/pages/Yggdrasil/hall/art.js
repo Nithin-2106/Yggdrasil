@@ -99,7 +99,7 @@ export function drawWall(L, k) {
 }
 
 // A pair of carved pillars nearer to you, with braces curving into the roof
-export function drawRib(L, k, x, pw, near) {
+export function drawRib(L, k, x, pw, near, heads = true) {
   const { w, h, cx, tall } = L, c = mk(w * M * k, h * M * k), g = c.getContext('2d'); g.scale(k, k); g.translate(w * (M - 1) / 2, h * (M - 1) / 2)
   const top = -h * .13, bot = h * (near ? 1.13 : tall ? .985 : .9), W = pw / 2
   for (const d of [-1, 1]) { const px = cx + d * x
@@ -111,7 +111,7 @@ export function drawRib(L, k, x, pw, near) {
     plait(g, u => [-d * 4, h * .44 * K + u, 1, 0], (bot - h * .56) * K, 13, 62, 6, col, near ? '#0c0c10' : '#17151a')
     for (const y of [h * .4 * K, h * .425 * K]) { g.fillStyle = near ? '#2a221c' : '#3c3229'; g.fillRect(-34, y, 68, 9); g.fillStyle = BRASS(near ? .3 : .5); g.fillRect(-34, y, 68, 1.2) }
     g.fillStyle = near ? '#171417' : '#2a2625'; g.fillRect(-38, bot * K - 34, 76, 40); g.fillStyle = BRASS(.35); g.fillRect(-38, bot * K - 34, 76, 1.2)
-    g.restore(); g.save(); g.translate(px - d * W * .6, h * .395); dragon(g, 0, 0, -d, pw / 64); g.restore() }
+    g.restore(); if (heads) { g.save(); g.translate(px - d * W * .6, h * .395); dragon(g, 0, 0, -d, pw / 64); g.restore() } }
   return c
 }
 

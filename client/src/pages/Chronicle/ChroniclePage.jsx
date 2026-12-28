@@ -1,23 +1,27 @@
-// /chronicle: everything you've watched and read. A year at a time, this
-// one first (?year= for an earlier one): the year as a tapestry of days on the
-// wall of the longhouse, and its story month by month, which you can prune
-// line by line. This year also shows what you did on this date before.
+// /chronicle: everything you've watched and read, a year at a time (?year=, this
+// one first). The year hangs on the longhouse wall as a tapestry of days;
+// under it, one month of it day by day, what you finished, and the titles that
+// kept you company longest.
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { flushSync } from 'react-dom'
 import { Link, Navigate, useSearchParams } from 'react-router-dom'
 import { useAuth } from '../../context/AuthContext'
 import { usePageTitle } from '../../hooks/usePageTitle'
 import { fetchHistory, fetchHistoryYear, deleteHistoryEvent, describeEvent, summariseHistory, dayKey } from '../../utils/history'
-import { fullDate } from '../../utils/display'
 import { useIsCompact } from '../../hooks/useMediaQuery'
 import SagaShell, { RealmSwitch, Cover } from '../../components/SagaShell'
 import Scene from '../../components/saga/Scene'
-import { REALM_META, infoHref } from '../../components/featureTheme'
+import Tabs from '../../components/info/Tabs'
+import { useTab } from '../../components/info/useTab'
+import { Roof } from '../../components/mylist/MyListControls'
+import { REALM_KEYS, REALM_META } from '../../components/featureTheme'
 import YearTapestry from './YearTapestry'
-import { amountText, onThisDay, timeline, totals, yearDays } from './chronicleModel'
+import { Companions, Days, Finished, Step } from './Story'
+import { companions, daysOf, monthsOf, onThisDay, totals, yearDays } from './chronicleModel'
+import { VARS } from './look'
+import '../../components/info/InfoView.css'
+import '../../components/profile/Profile.css'
+import '../../components/mylist/MyList.css'
 import './Chronicle.css'
-
-const DAYS = 21 // days of the story shown at a time
 
 function dayName(date) {
   const now = new Date()
@@ -25,6 +29,7 @@ function dayName(date) {
   if (dayKey(date) === dayKey(new Date(now.getFullYear(), now.getMonth(), now.getDate() - 1))) return 'Yesterday'
   return date.toLocaleDateString(undefined, { weekday: 'long' })
 }
+const count = (n, one, many = `${one}s`) => `${n.toLocaleString()} ${n === 1 ? one : many}`
 
 export default function ChroniclePage() {
   const { user, loading } = useAuth()
@@ -36,7 +41,6 @@ export default function ChroniclePage() {
   const [failed, setFailed] = useState(false) // an older page didn't load
   const [error, setError] = useState('')
   const [realm, setRealm] = useState('all')
-  const [limit, setLimit] = useState(DAYS)
 
   const load = useCallback(() => {
     setError('')
@@ -75,40 +79,52 @@ export default function ChroniclePage() {
   const mine = useMemo(() => (events || []).filter(e => realm === 'all' || e.realm === realm), [events, realm])
   const shown = useMemo(() => mine.filter(e => new Date(e.at).getFullYear() === year), [mine, year])
   const days = useMemo(() => yearDays(shown, year), [shown, year])
+  const byDay = useMemo(() => new Map(daysOf(shown).map(d => [d.key, d])), [shown])
+  const months = useMemo(() => monthsOf(shown, year), [shown, year])
+  const titles = useMemo(() => companions(shown), [shown])
   const sums = useMemo(() => ({ ...totals(shown), active: days.filter(d => d.events).length }), [shown, days])
   // A run that is still going may have begun last year
   const streak = useMemo(() => summariseHistory(now ? mine : shown), [now, mine, shown])
-  const story = useMemo(() => timeline(shown, limit), [shown, limit])
   const past = useMemo(() => (now ? onThisDay(mine) : []), [now, mine])
 
-  const loomRef = useRef(null)
-  const jump = useRef(false)
+  // The month being read: the one asked for, or the latest with something in it
+  const asked = params.has('month') ? Number(params.get('month')) - 1 : -1
+  const month = months[asked]?.events.length ? asked : months.findLastIndex(m => m.events.length)
+
+  const tabs = [
+    { key: 'days', rune: 'ᛞ', label: compact ? 'Days' : 'Day by day' },
+    { key: 'finished', rune: 'ᛏ', label: 'Finished', count: titles.filter(t => t.done).length },
+    { key: 'titles', rune: 'ᛒ', label: compact ? 'Titles' : 'Longest companions' },
+  ]
+  const { open, openTab, panel } = useTab(tabs)
+
+  const change = set => setParams(prev => { const next = new URLSearchParams(prev); set(next); return next }, { replace: true })
+  const jump = useRef(null) // the id of what to bring into view once it is drawn
+  const [, setJumps] = useState(0)
+  const lookAt = id => { jump.current = id; setJumps(n => n + 1) }
   const goTo = (y, andLook) => {
     if (y < firstYear || y > thisYear) return
-    jump.current = !!andLook
-    setLimit(DAYS)
+    if (andLook) lookAt('ch-years')
     setFailed(false)
-    setParams(y === thisYear ? {} : { year: String(y) }, { replace: true })
+    change(p => { p.delete('month'); if (y === thisYear) p.delete('year'); else p.set('year', String(y)) })
   }
-  // From the foot of one year's story, up to the next tapestry
+  const goToMonth = (m, look) => {
+    if (look) lookAt(look)
+    change(p => { p.delete('tab'); p.set('month', String(m + 1)) })
+  }
+  const openDay = key => goToMonth(Number(key.slice(5, 7)) - 1, `day-${key}`)
   useEffect(() => {
     if (!jump.current) return
-    jump.current = false
-    loomRef.current?.scrollIntoView({ block: 'start' })
-    loomRef.current?.querySelector('h2')?.focus({ preventScroll: true })
-  }, [year])
+    const el = document.getElementById(jump.current)
+    if (!el) return
+    jump.current = null
+    const calm = window.matchMedia('(prefers-reduced-motion: reduce)').matches
+    el.scrollIntoView({ behavior: calm ? 'auto' : 'smooth', block: 'start' })
+    ;(el.querySelector('[data-focus]') || el).focus({ preventScroll: true })
+  })
 
   if (!loading && !user) return <Navigate to="/profile" replace state={{ from: '/chronicle' }} />
 
-  const openDay = key => {
-    const i = story.dayIndex(key)
-    if (i < 0) return
-    if (i >= limit) flushSync(() => setLimit(i + 7))
-    const el = document.getElementById(`day-${key}`)
-    const calm = window.matchMedia('(prefers-reduced-motion: reduce)').matches
-    el?.scrollIntoView({ behavior: calm || i > 40 ? 'auto' : 'smooth', block: 'start' })
-    el?.focus({ preventScroll: true })
-  }
   const remove = async ev => {
     try {
       await deleteHistoryEvent(ev._id)
@@ -119,134 +135,97 @@ export default function ChroniclePage() {
   }
 
   const has = shown.length > 0
-  const oldest = story.dayCount <= limit ? story.months.at(-1) : null
   const never = !more && !mine.length // nothing in any year
   const from = realm === 'all' ? '' : ` from ${REALM_META[realm].name}`
+  const story = { months, month, byDay, year, whole, past, firstYear, goToMonth, goTo, remove, compact }
   return (
     <SagaShell className="ch">
-      <section className="sg-place ch-hero" aria-labelledby="ch-title">
-        <Scene place="loom" />
-        <div className="ch-intro">
-          <h1 id="ch-title" className="sg-title">Chronicle</h1>
-          {!events && !error && <p className="sg-note" role="status">Opening your chronicle…</p>}
-          {events && !whole && !failed && <p className="sg-note" role="status">Opening {year}…</p>}
-          {(whole || failed) && (has ? (
-            <>
-              <p className="ch-lede">
-                {now ? 'So far this year' : `In ${year}`} you kept your story going on <b>{sums.active}</b> {sums.active === 1 ? 'day' : 'days'}
-                {amountText(sums) && <>: <b>{amountText(sums)}</b></>}
-                {sums.finished > 0 && <>, with <b>{sums.finished}</b> {sums.finished === 1 ? 'title' : 'titles'} finished</>}.
+      <div className="ch-page ip" style={VARS}>
+        <section className="ch-hero" aria-labelledby="ch-title">
+          <div className="ch-land"><Scene place="loom" /></div>
+          <div className="ch-say">
+            <h1 id="ch-title">Chronicle</h1>
+            {!events && !error && <p className="ch-words" role="status">Opening your chronicle…</p>}
+            {events && !whole && !failed && <p className="ch-words" role="status">Opening {year}…</p>}
+            {(whole || failed) && (has ? (
+              <p className="ch-words">
+                {now ? 'So far this year' : `In ${year}`} you kept your story going on <em>{count(sums.active, 'day')}</em>
+                {now && streak.current > 1 ? <>, and <em>{streak.current} in a row</em> right now</> : ''}.
               </p>
-              <p className="ch-streak">
-                {now && streak.current > 1 ? <><b>{streak.current} days</b> in a row right now. </> : null}
-                {now ? 'Your longest run is' : 'Your longest run that year was'} <b>{streak.longest} {streak.longest === 1 ? 'day' : 'days'}</b>.
+            ) : (
+              <p className="ch-words">
+                {!never ? `Nothing${from} in ${year}${now ? ' yet' : ''}.`
+                  : realm === 'all' ? 'Your story starts with the next thing you watch or read. Update a title in any realm and that day appears here.'
+                    : `Nothing${from} yet. Update a title there and that day appears here.`}
               </p>
-            </>
-          ) : (
-            <p className="ch-lede">
-              {!never ? `Nothing${from} in ${year}${now ? ' yet' : ''}.`
-                : realm === 'all' ? 'Your story starts with the next thing you watch or read. Update a title in any realm and that day appears here.'
-                  : `Nothing${from} yet. Update a title there and that day appears here.`}
-            </p>
-          ))}
-          <RealmSwitch value={realm} onChange={setRealm} />
-          {whole && now && !has && <p className="ch-start">{Object.entries(REALM_META).filter(([k]) => realm === 'all' || realm === k).map(([k, m]) => <Link key={k} className="sg-btn" to={`${m.path}?page=My%20List`}>Open {m.name}</Link>)}</p>}
-        </div>
-        {events ? (
-          <div ref={loomRef} className="ch-hung">
-            <div className="ch-years" role="group" aria-label="Year">
-              <YearStep to={year - 1} on={year > firstYear} onGo={goTo} d="M15 5l-7 7 7 7" />
-              <h2 tabIndex={-1} aria-live="polite">{year}</h2>
-              <YearStep to={year + 1} on={!now} onGo={goTo} d="M9 5l7 7-7 7" />
-            </div>
-            <YearTapestry key={`${realm}${year}`} year={year} days={days} onOpenDay={openDay} compact={compact} />
-          </div>
-        ) : <div className="ch-loom-wait" aria-hidden="true" />}
-      </section>
-
-      {error && <div className="sg-alert" role="alert"><span>{error}</span>{!events && <button type="button" className="sg-btn" onClick={load}>Try again</button>}</div>}
-      {failed && !whole && <div className="sg-alert" role="alert"><span>Couldn’t load all of {year}. Check your connection and try again.</span><button type="button" className="sg-btn" onClick={() => setFailed(false)}>Try again</button></div>}
-
-      {past.length > 0 && (
-        <section className="sg-board ch-past" aria-labelledby="ch-past">
-          <h2 id="ch-past">On this day</h2>
-          <ul>
-            {past.slice(0, 4).map(t => (
-              <li key={`${t.years}:${t.key}`}>
-                <Cover src={t.coverImage} realm={t.realm} />
-                <p><span>{t.years === 1 ? 'A year ago' : `${t.years} years ago`}</span><Title t={t} />{t.events.map(describeEvent).join(', ')}</p>
-              </li>
             ))}
-          </ul>
+            <RealmSwitch value={realm} onChange={setRealm} />
+            {whole && now && !has && <p className="ch-start">{REALM_KEYS.filter(k => realm === 'all' || realm === k).map(k => <Link key={k} className="ip-btn" to={`${REALM_META[k].path}?page=My%20List`}>Open {REALM_META[k].name}</Link>)}</p>}
+          </div>
+          {events && (
+            <div className="ch-years" id="ch-years" role="group" aria-label="Year">
+              <Step to={year - 1} on={year > firstYear} onGo={goTo} back />
+              <h2 tabIndex={-1} data-focus aria-live="polite">{year}</h2>
+              <Step to={year + 1} on={!now} onGo={goTo} />
+            </div>
+          )}
+          {events ? (
+            <div className="ch-hung">
+              <YearTapestry key={`${realm}${year}`} year={year} days={days} onOpenDay={openDay} compact={compact}>
+                {(day, said) => <TheDay day={day} said={said} titles={byDay.get(day.key)?.titles || []} onOpen={openDay} />}
+              </YearTapestry>
+            </div>
+          ) : <div className="ch-loom-wait" aria-hidden="true" />}
         </section>
-      )}
 
-      {(has || year > firstYear) && (
-        <section className="ch-story" aria-label={`Your story in ${year}, newest first`}>
-          {story.months.map(m => (
-            <section key={m.key} className="sg-board ch-month" aria-labelledby={`m-${m.key}`}>
-              <header>
-                <h2 id={`m-${m.key}`}>{m.date.toLocaleDateString(undefined, { month: 'long' })} <span>{m.date.getFullYear()}</span></h2>
-                {/* the oldest month's sums wait until all of it is loaded */}
-                {(whole || m !== oldest) && <p>{[amountText(m), m.finished ? `${m.finished} finished` : ''].filter(Boolean).join(', ')}</p>}
-              </header>
-              <ol>
-                {m.days.map(d => (
-                  <li key={d.key} id={`day-${d.key}`} className="ch-date" tabIndex={-1}>
-                    <h3 aria-label={fullDate(d.date)}><b>{d.date.getDate()}</b><span>{dayName(d.date)}</span></h3>
-                    <ul>{d.titles.map(t => <Entry key={t.key} t={t} onRemove={remove} />)}</ul>
-                  </li>
-                ))}
-              </ol>
-            </section>
-          ))}
-          {story.dayCount > limit
-            ? <p className="ch-older"><button type="button" className="sg-btn" onClick={() => setLimit(n => n + DAYS)}>Show older days</button></p>
-            : whole && year > firstYear && <p className="ch-older"><button type="button" className="sg-btn" onClick={() => goTo(year - 1, true)}>Go back to {year - 1}</button></p>}
-        </section>
-      )}
+        {error && <div className="ch-alert" role="alert"><span>{error}</span>{!events && <button type="button" className="ip-btn" onClick={load}>Try again</button>}</div>}
+        {failed && !whole && <div className="ch-alert" role="alert"><span>Couldn’t load all of {year}. Check your connection and try again.</span><button type="button" className="ip-btn" onClick={() => setFailed(false)}>Try again</button></div>}
+
+        {/* once all of the year is here, so its numbers are never half counted */}
+        {has ? (whole || failed) && (
+          <>
+            <Roof />
+            <div className="ch-hall" id="ch-hall" tabIndex={-1}>
+              <Sums sums={sums} streak={streak} now={now} />
+              <Tabs label={`Your story in ${year}`} tabs={tabs} open={open} phone={compact} counts onOpen={openTab} />
+              <div className="ip-panel" id="ip-panel" role="tabpanel" aria-labelledby={`ip-tab-${open}`} tabIndex={-1} ref={panel}>
+                {open === 'days' && <Days {...story} />}
+                {open === 'finished' && <Finished key={`${realm}${year}`} titles={titles.filter(t => t.done)} year={year} now={now} />}
+                {open === 'titles' && <Companions key={`${realm}${year}`} titles={titles} />}
+              </div>
+            </div>
+          </>
+        ) : whole && year > firstYear && <p className="ch-older"><button type="button" className="ip-btn" onClick={() => goTo(year - 1)}>Go back to {year - 1}</button></p>}
+      </div>
     </SagaShell>
   )
 }
 
-// An arrow to the year before or after; it stays (dimmed) where there is none
-function YearStep({ to, on, onGo, d }) {
-  return (
-    <button type="button" aria-disabled={!on} aria-label={on ? `Show ${to}` : `Nothing for ${to}`} title={on ? String(to) : undefined} onClick={() => on && onGo(to)}>
-      <svg viewBox="0 0 24 24" aria-hidden="true"><path d={d} /></svg>
-    </button>
-  )
+/** The year in a few numbers. */
+function Sums({ sums, streak, now }) {
+  const cells = [
+    [sums.active, sums.active === 1 ? 'day with a story' : 'days with a story'],
+    sums.episodes ? [sums.episodes, `${sums.episodes === 1 ? 'episode' : 'episodes'}${sums.movies ? `, and ${count(sums.movies, 'movie')}` : ''}`] : sums.movies > 0 && [sums.movies, sums.movies === 1 ? 'movie' : 'movies'],
+    sums.chapters > 0 && [sums.chapters, sums.chapters === 1 ? 'chapter' : 'chapters'],
+    [sums.finished, sums.finished === 1 ? 'title finished' : 'titles finished'],
+    [streak.longest, `${streak.longest === 1 ? 'day' : 'days'} in ${now ? 'your' : 'that year’s'} longest run`],
+  ].filter(Boolean)
+  return <div className="ip-scores ch-sums">{cells.map(([n, what]) => <div key={what}><p><b>{n.toLocaleString()}</b><small>{what}</small></p></div>)}</div>
 }
 
-function Title({ t }) {
-  const href = infoHref(t.realm, t.externalId, t.tmdbKind)
-  return href ? <Link to={href} className="ch-title">{t.title}</Link> : <strong className="ch-title">{t.title}</strong>
-}
-
-function Entry({ t, onRemove }) {
-  const [armed, setArmed] = useState(null)
+/** What the chosen day holds, on a board beside the cloth. */
+function TheDay({ day, said, titles, onOpen }) {
   return (
-    <li className={`ch-entry${t.finished ? ' is-finished' : ''}`} style={{ '--c': REALM_META[t.realm]?.accent }}>
-      <Cover src={t.coverImage} realm={t.realm} />
-      <div>
-        <Title t={t} />
-        <ul>
-          {t.events.map(ev => (
-            <li key={ev._id}>
-              <span className={ev.kind === 'status' && ev.to === 'Completed' ? 'is-end' : undefined} title={new Date(ev.at).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' })}>{describeEvent(ev)}</span>
-              {!ev.merged && (
-                <button
-                  type="button" className={armed === ev._id ? 'is-armed' : ''} onBlur={() => setArmed(null)}
-                  onClick={() => (armed === ev._id ? onRemove(ev) : setArmed(ev._id))}
-                  aria-label={armed === ev._id ? 'Press again to remove this line' : `Remove “${describeEvent(ev)}” for ${t.title}`}
-                >
-                  {armed === ev._id ? 'Remove?' : <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18" /></svg>}
-                </button>
-              )}
-            </li>
-          ))}
-        </ul>
-      </div>
-    </li>
+    <div className="ch-day">
+      <p className="ch-day-at"><b>{day.date.getDate()}</b><span>{day.date.toLocaleDateString(undefined, { month: 'long' })}<small>{dayName(day.date)}</small></span></p>
+      <p className="ch-day-sum">{said}</p>
+      <ul>
+        {titles.slice(0, 3).map(t => (
+          <li key={t.key} style={{ '--c': REALM_META[t.realm]?.accent }}><Cover src={t.coverImage} realm={t.realm} /><p><b>{t.title}</b><small>{t.finished ? <i>Finished</i> : describeEvent(t.events[0])}</small></p></li>
+        ))}
+      </ul>
+      {titles.length > 3 && <p className="ch-day-more">and {titles.length - 3} more</p>}
+      <button type="button" className={`ip-btn is-main${day.events ? '' : ' is-off'}`} onClick={() => onOpen(day.key)}>Open this day</button>
+    </div>
   )
 }

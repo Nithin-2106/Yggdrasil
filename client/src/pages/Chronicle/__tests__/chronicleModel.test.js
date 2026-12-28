@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { amountText, onThisDay, timeline, totals, yearDays } from '../chronicleModel'
+import { amountText, companions, daysOf, monthsOf, onThisDay, totals, yearDays } from '../chronicleModel'
 
 const now = new Date(2026, 11, 23, 15)
 let id = 0
@@ -22,6 +22,14 @@ describe('chronicle', () => {
     expect(totals([film, { ...film, tmdbKind: 'tv', to: 4 }])).toMatchObject({ episodes: 4, movies: 1 })
   })
 
+  it('counts a title added as completed, and one finished twice once', () => {
+    const added = ev(0, 'added', null, 'Completed')
+    const again = ev(0, 'status', 'Watching', 'Completed')
+    expect(totals([again, ev(0, 'status', 'Completed', 'Watching'), added]).finished).toBe(1)
+    expect(companions([added])[0]).toMatchObject({ title: 'A', done: added.at, days: 0 })
+    expect(totals([ev(0, 'added', null, 'Plan to Watch')]).finished).toBe(0)
+  })
+
   it('draws a whole calendar year, split by realm, leaving out other years', () => {
     const days = yearDays([ev(0, 'progress', 1, 4), ev(0, 'progress', 0, 10, manga), ev(1, 'rating', null, 9), ev(365, 'progress', 0, 5)], 2026, now)
     expect(days).toHaveLength(365)
@@ -37,23 +45,30 @@ describe('chronicle', () => {
     expect(leap.some(d => d.ahead)).toBe(false)
   })
 
-  it('groups the story by month, day and title, and totals whole months', () => {
-    const events = [ev(0, 'status', 'Watching', 'Completed'), ev(0, 'progress', 2, 3), ev(0, 'progress', 0, 5, manga), ev(0, 'progress', 1, 2), ev(3, 'progress', 0, 1), ev(40, 'progress', 0, 7)]
-    const all = timeline(events, 99)
-    expect(all.months.map(m => m.key)).toEqual(['2026-12', '2026-11'])
-    expect(all.months[0]).toMatchObject({ episodes: 3, chapters: 5, finished: 1 })
-    const [a, m] = all.months[0].days[0].titles
+  const story = [ev(0, 'rating', null, 9), ev(0, 'status', 'Watching', 'Completed'), ev(0, 'progress', 2, 3), ev(0, 'progress', 0, 5, manga), ev(0, 'progress', 1, 2), ev(3, 'progress', 0, 1), ev(40, 'progress', 0, 7, { entryId: 'b', title: 'B' })]
+
+  it('groups the story by day and title', () => {
+    const days = daysOf(story)
+    expect(days.map(d => d.key)).toEqual(['2026-12-23', '2026-12-20', '2026-11-13'])
+    const [a, m] = days[0].titles
     expect(a).toMatchObject({ title: 'A', finished: true })
-    expect(a.events.map(e => [e.kind, e.from, e.to])).toEqual([['status', 'Watching', 'Completed'], ['progress', 1, 3]])
+    expect(a.events.map(e => [e.kind, e.from, e.to])).toEqual([['rating', null, 9], ['status', 'Watching', 'Completed'], ['progress', 1, 3]])
     expect(m.finished).toBe(false)
-    // Only the newest day is listed, but the month still counts the rest
-    const short = timeline(events, 1)
-    expect(short.months).toHaveLength(1)
-    expect(short.months[0].days).toHaveLength(1)
-    expect(short.months[0].episodes).toBe(3)
-    expect(short.dayCount).toBe(3)
-    expect(short.dayIndex('2026-12-20')).toBe(1)
-    expect(totals([])).toEqual({ episodes: 0, movies: 0, chapters: 0, finished: 0 })
+  })
+
+  it('adds up every month of the year, the empty ones too', () => {
+    const months = monthsOf(story, 2026)
+    expect(months).toHaveLength(12)
+    expect(months[11]).toMatchObject({ n: 11, days: 2, episodes: 3, chapters: 5, finished: 1 })
+    expect(months[10]).toMatchObject({ days: 1, episodes: 7, finished: 0 })
+    expect(months[0]).toMatchObject({ days: 0, events: [], ...totals([]) })
+  })
+
+  it('puts the titles you spent most days with first', () => {
+    const list = companions([ev(0, 'added', null, 'Plan to Watch', { entryId: 'c', title: 'C' }), ...story])
+    expect(list.map(t => t.title)).toEqual(['A', 'B', 'M']) // C was only planned
+    expect(list[0]).toMatchObject({ days: 2, units: 3, rating: 9, first: story[5].at, last: story[0].at, done: story[1].at })
+    expect(list[1]).toMatchObject({ days: 1, units: 7, done: null, rating: undefined })
   })
 
   it('remembers this date in earlier years only', () => {
