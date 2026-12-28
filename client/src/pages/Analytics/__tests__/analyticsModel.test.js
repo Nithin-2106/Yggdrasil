@@ -44,6 +44,8 @@ describe('analytics model', () => {
     const year = overview({ entries, events, range: 'year', now })
     expect(year).toMatchObject({ finished: 1, episodes: 5, chapters: 0, activeDays: 1, mean: 8, median: 8, averageDays: 5 })
     expect(overview({ entries, events, range: 'all', now })).toMatchObject({ finished: 2, chapters: 4 })
+    // the lists know more than the history does
+    expect(overview({ entries, events: [], range: 'all', now }).hours).toBeGreaterThan(0)
     // no history is "unknown", not zero hours
     expect(overview({ entries, events: [], range: 'year', now }).hours).toBeNull()
   })

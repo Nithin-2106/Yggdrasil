@@ -299,9 +299,11 @@ function person(id, append = []) {
     birthday: '1985-04-12', deathday: null, place_of_birth: 'Seoul', also_known_as: [], homepage: null, imdb_id: null,
   }
   const tv = allTv().filter(t => h(t.id, id) % 3 === 0).slice(0, 6)
+  // Someone at home in both realms: + is offered only for a realm's own titles
+  const abroad = allTv().filter(t => t.original_language === 'en' && !tv.some(o => o.id === t.id)).slice(0, 3)
   const extra = {
     combined_credits: {
-      cast: [...tv.map((t, k) => ({ ...t, character: `Role ${k + 1}`, credit_id: `p${id}${k}`, episode_count: 16 })),
+      cast: [...[...tv, ...abroad].map((t, k) => ({ ...t, character: `Role ${k + 1}`, credit_id: `p${id}${k}`, episode_count: 16 })),
         { ...movieItem(MOVIE_BASE + 1 + (id % MOVIES.length)), character: 'Lead', credit_id: `pm${id}` }],
       crew: [],
     },

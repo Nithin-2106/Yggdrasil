@@ -116,7 +116,7 @@ describe('sweet spot', () => {
     expect(formatOf(a(1, 8, { format: 'Movie' })).label).toBe('anime films')
     expect(formatOf(d(1, 8, { tmdbKind: 'movie' })).label).toBe('live-action films')
     expect(originOf({ __type: 'manga', type: 'Manhwa' }).label).toBe('Korea')
-    expect(originOf(d(1, 8, { country: 'cn' })).label).toBe('China')
+    expect(originOf(d(1, 8, { type: 'Cdrama' })).label).toBe('China')
     expect(originOf(a(1, 8))).toBe(null)
   })
   it('names the best group only when there is something to compare', () => {

@@ -69,6 +69,9 @@ describe('a step', () => {
     expect(beginPatch(part(9, { season: 2, n: 10 }), s2, { seasons: 3 })).toEqual({ status: 'Watching', dateStarted: today() })
     expect(beginPatch(part(9, { season: 3, n: 10 }), s2, { seasons: 3 })).toMatchObject({ season: { current: 3, total: 3 }, episodes: { current: 0, total: 10 } })
   })
+  it('keeps the total you typed when the part has none of its own', () => {
+    expect(beginPatch(part(1, { n: null }), entry('Plan to Watch', 0, 40)).episodes).toEqual({ current: 0, total: 40 })
+  })
   it('takes the finish date off when you set out again', () => {
     const e = entry('Completed', 10, 10, { season: { current: 1, total: 1 }, dateCompleted: '2026-01-01' })
     expect(beginPatch(part(9, { season: 2, n: 10 }), e, { seasons: 2 })).toMatchObject({ status: 'Watching', dateCompleted: null })

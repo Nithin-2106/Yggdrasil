@@ -52,8 +52,11 @@ const nearest = d => (d?.month ? 0 : 1e8) + order(d)
 export const toCome = (items, today) => items.filter(m => order(m.start) >= order(today)).sort((a, b) => nearest(a.start) - nearest(b.start))
 
 // ── Your list ───────────────────────────────────────────────────────────────
-/** What you're on, the last touched first. */
-export const onTheGo = (entries, active) => entries.filter(e => e.status === active).sort((a, b) => lastTouched(b) - lastTouched(a))
+/** What you're on, the last touched first; `touched` { id: when } says when that was, where given. */
+export const onTheGo = (entries, active, touched = {}) => {
+  const when = e => touched[e._id] ?? lastTouched(e)
+  return entries.filter(e => e.status === active).sort((a, b) => when(b) - when(a))
+}
 
 /** Your place: { text: 'S2 · Ep 4 of 16', part: 0 to 1, or null when the total isn't known, more: whether a + belongs there }. */
 export function placeOf(realm, entry) {

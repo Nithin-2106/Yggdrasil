@@ -54,6 +54,8 @@ describe('your list', () => {
   it('puts what you touched last first', () => {
     const list = [e('old'), e('new', { updatedAt: '2026-12-20' }), e('done', { status: 'Completed' })]
     expect(onTheGo(list, 'Watching').map(x => x.title)).toEqual(['new', 'old'])
+    // one noted when the page opened keeps its place after a +
+    expect(onTheGo([{ ...e('old'), _id: 'o' }, { ...e('new', { updatedAt: '2026-12-20' }), _id: 'n' }], 'Watching', { o: 2, n: 1 }).map(x => x.title)).toEqual(['old', 'new'])
     expect(lastAdded([e('a', { createdAt: '2026-01-01' }), e('b')], 1).map(x => x.title)).toEqual(['b'])
   })
   it('tells your place, and offers no + for a film', () => {

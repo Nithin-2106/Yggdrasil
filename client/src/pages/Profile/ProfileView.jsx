@@ -37,7 +37,7 @@ const titles = n => `${n.toLocaleString()} ${n === 1 ? 'title' : 'titles'}`
 /** "Episode 4 of 12", "Chapter 30", or what it is before the start. */
 function whereAt(realm, e) {
   const unit = realm === 'manga' ? e.chapters : e.episodes
-  if (e.tmdbKind === 'movie') return `${filmWord(realm)}, not finished`
+  if (e.tmdbKind === 'movie' || e.format === 'Movie') return `${filmWord(realm)}, not finished`
   if (!unit?.current) return 'Not begun yet'
   return `${realm === 'manga' ? 'Chapter' : 'Episode'} ${unit.current}${unit.total ? ` of ${unit.total}` : ''}`
 }

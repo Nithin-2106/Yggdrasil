@@ -22,21 +22,6 @@ export function todayInputDate() {
   return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`
 }
 
-// Episode progress for display. `hasTotal` is false when the total is
-// unknown (null/0) — callers then show "EP n" / "n / ?" without a bar.
-export function episodeProgress(episodes) {
-  const current = Number(episodes?.current) || 0
-  const total   = Number(episodes?.total) || 0
-  const hasTotal = total > 0
-  return {
-    current,
-    total: hasTotal ? total : null,
-    hasTotal,
-    show: hasTotal || current > 0,
-    pct: hasTotal ? Math.min(100, (current / total) * 100) : null,
-  }
-}
-
 // ── Navigation ────────────────────────────────────────────────────────────────
 // Relative link target for a title's Info page (keeps the realm's path).
 // Films carry `&kind=movie`; no kind means a series.
@@ -80,7 +65,7 @@ export function quickAddPayload(item, kind, status, rules = ASIAN) {
     ...rules.entryFields(item, k),
     year:         itemYear(item),
     genres,
-    episodes:     { current: status === 'Completed' && total ? total : 0, total },
+    episodes:     { current: 0, total },
   }
   if (status === 'Watching') payload.dateStarted = todayInputDate()
   return payload

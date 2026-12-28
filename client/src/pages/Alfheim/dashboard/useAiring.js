@@ -39,7 +39,7 @@ export function useAiring(anime, enabled) {
   const failed = !!key && state.key === key && state.error
   return {
     of,
-    state: !key || map ? 'ready' : failed ? 'error' : 'loading',
+    state: !key ? 'ready' : failed ? 'error' : map ? 'ready' : 'loading',
     retry: useCallback(() => { setState(s => ({ ...s, error: false })); setRetryKey(k => k + 1) }, []),
   }
 }

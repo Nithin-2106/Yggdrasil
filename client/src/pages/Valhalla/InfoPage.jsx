@@ -11,6 +11,7 @@ import { compareWithHref } from '../../utils/compare'
 import InfoView from '../../components/info/InfoView'
 import { InfoSkeleton, InfoLost } from '../../components/info/InfoStates'
 import { anilistDateToString, cleanDescription, orderCharacters, anilistTags, relatedTitles, howMany, votes } from '../../components/info/infoFormat'
+import { hasEnded } from '../../components/info/progress'
 import { useProgress } from '../../components/info/useProgress'
 import { storyHref } from '../../components/featureTheme'
 import { hasStory } from '../../components/story/anilistStory'
@@ -58,7 +59,7 @@ export default function InfoPage({ anilistId }) {
     toast: announce,
   }), [setExisting])
   const type = data && detectMangaType(data), ongoing = data?.status === 'RELEASING'
-  const progress = useProgress(data && { counter: 'chapters', active: 'Reading', total: data.chapters, ongoing, unit: 'Chapter', verb: 'Read' }, existing, list)
+  const progress = useProgress(data && { counter: 'chapters', active: 'Reading', total: data.chapters, ongoing: !hasEnded(data.status), unit: 'Chapter', verb: 'Read' }, existing, list)
   const recs = useRecs(data?.id ?? null)
 
   // The shell keys this page by id, so a new title always starts afresh

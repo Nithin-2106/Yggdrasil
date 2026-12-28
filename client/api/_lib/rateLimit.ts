@@ -35,10 +35,15 @@ export async function recordAttempt(key: string, windowMs: number): Promise<stri
 // back out if so). Recorded first, so requests sent at the same moment can't
 // all slip under it.
 export async function overLimit(key: string, windowMs: number, max: number): Promise<boolean> {
+  return !await countIn(key, windowMs, max)
+}
+
+/** The same, for a request that may still fail: its id for removeAttempts, or null when over. */
+export async function countIn(key: string, windowMs: number, max: number): Promise<string | null> {
   const id = await recordAttempt(key, windowMs)
-  if (await countRecentAttempts(key, windowMs) <= max) return false
+  if (await countRecentAttempts(key, windowMs) <= max) return id
   await removeAttempts([id])
-  return true
+  return null
 }
 
 // Undo specific recorded attempts (e.g. ones that turned out to succeed).

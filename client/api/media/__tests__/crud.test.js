@@ -186,6 +186,29 @@ describe('createListHandler — POST /api/media/anime', () => {
     expect((await HistoryEvent.find({}).lean()).map(e => [e.kind, e.from, e.to])).toEqual([['progress', 0, 3]])
   })
 
+  it('an Undo or a corrected number changes the line it belongs to', async () => {
+    const { recordHistory } = await import('../../_lib/history.js')
+    const { default: HistoryEvent } = await import('../../_lib/models/HistoryEvent.js')
+    await HistoryEvent.deleteMany({})
+    const ids = { _id: new mongoose.Types.ObjectId(), userId: new mongoose.Types.ObjectId() }
+    const at = (season, current, status = 'Watching') => ({ ...ids, title: 'D', tmdbId: 1, status, season: { current: season }, episodes: { current } })
+    let t = Date.parse('2026-12-20T12:00:00Z')
+    const go = (a, b, later = 5000) => { t += later; return recordHistory('drama', a, b, t) }
+    const told = async () => (await HistoryEvent.find({}).sort({ at: 1 }).lean()).map(e => [e.kind, e.from, e.to])
+    await go(at(1, 9), at(1, 10, 'Completed'))
+    expect(await told()).toEqual([['progress', 9, 10], ['status', 'Watching', 'Completed']])
+    await go(at(1, 10, 'Completed'), at(1, 9))
+    expect(await told()).toEqual([])
+    await go(at(1, 10), at(2, 1))
+    await go(at(2, 1), at(1, 10)) // back over the start of a season
+    expect(await told()).toEqual([])
+    await go(at(1, 4), at(1, 500))
+    await go(at(1, 500), at(1, 50))
+    expect(await told()).toEqual([['progress', 4, 50]])
+    await go(at(1, 50), at(1, 40), 3 * 86400000) // days later it is its own line
+    expect(await told()).toEqual([['progress', 4, 50], ['progress', 50, 40]])
+  })
+
   it('doesn’t count something finished long ago as watched today, and knows an anime film', async () => {
     const { recordHistory } = await import('../../_lib/history.js')
     const { default: HistoryEvent } = await import('../../_lib/models/HistoryEvent.js')

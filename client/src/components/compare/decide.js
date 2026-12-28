@@ -102,6 +102,7 @@ function weigh(c, mood, allSeen) {
   }[mood]
   if (t.state === 'upcoming') v -= 30
   if (entry?.status === 'Completed' && !allSeen) v -= 20
+  if (left === 0) v -= 20 // caught up: nothing of it to see yet
   if (entry?.status === 'Dropped') v -= 10
   if (c.missing) v -= mood === 'taste' ? 1.2 : 3
   return v
@@ -122,7 +123,8 @@ function reasons(c, all, read) {
   if (taste?.liked.length) good.push(`You score ${listed(taste.liked.slice(0, 3))} above your average`)
   if (rivals.length && t.score && t.trusted && rivals.every(o => (o.t.score || 0) + 0.15 < t.score)) good.push(`Best public score of the ${all.length === 2 ? 'two' : 'three'}: ${one(t.score)}`)
   if (rivals.length && left && rivals.every(o => !o.left || o.left > left * 1.25)) good.push(`The quickest: ${hours(left)}, ${pace(left)} at an hour a day`)
-  if (entry && left != null && left < t.minutes && entry.status !== 'Completed') good.push(left ? `You’ve already started, with ${hours(left)} to go` : 'You’re all caught up with it')
+  if (left === 0) bad.push('You’re all caught up with it')
+  if (entry && left && left < t.minutes && entry.status !== 'Completed') good.push(`You’ve already started, with ${hours(left)} to go`)
   if (t.state === 'finished' && !t.film && rivals.some(o => o.t.state !== 'finished')) good.push('The whole story is out')
   if (c.novelty >= 0.75) good.push(`Not your usual: you rarely ${read} ${listed(t.genres.slice(0, 2))}`)
   if (taste?.dropped.length) bad.push(`You’ve dropped ${taste.dropped[0].times} ${taste.dropped[0].genre} titles`)

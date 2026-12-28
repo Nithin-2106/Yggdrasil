@@ -24,7 +24,7 @@ const TTL_RECS   = 60 * 60 * 1000
 
 /**
  * Next episodes for the given AniList ids. Resolves to a Map of
- * id → { id, title, coverImage, format, episodes, next: {episode, airingAt}, upcoming: [{episode, airingAt}] }
+ * id → { upcoming: [{episode, airingAt}] }
  * (airingAt in ms). Titles with nothing scheduled are left out. Rejects
  * when AniList can't be reached.
  */
@@ -39,10 +39,6 @@ export async function fetchAiring(ids) {
     c${i}: Page(page: 1, perPage: ${CHUNK}) {
       media(id_in: $c${i}, type: ANIME) {
         id
-        title { english romaji native }
-        coverImage { medium large }
-        format
-        episodes
         nextAiringEpisode { episode airingAt }
         airingSchedule(notYetAired: true, perPage: 8) { nodes { episode airingAt } }
       }
@@ -58,10 +54,8 @@ export async function fetchAiring(ids) {
         .filter(n => n?.airingAt)
         .map(n => ({ episode: n.episode, airingAt: n.airingAt * 1000 }))
       const nx = m.nextAiringEpisode
-      const next = nx?.airingAt ? { episode: nx.episode, airingAt: nx.airingAt * 1000 } : nodes[0] || null
-      if (!next) return
-      const upcoming = nodes.length ? nodes : [next]
-      out.set(m.id, { id: m.id, title: m.title, coverImage: m.coverImage, format: m.format, episodes: m.episodes, next, upcoming })
+      const upcoming = nodes.length ? nodes : nx?.airingAt ? [{ episode: nx.episode, airingAt: nx.airingAt * 1000 }] : []
+      if (upcoming.length) out.set(m.id, { upcoming })
     })
   })
   return out

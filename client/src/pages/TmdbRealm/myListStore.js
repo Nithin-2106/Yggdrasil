@@ -39,7 +39,7 @@ export function useMyListState({ key: realmKey, name, API, quickAddPayload }) {
   // `offline`: the list came from this device's offline copy, not the server
   const [state, setState] = useState({ entries: [], status: 'idle', user: null, attempt: -1, offline: false })
   const [attempt, setAttempt] = useState(0)
-  const undo = useUndoToast(7000)
+  const undo = useUndoToast()
   const { show: showToast } = undo
   // Bumped on every user change, so a late response for a previous user is dropped
   const generation = useRef(0)
@@ -95,9 +95,17 @@ export function useMyListState({ key: realmKey, name, API, quickAddPayload }) {
     }
   }, [fetchList, name])
 
-  // For pages that show the whole list: a copy older than half a minute is
+  // For pages that show or change your titles: a copy older than half a minute is
   // fetched again quietly, so edits from another device show up
-  const freshen = useCallback(() => { if (loadedAt.current && Date.now() - loadedAt.current > 30_000) reload() }, [reload])
+  // (and one that failed is asked for again)
+  const failed = useRef(false)
+  useEffect(() => { failed.current = state.status === 'error' }, [state.status])
+  const freshen = useCallback(() => {
+    if (failed.current) { failed.current = false; retry(); return }
+    if (!loadedAt.current || Date.now() - loadedAt.current < 30_000) return
+    loadedAt.current = Date.now() // two parts of a page may both ask
+    reload()
+  }, [reload, retry])
 
   // Changes made offline have just been sent: reload quietly so entries
   // added offline get their real ids (and anything the server refused goes).
@@ -110,8 +118,7 @@ export function useMyListState({ key: realmKey, name, API, quickAddPayload }) {
       const types = e?.detail?.types
       if (!Array.isArray(types) || !types.length || types.includes(realmKey)) reload()
     }
-    // A title added or changed outside the realm (command bar, Oracle, Pick
-    // for me): reload quietly so every page shows it.
+    // A title added or changed outside the realm (Oracle, Pick for me): reload quietly so every page shows it.
     const onListChanged = e => { if (e?.detail?.realm === realmKey) reload() }
     let timer = 0
     const onOnline = () => {

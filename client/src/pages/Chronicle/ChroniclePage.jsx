@@ -29,7 +29,7 @@ function dayName(date) {
   if (dayKey(date) === dayKey(new Date(now.getFullYear(), now.getMonth(), now.getDate() - 1))) return 'Yesterday'
   return date.toLocaleDateString(undefined, { weekday: 'long' })
 }
-const count = (n, one, many = `${one}s`) => `${n.toLocaleString()} ${n === 1 ? one : many}`
+const count = (n, one) => `${n.toLocaleString()} ${one}${n === 1 ? '' : 's'}`
 
 export default function ChroniclePage() {
   const { user, loading } = useAuth()

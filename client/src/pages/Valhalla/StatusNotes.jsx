@@ -5,7 +5,7 @@ import { useAniListBusy } from '../../hooks/useAniListBusy'
 import { C, FONT } from './theme'
 import { RuneStone } from './ornaments'
 
-export function RetryIcon({ size = 14 }) {
+function RetryIcon({ size = 14 }) {
   return (
     <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
       <path d="M20 12a8 8 0 1 1-2.3-5.6M20 4v5h-5" />
@@ -37,7 +37,7 @@ function RetryButton({ onClick, small = false }) {
  * A failed load. `compact` is the one-line version used inside a rail or
  * under a grid; the full version is a centred block.
  */
-export function ErrorNotice({ message, onRetry, compact = false, style }) {
+export function ErrorNotice({ message, onRetry, compact = false }) {
   if (compact) {
     return (
       <div role="alert" style={{
@@ -45,7 +45,6 @@ export function ErrorNotice({ message, onRetry, compact = false, style }) {
         padding: '12px 16px', borderRadius: 14,
         background: 'linear-gradient(180deg, rgba(38,26,19,0.6), rgba(26,18,14,0.5))',
         border: `1px dashed ${C.red}55`,
-        ...style,
       }}>
         <RuneStone rune="ᚾ" color={C.red} size={24} />
         <span style={{ flex: '1 1 160px', minWidth: 0, fontFamily: FONT.story, fontStyle: 'italic', fontSize: 16, color: C.textMuted, overflowWrap: 'anywhere' }}>
@@ -59,7 +58,6 @@ export function ErrorNotice({ message, onRetry, compact = false, style }) {
     <div role="alert" style={{
       padding: '48px 20px', textAlign: 'center',
       display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 16,
-      ...style,
     }}>
       <RuneStone rune="ᚾ" color={C.red} size={44} />
       <div style={{ fontFamily: FONT.story, fontStyle: 'italic', fontSize: 19, color: C.textMuted, maxWidth: 440, overflowWrap: 'anywhere' }}>

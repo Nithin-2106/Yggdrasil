@@ -5,7 +5,7 @@ import axios from 'axios'
 import { useNavigate, useLocation } from 'react-router-dom'
 import { useAuth } from '../../../context/AuthContext'
 import { detectMangaType, detectMangaFormat, getTitle, getYear, getCover } from '../../../utils/anilistSearch'
-import { safeHttpUrl } from '../../../utils/safeUrl'
+import { safeCoverUrl } from '../../../utils/safeUrl'
 import { upsertCachedEntry, removeCachedEntry, resolveEntryId, liveCachedEntry, useCachedList } from '../listCache'
 import { announceRemoved } from '../listActions'
 import { EDITABLE, same, formError, withStatus, buildInitialForm } from './entryForm'
@@ -59,7 +59,7 @@ export function useEntryForm({ mangaData = null, existingEntry, onClose, onSaved
   // A typed cover must be a web address that actually loads an image.
   const [coverBroken, setCoverBroken] = useState(false)
   const coverTyped = coverOverride.trim()
-  const coverClean = coverTyped ? safeHttpUrl(coverTyped) : null
+  const coverClean = coverTyped ? safeCoverUrl(coverTyped) : null
   const coverSrc = coverTyped ? (coverClean || '') : form.coverImage
   // Offered when the cover isn't AniList's own
   const original = mangaData ? getCover(mangaData) : ''
@@ -154,7 +154,8 @@ export function useEntryForm({ mangaData = null, existingEntry, onClose, onSaved
     try {
       const id = await resolveEntryId(entry)
       const latest = liveCachedEntry(entry)
-      await axios.delete(`${API}/${id}`)
+      // (gone already, from another device: that's what was asked for)
+      await axios.delete(`${API}/${id}`).catch(err => { if (err.response?.status !== 404) throw err })
       removeCachedEntry(id)
       if (id !== entry._id) removeCachedEntry(entry._id)
       // "Removed “X” — Undo": Undo posts the old entry back

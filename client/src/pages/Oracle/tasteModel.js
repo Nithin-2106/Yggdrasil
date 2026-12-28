@@ -216,7 +216,7 @@ export function eraOf(e, now = new Date()) {
 export function formatOf(e) {
   if (e.__type === 'anime') {
     const f = e.format || 'Series'
-    const label = f === 'Movie' ? 'anime films' : f === 'Series' ? 'anime series' : f === 'OVA' ? 'OVAs' : f === 'Special' ? 'anime specials' : `anime ${String(f).toLowerCase()}s`
+    const label = f === 'Movie' ? 'anime films' : f === 'Series' ? 'anime series' : f === 'OVA' ? 'OVAs' : 'anime specials'
     return { key: `anime:${f}`, label }
   }
   if (e.__type === 'drama') return isFilm(e) ? { key: 'drama:movie', label: 'live-action films' } : { key: 'drama:tv', label: 'drama series' }
@@ -226,13 +226,11 @@ export function formatOf(e) {
   }
   return null // manga's kind is its country, under origin
 }
-const COUNTRY = { JP: 'Japan', KR: 'Korea', CN: 'China', TW: 'Taiwan', HK: 'Hong Kong', TH: 'Thailand', PH: 'the Philippines', US: 'the US', GB: 'the UK', CA: 'Canada', AU: 'Australia', NZ: 'New Zealand', IE: 'Ireland' }
-const TYPE_COUNTRY = { Manga: 'JP', Manhwa: 'KR', Manhua: 'CN', Kdrama: 'KR', Cdrama: 'CN', Jdrama: 'JP', Thai: 'TH', Tdrama: 'TH' }
+const ORIGIN = { Manga: ['JP', 'Japan'], Manhwa: ['KR', 'Korea'], Manhua: ['CN', 'China'], Kdrama: ['KR', 'Korea'], Cdrama: ['CN', 'China'], Jdrama: ['JP', 'Japan'] }
+/** Where a manga or drama is from; anime is nearly always Japan, which says nothing. */
 export function originOf(e) {
-  if (e.__type === 'anime') return null // nearly always Japan: says nothing
-  const code = String(e.country || TYPE_COUNTRY[e.type] || '').toUpperCase()
-  if (!code) return null
-  return { key: code, label: COUNTRY[code] || code }
+  const [key, label] = ORIGIN[e.type] || []
+  return key ? { key, label } : null
 }
 
 const SPOT_DIMS = [

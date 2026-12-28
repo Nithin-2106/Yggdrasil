@@ -73,7 +73,8 @@ export function buildStones({ entries, events, range, now = new Date() }) {
       stones.push({ key: `${d.getFullYear()}-${d.getMonth()}`, label: d.toLocaleDateString(undefined, { month: 'short' }), full: d.toLocaleDateString(undefined, { month: 'long', year: 'numeric' }) })
     }
   } else if (done.length) {
-    const first = Math.min(...done.map(e => finishedAt(e).getFullYear()))
+    // A mistyped year (0202) mustn't raise a stone for each since
+    const first = Math.max(1950, Math.min(...done.map(e => finishedAt(e).getFullYear())))
     for (let y = first; y <= now.getFullYear(); y++) stones.push({ key: String(y), label: String(y), full: String(y) })
   }
   const by = new Map(stones.map(s => [s.key, Object.assign(s, { minutes: {}, finished: [] })]))
@@ -99,7 +100,8 @@ export function stoneColumns(stones, metric) {
 /** The headline figures, over the range where history allows it. */
 export function overview({ entries, events, range, now = new Date() }) {
   const from = rangeStart(range, now)
-  const inRange = d => !from || (d && d >= from)
+  const end = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1)
+  const inRange = d => !from || (d && d >= from && d < end)
   const scores = entries.filter(e => e.rating).map(e => e.rating).sort((a, b) => a - b)
   const mid = scores.length / 2
   const done = entries.filter(e => statusOf(e) === 'done')
@@ -107,15 +109,17 @@ export function overview({ entries, events, range, now = new Date() }) {
   const minutes = eventMinutes(entries)
   const ofFilm = filmEvents(entries)
   const units = manga => logged.filter(ev => (ev.realm === 'manga') === manga && (manga || !ofFilm(ev))).reduce((n, ev) => n + unitsOf(ev), 0)
+  const loggedHours = logged.reduce((n, ev) => n + minutes(ev), 0) / 60
   const days = done
     .filter(e => e.dateStarted && e.dateCompleted && inRange(finishedAt(e)))
     .map(e => Math.max(1, Math.round((new Date(e.dateCompleted) - new Date(e.dateStarted)) / DAY) + 1))
   const { current, longest } = summariseHistory(events)
   return {
     finished: done.filter(e => inRange(finishedAt(e))).length,
-    // All time is estimated from the lists: history starts later than they do
-    hours: from ? (logged.length ? logged.reduce((n, ev) => n + minutes(ev), 0) / 60 : null)
-      : entries.reduce((n, e) => n + minutesFor(e) * (1 + repeatsOf(e)), 0) / 60,
+    // All time is estimated from the lists: history starts later than they do.
+    // But they know a series only by the season you're in, so it is never less
+    hours: from ? (logged.length ? loggedHours : null)
+      : Math.max(loggedHours, entries.reduce((n, e) => n + minutesFor(e) * (1 + repeatsOf(e)), 0) / 60),
     episodes: units(false), chapters: units(true),
     activeDays: new Set(logged.map(ev => dayKey(ev.at))).size,
     averageDays: days.length ? Math.round(days.reduce((a, b) => a + b, 0) / days.length) : null,

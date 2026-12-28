@@ -58,6 +58,9 @@ describe('what was most likely meant', () => {
     expect(first('naruto', [t('Boruto: Naruto Next Generations', 400000), t('Naruto', 450000)])).toBe('Naruto')
     expect(first('dune', [t('Dune', 9000, { year: 1984 }), t('Dune ', 8000, { year: 2021 })], { year: 2021 })).toBe('Dune ')
   })
+  it('reads a year that is part of the name', () => {
+    expect(first('wonder woman 1984', [t('Wonder Woman', 9000, { year: 2017 }), t('Wonder Woman 1984', 8000, { year: 2020 })], { year: 1984 })).toBe('Wonder Woman 1984')
+  })
   it('opens on people only when a person was clearly meant', () => {
     const base = { titles: [1], characters: [], people: [1] }
     expect(openingView({ ...base, bestTitle: 300, bestPerson: { score: 1000, view: 'people' } })).toBe('people')

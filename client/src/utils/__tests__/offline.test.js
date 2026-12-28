@@ -35,7 +35,10 @@ axios.defaults.adapter = config => {
   }
   const body = typeof config.data === 'string' ? JSON.parse(config.data) : config.data
   const [, , , , id] = config.url.split('/')
-  if (config.method === 'get') return reply(config, 200, server)
+  if (config.method === 'get') {
+    const { tmdbId, tmdbKind = 'tv' } = config.params || {}
+    return reply(config, 200, tmdbId ? server.filter(e => e.tmdbId === tmdbId && e.tmdbKind === tmdbKind) : server)
+  }
   if (config.method === 'post') {
     if (server.some(e => e.anilistId === body.anilistId)) return reply(config, 409, { message: 'This title is already in your list' })
     const e = { ...body, _id: `real${nextId++}` }
@@ -271,6 +274,18 @@ describe('offline lists', () => {
     await axios.put('/api/media/anime/offline-abc', { status: 'Dropped' })
     expect(server.find(e => e._id === 'real0').status).toBe('Dropped')
     other.close()
+  })
+
+  it('knows a film whose add had arrived, though its answer was lost', async () => {
+    online = false
+    await axios.post('/api/media/screen', { tmdbId: 7, tmdbKind: 'movie', title: 'Dune', status: 'Plan to Watch' })
+    online = true
+    server = [{ _id: 'realF', tmdbId: 7, tmdbKind: 'movie', title: 'Dune', createdAt: new Date().toISOString() }]
+    let detail
+    window.addEventListener('ygg:offline-synced', e => { detail = e.detail }, { once: true })
+    await flushOutbox()
+    expect(detail.failed).toEqual([])
+    expect(getOfflineStatus().pending).toBe(0)
   })
 
   it('sends edits made to an add that had arrived, though its answer was lost', async () => {

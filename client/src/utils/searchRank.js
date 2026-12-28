@@ -64,13 +64,15 @@ function titleScore(q, t) {
   }
   // Typo-tolerant word matching
   let fuzzy = 0
-  for (const w of qw) {
+  // "the" or "no" alone says nothing about a title
+  const real = qw.filter(w => !NOISE.has(w))
+  const told = real.length ? real : qw
+  for (const w of told) {
     const tol = tolerance(w)
     if (tw.some(x => x.startsWith(w))) { fuzzy += 1; continue }
     if (tol && tw.some(x => editDistance(w, x, tol) <= tol || editDistance(w, x.slice(0, w.length), tol) <= tol)) fuzzy += 0.8
   }
-  const meaningful = qw.filter(w => !NOISE.has(w)).length || qw.length
-  const ratio = Math.min(1, fuzzy / meaningful)
+  const ratio = fuzzy / told.length
   return ratio >= 0.5 ? Math.round(560 * ratio) : Math.round(200 * ratio)
 }
 
@@ -140,9 +142,11 @@ export function rankLikely(query, items, { owned = () => false, year = null } = 
   const top = Math.log10(1 + Math.max(1, ...items.map(i => i.fame || 0)))
   return items
     .map((item, i) => {
-      const match = Math.max(item.floor || 0, matchScore(query, item.names), Math.round(matchScore(query, item.altNames) * ALT_WEIGHT))
+      // "wonder woman 1984" may name the year it came out, or be the name itself
+      const whole = year ? matchScore(`${query} ${year}`, item.names) : 0
+      const match = Math.max(item.floor || 0, whole, matchScore(query, item.names), Math.round(matchScore(query, item.altNames) * ALT_WEIGHT))
       const fame = (Math.log10(1 + (item.fame || 0)) / top) ** 2 * 420
-      return { item, match, i, s: match + fame + (1 - (item.place ?? 1)) * 90 + (owned(item) ? 50 : 0) + (year && Number(item.year) === year ? 300 : 0) }
+      return { item, match, i, s: match + fame + (1 - (item.place ?? 1)) * 90 + (owned(item) ? 50 : 0) + (year && (Number(item.year) === year || whole >= 800) ? 300 : 0) }
     })
     .sort((a, b) => b.s - a.s || a.i - b.i)
 }

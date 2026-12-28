@@ -3,7 +3,7 @@
 import { makeCorners } from '../../components/corners'
 import { themeVars } from '../../components/featureTheme'
 
-export const C = {
+const C = {
   bg: '#0f131a', surface: '#1f2732', surfaceHover: '#2c3644', input: '#141a22',
   primary: '#a8d8ea', primarySoft: 'rgba(168,216,234,.12)', gold: '#e6c486', goldSoft: 'rgba(230,196,134,.14)',
   red: '#ff9d9d', text: '#eff3f6', textMuted: '#bcc7d1', textDim: '#92a0ad',

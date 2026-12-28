@@ -77,21 +77,9 @@ export function dayKey(date) {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
 }
 
-/**
- * Per-day totals and streaks from a list of events.
- * days: Map(dayKey → { units, events }); current/longest streak in days.
- */
+/** Streaks of days with any activity, in days: { current, longest }. */
 export function summariseHistory(events, now = new Date()) {
-  const days = new Map()
-  for (const ev of events) {
-    const k = dayKey(ev.at)
-    const d = days.get(k) || { units: 0, events: 0 }
-    d.units += unitsOf(ev)
-    d.events += 1
-    days.set(k, d)
-  }
-  // Streaks count days with any activity.
-  const active = new Set(days.keys())
+  const active = new Set(events.map(ev => dayKey(ev.at)))
   const step = (d, by) => { const x = new Date(d); x.setDate(x.getDate() + by); return x }
   let current = 0
   let cursor = new Date(now)
@@ -106,7 +94,7 @@ export function summariseHistory(events, now = new Date()) {
     while (active.has(dayKey(c))) { len++; c = step(c, 1) }
     longest = Math.max(longest, len)
   }
-  return { days, current, longest }
+  return { current, longest }
 }
 
 /** Groups events by local day, newest day first. */

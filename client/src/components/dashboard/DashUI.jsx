@@ -71,10 +71,10 @@ export function GripIcon({ size = 16 }) {
 // ── The rail ──────────────────────────────────────────────────────────────────
 // `memoryKey` names it, so Back from an Info page finds it where it was left
 // (in realms whose theme sets `railMemory`).
-export function HorizontalScroll({ children, label, memoryKey, isCompact, gap = isCompact ? '10px' : '16px', paddingTop = '14px', paddingBottom = '14px' }) {
+export function HorizontalScroll({ children, label, memoryKey }) {
   const { C, glass, railMemory } = useDashTheme()
   return (
-    <Rail bleed label={label} colors={{ C, glass }} storeKey={railMemory && memoryKey ? `${railMemory}${memoryKey}` : null} style={{ gap, paddingTop, paddingBottom }}>
+    <Rail bleed label={label} colors={{ C, glass }} storeKey={railMemory && memoryKey ? `${railMemory}${memoryKey}` : null} style={{ gap: '6px', paddingTop: '18px', paddingBottom: '6px' }}>
       {children}
     </Rail>
   )

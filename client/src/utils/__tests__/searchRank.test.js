@@ -25,6 +25,13 @@ describe('searchRank', () => {
     expect(matchScore('one piece', ['One Punch Man'])).toBeLessThan(440)
   })
 
+  it('small words alone don’t make a match', () => {
+    expect(matchesQuery('the witcher', ['The Last of Us'])).toBe(false)
+    expect(matchesQuery('the witchr', ['The Witcher'])).toBe(true)
+    expect(matchesQuery('no game no life', ['Noragami'])).toBe(false)
+    expect(matchesQuery('the', ['The Last of Us'])).toBe(true)
+  })
+
   it('filters locally', () => {
     expect(matchesQuery('titan attack', ['Attack on Titan'])).toBe(true)
     expect(matchesQuery('xyz', ['Attack on Titan'])).toBe(false)

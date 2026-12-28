@@ -208,7 +208,9 @@ async function saveForLater(config, path, uid) {
     if (list.some(e => sameTitle(type, e, data))) return { conflict: true }
     // Undo after a delete sends the original added date
     const entry = { ...data, _id: OFFLINE_ID_PREFIX + Math.random().toString(36).slice(2, 10), createdAt: data.createdAt || at, updatedAt: at, pendingSync: true }
-    ops = queue(ops, { method, type, path, data, entry, at })
+    // It may have arrived though no answer came back: see alreadyAdded
+    const sentAt = !config._ygHeld && navigator.onLine !== false ? at : undefined
+    ops = queue(ops, { method, type, path, data, entry, at, sentAt })
     response = fakeResponse(config, entry, 201, { offlineQueued: true })
   } else if (method === 'put' && m[2]) {
     const list = applyOutbox((await readList(uid, type)) || [], ops, type)
@@ -282,7 +284,9 @@ function withoutSent(ops, op) {
 async function alreadyAdded(op) {
   const idField = ID_FIELDS[op.type]
   if (op.data[idField] == null) return null
-  const { data } = await axios.get(op.path, { params: { [idField]: op.data[idField] }, _ygReplay: true })
+  // (without its kind, TMDB's number would only be looked for among series)
+  const kind = op.data.tmdbKind ? { tmdbKind: op.data.tmdbKind } : {}
+  const { data } = await axios.get(op.path, { params: { [idField]: op.data[idField], ...kind }, _ygReplay: true })
   const entry = Array.isArray(data) && data.find(e => !isOfflineId(e._id) && sameTitle(op.type, e, op.data))
   if (!entry) return null
   if (op.data.createdAt) return +new Date(entry.createdAt) === +new Date(op.data.createdAt) ? entry : null
@@ -410,7 +414,7 @@ export function installOffline() {
       return real ? { ...config, url: config.url.replace(m[2], real) } : config
     }
     // Answered below like any request that got no reply: saved to the outbox
-    return { ...config, adapter: c => Promise.reject(Object.assign(new Error('Waiting for older changes'), { config: c })) }
+    return { ...config, _ygHeld: true, adapter: c => Promise.reject(Object.assign(new Error('Waiting for older changes'), { config: c })) }
   })
 
   axios.interceptors.response.use(

@@ -15,3 +15,6 @@ export function safeHttpUrl(raw) {
     return null
   }
 }
+
+/** A typed cover link: the site only shows pictures over https. */
+export const safeCoverUrl = raw => safeHttpUrl(raw)?.replace(/^http:/, 'https:') ?? null

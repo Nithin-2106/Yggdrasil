@@ -11,7 +11,8 @@ import { useRealm } from '../realmContext'
 
 export function useInfoPage({ tmdbId, kind, validId }) {
   const { API, name } = useRealm()
-  const myList = useMyList()
+  const myList = useMyList(), { freshen } = myList
+  useEffect(() => { freshen() }, [freshen])
   const navigate = useNavigate()
   const location = useLocation()
   const signIn = () => navigate('/profile', { state: { from: location.pathname + location.search } })

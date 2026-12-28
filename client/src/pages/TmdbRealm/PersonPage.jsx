@@ -47,12 +47,12 @@ function factsOf(d) {
 const coversOf = path => ({ thumb: path ? tmdbImg(path, 'w92') : null, poster: tmdbPosterProps(path, '150px') })
 
 export default function PersonPage({ id }) {
-  const { look, name, path, source, STATUS_CONFIG } = useRealm()
+  const { look, name, path, source, isOurs, STATUS_CONFIG } = useRealm()
   const { status, data, retry } = useProfile(id, fetchPerson)
   const { resolve } = useMyList()
   const list = useWorkList(useRealmList(), 'Plan to Watch')
   usePageTitle(data?.name ? `${data.name} · ${name}` : `Person · ${name}`)
-  const works = useMemo(() => creditWorks(data, source.toItem, coversOf), [data, source])
+  const works = useMemo(() => creditWorks(data, source.toItem, coversOf, isOurs), [data, source, isOurs])
   const photos = useMemo(() => {
     const paths = (data?.images?.profiles || []).map(p => p.file_path).filter(Boolean).slice(0, MOST_PHOTOS)
     return paths.length > 1 ? paths.map(p => ({ thumb: tmdbImg(p, 'w185'), large: tmdbImg(p, 'h632') })) : []

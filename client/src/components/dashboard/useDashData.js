@@ -33,7 +33,7 @@ export function useLiked({ list, idKey, load, find }) {
   const key = seeds.map(e => `${e.tmdbKind || ''}:${e[idKey]}`).join()
   const [st, setSt] = useState({ key: null, groups: [], failed: false })
   const [attempt, setAttempt] = useState(0)
-  // As your list is when they arrive: one planned from here keeps its place
+  // As your list is when they arrive: one you plan later keeps its place
   const now = useRef({})
   useEffect(() => { now.current = { seeds, find } })
   useEffect(() => {

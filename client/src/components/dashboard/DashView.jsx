@@ -20,7 +20,7 @@ import '../info/InfoView.css'
 import './DashView.css'
 
 const SLIDES = 5, TOLD = 5, TREND = 25, RECENT = 20, NOW = 40, WAITING = 6, LINES = 5, READY = 6, WEEK = 8
-const SIZES = { slide: '200px', row: '(max-width: 767px) 118px, 188px', now: '(max-width: 767px) 124px, 172px', rank: '50px', line: '56px', find: '58px', tale: '900px' }
+const SIZES = { slide: '200px', row: '(max-width: 767px) 118px, 188px', now: '(max-width: 767px) 124px, 172px', rank: '50px', line: '56px', find: '58px' }
 const SHORT = { 'Plan to Watch': 'Planned', 'Plan to Read': 'Planned' }
 const PAD = { gap: 'var(--dv-gap)', paddingTop: 6, paddingBottom: 4 }
 
@@ -59,21 +59,30 @@ function Fill({ box, what, as, count, empty, children }) {
   return empty ? <p className="ip-note">{empty}</p> : children()
 }
 
+// Once a title is added its + is gone, so the keyboard goes to its link instead
+const plan = async (work, m, button) => {
+  const box = button.closest('li, .dv-poster, .dv-words')
+  const added = await work.onAdd(m)
+  if (added && box && [document.body, button].includes(document.activeElement)) box.querySelector('a')?.focus({ preventScroll: true })
+  return added
+}
+
 // ── Titles from the catalogue ───────────────────────────────────────────────
 function AddTo({ m, work }) {
   const entry = work.find(m)
   if (entry) return <span className="dv-mine">{SHORT[entry.status] || entry.status}</span>
   if (!work.ready) return null
-  return <button type="button" className="dv-add" onClick={() => work.onAdd(m)} disabled={work.adding.has(workKey(m))} aria-label={`Add ${m.title} to ${work.plan}`} title={work.plan}><span><Plus /></span></button>
+  return <button type="button" className="dv-add" onClick={e => plan(work, m, e.currentTarget)} disabled={work.adding.has(workKey(m))} aria-label={`Add ${m.title} to ${work.plan}`} title={work.plan}><span><Plus /></span></button>
 }
 
+/** work: its + ; left out where there is no room for one */
 const Poster = ({ m, work, poster, look }) => (
   <div className="dv-poster">
     <Link to={m.to}>
       <span className="dv-art" data-rail-art=""><Cover image={poster(m, SIZES.row)} Emblem={look.Emblem} /><Score m={m} /></span>
       <b>{m.title}</b><small>{about(m)}</small>
     </Link>
-    <AddTo m={m} work={work} />
+    {work && <AddTo m={m} work={work} />}
   </div>
 )
 
@@ -87,7 +96,7 @@ function PlanIt({ m, work, words, className, icon, onAdded }) {
   const busy = work.adding.has(workKey(m))
   return (
     <button type="button" className={className} disabled={busy} aria-label={`Add ${m.title} to ${work.plan}`}
-      onClick={async () => { await work.onAdd(m); onAdded?.() }}>{icon}<span>{busy ? 'Adding…' : words.plan}</span></button>
+      onClick={async e => { if (await plan(work, m, e.currentTarget)) onAdded?.() }}>{icon}<span>{busy ? 'Adding…' : words.plan}</span></button>
   )
 }
 
@@ -119,9 +128,9 @@ function Trending({ box, words, look, to, work, poster, name }) {
     <Card look={look} data-box="trending" title="Trending now" rune="ᚦ" end={<All to={to} what={what} />}>
       <Fill box={box} what={what} as="lead" count={2} empty={!m && 'Nothing is trending right now.'}>{() => <>
         <div className="dv-lead">
-          <article className="dv-tale" key={m.key}>
-            <div className={`dv-scene${m.art?.isCover ? ' is-cover' : ''}`} aria-hidden="true">{m.art?.src && <img src={m.art.src} alt="" decoding="async" />}</div>
-            <div className="dv-words" aria-live="polite">
+          <article className="dv-tale">
+            <div key={m.key} className={`dv-scene${m.art?.isCover ? ' is-cover' : ''}`} aria-hidden="true">{m.art?.src && <img src={m.art.src} alt="" decoding="async" />}</div>
+            <div aria-live="polite"><div className="dv-words" key={m.key}>
               <h3><Link to={m.to}>{m.title}</Link></h3>
               <p className="dv-facts"><Score m={m} as="span" className="is-score" /><span>{about(m)}</span><span>{m.genres.join(', ')}</span></p>
               <p className="dv-story">{m.text}</p>
@@ -129,7 +138,7 @@ function Trending({ box, words, look, to, work, poster, name }) {
                 <Link className="ip-btn" to={m.to} aria-label={`Open ${m.title}`}>Open</Link>
                 <PlanIt m={m} work={work} words={words} className="ip-btn" icon={<Plus />} />
               </div>
-            </div>
+            </div></div>
           </article>
           <ol className="dv-ranks">
             {top.map((t, i) => (
@@ -145,7 +154,7 @@ function Trending({ box, words, look, to, work, poster, name }) {
   )
 }
 
-function Liked({ box, look, work, poster, entryPoster }) {
+function Liked({ box, look, poster, entryPoster }) {
   const what = 'recommendations for you'
   return (
     <Card look={look} data-box="liked" title="Because you liked" rune="ᚷ" end={<All to="/oracle" what={what} />}>
@@ -154,7 +163,7 @@ function Liked({ box, look, work, poster, entryPoster }) {
           {box.groups.map(({ seed, items }) => (
             <section key={seed._id} aria-label={`Because you liked ${seed.title}`}>
               <h3><Cover image={entryPoster(seed.coverImage, SIZES.line)} Emblem={look.Emblem} /><span><b>{seed.title}</b><small>You gave it {seed.rating}</small></span></h3>
-              <div>{items.map(m => <Poster key={m.key} m={m} look={look} work={work} poster={poster} />)}</div>
+              <div>{items.map(m => <Poster key={m.key} m={m} look={look} poster={poster} />)}</div>
             </section>
           ))}
         </div>
@@ -202,7 +211,7 @@ function NowOn({ list, titles, realm, words, look, path, entryPoster, onMore, on
     <Card look={look} title={heading} rune="ᚹ" end={titles.length > 0 && <All to={on} what={`${words.all} you’re ${meta.active.toLowerCase()}`} />}>
       <Fill box={list} what="your list" as="row" count={8}>{() => (titles.length ? (
         <Rail label={heading} colors={look} storeKey={`${path}:rail:now`} style={PAD}>
-          {titles.map(({ entry, place, note }) => (
+          {titles.slice(0, NOW).map(({ entry, place, note }) => (
             <div className="dv-poster is-now" key={entry._id}>
               <Mine realm={realm} entry={entry} onEdit={onEdit}>
                 <span className="dv-art" data-rail-art=""><Cover image={entryPoster(entry.coverImage, SIZES.now)} Emblem={look.Emblem} now />{place.part != null && <i className="dv-way"><i style={{ width: `${place.part * 100}%` }} /></i>}</span>
@@ -337,12 +346,16 @@ export default function DashView({ realm, look, words, list, work, boxes, airing
   const sold = { look, words, work, poster }
   const mine = list.state !== 'off', { entries } = list
 
-  const titles = useMemo(() => onTheGo(entries, meta.active).slice(0, NOW).map(entry => {
+  // Each keeps its place while you're here: a + mustn't move the next one under your finger
+  const [touched, setTouched] = useState({})
+  const arrived = entries.filter(e => e.status === meta.active && !(e._id in touched))
+  if (arrived.length) setTouched({ ...touched, ...Object.fromEntries(arrived.map(e => [e._id, lastTouched(e)])) })
+  const titles = useMemo(() => onTheGo(entries, meta.active, touched).map(entry => {
     const behind = behindOf ? behindOf(entry) : null
     const next = airing?.of(entry).find(e => (e.timed ? e.at > now : true))
     const told = behind > 0 ? { text: `${behind} new chapter${behind === 1 ? '' : 's'}`, soon: true } : nextNote(next, now)
     return { entry, behind, place: placeOf(realm, entry), note: told && { ...told, at: next?.at } }
-  }), [entries, meta, realm, airing, behindOf, now])
+  }), [entries, meta, realm, touched, airing, behindOf, now])
   const days = useMemo(() => (airing ? weekDays(entries.flatMap(entry => {
     const planned = entry.status === meta.plan
     return planned || entry.status === meta.active ? airing.of(entry).map(e => ({ ...e, entry, planned })) : []
@@ -366,7 +379,7 @@ export default function DashView({ realm, look, words, list, work, boxes, airing
       {note}
       <Slides box={trending} {...sold} />
       <div className="dv-land">
-        <div className={`dv-pair is-first${mine ? '' : ' is-alone'}`}>
+        <div className={`dv-pair${mine ? '' : ' is-alone'}`}>
           <Trending box={trending} to={tab('trending')} name={`${path}:rail:trending`} {...sold} />
           {mine && (airing
             ? <Week box={list.state === 'ready' ? airing : list} days={days} entries={entries} {...own} />
@@ -376,7 +389,7 @@ export default function DashView({ realm, look, words, list, work, boxes, airing
         <div className="dv-ten">{top10}</div>
         <div className="dv-pair">
           <div className="dv-col">
-            {boxes.liked && <Liked box={boxes.liked} entryPoster={entryPoster} {...sold} />}
+            {boxes.liked && <Liked box={boxes.liked} entryPoster={entryPoster} look={look} poster={poster} />}
             <Card look={look} data-box="recent" title="Recently released" rune="ᚾ" end={<All to={tab('recent')} what={`recently released ${words.all}`} />}>
               <Fill box={recent} what={`recently released ${words.all}`} as="row" count={8} empty={!recent.items.length && 'Nothing new right now.'}>{() => <Row items={recent.items} label="Recently released" name={`${path}:rail:recent`} {...sold} />}</Fill>
             </Card>

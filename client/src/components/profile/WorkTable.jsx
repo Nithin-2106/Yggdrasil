@@ -25,7 +25,8 @@ function Mine({ work, entry, list }) {
   if (entry?.rating) return <button type="button" onClick={() => list.onEdit(entry)} aria-label={`My score for ${title}: ${entry.rating}. Edit it`}><SerpentScore rating={entry.rating} /></button>
   if (entry) return <button type="button" className="pr-plus is-in" onClick={() => list.onEdit(entry)} aria-label={`${title}: ${entry.status}. Edit it`}><i aria-hidden="true">{list.STATUS_CONFIG[entry.status]?.rune}</i></button>
   // "Add" is never offered for one that may be on your list already
-  if (!list.ready) return null
+  // (nor for one that belongs in another realm)
+  if (!list.ready || work.foreign) return null
   const busy = list.adding.has(workKey(work))
   return <button type="button" className="pr-plus" aria-disabled={busy} onClick={() => !busy && list.onAdd(work)} aria-label={`Add ${title} to ${list.plan}`}><Plus /></button>
 }

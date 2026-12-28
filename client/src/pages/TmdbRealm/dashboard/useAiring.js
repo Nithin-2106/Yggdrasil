@@ -5,8 +5,14 @@ import { kindOf } from '../entryShared'
 // tv/{id} for each listed series that is Watching or Plan to Watch, at most
 // four requests at a time, kept for the browser session:
 // { state, retry, of(entry) → its next episode, in a list }. `state` is
-// 'loading' until the first answers are in, 'error' when none could be loaded.
+// 'loading' until an episode for this week is found or all have answered,
+// 'error' when some couldn't be asked and there is none to show.
 const NONE = []
+const WEEK = 7 * 24 * 60 * 60 * 1000
+const dayOf = next => {
+  const [y, m, d] = (next?.air_date || '').split('-').map(Number)
+  return y && m && d ? new Date(y, m - 1, d).getTime() : null
+}
 const AIRING_STATUSES = new Set(['Watching', 'Plan to Watch'])
 
 export function useAiring(dramas, enabled) {
@@ -18,6 +24,7 @@ export function useAiring(dramas, enabled) {
     return [...ids].sort().join(',')
   }, [dramas])
   const [airing, setAiring] = useState({})
+  const [soon, setSoon] = useState(false)
   const [error, setError] = useState(false)
   const [asked, setAsked] = useState(false)
   const [attempt, setAttempt] = useState(0)
@@ -29,7 +36,11 @@ export function useAiring(dramas, enabled) {
     // Shown a few times a second at most, not redrawing the page for each answer
     const found = {}
     let timer = 0
-    const show = () => { timer = 0; setAiring(a => ({ ...a, ...found })) }
+    const show = () => {
+      timer = 0
+      setAiring(a => ({ ...a, ...found }))
+      setSoon(Object.values(found).some(next => dayOf(next) < Date.now() + WEEK && dayOf(next) != null))
+    }
     mapLimit(ids, 4, id => fetchTvSlim(id).then(d => {
       found[id] = d.next_episode_to_air
       if (!cancelled) timer ||= setTimeout(show, 250)
@@ -38,7 +49,8 @@ export function useAiring(dramas, enabled) {
       clearTimeout(timer)
       show()
       setAsked(true)
-      setError(done.every(d => d.status === 'rejected'))
+      // One TMDB no longer has (404) stays lost however often it is asked
+      setError(done.some(d => d.status === 'rejected' && d.reason?.status !== 404))
     })
     return () => { cancelled = true; clearTimeout(timer) }
   }, [idsKey, enabled, attempt])
@@ -46,8 +58,8 @@ export function useAiring(dramas, enabled) {
   const retry = () => { setError(false); setAsked(false); setAttempt(n => n + 1) }
   const of = useCallback(entry => {
     const next = kindOf(entry) === 'tv' ? airing[entry.tmdbId] : null
-    const [y, m, d] = (next?.air_date || '').split('-').map(Number)
-    return y && m && d ? [{ ep: next.episode_number, season: next.season_number, at: new Date(y, m - 1, d).getTime(), timed: false }] : NONE
+    const at = dayOf(next)
+    return at ? [{ ep: next.episode_number, season: next.season_number, at, timed: false }] : NONE
   }, [airing])
-  return { of, state: !idsKey ? 'ready' : !asked ? 'loading' : error ? 'error' : 'ready', retry }
+  return { of, state: !idsKey || soon ? 'ready' : !asked ? 'loading' : error ? 'error' : 'ready', retry }
 }

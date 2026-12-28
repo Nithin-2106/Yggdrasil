@@ -29,7 +29,7 @@ import './Review.css'
 const MONTHS = Array.from({ length: 12 }, (_, m) => new Date(2024, m, 1).toLocaleDateString(undefined, { month: 'long' }))
 // The month of the old Norse year that begins in each of ours
 const OLD_MONTHS = ['Þorri', 'Góa', 'Einmánuður', 'Harpa', 'Skerpla', 'Sólmánuður', 'Heyannir', 'Tvímánuður', 'Haustmánuður', 'Gormánuður', 'Ýlir', 'Mörsugur']
-const count = (n, one, many = `${one}s`) => `${n.toLocaleString()} ${n === 1 ? one : many}`
+const count = (n, one) => `${n.toLocaleString()} ${one}${n === 1 ? '' : 's'}`
 const day = d => d.toLocaleDateString(undefined, { day: 'numeric', month: 'short' })
 const hrefOf = t => (t.externalId ? entryHref(t.realm, { anilistId: t.externalId, tmdbId: t.externalId, tmdbKind: t.tmdbKind }) : entryHref(t.realm, t))
 const tint = realm => ({ '--c': REALM_META[realm].accent })
@@ -112,7 +112,7 @@ export default function YearReview() {
               {n > 0 && <Months months={r.months} year={year} />}
               <Realms title="Across the realms" about={k => {
                 const q = r.realms[k]
-                if (!q.finished && !q.added) return { note: `Nothing in ${year}` }
+                if (!q.finished && !q.added && !q.units) return { note: `Nothing in ${year}` }
                 return { say: `${q.finished} finished in ${year}`, facts: [['Finished', q.finished], ['Added', q.added], q.units > 0 && [k === 'manga' ? 'Chapters' : 'Episodes', q.units], q.mean && ['Average', q.mean]].filter(Boolean) }
               }} />
               <p className="yr-more">

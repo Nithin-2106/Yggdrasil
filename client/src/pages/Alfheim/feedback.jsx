@@ -34,7 +34,7 @@ function RetryButton({ onClick, small = false }) {
 }
 
 // Full-size failure block: a red rune, a line of text and a Retry button.
-export function ErrorNotice({ message = 'The mists hide this realm. Couldn’t load.', onRetry, compact = false, style }) {
+export function ErrorNotice({ message = 'The mists hide this realm. Couldn’t load.', onRetry, compact = false }) {
   return (
     <div role="alert" style={{
       position: 'relative', gridColumn: '1 / -1',
@@ -43,7 +43,6 @@ export function ErrorNotice({ message = 'The mists hide this realm. Couldn’t l
       borderRadius: 16,
       background: `radial-gradient(90% 80% at 50% 0%, ${C.red}0d, transparent 65%), linear-gradient(180deg, rgba(21,32,57,0.55), rgba(14,21,38,0.45))`,
       border: `1px solid ${C.red}33`,
-      ...style,
     }}>
       <RuneStone rune="ᚾ" color={C.red} size={compact ? 36 : 44} />
       <div style={{ fontFamily: FONT.story, fontStyle: 'italic', fontSize: compact ? 18 : 20, color: C.textMuted, lineHeight: 1.4, maxWidth: 460, overflowWrap: 'anywhere' }}>

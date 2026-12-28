@@ -80,7 +80,6 @@ describe('history', () => {
     const s = summariseHistory(events, now)
     expect(s.current).toBe(3)
     expect(s.longest).toBe(3)
-    expect(s.days.size).toBe(5)
   })
   it('merges back-to-back progress on one title and groups by day', () => {
     const at = h => new Date(2026, 11, 19, h).toISOString()

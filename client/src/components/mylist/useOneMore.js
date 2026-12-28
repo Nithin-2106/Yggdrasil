@@ -5,10 +5,10 @@ import { useStableCallback } from '../../hooks/useStableCallback'
 import { isOfflineId } from '../../utils/offline'
 import { createSaveLine } from '../story/saveLine'
 import { undoPatch } from '../story/storyModel'
-import { placeIn, placePatch, stepTo } from '../info/progress'
+import { hasEnded, placeIn, placePatch, stepTo } from '../info/progress'
 
 const PATIENCE = 6000
-const inTime = work => Promise.race([work, new Promise((_, no) => { setTimeout(() => no(new Error('Took too long')), PATIENCE) })])
+const inTime = (work, patience) => Promise.race([work, new Promise((_, no) => { setTimeout(() => no(new Error('Took too long')), patience) })])
 
 /**
  * What one more changes: { patch, text }, or { text } when there is no more.
@@ -30,7 +30,7 @@ export const askAniList = fetchDetail => async entry => {
   if (!entry.anilistId) return { ongoing: false }
   const d = await fetchDetail(Number(entry.anilistId))
   if (!d) throw new Error('AniList has no answer')
-  return { total: d.episodes ?? d.chapters, ongoing: !['FINISHED', 'CANCELLED'].includes(d.status) }
+  return { total: d.episodes ?? d.chapters, ongoing: !hasEnded(d.status) }
 }
 
 /** Whether one more reaches the last one your list knows of. */
@@ -50,6 +50,7 @@ const sameTitle = (a, b) => isOfflineId(b._id) && ['anilistId', 'tmdbId'].some(k
 export function useOneMore({ counter, list, about }, { active, unit, entries }) {
   const [line] = useState(createSaveLine)
   const [asking] = useState(() => new Set())
+  const [answers] = useState(() => new Map()) // for titles your list has no total of
   // The message may still be about the press before the last, so its Undo
   // always takes back a title's newest one
   const [undos] = useState(() => new Map())
@@ -63,9 +64,15 @@ export function useOneMore({ counter, list, about }, { active, unit, entries }) 
     // Your list doesn't know if a title is still running, so nothing is
     // finished, and no season begun, without asking
     let title = { counter, active, ongoing: true }, checked = true
-    if (nearEnd(now(pressed), counter)) {
+    const open = !placeIn({ counter }, now(pressed)).total
+    if (open && answers.has(pressed._id)) title = { ...title, ...answers.get(pressed._id) }
+    else if (open || nearEnd(now(pressed), counter)) {
       asking.add(pressed._id)
-      try { title = { ...title, ...await inTime(about(pressed)) } } catch { checked = false }
+      try {
+        const answer = await inTime(about(pressed), open ? 2500 : PATIENCE)
+        if (open) answers.set(pressed._id, answer)
+        title = { ...title, ...answer }
+      } catch { checked = false }
       asking.delete(pressed._id)
     }
     const from = now(pressed), { patch, text } = oneMore(title, from, unit, checked)

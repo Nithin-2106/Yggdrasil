@@ -1,7 +1,7 @@
 // One-time emailed codes: issuing (with sending limits) and checking.
 import crypto from 'node:crypto'
 import EmailCode from './models/EmailCode.js'
-import { rateLimitKey, countRecentAttempts, recordAttempt, overLimit } from './rateLimit.js'
+import { rateLimitKey, countRecentAttempts, recordAttempt, countIn, removeAttempts } from './rateLimit.js'
 import { sendCodeEmail } from './email.js'
 
 // Emailed codes
@@ -35,7 +35,10 @@ export async function issueCode(req, email, purpose, payload) {
   }
   const netKey = rateLimitKey(req, 'code-send')
   const mailKey = `code-send-email:${email}`
-  if (await overLimit(mailKey, SEND_WINDOW_MS, SEND_MAX_PER_EMAIL) || await overLimit(netKey, SEND_WINDOW_MS, SEND_MAX_PER_NETWORK))
+  const byMail = await countIn(mailKey, SEND_WINDOW_MS, SEND_MAX_PER_EMAIL)
+  const byNet = byMail && await countIn(netKey, SEND_WINDOW_MS, SEND_MAX_PER_NETWORK)
+  if (byMail && !byNet) await removeAttempts([byMail])
+  if (!byNet)
     throw new HttpError(429, 'Too many codes requested. Please try again in an hour.')
 
   const code = newCode()
@@ -55,7 +58,9 @@ export async function issueCode(req, email, purpose, payload) {
   try {
     await sendCodeEmail(email, code, purpose, CODE_TTL_MIN)
   } catch (err) {
-    // Not sent: forget this code so the cooldown doesn't block a retry. An
+    // Not sent, so it doesn't count towards the limits
+    await removeAttempts([byMail, byNet])
+    // Forget this code so the cooldown doesn't block a retry. An
     // earlier one, and the sign-up it belongs to, stay as they were.
     if (existing) {
       const { codeHash, attempts, expiresAt } = existing

@@ -4,6 +4,7 @@
 // title that belongs to another (a side story, a recap) opens that title's
 // story instead. Two versions of one part (a film retold as a series) share a
 // place; everything else hanging off the chain is a "smaller isle".
+import { hasEnded } from '../info/progress'
 import { anilistFetchCached } from '../../utils/anilistClient'
 import { infoHref } from '../featureTheme'
 import { labelOf, nameParts, storyName } from './storyModel'
@@ -96,7 +97,7 @@ function shape(m, name, kind) {
     key: `${realm}:${m.id}`, id: m.id, realm, title, label: kind && own === 'Season 1' ? title : own, kind,
     cover: coverOf(m),
     meta: [FORMATS[m.format], m.startDate?.year ?? m.seasonYear, length(m)].filter(Boolean).join(' · '),
-    n: units || (m.format === 'MOVIE' ? 1 : null), mins: m.duration || 0, out: m.status !== 'NOT_YET_RELEASED', ongoing: m.status === 'RELEASING',
+    n: units || (m.format === 'MOVIE' ? 1 : null), mins: m.duration || 0, out: m.status !== 'NOT_YET_RELEASED', ongoing: !hasEnded(m.status),
     // Episodes out so far, while a season is running
     avail: m.nextAiringEpisode?.episode ? m.nextAiringEpisode.episode - 1 : null,
     href: infoHref(realm, m.id),

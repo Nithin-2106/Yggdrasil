@@ -16,6 +16,7 @@ const API = '/api/media/anime'
 // offline: the list on screen is this device's copy (no connection)
 let state = { key: null, entries: [], status: 'idle', loadedAt: 0, offline: false }
 const listeners = new Set()
+let asking = null     // whose list is on its way
 let loadSeq = 0       // the newest load wins
 let mutationSeq = 0   // a load that started before a change is not applied
 
@@ -42,10 +43,12 @@ const userKeyOf = user => (user ? String(user._id || user.id || user.email || 'm
 function load(key, { quiet = false } = {}) {
   const seq = ++loadSeq
   const startedAt = mutationSeq
+  asking = key
   if (!quiet) setState({ key, entries: state.key === key ? state.entries : [], status: 'loading' })
   return axios.get(API)
     .then(r => {
       if (seq !== loadSeq || state.key !== key) return
+      asking = null
       if (!Array.isArray(r.data)) throw new Error('Not a list')
       // A quick change made while this was in flight is newer than this answer
       if (quiet && state.status === 'ready' && startedAt !== mutationSeq) return load(key, { quiet: true })
@@ -56,6 +59,7 @@ function load(key, { quiet = false } = {}) {
     })
     .catch(err => {
       if (seq !== loadSeq || state.key !== key) return
+      asking = null
       console.error('Alfheim list load error:', err)
       // (a quiet reload that replaced the first load has no list to keep)
       if (!quiet || state.status === 'loading') setState({ status: 'error' })
@@ -127,11 +131,6 @@ export function removeEntryLocal(id) {
   return entry
 }
 
-const todayString = () => {
-  const d = new Date()
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
-}
-
 /**
  * Save a partial change to an entry right away (optimistic), e.g. a new
  * episode total from the gap check. Throws (after putting it back) on failure.
@@ -151,7 +150,7 @@ export async function updateEntry(entry, patch) {
   }
 }
 
-// Something outside the realm (Oracle, the command bar, the picker) added
+// Something outside the realm (Oracle, the picker) added
 // to the anime list: fetch it again quietly
 if (typeof window !== 'undefined') {
   window.addEventListener('ygg:list-changed', e => {
@@ -165,10 +164,9 @@ if (typeof window !== 'undefined') {
  * A 409 (already in the list) refreshes the list instead of failing.
  */
 export async function addEntry(fields, status) {
-  const today = todayString()
   const payload = {
     rating: null, review: '', rewatchCount: 0, platforms: [], customTags: [],
-    dateStarted: status === 'Watching' ? today : null, dateCompleted: null,
+    dateStarted: null, dateCompleted: null,
     ...fields,
     status,
     episodes: { current: 0, total: fields.episodes?.total || null },
@@ -219,7 +217,7 @@ function useListKey(fresh = false) {
       return
     }
     if (state.key !== key || state.status === 'idle' || (fresh && state.status === 'error')) { load(key); return }
-    if (fresh && state.status === 'ready' && Date.now() - state.loadedAt > 30_000) load(key, { quiet: true })
+    if (fresh && asking !== key && state.status === 'ready' && Date.now() - state.loadedAt > 30_000) load(key, { quiet: true })
   }, [key, authLoading, fresh])
   return { key, authLoading }
 }

@@ -310,12 +310,10 @@ async function handler(req, res) {
       const toAdd = []
       let skipped = 0
       let invalid = 0
-      const problems = []
-      entries.forEach((raw, i) => {
+      entries.forEach(raw => {
         const parsed = MEDIA_SCHEMAS[type].safeParse(raw)
         if (!parsed.success) {
           invalid++
-          if (problems.length < 5) problems.push(`Row ${i + 1}: ${parsed.error.issues[0]?.message || 'invalid'}`)
           return
         }
         const d = parsed.data
@@ -336,7 +334,7 @@ async function handler(req, res) {
           if (!err?.writeErrors && err?.code !== 11000) throw err
         }
       }
-      return res.json({ added, skipped, invalid, problems })
+      return res.json({ added, skipped, invalid })
     }
 
     return res.status(405).json({ message: 'Method not allowed' })

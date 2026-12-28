@@ -135,7 +135,7 @@ function summarize(series, releases) {
     },
     publishers: (series.publishers || [])
       .filter(p => p.publisher_name && (p.type === "Original" || p.type === "English"))
-      .map(p => ({ name: p.publisher_name, type: p.type, notes: p.notes || null }))
+      .map(p => ({ name: p.publisher_name, type: p.type }))
       .slice(0, 8),
     lastUpdated: series.last_updated?.as_rfc3339 || null,
     releases: latestReleases(releases?.results),

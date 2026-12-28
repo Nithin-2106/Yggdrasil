@@ -11,7 +11,6 @@
 //   quickTypes [type of its Archive, label], Search's row of types
 //   top10      its Top 10 tabs
 //   words      its wording
-import { ratingColor } from '../../utils/display'
 import { isRealmItem } from '../../utils/tmdbRules'
 import { kindOf, quickAddPayload, STATUS_RUNE } from './entryShared'
 import { createListSetup } from './listSetup'
@@ -41,9 +40,9 @@ export function createRealm(config) {
     // "Korean" (or "KR" in `compact` corners, where the full word would
     // collide with an adjacent badge)
     typeLabel: (type, compact = false) => byType.get(type)?.[compact ? 'short' : 'label'] || type,
-    // A TMDB title's type, or null when it isn't one of the realm's
-    realmType: rules.typeOf,
-    // …and always one of the realm's, for a title opened by its link
+    /** Whether a TMDB title has one of the realm's types */
+    isOurs: item => !!rules.typeOf(item),
+    // Always one of the realm's types, for a title opened by its link
     detectType: item => rules.typeOf(item) || rules.fallbackType(item),
     // An entry's type: its origin, or its format in a realm without origins
     entryType: entry => (hasOrigin ? entry?.type : entry?.format || (kindOf(entry) === 'movie' ? 'Movie' : 'Series')),
@@ -51,8 +50,6 @@ export function createRealm(config) {
     quickAddPayload: (item, kind, status) => quickAddPayload(item, kind, status, rules),
 
     STATUS_CONFIG: Object.fromEntries(Object.entries(STATUS_RUNE).map(([status, rune]) => [status, { color: STATUS_COLOR[status], rune }])),
-    // The user's own score, on the colour scale every realm shares
-    myRatingColor: r => (r && ratingColor(r)) || C.textDim,
   }
   realm.styles = createStyles(realm)
   realm.list = createListSetup(realm)

@@ -62,7 +62,7 @@ export default function Dashboard({ isCompact = false }) {
   const exclude = useMemo(() => new Set((pool.data || NONE).filter(m => findEntry(itemKind(m), m.id)).map(m => m.id)), [pool.data, findEntry])
   const avoidKeys = useMemo(() => new Set(entries.flatMap(e => franchiseKeys(e.title))), [entries])
   // Waits for your list, so the first draw already leaves it out
-  const picks = useExplorePicks({ pool: pool.data, ready: state !== 'loading', memoryKey: `${short}:explore`, exclude, avoidKeys, keysOf: exploreKeys, weightOf: exploreWeight })
+  const picks = useExplorePicks({ pool: pool.data, ready: state !== 'loading', known: state !== 'error', memoryKey: `${short}:explore`, exclude, avoidKeys, keysOf: exploreKeys, weightOf: exploreWeight })
 
   const boxes = {
     trending: useBox(trending, toItem), recent: useBox(recent, toItem), liked,

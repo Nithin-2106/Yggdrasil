@@ -8,6 +8,9 @@ import { today } from '../story/storyModel'
 
 const num = v => Number(v) || 0
 
+/** AniList: no more is coming. One on a break, or not out yet, hasn't ended. */
+export const hasEnded = status => status === 'FINISHED' || status === 'CANCELLED'
+
 /**
  * Your place: { current, total, season, pct, seasonNo }. A show whose season
  * you follow counts that season's episodes (pct is still of the whole show).

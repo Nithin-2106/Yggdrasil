@@ -55,9 +55,9 @@ export function RealmSwitch({ value, onChange }) {
 }
 
 /** A cover that falls back to its realm's rune when missing or broken. */
-export function Cover({ src, srcSet, realm, className = '' }) {
+export function Cover({ src, srcSet, realm }) {
   return (
-    <span className={`sg-cover ${className}`} style={{ '--c': REALM_META[realm]?.accent }}>
+    <span className="sg-cover" style={{ '--c': REALM_META[realm]?.accent }}>
       <i aria-hidden="true">{REALM_META[realm]?.rune}</i>
       {src && <img key={src} src={src} srcSet={srcSet} sizes={srcSet ? '300px' : undefined} alt="" loading="lazy" decoding="async" onError={e => { e.currentTarget.hidden = true }} onLoad={e => { e.currentTarget.hidden = false }} />}
     </span>

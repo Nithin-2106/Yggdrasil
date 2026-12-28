@@ -52,7 +52,7 @@ export function useAnilistDash({ fetchBoard, toItem, loadLiked, list, find, memo
   const picks = useExplorePicks({
     pool: data?.explore || null,
     // Waits for your list, so the first draw already leaves it out
-    ready: list.state !== 'loading',
+    ready: list.state !== 'loading', known: list.state !== 'error',
     memoryKey, exclude, avoidKeys, keysOf: exploreKeys, weightOf: exploreWeight,
   })
   const explore = useMemo(() => picks.items.map(toItem), [picks.items, toItem])

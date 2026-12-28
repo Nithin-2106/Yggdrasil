@@ -55,6 +55,12 @@ describe('choosing between titles', () => {
     const started = entry(10, null, ['Drama'], { status: 'Watching', episodes: { current: 6, total: 12 } })
     expect(run([title(10), title(11)], { entries: [...LIST, started] }).cards[0].left).toBe(144)
   })
+  it('puts one you are all caught up with behind', () => {
+    const upToDate = entry(10, null, ['Drama'], { status: 'Watching', episodes: { current: 12, total: 12 } })
+    const { best, cards } = run([title(10, { score: 8 }), title(11, { score: 7.5 })], { entries: [...LIST, upToDate] })
+    expect(best.t.id).toBe('11')
+    expect(cards.find(c => c.t.id === '10').bad).toContain('You’re all caught up with it')
+  })
   it('counts the seasons before the one you are in', () => {
     const seasons = [{ season_number: 0, episode_count: 9 }, { season_number: 1, episode_count: 6 }, { season_number: 2, episode_count: 6 }]
     const started = entry(10, null, ['Drama'], { status: 'Watching', season: { current: 2 }, episodes: { current: 2, total: 6 } })

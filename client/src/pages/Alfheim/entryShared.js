@@ -11,13 +11,3 @@ export const STATUS_CONFIG = {
   'On Hold':       { color: STATUS_COLOR['On Hold'],      rune: 'ᛁ' },
 }
 
-// Episode progress for display. `total` is only trusted when positive; with an
-// unknown total but some episodes watched, there is still progress to show,
-// just no percentage.
-export function episodeProgress(episodes) {
-  const current = Number(episodes?.current) || 0
-  const total   = Number(episodes?.total) || 0
-  if (total > 0) return { current, total, pct: Math.min(100, (current / total) * 100) }
-  if (current > 0) return { current, total: null, pct: null }
-  return null
-}

@@ -11,6 +11,7 @@ import { compareWithHref } from '../../utils/compare'
 import InfoView from '../../components/info/InfoView'
 import Episodes from '../../components/info/Episodes'
 import { InfoSkeleton, InfoLost } from '../../components/info/InfoStates'
+import { hasEnded } from '../../components/info/progress'
 import { useProgress } from '../../components/info/useProgress'
 import { anilistDateToString, cleanDescription, orderCharacters, anilistTags, relatedTitles, howMany, votes } from '../../components/info/infoFormat'
 import { storyHref } from '../../components/featureTheme'
@@ -55,7 +56,7 @@ export default function InfoPage({ anilistId }) {
     useOwnEntry({ user, authLoading, anilistId, validId })
   const format = data && detectAnimeFormat(data), isFilm = format === 'Movie'
   const airing = data?.status === 'RELEASING'
-  const progress = useProgress(data && !isFilm && { counter: 'episodes', active: 'Watching', total: data.episodes, ongoing: airing, unit: 'Episode', verb: 'Watched' }, existing, myList)
+  const progress = useProgress(data && !isFilm && { counter: 'episodes', active: 'Watching', total: data.episodes, ongoing: !hasEnded(data.status), unit: 'Episode', verb: 'Watched' }, existing, myList)
 
   usePageTitle(data ? `${getTitle(data)} · Alfheim` : 'Alfheim')
 

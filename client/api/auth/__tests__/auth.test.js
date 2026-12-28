@@ -594,6 +594,16 @@ describe('Email codes', () => {
     expect((await call('verify-email', { email: details.email, code: first })).statusCode).toBe(201)
   })
 
+  it('emails that could not be sent do not use up the hourly limit', async () => {
+    mailbox.down = true
+    for (let i = 0; i < 8; i++) {
+      await call('register', details)
+      await EmailCode.updateOne({ email: details.email }, { lastSentAt: new Date(Date.now() - 61_000) })
+    }
+    mailbox.down = false
+    expect((await call('register', details)).statusCode).toBeLessThan(300)
+  })
+
   it('someone else registering the same email cannot finish the first sign-up', async () => {
     await call('register', details)
     const victimToken = signupTokens.get(details.email)

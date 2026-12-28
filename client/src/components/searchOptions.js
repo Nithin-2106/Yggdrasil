@@ -82,7 +82,8 @@ export function listOptions(q, titles, navigate, limit = 8) {
     .map(({ e }) => {
       const m = REALM_META[e._realm]
       const href = entryHref(e._realm, e) || `${m.path}?page=My%20List`
-      const prog = e.episodes?.current ?? e.chapters?.current
+      const film = e.tmdbKind === 'movie' || e.format === 'Movie'
+      const prog = !film && (e.episodes?.current ?? e.chapters?.current)
       const total = e.episodes?.total ?? e.chapters?.total
       return {
         key: `t-${e._realm}-${e._id}`,

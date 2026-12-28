@@ -53,10 +53,11 @@ function historyEventsFor(realm: Realm, beforeIn: object | null, afterIn: object
   // Only naming the season (or going back to the whole show) isn't a new one.
   const s0 = seasonOf(before)
   const s1 = seasonOf(after)
-  const newSeason = hasTmdbKind(realm) && s0 != null && s1 != null && s0 !== s1
-  const p0 = newSeason ? 0 : progressOf(realm, before)
+  const seasons = hasTmdbKind(realm) && s0 != null && s1 != null ? s1 - s0 : 0
+  const p0 = seasons > 0 ? 0 : progressOf(realm, before)
   const p1 = progressOf(realm, after)
-  if (p1 !== p0 && !(past.past && !p0)) events.push({ ...b, kind: 'progress', from: p0, to: p1, at })
+  // Back in an earlier season, its episodes aren't watched again
+  if (p1 !== p0 && seasons >= 0 && !(past.past && !p0)) events.push({ ...b, kind: 'progress', from: p0, to: p1, at })
   if (before.status !== after.status) events.push({ ...b, ...past, kind: 'status', from: before.status ?? null, to: after.status ?? null, at })
   const r0 = typeof before.rating === 'number' ? before.rating : null
   const r1 = typeof after.rating === 'number' ? after.rating : null
@@ -81,11 +82,44 @@ export function changedAt(header: unknown, now = Date.now()): number {
   return t <= now && t > now - 90 * 86400000 ? t : now
 }
 
+// An Undo, or a number put right soon after: the line it corrects is changed or
+// taken out, so what never happened isn't told or counted. Returns the events
+// still to be written.
+async function takeBack(realm: Realm, before: Doc, after: Doc, events: Record<string, unknown>[], t: number) {
+  const lastOf = async (kind: 'progress' | 'status') => {
+    const [ev] = await HistoryEvent.find({ userId: after.userId, entryId: after._id, kind }).sort({ at: -1 }).limit(1).lean()
+    return ev && t - ev.at.getTime() < 86400000 ? ev : null
+  }
+  const left: Record<string, unknown>[] = []
+  for (const e of events) {
+    if (e.kind === 'progress' && Number(e.to) < Number(e.from)) {
+      const last = await lastOf('progress')
+      if (last && last.to === e.from && Number(last.from) <= Number(e.to)) {
+        if (last.from === e.to) await HistoryEvent.deleteOne({ _id: last._id })
+        else await HistoryEvent.updateOne({ _id: last._id }, { to: e.to as number })
+        continue
+      }
+    } else if (e.kind === 'status') {
+      const last = await lastOf('status')
+      if (last && last.to === e.from && last.from === e.to) { await HistoryEvent.deleteOne({ _id: last._id }); continue }
+    }
+    left.push(e)
+  }
+  const season = (d: Doc) => (d.season as { current?: number } | undefined)?.current ?? 0
+  if (hasTmdbKind(realm) && season(after) && season(after) < season(before)) {
+    const last = await lastOf('progress')
+    if (last && last.from === 0 && last.to === progressOf(realm, before)) await HistoryEvent.deleteOne({ _id: last._id })
+  }
+  return left
+}
+
 export async function recordHistory(realm: Realm, before: object | null, after: object, t = Date.now()) {
   try {
     // One save can make several events: a millisecond apart, so paging by time
     // never splits them and they keep their order (newest last).
-    const events = historyEventsFor(realm, before, after, new Date(t)).map((e, i) => ({ ...e, at: new Date(t + i) }))
+    const made = historyEventsFor(realm, before, after, new Date(t))
+    const kept = before ? await takeBack(realm, before as Doc, after as Doc, made, t) : made
+    const events = kept.map((e, i) => ({ ...e, at: new Date(t + i) }))
     if (events.length) await HistoryEvent.insertMany(events, { ordered: false })
   } catch (err) {
     console.error('History write failed:', err)

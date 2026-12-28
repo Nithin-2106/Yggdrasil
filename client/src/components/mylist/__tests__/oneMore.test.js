@@ -39,6 +39,9 @@ describe('the + in My List', () => {
     expect(unsure.patch).toBeUndefined()
     expect(unsure.text).toMatch(/Couldn’t check Signal/)
   })
+  it('takes a title on a break for unfinished', async () => {
+    expect(await askAniList(async () => ({ chapters: 40, status: 'HIATUS' }))({ anilistId: 5 })).toEqual({ total: 40, ongoing: true })
+  })
   it('reads AniList’s answer', async () => {
     expect(await askAniList(async () => ({ episodes: 24, status: 'FINISHED' }))({ anilistId: '5' })).toEqual({ total: 24, ongoing: false })
     expect(await askAniList(async () => ({ chapters: null, status: 'RELEASING' }))({ anilistId: 5 })).toEqual({ total: null, ongoing: true })

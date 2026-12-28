@@ -179,7 +179,8 @@ export function stepPatch(part, mine, entry, { ends = true, seasons = null } = {
 
 /** …when you set out on a part, or (whole) have seen all of it. */
 export function beginPatch(part, entry, { whole = false, seasons = null } = {}) {
-  const n = part.n ?? null
+  // Without a count of its own, the total you typed stays
+  const n = part.n ?? (part.season == null ? entry?.[counterKey(part)]?.total : null) ?? null
   const count = { current: whole ? n || 0 : 0, total: n }
   const season = part.season == null ? {} : { season: { current: part.season, total: seasons } }
   if (whole) return { ...finishing(entry), [counterKey(part)]: count }

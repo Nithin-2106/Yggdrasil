@@ -175,6 +175,11 @@ for (const realm of REALMS) {
       const adds = main.getByRole('button', { name: `to ${plan}` })
       const onList = main.locator('.pr-tally button')
       await expect(onList).toContainText('0')
+      if (realm.personId < 80000) { // TMDB: none for a title of the other realm
+        const rows = await main.locator('tbody tr').count()
+        await expect(adds.first()).toBeVisible()
+        expect(await adds.count()).toBeLessThan(rows)
+      }
       await expect(onList).toBeDisabled()
 
       const title = (await adds.first().getAttribute('aria-label')).replace(/^Add | to Plan to \w+$/g, '')

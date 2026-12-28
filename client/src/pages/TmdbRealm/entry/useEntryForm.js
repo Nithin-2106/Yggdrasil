@@ -5,7 +5,7 @@ import { useNavigate, useLocation } from 'react-router-dom'
 import axios from 'axios'
 import { useAuth } from '../../../context/AuthContext'
 import { IMG_BASE, todayInputDate, normKind } from '../entryShared'
-import { safeHttpUrl } from '../../../utils/safeUrl'
+import { safeCoverUrl } from '../../../utils/safeUrl'
 import { fetchTvSlim } from '../../../utils/tmdbSearch'
 import { useMyList } from '../myListStore'
 import { initialEntryForm, applyStatus, applySeason, formError, keepEdits, realSeasons } from './entryForm'
@@ -76,7 +76,7 @@ export function useEntryForm({ tmdbData, existingEntry: existingProp, kind, onCo
   // A typed cover must be a web address that actually loads an image.
   const [coverBroken, setCoverBroken] = useState(false)
   const coverTyped = coverOverride.trim()
-  const coverClean = coverTyped ? safeHttpUrl(coverTyped) : null
+  const coverClean = coverTyped ? safeCoverUrl(coverTyped) : null
   const coverSrc = coverTyped ? (coverClean || '') : form.coverImage
   // Offered when the cover isn't TMDB's poster (at any size)
   const canRestorePoster = !!tmdbPoster && !(coverSrc || '').endsWith(tmdb.poster_path)
@@ -174,7 +174,8 @@ export function useEntryForm({ tmdbData, existingEntry: existingProp, kind, onCo
     if (!confirmDelete) { setConfirm(true); return }
     setDeleting(true)
     try {
-      await axios.delete(`${API}/${existingEntry._id}`)
+      // (gone already, from another device: that's what was asked for)
+      await axios.delete(`${API}/${existingEntry._id}`).catch(err => { if (err.response?.status !== 404) throw err })
       myList.removeLocal(existingEntry._id)
       myList.announceRemoval(existingEntry)
       onDeleted()

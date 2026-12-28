@@ -12,7 +12,7 @@ import {
   getCover,
 } from '../../../utils/anilistAnimeSearch'
 import { upsertEntry, reloadList, removeEntryLocal, restoreEntry, showUndo, resolveId, useAnimeList } from '../listStore'
-import { safeHttpUrl } from '../../../utils/safeUrl'
+import { safeCoverUrl } from '../../../utils/safeUrl'
 import { API, DISCARD_PROMPT, todayString, buildForm as buildFormFor, applyStatus, formFieldError, keepEdits } from './entryForm'
 
 export function useEntryForm({ animeData, existingEntry: existingProp, onClose, onSaved, onDeleted, onFoundExisting }) {
@@ -44,7 +44,7 @@ export function useEntryForm({ animeData, existingEntry: existingProp, onClose, 
   // A typed cover must be a web address that actually loads an image.
   const [coverBroken, setCoverBroken] = useState(false)
   const coverTyped = coverOverride.trim()
-  const coverClean = coverTyped ? safeHttpUrl(coverTyped) : null
+  const coverClean = coverTyped ? safeCoverUrl(coverTyped) : null
   const coverSrc = coverTyped ? (coverClean || '') : form.coverImage
 
   // Offered when the cover isn't AniList's own
@@ -162,7 +162,8 @@ export function useEntryForm({ animeData, existingEntry: existingProp, onClose, 
     setDeleting(true)
     try {
       const id = resolveId(existingEntry)
-      await axios.delete(`${API}/${id}`)
+      // (gone already, from another device: that's what was asked for)
+      await axios.delete(`${API}/${id}`).catch(err => { if (err.response?.status !== 404) throw err })
       // The shared list's copy is the freshest (a quick status change may
       // have happened since this form opened); Undo puts that back
       const removed = removeEntryLocal(id) || existingEntry

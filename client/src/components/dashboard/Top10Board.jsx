@@ -321,11 +321,7 @@ export default function Top10Board({ adapter, showUndo, isCompact }) {
       ) : status === 'error' ? (
         <LoadError region={region} onRetry={retry} isCompact={isCompact} />
       ) : (
-        <HorizontalScroll label={labels.title}
-          memoryKey={adapter.railMemoryKey}
-          isCompact={isCompact}
-          gap="6px" paddingTop="18px" paddingBottom="6px"
-        >
+        <HorizontalScroll label={labels.title} memoryKey={adapter.railMemoryKey}>
           {entries.map((entry, i) => (
             <Top10Card
               // Keyed by title, so a moved poster keeps its open menu and focus

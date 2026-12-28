@@ -68,18 +68,19 @@ export function reviewOf({ lists, events, year, first }) {
   for (const e of finished) for (const g of e.genres || []) genres.set(g, (genres.get(g) || 0) + 1)
   const months = Array.from({ length: 12 }, (_, n) => ({ n, titles: finished.filter(e => doneAt(e).getMonth() === n).sort(best) }))
   const [busiest, runnerUp] = [...months].sort((a, b) => b.titles.length - a.titles.length)
+  // What you logged that year. A history that began later, or couldn't be read,
+  // knows only a part of it: then at least what the titles you finished hold
+  const whole = !!events && !!first && new Date(first) <= new Date(year, 0, 2)
+  const unitsIn = (k, done) => {
+    const logged = totals((events || []).filter(e => e.realm === k))[REALM_META[k].unit]
+    return whole ? logged : Math.max(logged, done.reduce((n, e) => n + (isFilm(e) ? 0 : totalOf(e)), 0))
+  }
   const realms = Object.fromEntries(REALM_KEYS.map(k => {
     const done = finished.filter(e => e.realm === k)
-    return [k, { finished: done.length, added: added.filter(e => e.realm === k).length, mean: mean(done), units: done.reduce((n, e) => n + (isFilm(e) ? 0 : totalOf(e)), 0) }]
+    return [k, { finished: done.length, added: added.filter(e => e.realm === k).length, mean: mean(done), units: unitsIn(k, done) }]
   }))
-  // What you logged that year. A history that began later knows only a part of
-  // it: then at least what the titles you finished hold
-  const logged = totals(events || []), whole = !!first && new Date(first) <= new Date(year, 0, 2)
-  const atLeast = (n, held) => (whole ? n : Math.max(n, held))
-  const units = {
-    episodes: atLeast(logged.episodes, REALM_KEYS.filter(k => REALM_META[k].unit === 'episodes').reduce((n, k) => n + realms[k].units, 0)),
-    chapters: atLeast(logged.chapters, realms.manga.units),
-  }
+  const all = unit => REALM_KEYS.filter(k => REALM_META[k].unit === unit).reduce((n, k) => n + realms[k].units, 0)
+  const units = { episodes: all('episodes'), chapters: all('chapters') }
 
   return {
     finished, added, months, realms, units,

@@ -42,6 +42,7 @@ describe('year in review', () => {
     expect(units([ev(a, 11, 20, 0, 3)], '2026-12-19T12:00:00Z')).toBe(12)
     expect(units([ev(a, 11, 20, 0, 30)], '2026-12-19T12:00:00Z')).toBe(30)
     expect(units([ev(a, 11, 20, 0, 3)], '2025-12-19T12:00:00Z')).toBe(3)
+    expect(units(null, null)).toBe(12) // it couldn't be read
   })
 
   it('names the title that filled the fullest day, however many presses it took', () => {
