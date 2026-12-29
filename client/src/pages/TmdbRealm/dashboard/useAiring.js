@@ -55,11 +55,12 @@ export function useAiring(dramas, enabled) {
     return () => { cancelled = true; clearTimeout(timer) }
   }, [idsKey, enabled, attempt])
 
-  const retry = () => { setError(false); setAsked(false); setAttempt(n => n + 1) }
+  const retry = useCallback(() => { setError(false); setAsked(false); setAttempt(n => n + 1) }, [])
   const of = useCallback(entry => {
     const next = kindOf(entry) === 'tv' ? airing[entry.tmdbId] : null
     const at = dayOf(next)
     return at ? [{ ep: next.episode_number, season: next.season_number, at, timed: false }] : NONE
   }, [airing])
-  return { of, state: !idsKey || soon ? 'ready' : !asked ? 'loading' : error ? 'error' : 'ready', retry }
+  const state = !idsKey || soon ? 'ready' : !asked ? 'loading' : error ? 'error' : 'ready'
+  return useMemo(() => ({ of, state, retry }), [of, state, retry])
 }

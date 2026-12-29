@@ -4,9 +4,9 @@
 import { C, FONT } from './theme'
 import { makeCorners } from '../../components/corners'
 
-export function ElvenStar({ size = 18, color = C.gold, strokeWidth = 1.6, style }) {
+export function ElvenStar({ size = 18, color = C.gold, strokeWidth = 1.6 }) {
   return (
-    <svg width={size} height={size} viewBox="0 0 48 48" aria-hidden="true" style={{ flexShrink: 0, ...style }}
+    <svg width={size} height={size} viewBox="0 0 48 48" aria-hidden="true" style={{ flexShrink: 0 }}
       fill="none" stroke={color} strokeWidth={strokeWidth} strokeLinejoin="round">
       <path d="M24 3l4.2 13.2L41 10l-6.2 12.8L48 24l-13.2 1.2L41 38l-12.8-6.2L24 45l-4.2-13.2L7 38l6.2-12.8L0 24l13.2-1.2L7 10l12.8 6.2z" transform="translate(4.3 4.3) scale(.82)" />
       <circle cx="24" cy="24" r="5.5" />

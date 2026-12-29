@@ -129,7 +129,7 @@ function reasons(c, all, read) {
   if (entry && left && left < t.minutes && entry.status !== 'Completed') good.push(`You’ve already started, with ${hours(left)} to go`)
   if (t.state === 'finished' && !t.film && rivals.some(o => o.t.state !== 'finished')) good.push('The whole story is out')
   if (c.novelty >= 0.75) good.push(`Not your usual: you rarely ${read} ${listed(t.genres.slice(0, 2))}`)
-  if (taste?.dropped.length) bad.push(`You’ve dropped ${taste.dropped[0].times} ${taste.dropped[0].genre} titles`)
+  if (taste?.dropped.length) bad.push(`You’ve dropped or turned away ${taste.dropped[0].times} ${taste.dropped[0].genre} titles`)
   else if (taste?.cool.length) bad.push(`You tend to score ${listed(taste.cool.slice(0, 2))} lower`)
   if (t.state === 'running') bad.push('The story isn’t finished yet')
   if (t.state === 'stopped') bad.push('It stopped, perhaps without an ending')

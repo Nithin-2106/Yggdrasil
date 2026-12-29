@@ -117,7 +117,7 @@ function Voyage({ realm, story, list }) {
     let added = 0
     setAdding('busy')
     try {
-      for (const p of wanted) if (await list.create(p, {})) added++
+      for (const p of wanted) if (await list.create(p)) added++
       setAdding(story.seasons ? 'Added to your plan.' : `${added} ${added === 1 ? 'part' : 'parts'} added to your plan.`)
     } catch { setAdding(added ? `Added ${added} of ${wanted.length}. The rest couldn’t be saved.` : 'That couldn’t be saved. Check your connection and try again.') }
   }

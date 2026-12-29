@@ -71,9 +71,10 @@ export function headline(story, voyage, signedIn) {
   if (!signedIn) return `${total} ${total === 1 ? 'shore' : 'shores'} in this story.`
   if (voyage.done === total) return 'You’ve sailed the whole story.'
   const here = chosenOf(story.parts[voyage.here], voyage.places[voyage.here])
+  const over = voyage.states[voyage.here] === 'f' || voyage.places[voyage.here].some(p => p.off) // no part left that you want
   const where = voyage.passed.length ? `You sailed past ${story.parts[voyage.passed[0]][0].label}.`
-    : voyage.states[voyage.here] === 'w' ? `Now at ${here.label}.` : `Next is ${here.label}.`
-  return `${voyage.done} of ${total} shores reached. ${where}`
+    : voyage.states[voyage.here] === 'w' ? `Now at ${here.label}.` : over ? '' : `Next is ${here.label}.`
+  return `${voyage.done} of ${total} shores reached. ${where}`.trim()
 }
 
 /** "Plan the 3 parts you’re missing", or '' when there are none. */

@@ -5,8 +5,10 @@
 //   { name, type, kind?, one, many }   'Korean', 'Kdrama'; `kind` is what to
 //                                      search and stored with each slot
 import { searchTmdb } from '../../../utils/tmdbSearch'
-import { itemKind } from '../../../utils/tmdbRules'
+import { readAdult } from '../../../utils/adultPref'
+import { itemKey, itemKind } from '../../../utils/tmdbRules'
 import { tmdbImg, itemTitle, itemYear } from '../entryShared'
+import { eroticKeys } from '../tmdb'
 import { useDialog } from '../useDialog'
 import { PosterLink, Cover, ResultCover, SearchError, LoadError, RegionTabs } from './Top10Parts'
 
@@ -44,7 +46,9 @@ export function createTop10({ C, short, rules, words, typeColor, detectType, isR
     // Tab-locked: the Korean Top 10 can only ever surface Korean results
     search: async (q, region) => {
       const { kind, type } = tab(region)
-      const res = (await searchTmdb(q, kind || 'tv', rules)).filter(item => isRealmItem(item, true))
+      // "No 18+", as on the Search page: TMDB marks few titles itself
+      const erotic = readAdult() === 'no' ? await eroticKeys(rules).catch(() => new Set()) : new Set()
+      const res = (await searchTmdb(q, kind || 'tv', rules)).filter(item => isRealmItem(item, true) && !erotic.has(itemKey({ tmdbKind: kind || 'tv', id: item.id })))
       return kind ? res : res.filter(item => detectType(item) === type)
     },
     resultId:    item => item.id,

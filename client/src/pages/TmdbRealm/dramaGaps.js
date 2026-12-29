@@ -5,7 +5,8 @@
 // Resolves { nextUp, skipped, totals, checked, failed }.
 import { withCache } from '../../utils/apiCache'
 import { safeFetch, fetchTvSlim, mapLimit } from '../../utils/tmdbSearch'
-import { kindOf, tmdbImg, itemTitle, itemDate, itemYear, localDay } from './entryShared'
+import { isoDay } from '../../utils/releaseDates'
+import { kindOf, tmdbImg, itemTitle, itemDate, itemYear } from './entryShared'
 
 const TMDB_BASE = '/api/tmdb'
 const TTL = 30 * 60 * 1000
@@ -106,7 +107,7 @@ export async function runDramaGaps(entries, { onProgress, signal } = {}) {
         item: part,
         note: col.name || undefined,
       }
-      if (!date || date > localDay()) node.status = 'NOT_YET_RELEASED'
+      if (!date || date > isoDay()) node.status = 'NOT_YET_RELEASED'
       // After the last one you finished: next up. Otherwise it came before a
       // film you watched, so it was skipped.
       if (!date || !latest.releaseDate || date > latest.releaseDate) {
@@ -130,7 +131,7 @@ function seriesRow(entry, tv) {
   const savedSeasons = Number(entry.season?.total) || 0
   // The newest season that has started: TMDB lists announced ones too
   const tmdbSeasons = Array.isArray(tv?.seasons)
-    ? Math.max(0, ...tv.seasons.filter(s => s.air_date && s.air_date <= localDay()).map(s => s.season_number))
+    ? Math.max(0, ...tv.seasons.filter(s => s.air_date && s.air_date <= isoDay()).map(s => s.season_number))
     : Number(tv?.number_of_seasons) || 0
   const oldTotal = Number(entry.episodes?.total) || null
   // A tracked season counts that season's episodes; otherwise the whole show

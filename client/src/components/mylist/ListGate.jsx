@@ -46,7 +46,7 @@ export default function ListGate({ realm, look: { C, STATUS_COLOR, Emblem } }) {
           </li>
           <li>
             <span className="lg-marks" aria-hidden="true">{marks.map(([key, rune]) => <i key={key} style={{ '--sc': STATUS_COLOR[key] || C.text }}>{rune}</i>)}</span>
-            <div><h3>Know where things stand</h3><p>{meta.active}, completed, planned, on hold or dropped, each with its own rune.</p></div>
+            <div><h3>Know where things stand</h3><p>{meta.active}, planned, completed or put aside, each with its own rune.</p></div>
           </li>
         </ul>
       </section>

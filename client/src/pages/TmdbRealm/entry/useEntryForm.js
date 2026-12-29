@@ -4,7 +4,9 @@ import { useState, useMemo, useRef, useCallback, useEffect } from 'react'
 import { useNavigate, useLocation } from 'react-router-dom'
 import axios from 'axios'
 import { useAuth } from '../../../context/AuthContext'
-import { IMG_BASE, todayInputDate, normKind } from '../entryShared'
+import { changedFields } from '../../../utils/changedFields'
+import { isoDay } from '../../../utils/releaseDates'
+import { IMG_BASE, normKind } from '../entryShared'
 import { safeCoverUrl } from '../../../utils/safeUrl'
 import { fetchTvSlim } from '../../../utils/tmdbSearch'
 import { useMyList } from '../myListStore'
@@ -108,7 +110,7 @@ export function useEntryForm({ tmdbData, existingEntry: existingProp, kind, onCo
   const autoFilled = useRef({})
   // A date you pick yourself is yours: changing the status leaves it alone
   const setDate = (key, value) => { delete autoFilled.current[key]; set(key, value || null) }
-  const setStatus = (newStatus) => setForm(applyStatus(form, newStatus, autoFilled.current, todayInputDate()))
+  const setStatus = (newStatus) => setForm(applyStatus(form, newStatus, autoFilled.current, isoDay()))
 
   const addPlat = () => {
     if (!platName.trim()) return
@@ -137,7 +139,7 @@ export function useEntryForm({ tmdbData, existingEntry: existingProp, kind, onCo
       // The offline outbox's own marker isn't part of the entry
       delete payload.pendingSync
       const res = existingEntry?._id
-        ? await axios.put(`${API}/${existingEntry._id}`, payload)
+        ? await axios.put(`${API}/${existingEntry._id}`, changedFields(payload, existingEntry))
         : await axios.post(API, payload)
       const saved = res?.data && res.data._id ? res.data : null
       if (saved) myList.upsert(saved)

@@ -1,7 +1,7 @@
 // The add/edit form's pure rules: the starting values, what a status or
 // season change does to the form, and the checks before saving (no React
 // here, so they can be unit-tested).
-import { todayInputDate } from '../entryShared'
+import { isoDay } from '../../../utils/releaseDates'
 
 // The fields the user edits in the form
 const EDITABLE = ['type', 'format', 'coverImage', 'status', 'rating', 'season', 'episodes', 'rewatchCount', 'dateStarted', 'dateCompleted', 'review', 'platforms', 'customTags']
@@ -20,7 +20,7 @@ export const realSeasons = seasons => (seasons || [])
 
 // How many seasons there are to watch: TMDB lists announced ones too, long
 // before they air. Never fewer than the one being watched.
-export function seasonCount(seasons, picked = 0, today = todayInputDate()) {
+export function seasonCount(seasons, picked = 0, today = isoDay()) {
   const out = realSeasons(seasons).filter(s => (s.air_date ? s.air_date <= today : s.episode_count > 0))
   return Math.max(out.length, Number(picked) || 0)
 }

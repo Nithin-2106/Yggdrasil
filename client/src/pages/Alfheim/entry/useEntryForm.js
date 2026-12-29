@@ -12,6 +12,7 @@ import {
   getCover,
 } from '../../../utils/anilistAnimeSearch'
 import { upsertEntry, reloadList, removeEntryLocal, restoreEntry, showUndo, resolveId, useAnimeList } from '../listStore'
+import { changedFields } from '../../../utils/changedFields'
 import { safeCoverUrl } from '../../../utils/safeUrl'
 import { API, DISCARD_PROMPT, todayString, buildForm as buildFormFor, applyStatus, formFieldError, keepEdits } from './entryForm'
 
@@ -112,7 +113,7 @@ export function useEntryForm({ animeData, existingEntry: existingProp, onClose, 
     try {
       const payload = { ...form, platforms, coverImage: coverSrc, rating: form.rating ? Number(form.rating) : null }
       const res = existingEntry?._id
-        ? await axios.put(`${API}/${resolveId(existingEntry)}`, payload)
+        ? await axios.put(`${API}/${resolveId(existingEntry)}`, changedFields(payload, existingEntry))
         : await axios.post(API, payload)
       // Every card, badge and count in the realm follows the saved entry
       if (res?.data?._id) upsertEntry(res.data)

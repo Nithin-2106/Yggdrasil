@@ -90,7 +90,8 @@
   .se-panel { margin: 0 14px; }
   .se-fields { gap: 12px 10px; }
   .se-foot { flex-wrap: wrap; gap: 6px 16px; }
-  .se-views { scrollbar-width: none; }
+  /* (one row of two or three, not My List's rows of four) */
+  .se .se-views { grid-template-columns: none; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); scrollbar-width: none; }
   .se .se-views button { padding: 0 11px; gap: 7px; font-size: 13.5px; }
   .se-found { padding: 10px 14px; }
   .se-found .yf-pop { flex: 0 0 128px; }

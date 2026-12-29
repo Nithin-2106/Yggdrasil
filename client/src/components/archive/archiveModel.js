@@ -96,13 +96,14 @@ const MAX_ROUNDS = 3
  * The next batch of a view. `prev` is { items, cursor }; the cursor is the
  * source's own. Resolves { items, cursor, done, added }. Rejects only when
  * nothing new loaded: a later page failing keeps what came before it.
+ * `enough`: how many new titles will do.
  */
-export async function loadBatch(source, view, prev, signal) {
+export async function loadBatch(source, view, prev, signal, enough = MIN_NEW) {
   const seen = new Set(prev.items.map(i => i.key))
   const added = []
   let { cursor } = prev
   let done = false
-  for (let round = 0; round < MAX_ROUNDS && added.length < MIN_NEW && !done; round++) {
+  for (let round = 0; round < MAX_ROUNDS && added.length < enough && !done; round++) {
     let page
     try {
       page = await source.loadPage(view, cursor, signal)

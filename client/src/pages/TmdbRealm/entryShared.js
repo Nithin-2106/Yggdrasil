@@ -6,13 +6,6 @@ import { GENRE_NAME } from './tmdb'
 // Editable in the modal so a mis-detected format can be corrected
 export const FORMATS = ['Series', 'Movie', 'Special']
 
-// Today as the date inputs store it ('YYYY-MM-DD', local calendar day)
-export function todayInputDate() {
-  const d = new Date()
-  const pad = n => String(n).padStart(2, '0')
-  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`
-}
-
 // ── Navigation ────────────────────────────────────────────────────────────────
 // Relative link target for a title's Info page (keeps the realm's path).
 // Films carry `&kind=movie`; no kind means a series.
@@ -66,13 +59,4 @@ export function quickAddPayload(item, kind, status, rules = ASIAN) {
 const SERVER_FIELDS = new Set(['_id', 'userId', 'updatedAt', '__v', 'id', 'pendingSync'])
 export function restorable(entry) {
   return Object.fromEntries(Object.entries(entry || {}).filter(([k, v]) => !SERVER_FIELDS.has(k) && v !== undefined))
-}
-
-// ── Air dates ─────────────────────────────────────────────────────────────────
-// TMDB air dates are plain 'YYYY-MM-DD' days; compared as local calendar days.
-export function localDay(offsetDays = 0) {
-  const d = new Date()
-  d.setDate(d.getDate() + offsetDays)
-  const pad = n => String(n).padStart(2, '0')
-  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`
 }

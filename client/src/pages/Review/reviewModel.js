@@ -17,7 +17,7 @@ const doneAt = e => (e.status === 'Completed' ? calendarDate(e.dateCompleted) : 
 export function yearsOf(lists, first, now = new Date()) {
   const set = new Set([now.getFullYear()])
   if (first) set.add(yearOf(first))
-  for (const e of Object.values(lists).flat()) for (const y of [yearOf(e.createdAt), yearOf(doneAt(e))]) if (y && y <= now.getFullYear()) set.add(y)
+  for (const e of Object.values(lists).flat()) for (const y of [yearOf(e.createdAt), yearOf(doneAt(e))]) if (y > 1900 && y <= now.getFullYear()) set.add(y)
   return [...set].sort((a, b) => a - b)
 }
 

@@ -2,6 +2,8 @@ import { useCallback, useEffect, useState } from 'react'
 import { useAuth } from '../context/AuthContext'
 import { EXPLORE_COUNT, pickExplore, readExploreMemory, recallExplore, writeExploreMemory } from '../utils/explorePick'
 
+const NONE = []
+
 /**
  * The Explore rail's titles (see utils/explorePick).
  *   pool       the realm's Explore pool (null while it loads)
@@ -44,5 +46,5 @@ export function useExplorePicks({ pool, ready, known, memoryKey: baseKey, exclud
   }, [exclude, avoidKeys, keysOf, weightOf])
 
   const current = state.pool === pool && state.key === memoryKey
-  return { items: current ? state.items : [], ready: !!(ready && pool && current), refresh }
+  return { items: current ? state.items : NONE, ready: !!(ready && pool && current), refresh }
 }

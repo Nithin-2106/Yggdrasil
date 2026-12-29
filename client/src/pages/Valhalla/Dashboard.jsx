@@ -32,11 +32,12 @@ export default function Dashboard({ isCompact = false }) {
   const { find, form, create } = useProfileList()
   const boxes = useAnilistDash({ fetchBoard: fetchMangaDashboard, toItem, loadLiked, list, find, memoryKey: 'val:explore' })
   const releases = useReleases(entries, state === 'ready'), { latest } = releases
+  const add = useCallback(m => create(m.part), [create])
   const behind = useCallback(entry => behindOf(entry, latest), [latest])
   return (
     <DashView
       realm="manga" look={look} words={words} list={list} find={find} boxes={boxes} airing={releases} behindOf={behind}
-      poster={anilistPoster} entryPoster={storedAnilistPosterProps} statusColor={STATUS_COLOR} form={form} source={source} add={m => create(m.part)}
+      poster={anilistPoster} entryPoster={storedAnilistPosterProps} statusColor={STATUS_COLOR} form={form} source={source} add={add}
       top10={<DashThemeContext.Provider value={VAL_DASH}><Top10Section isCompact={isCompact} /></DashThemeContext.Provider>}
       note={boxes.trending.state === 'loading' && <AniListBusyNote style={{ marginTop: 14 }} />}
     />

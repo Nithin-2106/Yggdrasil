@@ -2,7 +2,7 @@
 // lists that ahead of time, so the day is worked out from how often a title's
 // last chapters came out (MangaUpdates, see chaptersBehind.js).
 import { useCallback, useMemo } from 'react'
-import { askAgain, followedIds, useLatestChapters } from '../chaptersBehind'
+import { askAgain, followedIds, isOffline, useLatestChapters } from '../chaptersBehind'
 import { nextRelease } from '../releaseRhythm'
 
 const NONE = []
@@ -17,11 +17,8 @@ export function useReleases(entries, enabled) {
   }, [latest])
   const asked = ids.filter(id => latest[id])
   const some = asked.some(id => latest[id].last), failed = asked.some(id => latest[id].failed)
-  return {
-    latest, of,
-    // What is known already shows while the rest is still being asked for
-    state: some ? 'ready' : asked.length < ids.length ? 'loading' : failed ? 'error' : 'ready',
-    retry: useCallback(() => askAgain(ids), [ids]),
-    note: 'Expected days are worked out from each title’s last chapters.',
-  }
+  // What is known already shows while the rest is still being asked for
+  const state = some ? 'ready' : asked.length < ids.length ? (isOffline() ? 'error' : 'loading') : failed ? 'error' : 'ready'
+  const retry = useCallback(() => askAgain(ids), [ids])
+  return useMemo(() => ({ latest, of, state, retry, note: 'Expected days are worked out from each title’s last chapters.' }), [latest, of, state, retry])
 }

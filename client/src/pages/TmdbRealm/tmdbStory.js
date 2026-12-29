@@ -5,12 +5,13 @@ import { labelOf } from '../../components/story/storyModel'
 import { fetchRuntime, fetchTitle, filmRuntime } from './info/infoData'
 import { fetchCollection, sortParts } from './dramaGaps'
 import { realSeasons } from './entry/entryForm'
-import { itemTitle, itemYear, localDay, tmdbImg } from './entryShared'
+import { isoDay } from '../../utils/releaseDates'
+import { itemTitle, itemYear, tmdbImg } from './entryShared'
 
 /** Whether a title's own TMDB data says there is a story to map. */
 export const hasStory = (data, kind) => (kind === 'movie' ? !!data?.belongs_to_collection : realSeasons(data?.seasons).length > 1)
 
-export function seasonStory(show, realm, day = localDay()) {
+export function seasonStory(show, realm, day = isoDay()) {
   const seasons = realSeasons(show.seasons)
   const mins = show.episode_run_time?.[0] || show.last_episode_to_air?.runtime || 0
   const next = show.next_episode_to_air
@@ -37,7 +38,7 @@ export function countedSeasons(show, realm) {
   return { seasons: parts.map(p => ({ n: p.season, count: p.n, out: p.out })), ongoing: parts.some(p => p.ongoing) }
 }
 
-export function filmStory(collection, realm, word, runtimes = {}, day = localDay()) {
+export function filmStory(collection, realm, word, runtimes = {}, day = isoDay()) {
   const name = (collection.name || '').replace(/\s*(-|–)?\s*(the )?collection$/i, '').trim()
   return {
     name, origin: null, side: [],

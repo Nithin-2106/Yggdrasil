@@ -52,6 +52,11 @@ describe('loading a batch', () => {
     expect(res.items.map(i => i.key)).toEqual(['a', 'b'])
     expect(res).toMatchObject({ added: 2, done: true, cursor: 3 })
   })
+  it('stops at as many as were asked for', async () => {
+    const source = { loadPage: vi.fn(async () => ({ items: items('a', 'b'), cursor: 2, done: false })) }
+    expect(await loadBatch(source, view(), { items: [], cursor: null }, undefined, 2)).toMatchObject({ added: 2, cursor: 2 })
+    expect(source.loadPage).toHaveBeenCalledTimes(1)
+  })
   it('keeps what loaded when a later page fails', async () => {
     const source = { loadPage: vi.fn().mockResolvedValueOnce({ items: items('a'), cursor: 2, done: false }).mockRejectedValue(new Error('down')) }
     expect(await loadBatch(source, view(), { items: [], cursor: null })).toMatchObject({ added: 1, cursor: 2, done: false })

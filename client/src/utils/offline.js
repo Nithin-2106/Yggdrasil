@@ -135,7 +135,11 @@ function applyOutbox(list, ops, type) {
       if (!out.some(e => sameTitle(type, e, op.entry))) out = [op.entry, ...out]
     }
     else if (op.method === 'put') out = out.map(e => (e._id === op.id ? { ...e, ...op.data, updatedAt: op.at, pendingSync: true } : e))
-    else if (op.method === 'delete') out = out.filter(e => e._id !== op.id)
+    else if (op.method === 'delete') {
+      // An add that arrived unseen is in the list under its real id
+      const add = ops.find(o => o.method === 'post' && o.entry._id === op.id)
+      out = out.filter(e => e._id !== op.id && !(add && sameTitle(type, e, add.entry)))
+    }
   }
   return out
 }
@@ -172,7 +176,7 @@ async function answerRead(path, params, uid) {
 }
 
 // Coalesce with what's already waiting: edits to an entry made offline go
-// into its pending "add"; deleting it cancels the add altogether.
+// into its pending "add"; deleting it cancels an add that was never sent.
 function queue(ops, op) {
   if (op.method === 'put' && isOfflineId(op.id)) {
     // Already sent: flushOutbox knows its real id
@@ -181,7 +185,8 @@ function queue(ops, op) {
       ? { ...o, data: { ...o.data, ...op.data }, edits: { ...o.edits, ...op.data }, entry: { ...o.entry, ...op.data, updatedAt: op.at } }
       : o))
   }
-  if (op.method === 'delete' && isOfflineId(op.id) && ops.some(o => o.method === 'post' && o.entry._id === op.id)) {
+  // (one that may have arrived is sent again to learn its real id, then deleted)
+  if (op.method === 'delete' && isOfflineId(op.id) && ops.some(o => o.method === 'post' && o.entry._id === op.id && !o.sentAt)) {
     return ops.filter(o => !(o.id === op.id || (o.method === 'post' && o.entry._id === op.id)))
   }
   if (op.method === 'put') {
@@ -267,20 +272,18 @@ function withoutSent(ops, op) {
   const [first, ...rest] = ops
   if (JSON.stringify(first) === JSON.stringify(op)) return rest
   const realId = op.method === 'post' ? idMap[op.entry._id] : null
-  const follow = method => ({ method, type: op.type, path: `${op.path}/${realId}`, id: realId })
   if (first?.method === 'post' && op.method === 'post' && first.entry._id === op.entry._id) {
     // Added, then edited: what's left is an edit of the real entry
-    return realId ? [{ ...follow('put'), data: first.data, at: first.at }, ...rest] : rest
+    return realId ? [{ method: 'put', type: op.type, path: `${op.path}/${realId}`, id: realId, data: first.data, at: first.at }, ...rest] : rest
   }
-  // Added, then deleted before the add was answered
-  if (realId) return [{ ...follow('delete'), at: op.at }, ...ops]
   return ops // a newer version of the same edit: send that too
 }
 
 // An add can reach the server and its answer still be lost; sending it again
 // then finds the title already there. Returns that entry if it was made when
-// this add was sent (not on another device some other day), else null. An Undo
-// carries the title's original date, which then has to be the same.
+// this add was sent (not on another device some other day), else null. A later
+// try is dated when the title was added here; an Undo carries the title's
+// original date, which then has to be the same.
 async function alreadyAdded(op) {
   const idField = ID_FIELDS[op.type]
   if (op.data[idField] == null) return null
@@ -290,7 +293,8 @@ async function alreadyAdded(op) {
   const entry = Array.isArray(data) && data.find(e => !isOfflineId(e._id) && sameTitle(op.type, e, op.data))
   if (!entry) return null
   if (op.data.createdAt) return +new Date(entry.createdAt) === +new Date(op.data.createdAt) ? entry : null
-  return new Date(entry.createdAt) - new Date(op.sentAt || op.at) > -5 * 60000 ? entry : null
+  const made = +new Date(entry.createdAt)
+  return made === +new Date(op.at) || made - new Date(op.sentAt || op.at) > -5 * 60000 ? entry : null
 }
 
 /** Send everything saved offline. Safe to call any time. */
@@ -356,6 +360,8 @@ export function flushOutbox() {
         if (userId() !== uid) return null // signed out meanwhile: the outbox is gone
         let next = withoutSent(await readOutbox(uid), op)
         const realId = idMap[op.entry?._id]
+        // Later changes to it follow it to its real id, also after a reload
+        if (realId) next = next.map(o => (o.id === op.entry._id ? { ...o, id: realId, path: `${op.path}/${realId}` } : o))
         // (unless a newer edit, or a delete, was just put there for it)
         if (edits && next[0]?.id !== realId) next = [{ method: 'put', type: op.type, path: `${op.path}/${realId}`, id: realId, data: edits, at: op.entry.updatedAt }, ...next]
         await writeOutbox(uid, next)
@@ -434,7 +440,8 @@ export function installOffline() {
             await idbSet(prefix(uid) + cacheKey(path, params), { data: res.data })
           }
           // Changes still waiting to be sent show in what the server returns too
-          if (m && !m[2] && Array.isArray(res.data)) {
+          // (but alreadyAdded has to see what is really there)
+          if (!res.config._ygReplay && m && !m[2] && Array.isArray(res.data)) {
             const ops = await readOutbox(uid)
             if (ops.some(o => o.type === m[1])) res.data = pick(applyOutbox(res.data, ops, m[1]), m[1], params)
           }

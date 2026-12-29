@@ -1,8 +1,9 @@
 // When your anime air, for Alfheim's Dashboard
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { fetchAiring } from '../alfheimQueries'
 
 const DAY = 24 * 60 * 60 * 1000
+const PAUSE = 1500 // titles added one after another are asked about together
 const NONE = []
 
 /**
@@ -20,14 +21,16 @@ export function useAiring(anime, enabled) {
   ), [anime, enabled])
   const [state, setState] = useState({ key: '', map: null, error: false })
   const [retryKey, setRetryKey] = useState(0)
+  const shown = useRef(false)
 
   useEffect(() => {
     if (!key) return
     let cancelled = false
-    fetchAiring(key.split(',').map(Number))
-      .then(map => { if (!cancelled) setState({ key, map, error: false }) })
+    const ask = () => fetchAiring(key.split(',').map(Number))
+      .then(map => { if (!cancelled) { shown.current = true; setState({ key, map, error: false }) } })
       .catch(() => { if (!cancelled) setState(st => ({ key, map: st.map, error: true })) })
-    return () => { cancelled = true }
+    const timer = setTimeout(ask, shown.current ? PAUSE : 0)
+    return () => { cancelled = true; clearTimeout(timer) }
   }, [key, retryKey])
 
   const map = key ? state.map : null
@@ -37,9 +40,7 @@ export function useAiring(anime, enabled) {
     return a ? a.upcoming.filter(e => e.airingAt > Date.now() - DAY).map(e => ({ ep: e.episode, at: e.airingAt, timed: true })) : NONE
   }, [map])
   const failed = !!key && state.key === key && state.error
-  return {
-    of,
-    state: !key ? 'ready' : failed ? 'error' : map ? 'ready' : 'loading',
-    retry: useCallback(() => { setState(s => ({ ...s, error: false })); setRetryKey(k => k + 1) }, []),
-  }
+  const retry = useCallback(() => { setState(s => ({ ...s, error: false })); setRetryKey(k => k + 1) }, [])
+  const now = !key || map ? 'ready' : failed ? 'error' : 'loading'
+  return useMemo(() => ({ of, state: now, retry }), [of, now, retry])
 }

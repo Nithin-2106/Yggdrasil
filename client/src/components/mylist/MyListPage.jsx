@@ -82,7 +82,7 @@ export default function MyListPage({ realm, list, look, model, types, typeOf, sm
         <MyListView
           look={look} runes={runes} state={state} onRetry={list.retry} view={layout[0]} isCompact={isCompact}
           entries={drawn} columns={narrow ? model.NARROW_COLUMNS : model.COLUMNS} sort={v.sort} behindOf={behindOf}
-          empty={{ total: entries.length, status: v.status, search: v.search, tag: v.tag, smart: v.smart?.name, typesNarrowed: v.typesNarrowed, week: v.week }}
+          empty={{ total: entries.length, status: v.status, search: v.search, tag: v.tag, smart: v.smart?.name, typesNarrowed: v.typesNarrowed, week: v.week, doing: meta.active }}
           clear={{ search: () => v.setSearch(''), tag: () => v.setTag(null), smart: () => v.setSmart(null), types: v.allTypes, status: () => v.setStatus('All') }}
           archive={`${meta.path}?page=Archive`}
           onEdit={setEditing} onTag={v.setTag}

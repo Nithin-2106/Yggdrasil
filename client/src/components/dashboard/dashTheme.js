@@ -18,7 +18,7 @@
 //   overlay                            the Top 10 picker's backdrop
 //   searchEnd                          end colour of its Search button
 //   railMemory                         sessionStorage prefix for rail
-//                                      scroll positions (null: none)
+//                                      scroll positions
 import { createContext, useContext } from 'react'
 
 export const DashThemeContext = createContext(null)

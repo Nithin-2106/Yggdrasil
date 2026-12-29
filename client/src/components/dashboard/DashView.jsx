@@ -1,7 +1,7 @@
 // The Dashboard, the same in every realm: the moving slides, what's trending,
 // what you're on, your Top 10, what's new, then what's most popular. Each realm hands it its look,
 // its words and its titles (useAnilistDash.js, pages/TmdbRealm/Dashboard.jsx).
-import { useCallback, useMemo, useState } from 'react'
+import { memo, useCallback, useMemo, useState } from 'react'
 import { Link, useLocation } from 'react-router-dom'
 import { useNow } from '../../hooks/useNow'
 import { relativeTime } from '../../utils/display'
@@ -44,15 +44,17 @@ const Poster = ({ m, find, poster, look, sizes = SIZES.row }) => (
   <div className="dv-poster">
     <Link to={m.to}>
       <span className="dv-art" data-rail-art=""><Cover image={poster(m, sizes)} Emblem={look.Emblem} /><Score m={m} />{find && <Have m={m} find={find} />}</span>
-      <span className="dv-name"><b>{m.title}</b><small>{about(m)}</small></span>
+      <span><b>{m.title}</b><small>{about(m)}</small></span>
     </Link>
   </div>
 )
 
 const Row = ({ items, label, name, look, ...rest }) => <Rail label={label} colors={look} storeKey={name} style={PAD}>{items.map(m => <Poster key={m.key} m={m} look={look} {...rest} />)}</Rail>
 
-// The moving slides: the first of the trending titles
-function Slides({ box, words, look: { C, Filigree }, poster }) {
+// The moving slides: the first of the trending titles. (The catalogue's boxes
+// are drawn again only when their own titles change, not with every chapter
+// that is looked up.)
+const Slides = memo(function Slides({ box, words, look: { C, Filigree }, poster }) {
   const slides = useMemo(() => box.items.map(m => ({
     id: m.id, kind: m.kind || '', rank: m.rank, title: m.title, to: m.to, art: m.art?.isCover ? '' : m.art?.src, poster: poster(m, SIZES.slide).src,
     score: m.score, meta: [m.type, m.year].filter(Boolean), genres: m.genres, synopsis: m.text,
@@ -66,10 +68,10 @@ function Slides({ box, words, look: { C, Filigree }, poster }) {
       <Filigree color={C.gold} size={20} opacity={0.75} inset={9} />
     </div>
   )
-}
+})
 
 // The ones the slides don't show: one told in full, four a press away, the rest in a row
-function Trending({ box, words, look, to, find, poster, name }) {
+const Trending = memo(function Trending({ box, words, look, to, find, poster, name }) {
   const [at, setAt] = useState(0)
   const top = box.items.slice(0, TOLD), rest = box.items.slice(TOLD)
   const m = top[Math.min(at, top.length - 1)], what = `trending ${words.all}`
@@ -97,9 +99,9 @@ function Trending({ box, words, look, to, find, poster, name }) {
       </>}</Fill>
     </Card>
   )
-}
+})
 
-function Liked({ box, look, poster, entryPoster }) {
+const Liked = memo(function Liked({ box, look, poster, entryPoster }) {
   const what = 'recommendations for you'
   return (
     <Card look={look} data-box="liked" title="Because you liked" rune="ᚷ" end={<All to="/oracle" what={what} />}>
@@ -115,9 +117,9 @@ function Liked({ box, look, poster, entryPoster }) {
       )}</Fill>
     </Card>
   )
-}
+})
 
-function Soon({ box, words, look, to, poster }) {
+const Soon = memo(function Soon({ box, words, look, to, poster }) {
   const what = `upcoming ${words.all}`
   return (
     <Card look={look} data-box="soon" title="Coming soon" rune="ᛞ" end={<All to={to} what={what} />}>
@@ -128,10 +130,10 @@ function Soon({ box, words, look, to, poster }) {
       )}</Fill>
     </Card>
   )
-}
+})
 
 const Turn = () => <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19 8A8 8 0 1 0 20 13M20 4v4.5h-4.5" /></svg>
-function Explore({ box, words, look, find, poster }) {
+const Explore = memo(function Explore({ box, words, look, find, poster }) {
   return (
     <Card look={look} data-box="explore" title="Explore" rune="ᚱ" end={box.state === 'ready' && box.items.length > 0 && <button type="button" className="ip-link dv-all" onClick={box.cast} title="Show other titles"><Turn />{words.cast}</button>}>
       <Fill box={box} what={`${words.all} to explore`} as="lines" count={EXPLORE_COUNT} empty={!box.items.length && 'Nothing new to show: it’s all in your list.'}>{() => (
@@ -144,7 +146,16 @@ function Explore({ box, words, look, find, poster }) {
       )}</Fill>
     </Card>
   )
-}
+})
+
+const Recent = memo(function Recent({ box, words, to, ...row }) {
+  const what = `recently released ${words.all}`
+  return (
+    <Card look={row.look} data-box="recent" title="Recently released" rune="ᚾ" end={<All to={to} what={what} />}>
+      <Fill box={box} what={what} as="row" count={8} empty={!box.items.length && 'Nothing new right now.'}>{() => <Row items={box.items} label="Recently released" {...row} />}</Fill>
+    </Card>
+  )
+})
 
 // ── Your own titles ─────────────────────────────────────────────────────────
 // What you're on, the newest first: covers like every other row, with your place under each
@@ -283,9 +294,7 @@ export default function DashView({ realm, look, words, list, find, boxes, airing
         <div className="dv-pair">
           <div className="dv-col">
             {boxes.liked && <Liked box={boxes.liked} entryPoster={entryPoster} look={look} poster={poster} />}
-            <Card look={look} data-box="recent" title="Recently released" rune="ᚾ" end={<All to={tab('recent')} what={`recently released ${words.all}`} />}>
-              <Fill box={recent} what={`recently released ${words.all}`} as="row" count={8} empty={!recent.items.length && 'Nothing new right now.'}>{() => <Row items={recent.items} label="Recently released" name={`${path}:rail:recent`} {...sold} />}</Fill>
-            </Card>
+            <Recent box={recent} to={tab('recent')} name={`${path}:rail:recent`} {...sold} />
             <Popular realm={realm} source={source} add={mine && list.state === 'ready' ? add : null} {...sold} />
           </div>
           <div className="dv-col">

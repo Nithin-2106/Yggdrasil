@@ -64,11 +64,14 @@ export function createListHandler() {
         if (externalId != null && await Model.exists({ userId: user._id, [idField]: externalId, ...kind })) {
           return res.status(409).json({ message: 'This title is already in your list' })
         }
-        const item = await Model.create({ ...data, userId: user._id })
+        // Undo sends the original added date; an add made offline, when it was made
+        const restored = (data as { createdAt?: Date }).createdAt
+        const at = changedAt(req.headers?.['x-changed-at'])
+        const item = await Model.create({ ...data, createdAt: restored ?? new Date(at), userId: user._id })
         // Deleting a title keeps its history, which follows it to its new id.
-        // Undo sends the original added date: putting it back isn't new watching.
+        // Putting a title back isn't new watching.
         await moveHistory(type as MediaType, [item.toObject()])
-        if (!(data as { createdAt?: Date }).createdAt) await recordHistory(type as MediaType, null, item.toObject(), changedAt(req.headers?.['x-changed-at']))
+        if (!restored) await recordHistory(type as MediaType, null, item.toObject(), at)
         return res.status(201).json(item)
       } catch (err) {
         if (err instanceof ValidationError) return res.status(400).json({ message: err.message })

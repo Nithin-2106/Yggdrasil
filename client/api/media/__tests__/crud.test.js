@@ -274,6 +274,8 @@ describe('createListHandler — POST /api/media/anime', () => {
     expect(res.statusCode).toBe(201)
     const ev = await HistoryEvent.findOne({ entryId: res._json._id, kind: 'added' })
     expect(ev.at.toISOString()).toBe(at)
+    // Added then, not on the day it was sent
+    expect(new Date(res._json.createdAt).toISOString()).toBe(at)
   })
 
   it('ignores a future or invalid createdAt and uses now', async () => {

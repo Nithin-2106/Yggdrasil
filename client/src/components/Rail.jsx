@@ -65,13 +65,15 @@ export default function Rail({ children, label, colors: { C, glass }, storeKey, 
   // Whenever its cards change; React skips the update when nothing did
   useLayoutEffect(() => { measure() }, [children, measure])
 
-  useEffect(() => {
+  // Before paint, so its clean-up still finds the row on the page
+  useLayoutEffect(() => {
     const el = ref.current
     let frame = 0, rest = 0
     const settle = () => {
       rest = 0
       delete el.dataset.moving
-      if (storeKey) saveSpot(storeKey, el.scrollLeft)
+      // (a row already taken off the page reads as unscrolled)
+      if (storeKey && el.isConnected) saveSpot(storeKey, el.scrollLeft)
     }
     const onScroll = () => {
       // Scrolled by hand: a spot still waiting to be restored is forgotten

@@ -10,7 +10,10 @@ const TTL = 30 * 60 * 1000
 
 export const MU_UNAVAILABLE = 'unavailable'
 
-export function fetchMangaUpdates(media) {
+const BUSY_MS = 61 * 1000 // our route counts requests by the minute
+
+/** patient: when too many were asked at once, wait for the next minute instead of giving up */
+export function fetchMangaUpdates(media, { patient = false } = {}) {
   if (!media?.id) return Promise.resolve(null)
   const title = media.title?.english || media.title?.romaji || ''
   if (!title) return Promise.resolve(null)
@@ -23,7 +26,12 @@ export function fetchMangaUpdates(media) {
 
   return withCache(`mu:${media.id}`, TTL, async () => {
     try {
-      const res = await fetch(`/api/mangaupdates?${params}`)
+      const ask = () => fetch(`/api/mangaupdates?${params}`)
+      let res = await ask()
+      if (res.status === 429 && patient) {
+        await new Promise(r => setTimeout(r, BUSY_MS))
+        res = await ask()
+      }
       if (!res.ok) throw new Uncached(res.status >= 500 || res.status === 429 ? MU_UNAVAILABLE : null)
       const body = await res.json()
       return body?.match || null

@@ -1,7 +1,7 @@
 // Most popular: the ten titles with the biggest following, in two columns,
-// each with a + that puts it in your list. The same titles as the Archive's
-// Most Popular tab, which "See all" opens.
-import { useEffect, useMemo, useState } from 'react'
+// each with a + that puts it in your list. The link opens the Archive's Most
+// Popular tab, which holds the all-time ones.
+import { memo, useEffect, useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { useNear } from '../../hooks/useNear'
 import { archiveHref, loadBatch } from '../archive/archiveModel'
@@ -23,7 +23,7 @@ function usePopular(source, type, since, near) {
   useEffect(() => {
     if (!near) return undefined
     const leaving = new AbortController()
-    loadBatch(source, { tab: 'popular', type, genre: '', year: '', since }, { items: [], cursor: null }, leaving.signal).then(
+    loadBatch(source, { tab: 'popular', type, genre: '', year: '', since }, { items: [], cursor: null }, leaving.signal, TEN).then(
       r => { if (!leaving.signal.aborted) setSt({ key, items: r.items.slice(0, TEN), failed: false }) },
       () => { if (!leaving.signal.aborted) setSt({ key, items: [], failed: true }) })
     return () => leaving.abort()
@@ -40,19 +40,22 @@ const Tick = () => <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l
 
 /** Adds a title to your list; once it is there it says so. */
 function Add({ m, entry, add, plan }) {
-  const [now, setNow] = useState('') // '' | 'busy' | 'failed'
-  if (entry) return <span className="dv-add is-in" role="img" aria-label={`In your list: ${entry.status}`} title={shortStatus(entry.status)}><Tick /></span>
-  const press = () => { setNow('busy'); add(m).then(() => setNow(''), () => setNow('failed')) }
+  const [now, setNow] = useState('') // '' | 'busy' | 'failed' | 'added'
+  if (entry && now !== 'added' && now !== 'busy') return <span className="dv-add is-in" role="img" aria-label={`In your list: ${entry.status}`} title={shortStatus(entry.status)}><Tick /></span>
+  // Pressed just now, the button stays: the keyboard's place is on it
+  const still = !!entry || now === 'busy'
+  const press = () => { if (still) return; setNow('busy'); add(m).then(() => setNow('added'), () => setNow('failed')) }
   return (
     <>
       {now === 'failed' && <span className="dv-oops" role="alert">Not added</span>}
-      <button type="button" className="dv-add" onClick={press} disabled={now === 'busy'} aria-label={`Add ${m.title} to ${plan}`} title={`Add to ${plan}`}><Plus /></button>
+      <button type="button" className={`dv-add${entry ? ' is-in' : ''}`} onClick={press} aria-disabled={still} aria-label={entry ? `In your list: ${entry.status}` : `Add ${m.title} to ${plan}`} title={entry ? shortStatus(entry.status) : `Add to ${plan}`}>{entry ? <Tick /> : <Plus />}</button>
+      <span className="ml-sr" role="status">{entry ? `Added ${m.title}` : ''}</span>
     </>
   )
 }
 
 /** source: the realm's Archive source; add(title) puts one in your list, or null (signed out) */
-export default function Popular({ realm, source, look, words, find, poster, add }) {
+export default memo(function Popular({ realm, source, look, words, find, poster, add }) {
   const [near, ref] = useNear('600px')
   const [time, setTime] = useState(TIMES[0]), [type, setType] = useState('all')
   const box = usePopular(source, type, time.since, near)
@@ -60,7 +63,7 @@ export default function Popular({ realm, source, look, words, find, poster, add 
   const chosen = options.find(o => o.value === type), what = `the most popular ${words.all}`
   const { plan } = REALM_META[realm]
   return (
-    <Card look={look} ref={ref} data-box="popular" title="Most popular" rune="ᚠ" end={<All to={archiveHref(realm, { tab: 'popular', type })} what={what} />}>
+    <Card look={look} ref={ref} data-box="popular" title="Most popular" rune="ᚠ" end={<All to={archiveHref(realm, { tab: 'popular', type })} what={what} text={time.since ? 'All-time list' : undefined} />}>
       <div className="dv-by">
         <div role="group" aria-label="Popular when">
           {TIMES.map(t => <button key={t.key} type="button" aria-pressed={t === time} onClick={() => setTime(t)}>{t.label}</button>)}
@@ -86,4 +89,4 @@ export default function Popular({ realm, source, look, words, find, poster, add 
       )}</Fill>
     </Card>
   )
-}
+})

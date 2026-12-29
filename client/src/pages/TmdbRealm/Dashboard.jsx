@@ -76,10 +76,10 @@ export default function Dashboard({ isCompact = false }) {
   }
   const airing = useAiring(entries, state === 'ready')
   // TMDB's lists don't say how many episodes a series has
-  const add = async ({ part }) => {
+  const add = useCallback(async ({ part }) => {
     const more = part.tmdbKind === 'tv' ? await fetchTvSlim(part.id).catch(() => null) : null
     return create({ ...part, item: { ...part.item, number_of_episodes: more?.number_of_episodes } })
-  }
+  }, [create])
   return (
     <DashView
       realm={key} look={look} words={useMemo(() => ({ all: words.all, plan: 'Plan to watch', cast: words.refresh, follow: 'votes' }), [words])}

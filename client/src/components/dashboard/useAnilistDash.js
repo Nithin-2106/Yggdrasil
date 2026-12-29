@@ -57,9 +57,11 @@ export function useAnilistDash({ fetchBoard, toItem, loadLiked, list, find, memo
   })
   const explore = useMemo(() => picks.items.map(toItem), [picks.items, toItem])
   const liked = useLiked({ list, idKey: 'anilistId', load: loadLiked, find })
-  const box = items => ({ state, retry, items })
-  return {
-    trending: box(shown.trending), recent: box(shown.recent), soon: box(shown.soon), liked,
-    explore: { ...box(explore), state: state === 'ready' && !picks.ready ? 'loading' : state, cast: picks.refresh },
-  }
+  // The same objects until something in them changes, so a box is drawn again only then
+  const boxes = useMemo(() => {
+    const box = items => ({ state, retry, items })
+    return { trending: box(shown.trending), recent: box(shown.recent), soon: box(shown.soon) }
+  }, [state, retry, shown])
+  const drawn = state === 'ready' && !picks.ready ? 'loading' : state, { refresh } = picks
+  return { ...boxes, liked, explore: useMemo(() => ({ state: drawn, retry, items: explore, cast: refresh }), [drawn, retry, explore, refresh]) }
 }

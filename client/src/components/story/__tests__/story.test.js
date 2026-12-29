@@ -37,6 +37,14 @@ describe('your place', () => {
     expect(progressOf(places.map(p => [p])).missing).toEqual([])
     expect(placeSeasons([part(1, { season: 1, n: 10 })], entry('Not Interested', 0))[0]).toMatchObject({ s: 'x', said: 'Not interested' })
   })
+  it('leaves out what you’re not interested in', () => {
+    const parts = [1, 2, 3].map(i => [part(i)])
+    const at = (...said) => said.map((s, i) => [placeOf(part(i + 1), s && entry(s, s === 'Completed' ? 12 : 0))])
+    expect(progressOf(at('Completed', 'Not Interested', null))).toMatchObject({ here: 2, passed: [] })
+    expect(progressOf(at('Completed', 'Not Interested', 'Completed'))).toMatchObject({ here: 2, passed: [] })
+    expect(leftText(leftOf(parts, at('Completed', 'Not Interested', 'Not Interested')))).toBe('')
+    expect(leftText(leftOf(parts, at('Completed', 'Not Interested', null)))).toBe('About 5 hours to the end.')
+  })
   const seasons = [1, 2, 3].map(s => part(9, { season: s, n: 10, out: s < 3 }))
   it('reads a show’s seasons from its one entry', () => {
     const states = e => placeSeasons(seasons, e).map(p => `${p.s}${p.at}`)
@@ -56,6 +64,11 @@ describe('your place', () => {
 
 describe('the voyage', () => {
   const story = { name: 'T', origin: null, parts: [[part(1)], [part(2, { n: 1 }), part(3)], [part(4)], [part(5, { out: false })]], side: [part(6, { kind: 'Recap' })] }
+  it('has nothing next when you want none of the rest', () => {
+    const none = Object.fromEntries([2, 3, 4, 5].map(id => [id, entry('Not Interested', 0)]))
+    const said = headline(story, readVoyage(story, listOf({ 1: entry('Completed', 12), ...none })), true)
+    expect(said).toBe('1 of 4 shores reached.')
+  })
   it('says where you are, and what you are missing', () => {
     const v = readVoyage(story, listOf({ 1: entry('Completed', 12), 2: entry('Completed', 1, 1), 4: entry('Watching', 3) }))
     expect(headline(story, v, true)).toBe('2 of 4 shores reached. Now at T4.')

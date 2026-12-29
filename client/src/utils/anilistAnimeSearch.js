@@ -2,6 +2,7 @@ import { withCache, Uncached } from './apiCache'
 import { readAdult } from './adultPref'
 import { anilistFetch, NOT_FOUND, NOT_OFFERED } from './anilistClient'
 import { tellFirst } from './explorePick'
+import { isoDay } from './releaseDates'
 import { rankResults, fallbackTerms, anilistTitles, keepRelevant, cleanSearchTerm, ANILIST_RANK } from './searchRank'
 
 const TTL_SEARCH = 5 * 60 * 1000
@@ -106,14 +107,6 @@ export function formatSource(source) {
   return map[source] || source
 }
 
-// Current AniList season + year, used for "Recently Released" (this season airing)
-function getCurrentSeason() {
-  const m = new Date().getMonth()
-  const y = new Date().getFullYear()
-  const season = m < 3 ? 'WINTER' : m < 6 ? 'SPRING' : m < 9 ? 'SUMMER' : 'FALL'
-  return { year: y, season }
-}
-
 // ── Search (the Top 10 picker's; the Search page has its own finder) ──────────
 const ANIME_SEARCH_GQL = `
   query ($search: String, $adult: Boolean) {
@@ -154,7 +147,7 @@ export async function searchAnime(query) {
 }
 
 // ── Dashboard bundle ──────────────────────────────────────────────────────────
-// Trending, this season's airing shows, what's announced and the Explore pool
+// Trending, what began in the last three months, what's announced and the Explore pool
 // in ONE request. AniList allows ~30 requests a minute per IP and supports
 // several `Page` blocks in a single GraphQL query. The lists barely move, so the result is kept in the browser for a
 // few hours and survives a reload.
@@ -189,9 +182,9 @@ const randomOf = list => list[Math.floor(Math.random() * list.length)]
 const withCover = list => (list || []).filter(item => getCover(item) !== '')
 
 export async function fetchAnimeDashboard() {
-  const { year, season } = getCurrentSeason()
-  return withCache(`anilist:anime:dashboard:v5:${season}:${year}`, TTL_DASHBOARD, async () => {
-    const vars = { year, season, genre: randomOf(EXPLORE_GENRES) }
+  return withCache('anilist:anime:dashboard:v6', TTL_DASHBOARD, async () => {
+    // (a season's own list would be nearly empty in its first days)
+    const vars = { since: Number(isoDay(-92).replaceAll('-', '')), genre: randomOf(EXPLORE_GENRES) }
     ;[vars.from, vars.to] = randomOf(EXPLORE_ERAS)
     EXPLORE_SLICES.forEach((s, i) => { vars[`p${i}`] = Math.floor(Math.random() * s.pages) + 1 })
     const explore = EXPLORE_SLICES.map((s, i) => `
@@ -199,7 +192,7 @@ export async function fetchAnimeDashboard() {
           media(${EXPLORE_BASE}${s.extra ? `, ${s.extra}` : ''}, sort: [${s.sort}]) { ${MEDIA_FIELDS} isAdult }
         }`).join('')
     const q = `
-      query ($year: Int, $season: MediaSeason, $genre: String, $from: FuzzyDateInt, $to: FuzzyDateInt, ${EXPLORE_SLICES.map((_, i) => `$p${i}: Int`).join(', ')}) {
+      query ($since: FuzzyDateInt, $genre: String, $from: FuzzyDateInt, $to: FuzzyDateInt, ${EXPLORE_SLICES.map((_, i) => `$p${i}: Int`).join(', ')}) {
         trending: Page(page: 1, perPage: ${RAIL_COUNT}) {
           media(
             type: ANIME
@@ -214,8 +207,7 @@ export async function fetchAnimeDashboard() {
           media(
             type: ANIME
             format_not_in: [MUSIC]
-            season: $season
-            seasonYear: $year
+            startDate_greater: $since
             sort: [POPULARITY_DESC]
             status_not: NOT_YET_RELEASED
             isAdult: false

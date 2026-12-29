@@ -60,8 +60,8 @@ export function nameParts(parts) {
 // ── Your place ───────────────────────────────────────────────────────────────
 const NONE = { s: '', at: 0, n: null }
 const num = v => Number(v) || 0
-// Not begun: planned, or put aside, which `said` tells
-const waiting = ({ status }) => (status === 'Undecided' ? { s: 'p', said: 'Undecided' } : status === 'Not Interested' ? { s: 'x', said: 'Not interested' } : { s: 'p' })
+// Not begun: planned, or put aside, which `said` tells; `off`: one you won't go to
+const waiting = ({ status }) => (status === 'Undecided' ? { s: 'p', said: 'Undecided' } : status === 'Not Interested' ? { s: 'x', said: 'Not interested', off: true } : { s: 'p' })
 
 /** Your place in a title of its own (everything but a show's seasons). */
 export function placeOf(part, entry) {
@@ -106,25 +106,27 @@ export function placeSeasons(seasons, entry) {
 
 /** One state for a place that may hold two versions of the same part. */
 const stateOf = places => ['f', 'w', 'p', 'x'].find(s => places.some(m => m.s === s)) || ''
+const isOff = places => stateOf(places) === 'x' && places.some(m => m.off)
 const reached = s => s === 'f' || s === 'w'
 
 /**
- * Where you are: { states, here (the part you're on or that comes next),
+ * Where you are: { states, here (the part you're on or that comes next, else
+ * the last you reached; never one marked Not Interested if another is left),
  * done, missing (parts not in your list), passed (parts skipped) }.
  */
 export function progressOf(places) {
-  const states = places.map(stateOf)
+  const states = places.map(stateOf), off = places.map(isOff)
   const last = Math.max(-1, ...states.map((s, i) => (reached(s) ? i : -1)))
   let here = states.indexOf('w')
   // The next one after the furthest you have been; a skipped part waits
-  if (here < 0) here = states.findIndex((s, i) => i > last && s !== 'f')
-  if (here < 0) here = states.findIndex(s => s !== 'f')
+  if (here < 0) here = states.findIndex((s, i) => i > last && s !== 'f' && !off[i])
+  if (here < 0) here = states.findIndex((s, i) => s !== 'f' && !off[i])
   return {
     states,
-    here: here < 0 ? states.length - 1 : here,
+    here: here < 0 ? Math.max(0, last) : here,
     done: states.filter(s => s === 'f').length,
     missing: states.flatMap((s, i) => (s ? [] : [i])),
-    passed: states.flatMap((s, i) => (!reached(s) && i < last ? [i] : [])),
+    passed: states.flatMap((s, i) => (!reached(s) && !off[i] && i < last ? [i] : [])),
   }
 }
 
@@ -132,7 +134,7 @@ export function progressOf(places) {
 export function leftOf(parts, places) {
   let minutes = 0, units = 0, timed = true
   parts.forEach((versions, i) => {
-    if (stateOf(places[i]) === 'f') return
+    if (stateOf(places[i]) === 'f' || isOff(places[i])) return
     const k = Math.max(0, places[i].findIndex(m => m.s))
     const part = versions[k], mine = places[i][k]
     if (!part.out) return

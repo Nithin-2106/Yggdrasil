@@ -122,14 +122,15 @@ export function progressOf(entry) {
 /**
  * Why nothing is showing, and the one thing to do about it:
  * { title, text, action: { label, does } }, `does` naming what to undo.
+ * `doing`: the realm's word for being on a title, "Watching" or "Reading".
  */
-export function emptyReason({ total, status, search, tag, smart, typesNarrowed, week }) {
+export function emptyReason({ total, status, search, tag, smart, typesNarrowed, week, doing }) {
   const q = (search || '').trim(), where = smart ? ` in “${smart}”` : status !== 'All' ? ` under ${status}` : ''
   if (!total) return { title: 'Your list is empty', text: 'Look through the Archive and add the ones that call to you.', action: { label: 'Open the Archive', does: 'archive' } }
   if (q) return { title: 'No titles match', text: `Nothing here is called “${q}”${where}.`, action: { label: 'Clear filter', does: 'search' } }
   if (tag) return { title: 'No titles match', text: `Nothing is tagged #${tag}${where}.`, action: { label: 'Clear tag', does: 'tag' } }
   if (smart) return { title: 'No titles match', text: `Nothing fits “${smart}” right now.`, action: { label: 'Clear smart list', does: 'smart' } }
   if (typesNarrowed) return { title: 'No titles match', text: `Nothing${where} is one of the types you chose.`, action: { label: 'Show all types', does: 'types' } }
-  if (week) return { title: 'Nothing on the go', text: 'Titles you’re watching or plan to watch will gather here.', action: { label: 'Show all', does: 'status' } }
+  if (week) return { title: 'Nothing on the go', text: `Titles you’re ${doing.toLowerCase()} or plan to ${doing.toLowerCase().replace(/ing$/, '')} will gather here.`, action: { label: 'Show all', does: 'status' } }
   return { title: `Nothing under ${status}`, text: `Titles you mark “${status}” will gather here.`, action: { label: 'Show all', does: 'status' } }
 }

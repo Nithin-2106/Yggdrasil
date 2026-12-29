@@ -69,7 +69,7 @@ export function forgetLatest(id) {
 }
 
 // No connection: lookups wait for it instead of being filed as failures
-const isOffline = () => typeof navigator !== 'undefined' && navigator.onLine === false
+export const isOffline = () => typeof navigator !== 'undefined' && navigator.onLine === false
 
 function fresh(id) {
   const r = results[id]
@@ -140,7 +140,7 @@ async function lookUp(ids) {
     let failed = false
     // A failed lookup (MangaUpdates down, no connection) is retried later;
     // "no confident match" is an answer and is kept.
-    try { match = await fetchMangaUpdates(m) } catch { failed = true }
+    try { match = await fetchMangaUpdates(m, { patient: true }) } catch { failed = true }
     if (match === MU_UNAVAILABLE) { match = null; failed = true }
     const latest = toNumber(match?.latestChapter) ?? toNumber(m.chapters)
     if ((failed && latest == null && isOffline()) || mine !== account) return
@@ -164,10 +164,9 @@ async function pump() {
         ids.forEach(id => { if (fresh(id)) queued.delete(id) })
         break
       }
-      ids.forEach(id => {
-        queued.delete(id)
-        if (!results[id]) results[id] = { latest: null, at: Date.now(), failed: true }
-      })
+      ids.forEach(id => queued.delete(id))
+      const lost = ids.filter(id => !results[id])
+      if (lost.length) publish(Object.fromEntries(lost.map(id => [id, { latest: null, at: Date.now(), failed: true }])))
     }
   } finally {
     pumping = false

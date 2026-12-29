@@ -11,6 +11,8 @@ describe('year in review', () => {
     const l = lists([entry('A', '2024-05-01', { createdAt: '2025-03-03T12:00:00Z' }), entry('Next', '2027-01-01', { createdAt: '2025-03-03T12:00:00Z' })])
     expect(yearsOf(l, null, new Date(2026, 5, 1))).toEqual([2024, 2025, 2026])
     expect(yearsOf(lists(), '2022-07-01T12:00:00Z', new Date(2026, 5, 1))).toEqual([2022, 2026])
+    // A mistyped year has no page to go to
+    expect(yearsOf(lists([entry('Typo', '0202-05-01')]), null, new Date(2026, 5, 1))).toEqual([2026])
   })
 
   it('counts what was finished that year, and only that', () => {

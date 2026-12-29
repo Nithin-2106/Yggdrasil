@@ -248,6 +248,17 @@ describe('a slot changed on another device', () => {
   })
 })
 
+describe('a film and a series with one TMDB number', () => {
+  it('can both be there, each once', async () => {
+    const put = async (position, tmdbKind) => {
+      const { req, res } = mockReqRes({ method: 'PUT', query: { region: 'Korean', position }, headers: authHeader(tokenA), body: { ...sampleSlotBody, tmdbKind } })
+      await itemHandler(req, res)
+      return res.statusCode
+    }
+    expect([await put('1', undefined), await put('2', 'movie'), await put('3', 'tv'), await put('4', 'movie')]).toEqual([200, 200, 409, 409])
+  })
+})
+
 describe('region validation', () => {
   it('rejects an unknown region with 400', async () => {
     const { req, res } = mockReqRes({

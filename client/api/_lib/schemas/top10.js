@@ -10,21 +10,21 @@ const baseSlotFields = {
 export const animeSlotSchema = z.object({
   ...baseSlotFields,
   anilistId: z.number().int().nullable().optional(),
-  format: z.string().trim().optional().default(''),
+  format: z.string().trim().max(50).optional().default(''),
 })
 
 export const mangaSlotSchema = z.object({
   ...baseSlotFields,
   anilistId: z.number().int().nullable().optional(),
-  type: z.string().trim().optional().default(''),
-  format: z.string().trim().optional().default(''),
+  type: z.string().trim().max(50).optional().default(''),
+  format: z.string().trim().max(50).optional().default(''),
 })
 
 export const tmdbSlotSchema = z.object({
   ...baseSlotFields,
   tmdbId: z.number().int().nullable().optional(),
   tmdbKind: z.enum(['tv', 'movie']).optional(),
-  type: z.string().trim().optional().default(''),
+  type: z.string().trim().max(50).optional().default(''),
 })
 
 // Slot position must be an integer 1–10. Accepts the value already
@@ -73,14 +73,18 @@ const changed = doc => ({ status: 409, body: { message: 'Your Top 10 was changed
 /**
  * Writes `entry` into one slot of the Top 10 that `where` finds, in one step.
  * `was` (?was=) is the title the device saw there, '' for none; without it the
- * slot is written whatever it holds. → { status, body }
+ * slot is written whatever it holds. A title already in another slot (put
+ * there from another device) isn't written twice. → { status, body }
  */
 export async function setSlot(Model, where, idKey, position, was, entry) {
   const seen = was === undefined ? {} : { [idKey]: Number(was) || null }
+  // (a film and a series can share a TMDB number; without a kind it is a series)
+  const same = { [idKey]: entry[idKey], ...(idKey === 'tmdbId' ? { tmdbKind: entry.tmdbKind === 'movie' ? 'movie' : { $in: ['tv', null] } } : {}) }
+  const once = entry[idKey] == null ? [] : [{ entries: { $not: { $elemMatch: { ...same, position: { $ne: position } } } } }]
   const doc = await Model.findOneAndUpdate(
-    { ...where, entries: { $elemMatch: { position, ...seen } } },
-    { $set: { 'entries.$': { ...entry, position } } },
-    { returnDocument: 'after', runValidators: true })
+    { ...where, $and: [{ entries: { $elemMatch: { position, ...seen } } }, ...once] },
+    { $set: { 'entries.$[slot]': { ...entry, position } } },
+    { returnDocument: 'after', runValidators: true, arrayFilters: [{ 'slot.position': position }] })
   if (doc) return { status: 200, body: doc }
   const now = await Model.findOne(where)
   return now?.entries.some(e => e.position === position) ? changed(now) : { status: 404, body: { message: 'Slot not found' } }

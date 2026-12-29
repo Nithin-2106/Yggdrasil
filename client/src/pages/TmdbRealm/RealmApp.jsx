@@ -114,7 +114,7 @@ export default function RealmApp({ realm }) {
   // realm.css reads the colours from here
   const cssColors = {
     '--mid-bg': C.bg, '--mid-sea': C.primary, '--mid-gold': C.gold,
-    '--mid-text': C.text, '--mid-sheen': C.sheen, '--mid-raised': C.rgb.raised,
+    '--mid-text': C.text, '--mid-sheen': C.sheen,
   }
 
   return (

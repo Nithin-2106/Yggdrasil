@@ -125,13 +125,32 @@ describe('offline lists', () => {
   it('cancels an offline add that is deleted before syncing', async () => {
     await axios.get('/api/media/anime')
     online = false
+    vi.stubGlobal('navigator', { onLine: false })
     const added = await axios.post('/api/media/anime', { anilistId: 3, title: 'Gone' })
+    vi.unstubAllGlobals()
     await axios.delete(`/api/media/anime/${added.data._id}`)
     expect(getOfflineStatus().pending).toBe(0)
     online = true
     calls.length = 0
     await flushOutbox()
     expect(calls).toEqual([])
+  })
+
+  it('deletes an add that had arrived, though its answer was lost', async () => {
+    await axios.get('/api/media/anime')
+    online = false
+    const { data } = await axios.post('/api/media/anime', { anilistId: 31, title: 'Arrived' })
+    server = [{ _id: 'realA', anilistId: 31, title: 'Arrived', createdAt: new Date().toISOString() }, ...server]
+    await axios.delete(`/api/media/anime/${data._id}`)
+    online = true
+    // It is gone from the list at once, though the server still has it
+    expect((await axios.get('/api/media/anime')).data.some(e => e.anilistId === 31)).toBe(false)
+    let detail
+    window.addEventListener('ygg:offline-synced', e => { detail = e.detail }, { once: true })
+    await flushOutbox()
+    expect(server.some(e => e.anilistId === 31)).toBe(false)
+    expect(detail.failed).toEqual([])
+    expect(getOfflineStatus().pending).toBe(0)
   })
 
   it('drops a change the server refuses and reports it', async () => {

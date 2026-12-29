@@ -229,6 +229,15 @@ describe('a Top 10 open on two devices', () => {
     expect(held(await send('DELETE', '1', { was: '2' }))).toEqual([null, null, null])
   })
 
+  it('never holds the same title twice', async () => {
+    await send('PUT', '1', { was: '', body: title(1) })
+    const twice = await send('PUT', '3', { was: '', body: title(1) })
+    expect([twice.statusCode, held(twice)]).toEqual([409, [1, null, null]])
+    // Into its own slot it still goes, and another title into the next
+    expect((await send('PUT', '1', { body: title(1) })).statusCode).toBe(200)
+    expect(held(await send('PUT', '3', { was: '', body: title(3) }))).toEqual([1, null, 3])
+  })
+
   it('refuses to reorder a list that has changed since', async () => {
     await send('PUT', '1', { body: title(1) })
     await send('PUT', '2', { body: title(2) })
