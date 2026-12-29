@@ -45,7 +45,7 @@
 .dv-ranks li + li { border-top: 1px solid var(--ip-line); }
 .dv .dv-ranks button { position: relative; display: grid; grid-template-columns: 22px 38px minmax(0, 1fr); align-items: center; gap: 12px; width: 100%; height: 100%; min-height: 70px; padding: 6px 14px; text-align: left; }
 .dv-ranks i { font: 700 20px/1 var(--ip-head); text-align: center; color: var(--yf-dim); }
-.dv-ranks img { width: 38px; height: 55px; object-fit: cover; border-radius: 2px; }
+.dv-ranks img { width: 38px; height: 55px; }
 .dv-ranks b, .dv-line b { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; font-size: 14px; font-weight: 600; line-height: 1.35; color: var(--yf-text); overflow-wrap: anywhere; }
 .dv :is(.dv-ranks, .dv-line, .dv-best, .dv-poster) small { display: block; font-size: 13px; line-height: 1.45; color: var(--yf-muted); }
 .dv .dv-ranks button:hover { background: rgba(255, 255, 255, .03); }
@@ -69,8 +69,10 @@
 
 /* ── Lines in the side boxes ───────────────────────────────────────────────── */
 .dv .dv-line { display: flex; width: 100%; text-align: left; align-items: center; gap: 12px; min-height: 59px; padding: 5px 0; }
-.dv-line img { flex: none; width: 36px; height: 52px; object-fit: cover; border-radius: 2px; box-shadow: 0 0 0 1px var(--ip-black); }
-.dv-line > span { flex: 1; min-width: 0; }
+.dv-thumb { position: relative; flex: none; display: block; border-radius: 2px; overflow: hidden; box-shadow: 0 0 0 1px var(--ip-black); }
+.dv-thumb img { object-fit: cover; }
+.dv-line img { width: 36px; height: 52px; }
+.dv-line > span:last-of-type { flex: 1; min-width: 0; }
 .dv-line b { -webkit-line-clamp: 1; }
 .dv-line em { display: inline-flex; align-items: center; gap: 4px; flex: none; font-style: normal; font-size: 13px; color: var(--yf-muted); }
 .dv-line .is-mine { font: 700 17px/1 var(--ip-head); color: var(--yf-gold); }
@@ -79,10 +81,20 @@
 @media (min-width: 1024px) {
   .dv :is([data-box="explore"], [data-box="week"]) { display: flex; flex-direction: column; }
   /* (the lines hang free, so they never push the box beside them longer; a full week scrolls) */
-  .dv-room { position: relative; flex: 1; min-height: 248px; }
-  .dv-room .dv-lines { position: absolute; inset: 0; display: grid; grid-template-rows: repeat(var(--rows), minmax(0, 84px)); }
-  .dv-room .dv-lines .dv-line { height: 100%; }
-  .dv-room.is-week > div { position: absolute; inset: 0 -12px 0 0; padding-right: 12px; overflow-y: auto; scrollbar-width: thin; scrollbar-color: color-mix(in srgb, var(--yf-gold) 40%, transparent) transparent; }
+  .dv-room { position: relative; flex: 1; }
+  .dv-room > div { position: absolute; inset: 0 -12px 0 0; padding-right: 12px; overflow-y: auto; scrollbar-width: thin; scrollbar-color: color-mix(in srgb, var(--yf-gold) 40%, transparent) transparent; }
+}
+/* Explore: larger covers, as tall as a quarter of the box */
+.dv-lines.is-tall .dv-line { gap: 16px; min-height: 104px; padding: 7px 0; }
+.dv-lines.is-tall .dv-thumb { width: 60px; height: 90px; box-shadow: 0 0 0 1px var(--ip-black), 0 0 0 2px color-mix(in srgb, var(--yf-gold) 24%, transparent); }
+.dv-lines.is-tall :is(img, .dv-bare) { width: 100%; height: 100%; }
+.dv-lines.is-tall b { -webkit-line-clamp: 2; }
+.dv-lines.is-tall em { margin-top: 3px; }
+@media (min-width: 1024px) {
+  .dv-lines.is-tall { flex: 1; display: grid; grid-template-rows: repeat(4, minmax(104px, 1fr)); }
+  .dv-lines.is-tall li { container-type: size; }
+  .dv-lines.is-tall .dv-line { height: 100%; }
+  .dv-lines.is-tall .dv-thumb { width: auto; height: min(100cqh - 14px, 190px); aspect-ratio: 2 / 3; }
 }
 /* the week: a rope, with a knot for each day */
 .dv-week { position: relative; }
@@ -126,7 +138,8 @@
 .dv .dv-best a { flex: 1; display: flex; align-items: center; gap: 13px; min-width: 0; padding: 9px 0; }
 .dv-best i { flex: none; width: 26px; font: 700 20px/1 var(--ip-head); text-align: center; color: var(--yf-dim); }
 .dv-best li:nth-child(-n + 3) i { color: var(--yf-gold); }
-.dv-best :is(img, .dv-bare) { flex: none; width: 50px; height: 72px; object-fit: cover; border-radius: 2px; box-shadow: 0 0 0 1px var(--ip-black), 0 0 0 2px color-mix(in srgb, var(--yf-gold) 24%, transparent); }
+.dv-best :is(img, .dv-bare) { width: 50px; height: 72px; }
+.dv-best .dv-thumb { box-shadow: 0 0 0 1px var(--ip-black), 0 0 0 2px color-mix(in srgb, var(--yf-gold) 24%, transparent); }
 .dv-best a > span:last-child { flex: 1; min-width: 0; }
 .dv-best b { display: -webkit-box; -webkit-line-clamp: 1; -webkit-box-orient: vertical; overflow: hidden; font-size: 15px; font-weight: 600; line-height: 1.4; color: var(--yf-text); overflow-wrap: anywhere; }
 .dv-best small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -160,7 +173,7 @@
 /* ── No cover, nothing yet, loading, failed ────────────────────────────────── */
 .dv-bare { flex: none; display: grid; place-items: center; width: 100%; height: 100%; color: var(--yf-dim); background: var(--yf-surface); }
 .dv-ranks .dv-bare { width: 38px; height: 55px; }
-.dv-line > .dv-bare { flex: none; width: 36px; height: 52px; }
+.dv-line .dv-bare { width: 36px; height: 52px; }
 .dv-liked h3 .dv-bare { width: 34px; height: 34px; border-radius: 50%; }
 .dv-none, .dv-failed { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
 .dv .dv-none .ip-note { flex: 1 1 280px; }
@@ -170,6 +183,7 @@
 .dv-waits.is-row { flex-direction: row; gap: var(--dv-gap); padding-top: 6px; }
 .dv-waits.is-row .ip-wait { flex: none; width: 156px; height: 290px; }
 .dv-waits.is-lines .ip-wait { height: 52px; }
+.dv-waits.is-tall .ip-wait { height: 90px; }
 .dv-waits.is-lead { gap: 20px; }
 .dv-waits.is-lead .ip-wait { height: 356px; }
 .dv-waits.is-lead .ip-wait + .ip-wait { height: 268px; }
@@ -179,15 +193,20 @@
 /* A cover rises under the mouse exactly as the Top 10's do (Top10Card.jsx);
    the small ones in the lines by less, as they have less room */
 .dv .rail { margin-top: -8px; }
+.dv-corners { opacity: 0; transition: opacity .3s; }
+.dv-art :is(em, .dv-mine) { transition: transform .3s; }
 .dv-art { transition: transform .45s cubic-bezier(.16, 1, .3, 1), box-shadow .3s; }
 .dv-art::after { content: ""; position: absolute; inset: 0; opacity: 0; transition: opacity .3s; background: linear-gradient(to top, color-mix(in srgb, var(--yf-gold) 25%, transparent), transparent 60%); pointer-events: none; }
-.dv :is(.dv-line, .dv-best a, .dv-ranks button) img { transition: transform .45s cubic-bezier(.16, 1, .3, 1), box-shadow .3s; }
+.dv-thumb { transition: transform .45s cubic-bezier(.16, 1, .3, 1), box-shadow .3s; }
 @media (any-hover: hover) {
   .dv-poster:hover .dv-art { transform: translateY(-10px); box-shadow: 0 0 0 1px var(--ip-black), 0 0 0 2px color-mix(in srgb, var(--yf-gold) 67%, transparent), 0 24px 54px rgba(0, 0, 0, .75), 0 0 30px color-mix(in srgb, var(--yf-gold) 20%, transparent); }
-  .dv-poster:hover .dv-art::after { opacity: 1; }
+  .dv-poster:hover .dv-art::after, .dv :is(.dv-poster, .dv-line, .dv-best a, .dv-ranks button):hover .dv-corners { opacity: 1; }
+  /* (the notes on a cover step in, out of the corners) */
+  .dv-poster:hover .dv-art em { transform: translate(22px, -6px); border-radius: 4px; }
+  .dv-poster:hover .dv-mine { transform: translate(22px, 6px); border-radius: 4px; }
   /* (the words stay above the shadow) */
   .dv-poster :is(b, small) { position: relative; z-index: 1; }
-  .dv :is(.dv-line, .dv-best a, .dv-ranks button):hover img { transform: translateY(-4px); box-shadow: 0 0 0 1px var(--ip-black), 0 0 0 2px color-mix(in srgb, var(--yf-gold) 67%, transparent), 0 10px 20px rgba(0, 0, 0, .75), 0 0 16px color-mix(in srgb, var(--yf-gold) 20%, transparent); }
+  .dv :is(.dv-line, .dv-best a, .dv-ranks button):hover .dv-thumb { transform: translateY(-4px); box-shadow: 0 0 0 1px var(--ip-black), 0 0 0 2px color-mix(in srgb, var(--yf-gold) 67%, transparent), 0 10px 20px rgba(0, 0, 0, .75), 0 0 16px color-mix(in srgb, var(--yf-gold) 20%, transparent); }
 }
 @media (max-width: 1279px) { .dv { --dv-side: 300px; } .dv-lead { grid-template-columns: minmax(0, 1fr) 236px; } }
 
@@ -230,9 +249,10 @@
   .dv-ranks { grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); grid-auto-rows: auto; border-left: 0; border-top: 1px solid color-mix(in srgb, var(--yf-gold) 22%, transparent); }
   .dv-ranks li + li { border-top: 0; border-left: 1px solid var(--ip-line); }
   .dv .dv-ranks button { display: flex; justify-content: center; min-height: 0; padding: 9px 4px; }
-  .dv .dv-ranks button > span, .dv-ranks i { display: none; }
-  .dv-ranks img { width: 100%; max-width: 50px; height: auto; aspect-ratio: 2 / 3; opacity: .6; }
-  .dv-ranks [aria-pressed="true"] img { opacity: 1; }
+  .dv .dv-ranks button > span:last-child, .dv-ranks i { display: none; }
+  .dv-ranks .dv-thumb { width: 100%; max-width: 50px; aspect-ratio: 2 / 3; opacity: .6; }
+  .dv-ranks :is(img, .dv-bare) { width: 100%; height: 100%; }
+  .dv-ranks [aria-pressed="true"] .dv-thumb { opacity: 1; }
   .dv .dv-ranks [aria-pressed="true"] { background: linear-gradient(180deg, color-mix(in srgb, var(--yf-gold) 22%, transparent), transparent); }
   .dv-ranks [aria-pressed="true"]::before { left: 50%; top: -5px; transform: translateX(-50%) rotate(45deg); }
   .dv-poster { width: 118px; }

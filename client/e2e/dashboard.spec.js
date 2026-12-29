@@ -35,12 +35,11 @@ for (const realm of REALMS) {
       'Trending now', 'This week', now, expect.stringMatching(/^Top 10 /), 'Recently released', 'Most popular', 'Coming soon', 'Recently added', 'Explore',
     ])
     await expect(box(page, 'Recently added')).toContainText(realm.title)
-    // Explore ends the narrow column, and fills it to the bottom
-    const room = box(page, 'Explore').locator('.dv-room')
-    await expect.poll(() => room.evaluate(el => {
-      const gap = el.getBoundingClientRect().bottom - el.querySelector('li:last-child').getBoundingClientRect().bottom
-      return gap < 62 ? 'full' : `${el.clientHeight}px, ${el.querySelectorAll('li').length} lines, ${gap}px empty`
-    })).toBe('full')
+    // Four to explore, which fill the narrow column down to its end
+    const explore = box(page, 'Explore').locator('.dv-lines')
+    await expect(explore.getByRole('link')).toHaveCount(4)
+    const end = loc => loc.evaluate(el => Math.round(el.getBoundingClientRect().bottom))
+    await expect.poll(async () => await end(page.locator('[data-box="popular"]')) - await end(explore.locator('li').last())).toBeLessThan(30)
     expect(await box(page, 'This week').getByRole('alert').count()).toBe(0)
     // Only Most popular adds from here, and it knows what you have
     const adds = scope => scope.getByRole('button', { name: /^(One more|Add .* to Plan)/ })

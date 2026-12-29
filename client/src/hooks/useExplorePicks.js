@@ -27,8 +27,7 @@ export function useExplorePicks({ pool, ready, known, memoryKey: baseKey, exclud
   // effect, so there's no empty pass)
   if (ready && pool && (state.pool !== pool || state.key !== memoryKey || (known && !state.known))) {
     const kept = recallExplore(readExploreMemory(memoryKey), pool, EXPLORE_COUNT, { exclude, avoidKeys, keysOf, weightOf })
-    // (one drawn when the box was smaller is drawn again)
-    const next = kept?.items.length >= Math.min(EXPLORE_COUNT, pool.length) ? kept : pickExplore(pool, { count: EXPLORE_COUNT, exclude, avoidKeys, keysOf, weightOf })
+    const next = kept || pickExplore(pool, { count: EXPLORE_COUNT, exclude, avoidKeys, keysOf, weightOf })
     setState({ pool, key: memoryKey, known, items: next.items, seen: next.seen })
   }
 

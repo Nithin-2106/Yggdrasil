@@ -15,7 +15,7 @@ for (const realm of REALMS) {
 
       const explore = page.locator('section').filter({ has: page.getByRole('heading', { name: 'Explore', exact: true }) })
       await explore.scrollIntoViewIfNeeded()
-      await expect.poll(() => explore.getByRole('link').count(), { message: 'Explore cards' }).toBeGreaterThanOrEqual(4)
+      await expect.poll(() => explore.getByRole('link').count(), { message: 'Explore cards' }).toBe(4)
       await expectImagesLoaded(explore.locator(POSTERS), { min: 4 })
     })
 

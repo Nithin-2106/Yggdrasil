@@ -221,12 +221,13 @@
 /* Every status in sight at once, without scrolling sideways */
 @media (max-width: 599px) {
   .ml-top h1 { font-size: 28px; }
-  /* three rows: three, three, and two wider ones */
+  /* three rows: three, three, then Plan to Watch and Completed, wider */
   .ml-tabs { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 0; }
   .ml .ml-tabs button { display: grid; grid-template-columns: auto auto; place-content: center; grid-column: span 2; gap: 3px 7px; min-height: 60px; padding: 6px 2px; font-size: 13px; letter-spacing: 0; border-top: 1px solid var(--ml-line); }
-  .ml .ml-tabs button:nth-child(n + 7) { grid-column: span 3; }
-  .ml .ml-tabs button:nth-child(-n + 3) { border-top: 0; }
-  .ml .ml-tabs button:not(:nth-child(3n + 1)) { border-left: 1px solid var(--ml-line); }
+  .ml .ml-tabs button:is(:nth-child(3), :nth-child(4)) { grid-column: span 3; order: 1; }
+  .ml .ml-tabs button:nth-child(3) { order: 2; }
+  .ml .ml-tabs button:is(:nth-child(1), :nth-child(2), :nth-child(5)) { border-top: 0; }
+  .ml .ml-tabs button:is(:nth-child(2), :nth-child(3), :nth-child(5), :nth-child(7), :nth-child(8)) { border-left: 1px solid var(--ml-line); }
   .ml-tabs span:not(.ml-sr) { grid-area: 2 / 1 / auto / span 2; line-height: 1.15; white-space: normal; text-wrap: balance; }
   .ml-tabs i { justify-self: end; font-size: 15px; }
   .ml-tabs small { justify-self: start; align-self: center; transform: none; font: 700 15px/1 system-ui, sans-serif; color: var(--yf-text); }

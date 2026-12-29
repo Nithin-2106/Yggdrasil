@@ -9,7 +9,7 @@ import { Card } from '../info/Carving'
 import { REALM_META, shortStatus } from '../featureTheme'
 import PopSelect from '../PopSelect'
 import { about } from './dashKit'
-import { All, Cover, Fill, Score } from './DashParts'
+import { All, Fill, Score, Thumb } from './DashParts'
 import '../Features.css'
 
 const TEN = 10
@@ -75,7 +75,7 @@ export default memo(function Popular({ realm, source, look, words, find, poster,
           {box.items.map((m, i) => (
             <li key={m.key}>
               <Link to={m.to}>
-                <i>{i + 1}</i><Cover image={poster(m, '50px')} Emblem={look.Emblem} />
+                <i>{i + 1}</i><Thumb image={poster(m, '50px')} look={look} />
                 <span>
                   <b>{m.title}</b>
                   <small><Score m={m} as="u" />{about(m)}</small>
