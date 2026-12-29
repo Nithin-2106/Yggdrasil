@@ -7,6 +7,7 @@ import Top10 from '../_lib/models/Top10.js'
 import AnimeTop10 from '../_lib/models/AnimeTop10.js'
 import MangaTop10 from '../_lib/models/MangaTop10.js'
 import HistoryEvent from '../_lib/models/HistoryEvent.js'
+import { moveHistory } from '../_lib/history.js'
 import { MEDIA_MODELS, MEDIA_TYPES, EXTERNAL_ID, hasTmdbKind } from '../_lib/models/mediaModels.js'
 import { MEDIA_SCHEMAS } from '../_lib/schemas/media.js'
 import { requireAuth } from '../_lib/auth.js'
@@ -322,19 +323,20 @@ async function handler(req, res) {
         seen.add(k)
         toAdd.push({ ...d, userId: user._id })
       })
-      let added = 0
+      let made = []
       if (toAdd.length) {
         try {
-          const r = await Model.insertMany(toAdd, { ordered: false })
-          added = r.length
+          made = await Model.insertMany(toAdd, { ordered: false })
         } catch (err) {
           // Duplicates that slipped past the check (another tab) are skipped.
-          added = err?.insertedDocs?.length ?? err?.result?.insertedCount ?? 0
-          skipped += toAdd.length - added
           if (!err?.writeErrors && err?.code !== 11000) throw err
+          made = err.insertedDocs ?? []
+          skipped += toAdd.length - made.length
         }
+        // Titles that were in the list before get their history back
+        await moveHistory(type, made)
       }
-      return res.json({ added, skipped, invalid })
+      return res.json({ added: made.length, skipped, invalid })
     }
 
     return res.status(405).json({ message: 'Method not allowed' })

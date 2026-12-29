@@ -105,7 +105,7 @@ export default function OraclePage() {
     <SagaShell className="or">
       <div className="or-page ip" style={VARS}>
         {lists && entries.length > 0
-          ? <Reading {...page} lists={lists} uid={uid} onRealm={setRealm} alert={missing.length > 0 && <Missing realms={missing} retry={retry} />} />
+          ? <Reading {...page} lists={lists} failed={failed} uid={uid} onRealm={setRealm} alert={missing.length > 0 && <Missing realms={missing} retry={retry} />} />
           : (
             <Well onRealm={setRealm} realm={realm} title={!lists ? 'Reading your scores…' : lost ? 'The Oracle couldn’t read your lists' : 'It knows you by what you watch and read'}>
               {lost && <Missing realms={missing} retry={retry} />}
@@ -146,9 +146,9 @@ function Well({ realm, onRealm, title, note, over, children }) {
   )
 }
 
-function Reading({ entries, seen, creators, crowd, words, cred, realm, compact, lists, uid, onRealm, alert }) {
+function Reading({ entries, seen, creators, crowd, words, cred, realm, compact, lists, failed, uid, onRealm, alert }) {
   const toast = useUndoToast()
-  const picks = useOracle(lists, uid, realm, toast)
+  const picks = useOracle({ lists, failed }, uid, realm, toast)
   const tabs = compact ? TABS.map(t => ({ ...t, label: t.short })) : TABS
   const { open, openTab, panel } = useTab(tabs)
   // The one over the well: the best there is, until you ask for another

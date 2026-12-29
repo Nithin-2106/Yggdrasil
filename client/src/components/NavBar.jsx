@@ -261,7 +261,7 @@ export default function NavBar({ C, name, runes, Emblem, Tree, home, links, menu
 
         {/* Pages (desktop) */}
         {!isCompact && (
-          <div className="rn-links">
+          <div className={`rn-links${links.length ? '' : ' is-alone'}`}>
             {links.map(item => (
               <span key={item.key} className="rn-link-wrap">
                 <NavItem item={item} className={`rn-link${item.active ? ' is-active' : ''}`}>{item.label}</NavItem>

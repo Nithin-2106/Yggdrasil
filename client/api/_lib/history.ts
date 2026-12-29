@@ -29,9 +29,9 @@ function base(realm: Realm, d: Doc) {
 
 // Two days, so no time zone makes today look like the past
 const LONG_AGO = 2 * 86400000
+const longAgo = (d: unknown, at: Date) => !!d && at.getTime() - new Date(d as string | Date).getTime() > LONG_AGO
 /** Whether it is marked Completed with a finish date that has long gone by. */
-const finishedBefore = (d: Doc, at: Date) => d.status === 'Completed' && !!d.dateCompleted
-  && at.getTime() - new Date(d.dateCompleted as string | Date).getTime() > LONG_AGO
+const finishedBefore = (d: Doc, at: Date) => d.status === 'Completed' && longAgo(d.dateCompleted, at)
 
 /** Events for one change. `before` is null for a newly added entry. */
 function historyEventsFor(realm: Realm, beforeIn: object | null, afterIn: object, at: Date) {
@@ -44,7 +44,9 @@ function historyEventsFor(realm: Realm, beforeIn: object | null, afterIn: object
   if (!before) {
     events.push({ ...b, ...past, kind: 'added', from: null, to: after.status ?? null, at })
     const p = progressOf(realm, after)
-    if (p > 0 && !past.past) events.push({ ...b, kind: 'progress', from: 0, to: p, at })
+    // Nor are the episodes of something you have been watching for longer
+    const underWay = !after.dateCompleted && longAgo(after.dateStarted, at)
+    if (p > 0 && !past.past && !underWay) events.push({ ...b, kind: 'progress', from: 0, to: p, at })
     if (typeof after.rating === 'number') events.push({ ...b, kind: 'rating', from: null, to: after.rating, at })
     return events
   }
@@ -65,12 +67,16 @@ function historyEventsFor(realm: Realm, beforeIn: object | null, afterIn: object
   return events
 }
 
-/** Points a title's earlier events at its entry, which got a new id when it was put back. */
-export async function moveHistory(realm: Realm, doc: object) {
-  const { userId, entryId, externalId, tmdbKind } = base(realm, doc as Doc) as ReturnType<typeof base> & { tmdbKind?: 'tv' | 'movie' }
-  if (externalId == null) return
+/** Points the earlier events of titles at their entries, which got new ids when they were added again. */
+export async function moveHistory(realm: Realm, docs: object[]) {
   try {
-    await HistoryEvent.updateMany({ userId, realm, externalId, ...(tmdbKind ? { tmdbKind } : {}) }, { entryId })
+    const entries = docs.map(d => base(realm, d as Doc) as ReturnType<typeof base> & { tmdbKind?: 'tv' | 'movie' })
+    if (!entries.length) return
+    const known = new Set(await HistoryEvent.distinct('externalId', { userId: entries[0].userId, realm }))
+    const moves = entries.filter(e => known.has(e.externalId)).map(({ userId, entryId, externalId, tmdbKind, title }) => ({
+      updateMany: { filter: { userId, realm, externalId, ...(tmdbKind ? { tmdbKind } : {}), ...(externalId == null ? { title } : {}) }, update: { entryId } },
+    }))
+    if (moves.length) await HistoryEvent.bulkWrite(moves as never, { ordered: false })
   } catch (err) {
     console.error('History move failed:', err)
   }
@@ -82,33 +88,47 @@ export function changedAt(header: unknown, now = Date.now()): number {
   return t <= now && t > now - 90 * 86400000 ? t : now
 }
 
-// An Undo, or a number put right soon after: the line it corrects is changed or
-// taken out, so what never happened isn't told or counted. Returns the events
-// still to be written.
+// An Undo, or a number put right soon after: the lines it corrects are changed
+// or taken out, so what never happened isn't told or counted. Returns the
+// events still to be written.
 async function takeBack(realm: Realm, before: Doc, after: Doc, events: Record<string, unknown>[], t: number) {
-  const lastOf = async (kind: 'progress' | 'status') => {
-    const [ev] = await HistoryEvent.find({ userId: after.userId, entryId: after._id, kind }).sort({ at: -1 }).limit(1).lean()
-    return ev && t - ev.at.getTime() < 86400000 ? ev : null
+  // The last day's lines of one kind, newest first
+  const linesOf = (kind: 'progress' | 'status', limit: number) => HistoryEvent
+    .find({ userId: after.userId, entryId: after._id, kind, at: { $gt: new Date(t - 86400000) } }).sort({ at: -1 }).limit(limit).lean()
+  // The steps up that led to `from`, each starting where the one before it
+  // ended, back to the one that starts at `to` or under it
+  const stepsBack = async (from: number, to: number) => {
+    const steps = []
+    let at = from
+    for (const ev of await linesOf('progress', 300)) {
+      if (ev.to !== at || Number(ev.from) >= Number(ev.to)) break
+      steps.push(ev)
+      at = Number(ev.from)
+      if (at <= to) break
+    }
+    return { steps, at }
   }
+  const drop = (evs: Awaited<ReturnType<typeof linesOf>>) => HistoryEvent.deleteMany({ _id: { $in: evs.map(ev => ev._id) } })
   const left: Record<string, unknown>[] = []
   for (const e of events) {
     if (e.kind === 'progress' && Number(e.to) < Number(e.from)) {
-      const last = await lastOf('progress')
-      if (last && last.to === e.from && Number(last.from) <= Number(e.to)) {
-        if (last.from === e.to) await HistoryEvent.deleteOne({ _id: last._id })
-        else await HistoryEvent.updateOne({ _id: last._id }, { to: e.to as number })
-        continue
-      }
+      const to = Number(e.to)
+      const { steps, at } = await stepsBack(Number(e.from), to)
+      const spans = at < to ? steps.pop() : null // it starts lower: only its end was wrong
+      await drop(steps)
+      if (spans) await HistoryEvent.updateOne({ _id: spans._id }, { to })
+      if (at <= to) continue
+      e.from = at // the rest was longer ago: a line of its own
     } else if (e.kind === 'status') {
-      const last = await lastOf('status')
+      const [last] = await linesOf('status', 1)
       if (last && last.to === e.from && last.from === e.to) { await HistoryEvent.deleteOne({ _id: last._id }); continue }
     }
     left.push(e)
   }
   const season = (d: Doc) => (d.season as { current?: number } | undefined)?.current ?? 0
   if (hasTmdbKind(realm) && season(after) && season(after) < season(before)) {
-    const last = await lastOf('progress')
-    if (last && last.from === 0 && last.to === progressOf(realm, before)) await HistoryEvent.deleteOne({ _id: last._id })
+    const { steps, at } = await stepsBack(progressOf(realm, before), 0)
+    if (at === 0) await drop(steps)
   }
   return left
 }

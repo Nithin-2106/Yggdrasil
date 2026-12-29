@@ -15,7 +15,7 @@ const FIELD_NAMES = {
   rating: 'Rating', year: 'Year', title: 'Title', review: 'Review',
   dateStarted: 'Start date', dateCompleted: 'Finish date',
   coverImage: 'Cover image', platforms: 'Platforms', customTags: 'Tags',
-  rewatchCount: 'Rewatches', rereadCount: 'Re-reads',
+  rewatchCount: 'Times watched', rereadCount: 'Times read',
   username: 'Username', email: 'Email', password: 'Password',
   status: 'Status', format: 'Format', type: 'Type',
 }

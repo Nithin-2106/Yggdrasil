@@ -1,5 +1,5 @@
 // Alfheim's Archive: the shared page with AniList's anime and this realm's
-// colours, ornaments and list.
+// colours and ornaments.
 import Archive from '../../components/archive/ArchivePage'
 import { C } from './theme'
 import { ElvenStar, RuneStone, KnotRule, Filigree } from './ornaments'

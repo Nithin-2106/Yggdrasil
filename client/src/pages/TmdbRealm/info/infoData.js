@@ -1,6 +1,6 @@
 // TMDB loading and plain formatting for the Info page (no React here, so
 // the helpers can be unit-tested).
-import { withCache } from '../../../utils/apiCache'
+import { withCache, Uncached } from '../../../utils/apiCache'
 import { safeFetch } from '../../../utils/tmdbSearch'
 
 const TMDB_BASE = '/api/tmdb'
@@ -48,15 +48,19 @@ export function normalizeMovie(d) {
 // the bare film still loads.
 const fetchFilm = id =>
   withCache(`tmdb:movie:${id}`, DETAIL_TTL, async () => {
+    const film = body => {
+      if (!body?.id) throw new Error(`Failed to load movie/${id}`)
+      return normalizeMovie(body)
+    }
     let body
     try {
       body = await safeFetch(`${TMDB_BASE}?path=movie/${id}&append_to_response=credits,images,videos,keywords,recommendations`, TMDB_TIMEOUT)
     } catch (err) {
       if (/HTTP 404/.test(err.message)) throw err
-      body = await safeFetch(`${TMDB_BASE}?path=movie/${id}`, TMDB_TIMEOUT)
+      // Not kept, so the next visit asks for the rest again
+      throw new Uncached(film(await safeFetch(`${TMDB_BASE}?path=movie/${id}`, TMDB_TIMEOUT)))
     }
-    if (!body?.id) throw new Error(`Failed to load movie/${id}`)
-    return normalizeMovie(body)
+    return film(body)
   })
 
 /** Only a film's length, in minutes; 0 when TMDB can't say. */

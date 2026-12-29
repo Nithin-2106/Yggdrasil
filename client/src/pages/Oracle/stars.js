@@ -22,7 +22,7 @@ export function starsOf(entries, prior, realm, count) {
     for (const e of r.entries) per[e.__type] = (per[e.__type] || 0) + 1
     const home = Object.keys(per).sort((x, y) => per[y] - per[x])[0]
     return {
-      ...r, home, x: CENTRE + Math.cos(a) * d, y: CENTRE + Math.sin(a) * d, side: Math.cos(a),
+      ...r, x: CENTRE + Math.cos(a) * d, y: CENTRE + Math.sin(a) * d, side: Math.cos(a),
       size: 5 + Math.sqrt(r.n / most) * 11, href: genreHref(realm === 'all' ? home : realm, r.label),
     }
   })

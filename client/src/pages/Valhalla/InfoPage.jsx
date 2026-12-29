@@ -30,7 +30,7 @@ import { useInfoEntry } from './info/useInfoEntry'
 import { useRecs } from './info/useRecs'
 
 const MAKERS = ['Story', 'Art', 'Story & Art', 'Original Story', 'Character Design', 'Original Character Design']
-const COUNTRY = { JP: 'Japan', KR: 'South Korea', CN: 'China', TW: 'Taiwan' }
+const COUNTRY = { JP: 'Japan', KR: 'South Korea', CN: 'China', TW: 'Taiwan', HK: 'Hong Kong' }
 const personTo = id => `${pagePath('Person')}&id=${id}`
 
 export default function InfoPage({ anilistId }) {
@@ -60,7 +60,7 @@ export default function InfoPage({ anilistId }) {
     toast: announce,
   }), [setExisting])
   const type = data && detectMangaType(data), ongoing = data?.status === 'RELEASING'
-  const progress = useProgress(data && { counter: 'chapters', active: 'Reading', total: data.chapters, ongoing: !hasEnded(data.status), unit: 'Chapter', verb: 'Read' }, existing, list)
+  const progress = useProgress(data && { counter: 'chapters', active: 'Reading', total: data.chapters, ongoing: !hasEnded(data.status), unit: 'Chapter' }, existing, list)
   const recs = useRecs(data?.id ?? null)
 
   // The shell keys this page by id, so a new title always starts afresh

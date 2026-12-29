@@ -1,4 +1,4 @@
-// The building blocks of the Top 10: poster badges, the section header and
+// The building blocks of the Top 10: the section header and
 // the horizontal rail.
 // Colours and ornaments come from the realm's theme (see dashTheme.js).
 import Rail from '../Rail'

@@ -144,6 +144,8 @@
   box-shadow: 0 24px 60px rgba(0, 0, 0, .6), inset 0 1px 0 rgba(255, 255, 255, .04);
   animation: rn-pop .2s var(--rn-ease);
 }
+/* The only thing in the bar, right beside the logo: it opens to the right */
+.rn-links.is-alone .rn-mega { left: 0; transform: none; animation-name: rn-drop; }
 .rn-mega::before {
   content: ''; position: absolute; top: 0; left: 18%; right: 18%; height: 1px;
   background: linear-gradient(90deg, transparent, var(--rn-gold), transparent); opacity: .7;
@@ -365,15 +367,12 @@
 .rn-sopt.is-wait { cursor: default; }
 .rn-sopt.is-wait i { width: 62%; height: 11px; border-radius: 3px; background: color-mix(in srgb, var(--rn-text) 10%, transparent); }
 .rn-sopt.is-wait i + i { width: 34%; }
-.rn-sopt.is-recent .rn-sopt-ico { color: var(--rn-muted); background: transparent; }
 .rn-sopt.is-active .rn-sopt-ico { color: var(--rn-gold); border-color: var(--rn-line-gold); }
 .rn-sopt-text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
 .rn-sopt-title {
   font-family: var(--rn-story); font-size: 16.5px; font-weight: 600; line-height: 1.2;
   overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
 }
-.rn-sopt.is-recent .rn-sopt-title { font-style: italic; font-weight: 500; color: var(--rn-muted); }
-.rn-sopt.is-recent.is-active .rn-sopt-title { color: var(--rn-text); }
 .rn-sopt-sub {
   font-family: var(--rn-display); font-size: max(9.5px, var(--fs-min)); font-weight: 600; letter-spacing: min(0.14em, var(--ls-max)); text-transform: uppercase;
   color: var(--rn-dim); overflow: hidden; text-overflow: ellipsis; white-space: nowrap;

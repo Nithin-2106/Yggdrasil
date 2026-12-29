@@ -33,6 +33,8 @@ export default function ImportTab({ onRestored }) {
   const [anilistType, setAnilistType] = useState('anime')
   const [plan, setPlan] = useState(null) // { batches: [{type, entries}], unmatched: [] }, or { text, counts } for a backup
   const [status, setStatus] = useState({}) // { busy, step, error, done, ok }
+  const [restoring, setRestoring] = useState(false)
+  const busy = status.busy || restoring
   const reset = () => { setPlan(null); setStatus({}) }
 
   const readFile = async file => {
@@ -88,7 +90,7 @@ export default function ImportTab({ onRestored }) {
     <div className="ac-two is-side">
       <Card look={LOOK} title="Bring titles in" rune="ᚱ">
         <div className="ac-form">
-          <Tiles label="Import from" options={SOURCES} value={source} disabled={status.busy} onChange={k => { setSource(k); reset() }} />
+          <Tiles label="Import from" options={SOURCES} value={source} disabled={busy} onChange={k => { setSource(k); reset() }} />
 
           {source !== 'anilist' ? (
             <>
@@ -100,7 +102,7 @@ export default function ImportTab({ onRestored }) {
               <label className="ac-file">
                 <input type="file" accept={source === 'backup' ? '.json,.txt,application/json,text/plain' : '.xml,.gz,application/xml,text/xml'}
                   // Emptied at once, so choosing the same file again tries again
-                  onChange={e => { const file = e.target.files?.[0]; e.target.value = ''; readFile(file) }} disabled={status.busy} />
+                  onChange={e => { const file = e.target.files?.[0]; e.target.value = ''; readFile(file) }} disabled={busy} />
                 <span>
                   <svg viewBox="0 0 32 32" aria-hidden="true"><path d="M7 4h12l6 6v18H7zM19 4v6h6M16 24V14M11.500 18.500L16 14l4.500 4.500" /></svg>
                   Choose file
@@ -124,7 +126,7 @@ export default function ImportTab({ onRestored }) {
           <Note>{status.error}</Note>
           {plan?.text && (
             <RestoreChoice label={plan.counts.length ? `This backup has ${plan.counts.map(([k, n]) => `${titles(n)} for ${REALM_OF[k]}`).join(', ')}` : 'This backup has no titles'}
-              getWhat={async () => ({ file: await packText(plan.text) })}
+              getWhat={async () => ({ file: await packText(plan.text) })} onBusy={setRestoring}
               onCancel={reset} onDone={ok => { setPlan(null); setStatus({ ok }); onRestored() }} />
           )}
           {plan?.batches && (

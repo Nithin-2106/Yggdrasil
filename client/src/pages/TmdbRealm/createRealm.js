@@ -5,7 +5,7 @@
 //   rules                    what belongs in it (utils/tmdbRules.js)
 //   C, STATUS_COLOR, RANK_COLOR, searchEnd   its colours
 //   Emblem, Filigree, Backdrop, rune, runes  its ornaments
-//   types      [{ key, label, short, color }]
+//   types      [{ key, label, color }]
 //   hasOrigin  whether entries have an origin besides their format
 //   votes      how many votes a score needs before it is trusted
 //   quickTypes [type of its Archive, label], Search's row of types
@@ -18,7 +18,6 @@ import { createTmdbSource } from './archiveSource'
 import { createTmdbFinder } from './finder'
 import { createRails } from './dashboard/dramaRails'
 import { createTop10 } from './dashboard/top10Adapter'
-import { createStyles } from './realmStyles'
 import { RuneStone, KnotRule } from './ornaments'
 import { FONT } from './fonts'
 
@@ -35,11 +34,8 @@ export function createRealm(config) {
     pageTo: (page, more) => `${path}?${new URLSearchParams({ page, ...more })}`,
 
     TYPES: types,
-    TYPE_COLOR,
     typeColor: type => TYPE_COLOR[type] || C.primary,
-    // "Korean" (or "KR" in `compact` corners, where the full word would
-    // collide with an adjacent badge)
-    typeLabel: (type, compact = false) => byType.get(type)?.[compact ? 'short' : 'label'] || type,
+    typeLabel: type => byType.get(type)?.label || type,
     // Always one of the realm's types, for a title opened by its link
     detectType: item => rules.typeOf(item) || rules.fallbackType(item),
     // An entry's type: its origin, or its format in a realm without origins
@@ -49,7 +45,6 @@ export function createRealm(config) {
 
     STATUS_CONFIG: Object.fromEntries(Object.entries(STATUS_RUNE).map(([status, rune]) => [status, { color: STATUS_COLOR[status], rune }])),
   }
-  realm.styles = createStyles(realm)
   realm.list = createListSetup(realm)
   realm.source = createTmdbSource(rules, realm)
   realm.finder = createTmdbFinder(rules, realm.source, { votes: config.votes })

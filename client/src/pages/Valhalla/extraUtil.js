@@ -1,5 +1,5 @@
-// Small helpers shared by Valhalla's newer pages (characters, people,
-// spotlight): the reader's 18+ choice, roles.
+// Small helpers shared by Valhalla's newer pages (characters,
+// people): the reader's 18+ choice, roles.
 import { readAdultPref } from './adultPref'
 import { getCover } from '../../utils/anilistSearch'
 

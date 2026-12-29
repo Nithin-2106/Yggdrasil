@@ -11,12 +11,12 @@ import { TMDB_RULES } from './tmdbRules'
  * AniList-shaped item: { id, title, cover, format, episodes, chapters, year,
  * genres, countryOfOrigin }. Returns the request body for that realm.
  */
-export function anilistPayload(realm, item, status = REALM_META[realm].plan) {
+export function anilistPayload(realm, item) {
   const base = {
     title: item.title,
     anilistId: item.id,
     coverImage: item.cover || '',
-    status,
+    status: REALM_META[realm].plan,
     year: item.year ?? null,
     genres: (item.genres || []).slice(0, 50),
   }

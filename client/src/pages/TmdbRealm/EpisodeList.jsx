@@ -54,7 +54,7 @@ export default function EpisodeList({ tvId, seasons, specials, total, entry, pro
   const mark = (n, watched) => { setPicked(season); progress.goTo(placeAt(season, watched ? n - 1 : n, entry, seasons)) }
   return (
     <Episodes
-      look={look} full={full} onAll={onAll} list={list} upTo={upTo} tracking={!!entry && season > 0} count={total}
+      look={look} full={full} onAll={onAll} list={list} upTo={upTo} tracking={!!entry && season > 0} here={season === seasonAt(entry, seasons)} count={total}
       onMark={progress && season > 0 && mark}
       picker={several && (
         <select className="ip-pick" aria-label="Season" value={season} onChange={e => setPicked(Number(e.target.value))}>

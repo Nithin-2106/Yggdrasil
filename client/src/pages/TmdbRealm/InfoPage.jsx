@@ -45,7 +45,7 @@ export default function InfoPage({ tmdbId, kind = 'tv' }) {
     ...storyList({ api: API, upsert: entry => { myList.upsert(entry); setExisting(entry) }, idOf: entry => myList.resolve(entry)._id }),
     toast: myList.showUndo,
   }
-  const progress = useProgress(data && !isFilm && { counter: 'episodes', active: 'Watching', total: data.number_of_episodes, ongoing, seasons, unit: 'Episode', verb: 'Watched' }, myEntry, list)
+  const progress = useProgress(data && !isFilm && { counter: 'episodes', active: 'Watching', total: data.number_of_episodes, ongoing, seasons, unit: 'Episode' }, myEntry, list)
 
   const entryModal = showModal && (data || modalEntry) && (
     <EntryModal

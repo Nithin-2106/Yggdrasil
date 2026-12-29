@@ -48,7 +48,7 @@ export default function EntryHistory({ realm, entryId }) {
     setArmed(null)
     try {
       await deleteHistoryEvent(ev._id)
-      setState(s => ({ ...s, events: s.events.filter(x => x._id !== ev._id) }))
+      setState(s => ({ ...s, error: '', events: s.events.filter(x => x._id !== ev._id) }))
     } catch {
       setState(s => ({ ...s, error: 'Couldn’t remove that line. Please try again.' }))
     }

@@ -209,3 +209,33 @@ describe('DELETE /api/animetop10/:position', () => {
     expect(res.statusCode).toBe(401)
   })
 })
+
+describe('a Top 10 open on two devices', () => {
+  const send = async (method, slot, { was, body } = {}) => {
+    const { req, res } = mockReqRes({ method, query: { params: [slot], ...(was === undefined ? {} : { was }) }, headers: authHeader(tokenA), body })
+    await handler(req, res)
+    return res
+  }
+  const title = id => ({ ...sampleSlotBody, anilistId: id })
+  const held = res => res._json.entries.slice(0, 3).map(e => e.anilistId)
+
+  it('refuses to fill or clear a slot that holds something else now', async () => {
+    expect((await send('PUT', '1', { was: '', body: title(1) })).statusCode).toBe(200)
+    for (const [method, was, body] of [['DELETE', '9'], ['DELETE', ''], ['PUT', '', title(2)], ['PUT', '9', title(2)]]) {
+      const res = await send(method, '1', { was, body })
+      expect([res.statusCode, held(res)]).toEqual([409, [1, null, null]])
+    }
+    expect(held(await send('PUT', '1', { was: '1', body: title(2) }))).toEqual([2, null, null])
+    expect(held(await send('DELETE', '1', { was: '2' }))).toEqual([null, null, null])
+  })
+
+  it('refuses to reorder a list that has changed since', async () => {
+    await send('PUT', '1', { body: title(1) })
+    await send('PUT', '2', { body: title(2) })
+    const order = [2, 1, 3, 4, 5, 6, 7, 8, 9, 10], ids = (...first) => Array.from({ length: 10 }, (_, i) => first[i] ?? null)
+    const late = await send('PUT', 'reorder', { body: { order, ids: ids(1, 3) } })
+    expect([late.statusCode, held(late)]).toEqual([409, [1, 2, null]])
+    const right = await send('PUT', 'reorder', { body: { order, ids: ids(1, 2) } })
+    expect([right.statusCode, held(right)]).toEqual([200, [2, 1, null]])
+  })
+})

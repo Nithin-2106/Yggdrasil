@@ -33,21 +33,11 @@ export function detectDramaType(item) {
   return 'Drama'
 }
 
-// Quick add stores the origin country's type first, then the language's
-function originType(item) {
-  const countries = countriesOf(item)
-  if (countries.includes('KR')) return 'Kdrama'
-  if (['CN', 'TW', 'HK'].some(c => countries.includes(c))) return 'Cdrama'
-  if (countries.includes('JP')) return 'Jdrama'
-  const type = detectDramaType(item)
-  return type === 'Drama' ? 'Kdrama' : type
-}
-
 export const ASIAN = {
   key: 'drama',
   // Goes into cache keys, so the realms never read each other's lists
   cachePart: '',
-  languages: ['ko', 'zh', 'ja'],
+  languages: ['ko', 'zh|cn', 'ja'], // (TMDB's cn is Cantonese)
   blocked: BLOCKED_GENRES,
   isOrigin: item => detectDramaType(item) !== 'Drama',
   isOther: () => false,
@@ -55,7 +45,7 @@ export const ASIAN = {
   typeOf: item => { const t = detectDramaType(item); return t === 'Drama' ? null : t },
   fallbackType: () => 'Kdrama',
   // What an entry is made of: its origin, and series or film
-  entryFields: (item, kind) => ({ type: originType(item), format: kind === 'movie' ? 'Movie' : 'Series' }),
+  entryFields: (item, kind) => ({ type: ASIAN.typeOf(item) || ASIAN.fallbackType(), format: kind === 'movie' ? 'Movie' : 'Series' }),
 }
 
 // TMDB lists wrestling as scripted, and list items carry no keywords

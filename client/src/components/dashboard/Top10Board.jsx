@@ -7,6 +7,7 @@
 // differs:
 //   idKey                 'anilistId' | 'tmdbId': the field naming a title
 //   api                   { list(region), slot(region, pos), reorder(region) } URLs
+//                         (a slot's ?was= tells the server what is in it on screen)
 //   regions               null, or { list, initial, storageKey, Tabs }
 //   emptySlot(i)          an empty slot i + 1, in the realm's shape
 //   entryBody(entry, pos) what Undo PUTs back for a cleared title
@@ -24,11 +25,14 @@ import axios from 'axios'
 import { useNavigate, useLocation } from 'react-router-dom'
 import { useAuth } from '../../context/AuthContext'
 import { useDashTheme } from './dashTheme'
-import { sectionGap, srOnly } from './dashKit'
-import { emptyEntries, normaliseEntries, movedOrder, undoSlot } from './top10Model'
+import { srOnly } from './dashKit'
+import { emptyEntries, normaliseEntries, movedOrder, slotSeen, undoSlot } from './top10Model'
 import { SectionHeader, HorizontalScroll } from './DashUI'
 import { Top10Card, Top10Skeleton } from './Top10Card'
 import Top10SearchModal from './Top10SearchModal'
+
+// How a poster is picked up: by a finger, which first rests on it, or a mouse
+const byFinger = !!window.matchMedia?.('(pointer: coarse)').matches
 
 function storedRegion(regions) {
   if (!regions) return null
@@ -125,6 +129,15 @@ export default function Top10Board({ adapter, showUndo, isCompact }) {
     setEntries(forUser, forRegion, es => es.map(e => (e.position === slot ? { ...adapter.emptySlot(slot - 1), ...saved, position: slot } : e)))
   }
 
+  // Another device changed the list since it was read here: nothing was
+  // saved, and the answer brings the list as it is now. (Otherwise false.)
+  const outdated = (forUser, forRegion, err) => {
+    if (err.response?.status !== 409 || !err.response.data?.entries) return false
+    applySaved(forUser, forRegion, err.response.data)
+    patch(forUser, forRegion, () => ({ actionError: err.response.data.message }))
+    return true
+  }
+
   // The toast offers Undo, which puts the same pick back
   const clearSlot = async (pos) => {
     if (!user) { signIn(); return }
@@ -133,7 +146,7 @@ export default function Top10Board({ adapter, showUndo, isCompact }) {
     const removed = entriesRef.current.find(e => e.position === pos)
     const u = userKey, r = region
     try {
-      const { data } = await axios.delete(api.slot(r, pos))
+      const { data } = await axios.delete(slotSeen(api.slot(r, pos), removed?.[idKey]))
       if (Array.isArray(data?.entries)) setEntries(u, r, normaliseEntries(data.entries, adapter.emptySlot))
       else setEntries(u, r, es => es.map(e => (e.position === pos ? adapter.emptySlot(pos - 1) : e)))
       if (removed?.[idKey]) {
@@ -142,16 +155,18 @@ export default function Top10Board({ adapter, showUndo, isCompact }) {
           // since. The list comes from the server: the one on screen may be
           // another region's, or still loading.
           const { data: cur } = await axios.get(api.list(r))
+          // Put back on another device in the meantime: nothing left to do
+          if (cur?.entries?.some(e => e[idKey] === removed[idKey])) { applySaved(u, r, cur); return }
           const slot = undoSlot(normaliseEntries(cur?.entries, adapter.emptySlot), pos, idKey)
           if (!slot) throw new Error('No free Top 10 slot')
           const body = adapter.entryBody(removed, slot)
-          const { data: put } = await axios.put(api.slot(r, slot), body)
+          const { data: put } = await axios.put(slotSeen(api.slot(r, slot), null), body)
           applySaved(u, r, put, body, slot)
         })
       }
     } catch (err) {
       console.error('Top10 clear error:', err)
-      if (regionRef.current === r) patch(u, r, () => ({ actionError: err.response?.data?.message || labels.clearFailed(pos) }))
+      if (!outdated(u, r, err)) patch(u, r, () => ({ actionError: err.response?.data?.message || labels.clearFailed(pos) }))
     }
   }
 
@@ -170,11 +185,10 @@ export default function Top10Board({ adapter, showUndo, isCompact }) {
 
   // ── Reorder ──
   // Moves slot `from` to `to` at once, then saves; a failed save puts the
-  // old order back and says so. `focusKey` (keyboard moves) names the
-  // control that keeps focus on the moved poster. While a new order saves,
-  // further moves wait for it.
+  // old order back and says so. Moved with the keyboard, the poster's grip
+  // keeps the focus. While a new order saves, further moves wait for it.
   const canMove = !!user && status === 'ready'
-  const reorder = async (from, to, focusKey) => {
+  const reorder = async (from, to, byKeys) => {
     if (from === to || to < 0 || to > 9 || !canMove || reordering) return
     const prev  = entriesRef.current
     const order = movedOrder(prev, from, to)
@@ -186,25 +200,23 @@ export default function Top10Board({ adapter, showUndo, isCompact }) {
     patch(u, r, () => ({ entries: next, actionError: '' }))
     setReordering(true)
     setLiveMsg(`${movedEntry?.title || 'Slot'} moved to number ${to + 1}`)
-    if (focusKey) {
+    if (byKeys) {
       requestAnimationFrame(() => {
-        const root = sectionRef.current
-        const el = root?.querySelector(`[data-t10="${movedEntry[idKey]}-${focusKey}"]`)
-          || root?.querySelector(`[data-t10="${movedEntry[idKey]}-grip"]`)
+        const el = sectionRef.current?.querySelector(`[data-t10="${movedEntry[idKey]}-grip"]`)
         el?.focus({ preventScroll: true })
         el?.scrollIntoView?.({ block: 'nearest', inline: 'nearest' })
       })
     }
     try {
-      const { data } = await axios.put(api.reorder(r), { order })
+      const { data } = await axios.put(api.reorder(r), { order, ids: prev.map(e => e[idKey] ?? null) })
       if (regionRef.current === r && Array.isArray(data?.entries)) setEntries(u, r, normaliseEntries(data.entries, adapter.emptySlot))
     } catch (err) {
       console.error('Top10 reorder error:', err)
-      if (regionRef.current === r) {
+      if (!outdated(u, r, err) && regionRef.current === r) {
         entriesRef.current = prev
         patch(u, r, () => ({ entries: prev, actionError: err.response?.data?.message || labels.reorderFailed }))
-        setLiveMsg('')
       }
+      setLiveMsg('')
     } finally {
       setReordering(false)
     }
@@ -258,7 +270,7 @@ export default function Top10Board({ adapter, showUndo, isCompact }) {
       if (ev.cancelable) ev.preventDefault()
       compute()
     }
-    const finish = (cancelled) => {
+    const finish = (cancelled, stillDown) => {
       window.removeEventListener('pointermove', move)
       window.removeEventListener('pointerup', up)
       window.removeEventListener('pointercancel', cancel)
@@ -269,15 +281,19 @@ export default function Top10Board({ adapter, showUndo, isCompact }) {
       if (!d.started) return
       // The click that ends a drag doesn't open the title
       const swallow = c => { c.preventDefault(); c.stopPropagation() }
-      window.addEventListener('click', swallow, { capture: true, once: true })
-      setTimeout(() => window.removeEventListener('click', swallow, { capture: true }), 250)
+      const quiet = () => {
+        window.addEventListener('click', swallow, { capture: true, once: true })
+        setTimeout(() => window.removeEventListener('click', swallow, { capture: true }), 250)
+      }
+      if (stillDown) window.addEventListener('pointerup', quiet, { once: true })
+      else quiet()
       if (cancelled) return
       if (held && d.far < 8) held()
       else reorder(index, d.to)
     }
     const up     = ev => { if (ev.pointerId === d.pointerId) finish(false) }
     const cancel = ev => { if (ev.pointerId === d.pointerId) finish(true) }
-    const onKey  = ev => { if (ev.key === 'Escape' && d.started) { ev.preventDefault(); ev.stopPropagation(); finish(true) } }
+    const onKey  = ev => { if (ev.key === 'Escape' && d.started) { ev.preventDefault(); ev.stopPropagation(); finish(true, true) } }
 
     d.abort = () => finish(true)
     dragRef.current = d
@@ -305,7 +321,7 @@ export default function Top10Board({ adapter, showUndo, isCompact }) {
 
   // Region tabs take the header's right side; elsewhere it holds the hint
   const hint = !regions && user && status === 'ready' && entries.some(e => e[idKey])
-    ? (isCompact ? 'Hold a poster to move it' : 'Drag a poster to move it')
+    ? `${byFinger ? 'Hold' : 'Drag'} a poster to move it`
     : null
   const right = regions
     ? <regions.Tabs region={region} onChange={setRegion} isCompact={isCompact} />
@@ -313,7 +329,7 @@ export default function Top10Board({ adapter, showUndo, isCompact }) {
   const { LoadError } = adapter
 
   return (
-    <section ref={sectionRef} className={`${prefix}-section`} style={isCompact ? { marginBottom: 4 } : sectionGap(false)}>
+    <section ref={sectionRef} className={`${prefix}-section`}>
       <SectionHeader title={labels.title} rune="ᛏ" isCompact={isCompact} right={right} />
       <div aria-live="polite" style={srOnly}>{liveMsg}</div>
       {actionError && status === 'ready' && (
@@ -326,16 +342,16 @@ export default function Top10Board({ adapter, showUndo, isCompact }) {
       ) : status === 'error' ? (
         <LoadError region={region} onRetry={retry} isCompact={isCompact} />
       ) : (
-        <HorizontalScroll label={labels.title} memoryKey={adapter.railMemoryKey}>
+        <HorizontalScroll label={labels.title} memoryKey={region ? `${adapter.railMemoryKey}:${region}` : adapter.railMemoryKey}>
           {entries.map((entry, i) => (
             <Top10Card
               // Keyed by title, so a moved poster keeps its open menu and focus
               key={entry[idKey] ? `t${entry[idKey]}` : `e${entry.position}`}
-              adapter={adapter}
+              adapter={adapter} byFinger={byFinger}
               entry={entry} index={i} isCompact={isCompact}
               onEdit={() => openEdit(entry.position)}
               onClear={() => clearSlot(entry.position)}
-              onMove={(dir, focusKey) => reorder(i, i + dir, focusKey)}
+              onMove={dir => reorder(i, i + dir, true)}
               onDragStart={(e, held) => startDrag(i, e, held)}
               dragStyle={dragStyleFor(i)}
               dragActive={!!drag}
@@ -350,6 +366,7 @@ export default function Top10Board({ adapter, showUndo, isCompact }) {
         <Top10SearchModal
           adapter={adapter}
           position={modalSlot}
+          was={entries[modalSlot - 1][idKey]}
           region={region}
           existingIds={existingIdsForSlot(modalSlot)}
           isCompact={isCompact}

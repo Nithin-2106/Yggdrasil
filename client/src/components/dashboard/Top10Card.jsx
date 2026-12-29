@@ -14,7 +14,7 @@ const HOLD = 260 // ms a finger rests on a poster before it can be moved
 
 // adapter: the realm's Top 10 adapter (see Top10Board.jsx); the card uses
 // idKey, labels.noun, cardTone, PosterLink and Cover.
-export function Top10Card({ adapter, entry, index, onEdit, onClear, onMove, onDragStart, dragStyle, dragActive, slotRef, canMove, busy, isCompact }) {
+export function Top10Card({ adapter, entry, index, onEdit, onClear, onMove, onDragStart, dragStyle, dragActive, slotRef, canMove, busy, byFinger, isCompact }) {
   const { C, FONT, RANK_COLOR, Filigree, prefix, glass, panel, shade } = useDashTheme()
   const { PosterLink, Cover } = adapter
   const [hovered,     setHovered]     = useState(false)
@@ -162,7 +162,7 @@ export function Top10Card({ adapter, entry, index, onEdit, onClear, onMove, onDr
         else if (e.button === 0) onDragStart(e)
       }}
       onPointerEnter={e => { if (e.pointerType === 'mouse' && !dragActive) { setHovered(true); setActions(true) } }}
-      onPointerLeave={e => { if (e.pointerType === 'mouse' && !dragActive) { setHovered(false); setShowActions(false) } }}
+      onPointerLeave={e => { if (e.pointerType === 'mouse') { setHovered(false); setShowActions(false) } }}
       // A long press opens the actions, not the browser's menu; a mouse
       // right-click still gets the menu (with "Open in new tab")
       onContextMenu={isEmpty ? undefined : e => { if (touching.current) e.preventDefault() }}
@@ -188,7 +188,7 @@ export function Top10Card({ adapter, entry, index, onEdit, onClear, onMove, onDr
 
       {isEmpty ? (
         <div
-          {...clickable(onEdit, true, 'button')}
+          {...clickable(onEdit)}
           aria-label={`Add ${adapter.labels.noun} to Top 10 slot ${index + 1}`}
           data-rail-art=""
           style={posterStyle}
@@ -196,7 +196,7 @@ export function Top10Card({ adapter, entry, index, onEdit, onClear, onMove, onDr
           <div style={{ width: '100%', height: '100%', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 12 }}>
             <div style={{ width: 40, height: 40, borderRadius: '50%', border: `1px solid ${C.borderGold}`, display: 'grid', placeItems: 'center', color: C.gold, fontSize: 22, opacity: hovered ? 1 : .6, transition: 'opacity .3s' }}>+</div>
             <div style={{ fontSize: 'max(9px, var(--fs-min))', letterSpacing: 'min(0.2em, var(--ls-max))', fontFamily: FONT.display, color: C.textDim, textAlign: 'center', padding: '0 12px' }}>
-              {isCompact ? 'TAP' : 'CLICK'} TO ADD
+              {byFinger ? 'TAP' : 'CLICK'} TO ADD
             </div>
           </div>
         </div>
@@ -241,8 +241,8 @@ export function Top10Card({ adapter, entry, index, onEdit, onClear, onMove, onDr
             aria-label={`Reorder ${entry.title}, number ${index + 1} of 10. Use the arrow keys.`}
             onClick={e => e.stopPropagation()}
             onKeyDown={e => {
-              if (e.key === 'ArrowLeft' || e.key === 'ArrowUp')    { e.preventDefault(); e.stopPropagation(); onMove(-1, 'grip') }
-              if (e.key === 'ArrowRight' || e.key === 'ArrowDown') { e.preventDefault(); e.stopPropagation(); onMove(1, 'grip') }
+              if (e.key === 'ArrowLeft' || e.key === 'ArrowUp')    { e.preventDefault(); e.stopPropagation(); onMove(-1) }
+              if (e.key === 'ArrowRight' || e.key === 'ArrowDown') { e.preventDefault(); e.stopPropagation(); onMove(1) }
             }}
             style={moveBtn({ left: '50%', bottom: 4, marginLeft: -22 })}
           ><span style={{ ...moveDisc, color: C.gold }}><GripIcon size={16} /></span></button>

@@ -16,15 +16,14 @@ const weekday = at => new Date(at).toLocaleDateString('en-GB', { weekday: 'long'
 // ── What comes next ─────────────────────────────────────────────────────────
 /**
  * A title's next episode, { ep, season?, at (ms), timed: whether the hour is
- * known }, as { text: 'Ep 5 at 18:30', when: 'today at 18:30', soon: it is today, days }.
+ * known }, as { text: 'Ep 5 at 18:30', soon: it is today }.
  * null when there is none within a month.
  */
 export function nextNote(next, now) {
   const days = next ? daysUntil(next.at, now) : -1
   if (days < 0 || days > 30) return null
-  const hour = days === 0 && next.timed ? `at ${clock(next.at)}` : ''
-  const when = days === 0 ? 'today' : days === 1 ? 'tomorrow' : `on ${days < 7 ? weekday(next.at) : dayMonth(next.at)}`
-  return { text: `${next.season > 1 ? `S${next.season} ` : ''}Ep ${next.ep} ${hour || when}`, when: hour ? `today ${hour}` : when, soon: days === 0, days }
+  const when = days === 0 ? (next.timed ? `at ${clock(next.at)}` : 'today') : days === 1 ? 'tomorrow' : `on ${days < 7 ? weekday(next.at) : dayMonth(next.at)}`
+  return { text: `${next.season > 1 ? `S${next.season} ` : ''}Ep ${next.ep} ${when}`, soon: days === 0 }
 }
 
 /** The next seven days' episodes, [{ ep, at, timed, planned, … }], day by day; days with none are left out. */

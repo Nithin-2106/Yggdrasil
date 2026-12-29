@@ -5,10 +5,10 @@ import { createSaveLine } from '../story/saveLine'
 import { placeIn, placePatch } from './progress'
 
 /**
- * title  see progress.js; also { unit: 'Episode', verb: 'Watched' }. null for a film.
+ * title  see progress.js; also unit: 'Episode'. null for a film.
  * entry  yours, or null
  * list   { show(entry), save(entry, patch), toast(message) }, the realm's own
- * Returns null without an entry, or { unit, verb, current, total, season, pct,
+ * Returns null without an entry, or { unit, current, total, season, pct,
  * goTo({ season, at }) }.
  */
 export function useProgress(title, entry, list) {
@@ -26,7 +26,7 @@ export function useProgress(title, entry, list) {
     line.edit(list, from, patch, text, words => list.toast(words))
   }
   return {
-    unit: title.unit, verb: title.verb, ...placeIn(title, entry),
+    unit: title.unit, ...placeIn(title, entry),
     goTo,
   }
 }

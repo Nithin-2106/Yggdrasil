@@ -96,7 +96,7 @@ export default function GapsDialog({ realm, theme, entries, run, nodeHref, entry
             <>
               <p className="yf-note" role="status">
                 {total === 0 ? res.failed > 0 ? 'No gaps found in the rest.' : 'No gaps found. Your list is in order.' : `${total} ${total === 1 ? 'thing' : 'things'} to look at.`}
-                {res.failed > 0 && ` ${res.failed} titles couldn’t be checked.`}
+                {res.failed > 0 && ` ${res.failed} ${res.failed === 1 ? 'title' : 'titles'} couldn’t be checked.`}
                 {res.skippedForCap > 0 && ` Only your ${res.checked} most recently updated titles were checked.`}
               </p>
               {res.nextUp.length > 0 && (

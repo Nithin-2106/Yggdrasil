@@ -79,7 +79,7 @@ export default function HoverPreview() {
         setCard({ target, rect: el.getBoundingClientRect(), data: null, loading: true })
         fetchPreview(target.realm, target.id, target.kind)
           .then(data => { if (seq.current === n) setCard(c => (c ? { ...c, data, loading: false } : c)) })
-          .catch(() => { if (seq.current === n) setCard(c => (c ? { ...c, loading: false, failed: true } : c)) })
+          .catch(() => { if (seq.current === n) setCard(c => (c ? { ...c, loading: false } : c)) })
       }, OPEN_DELAY)
     }
     const onOut = e => {
@@ -124,7 +124,7 @@ export default function HoverPreview() {
     setPos(placeCard(card.rect, h))
   }, [card])
 
-  if (!card || (card.failed && !card.data) || (!card.loading && !card.data)) return null
+  if (!card || (!card.loading && !card.data)) return null
   const meta = REALM_META[card.target.realm]
   const d = card.data
   const accent = meta?.accent || WORLD_THEME.primary

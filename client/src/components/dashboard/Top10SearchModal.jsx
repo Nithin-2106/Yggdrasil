@@ -6,8 +6,9 @@ import { useState, useEffect, useRef, useCallback } from 'react'
 import axios from 'axios'
 import { useDashTheme } from './dashTheme'
 import { clickable } from './dashKit'
+import { slotSeen } from './top10Model'
 
-export default function Top10SearchModal({ adapter, position, region, existingIds, onClose, onSaved, onFailed, isCompact }) {
+export default function Top10SearchModal({ adapter, position, was, region, existingIds, onClose, onSaved, onFailed, isCompact }) {
   const { C, FONT, Filigree, RuneStone, prefix, overlay, searchEnd } = useDashTheme()
   const { labels, ResultCover, SearchBusy, SearchError, useDialog } = adapter
   const [query,   setQuery]   = useState('')
@@ -65,12 +66,14 @@ export default function Top10SearchModal({ adapter, position, region, existingId
     setSaving(true); setError('')
     try {
       const body = adapter.itemBody(item, position, region)
-      const res = await axios.put(adapter.api.slot(region, position), body)
+      const res = await axios.put(slotSeen(adapter.api.slot(region, position), was), body)
       onSaved(res?.data, body, position)
       close()
     } catch (err) {
       console.error('Top10 save error:', err)
       const message = err.response?.data?.message || 'Could not save this pick. Try again.'
+      // Changed on another device: back to the board, which shows the list as it is now
+      if (err.response?.status === 409) { onSaved(err.response.data); onFailed(message); close(); return }
       if (open.current) setError(message)
       else onFailed(message)
     } finally {
@@ -203,7 +206,7 @@ export default function Top10SearchModal({ adapter, position, region, existingId
             return (
               <div
                 key={adapter.resultId(item)}
-                {...clickable(() => select(item), !dup, 'button')}
+                {...clickable(() => select(item), !dup)}
                 aria-disabled={dup || undefined}
                 style={{ cursor: dup || saving ? 'not-allowed' : 'pointer', opacity: saving && !dup ? 0.6 : 1, borderRadius: 10 }}
               >

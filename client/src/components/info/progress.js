@@ -12,7 +12,7 @@ const num = v => Number(v) || 0
 export const hasEnded = status => status === 'FINISHED' || status === 'CANCELLED'
 
 /**
- * Your place: { current, total, season, pct, seasonNo }. A show whose season
+ * Your place: { current, total, season, pct }. A show whose season
  * you follow counts that season's episodes (pct is still of the whole show).
  */
 export function placeIn(title, entry) {
@@ -28,7 +28,7 @@ export function placeIn(title, entry) {
     pct = (sum(out.filter(s => s.n < tracked)) + current) / sum(out.some(s => s.n === tracked) ? out : [...out, season])
   }
   return {
-    current, total, season: season && out.length > 1 ? tracked : null, seasonNo: tracked,
+    current, total, season: season && out.length > 1 ? tracked : null,
     pct: pct == null ? null : Math.min(100, Math.round(pct * 100)),
   }
 }

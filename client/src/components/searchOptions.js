@@ -70,7 +70,7 @@ if (typeof window !== 'undefined') {
 /**
  * Titles in your lists matching `q` (raw text), best first. Same matcher as
  * My List and the realm searches: accents, punctuation, word order,
- * initials and small typos forgiven, every stored title.
+ * initials and small typos forgiven.
  */
 export function listOptions(q, titles, navigate, limit = 8) {
   if (!String(q || '').trim() || !titles?.length) return []
@@ -98,11 +98,8 @@ export function listOptions(q, titles, navigate, limit = 8) {
 }
 
 /**
- * "Search <realm> for “q”" for each realm in `realms`. `runHere`, if given,
- * replaces the navigation for `here` (the realm's own search, which keeps
- * its recent searches and options).
- */
-export function realmSearchOptions(q, realms, navigate, { here, runHere } = {}) {
+ * "Search <realm> for “q”" for each realm in `realms`. */
+export function realmSearchOptions(q, realms, navigate) {
   const text = String(q || '').trim()
   if (!text) return []
   return realms.map(r => {
@@ -113,7 +110,7 @@ export function realmSearchOptions(q, realms, navigate, { here, runHere } = {}) 
       title: `Search ${m.name} for “${text}”`,
       sub: `${m.sub} on ${isTmdbRealm(r) ? 'TMDB' : 'AniList'}`,
       rune: m.rune,
-      run: r === here && runHere ? () => runHere(text) : () => navigate(`${m.path}?page=Search&q=${encodeURIComponent(text)}`),
+      run: () => navigate(`${m.path}?page=Search&q=${encodeURIComponent(text)}`),
     }
   })
 }

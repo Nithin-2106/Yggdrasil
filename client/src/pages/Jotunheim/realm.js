@@ -15,9 +15,9 @@ export const jotunheim = createRealm({
   // ᚦ, thurs: "giant"
   rune: 'ᚦ', runes: 'ᛃᚢᛏᚢᚾᚺᛖᛁᛗ',
   types: [
-    { key: 'Series',  label: 'Series',  short: 'Series',  color: C.primary },
-    { key: 'Movie',   label: 'Movie',   short: 'Movie',   color: C.aurora },
-    { key: 'Special', label: 'Special', short: 'Special', color: C.crystal },
+    { key: 'Series',  label: 'Series',  color: C.primary },
+    { key: 'Movie',   label: 'Movie',   color: C.aurora },
+    { key: 'Special', label: 'Special', color: C.crystal },
   ],
   hasOrigin: false,
   votes: { trusted: 100 },
@@ -31,7 +31,7 @@ export const jotunheim = createRealm({
   },
   words: {
     realmLine: 'Realm of Giants · Cinema',
-    film: 'Movie', films: 'movies', Films: 'Movies',
+    film: 'Movie',
     all: 'series and movies',
     top10Tabs: 'Top 10 of',
     refresh: 'Stir the snow',

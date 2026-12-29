@@ -1,7 +1,6 @@
 // The signed-in user's list, fetched once for the whole realm and
 // shared by every page of it (Dashboard, Archive, Search, My List, Info):
-// "in my list" badges, quick adds and Undo all read
-// and update this one copy. RealmApp.jsx owns it (useMyListState) and hands
+// quick adds and Undo all read and update this one copy. RealmApp.jsx owns it (useMyListState) and hands
 // it down through MyListContext; pages read it with useMyList().
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react'
 import axios from 'axios'
@@ -18,7 +17,7 @@ const rejectSignedOut = () => Promise.reject(new Error('Not signed in'))
 const FALLBACK = {
   entries: [], status: 'signedOut', signedIn: false, ready: false, loading: false, error: false, offlineCopy: false,
   find: () => null, resolve: e => e, retry: noop, freshen: noop, reload: () => Promise.resolve(), upsert: noop, removeLocal: noop,
-  add: rejectSignedOut, announceRemoval: noop, showMessage: noop, showUndo: noop,
+  add: rejectSignedOut, announceRemoval: noop, showUndo: noop,
   undoProps: { toast: null, onClose: noop, duration: 0 },
 }
 
@@ -203,8 +202,6 @@ export function useMyListState({ key: realmKey, name, API, quickAddPayload }) {
     })
   }, [showToast, upsert, reload, API])
 
-  const showMessage = useCallback(message => showToast(message, null), [showToast])
-
   const { toast, onClose: closeToast, duration } = undo.props
   const undoProps = useMemo(() => ({ toast, onClose: closeToast, duration }), [toast, closeToast, duration])
 
@@ -215,8 +212,8 @@ export function useMyListState({ key: realmKey, name, API, quickAddPayload }) {
     loading: status === 'loading' || status === 'pending',
     error: status === 'error',
     offlineCopy: showingOfflineCopy,
-    find, resolve, retry, reload, freshen, upsert, removeLocal, add, announceRemoval, showMessage,
+    find, resolve, retry, reload, freshen, upsert, removeLocal, add, announceRemoval,
     showUndo: showToast,
     undoProps,
-  }), [entries, status, user, showingOfflineCopy, find, resolve, retry, reload, freshen, upsert, removeLocal, add, announceRemoval, showMessage, showToast, undoProps])
+  }), [entries, status, user, showingOfflineCopy, find, resolve, retry, reload, freshen, upsert, removeLocal, add, announceRemoval, showToast, undoProps])
 }

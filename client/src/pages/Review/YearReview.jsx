@@ -15,6 +15,7 @@ import { Card, Doorway, Stone } from '../../components/info/Carving'
 import { Roof } from '../../components/mylist/MyListControls'
 import SerpentScore from '../../components/score/SerpentScore'
 import { REALM_KEYS, REALM_META, entryHref } from '../../components/featureTheme'
+import { dayKey } from '../../utils/history'
 import { amountText } from '../Chronicle/chronicleModel'
 import { Step } from '../Chronicle/Story'
 import Realms from '../Profile/Realms'
@@ -185,7 +186,7 @@ function Moments({ moments, year }) {
           const [rune, name, more] = SAID[m.key](m, now), t = m.title
           return (
             <li key={m.key} style={t && tint(t.realm)}>
-              <time dateTime={m.at.toISOString()}>{day(m.at)}{m.until && <span> to {day(m.until)}</span>}</time>
+              <time dateTime={dayKey(m.at)}>{day(m.at)}{m.until && <span> to {day(m.until)}</span>}</time>
               <Stone rune={rune} />
               <Go to={t && hrefOf(t)} className={`yr-moment${t ? '' : ' is-bare'}`}>
                 <p><small>{name}</small><b>{t ? t.title : more}</b>{t && more && <span>{more}</span>}</p>

@@ -28,16 +28,15 @@ async function handler(req, res) {
 
   // PUT /api/top10/{region} — body { order: [positions in their new order] }
   if (req.method === "PUT") {
-    let order;
+    let move;
     try {
-      ({ order } = validateBody(reorderSchema, req.body));
+      move = validateBody(reorderSchema, req.body);
     } catch (err) {
       if (err instanceof ValidationError) return res.status(400).json({ message: err.message });
       throw err;
     }
-    const doc = await reorderTop10(Top10, { region, userId: auth.user._id }, order);
-    if (!doc) return res.status(404).json({ message: "Region not found" });
-    return res.json(doc);
+    const { status, body } = await reorderTop10(Top10, { region, userId: auth.user._id }, "tmdbId", move);
+    return res.status(status).json(body);
   }
 
   // Atomic get-or-create (unique on userId + region)

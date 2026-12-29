@@ -25,12 +25,9 @@ const MEDIA_FIELDS = `
   seasonYear
   averageScore
   popularity
-  trending
   episodes
-  duration
   genres
   startDate { year month day }
-  endDate { year month day }
 `
 
 // ── Type helpers ──────────────────────────────────────────────────────────────

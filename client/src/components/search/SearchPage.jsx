@@ -21,6 +21,7 @@ import { paramsNow } from '../../utils/urlNow'
 import { REALM_KEYS, REALM_META, themeVars } from '../featureTheme'
 import PopSelect from '../PopSelect'
 import { End } from '../info/Carving'
+import { knot } from '../info/infoFormat'
 import { Roof } from '../mylist/MyListControls'
 import AdvancedPanel from './AdvancedPanel'
 import SearchStart from './SearchStart'
@@ -101,7 +102,7 @@ export default function SearchPage({ realm, name, look, source, useList, poster,
   const sortBy = <PopSelect label="Sort by" groups={[{ id: 'sort', options: SORTS }]} value={view.sort} onChange={sort => change({ sort })} display={SORTS.find(o => o.value === view.sort).label} className={view.sort ? 'is-set' : ''} />
 
   return (
-    <div className="ip ml se" style={themeVars(C)}>
+    <div className="ip ml se" style={{ ...themeVars(C), '--ip-knot': knot(C.gold) }}>
       <div className="ml-top">
         <h1>Search</h1>
         <p>{q ? <>for <b>{q}</b></> : s.active ? 'by your choices' : source.site === 'AniList' ? 'Titles, characters and people' : 'Titles and people'}</p>

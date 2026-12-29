@@ -7,10 +7,9 @@ const now = at(28, 12) // a Monday
 describe('nextNote', () => {
   it('names the hour today when it is known, and the day otherwise', () => {
     const today = nextNote({ ep: 5, at: at(28, 18, 30), timed: true }, now)
-    expect(today).toMatchObject({ soon: true, days: 0 })
+    expect(today).toMatchObject({ soon: true })
     expect(today.text).toMatch(/^Ep 5 at .*30/)
-    expect(today.when).toMatch(/^today at .*30/)
-    expect(nextNote({ ep: 5, at: at(28), timed: false }, now)).toEqual({ text: 'Ep 5 today', when: 'today', soon: true, days: 0 })
+    expect(nextNote({ ep: 5, at: at(28), timed: false }, now)).toEqual({ text: 'Ep 5 today', soon: true })
     expect(nextNote({ ep: 6, at: at(29, 1), timed: true }, now).text).toBe('Ep 6 tomorrow')
     expect(nextNote({ ep: 1, season: 3, at: at(31), timed: false }, now).text).toBe('S3 Ep 1 on Thursday')
     expect(nextNote({ ep: 7, at: new Date(2027, 0, 9).getTime() }, now).text).toBe('Ep 7 on 9 Jan')

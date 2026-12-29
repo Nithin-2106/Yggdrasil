@@ -1,5 +1,4 @@
-// The shared feature panels (tags, smart lists, history, where to watch,
-// gaps) take a realm's palette `C` and turn it into CSS variables, so
+// The shared feature panels (tags, smart lists, gaps) take a realm's palette `C` and turn it into CSS variables, so
 // one component looks native in every realm.
 import { isTmdbRealm } from '../utils/tmdbRules'
 

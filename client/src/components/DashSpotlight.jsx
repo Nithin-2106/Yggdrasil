@@ -89,6 +89,7 @@ function useDrag(turn) {
     onPointerMove: e => {
       const p = press.current
       if (!p || p.id !== e.pointerId) return
+      if (!e.buttons) { end(e); return } // let go outside, before the drag began
       const dx = e.clientX - p.x
       if (!p.moved) {
         if (Math.abs(dx) < DRAG || Math.abs(dx) < Math.abs(e.clientY - p.y)) return
@@ -141,11 +142,12 @@ export default function DashSpotlight({ theme, slides, label }) {
   const [{ index, dir }, setAt] = useState({ index: 0, dir: 1 })
   const [hovered, setHovered] = useState(false)
   const [focused, setFocused] = useState(false)
+  const [touched, setTouched] = useState(false) // a finger is on it
 
   const count = slides.length
   const i = count ? index % count : 0
   const go = useCallback(d => setAt(a => ({ index: count ? (a.index + d + count) % count : 0, dir: d })), [count])
-  const paused = hovered || focused || !visible || reduced
+  const paused = hovered || focused || touched || !visible || reduced
   const drag = useDrag(d => { if (count > 1) go(d) })
 
   useEffect(() => {
@@ -169,19 +171,22 @@ export default function DashSpotlight({ theme, slides, label }) {
       onFocus={e => setFocused(keyboardFocus(e.target))}
       onBlur={e => { if (!e.currentTarget.contains(e.relatedTarget)) setFocused(false) }}
       {...drag}
-      onPointerDown={e => { setFocused(false); drag.onPointerDown(e) }}
+      onPointerDown={e => { setFocused(false); if (e.pointerType !== 'mouse') setTouched(true); drag.onPointerDown(e) }}
+      onPointerUp={e => { setTouched(false); drag.onPointerUp(e) }}
+      onPointerCancel={e => { setTouched(false); drag.onPointerCancel(e) }}
     >
       <div className={`ygg-hero-bg${m.artIsCover ? ' cover' : ''}`} aria-hidden="true" key={`bg-${slideKey(m)}`}>
         {m.art && <img src={m.art} alt="" draggable="false" />}
       </div>
       <div className="ygg-hero-shade" aria-hidden="true" />
+      {/* Said when the title changes by hand, not as they turn by themselves */}
+      <p className="ip-sr" aria-live="polite">{paused ? `${i + 1} of ${count}: ${m.title}` : ''}</p>
 
       <div
         className="ygg-hero-body"
         role="group"
         aria-roledescription="slide"
         aria-label={`${i + 1} of ${count}: ${m.title}`}
-        aria-live={paused ? 'polite' : 'off'}
         key={slideKey(m)}
       >
         <Link to={m.to} className="ygg-hero-poster" tabIndex={-1} aria-hidden="true" data-no-preview="">

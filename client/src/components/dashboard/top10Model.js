@@ -19,6 +19,9 @@ export function movedOrder(entries, from, to) {
   return order
 }
 
+// A slot's address, telling the server which title this device saw in it
+export const slotSeen = (url, id) => `${url}?was=${id ?? ''}`
+
 // Where a title taken off the Top 10 goes back to on Undo: its own slot if
 // that is still empty, else the first free one (none: Undo fails)
 export function undoSlot(entries, pos, idKey) {

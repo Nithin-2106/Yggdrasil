@@ -1,7 +1,7 @@
 // AniList lookups for Alfheim's newer pages. Every call is ONE request
 // through the shared, rate-limited client (several blocks under aliases
 // where a page needs more than one list), cached in memory, and public lists
-// (the Dashboard spotlight) are also kept on the device
+// (the Dashboard's) are also kept on the device
 // so they show again after a reload. Per-title / per-person lookups stay in
 // memory only, so no browsing history is left behind.
 // Adult titles are always left out.

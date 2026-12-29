@@ -141,6 +141,15 @@ describe('backup', () => {
     expect(res._json).toMatchObject({ added: 1, skipped: 2, invalid: 1 })
     expect(await Anime.countDocuments({ userId: user._id })).toBe(2)
   })
+
+  it('gives an imported title its history back', async () => {
+    const { default: HistoryEvent } = await import('../../_lib/models/HistoryEvent.js')
+    const old = { userId: user._id, realm: 'anime', entryId: user._id, kind: 'progress', from: 0, to: 3, at: new Date() }
+    await HistoryEvent.create([{ ...old, externalId: 457, title: 'Mushishi' }, { ...old, externalId: 1, title: 'Another' }])
+    await act('import', 'POST', { type: 'anime', entries: [{ title: 'Mushishi', anilistId: 457, status: 'Completed', format: 'Series' }] })
+    const entry = await Anime.findOne({ anilistId: 457 })
+    expect((await HistoryEvent.find({ entryId: entry._id })).map(e => e.title)).toEqual(['Mushishi'])
+  })
 })
 
 describe('Top 10 reorder', () => {

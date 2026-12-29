@@ -23,12 +23,9 @@ const MEDIA_FIELDS = `
   countryOfOrigin
   averageScore
   popularity
-  trending
   chapters
-  volumes
   genres
   startDate { year month day }
-  endDate { year month day }
 `
 
 // ── Type helpers ──────────────────────────────────────────────────────────────

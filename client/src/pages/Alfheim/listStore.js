@@ -159,17 +159,14 @@ if (typeof window !== 'undefined') {
 }
 
 /**
- * Add a title from AniList card data. `fields` are the entry's fields
- * (title, anilistId, coverImage, format, year, genres, episodes.total).
+ * Adds a title. `fields`: what anilistPayload (utils/quickAdd.js) makes of it.
  * A 409 (already in the list) refreshes the list instead of failing.
  */
-export async function addEntry(fields, status) {
+export async function addEntry(fields) {
   const payload = {
     rating: null, review: '', rewatchCount: 0, platforms: [], customTags: [],
     dateStarted: null, dateCompleted: null,
     ...fields,
-    status,
-    episodes: { current: 0, total: fields.episodes?.total || null },
   }
   try {
     const res = await axios.post(API, payload)
@@ -248,7 +245,7 @@ export function useAnimeList({ fresh = false } = {}) {
 }
 const EMPTY = []
 
-// One AniList-id lookup per list version, shared by every card on the page
+// One AniList-id lookup per list version, shared by all who ask
 let mapCache = { entries: null, map: new Map() }
 function mapFor(entries) {
   if (mapCache.entries !== entries) {

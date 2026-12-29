@@ -22,7 +22,7 @@ const look = {
 const gaps = {
   nodeHref: node => infoHref('anime', node.id),
   entryHref: e => entryHref('anime', e),
-  onAdd: node => addEntry(anilistPayload('anime', node), 'Plan to Watch'),
+  onAdd: node => addEntry(anilistPayload('anime', node)),
   onFixTotal: (entry, total) => {
     // The result may be older than your latest progress: use the live copy
     const live = liveEntry(entry)

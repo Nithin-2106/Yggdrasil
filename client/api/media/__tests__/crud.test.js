@@ -173,6 +173,11 @@ describe('createListHandler — POST /api/media/anime', () => {
     expect(String(back._id)).not.toBe(String(first._id))
     expect(await HistoryEvent.countDocuments({ entryId: back._id })).toBe(count)
     expect(await HistoryEvent.countDocuments({})).toBe(count)
+    // Added again some other day: its old lines come along, beside the new
+    await Anime.deleteOne({ _id: back._id })
+    const again = await send(title)
+    expect(await HistoryEvent.countDocuments({ entryId: again._id })).toBe(count * 2)
+    expect(await HistoryEvent.countDocuments({})).toBe(count * 2)
   })
 
   it('naming the season of a watched drama logs no new episodes; a new season does', async () => {
@@ -207,6 +212,19 @@ describe('createListHandler — POST /api/media/anime', () => {
     expect(await told()).toEqual([['progress', 4, 50]])
     await go(at(1, 50), at(1, 40), 3 * 86400000) // days later it is its own line
     expect(await told()).toEqual([['progress', 4, 50], ['progress', 50, 40]])
+
+    // Several steps, put right at once
+    await HistoryEvent.deleteMany({})
+    for (const n of [0, 1, 2, 3]) await go(at(1, n), at(1, n + 1))
+    await go(at(1, 4), at(1, 1))
+    expect(await told()).toEqual([['progress', 0, 1]])
+    await go(at(1, 1), at(2, 1))
+    await go(at(2, 1), at(2, 2))
+    await go(at(2, 2), at(1, 1)) // out of a season two steps in
+    expect(await told()).toEqual([['progress', 0, 1]])
+    await go(at(1, 1), at(1, 5), 3 * 86400000)
+    await go(at(1, 5), at(1, 0)) // past what was watched today
+    expect(await told()).toEqual([['progress', 0, 1], ['progress', 1, 0]])
   })
 
   it('doesn’t count something finished long ago as watched today, and knows an anime film', async () => {
@@ -222,6 +240,9 @@ describe('createListHandler — POST /api/media/anime', () => {
     expect(await told(null, anime({ dateCompleted: new Date('2019-05-01') }))).toEqual([['added', 'Completed', true, false]])
     expect(await told(null, anime({ dateCompleted: new Date('2026-12-20') }))).toEqual([['added', 'Completed', false, false], ['progress', 12, false, false]])
     expect(await told(anime({ status: 'Plan to Watch', episodes: { current: 0 } }), anime({ dateCompleted: new Date('2019-05-01') }))).toEqual([['status', 'Completed', true, false]])
+    const watching = started => anime({ status: 'Watching', dateStarted: new Date(started) })
+    expect(await told(null, watching('2024-01-01'))).toEqual([['added', 'Watching', false, false]])
+    expect(await told(null, watching('2026-12-20'))).toEqual([['added', 'Watching', false, false], ['progress', 12, false, false]])
     expect(await told(null, anime({ status: 'Watching', format: 'Movie', episodes: { current: 1 } }))).toEqual([['added', 'Watching', false, true], ['progress', 1, false, true]])
   })
 

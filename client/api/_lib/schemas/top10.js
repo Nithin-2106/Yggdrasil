@@ -53,7 +53,9 @@ export const byRealmAndRegion = (docs, entriesOf = d => d.entries) => Object.fro
 
 // A new Top 10 order: the current slot positions, listed in their new order
 // (e.g. [2, 1, 3, …] swaps the first two). Each position exactly once.
+// `ids`: what the device saw in slots 1–10 before moving anything.
 export const reorderSchema = z.object({
+  ids: z.array(z.number().int().nullable()).length(10).optional(),
   order: z.array(positionSchema).length(10, 'The new order must list all 10 positions')
     .refine(a => new Set(a).size === 10, 'The new order must list each position once'),
 })
@@ -64,18 +66,40 @@ function reorderEntries(entries, order) {
   return order.map((pos, i) => ({ ...byPos.get(pos), position: i + 1 }))
 }
 
+// Another device changed the Top 10 since this one read it: nothing is
+// written, and the answer carries the list as it is now.
+const changed = doc => ({ status: 409, body: { message: 'Your Top 10 was changed on another device. This is how it looks now.', entries: doc.entries } })
+
 /**
- * Reorders the Top 10 that `where` finds; null when there is none. A slot
- * changed on another device in between is read again, not written over.
+ * Writes `entry` into one slot of the Top 10 that `where` finds, in one step.
+ * `was` (?was=) is the title the device saw there, '' for none; without it the
+ * slot is written whatever it holds. → { status, body }
  */
-export async function reorderTop10(Model, where, order) {
+export async function setSlot(Model, where, idKey, position, was, entry) {
+  const seen = was === undefined ? {} : { [idKey]: Number(was) || null }
+  const doc = await Model.findOneAndUpdate(
+    { ...where, entries: { $elemMatch: { position, ...seen } } },
+    { $set: { 'entries.$': { ...entry, position } } },
+    { returnDocument: 'after', runValidators: true })
+  if (doc) return { status: 200, body: doc }
+  const now = await Model.findOne(where)
+  return now?.entries.some(e => e.position === position) ? changed(now) : { status: 404, body: { message: 'Slot not found' } }
+}
+
+/**
+ * Reorders the Top 10 that `where` finds. A slot changed in between is read
+ * again, not written over. → { status, body }
+ */
+export async function reorderTop10(Model, where, idKey, { order, ids }) {
   for (let tries = 0; ; tries++) {
     const doc = await Model.findOne(where)
-    if (!doc) return null
+    if (!doc) return { status: 404, body: { message: 'List not found' } }
+    if (ids && doc.entries.some(e => (e[idKey] ?? null) !== ids[e.position - 1])) return changed(doc)
     const done = await Model.findOneAndUpdate(
       { _id: doc._id, ...(tries < 3 ? { updatedAt: doc.updatedAt ?? null } : {}) },
       { $set: { entries: reorderEntries(doc.entries, order) } },
       { returnDocument: 'after', runValidators: true })
-    if (done || tries >= 3) return done
+    if (done) return { status: 200, body: done }
+    if (tries >= 3) return changed(await Model.findOne(where) || doc)
   }
 }

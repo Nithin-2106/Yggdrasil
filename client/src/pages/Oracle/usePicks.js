@@ -18,7 +18,7 @@ function fromAniList(realm, c) {
   const { item } = c
   const length = realm === 'manga' ? item.chapters && `${item.chapters}\u00a0chapters` : item.episodes > 1 && `${item.episodes}\u00a0episodes`
   return {
-    key: `${realm}:${item.id}`, realm, item, title: item.title, cover: item.cover || item.thumb, href: infoHref(realm, item.id),
+    key: `${realm}:${item.id}`, realm, title: item.title, cover: item.cover || item.thumb, href: infoHref(realm, item.id),
     year: item.year, length: length || (realm === 'anime' && item.format === 'MOVIE' ? 'Film' : ''), score: item.score, from: c.seedTitle, others: (c.seeds || 1) - 1,
     seedRealm: c.seedRealm,
   }
@@ -27,7 +27,7 @@ function fromTmdb(c) {
   const { item, realm } = c
   const poster = tmdbPosterProps(item.poster_path, '300px')
   return {
-    key: `${realm}:${c.key}`, realm, item, kind: item.kind, title: item.name || item.title || item.original_name || 'Untitled',
+    key: `${realm}:${c.key}`, realm, title: item.name || item.title || item.original_name || 'Untitled',
     cover: poster.src, srcSet: poster.srcSet, href: infoHref(realm, item.id, item.kind),
     year: String(item.first_air_date || item.release_date || '').slice(0, 4), length: item.kind === 'movie' ? filmWord(realm) : 'Series', score: item.vote_average,
     from: c.seedTitle, others: c.seeds - 1,
@@ -67,8 +67,8 @@ function usePicks(lists, uid) {
   }), [al, drama, screen, late])
 }
 
-/** Everything the page needs to show picks for `realm` ('all' or one). */
-export function useOracle(lists, uid, realm, toast) {
+/** Everything the page needs to show picks for `realm` ('all' or one); `failed`: the realms whose list didn't load. */
+export function useOracle({ lists, failed }, uid, realm, toast) {
   const picks = usePicks(lists, uid)
   const [hidden, setHidden] = useState(() => readHidden(uid))
 
@@ -89,7 +89,8 @@ export function useOracle(lists, uid, realm, toast) {
   // At most two from the same story: long franchises have a dozen
   const told = {}
   const cross = picks.cross
-    .filter(c => !hidden.has(c.key) && (realm === 'all' || c.realm === realm || c.seedRealm === realm))
+    // (not from a realm whose list is missing: you may have it already)
+    .filter(c => !hidden.has(c.key) && !failed.includes(c.realm) && (realm === 'all' || c.realm === realm || c.seedRealm === realm))
     .filter(c => { told[c.from] = (told[c.from] || 0) + 1; return told[c.from] <= 2 })
   return {
     lined, cross, waiting: coming.length > 0 && !lined.length, retry: picks.retry,

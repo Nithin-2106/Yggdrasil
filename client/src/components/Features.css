@@ -1,5 +1,4 @@
-/* Shared feature panels: tags, smart lists, history, where to
-   watch, gaps. Colours come from --yf-* (see featureTheme.js). */
+/* Shared feature panels: tags, smart lists and gaps. Colours come from --yf-* (see featureTheme.js). */
 
 .yf {
   --yf-head: "Cinzel", serif;

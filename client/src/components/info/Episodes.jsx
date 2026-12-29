@@ -40,14 +40,14 @@ function Row({ ep, full, watched, next, onMark }) {
 
 /**
  * list    [{ n, name, image, when, length, score, text, out, link: { url, site } }], or null while it loads
- * upTo    how many you've watched (Infinity: all that are out); tracking: it's in your list
+ * upTo    how many you've watched (Infinity: all that are out); tracking: it's in your list; here: your next one is among these
  * onMark  (n, watched) when a shield is pressed; none for episodes that can't be counted
  * count   all of the title's episodes; picker: the season to show; note, error: words and a retry
  */
-export default function Episodes({ look, full, onAll, list, upTo, tracking, onMark, count, picker, note, error }) {
+export default function Episodes({ look, full, onAll, list, upTo, tracking, here = true, onMark, count, picker, note, error }) {
   let shown = list || []
   const at = shown.findIndex(e => e.n > upTo)
-  const next = tracking && at >= 0 && shown[at].out ? shown[at].n : null
+  const next = tracking && here && at >= 0 && shown[at].out ? shown[at].n : null
   if (!full) {
     // Something coming up is worth showing even with nothing left to watch
     const from = at < 0 ? (tracking ? shown.length - FEW : 0) : at

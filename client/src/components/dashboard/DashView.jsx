@@ -288,7 +288,7 @@ export default function DashView({ realm, look, words, list, find, boxes, airing
     const behind = behindOf ? behindOf(entry) : null
     const next = airing?.of(entry).find(e => (e.timed ? e.at > now : true))
     const told = behind > 0 ? { text: `${behind} new chapter${behind === 1 ? '' : 's'}`, soon: true } : nextNote(next, now)
-    return { entry, behind, place: placeOf(realm, entry), note: told && { ...told, at: next?.at } }
+    return { entry, behind, place: placeOf(realm, entry), note: told }
   }), [entries, meta, realm, touched, airing, behindOf, now])
   const days = useMemo(() => (airing ? weekDays(entries.flatMap(entry => {
     const planned = entry.status === meta.plan

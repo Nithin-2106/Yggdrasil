@@ -14,9 +14,9 @@ export const midgard = createRealm({
   Emblem: SerpentEmblem, Filigree, Backdrop,
   rune: 'ᛗ', runes: 'ᛗᛁᛞᚷᚨᚱᛞ',
   types: [
-    { key: 'Kdrama', label: 'Korean',   short: 'KR', color: C.primary },
-    { key: 'Cdrama', label: 'Chinese',  short: 'CN', color: C.aurora },
-    { key: 'Jdrama', label: 'Japanese', short: 'JP', color: C.crystal },
+    { key: 'Kdrama', label: 'Korean',   color: C.primary },
+    { key: 'Cdrama', label: 'Chinese',  color: C.aurora },
+    { key: 'Jdrama', label: 'Japanese', color: C.crystal },
   ],
   hasOrigin: true,
   votes: { trusted: 20 },
@@ -34,7 +34,7 @@ export const midgard = createRealm({
   },
   words: {
     realmLine: 'Realm of Mortals · Drama',
-    film: 'Film', films: 'films', Films: 'Films',
+    film: 'Film',
     all: 'dramas',
     top10Tabs: 'Top 10 region',
     refresh: 'Cast the nets',

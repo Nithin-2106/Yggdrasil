@@ -61,6 +61,7 @@ function EmailCard({ summary, onDone }) {
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [code, setCode] = useState('')
+  const [sentTo, setSentTo] = useState('') // the address with a code that still works
   const [busy, setBusy] = useState(false)
   const [msg, setMsg] = useState({})
   const wanted = email.trim().toLowerCase()
@@ -70,6 +71,7 @@ function EmailCard({ summary, onDone }) {
     setBusy(true); setMsg({})
     try {
       await axios.post(`${API}/email-start`, { newEmail: wanted, password })
+      setSentTo(wanted)
       setStep('code')
     } catch (err) {
       setMsg({ error: fail(err, 'Couldn’t send a code.') })
@@ -85,12 +87,12 @@ function EmailCard({ summary, onDone }) {
     try {
       const res = await axios.post(`${API}/email-confirm`, { newEmail: wanted, code: c })
       updateUser(res.data.user)
-      setStep('form'); setEmail(''); setPassword(''); setCode('')
+      setStep('form'); setEmail(''); setPassword(''); setCode(''); setSentTo('')
       setMsg({ ok: `Your email is now ${res.data.user.email}.` })
       onDone(res.data.user.email)
     } catch (err) {
       setCode('')
-      if (err.response?.data?.expired) setStep('form') // where a new one is asked for
+      if (err.response?.data?.expired) { setSentTo(''); setStep('form') } // where a new one is asked for
       setMsg({ error: fail(err, 'That code didn’t work.') })
     } finally {
       setBusy(false)
@@ -118,7 +120,10 @@ function EmailCard({ summary, onDone }) {
           </div>
           <Note>{msg.error}</Note>
           <Note kind="ok">{msg.ok}</Note>
-          <div className="ac-acts"><SubmitButton busy={busy} busyLabel="Sending…" disabled={!wanted}>Send code</SubmitButton></div>
+          <div className="ac-acts">
+            <SubmitButton busy={busy} busyLabel="Sending…" disabled={!wanted}>Send code</SubmitButton>
+            {sentTo && sentTo === wanted && <button type="button" className="ip-btn" onClick={() => { setStep('code'); setMsg({}) }}>I have a code</button>}
+          </div>
         </form>
       )}
     </Card>

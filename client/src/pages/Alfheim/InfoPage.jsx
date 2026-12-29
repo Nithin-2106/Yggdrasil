@@ -57,7 +57,7 @@ export default function InfoPage({ anilistId }) {
     useOwnEntry({ user, authLoading, anilistId, validId })
   const format = data && detectAnimeFormat(data), isFilm = format === 'Movie'
   const airing = data?.status === 'RELEASING'
-  const progress = useProgress(data && !isFilm && { counter: 'episodes', active: 'Watching', total: data.episodes, ongoing: !hasEnded(data.status), unit: 'Episode', verb: 'Watched' }, existing, myList)
+  const progress = useProgress(data && !isFilm && { counter: 'episodes', active: 'Watching', total: data.episodes, ongoing: !hasEnded(data.status), unit: 'Episode' }, existing, myList)
 
   usePageTitle(data ? `${getTitle(data)} · Alfheim` : 'Alfheim')
 

@@ -1,7 +1,7 @@
 import MangaTop10 from '../_lib/models/MangaTop10.js'
 import { requireAuth } from '../_lib/auth.js'
 import { validateBody, ValidationError } from '../_lib/validate.js'
-import { mangaSlotSchema, positionSchema, reorderSchema, reorderTop10 } from '../_lib/schemas/top10.js'
+import { mangaSlotSchema, positionSchema, reorderSchema, reorderTop10, setSlot } from '../_lib/schemas/top10.js'
 import { withSentry } from '../_lib/sentry.js'
 
 const emptySlots = () =>
@@ -40,16 +40,15 @@ const position = isList || isReorder ? null : (first ? parseInt(first) : null);
 
   // PUT /api/mangatop10/reorder — body { order: [positions in their new order] }
   if (isReorder && req.method === 'PUT') {
-    let order
+    let move
     try {
-      ;({ order } = validateBody(reorderSchema, req.body))
+      move = validateBody(reorderSchema, req.body)
     } catch (err) {
       if (err instanceof ValidationError) return res.status(400).json({ message: err.message })
       throw err
     }
-    const doc = await reorderTop10(MangaTop10, { userId: user._id }, order)
-    if (!doc) return res.status(404).json({ message: 'List not found' })
-    return res.json(doc)
+    const { status, body } = await reorderTop10(MangaTop10, { userId: user._id }, 'anilistId', move)
+    return res.status(status).json(body)
   }
 
   // PUT /api/mangatop10/[position]
@@ -58,15 +57,8 @@ const position = isList || isReorder ? null : (first ? parseInt(first) : null);
       const validPosition = validateBody(positionSchema, position)
       const data = validateBody(mangaSlotSchema, req.body)
 
-      // One atomic write to just this slot, so two quick edits can't
-      // overwrite each other (or fail on a version clash).
-      const doc = await MangaTop10.findOneAndUpdate(
-        { userId: user._id, 'entries.position': validPosition },
-        { $set: { 'entries.$': { position: validPosition, ...data } } },
-        { returnDocument: 'after', runValidators: true }
-      )
-      if (!doc) return res.status(404).json({ message: 'Slot not found' })
-      return res.json(doc)
+      const { status, body } = await setSlot(MangaTop10, { userId: user._id }, 'anilistId', validPosition, req.query.was, data)
+      return res.status(status).json(body)
     } catch (err) {
       if (err instanceof ValidationError) return res.status(400).json({ message: err.message })
       throw err
@@ -82,13 +74,8 @@ const position = isList || isReorder ? null : (first ? parseInt(first) : null);
       if (err instanceof ValidationError) return res.status(400).json({ message: err.message })
       throw err
     }
-    const doc = await MangaTop10.findOneAndUpdate(
-      { userId: user._id, 'entries.position': validPosition },
-      { $set: { 'entries.$': { position: validPosition, anilistId: null, title: '', coverImage: '', year: null, type: '', format: '' } } },
-      { returnDocument: 'after' }
-    )
-    if (!doc) return res.status(404).json({ message: 'List not found' })
-    return res.json(doc)
+    const { status, body } = await setSlot(MangaTop10, { userId: user._id }, 'anilistId', validPosition, req.query.was, { anilistId: null, title: '', coverImage: '', year: null, type: '', format: '' })
+    return res.status(status).json(body)
   }
 
   res.status(405).json({ message: 'Method not allowed' })

@@ -17,7 +17,7 @@
 .dv-pair { display: grid; grid-template-columns: minmax(0, 1fr) var(--dv-side); gap: 24px; }
 .dv-pair.is-alone { grid-template-columns: minmax(0, 1fr); }
 .dv-col .rail .dv-poster { width: 188px; }
-.dv-ten > section { margin-bottom: -8px !important; }
+.dv-ten > section { margin-bottom: -8px; }
 .dv-col { display: flex; flex-direction: column; gap: 24px; min-width: 0; }
 .dv-col > :last-child { flex: 1; }
 .dv .ip-end { margin: 0; }
@@ -141,7 +141,8 @@
 }
 @media (max-width: 1279px) { .dv { --dv-side: 300px; } .dv-lead { grid-template-columns: minmax(0, 1fr) 236px; } }
 
-@media (min-width: 1024px) and (max-width: 1279px) { .dv-liked { grid-template-columns: none; grid-auto-flow: column; grid-auto-columns: 47%; overflow: auto hidden; scrollbar-width: thin; padding: 4px 4px 10px; } .dv-col .rail .dv-poster { width: 170px; } }
+@media (min-width: 768px) and (max-width: 1279px) { .dv-liked { grid-template-columns: none; grid-auto-flow: column; grid-auto-columns: 43%; overflow: auto hidden; padding: 4px 4px 10px; } }
+@media (min-width: 1024px) and (max-width: 1279px) { .dv-col .rail .dv-poster { width: 170px; } }
 
 /* ── On a phone: one box after another, in the same order ────────────────── */
 @media (max-width: 1023px) {

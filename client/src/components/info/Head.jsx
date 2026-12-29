@@ -35,7 +35,7 @@ export function Scores({ crowd, mine: { state, entry, onOpen }, phone }) {
     <div className="ip-scores">
       <div>
         <Star blank={!score} />
-        <span>{score ? <b>{score}<em> / 10</em></b> : <b className="ip-word">No score yet</b>}<small>{[from, count && `${count} votes`].filter(Boolean).join(' · ')}</small></span>
+        <span>{score ? <b>{score}<em> / 10</em></b> : <b className="ip-word">No score yet</b>}<small>{[from, count && `${count} ${votes === 1 ? 'vote' : 'votes'}`].filter(Boolean).join(' · ')}</small></span>
       </div>
       <button type="button" onClick={onOpen} disabled={state === 'checking' || state === 'failed'} aria-label={rating ? `My score: ${rating} out of 10, ${ratingLabel(rating)}. Change it` : 'Give it a score'}>
         <SerpentScore rating={rating} blank="?" />

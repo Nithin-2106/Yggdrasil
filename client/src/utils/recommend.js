@@ -7,7 +7,7 @@ import { fetchRecommendations } from './tmdbSearch'
 import { TMDB_RULES, inRealm } from './tmdbRules'
 
 const MEDIA = `
-  id type format status isAdult countryOfOrigin averageScore episodes chapters genres
+  id type format status isAdult averageScore episodes chapters genres
   title { romaji english userPreferred }
   coverImage { extraLarge large medium }
   startDate { year }
@@ -72,7 +72,6 @@ function genreBonus(genres, profile) {
 
 const shapeAniList = m => ({
   id: m.id,
-  type: m.type,
   format: m.format,
   title: titleOf(m),
   cover: m.coverImage?.extraLarge || m.coverImage?.large || m.coverImage?.medium || '',
@@ -82,7 +81,6 @@ const shapeAniList = m => ({
   year: m.startDate?.year ?? null,
   episodes: m.episodes ?? null,
   chapters: m.chapters ?? null,
-  countryOfOrigin: m.countryOfOrigin || '',
 })
 
 /**

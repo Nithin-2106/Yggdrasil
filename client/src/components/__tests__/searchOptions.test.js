@@ -22,15 +22,11 @@ describe('searchOptions', () => {
     expect(listOptions('zzzz qqq', titles, navigate)).toEqual([])
   })
 
-  it('searches the realm you are in with its own runner, the others by URL', () => {
+  it('offers a search in every realm, the one you are in first', () => {
     const navigate = vi.fn()
-    const runHere = vi.fn()
-    const opts = realmSearchOptions('  one piece ', realmOrder('manga'), navigate, { here: 'manga', runHere })
+    const opts = realmSearchOptions('  one piece ', realmOrder('manga'), navigate)
     expect(opts.map(o => o.key)).toEqual(['s-manga', 's-anime', 's-drama', 's-screen'])
     expect(opts[0].title).toBe('Search Valhalla for “one piece”')
-    opts[0].run()
-    expect(runHere).toHaveBeenCalledWith('one piece')
-    expect(navigate).not.toHaveBeenCalled()
     opts[2].run()
     expect(navigate).toHaveBeenCalledWith('/midgard?page=Search&q=one%20piece')
     expect(realmSearchOptions('   ', ['anime'], navigate)).toEqual([])

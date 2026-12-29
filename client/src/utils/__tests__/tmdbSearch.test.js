@@ -1,6 +1,6 @@
 import { describe, it, expect, vi, afterEach } from 'vitest'
 import { safeFetch } from '../tmdbSearch'
-import { detectDramaType, BLOCKED_GENRES } from '../tmdbRules'
+import { ASIAN, detectDramaType, BLOCKED_GENRES } from '../tmdbRules'
 
 describe('detectDramaType', () => {
   it('classifies by origin country', () => {
@@ -23,6 +23,11 @@ describe('detectDramaType', () => {
 
   it('returns Drama when nothing matches', () => {
     expect(detectDramaType({ origin_country: ['US'], original_language: 'en' })).toBe('Drama')
+  })
+
+  it('is what quick add saves, too', () => {
+    expect(ASIAN.entryFields({ origin_country: ['CN', 'KR'], original_language: 'zh' }, 'tv')).toEqual({ type: 'Cdrama', format: 'Series' })
+    expect(ASIAN.entryFields({ origin_country: ['US'], original_language: 'en' }, 'movie')).toEqual({ type: 'Kdrama', format: 'Movie' })
   })
 })
 

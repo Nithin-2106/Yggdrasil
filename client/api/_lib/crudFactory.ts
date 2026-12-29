@@ -65,11 +65,10 @@ export function createListHandler() {
           return res.status(409).json({ message: 'This title is already in your list' })
         }
         const item = await Model.create({ ...data, userId: user._id })
-        // Undo after a delete sends the original added date: putting an entry
-        // back isn't new watching. Its history was never removed, so it only
-        // has to follow the entry to its new id.
+        // Deleting a title keeps its history, which follows it to its new id.
+        // Undo sends the original added date: putting it back isn't new watching.
+        await moveHistory(type as MediaType, [item.toObject()])
         if (!(data as { createdAt?: Date }).createdAt) await recordHistory(type as MediaType, null, item.toObject(), changedAt(req.headers?.['x-changed-at']))
-        else await moveHistory(type as MediaType, item.toObject())
         return res.status(201).json(item)
       } catch (err) {
         if (err instanceof ValidationError) return res.status(400).json({ message: err.message })

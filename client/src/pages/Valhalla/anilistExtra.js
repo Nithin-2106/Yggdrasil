@@ -23,7 +23,6 @@ const CARD_FIELDS = `
   averageScore
   popularity
   chapters
-  volumes
   genres
   startDate { year month day }
   isAdult
@@ -146,6 +145,6 @@ export async function fetchLiked(ids) {
   const d = reached(await anilistFetchCached(LIKED_QUERY, { ids }, { ttl: HOUR }))
   const byId = new Map((d.Page?.media || []).map(m => [m.id, m]))
   return ids.map(id => visibleMedia((byId.get(id)?.recommendations?.nodes || [])
-    .filter(n => n?.mediaRecommendation && n.mediaRecommendation.format !== 'NOVEL' && isOffered(n.mediaRecommendation) && (n.rating ?? 0) > 0)
+    .filter(n => n?.mediaRecommendation && n.mediaRecommendation.format !== 'NOVEL' && !n.mediaRecommendation.isAdult && isOffered(n.mediaRecommendation) && (n.rating ?? 0) > 0)
     .map(n => n.mediaRecommendation)))
 }

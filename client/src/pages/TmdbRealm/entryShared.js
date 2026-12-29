@@ -56,7 +56,7 @@ export function quickAddPayload(item, kind, status, rules = ASIAN) {
   const genres = (item.genre_ids || []).map(id => GENRE_NAME[id]).filter(Boolean)
   if (!genres.length && Array.isArray(item.genres)) genres.push(...item.genres.map(g => g.name).filter(Boolean))
   const total = k === 'movie' ? 1 : (Number(item.number_of_episodes) || null)
-  const payload = {
+  return {
     title:        itemTitle(item),
     tmdbId:       item.id,
     tmdbKind:     k,
@@ -67,8 +67,6 @@ export function quickAddPayload(item, kind, status, rules = ASIAN) {
     genres,
     episodes:     { current: 0, total },
   }
-  if (status === 'Watching') payload.dateStarted = todayInputDate()
-  return payload
 }
 
 // A removed entry's data, ready to POST again (Undo)

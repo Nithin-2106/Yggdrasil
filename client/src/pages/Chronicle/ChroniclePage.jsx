@@ -84,8 +84,11 @@ export default function ChroniclePage() {
   const months = useMemo(() => monthsOf(shown, year), [shown, year])
   const titles = useMemo(() => companions(shown), [shown])
   const sums = useMemo(() => ({ ...totals(shown), active: days.filter(d => d.events).length }), [shown, days])
-  // A run that is still going may have begun last year
-  const streak = useMemo(() => summariseHistory(now ? mine : shown), [now, mine, shown])
+  // The run you are on may have begun last year; the longest is this year's
+  const streak = useMemo(() => {
+    const { current } = summariseHistory(now ? mine : shown)
+    return { current, longest: Math.max(summariseHistory(shown).longest, now ? current : 0) }
+  }, [now, mine, shown])
   const past = useMemo(() => (now ? onThisDay(mine) : []), [now, mine])
 
   // The month being read: the one asked for, or the latest with something in it
@@ -154,7 +157,7 @@ export default function ChroniclePage() {
                 {now ? 'So far this year' : `In ${year}`} you kept your story going on <em>{count(sums.active, 'day')}</em>
                 {now && streak.current > 1 ? <>, and <em>{streak.current} in a row</em> right now</> : ''}.
               </p>
-            ) : (
+            ) : whole && (
               <p className="ch-words">
                 {!never ? `Nothing${from} in ${year}${now ? ' yet' : ''}.`
                   : realm === 'all' ? 'Your story starts with the next thing you watch or read. Update a title in any realm and that day appears here.'
@@ -211,7 +214,7 @@ function Sums({ sums, streak, now }) {
     sums.episodes ? [sums.episodes, `${sums.episodes === 1 ? 'episode' : 'episodes'}${sums.movies ? `, and ${count(sums.movies, 'movie')}` : ''}`] : sums.movies > 0 && [sums.movies, sums.movies === 1 ? 'movie' : 'movies'],
     sums.chapters > 0 && [sums.chapters, sums.chapters === 1 ? 'chapter' : 'chapters'],
     [sums.finished, sums.finished === 1 ? 'title finished' : 'titles finished'],
-    [streak.longest, `${streak.longest === 1 ? 'day' : 'days'} in ${now ? 'your' : 'that year’s'} longest run`],
+    [streak.longest, `${streak.longest === 1 ? 'day' : 'days'} in ${now ? 'this' : 'that'} year’s longest run`],
   ].filter(Boolean)
   return <div className="ip-scores ch-sums">{cells.map(([n, what]) => <div key={what}><p><b>{n.toLocaleString()}</b><small>{what}</small></p></div>)}</div>
 }

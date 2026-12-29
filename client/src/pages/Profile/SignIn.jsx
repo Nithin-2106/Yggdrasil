@@ -418,7 +418,8 @@ export default function SignIn() {
   const [mode, setMode] = useState(useLocation().state?.create ? 'register' : 'login')
   // What's typed to sign up: kept while you look at the other tab or the code
   const [draft,   setDraft]   = useState({ username: '', email: '', password: '', confirm: '' })
-  const [pending, setPending] = useState(null) // { email, minutes, token, details }
+  const [pending, setPending] = useState(null) // a sign-up waiting for its code: { email, minutes, token, details }
+  const [lost,    setLost]    = useState(null) // a forgotten password: { email, minutes }
   const copy = COPY[mode], first = !copy.steps
   usePageTitle(copy.page)
 
@@ -438,8 +439,8 @@ export default function SignIn() {
             {mode === 'login' && (
               <LoginForm
                 key="login"
-                initialEmail={pending?.email}
-                onForgot={email => { setPending(email ? { email } : null); setMode('forgot') }}
+                initialEmail={lost?.email ?? pending?.email}
+                onForgot={email => { setLost({ email }); setMode('forgot') }}
               />
             )}
             {mode === 'register' && (
@@ -466,13 +467,13 @@ export default function SignIn() {
             {mode === 'forgot' && (
               <ForgotForm
                 key="forgot"
-                initialEmail={pending?.email}
+                initialEmail={lost?.email}
                 onBack={() => setMode('login')}
-                onCodeSent={(email, minutes) => { setPending({ email, minutes }); setMode('reset') }}
+                onCodeSent={(email, minutes) => { setLost({ email, minutes }); setMode('reset') }}
               />
             )}
-            {mode === 'reset' && pending && (
-              <ResetForm key="reset" email={pending.email} minutes={pending.minutes} onBack={() => setMode('login')} />
+            {mode === 'reset' && lost && (
+              <ResetForm key="reset" email={lost.email} minutes={lost.minutes} onBack={() => setMode('login')} />
             )}
           </div>
         </div>

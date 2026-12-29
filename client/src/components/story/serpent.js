@@ -15,7 +15,7 @@ const between = (a, b, v) => { const k = Math.max(0, Math.min(1, (v - a) / (b - 
  * rivers and snakes do, its heading swinging from side to side, and no two
  * bends are quite alike. The last point is where the neck meets the head.
  */
-export function serpentLine(W, H, horizon) {
+function serpentLine(W, H, horizon) {
   const phone = W < PHONE, top = horizon + (phone ? 90 : 120), foot = H - (phone ? 104 : 128), fall = foot - top
   if (fall < 240) return []
   const bends = Math.max(1, Math.round(fall / (phone ? 760 : 1050))) + .25, N = 1600
@@ -63,7 +63,8 @@ const swim = (line, from, to, t, reach) => {
 
 // `deep`: the paint of the body itself, faint far down and clear near the
 // surface. All the rest is laid only where that paint is, as faint as it is.
-function body(g, pts, { stone, edge }, deep) {
+// `every`: how many points apart the diamonds are.
+function body(g, pts, { stone, edge }, deep, every) {
   // A ribbon from a to b, as shares of the half width either side of the spine
   const ribbon = (a, b) => {
     g.beginPath()
@@ -88,7 +89,6 @@ function body(g, pts, { stone, edge }, deep) {
   g.stroke()
 
   // Diamonds down the spine, linked like a chain
-  const every = Math.max(4, Math.round((pts.at(-1)?.w || 20) * 2.6 / STEP))
   for (const p of pts) {
     if (p.i % every || p.w < 5) continue
     const l = every * STEP * .47, w = p.w * .56, diamond = k => {
@@ -189,8 +189,9 @@ export function swimSerpent(canvas, realm, W, H, horizon, calm) {
   const g = canvas.getContext('2d'), line = serpentLine(W, H, horizon)
   if (!g || !line.length) return () => {}
   const Q = PALETTE[realm], phone = W < PHONE, reach = phone ? 7 : 12
+  const every = Math.max(4, Math.round(Math.max(...line.map(p => p.w)) * 2.6 / STEP))
   let tall = 0, top = -1, last = 0, frame = 0, drawn = false
-  let k = Math.min(window.devicePixelRatio || 1, phone ? 1.75 : 1.25), pause = 33, before = 0, slow = 0
+  let k = Math.min(window.devicePixelRatio || 1, phone ? 1.75 : 1.25), pause = 33, before = 0, slow = 0, quickest = 1000
   const fit = () => {
     tall = Math.min(H, window.innerHeight + PAD * 2)
     canvas.width = Math.round(W * k); canvas.height = Math.round(tall * k)
@@ -199,10 +200,12 @@ export function swimSerpent(canvas, realm, W, H, horizon, calm) {
   }
   const draw = now => {
     frame = requestAnimationFrame(draw)
-    // On a device that can't keep up, it is drawn coarser and less often
-    if (before && now - before < 400) slow = slow * .96 + (now - before) * .04
+    // On a device that can't keep up, it is drawn coarser and less often. (A
+    // screen that only shows 30 a second, to save power, does keep up.)
+    const gap = now - before
+    if (before && gap < 400) { slow = slow * .96 + gap * .04; quickest = Math.min(quickest, gap) }
     before = now
-    if (!calm && slow > 27 && pause < 100) { slow = 0; pause *= 1.5; k = Math.max(1, k * .75); fit() }
+    if (!calm && slow > (quickest > 25 ? 40 : 27) && pause < 100) { slow = 0; pause *= 1.5; k = Math.min(k, Math.max(1, k * .75)); fit() }
     const want = Math.max(0, Math.min(H - tall, Math.round(window.scrollY) - PAD)), far = top < 0 || Math.abs(want - top) > PAD * .6
     if (!far && (calm || now - last < pause)) return
     last = now
@@ -218,7 +221,7 @@ export function swimSerpent(canvas, realm, W, H, horizon, calm) {
     const t = calm ? 2000 : now, pts = swim(line, from, to, t, reach)
     const foot = line.at(-1).y, deep = g.createLinearGradient(0, foot - (phone ? 420 : 520), 0, foot - (phone ? 60 : 90))
     deep.addColorStop(0, `${Q.stone[1]}6b`); deep.addColorStop(1, `${Q.stone[1]}f2`)
-    body(g, pts, Q, deep)
+    body(g, pts, Q, deep, every)
     if (to === line.length - 1) head(g, pts.at(-1), pts.at(-1).w * 1.3, t, Q)
   }
   fit()

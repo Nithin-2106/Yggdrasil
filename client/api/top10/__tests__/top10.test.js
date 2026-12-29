@@ -234,6 +234,20 @@ describe('DELETE /api/top10/:region/:position', () => {
     expect(res.statusCode).toBe(401)
   })
 })
+describe('a slot changed on another device', () => {
+  it('is left as it is, and the answer says what it holds', async () => {
+    const send = async (method, was, body) => {
+      const { req, res } = mockReqRes({ method, query: { region: 'Korean', position: '1', was }, headers: authHeader(tokenA), body })
+      await itemHandler(req, res)
+      return [res.statusCode, res._json.entries[0].tmdbId]
+    }
+    expect(await send('PUT', '', sampleSlotBody)).toEqual([200, 94605])
+    expect(await send('DELETE', '1')).toEqual([409, 94605])
+    expect(await send('PUT', '', { ...sampleSlotBody, tmdbId: 2 })).toEqual([409, 94605])
+    expect(await send('DELETE', '94605')).toEqual([200, null])
+  })
+})
+
 describe('region validation', () => {
   it('rejects an unknown region with 400', async () => {
     const { req, res } = mockReqRes({

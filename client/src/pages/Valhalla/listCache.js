@@ -145,18 +145,11 @@ export function syncCachedEntry(user, anilistId, entry, since) {
     : [entry, ...cache.entries])
 }
 
-/**
- * `pick(list)` for `user`'s cached list (null until it has loaded).
- * Re-renders only when what it picks changes.
- */
-export function useCached(user, pick) {
+/** The cached list for `user`, or null until it has loaded. */
+export function useCachedList(user) {
   const key = userKey(user)
-  return useSyncExternalStore(subscribe, () => pick(key && cache.key === key ? cache.entries : null))
+  return useSyncExternalStore(subscribe, () => (key && cache.key === key ? cache.entries : null))
 }
-
-const whole = list => list
-/** The cached list for `user`, or null. */
-export const useCachedList = user => useCached(user, whole)
 
 /** True when the list on screen came from this device's offline copy. */
 export function useListIsOfflineCopy(user) {
