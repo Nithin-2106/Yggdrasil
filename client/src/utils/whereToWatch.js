@@ -4,7 +4,8 @@ import { useEffect, useState } from 'react'
 import { withCache } from './apiCache'
 import { safeFetch } from './tmdbSearch'
 
-const REGION_KEY = 'ygg:region'
+// (a new name: an earlier version left countries nobody chose under the old one)
+const REGION_KEY = 'ygg:country'
 
 /** The country you last chose, or India. */
 function firstRegion() {

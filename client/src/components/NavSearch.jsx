@@ -4,7 +4,7 @@
 //              pages to jump to (desktop only)
 //   typing     the three likeliest titles of this realm, every result (what
 //              Enter does: the realm's own search, which records the recent
-//              search), and matching pages
+//              search), and matching pages (first, when named)
 // The pages come from searchOptions.js, shared with the Ctrl K palette.
 //
 // Keyboard: the input keeps focus (combobox + listbox with
@@ -100,7 +100,8 @@ export default function NavSearch({ realmKey, label, onSearch, find, recents, mo
       ],
     })
     const pages = pageOptions(text, navigate, { limit: 4, here: realmKey, strict: true })
-    if (pages.length) out.push({ key: 'pages', label: 'Pages', options: pages })
+    // A page asked for by name comes first, where a phone's keyboard never hides it
+    if (pages.length) out[pages[0].named ? 'unshift' : 'push']({ key: 'pages', label: 'Pages', options: pages })
     return out
   }, [text, recent, mobile, realmKey, navigate, onSearch, asked, found, meta])
 

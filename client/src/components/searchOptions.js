@@ -123,6 +123,7 @@ export const realmOrder = here => (here ? [here, ...REALM_KEYS.filter(r => r !==
  * With no query, every page (or the ones listed in `only`, by `to`).
  * `strict` drops loose matches (a query found only mid-word in the
  * keywords, like "ber" in "numbers"): only words starting with it count.
+ * `named`: what was typed is the page's own name, so it goes above the titles.
  */
 export function pageOptions(q, navigate, { limit = 20, here, only, strict = false } = {}) {
   const query = norm(q).trim()
@@ -132,12 +133,12 @@ export function pageOptions(q, navigate, { limit = 20, here, only, strict = fals
       // strict: only whole-word starts count (in the label or the keywords)
       const min = strict && query ? 3 : 1
       const label = score(p.label, query)
-      return { p, i, s: Math.max(label >= min ? label : 0, score(p.words, query) >= min ? 1 : 0) }
+      return { p, i, named: query.length > 2 && label > 2, s: Math.max(label >= min ? label : 0, score(p.words, query) >= min ? 1 : 0) }
     })
     .filter(x => x.s > 0)
     .sort((a, b) => (query ? b.s - a.s : 0) || (query && here ? (b.p.realm === here) - (a.p.realm === here) : 0) || a.i - b.i)
     .slice(0, limit)
-    .map(({ p }) => ({ key: `p-${p.to}`, kind: 'page', title: p.label, sub: p.hint, rune: p.rune, 
+    .map(({ p, named }) => ({ key: `p-${p.to}`, kind: 'page', title: p.label, sub: p.hint, rune: p.rune, named,
       // Compare opens with whatever was being compared in this tab
       run: () => navigate(p.page === 'Compare' ? compareHref(p.realm, readCompareSet(p.realm)) : p.to),
     }))

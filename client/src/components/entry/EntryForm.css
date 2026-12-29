@@ -107,8 +107,10 @@
   .ef-status button:nth-child(n + 5) { grid-column: span 4; min-height: 70px; }
   .ef-addplat { grid-template-columns: minmax(0, 1fr); }
 }
+/* A phone's keyboard is up: its room goes to what you're filling in */
+@media (max-height: 520px) and (max-width: 560px) { .ef-side { display: none; } }
 /* Too low to hold a strip still (a phone on its side): it all scrolls */
-@media (max-height: 520px) {
+@media (max-height: 520px) and (min-width: 561px) {
   .ef-body { display: block; overflow-y: auto; }
   .ef-side, .ef-main { overflow: visible; }
 }

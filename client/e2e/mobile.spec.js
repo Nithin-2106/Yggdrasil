@@ -43,6 +43,8 @@ for (const realm of REALMS) {
       })
       await menu.getByRole('combobox').fill('dashboard')
       await expect(menu.getByText('Pages', { exact: true })).toBeVisible()
+      // The page asked for by name comes first, well above the keyboard
+      await expect(menu.getByRole('option').first()).toContainText(`${realm.name} Dashboard`)
       const last = menu.getByRole('option').last()
       await last.scrollIntoViewIfNeeded()
       expect((await last.boundingBox()).y + 40).toBeLessThan(400)

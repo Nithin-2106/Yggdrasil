@@ -41,16 +41,34 @@ export function nextNote(next, now, unit = 'Ep') {
   return { text: `${next.season > 1 ? `S${next.season} ` : ''}${unit} ${next.ep} ${next.guess ? `expected ${when.replace('on ', '')}` : when}`, soon: days === 0 }
 }
 
-/** The next seven days' episodes, [{ ep, at, timed, planned, … }], day by day; days with none are left out. */
+/**
+ * The next seven days' episodes, [{ ep, at, timed, planned, … }], day by day; days with none
+ * are left out. Several of a title on one day are one line, `to` the last of them.
+ */
 export function weekDays(episodes, now) {
   const days = new Map()
   for (const e of [...episodes].sort((a, b) => a.at - b.at || !!a.planned - !!b.planned)) {
     const n = daysUntil(e.at, now)
     if (n < 0 || n > 6) continue
     if (!days.has(n)) days.set(n, { key: n, today: n === 0, name: n === 0 ? 'Today' : n === 1 ? 'Tomorrow' : weekday(e.at), date: dayMonth(e.at), items: [] })
-    days.get(n).items.push({ ...e, time: e.out ? 'out now' : e.guess ? 'expected' : !e.timed ? '' : e.at <= now ? 'out now' : clock(e.at) })
+    const { items } = days.get(n), same = e.entry && items.find(i => i.entry === e.entry && i.season === e.season && (i.to ?? i.ep) + 1 === e.ep)
+    if (same) same.to = e.ep
+    else items.push({ ...e, time: e.out ? 'out now' : e.guess ? 'expected' : !e.timed ? '' : e.at <= now ? 'out now' : clock(e.at) })
   }
   return [...days.values()]
+}
+
+/**
+ * What comes after those seven days: each title's next one that has none in
+ * them, the soonest first, as one more "day"; null when there is none.
+ */
+export function laterOn(episodes, now, count) {
+  const next = new Map()
+  for (const e of [...episodes].sort((a, b) => a.at - b.at)) {
+    if (daysUntil(e.at, now) >= 0 && !next.has(e.entry._id)) next.set(e.entry._id, e)
+  }
+  const items = [...next.values()].filter(e => daysUntil(e.at, now) > 6).slice(0, count)
+  return items.length ? { key: 'later', name: 'Later', date: '', items: items.map(e => ({ ...e, time: `${e.guess ? 'expected ' : ''}${dayMonth(e.at)}` })) } : null
 }
 
 /** An upcoming title's { day: '9 Jan 2027', when: 'in 12 days' }. start: { year, month, day }, any part unknown. */

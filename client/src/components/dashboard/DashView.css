@@ -16,7 +16,7 @@
 .dv-land { position: relative; max-width: 1392px; margin: 24px auto 0; display: grid; grid-template-columns: minmax(0, 1fr); gap: 28px; }
 .dv-pair { display: grid; grid-template-columns: minmax(0, 1fr) var(--dv-side); gap: 24px; }
 .dv-pair.is-alone { grid-template-columns: minmax(0, 1fr); }
-.dv-col .rail .dv-poster { width: 188px; }
+.dv-col .rail .dv-poster { width: 166px; }
 .dv-ten > section { margin-bottom: -8px; }
 .dv-col { display: flex; flex-direction: column; gap: 24px; min-width: 0; }
 .dv-col > :last-child { flex: 1; }
@@ -76,6 +76,14 @@
 .dv-line .is-mine { font: 700 17px/1 var(--ip-head); color: var(--yf-gold); }
 .dv-line u { display: inline-block; width: 7px; height: 7px; margin-right: 7px; transform: rotate(45deg); vertical-align: 1px; }
 .dv-lines > li + li { border-top: 1px solid var(--ip-line); }
+@media (min-width: 1024px) {
+  .dv :is([data-box="explore"], [data-box="week"]) { display: flex; flex-direction: column; }
+  /* (the lines hang free, so they never push the box beside them longer; a full week scrolls) */
+  .dv-room { position: relative; flex: 1; min-height: 248px; }
+  .dv-room .dv-lines { position: absolute; inset: 0; display: grid; grid-template-rows: repeat(var(--rows), minmax(0, 84px)); }
+  .dv-room .dv-lines .dv-line { height: 100%; }
+  .dv-room.is-week > div { position: absolute; inset: 0 -12px 0 0; padding-right: 12px; overflow-y: auto; scrollbar-width: thin; scrollbar-color: color-mix(in srgb, var(--yf-gold) 40%, transparent) transparent; }
+}
 /* the week: a rope, with a knot for each day */
 .dv-week { position: relative; }
 .dv-week::before { content: ""; position: absolute; left: 5px; top: 12px; bottom: 30px; width: 3px; border-radius: 2px; background: repeating-linear-gradient(155deg, color-mix(in srgb, var(--yf-gold) 52%, #1d140b) 0 4px, #1d140b 4px 6px); }
@@ -168,17 +176,23 @@
 .dv-waits.is-best { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 11px 32px; padding-top: 9px; }
 .dv-waits.is-best .ip-wait { height: 80px; }
 
-/* A cover rises under the mouse, as the Top 10's do */
+/* A cover rises under the mouse exactly as the Top 10's do (Top10Card.jsx);
+   the small ones in the lines by less, as they have less room */
 .dv .rail { margin-top: -8px; }
-@media (hover: hover) {
-  .dv-art { transition: transform .45s cubic-bezier(.16, 1, .3, 1), box-shadow .3s; }
-  .dv-poster > :hover .dv-art { transform: translateY(-9px); box-shadow: 0 0 0 1px var(--ip-black), 0 0 0 2px var(--yf-gold), 0 20px 34px rgba(0, 0, 0, .7), 0 0 26px color-mix(in srgb, var(--yf-gold) 26%, transparent); }
+.dv-art { transition: transform .45s cubic-bezier(.16, 1, .3, 1), box-shadow .3s; }
+.dv-art::after { content: ""; position: absolute; inset: 0; opacity: 0; transition: opacity .3s; background: linear-gradient(to top, color-mix(in srgb, var(--yf-gold) 25%, transparent), transparent 60%); pointer-events: none; }
+.dv :is(.dv-line, .dv-best a, .dv-ranks button) img { transition: transform .45s cubic-bezier(.16, 1, .3, 1), box-shadow .3s; }
+@media (any-hover: hover) {
+  .dv-poster:hover .dv-art { transform: translateY(-10px); box-shadow: 0 0 0 1px var(--ip-black), 0 0 0 2px color-mix(in srgb, var(--yf-gold) 67%, transparent), 0 24px 54px rgba(0, 0, 0, .75), 0 0 30px color-mix(in srgb, var(--yf-gold) 20%, transparent); }
+  .dv-poster:hover .dv-art::after { opacity: 1; }
+  /* (the words stay above the shadow) */
+  .dv-poster :is(b, small) { position: relative; z-index: 1; }
+  .dv :is(.dv-line, .dv-best a, .dv-ranks button):hover img { transform: translateY(-4px); box-shadow: 0 0 0 1px var(--ip-black), 0 0 0 2px color-mix(in srgb, var(--yf-gold) 67%, transparent), 0 10px 20px rgba(0, 0, 0, .75), 0 0 16px color-mix(in srgb, var(--yf-gold) 20%, transparent); }
 }
-@media (prefers-reduced-motion: reduce) { .dv-art { transition: none; } .dv-poster > :hover .dv-art { transform: none; } }
 @media (max-width: 1279px) { .dv { --dv-side: 300px; } .dv-lead { grid-template-columns: minmax(0, 1fr) 236px; } }
 
 @media (min-width: 768px) and (max-width: 1279px) { .dv-liked { grid-template-columns: none; grid-auto-flow: column; grid-auto-columns: 43%; overflow: auto hidden; padding: 4px 4px 10px; } }
-@media (min-width: 1024px) and (max-width: 1279px) { .dv-col .rail .dv-poster { width: 170px; } }
+@media (min-width: 1024px) and (max-width: 1279px) { .dv-col .rail .dv-poster { width: 152px; } }
 
 /* ── On a phone: one box after another, in the same order ────────────────── */
 @media (max-width: 1023px) {
@@ -192,9 +206,9 @@
   .dv [data-box="liked"] { order: 4; }
   .dv [data-box="recent"] { order: 5; }
   .dv [data-box="soon"] { order: 6; }
-  .dv [data-box="explore"] { order: 7; }
-  .dv [data-box="added"] { order: 8; }
-  .dv [data-box="popular"] { order: 9; }
+  .dv [data-box="added"] { order: 7; }
+  .dv [data-box="popular"] { order: 8; }
+  .dv [data-box="explore"] { order: 9; }
   .dv .dv-all { min-height: 44px; margin-block: -10px; }
   .dv .dv-line { min-height: 62px; }
   .dv .dv-text { display: none; }
@@ -221,7 +235,8 @@
   .dv-ranks [aria-pressed="true"] img { opacity: 1; }
   .dv .dv-ranks [aria-pressed="true"] { background: linear-gradient(180deg, color-mix(in srgb, var(--yf-gold) 22%, transparent), transparent); }
   .dv-ranks [aria-pressed="true"]::before { left: 50%; top: -5px; transform: translateX(-50%) rotate(45deg); }
-  .dv-poster, .dv-col .rail .dv-poster { width: 118px; }
+  .dv-poster { width: 118px; }
+  .dv-col .rail .dv-poster { width: 108px; }
   .dv-waits.is-row .ip-wait { width: 118px; height: 236px; }
   .dv-poster.is-now { flex: none; width: 124px; }
   .dv-poster b { font-size: 13.5px; }

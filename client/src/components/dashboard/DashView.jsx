@@ -1,11 +1,10 @@
 // The Dashboard, the same in every realm: the moving slides, what's trending,
 // what you're on, your Top 10, what's new, then what's most popular. Each realm hands it its look,
 // its words and its titles (useAnilistDash.js, pages/TmdbRealm/Dashboard.jsx).
-import { memo, useCallback, useMemo, useState } from 'react'
+import { memo, useCallback, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { Link, useLocation } from 'react-router-dom'
 import { useNow } from '../../hooks/useNow'
 import { relativeTime } from '../../utils/display'
-import { EXPLORE_COUNT } from '../../utils/explorePick'
 import { weekListPath } from '../../utils/listFilters'
 import { Card, End } from '../info/Carving'
 import { entryHref, REALM_META, shortStatus, themeVars } from '../featureTheme'
@@ -14,14 +13,14 @@ import DashSpotlight, { SpotlightSkeleton } from '../DashSpotlight'
 import Rail from '../Rail'
 import { about, lastTouched } from './dashKit'
 import { All, Cover, Fill, Score } from './DashParts'
-import { lastAdded, nextNote, onTheGo, placeOf, slidesOf, weekDays } from './dashData'
+import { lastAdded, laterOn, nextNote, onTheGo, placeOf, slidesOf, weekDays } from './dashData'
 import Popular from './Popular'
 import '../carved.css'
 import '../info/InfoView.css'
 import './DashView.css'
 
-const TOLD = 5, TREND = 25, RECENT = 20, NOW = 40, LINES = 5
-const SIZES = { slide: '200px', row: '(max-width: 767px) 118px, 188px', now: '(max-width: 767px) 124px, 172px', rank: '50px', line: '56px' }
+const TOLD = 5, TREND = 25, RECENT = 20, NOW = 40, LINES = 5, WEEK = 8
+const SIZES = { slide: '200px', row: '(max-width: 767px) 118px, 166px', now: '(max-width: 767px) 124px, 172px', rank: '50px', line: '56px' }
 // (the covers rise under the mouse, so there is room above them)
 const PAD = { gap: 'var(--dv-gap)', paddingTop: 14, paddingBottom: 4 }
 
@@ -132,18 +131,42 @@ const Soon = memo(function Soon({ box, words, look, to, poster }) {
   )
 })
 
+// Explore ends the narrow column, so it shows as many lines as reach the
+// bottom of the wide one beside it; four on a phone, where nothing is beside it
+const ROW = 62, FEWEST = 4
+function useRoom() {
+  const ref = useRef(null)
+  const [rows, setRows] = useState(FEWEST)
+  useLayoutEffect(() => {
+    const el = ref.current
+    const read = () => setRows(window.matchMedia('(min-width: 1024px)').matches ? Math.max(FEWEST, Math.floor(el.clientHeight / ROW)) : FEWEST)
+    read()
+    const watch = new ResizeObserver(read)
+    watch.observe(el)
+    return () => watch.disconnect()
+  }, [])
+  return [ref, rows]
+}
+function Lines({ items, find, look, poster }) {
+  const [ref, rows] = useRoom()
+  const shown = items.slice(0, rows)
+  return (
+    <div className="dv-room" ref={ref}>
+      <ul className="dv-lines" aria-live="polite" style={{ '--rows': shown.length }}>{shown.map(m => {
+        const entry = find(m)
+        return (
+          <li key={m.key}><Link className="dv-line" to={m.to}><Cover image={poster(m, SIZES.line)} Emblem={look.Emblem} /><span><b>{m.title}</b><small>{[m.type, m.genres[0]].filter(Boolean).join(' · ')}</small></span>{entry ? <em>{shortStatus(entry.status)}</em> : <Score m={m} />}</Link></li>
+        )
+      })}</ul>
+    </div>
+  )
+}
+
 const Turn = () => <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19 8A8 8 0 1 0 20 13M20 4v4.5h-4.5" /></svg>
 const Explore = memo(function Explore({ box, words, look, find, poster }) {
   return (
     <Card look={look} data-box="explore" title="Explore" rune="ᚱ" end={box.state === 'ready' && box.items.length > 0 && <button type="button" className="ip-link dv-all" onClick={box.cast} title="Show other titles"><Turn />{words.cast}</button>}>
-      <Fill box={box} what={`${words.all} to explore`} as="lines" count={EXPLORE_COUNT} empty={!box.items.length && 'Nothing new to show: it’s all in your list.'}>{() => (
-        <ul className="dv-lines" aria-live="polite">{box.items.map(m => {
-          const entry = find(m)
-          return (
-            <li key={m.key}><Link className="dv-line" to={m.to}><Cover image={poster(m, SIZES.line)} Emblem={look.Emblem} /><span><b>{m.title}</b><small>{[m.type, m.genres[0]].filter(Boolean).join(' · ')}</small></span>{entry ? <em>{shortStatus(entry.status)}</em> : <Score m={m} />}</Link></li>
-          )
-        })}</ul>
-      )}</Fill>
+      <Fill box={box} what={`${words.all} to explore`} as="lines" count={FEWEST} empty={!box.items.length && 'Nothing new to show: it’s all in your list.'}>{() => <Lines items={box.items} find={find} look={look} poster={poster} />}</Fill>
     </Card>
   )
 })
@@ -187,26 +210,27 @@ function NowOn({ list, titles, realm, words, look, path, entryPoster, onEdit }) 
   )
 }
 
+// The next seven days; a quiet week goes on with what comes after it
 function Week({ box, days, realm, words, look, entryPoster, onEdit }) {
   const { active, unit } = REALM_META[realm], Part = unit === 'chapters' ? 'Chapter' : 'Episode'
   return (
     <Card look={look} data-box="week" title="This week" rune="ᛃ" end={<All to={weekListPath(realm)} what={`${words.all} you follow`} />}>
-      <Fill box={box} what={box.of ? `this week’s ${unit}` : 'your list'} as="lines" count={6}>{() => <>
-        {!days.length && <p className="ip-note">Nothing you’re {active.toLowerCase()} or planning comes out in the next seven days.</p>}
+      <Fill box={box} what={box.of ? `this week’s ${unit}` : 'your list'} as="lines" count={6}>{() => <div className="dv-room is-week"><div>
+        {(!days.length || days[0].key === 'later') && <p className="ip-note">Nothing you’re {active.toLowerCase()} or planning comes out in the next seven days.</p>}
         <ol className="dv-week">
           {days.map(d => (
             <li key={d.key} className={d.today ? 'is-today' : undefined}>
-              <h3>{d.name}<small>{d.date}</small></h3>
+              <h3>{d.name}{d.date && <small>{d.date}</small>}</h3>
               <ul>{d.items.map(t => (
                 <li key={`${t.entry._id}:${t.ep}`}><Mine className="dv-line" realm={realm} entry={t.entry} onEdit={onEdit}>
-                  <Cover image={entryPoster(t.entry.coverImage, SIZES.line)} Emblem={look.Emblem} /><span><b>{t.entry.title}</b><small>{t.season > 1 && `Season ${t.season}, `}{t.season > 1 ? 'episode' : Part} {t.ep}{t.time && ` · ${t.time}`}{t.planned && ' · planned'}</small></span>
+                  <Cover image={entryPoster(t.entry.coverImage, SIZES.line)} Emblem={look.Emblem} /><span><b>{t.entry.title}</b><small>{t.season > 1 && `Season ${t.season}, `}{t.season > 1 ? 'episode' : Part}{t.to ? `s ${t.ep}–${t.to}` : ` ${t.ep}`}{t.time && ` · ${t.time}`}{t.planned && ' · planned'}</small></span>
                 </Mine></li>
               ))}</ul>
             </li>
           ))}
         </ol>
         {days.length > 0 && box.note && <p className="ip-note dv-guess">{box.note}</p>}
-      </>}</Fill>
+      </div></div>}</Fill>
     </Card>
   )
 }
@@ -265,10 +289,15 @@ export default function DashView({ realm, look, words, list, find, boxes, airing
     const told = behind > 0 ? { text: `${behind} new chapter${behind === 1 ? '' : 's'}`, soon: true } : nextNote(next, now, meta.unit === 'chapters' ? 'Ch' : 'Ep')
     return { entry, place: placeOf(realm, entry), note: told }
   }), [entries, meta, realm, touched, airing, behindOf, now])
-  const days = useMemo(() => weekDays(entries.flatMap(entry => {
-    const planned = entry.status === meta.plan
-    return planned || entry.status === meta.active ? airing.of(entry).map(e => ({ ...e, entry, planned })) : []
-  }), now), [entries, meta, airing, now])
+  const days = useMemo(() => {
+    const all = entries.flatMap(entry => {
+      const planned = entry.status === meta.plan
+      return planned || entry.status === meta.active ? airing.of(entry).map(e => ({ ...e, entry, planned })) : []
+    })
+    const week = weekDays(all, now), out = week.reduce((n, d) => n + d.items.length, 0)
+    const later = out < WEEK && laterOn(all, now, WEEK - out)
+    return later ? [...week, later] : week
+  }, [entries, meta, airing, now])
 
   // No title twice: Trending leaves out what the slides show, and Recently released what either does
   const trending = useMemo(() => ({ ...boxes.trending, items: boxes.trending.items.slice(0, TREND).map((m, i) => ({ ...m, rank: i + 1 })) }), [boxes.trending])

@@ -35,8 +35,13 @@ for (const realm of REALMS) {
       'Trending now', 'This week', now, expect.stringMatching(/^Top 10 /), 'Recently released', 'Most popular', 'Coming soon', 'Recently added', 'Explore',
     ])
     await expect(box(page, 'Recently added')).toContainText(realm.title)
-    // Four to explore, in the narrow column
-    expect(await box(page, 'Explore').getByRole('link').count()).toBeLessThanOrEqual(4)
+    // Explore ends the narrow column, and fills it to the bottom
+    const room = box(page, 'Explore').locator('.dv-room')
+    await expect.poll(() => room.evaluate(el => {
+      const gap = el.getBoundingClientRect().bottom - el.querySelector('li:last-child').getBoundingClientRect().bottom
+      return gap < 62 ? 'full' : `${el.clientHeight}px, ${el.querySelectorAll('li').length} lines, ${gap}px empty`
+    })).toBe('full')
+    expect(await box(page, 'This week').getByRole('alert').count()).toBe(0)
     // Only Most popular adds from here, and it knows what you have
     const adds = scope => scope.getByRole('button', { name: /^(One more|Add .* to Plan)/ })
     const popular = box(page, 'Most popular')
@@ -60,6 +65,9 @@ for (const realm of REALMS) {
     await page.setViewportSize({ width: 390, height: 800 })
     await expect(told.locator('.dv-text')).toBeHidden()
     const height = async () => Math.round((await trending.boundingBox()).height)
+    // (once the page has settled in its new size)
+    await page.evaluate(() => document.fonts.ready.then(() => true))
+    await expect.poll(async () => { const h = await height(); await page.waitForTimeout(300); return h === await height() }).toBe(true)
     const before = await height()
     await second.click()
     await expect(told.getByRole('heading', { level: 3 })).toHaveText(title)
@@ -87,3 +95,11 @@ for (const realm of REALMS) {
     await expect(box(page, now)).toContainText(realm.title)
   })
 }
+
+test('Alfheim: This week shows the episodes of what you follow', async ({ page, request, baseURL, signedIn }) => {
+  await seed(request, baseURL, signedIn.token, REALMS.find(r => r.key === 'alfheim'), [{ id: 1002, title: 'An airing one', status: 'Watching' }])
+  await page.goto('/alfheim')
+  const week = page.locator('[data-box="week"]')
+  await expect(week.getByRole('link', { name: /An airing one.*Episode 5/ })).toBeVisible()
+  await expect(week.getByRole('alert')).toHaveCount(0)
+})

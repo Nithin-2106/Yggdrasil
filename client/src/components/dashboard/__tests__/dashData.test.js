@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { lastAdded, likedSeeds, nextNote, onTheGo, placeOf, premiere, shareOut, slidesOf, toCome, weekDays } from '../dashData'
+import { lastAdded, laterOn, likedSeeds, nextNote, onTheGo, placeOf, premiere, shareOut, slidesOf, toCome, weekDays } from '../dashData'
 
 const at = (day, hour = 0, minute = 0) => new Date(2026, 11, day, hour, minute).getTime()
 const now = at(28, 12) // a Monday
@@ -49,6 +49,18 @@ describe('weekDays', () => {
     expect(days[0]).toMatchObject({ today: true })
     expect(days[0].items[0].time).toBe('out now')
     expect(days[1].items[0].time).toBe('')
+  })
+  it('puts a title’s episodes of one day on one line', () => {
+    const a = { _id: 'a' }, b = { _id: 'b' }
+    const days = weekDays([...[9, 10, 11].map(ep => ({ ep, at: at(30), entry: a, season: 1 })), { ep: 12, at: at(31), entry: a, season: 1 }, { ep: 10, at: at(30), entry: b, season: 1 }], now)
+    expect(days.map(d => d.items.map(i => [i.entry._id, i.ep, i.to]))).toEqual([[['a', 9, 11], ['b', 10, undefined]], [['a', 12, undefined]]])
+  })
+  it('goes on with each title’s next one after the week, for titles with none in it', () => {
+    const e = id => ({ _id: id }), jan = d => new Date(2027, 0, d).getTime()
+    const all = [{ ep: 1, at: at(30), entry: e('a') }, { ep: 2, at: jan(6), entry: e('a') }, { ep: 5, at: jan(9), entry: e('b'), guess: true }, { ep: 6, at: jan(16), entry: e('b') }, { ep: 1, at: jan(5), entry: e('c') }]
+    expect(laterOn(all, now, 5)).toMatchObject({ key: 'later', items: [{ ep: 1, time: '5 Jan' }, { ep: 5, time: 'expected 9 Jan' }] })
+    expect(laterOn(all, now, 1).items).toHaveLength(1)
+    expect(laterOn(all.slice(0, 2), now, 5)).toBeNull()
   })
 })
 

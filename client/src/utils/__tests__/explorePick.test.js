@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest'
-import { franchiseKey, franchiseKeys, pickExplore, recallExplore, scoreWeight, EXPLORE_COUNT } from '../explorePick'
+import { franchiseKey, franchiseKeys, pickExplore, recallExplore, scoreWeight } from '../explorePick'
 
+const EXPLORE_COUNT = 4 // drawn in these tests
 // Deterministic "random" numbers
 function seeded(seed = 1) {
   let s = seed
@@ -11,7 +12,7 @@ function seeded(seed = 1) {
 }
 
 const item = (id, title, score = 70) => ({ id, title, score })
-const opts = extra => ({ keysOf: i => franchiseKeys(i.title), weightOf: i => scoreWeight(i.score), rng: seeded(7), ...extra })
+const opts = extra => ({ count: EXPLORE_COUNT, keysOf: i => franchiseKeys(i.title), weightOf: i => scoreWeight(i.score), rng: seeded(7), ...extra })
 
 describe('franchiseKey', () => {
   it('folds seasons, parts and sequel numbers into one series', () => {
@@ -35,7 +36,7 @@ describe('franchiseKey', () => {
 describe('pickExplore', () => {
   const pool = Array.from({ length: 40 }, (_, i) => item(i + 1, `Series ${String.fromCharCode(65 + (i % 26))}${String.fromCharCode(65 + Math.floor(i / 26))} story`))
 
-  it('draws five distinct titles', () => {
+  it('draws distinct titles', () => {
     const { items } = pickExplore(pool, opts())
     expect(items).toHaveLength(EXPLORE_COUNT)
     expect(new Set(items.map(i => i.id)).size).toBe(EXPLORE_COUNT)
@@ -109,7 +110,7 @@ describe('recallExplore', () => {
   })
   it('draws afresh when the pool changed or the draw was bigger', () => {
     expect(recallExplore({ ids: [1, 7] }, pool)).toBeNull()
-    expect(recallExplore({ ids: Array.from({ length: 10 }, (_, i) => i) }, pool)).toBeNull()
+    expect(recallExplore({ ids: Array.from({ length: 17 }, (_, i) => i) }, pool)).toBeNull()
     expect(recallExplore(null, pool)).toBeNull()
   })
   it('keeps the draw as it was when nothing in it joined the list', () => {

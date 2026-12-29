@@ -376,7 +376,9 @@ function page(pageArgs) {
       .filter(c => (!search || norm(c.name.full).includes(norm(search))) && (!id_in || id_in.includes(c.id)))),
     staff: ({ search, id_in } = {}) => paged(PEOPLE.map((_, k) => staff(STAFF_BASE + k + 1))
       .filter(s => (!search || norm(s.name.full).includes(norm(search))) && (!id_in || id_in.includes(s.id)))),
-    airingSchedules: () => paged([]),
+    airingSchedules: ({ mediaId_in = [], airingAt_greater = 0, airingAt_lesser = Infinity } = {}) => paged(filterMedia({ id_in: mediaId_in, type: 'ANIME' })
+      .map(m => m.nextAiringEpisode).filter(e => e && e.airingAt > airingAt_greater && e.airingAt < airingAt_lesser)
+      .sort((a, b) => a.airingAt - b.airingAt)),
     recommendations: () => paged([]),
     reviews: () => paged([]),
     studios: () => paged([]),

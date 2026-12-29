@@ -28,16 +28,15 @@ export function useAiring(anime, enabled) {
     let cancelled = false
     const ask = () => fetchAiring(key.split(',').map(Number))
       .then(map => { if (!cancelled) { shown.current = true; setState({ key, map, error: false }) } })
-      .catch(() => { if (!cancelled) setState(st => ({ key, map: st.map, error: true })) })
+      .catch(err => { console.error('Airing schedule error:', err); if (!cancelled) setState(st => ({ key, map: st.map, error: true })) })
     const timer = setTimeout(ask, shown.current ? PAUSE : 0)
     return () => { cancelled = true; clearTimeout(timer) }
   }, [key, retryKey])
 
   const map = key ? state.map : null
   const of = useCallback(entry => {
-    const a = map?.get(Number(entry.anilistId))
     // What came out earlier today still belongs to today
-    return a ? a.upcoming.filter(e => e.airingAt > Date.now() - DAY).map(e => ({ ep: e.episode, at: e.airingAt, timed: true })) : NONE
+    return (map?.get(Number(entry.anilistId)) || NONE).filter(e => e.airingAt > Date.now() - DAY).map(e => ({ ep: e.episode, at: e.airingAt, timed: true }))
   }, [map])
   const failed = !!key && state.key === key && state.error
   const retry = useCallback(() => { setState(s => ({ ...s, error: false })); setRetryKey(k => k + 1) }, [])

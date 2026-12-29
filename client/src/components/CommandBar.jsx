@@ -84,7 +84,8 @@ function Palette({ onClose }) {
     ].filter(a => !query || score(a.title, query) || score(a.words, query))
     if (actions.length && user) out.push({ section: 'Actions' }, ...actions)
     const pages = pageOptions(q, navigate, { limit: query ? 6 : 20, here: realmHere })
-    if (pages.length) out.push({ section: 'Go to' }, ...pages)
+    // A page asked for by name comes first, where a phone's keyboard never hides it
+    if (pages.length) out[pages[0].named ? 'unshift' : 'push']({ section: 'Go to' }, ...pages)
     return out
   }, [q, titles, user, navigate, realmHere])
 

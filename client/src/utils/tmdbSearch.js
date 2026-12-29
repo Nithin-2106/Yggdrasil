@@ -124,11 +124,11 @@ export async function mapLimit(items, limit, fn) {
   return out
 }
 
-// The few fields of tv/{id} the airing schedule and season picker need,
+// The few fields of tv/{id} the season picker, the gaps and the Dashboard's week need,
 // kept for this browser session (sessionStorage), so the Dashboard doesn't
 // refetch every listed show on each visit.
 const SLIM_TTL = 6 * 60 * 60 * 1000
-const SLIM_PREFIX = 'mid:tv-slim:'
+const SLIM_PREFIX = 'mid:tv-slim:2:'
 const slimMemory = new Map()
 const slimPending = new Map()
 
@@ -149,7 +149,9 @@ function writeSlim(id, value) {
   try { sessionStorage.setItem(SLIM_PREFIX + id, JSON.stringify(rec)) } catch { /* storage full or blocked */ }
 }
 
-// Resolves { id, status, next_episode_to_air, number_of_episodes, number_of_seasons, seasons }
+const slimEpisode = e => (e ? { air_date: e.air_date, episode_number: e.episode_number, season_number: e.season_number } : null)
+
+// Resolves { id, status, last_episode_to_air, next_episode_to_air, number_of_episodes, number_of_seasons, seasons }
 export function fetchTvSlim(id, timeoutMs = 8000) {
   const key = String(id)
   const cached = readSlim(key)
@@ -161,13 +163,8 @@ export function fetchTvSlim(id, timeoutMs = 8000) {
       const value = {
         id: d.id,
         status: d.status || '',
-        next_episode_to_air: d.next_episode_to_air
-          ? {
-              air_date: d.next_episode_to_air.air_date,
-              episode_number: d.next_episode_to_air.episode_number,
-              season_number: d.next_episode_to_air.season_number,
-            }
-          : null,
+        last_episode_to_air: slimEpisode(d.last_episode_to_air),
+        next_episode_to_air: slimEpisode(d.next_episode_to_air),
         number_of_episodes: d.number_of_episodes ?? null,
         number_of_seasons: d.number_of_seasons ?? null,
         seasons: (d.seasons || []).map(s => ({

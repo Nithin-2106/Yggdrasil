@@ -161,11 +161,13 @@ const Card = memo(function Card({ entry, look, runes, behind, onEdit, onTag }) {
   )
 })
 
+const Star = () => <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 1.5l2.6 7.9 7.9 2.6-7.9 2.6L12 22.5l-2.6-7.9L1.5 12l7.9-2.6z" /><path d="M12 7l5 5-5 5-5-5z" transform="rotate(45 12 12)" /></svg>
+
 const CoverCard = memo(function CoverCard({ entry, look, runes, behind, onEdit }) {
   const p = progressOf(entry)
   return (
     <li className="ml-tile" {...cardProps(entry, look, onEdit)}>
-      <Cover entry={entry} look={look} sizes="(max-width: 599px) 31vw, 190px">{entry.rating > 0 && <b className="ml-score"><span className="ml-sr">My score </span>{entry.rating}</b>}</Cover>
+      <Cover entry={entry} look={look} sizes="(max-width: 599px) 31vw, 190px">{entry.rating > 0 && <b className="ml-score"><Star /><span className="ml-sr">My score </span>{entry.rating}</b>}</Cover>
       <Title entry={entry} to={look.href(entry)} onEdit={onEdit} />
       {!look.href(entry) && <NoPage look={look} />}
       <span className="ml-facts">{factsOf(entry, look)}</span>
