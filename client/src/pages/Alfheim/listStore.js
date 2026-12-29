@@ -248,19 +248,6 @@ export function useAnimeList({ fresh = false } = {}) {
 }
 const EMPTY = []
 
-/**
- * The status of a title in the user's list, or null (signed out, not in it,
- * still loading). Re-renders only when that status changes.
- */
-export function useListStatus(anilistId) {
-  const { key } = useListKey()
-  return useSyncExternalStore(subscribe, () => (
-    key && state.key === key && state.status === 'ready' && anilistId != null
-      ? mapFor(state.entries).get(Number(anilistId))?.status || null
-      : null
-  ))
-}
-
 // One AniList-id lookup per list version, shared by every card on the page
 let mapCache = { entries: null, map: new Map() }
 function mapFor(entries) {

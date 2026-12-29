@@ -60,7 +60,7 @@ export default function HoverPreview() {
     }
 
     const onOver = e => {
-      if (!enabled) return
+      if (!enabled || e.buttons) return // (a button held: something is being dragged)
       const el = e.target?.closest?.('a[href], [data-preview]')
       if (!el || el === current.current) return
       if (el.closest('[data-no-preview], [aria-roledescription="carousel"], .yhp')) return

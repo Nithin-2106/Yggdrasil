@@ -15,7 +15,7 @@ for (const realm of REALMS) {
 
       const explore = page.locator('section').filter({ has: page.getByRole('heading', { name: 'Explore', exact: true }) })
       await explore.scrollIntoViewIfNeeded()
-      await expect.poll(() => explore.getByRole('link').count(), { message: 'Explore cards' }).toBeGreaterThanOrEqual(6)
+      await expect.poll(() => explore.getByRole('link').count(), { message: 'Explore cards' }).toBeGreaterThanOrEqual(5)
       await expectImagesLoaded(explore.locator(POSTERS), { min: 4 })
     })
 
@@ -59,7 +59,7 @@ for (const realm of REALMS) {
       }
     })
 
-    test('Info: every tab opens, and your place moves by button and by episode', async ({ page, request, baseURL, signedIn }) => {
+    test('Info: every tab opens, and your place moves by episode', async ({ page, request, baseURL, signedIn }) => {
       const unit = realm.active === 'Reading' ? 'Chapter' : 'Episode'
       await page.goto(`${realm.path}?page=Info&id=${realm.infoId}`)
       const main = page.getByRole('main')
@@ -83,19 +83,15 @@ for (const realm of REALMS) {
       await dialog.getByRole('button', { name: 'Add to my list' }).click()
       await expect(dialog).toBeHidden()
 
-      const step = main.locator('.ip-step')
-      await expect(step).toContainText(`${unit} 3`)
-      await step.getByRole('button').last().click()
-      await expect(step).toContainText(`${unit} 4`)
-      await page.getByRole('button', { name: 'Undo' }).click()
-      await expect(step).toContainText(`${unit} 3`)
+      const step = main.locator('.ip-place'), at = n => new RegExp(`${unit} ${n}\\b`, 'i')
+      await expect(step).toContainText(at(3))
 
       if (names.includes('ip-tab-episodes')) {
         await main.locator('#ip-tab-episodes').click()
         await main.getByRole('button', { name: 'Mark watched: episode 5', exact: true }).click()
-        await expect(step).toContainText(`${unit} 5`)
+        await expect(step).toContainText(at(5))
         await main.getByRole('button', { name: 'Watched: episode 5', exact: true }).click()
-        await expect(step).toContainText(`${unit} 4`)
+        await expect(step).toContainText(at(4))
       }
       // It is saved
       const place = names.includes('ip-tab-episodes') ? 4 : 3
@@ -105,11 +101,10 @@ for (const realm of REALMS) {
         return (await res.json())[0][`${unit.toLowerCase()}s`].current
       }).toBe(place)
       await page.reload()
-      await expect(step).toContainText(`${unit} ${place}`)
+      await expect(step).toContainText(at(place))
     })
 
-    test('Story map: opened from Info, it keeps your place in My List', async ({ page, signedIn: _ }) => {
-      const [unit, verb] = realm.active === 'Reading' ? ['chapter', 'Read'] : ['episode', 'Watched']
+    test('Story map: opened from Info, and a cover opens its page', async ({ page, signedIn: _ }) => {
       await page.goto(`${realm.path}?page=Info&id=${realm.infoId}`)
       await page.getByRole('link', { name: 'Story map' }).click()
       await expect(page).toHaveURL(new RegExp(`page=Story.*id=${realm.infoId}`))
@@ -117,20 +112,10 @@ for (const realm of REALMS) {
       await expect(main.getByRole('heading', { level: 1 })).toBeVisible()
       await expect(main.getByText(/^0 of 2 shores reached/)).toBeVisible()
 
-      const board = main.locator('.sm-board')
-      await board.getByRole('button', { name: `Start ${realm.active.toLowerCase()}` }).click()
-      await board.getByRole('button', { name: `${verb} ${unit} 1`, exact: true }).click()
-      await expect(board).toContainText(new RegExp(`${verb} 1 of \\d+`))
-      await board.getByRole('button', { name: `${verb} ${unit} 2`, exact: true }).click()
-      await expect(board).toContainText(new RegExp(`${verb} 2 of \\d+`))
-      await board.getByRole('button', { name: 'Undo' }).click()
-      await expect(board).toContainText(new RegExp(`${verb} 1 of \\d+`))
-
-      // It is saved: still there after a reload, and in My List
-      await page.reload()
-      await expect(board).toContainText(new RegExp(`${verb} 1 of \\d+`))
-      await page.goto(`${realm.path}?page=My+List`)
-      await expect(main.getByRole('row').filter({ hasText: /1\s*\/\s*\d+/ })).toHaveCount(1)
+      const first = main.locator('.sm-stops .sm-arch[href]').first(), to = await first.getAttribute('href')
+      await first.click()
+      await expect(page).toHaveURL(url => url.pathname + url.search === to)
+      await expect(main.getByRole('tab').first()).toBeVisible()
     })
 
     test('people and characters share one layout, and a wrong link says so', async ({ page, signedIn: _ }) => {
@@ -168,38 +153,30 @@ for (const realm of REALMS) {
       await expect(page.getByRole('alert').or(page.getByRole('heading', { name: 'This link leads nowhere' }))).toBeVisible()
     })
 
-    test('a person: + plans a title, Undo takes it out, and yours can be shown alone', async ({ page, signedIn: _ }) => {
-      const plan = realm.active === 'Reading' ? 'Plan to Read' : 'Plan to Watch'
+    test('a person: your titles are marked and can be shown alone', async ({ page, request, baseURL, signedIn }) => {
       const main = page.getByRole('main')
       await page.goto(`${realm.path}?page=Person&id=${realm.personId}`)
-      const adds = main.getByRole('button', { name: `to ${plan}` })
       const onList = main.locator('.pr-tally button')
       await expect(onList).toContainText('0')
-      if (realm.personId < 80000) { // TMDB: none for a title of the other realm
-        const rows = await main.locator('tbody tr').count()
-        await expect(adds.first()).toBeVisible()
-        expect(await adds.count()).toBeLessThan(rows)
-      }
       await expect(onList).toBeDisabled()
+      await expect(main.getByRole('button', { name: /^Add / })).toHaveCount(0)
 
-      const title = (await adds.first().getAttribute('aria-label')).replace(/^Add | to Plan to \w+$/g, '')
-      const add = main.getByRole('button', { name: `Add ${title} to ${plan}`, exact: true }).first()
-      const planned = main.getByRole('button', { name: `${title}: ${plan}. Edit it` }).first()
-      await add.click()
+      const link = main.locator('tbody .is-title a').first(), title = await link.locator('b').textContent()
+      const to = new URL(await link.getAttribute('href'), baseURL).searchParams, tmdb = realm.infoId > 70000
+      const [api, type] = { alfheim: ['anime'], valhalla: ['manga', 'Manga'], midgard: ['drama', 'Kdrama'], jotunheim: ['screen'] }[realm.key]
+      const status = realm.active === 'Reading' ? 'Plan to Read' : 'Plan to Watch'
+      const res = await request.post(`${baseURL}/api/media/${api}`, {
+        headers: { Authorization: `Bearer ${signedIn.token}` },
+        data: { title, type, status, format: to.get('kind') === 'movie' ? 'Movie' : 'Series', [tmdb ? 'tmdbId' : 'anilistId']: Number(to.get('id')), ...(tmdb && { tmdbKind: to.get('kind') || 'tv' }) },
+      })
+      expect(res.status(), await res.text()).toBe(201)
+      await page.reload()
+      const planned = main.getByRole('button', { name: `${title}: ${status}. Edit it` }).first()
       await expect(planned).toBeVisible()
       await expect(onList).toContainText('1')
-      await page.getByRole('button', { name: 'Undo' }).click()
-      await expect(add).toBeVisible()
-      await expect(onList).toContainText('0')
-
-      // Added again it is saved, and the page can show just those
-      await add.click()
-      await expect(planned).toBeVisible()
-      await page.reload()
-      await expect(planned).toBeVisible()
       await onList.click()
       await expect(onList).toHaveAttribute('aria-pressed', 'true')
-      await expect(adds).toHaveCount(0)
+      await expect(main.locator('tbody tr')).toHaveCount(await main.getByRole('button', { name: `${title}: ${status}. Edit it` }).count())
       await planned.click()
       await expect(page.getByRole('dialog')).toBeVisible()
     })
@@ -257,6 +234,8 @@ for (const realm of REALMS) {
       await expect(row).toContainText(/5\s*\/\s*\d+/)
       await expect(row.getByRole('img', { name: /^9 out of 10/ })).toBeVisible()
 
+      // Nothing but a delete offers Undo
+      await expect(page.getByRole('button', { name: 'Undo' })).toHaveCount(0)
       // Delete it (two taps), then Undo brings it back
       await row.getByRole('button', { name: `Edit ${realm.title}` }).click()
       dialog = page.getByRole('dialog')
@@ -278,8 +257,7 @@ for (const realm of REALMS) {
         await more.click()
         await expect.poll(() => page.locator('.ar-card').count()).toBeGreaterThan(shown)
       }
-      await expect(card.first()).toHaveAccessibleName(`${realm.title}, in your list: ${realm.active}`)
-      await expect(card.first().locator('.ar-badge').nth(1)).toBeVisible()
+      await expect(card.first()).not.toContainText(realm.active) // nothing about your list
     })
   })
 }

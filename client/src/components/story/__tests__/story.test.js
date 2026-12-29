@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { beginPatch, labelOf, leftOf, leftText, placeOf, placeSeasons, progressOf, sharedLabel, stepPatch, storyName, today, undoPatch } from '../storyModel'
-import { actionFor, headline, planAllWords, readVoyage, shortWords } from '../voyage'
+import { labelOf, leftOf, leftText, placeOf, placeSeasons, progressOf, sharedLabel, storyName } from '../storyModel'
+import { headline, planAllWords, readVoyage, shortWords } from '../voyage'
 import { createSaveLine } from '../saveLine'
 import { buildStory, fetchStory, hasStory } from '../anilistStory'
 
@@ -48,51 +48,13 @@ describe('your place', () => {
   })
 })
 
-describe('a step', () => {
-  it('counts one more, finishes on the last, and can be undone', () => {
-    const e = entry('Watching', 10, 12, { dateStarted: '2026-01-01' })
-    expect(stepPatch(part(1), placeOf(part(1), e), e)).toEqual({ status: 'Watching', dateStarted: '2026-01-01', episodes: { current: 11, total: 12 } })
-    const last = { ...e, episodes: { current: 11, total: 12 } }
-    const patch = stepPatch(part(1), placeOf(part(1), last), last)
-    expect(patch).toMatchObject({ status: 'Completed', dateCompleted: today(), episodes: { current: 12, total: 12 } })
-    expect(undoPatch(last, patch)).toEqual({ status: 'Watching', dateCompleted: null, dateStarted: '2026-01-01', episodes: { current: 11, total: 12 } })
-  })
-  it('does not finish a show before its last season, nor one still running', () => {
-    const e = entry('Watching', 9, 10, { season: { current: 1, total: 2 } })
-    const s1 = part(9, { season: 1, n: 10 })
-    expect(stepPatch(s1, { at: 9, n: 10 }, e, { ends: false, seasons: 2 })).toMatchObject({ status: 'Watching', season: { current: 1, total: 2 }, episodes: { current: 10, total: 10 } })
-    expect(stepPatch(part(1, { ongoing: true }), { at: 11, n: 12 }, entry('Watching', 11)).status).toBe('Watching')
-  })
-  it('keeps your place when you pick a dropped title up again', () => {
-    expect(beginPatch(part(1), entry('Dropped', 5))).toEqual({ status: 'Watching', dateStarted: today() })
-    const s2 = entry('Dropped', 5, 10, { season: { current: 2, total: 3 } })
-    expect(beginPatch(part(9, { season: 2, n: 10 }), s2, { seasons: 3 })).toEqual({ status: 'Watching', dateStarted: today() })
-    expect(beginPatch(part(9, { season: 3, n: 10 }), s2, { seasons: 3 })).toMatchObject({ season: { current: 3, total: 3 }, episodes: { current: 0, total: 10 } })
-  })
-  it('keeps the total you typed when the part has none of its own', () => {
-    expect(beginPatch(part(1, { n: null }), entry('Plan to Watch', 0, 40)).episodes).toEqual({ current: 0, total: 40 })
-  })
-  it('takes the finish date off when you set out again', () => {
-    const e = entry('Completed', 10, 10, { season: { current: 1, total: 1 }, dateCompleted: '2026-01-01' })
-    expect(beginPatch(part(9, { season: 2, n: 10 }), e, { seasons: 2 })).toMatchObject({ status: 'Watching', dateCompleted: null })
-  })
-})
-
 describe('the voyage', () => {
   const story = { name: 'T', origin: null, parts: [[part(1)], [part(2, { n: 1 }), part(3)], [part(4)], [part(5, { out: false })]], side: [part(6, { kind: 'Recap' })] }
-  it('offers the one thing to do with each part', () => {
+  it('says where you are, and what you are missing', () => {
     const v = readVoyage(story, listOf({ 1: entry('Completed', 12), 2: entry('Completed', 1, 1), 4: entry('Watching', 3) }))
     expect(headline(story, v, true)).toBe('2 of 4 shores reached. Now at T4.')
-    expect(actionFor(v, story.parts[0][0])).toBe(null)
-    expect(actionFor(v, story.parts[1][1]).label).toBe('Plan this')
-    expect(actionFor(v, story.parts[2][0]).label).toBe('Watched episode 4')
-    expect(actionFor(v, story.parts[3][0]).label).toBe('Plan this')
     expect(shortWords(v, story.parts[3], 3)).toBe('Not out yet')
     expect(planAllWords(story, v)).toBe('Plan the part you’re missing')
-  })
-  it('waits for the next episode of a season still running', () => {
-    const running = { ...story, parts: [[part(1, { ongoing: true, avail: 3 })]] }
-    expect(actionFor(readVoyage(running, listOf({ 1: entry('Watching', 3) })), running.parts[0][0])).toBe(null)
   })
 })
 
@@ -134,7 +96,7 @@ describe('the save line', () => {
   const settle = () => new Promise(r => setTimeout(r, 5))
   const setUp = save => {
     const shown = [], notes = [], line = createSaveLine(), list = { show: e => shown.push(e.at), save }
-    return { shown, notes, press: at => line.edit(list, { _id: 'e', at: at - 1 }, { at }, { text: `saved ${at}` }, n => notes.push(n?.text)) , line }
+    return { shown, notes, press: at => line.edit(list, { _id: 'e', at: at - 1 }, { at }, `saved ${at}`, words => notes.push(words)) , line }
   }
   it('saves every quick press in turn, and never shows an older count again', async () => {
     const sent = []
@@ -153,12 +115,5 @@ describe('the save line', () => {
     expect(shown.at(-1)).toBe(1)
     expect(notes).toHaveLength(1)
     expect(notes[0]).toMatch(/couldn’t be saved/)
-  })
-  it('does one of each named job at a time', async () => {
-    const { line } = setUp(), done = []
-    line.add('a', async () => { done.push('a') }, () => {})
-    line.add('a', async () => { done.push('again') }, () => {})
-    await settle()
-    expect(done).toEqual(['a'])
   })
 })

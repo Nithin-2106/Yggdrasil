@@ -7,11 +7,10 @@ import { DashThemeContext } from '../../components/dashboard/dashTheme'
 import { premiere } from '../../components/dashboard/dashData'
 import DashView from '../../components/dashboard/DashView'
 import { useLiked, useLoad } from '../../components/dashboard/useDashData'
-import { useOneMore } from '../../components/mylist/useOneMore'
 import { useWorkList } from '../../components/profile/useWorkList'
 import { tmdbPosterProps } from '../../utils/display'
 import { franchiseKeys, scoreWeight } from '../../utils/explorePick'
-import { itemKind } from '../../utils/tmdbRules'
+import { itemKey, itemKind, TMDB_RULES } from '../../utils/tmdbRules'
 import { fetchRecommendations } from '../../utils/tmdbSearch'
 import Top10Section from './dashboard/Top10Section'
 import { useAiring } from './dashboard/useAiring'
@@ -19,12 +18,11 @@ import EntryModal from './EntryModal'
 import { itemDate, kindOf, normKind, tmdbImg } from './entryShared'
 import { useMyList } from './myListStore'
 import { useRealm } from './realmContext'
-import { GENRE_NAME } from './tmdb'
-import { useOneMoreSteps } from './useOneMoreSteps'
+import { GENRE_NAME, eroticKeys } from './tmdb'
 import { useRealmList } from './useRealmList'
 
 const poster = (item, sizes) => tmdbPosterProps(item.cover, sizes)
-// Explore: eight titles drawn from a broad pool (utils/explorePick): one per
+// Explore: five titles drawn from a broad pool (utils/explorePick): one per
 // franchise, nothing you have or a new season of it, and none again until the
 // whole pool has been shown. Kept for the tab.
 const exploreKeys = m => franchiseKeys(m.name || m.title, m.original_name || m.original_title)
@@ -38,7 +36,7 @@ export default function Dashboard({ isCompact = false }) {
   useEffect(() => { freshen() }, [freshen])
   const state = my.loading ? 'loading' : !my.signedIn ? 'off' : my.error ? 'error' : 'ready'
   const list = useMemo(() => ({ entries, retry, state }), [entries, retry, state])
-  const work = useWorkList(useRealmList(), 'Plan to Watch')
+  const { find } = useWorkList(useRealmList())
 
   const toItem = useCallback((raw, kind = itemKind(raw)) => {
     const item = source.toItem(raw, kind)
@@ -51,13 +49,14 @@ export default function Dashboard({ isCompact = false }) {
     }
   }, [source])
   const loadLiked = useCallback(async seeds => {
+    const erotic = await eroticKeys(TMDB_RULES[key])
     const asked = await Promise.allSettled(seeds.map(e => fetchRecommendations(kindOf(e), e.tmdbId)))
     if (asked.every(r => r.status === 'rejected')) throw asked[0].reason
-    return asked.map((r, i) => (r.status === 'fulfilled' ? r.value : []).filter(m => m.poster_path && isRealmItem(m)).map(m => toItem(m, normKind(m.media_type || kindOf(seeds[i])))))
-  }, [isRealmItem, toItem])
+    return asked.map((r, i) => (r.status === 'fulfilled' ? r.value : []).filter(m => m.poster_path && isRealmItem(m) && !erotic.has(itemKey(m))).map(m => toItem(m, normKind(m.media_type || kindOf(seeds[i])))))
+  }, [isRealmItem, toItem, key])
 
   const trending = useLoad(rails.loadTrending), recent = useLoad(rails.loadRecentlyReleased), soon = useLoad(rails.loadComingSoon), pool = useLoad(rails.loadExplore)
-  const liked = useLiked({ list, idKey: 'tmdbId', load: loadLiked, find: work.find })
+  const liked = useLiked({ list, idKey: 'tmdbId', load: loadLiked, find })
   // What you have already (by kind: a film can share a series' id)
   const exclude = useMemo(() => new Set((pool.data || NONE).filter(m => findEntry(itemKind(m), m.id)).map(m => m.id)), [pool.data, findEntry])
   const avoidKeys = useMemo(() => new Set(entries.flatMap(e => franchiseKeys(e.title))), [entries])
@@ -76,12 +75,11 @@ export default function Dashboard({ isCompact = false }) {
     },
   }
   const airing = useAiring(entries, state === 'ready')
-  const onMore = useOneMore(useOneMoreSteps(), { active: 'Watching', unit: 'episode', entries })
   return (
     <DashView
-      realm={key} look={look} words={useMemo(() => ({ line: words.realmLine, all: words.all, plan: 'Plan to watch', cast: words.refresh }), [words])}
-      list={list} work={work} boxes={boxes} airing={airing}
-      poster={poster} entryPoster={tmdbPosterProps} statusColor={STATUS_COLOR} onMore={onMore}
+      realm={key} look={look} words={useMemo(() => ({ all: words.all, plan: 'Plan to watch', cast: words.refresh }), [words])}
+      list={list} find={find} boxes={boxes} airing={airing}
+      poster={poster} entryPoster={tmdbPosterProps} statusColor={STATUS_COLOR}
       form={(entry, close) => <EntryModal key={entry._id} tmdbData={null} existingEntry={resolve(entry)} onClose={close} onSaved={close} onDeleted={close} />}
       top10={<DashThemeContext.Provider value={dash}><Top10Section isCompact={isCompact} /></DashThemeContext.Provider>}
     />

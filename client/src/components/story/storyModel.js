@@ -1,6 +1,5 @@
 // The Story map's rules, apart from drawing (no React here): what the parts
-// are called, how far along you are, where the ship lies and what the next
-// step changes in your list.
+// are called, how far along you are and where the ship lies.
 //
 // A story: { name, origin, parts: [[part, or another version]], side: [part] }
 // A part:  { key, id, realm, title, label, meta, cover, href, n, mins, out,
@@ -153,45 +152,5 @@ export function leftText(left) {
   return hours < 2 ? (left.minutes < 75 ? 'About an hour to the end.' : 'About 2 hours to the end.') : `About ${hours} hours to the end.`
 }
 
-// ── What a step changes ──────────────────────────────────────────────────────
+// ── Dates ────────────────────────────────────────────────────────────────────
 export const today = (d = new Date()) => [d.getFullYear(), d.getMonth() + 1, d.getDate()].map(n => String(n).padStart(2, '0')).join('-')
-
-const counterKey = part => (part.realm === 'manga' ? 'chapters' : 'episodes')
-const finishing = entry => ({ status: 'Completed', dateCompleted: entry?.dateCompleted || today(), dateStarted: entry?.dateStarted || today() })
-
-/** The number the next step reaches: after chapter 45.5 comes 46. */
-export const nextUnit = mine => Math.floor(mine.at) + 1
-
-/**
- * The change to your entry when you've watched one more. `ends`: this is the
- * last part of an entry that holds several (a show's last season).
- */
-export function stepPatch(part, mine, entry, { ends = true, seasons = null } = {}) {
-  const next = nextUnit(mine)
-  const over = !!mine.n && next >= mine.n && !part.ongoing && ends
-  const going = over ? finishing(entry) : { status: REALM_META[part.realm].active, dateStarted: entry.dateStarted || today() }
-  if (part.season == null) return { ...going, [counterKey(part)]: { current: next, total: mine.n } }
-  const tracked = num(entry.season?.current)
-  // Counting across the whole show: keep counting that way
-  if (!tracked && num(entry.episodes?.current) > 0) return { ...going, episodes: { current: num(entry.episodes.current) + 1, total: entry.episodes.total ?? null } }
-  return { ...going, season: { current: part.season, total: seasons }, episodes: { current: next, total: mine.n } }
-}
-
-/** …when you set out on a part, or (whole) have seen all of it. */
-export function beginPatch(part, entry, { whole = false, seasons = null } = {}) {
-  // Without a count of its own, the total you typed stays
-  const n = part.n ?? (part.season == null ? entry?.[counterKey(part)]?.total : null) ?? null
-  const count = { current: whole ? n || 0 : 0, total: n }
-  const season = part.season == null ? {} : { season: { current: part.season, total: seasons } }
-  if (whole) return { ...finishing(entry), [counterKey(part)]: count }
-  // Picking a dropped title up again keeps your place in it (one with no
-  // season marked is counted across the whole show)
-  const tracked = num(entry?.season?.current)
-  const resume = num(entry?.[counterKey(part)]?.current) > 0 && (part.season == null || !tracked || tracked === part.season)
-  return { status: REALM_META[part.realm].active, dateStarted: entry?.dateStarted || today(),
-    ...(entry?.dateCompleted ? { dateCompleted: null } : {}),
-    ...(resume ? {} : { ...season, [counterKey(part)]: count }) }
-}
-
-/** What puts an entry back as it was before `patch`. */
-export const undoPatch = (entry, patch) => Object.fromEntries(Object.keys(patch).map(k => [k, entry[k] ?? (k === 'season' ? { current: null, total: null } : null)]))

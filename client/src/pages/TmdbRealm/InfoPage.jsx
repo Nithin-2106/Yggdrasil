@@ -11,6 +11,7 @@ import { useProgress } from '../../components/info/useProgress'
 import EntryModal from './EntryModal'
 import EpisodeList from './EpisodeList'
 import { storyHref } from '../../components/featureTheme'
+import { timesOf } from '../../components/mylist/listModel'
 import { storyList } from '../../components/story/storyList'
 import { countedSeasons, hasStory } from './tmdbStory'
 import { archiveGenre } from './archiveSource'
@@ -85,7 +86,7 @@ export default function InfoPage({ tmdbId, kind = 'tv' }) {
     mine: {
       state: lookupFailed ? 'failed' : !entryKnown ? 'checking' : myEntry ? 'in' : 'out',
       entry: myEntry, status: STATUS_CONFIG[myEntry?.status], progress,
-      times: { label: 'Rewatched', count: myEntry?.rewatchCount }, on: 'Watching on',
+      times: { label: 'Watched', count: myEntry && timesOf(myEntry) }, on: 'Watching on',
       onOpen: () => (user ? openModal() : signIn()), onRetry: retryLookup,
     },
     compareTo: compareWithHref(realmKey, data.id, isFilm ? 'movie' : 'tv'),

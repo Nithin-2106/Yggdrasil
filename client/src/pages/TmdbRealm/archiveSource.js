@@ -2,7 +2,7 @@
 // series and films in separate lists: "All" reads both and merges them into
 // one order, so the page works exactly like the other realms'.
 import { withCache } from '../../utils/apiCache'
-import { ASIAN, ENGLISH, isRealmItem, withoutBlocked } from '../../utils/tmdbRules'
+import { ASIAN, ENGLISH, EROTIC, isRealmItem, withoutBlocked } from '../../utils/tmdbRules'
 import { tmdbGet, isoDay, GENRE_NAME, MINUTE } from './tmdb'
 import { yearRange } from '../../components/archive/archiveModel'
 
@@ -128,6 +128,7 @@ function tmdbParams(rules, type, kind, view, page) {
   const date = dateField(kind)
   const today = isoDay()
   const p = baseParams(rules, type, kind, view.genre ? [view.genre] : [])
+  p.without_keywords = [p.without_keywords, ...EROTIC].filter(Boolean).join(',')
   let from = null
   let to = view.tab === 'upcoming' ? null : today
   switch (view.tab) {
@@ -207,7 +208,7 @@ export function createTmdbSource(rules, { path, typeLabel }) {
     // Beside the year: what the badge doesn't say
     detail: asian ? (kind === 'movie' ? 'Film' : 'Series') : shortGenre(GENRE_NAME[(item.genre_ids || []).find(g => g !== TV_MOVIE)]),
     to: `${path}?page=Info&id=${item.id}${kind === 'movie' ? '&kind=movie' : ''}`,
-    part: { id: item.id, tmdbKind: kind, item }, // what a quick add saves
+    part: { id: item.id, tmdbKind: kind }, // how your list finds it
   })
 
   const kindsOf = (type, genres = []) => types.get(type).kinds.filter(k => genres.every(g => genreOf(g)[k]))

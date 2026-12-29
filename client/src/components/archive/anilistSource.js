@@ -1,7 +1,7 @@
 // The Archive's titles from AniList, for Alfheim (anime) and Valhalla
 // (manga). Both ask the same query the same way; only the media type and
 // what "Type" means (format or country) differ.
-import { anilistFetchCached } from '../../utils/anilistClient'
+import { anilistFetchCached, EROTIC_GENRES } from '../../utils/anilistClient'
 import { ANILIST_GENRES, yearRange } from './archiveModel'
 
 const PER_PAGE = 30
@@ -25,7 +25,7 @@ const TAB_VARS = {
 // One query for every view: variables that aren't set are left out, and
 // AniList then doesn't apply them
 const QUERY = `
-  query ($type: MediaType, $page: Int, $sort: [MediaSort], $status: MediaStatus, $statusNot: MediaStatus, $formats: [MediaFormat], $formatsNot: [MediaFormat], $country: CountryCode, $genre: String, $after: FuzzyDateInt, $before: FuzzyDateInt) {
+  query ($type: MediaType, $page: Int, $sort: [MediaSort], $status: MediaStatus, $statusNot: MediaStatus, $formats: [MediaFormat], $formatsNot: [MediaFormat], $country: CountryCode, $genre: String, $genresNot: [String], $after: FuzzyDateInt, $before: FuzzyDateInt) {
     Page(page: $page, perPage: ${PER_PAGE}) {
       pageInfo { hasNextPage }
       media(
@@ -38,6 +38,7 @@ const QUERY = `
         format_not_in: $formatsNot
         countryOfOrigin: $country
         genre: $genre
+        genre_not_in: $genresNot
         startDate_greater: $after
         startDate_lesser: $before
       ) {
@@ -62,6 +63,8 @@ export function anilistVariables(mediaType, view, filter, page) {
   // ID breaks ties, so a title can't slip between pages or show on two
   const vars = { type: mediaType, page, sort: [sort, 'ID_DESC'], ...status, formatsNot: [mediaType === 'ANIME' ? 'MUSIC' : 'NOVEL'], ...filter }
   if (view.genre) vars.genre = view.genre
+  // Erotic titles only when they are asked for by name
+  if (!EROTIC_GENRES.includes(view.genre)) vars.genresNot = EROTIC_GENRES
   // Dates are YYYYMMDD, and YYYY0000 when only the year is known
   const range = yearRange(view.year)
   if (range) {
@@ -97,14 +100,7 @@ export function createAnilistSource({ mediaType, types, typeOf, hrefOf }) {
       score: m.averageScore ? (m.averageScore / 10).toFixed(1) : null,
       detail: count(m),
       to: hrefOf(m.id),
-      // What a quick add saves (utils/quickAdd.js)
-      part: {
-        realm, id: m.id,
-        item: {
-          id: m.id, title, cover: m.coverImage?.extraLarge || m.coverImage?.large, year, genres: m.genres,
-          format: m.format, countryOfOrigin: m.countryOfOrigin, episodes: m.episodes, chapters: m.chapters,
-        },
-      },
+      part: { realm, id: m.id }, // how your list finds it
     }
   }
   return {

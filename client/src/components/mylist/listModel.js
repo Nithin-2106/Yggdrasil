@@ -11,10 +11,10 @@ const columnsFor = ({ origin, repeat }) => [
   { key: 'createdAt',     label: 'Added',     sortable: true,  width: 112,    align: 'left'   },
   { key: 'dateCompleted', label: 'Completed', sortable: true,  width: 114,    align: 'left'   },
   { key: 'format',        label: 'Format',    sortable: true,  width: 82,     align: 'left'   },
-  { ...repeat,                                sortable: true,  width: 104,    align: 'center' },
+  { key: repeat.key,      label: repeat.label, sortable: true,  width: 92,     align: 'center' },
   { key: 'rating',        label: 'My Score',  sortable: true,  width: 98,     align: 'center' },
   { key: 'progress',      label: 'Progress',  sortable: true,  width: 124,    align: 'center' },
-  { key: 'edit',          label: 'Action',    sortable: false, width: 102,    align: 'center' },
+  { key: 'edit',          label: 'Action',    sortable: false, width: 74,     align: 'center' },
 ]
 // Narrower desktops drop the least useful columns, so the table fits without
 // scrolling sideways; the Sort & filter window still sorts by them
@@ -25,7 +25,7 @@ export const tableMinWidth = cols => cols.reduce((sum, c) => sum + (typeof c.wid
 
 /**
  * origin  { key, label } of the realm's origin column (Country, Type), or null
- * repeat  { key, label }: Rewatches or Rereads
+ * repeat  { key, label, long }: how many times, 'Watched' or 'Read' over its column
  * extra   the realm's own sort orders, [{ key, label }]
  */
 export function createListModel({ origin = null, repeat, extra = [] }) {
@@ -38,7 +38,7 @@ export function createListModel({ origin = null, repeat, extra = [] }) {
     { key: 'year',          label: 'Year' },
     { key: 'format',        label: 'Format' },
     { key: 'dateCompleted', label: 'Date Completed' },
-    repeat,
+    { key: repeat.key, label: repeat.long },
     { key: 'updatedAt',     label: 'Last Updated' },
     ...(origin ? [origin] : []),
     ...extra,
@@ -67,6 +67,9 @@ export function dirLabel(key, dir) {
   return asc ? 'fewest first' : 'most first'
 }
 
+/** How many times you've been through it: the first, and every repeat; null before the first. */
+export const timesOf = e => (e.status?.startsWith('Plan') ? null : (Number(e.rewatchCount ?? e.rereadCount) || 0) + 1)
+
 const time = v => (v ? new Date(v).getTime() || null : null)
 const count = e => Number((e.chapters ?? e.episodes)?.current ?? NaN)
 
@@ -80,9 +83,9 @@ export function sortValue(entry, key, own) {
     case 'title':         return (entry.title || '').trim() || null
     case 'format':        return entry.format || (entry.tmdbKind === 'movie' ? 'Movie' : null)
     case 'year':
-    case 'rating':
+    case 'rating':        return Number(entry[key]) || null
     case 'rewatchCount':
-    case 'rereadCount':   return Number(entry[key]) || null
+    case 'rereadCount':   return timesOf(entry)
     case 'progress':      return Number.isFinite(count(entry)) ? count(entry) : null
     case 'createdAt':
     case 'dateCompleted': return time(entry[key])
@@ -103,9 +106,7 @@ export function formatDate(iso) {
 }
 
 /** A film is seen or not, which its status says. */
-const isFilm = entry => entry.tmdbKind === 'movie' || !!(entry.episodes && entry.format === 'Movie')
-/** Whether it gets a + : on the go, and counted. */
-export const canGoOn = (entry, active) => entry.status === active && !isFilm(entry)
+export const isFilm = entry => entry.tmdbKind === 'movie' || !!(entry.episodes && entry.format === 'Movie')
 
 /** "12 / 25", "S2 · 12 / 25", "12 / ?" with no known total; null for nothing, and for films. */
 export function progressOf(entry) {

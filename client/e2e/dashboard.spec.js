@@ -19,15 +19,15 @@ const boxes = page => page.locator('.dv .ip-card h2, .dv-ten h2').evaluateAll(el
 
 for (const realm of REALMS) {
   const manga = realm.key === 'valhalla', unit = manga ? 'chapter' : 'episode', counter = `${unit}s`
-  const now = `Currently ${realm.active.toLowerCase()}`, plan = manga ? 'Plan to Read' : 'Plan to Watch'
+  const now = `Currently ${realm.active.toLowerCase()}`
   const box = (page, name) => page.locator('.dv .ip-card').filter({ has: page.getByRole('heading', { level: 2, name, exact: true }) })
 
-  test(`${realm.name}: the boxes come in the shared order, and + moves you on with Undo`, async ({ page, request, baseURL, signedIn }) => {
+  test(`${realm.name}: the boxes come in the shared order, with your place under each title`, async ({ page, request, baseURL, signedIn }) => {
     await seed(request, baseURL, signedIn.token, realm, [
       { id: realm.infoId, title: realm.title, status: realm.active, rating: 9, [counter]: { current: 4, total: 26 } },
     ])
     await page.goto(realm.path)
-    const mine = box(page, now), more = mine.getByRole('button', { name: `One more ${unit} of ${realm.title}` })
+    const mine = box(page, now)
     await expect(mine).toContainText(`${manga ? 'Ch' : 'Ep'} 4 of 26`)
     // (what you liked may have nothing left to recommend)
     await expect(box(page, 'Explore').getByRole('link').first()).toBeAttached()
@@ -35,34 +35,34 @@ for (const realm of REALMS) {
       'Trending now', manga ? 'New chapters' : 'This week', now, expect.stringMatching(/^Top 10 /), 'Recently released', 'Coming soon', 'Recently added', 'Explore',
     ])
     await expect(box(page, 'Recently added')).toContainText(realm.title)
-
-    await more.click()
-    await expect(mine).toContainText('5 of 26')
-    await page.getByRole('button', { name: 'Undo' }).click()
-    await expect(mine).toContainText('4 of 26')
+    // One line of five to explore
+    const finds = box(page, 'Explore').locator('.dv-finds > li')
+    expect(await finds.count()).toBeLessThanOrEqual(5)
+    expect(new Set(await finds.evaluateAll(els => els.map(e => Math.round(e.getBoundingClientRect().top)))).size).toBe(1)
+    // Nothing adds from a card
+    await expect(page.getByRole('main').getByRole('button', { name: /^(One more|Add .* to Plan)/ })).toHaveCount(0)
   })
 
-  test(`${realm.name}: a trending title is told in full, planned, and taken back with Undo`, async ({ page, signedIn: _ }) => {
+  test(`${realm.name}: a trending title is told in full, and the box keeps its height`, async ({ page }) => {
     await page.goto(realm.path)
     const trending = box(page, 'Trending now'), told = trending.getByRole('article')
     // The slides have the first five, so the box goes on from the sixth
     const second = trending.getByRole('button', { name: /^7\. / })
     await expect(trending.getByRole('button', { name: /^6\. / })).toHaveAttribute('aria-pressed', 'true')
     const title = (await second.getAttribute('aria-label')).slice(3)
+    await page.setViewportSize({ width: 390, height: 800 })
+    const height = async () => Math.round((await trending.boundingBox()).height)
+    const before = await height()
     await second.click()
     await expect(told.getByRole('heading', { level: 3 })).toHaveText(title)
-    await told.getByRole('button', { name: `Add ${title} to ${plan}` }).click()
-    await expect(told).toContainText(`In your list: ${plan}`)
-    await expect(box(page, 'Recently added')).toContainText(title)
-    await page.getByRole('button', { name: 'Undo' }).click()
-    await expect(told.getByRole('button', { name: `Add ${title} to ${plan}` })).toBeVisible()
+    expect(await height()).toBe(before)
   })
 
   test(`${realm.name}: signed out it shows the catalogue and offers to sign in`, async ({ page }) => {
     await page.goto(realm.path)
     await expect(box(page, 'Trending now').getByRole('article')).toBeVisible()
     expect(await boxes(page)).toEqual(['Trending now', expect.stringMatching(/^Top 10 /), 'Recently released', 'Coming soon', 'Explore'])
-    await page.locator('.dv-top').getByRole('link', { name: 'Sign in' }).click()
+    await page.getByRole('main').getByRole('link', { name: 'Sign in' }).click()
     await expect(page).toHaveURL(/\/profile$/)
   })
 

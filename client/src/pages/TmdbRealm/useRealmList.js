@@ -13,6 +13,6 @@ export function useRealmList() {
     api: API, signedIn: my.signedIn, ready: my.ready || my.status === 'signedOut', failed: my.error, retry: my.retry,
     find: useCallback(part => find(part.tmdbKind, part.id), [find]),
     payload: part => quickAddPayload(part.item, part.tmdbKind, 'Plan to Watch'),
-    upsert: my.upsert, remove: my.removeLocal, idOf: entry => my.resolve(entry)._id, reload: my.reload, toast: my.showUndo,
+    upsert: my.upsert, idOf: entry => my.resolve(entry)._id, reload: my.reload,
   })
 }

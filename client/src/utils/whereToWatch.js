@@ -6,17 +6,13 @@ import { safeFetch } from './tmdbSearch'
 
 const REGION_KEY = 'ygg:region'
 
-function guessRegion() {
+/** The country you last chose, or India. */
+function firstRegion() {
   try {
     const saved = localStorage.getItem(REGION_KEY)
     if (saved && /^[A-Z]{2}$/.test(saved)) return saved
   } catch { /* storage blocked */ }
-  const langs = typeof navigator !== 'undefined' ? [...(navigator.languages || []), navigator.language] : []
-  for (const l of langs) {
-    const m = String(l || '').match(/[-_]([A-Za-z]{2})$/)
-    if (m) return m[1].toUpperCase()
-  }
-  return 'US'
+  return 'IN'
 }
 
 let region = null
@@ -24,7 +20,7 @@ const listeners = new Set()
 
 /** The country used for streaming services, shared by every page. */
 export function useRegion() {
-  const [r, setR] = useState(() => (region ??= guessRegion()))
+  const [r, setR] = useState(() => (region ??= firstRegion()))
   useEffect(() => {
     listeners.add(setR)
     return () => { listeners.delete(setR) }

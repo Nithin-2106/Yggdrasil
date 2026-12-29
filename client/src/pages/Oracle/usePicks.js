@@ -1,9 +1,7 @@
-// What the Oracle suggests: picks for every realm, what you hid, and what you
-// added from here.
+// What the Oracle suggests: picks for every realm, and what you hid.
 import { useEffect, useMemo, useState } from 'react'
 import { recommendAniList, recommendTmdb } from '../../utils/recommend'
 import { TMDB_REALMS } from '../../utils/tmdbRules'
-import { addToPlan } from '../../utils/quickAdd'
 import { tmdbPosterProps } from '../../utils/display'
 import { REALM_KEYS, filmWord, infoHref } from '../../components/featureTheme'
 
@@ -70,29 +68,17 @@ function usePicks(lists, uid) {
 }
 
 /** Everything the page needs to show picks for `realm` ('all' or one). */
-export function useOracle(lists, uid, realm, undo) {
+export function useOracle(lists, uid, realm, toast) {
   const picks = usePicks(lists, uid)
   const [hidden, setHidden] = useState(() => readHidden(uid))
-  const [added, setAdded] = useState({}) // key -> 'busy' | 'ok' | what went wrong
 
-  const keep = change => setHidden(was => {
-    const next = new Set(was)
-    change(next)
-    writeHidden(uid, next)
-    return next
-  })
   const hide = c => {
-    keep(s => s.add(c.key))
-    undo.show(`“${c.title}” won’t be suggested again`, () => keep(s => s.delete(c.key)))
-  }
-  const add = async c => {
-    setAdded(a => ({ ...a, [c.key]: 'busy' }))
-    try {
-      await addToPlan(c.realm, c.item, { kind: c.kind })
-      setAdded(a => ({ ...a, [c.key]: 'ok' }))
-    } catch (err) {
-      setAdded(a => ({ ...a, [c.key]: err.message || 'Couldn’t add it' }))
-    }
+    setHidden(was => {
+      const next = new Set(was).add(c.key)
+      writeHidden(uid, next)
+      return next
+    })
+    toast.show(`“${c.title}” won’t be suggested again`)
   }
 
   const here = realm === 'all' ? REALM_KEYS : [realm]
@@ -109,6 +95,6 @@ export function useOracle(lists, uid, realm, undo) {
     lined, cross, waiting: coming.length > 0 && !lined.length, retry: picks.retry,
     failed: here.filter(r => picks[r]?.failed),
     seeded: here.some(r => picks[r]?.seeds),
-    act: { added, onAdd: add, onHide: hide },
+    onHide: hide,
   }
 }

@@ -9,6 +9,7 @@ export default function ProfileIcon({ glow = '#c9a84c', size = 34 }) {
   const { user } = useAuth()
   const navigate = useNavigate()
   const location = useLocation()
+  if (!user && location.pathname === '/profile') return null // you are at the door already
   // Remember where you were, so signing in brings you back here.
   const from = location.pathname === '/profile' ? undefined : location.pathname + location.search
   return (

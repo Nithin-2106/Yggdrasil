@@ -1,6 +1,6 @@
-// The up arrow in the corner of every long page: it appears once you are well
-// down the page. A page sets its colours with --bt-c (the line and arrow) and
-// --bt-bg.
+// The up arrow in the corner of the Archive and the Chronicle: it appears once
+// you are well down the page. A page sets its colours with --bt-c (the line
+// and arrow) and --bt-bg.
 import { useEffect, useState } from 'react'
 import './BackToTop.css'
 

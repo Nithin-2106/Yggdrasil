@@ -4,7 +4,7 @@
 
 .ygg {
   --ease: cubic-bezier(.16, 1, .3, 1);
-  --carved: "Metamorphous", Georgia, serif;
+  --carved: "Cinzel Decorative", "Cinzel", Georgia, serif;
   position: fixed; inset: 0; overflow: hidden; overflow: clip; isolation: isolate; /* clip: focus can't scroll it */
   background: #05060a; color: #fff3d2;
   font-family: var(--carved); -webkit-font-smoothing: antialiased;

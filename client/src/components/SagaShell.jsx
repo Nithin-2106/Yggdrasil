@@ -1,42 +1,22 @@
 // The frame around every page outside the realms (Profile, Chronicle, Oracle,
-// Analytics, Account…): the beam to move between them, and the realm switch,
+// Analytics, Account…): Asgard's navbar, and the realm switch,
 // covers and stones they share. Each page brings its own colours through
 // `className` and its own drawn place (saga/Scene).
 import { useState } from 'react'
-import { Link, NavLink, useLocation } from 'react-router-dom'
-import { useAuth } from '../context/AuthContext'
-import ProfileIcon from './ProfileIcon'
-import BackToTop from './BackToTop'
+import AsgardNav from './AsgardNav'
 import { REALM_META } from './featureTheme'
 import { radioKeys } from '../utils/radioKeys'
-import '@fontsource/metamorphous/400.css'
 import './sagaText.css'
 import './carved.css'
 import './SagaShell.css'
 
-const PAGES = [['/chronicle', 'Chronicle'], ['/oracle', 'Oracle'], ['/analytics', 'Analytics']]
 const REALMS = [['all', 'All realms'], ...Object.entries(REALM_META).map(([k, m]) => [k, m.name])]
 
 export default function SagaShell({ className, children }) {
-  const { user, loading } = useAuth()
-  const atProfile = useLocation().pathname === '/profile'
   return (
     <div className={`sg ${className}`}>
-      <header className="sg-bar">
-        <Link to="/" className="sg-home" aria-label="Back to Yggdrasil">
-          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 22V9M12 13l-4-3M12 11l4-3M12 16l-5 2M12 16l5 2" /><circle cx="12" cy="6" r="3" /></svg>
-          <span>Yggdrasil</span>
-        </Link>
-        {/* Someone signed out has no pages of their own yet */}
-        {user || loading ? (
-          <nav aria-label="Your pages">
-            {PAGES.map(([to, label]) => <NavLink key={to} to={to}>{label}</NavLink>)}
-          </nav>
-        ) : <span />}
-        {atProfile ? <span /> : <ProfileIcon size={36} />}
-      </header>
+      <AsgardNav />
       <main className="sg-main">{children}</main>
-      <BackToTop style={{ '--bt-c': 'var(--sg-accent)', '--bt-bg': 'var(--sg-bg)' }} />
     </div>
   )
 }

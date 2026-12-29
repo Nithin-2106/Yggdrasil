@@ -2,7 +2,7 @@
 // Info episodes and recommendations). What belongs in a
 // realm is decided by its rules (utils/tmdbRules.js).
 import { withCache, Uncached } from '../../utils/apiCache'
-import { ASIAN, isRealmItem, withoutBlocked } from '../../utils/tmdbRules'
+import { ASIAN, EROTIC, isRealmItem, itemKey, withoutBlocked } from '../../utils/tmdbRules'
 
 const TMDB_BASE = '/api/tmdb'
 const TIMEOUT = 9000
@@ -113,6 +113,18 @@ export function ageFrom(birthday, until) {
 // ── Person links ──────────────────────────────────────────────────────────────
 export const personPath = id => `?page=Person&id=${encodeURIComponent(id)}`
 
+// ── Erotic titles ─────────────────────────────────────────────────────────────
+/**
+ * Lists TMDB can't filter (its weekly chart, recommendations) are checked
+ * against the realm's best-known erotic titles: a Set of itemKeys, empty when
+ * TMDB can't say.
+ */
+export const eroticKeys = rules => withCache(`tmdb:dash:${rules.cachePart}erotic`, 24 * HOUR, async () => {
+  const asked = await Promise.all(['tv', 'movie'].flatMap(kind => [1, 2].map(page =>
+    tmdbGet(`discover/${kind}`, { with_original_language: rules.languages.join('|'), with_keywords: EROTIC.join('|'), sort_by: 'popularity.desc', page }))))
+  return asked.flatMap(d => d.results || []).map(itemKey)
+}, { persist: true }).catch(() => []).then(keys => new Set(keys))
+
 // ── Dashboard: the Explore pool ───────────────────────────────────────────────
 // Explore draws from a broad pool built from four differently made slices of
 // each of the realm's languages (Jotunheim: of its series and its movies):
@@ -129,11 +141,11 @@ const randomOf = list => list[Math.floor(Math.random() * list.length)]
 const randomPage = max => Math.floor(Math.random() * max) + 1
 
 export function loadExplorePool(rules) {
-  return withCache(`tmdb:dash:${rules.cachePart}explore:v2`, 3 * HOUR, async () => {
+  return withCache(`tmdb:dash:${rules.cachePart}explore:v3`, 3 * HOUR, async () => {
     const kinds = rules === ASIAN ? ['tv'] : ['tv', 'movie']
     const randomGenre = Object.fromEntries(kinds.map(k => [k, randomOf(EXPLORE_GENRES[k])]))
     const [from, to] = randomOf(EXPLORE_ERAS)
-    const base = { without_genres: withoutBlocked(rules), include_adult: 'false', 'vote_average.gte': 6.5 }
+    const base = { without_genres: withoutBlocked(rules), include_adult: 'false', without_keywords: EROTIC.join(), 'vote_average.gte': 6.5 }
     const slices = (kind, date) => [
       { sort_by: 'popularity.desc', 'vote_count.gte': 40, page: randomPage(8) },
       { sort_by: 'vote_average.desc', 'vote_count.gte': 150, page: randomPage(4) },

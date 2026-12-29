@@ -37,7 +37,7 @@ function PageTitle({ activePage }) {
   const title = activePage.toUpperCase()
 
   return (
-    <div style={{ marginBottom: 14 }}>
+    <div style={{ maxWidth: activePage === 'Dashboard' ? 1392 : undefined, margin: '0 auto 14px' }}>
       <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginBottom: 8 }}>
         <span aria-hidden="true" style={{ width: 26, height: 1, background: `linear-gradient(90deg, transparent, ${C.gold})` }} />
         <div style={{ fontSize: 'max(10px, var(--fs-min))', letterSpacing: 'min(0.45em, 0.9vw)', color: C.gold, textTransform: 'uppercase', fontFamily: FONT.display, fontWeight: 600, whiteSpace: 'nowrap' }}>
@@ -65,6 +65,8 @@ const PAGES = ['Dashboard', 'Archive', 'My List', 'Search', 'Info', 'Character',
 // Pages about one thing (?id=): each id is its own page for scroll memory
 // and the error boundary
 const ID_PAGES = ['Info', 'Character', 'Person', 'Story']
+
+const quickFind = q => import('./catalogue').then(m => m.finder.find(q, { quick: true }))
 
 export default function Alfheim() {
   const { user, loading } = useAuth()
@@ -101,7 +103,7 @@ export default function Alfheim() {
   useScrollMemory(pageKey)
 
   // Pages that bring their own heading
-  const ownTitle = isStory || activePage === 'Search' || ID_PAGES.includes(activePage) || ['Dashboard', 'My List'].includes(activePage)
+  const ownTitle = isStory || activePage === 'Search' || ID_PAGES.includes(activePage) || activePage === 'My List'
 
   // Which navbar entry is lit (Archive and Compare light Discover)
   const navActive =
@@ -115,7 +117,6 @@ export default function Alfheim() {
 
       <RealmNav
         C={C}
-        FONT={FONT}
         realmKey="anime"
         name="Alfheim"
         runes="ᚨᛚᚠᚺᛖᛁᛗ"
@@ -128,7 +129,7 @@ export default function Alfheim() {
           archive:   { to: pageTo('Archive') },
           myList:    { to: pageTo('My List') },
         }}
-        search={{ label: 'Search anime', onSearch: q => handleNavigate('Search', q), recents }}
+        search={{ label: 'Search anime', onSearch: q => handleNavigate('Search', q), find: quickFind, recents }}
       />
 
       {/* No z-index here: it would make <main> a stacking context and trap

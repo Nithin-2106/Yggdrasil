@@ -17,20 +17,6 @@ export function Placeholder({ size = 30 }) {
   )
 }
 
-// Small dark-glass badge that sits on posters.
-export function PosterBadge({ color, children, style }) {
-  const { C, FONT } = useDashTheme()
-  return (
-    <div style={{
-      position: 'absolute', padding: '3px 8px', borderRadius: 999,
-      background: C.veil, border: `1px solid ${color}66`,
-      fontSize: 'max(9px, var(--fs-badge))', letterSpacing: 'min(0.14em, var(--ls-max))', color, fontFamily: FONT.display, fontWeight: 600,
-      lineHeight: 1.3, whiteSpace: 'nowrap',
-      ...style,
-    }}>{children}</div>
-  )
-}
-
 // Title + optional right-side content, which wraps when it must.
 export function SectionHeader({ title, rune, right, isCompact }) {
   const { C, FONT, RuneStone, KnotRule } = useDashTheme()

@@ -1,10 +1,10 @@
-/* The realms' shared navbar (RealmNav.jsx) and its search (NavSearch.jsx).
-   Colours and fonts come from the realm's theme as --rn-* variables, so the
-   blueprint is identical in every realm and only the
-   palette changes.
+/* The app's one navbar (NavBar.jsx), in the realms and in Asgard, and the
+   realms' search in it (NavSearch.jsx). Colours come from the page as --rn-*
+   variables, so the blueprint is identical everywhere and only the palette
+   changes.
 
    Desktop (1024px+), one flex row:
-     [mark] | Dashboard · My List · Discover ▾   …   [search  Ctrl K] [tree Yggdrasil] [profile]
+     [mark] | links · menu ▾   …   [search  Ctrl K] [tree Yggdrasil] [profile]
    The mark and the pages never shrink; the search field stays short
    (clamp(180px, 17vw, 250px)) and gives way first, down to 150px.
 
@@ -21,6 +21,9 @@
   --rn-gap: 10px;
   --rn-links-gap: 20px;
   --rn-ease: cubic-bezier(.16, 1, .3, 1);
+  --rn-display: "Cinzel", Georgia, serif;
+  --rn-deco: "Cinzel Decorative", "Cinzel", Georgia, serif;
+  --rn-story: "Cormorant Garamond", Georgia, serif;
   display: contents;
 }
 @media (min-width: 1280px) {
@@ -44,14 +47,11 @@
   display: flex; align-items: center; gap: 16px;
   background: linear-gradient(180deg, color-mix(in srgb, var(--rn-bg) 86%, transparent), color-mix(in srgb, var(--rn-bg) 0%, transparent));
   box-shadow: none;
-  /* (not the blur: fading it in stalls the first scroll) */
   transition: background .35s ease, box-shadow .35s ease;
 }
 .rn-bar.is-compact { --rn-pad: 16px; gap: 10px; }
 .rn-bar.is-solid {
-  background: color-mix(in srgb, var(--rn-bg) 84%, transparent);
-  -webkit-backdrop-filter: blur(16px) saturate(1.25);
-  backdrop-filter: blur(16px) saturate(1.25);
+  background: var(--rn-bg); /* nothing shows through, above a page's own fixed tabs */
   box-shadow: 0 10px 30px rgba(0, 0, 0, .35);
 }
 /* aurora thread along the top edge */
@@ -133,7 +133,7 @@
 .rn-discover-btn .rn-icon { transition: transform .25s var(--rn-ease); opacity: .8; }
 .rn-discover-btn.is-open .rn-icon { transform: rotate(180deg); }
 
-/* ── Discover panel ──────────────────────────────────────────────────────── */
+/* ── Menu panel ──────────────────────────────────────────────────────── */
 .rn-mega {
   position: absolute; top: calc(100% + 14px); left: 50%; z-index: 120;
   width: 620px; max-width: calc(100vw - 32px); box-sizing: border-box;
@@ -180,6 +180,7 @@
   color: var(--rn-primary); background: var(--rn-primary-soft); border: 1px solid var(--rn-line);
   transition: color .2s ease, background .2s ease, border-color .2s ease;
 }
+.rn-rune { font: 400 19px/1 "Segoe UI Historic", "Noto Sans Runic", serif; }
 .rn-mega-item:hover .rn-mega-icon { color: var(--rn-gold); border-color: var(--rn-line-gold); }
 .rn-mega-text { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
 .rn-mega-label {
@@ -275,6 +276,16 @@
 }
 .rn-search.is-open .rn-search-input { border-color: var(--rn-line-gold); }
 
+/* The same look on a button, where the search is the command bar */
+.rn-search-look {
+  position: relative; display: flex; align-items: center; gap: 9px; flex: 0 1 clamp(180px, 17vw, 250px); min-width: 150px; height: 38px;
+  padding: 0 14px; border-radius: 999px; border: 1px solid var(--rn-line); cursor: pointer; text-align: left;
+  font: italic 500 15px/1 var(--rn-story); color: var(--rn-dim);
+  background: color-mix(in srgb, var(--rn-bg) 62%, transparent); transition: border-color .25s ease;
+}
+.rn-search-look:hover { border-color: color-mix(in srgb, var(--rn-primary) 55%, transparent); }
+.rn-search-look .rn-icon { color: var(--rn-muted); }
+
 /* the Ctrl K hint, inside the field on the right */
 .rn-search-kbd {
   position: absolute; right: 7px; top: 50%; transform: translateY(-50%); pointer-events: none;
@@ -350,6 +361,10 @@
 }
 .rn-sopt-ico.has-cover { width: 32px; height: 44px; border-radius: 6px; background: var(--rn-surface); }
 .rn-sopt-ico img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.rn-sdrop-none { padding: 12px 10px; font: 500 15.5px/1.4 var(--rn-story); color: var(--rn-muted); }
+.rn-sopt.is-wait { cursor: default; }
+.rn-sopt.is-wait i { width: 62%; height: 11px; border-radius: 3px; background: color-mix(in srgb, var(--rn-text) 10%, transparent); }
+.rn-sopt.is-wait i + i { width: 34%; }
 .rn-sopt.is-recent .rn-sopt-ico { color: var(--rn-muted); background: transparent; }
 .rn-sopt.is-active .rn-sopt-ico { color: var(--rn-gold); border-color: var(--rn-line-gold); }
 .rn-sopt-text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; }

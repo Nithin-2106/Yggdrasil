@@ -56,7 +56,7 @@ export function StatusTabs({ tabs, active, onChange }) {
     <div className="ml-tabs" role="group" aria-label="Filter by status" ref={ref}>
       {tabs.map(({ key, rune, color, count }) => (
         <button key={key} type="button" aria-pressed={key === active} onClick={() => onChange(key)} style={{ '--tc': color }}>
-          <i aria-hidden="true">{rune}</i>{key}
+          <i aria-hidden="true">{rune}</i><span>{key}</span>
           {count != null && <small>{count}<span className="ml-sr">{count === 1 ? ' title' : ' titles'}</span></small>}
         </button>
       ))}
@@ -151,21 +151,18 @@ export function ControlBar({ isCompact, find, sort, layout: [view, setView], sma
       <Find {...find} />
       {!isCompact && smart && <Menu className={smart.activeId ? 'is-lit' : ''} label="Smart lists" items={smartItems}>{ICON.scroll}Smart lists</Menu>}
       <button type="button" className={`ml-btn${sort.lit ? ' is-lit' : ''}`} onClick={sort.onOpen} aria-haspopup="dialog" aria-expanded={sort.open} aria-label={sortName} title="Sort & filter">
-        {ICON.sort}{!isCompact && <>Sort &amp; filter <em>{sort.by}</em></>}
+        {ICON.sort}{isCompact ? <em>{sort.by}</em> : <>Sort &amp; filter <em>{sort.by}</em></>}
       </button>
-      {!isCompact && (
-        <div className="ml-two" role="group" aria-label="Layout">
-          <button type="button" aria-pressed={view !== 'grid'} onClick={() => setView('list')} aria-label="Show as a list" title="List">{ICON.list}</button>
-          <button type="button" aria-pressed={view === 'grid'} onClick={() => setView('grid')} aria-label="Show as covers" title="Covers">{ICON.grid}</button>
-        </div>
-      )}
-      {isCompact && (
+      <div className="ml-two" role="group" aria-label="Layout">
+        <button type="button" aria-pressed={view !== 'grid'} onClick={() => setView('list')} aria-label="Show as a list" title="List">{ICON.list}</button>
+        <button type="button" aria-pressed={view === 'grid'} onClick={() => setView('grid')} aria-label="Show as covers" title="Covers">{ICON.grid}</button>
+      </div>
+      {isCompact && (smart || gaps) && (
         <Menu
           className={smart?.activeId ? 'is-lit' : ''} label="More" aria-label="More"
           items={[
-            view === 'grid' ? { key: 'view', icon: 'list', label: 'Show as a list', onClick: () => setView('list') } : { key: 'view', icon: 'grid', label: 'Show as covers', onClick: () => setView('grid') },
             ...(gaps ? [{ key: 'gaps', icon: 'gap', label: 'Find gaps', note: 'Sequels and parts you’re missing', onClick: gaps }] : []),
-            ...(smart ? ['rule', ...smartItems] : []),
+            ...(gaps && smart ? ['rule'] : []), ...smartItems,
           ]}
         >{ICON.more}</Menu>
       )}

@@ -40,8 +40,6 @@ export function createRealm(config) {
     // "Korean" (or "KR" in `compact` corners, where the full word would
     // collide with an adjacent badge)
     typeLabel: (type, compact = false) => byType.get(type)?.[compact ? 'short' : 'label'] || type,
-    /** Whether a TMDB title has one of the realm's types */
-    isOurs: item => !!rules.typeOf(item),
     // Always one of the realm's types, for a title opened by its link
     detectType: item => rules.typeOf(item) || rules.fallbackType(item),
     // An entry's type: its origin, or its format in a realm without origins

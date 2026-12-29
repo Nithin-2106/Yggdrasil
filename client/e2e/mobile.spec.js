@@ -28,7 +28,7 @@ for (const realm of REALMS) {
       await expectNoSideways(page)
 
       await page.goto(`${realm.path}?page=Story&id=${realm.infoId}`)
-      await expect(page.locator('.sm-board').getByRole('button', { name: /^Start / })).toBeInViewport()
+      await expect(page.locator('.sm-stops .sm-arch').first()).toBeInViewport()
       await expectNoSideways(page)
     })
 

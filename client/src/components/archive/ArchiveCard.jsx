@@ -1,32 +1,22 @@
 // A title in the Archive's grid, the same in every realm. The realm passes
-// its colours for the type badge and the list status.
+// its colours for the type badge.
 import { Link } from 'react-router-dom'
 
-const SHORT_STATUS = { 'Plan to Watch': 'Planned', 'Plan to Read': 'Planned' }
-
-export default function ArchiveCard({ item, color, poster, entryStatus, statusStyle, Emblem, Filigree, isCompact }) {
+export default function ArchiveCard({ item, color, poster, Emblem, Filigree, isCompact }) {
   const { title, type, year, score, detail, to } = item
   return (
     <Link
       to={to}
       className="ar-card"
       style={{ '--tc': color }}
-      aria-label={[title, entryStatus && `in your list: ${entryStatus}`].filter(Boolean).join(', ')}
+      aria-label={title}
     >
       <span className="ar-art">
         {poster?.src ? <img {...poster} alt="" loading="lazy" decoding="async" /> : <span className="ar-noart"><Emblem size={30} color="currentColor" strokeWidth={1.2} /></span>}
         <span className="ar-shade" />
         <span className="ar-glow" />
         <span className="ar-corners"><Filigree color={color} size={isCompact ? 10 : 13} opacity={0.9} /></span>
-        <span className="ar-badges">
-          <span className="ar-badge">{type}</span>
-          {entryStatus && statusStyle && (
-            <span className="ar-badge" style={{ '--tc': statusStyle.color }} title={`In your list: ${entryStatus}`}>
-              <span className="ar-badge-rune" aria-hidden="true">{statusStyle.rune}</span>
-              {isCompact ? SHORT_STATUS[entryStatus] || entryStatus : entryStatus}
-            </span>
-          )}
-        </span>
+        <span className="ar-badge ar-type">{type}</span>
         {score && <span className="ar-badge ar-score">★ {score}</span>}
       </span>
       <span className="ar-title">{title}</span>

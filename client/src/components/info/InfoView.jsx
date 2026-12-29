@@ -35,7 +35,6 @@ import Trailers from './Trailers'
 import WhereToWatch from './WhereToWatch'
 import { knot } from './infoFormat'
 import { useTab } from './useTab'
-import '@fontsource/metamorphous/400.css'
 import '../carved.css'
 import './InfoView.css'
 

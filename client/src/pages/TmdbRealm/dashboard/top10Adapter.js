@@ -13,7 +13,7 @@ import { PosterLink, Cover, ResultCover, SearchError, LoadError, RegionTabs } fr
 // The picker's dialog: focus starts in the search field
 const useTop10Dialog = (onClose, inputRef) => useDialog(onClose, { initialFocus: inputRef })
 
-export function createTop10({ C, short, rules, words, typeColor, typeLabel, detectType, isRealmItem, top10: { title, noun, tabs } }) {
+export function createTop10({ C, short, rules, words, typeColor, detectType, isRealmItem, top10: { title, noun, tabs } }) {
   const tab = name => tabs.find(t => t.name === name) || tabs[0]
   const kindField = kind => (kind ? { tmdbKind: kind } : {})
   return {
@@ -40,7 +40,6 @@ export function createTop10({ C, short, rules, words, typeColor, typeLabel, dete
       ...kindField(tabs[0].kind && itemKind(item)),
     }),
     cardTone:  entry => (entry.type ? typeColor(entry.type) : C.textDim),
-    cardBadge: (entry, isCompact) => (entry.type ? { text: typeLabel(entry.type, isCompact), style: { fontSize: 'max(9px, var(--fs-badge))' } } : null),
     PosterLink, Cover,
     // Tab-locked: the Korean Top 10 can only ever surface Korean results
     search: async (q, region) => {

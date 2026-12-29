@@ -39,6 +39,13 @@ function setBusy(value) {
   busy = value
   busyListeners.forEach(fn => fn(value))
 }
+// Genres that aren't offered unasked: the Dashboards and the Archive leave them
+// out (Search still finds them, and the Archive's genre filter does too).
+export const EROTIC_GENRES = ['Ecchi', 'Hentai']
+/** Whether a page may offer it unasked (search, your list and its own page still show it). */
+export const isOffered = media => !(media.genres || []).some(g => EROTIC_GENRES.includes(g))
+export const NOT_OFFERED = JSON.stringify(EROTIC_GENRES) // as a query says it
+
 export function isAniListBusy() { return busy }
 export function subscribeAniListBusy(fn) {
   busyListeners.add(fn)

@@ -2,12 +2,12 @@
    title's page (components/info), in soot and warm iron (look.js). The form
    pieces are in Profile/AuthParts.css. */
 .sg.ac { --sg-bg: #120d0c; --sg-accent: #ffb27a; --wood: #2b1f19; }
-.ac-page { --ip-top: 0px; --ml-black: #0a0706; font-family: "Segoe UI", system-ui, -apple-system, sans-serif; font-weight: 400; font-variant-numeric: normal; color: var(--yf-text); }
-.ac .ip-h h2 { font: 400 18px/1.3 var(--ip-head); color: var(--yf-text); }
+.ac-page { --ml-black: #0a0706; font-family: "Segoe UI", system-ui, -apple-system, sans-serif; font-weight: 400; font-variant-numeric: normal; color: var(--yf-text); }
+.ac .ip-h h2 { font: 700 18px/1.3 var(--ip-head); color: var(--yf-text); }
 .sg .ac-page strong { font-weight: 600; color: var(--yf-text); overflow-wrap: anywhere; }
 
 /* ── the forge ── */
-.ac-hero { position: relative; isolation: isolate; display: grid; align-content: end; min-height: 440px; padding: 40px 0 112px; text-shadow: 0 0 5px var(--sg-bg), 0 1px 14px var(--sg-bg); }
+.ac-hero { position: relative; isolation: isolate; display: grid; align-content: end; min-height: calc(var(--bar) + 440px); padding: calc(var(--bar) + 40px) 0 112px; text-shadow: 0 0 5px var(--sg-bg), 0 1px 14px var(--sg-bg); }
 .ac-hero > .sg-scene { inset: 0 auto 0 calc(50% - 50vw); width: 100vw; }
 .ac-hero h1 { width: fit-content; font-size: 46px; line-height: 1.15; text-shadow: none; background: var(--gold); -webkit-background-clip: text; background-clip: text; color: transparent; }
 .ac-words { max-width: 17em; margin-top: 6px !important; font: 500 23px/1.35 "Saga Text", Georgia, serif; color: #f6e6d8; }
@@ -62,7 +62,7 @@
 .ac-link a:hover { text-decoration: underline; text-underline-offset: 3px; }
 .ac-page .ac-link .ip-btn { flex: none; min-width: 104px; padding: 0 16px; }
 .ac-shown { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px 24px; padding-top: 16px; border-top: 1px solid var(--ip-line); }
-.ac-shown h3 { font: 400 15px/1.4 var(--ip-head); color: var(--yf-text); }
+.ac-shown h3 { font: 700 15px/1.4 var(--ip-head); color: var(--yf-text); }
 .ac-shown li, .ac-know li { position: relative; padding-left: 20px; font-size: 14.5px; line-height: 1.45; color: var(--yf-muted); }
 .ac-shown li { margin-top: 7px; }
 .ac-shown li::before, .ac-know li::before { content: ""; position: absolute; left: 2px; top: .42em; width: 7px; height: 7px; rotate: 45deg; box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--yf-gold) 60%, transparent); }
@@ -123,7 +123,7 @@
 }
 @media (max-width: 759px) {
   /* the words stand under the fire */
-  .ac-hero { min-height: 500px; padding: 20px 0 88px; }
+  .ac-hero { min-height: calc(var(--bar) + 500px); padding: calc(var(--bar) + 20px) 0 88px; }
   .ac-who { display: none; }
   .ac-hero h1 { font-size: 34px; }
   .ac-words { max-width: 22em; font-size: 19px; }

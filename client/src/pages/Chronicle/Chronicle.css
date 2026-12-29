@@ -2,14 +2,14 @@
    tapestry. Under it, the same boxes, tabs and tables as a title's page
    (components/info), in old oak and amber (look.js). */
 .ch { --sg-bg: #120d0c; --sg-accent: #f0b46a; --wood: #2b1f19; }
-.ch-page { --ip-top: 0px; --ml-black: #0a0706; font-family: "Segoe UI", system-ui, -apple-system, sans-serif; font-weight: 400; font-variant-numeric: normal; color: var(--yf-text); }
-.ch .ip-h h2 { font: 400 18px/1.3 var(--ip-head); color: var(--yf-text); }
+.ch-page { --ml-black: #0a0706; font-family: "Segoe UI", system-ui, -apple-system, sans-serif; font-weight: 400; font-variant-numeric: normal; color: var(--yf-text); }
+.ch .ip-h h2 { font: 700 18px/1.3 var(--ip-head); color: var(--yf-text); }
 .ch-page .score-ring { stroke: none; }
 .ch .sg-cover { font-size: 14px; border-radius: 2px; box-shadow: 0 0 0 1px var(--ip-black), 0 0 0 2px color-mix(in srgb, var(--yf-gold) 28%, transparent); }
 .ch .sg-cover::after { display: none; }
 
 /* ── the wall ── */
-.ch-hero { position: relative; display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: end; gap: 0 32px; padding: 30px 0 116px; text-shadow: 0 0 5px var(--sg-bg), 0 1px 14px var(--sg-bg); }
+.ch-hero { position: relative; display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: end; gap: 0 32px; padding: calc(var(--bar) + 30px) 0 116px; text-shadow: 0 0 5px var(--sg-bg), 0 1px 14px var(--sg-bg); }
 .ch-land { position: absolute; z-index: -1; inset: 0 calc(50% - 50vw); }
 .ch-say h1 { width: fit-content; font-size: 46px; line-height: 1.15; text-shadow: none; background: var(--gold); -webkit-background-clip: text; background-clip: text; color: transparent; }
 .ch-words { max-width: 44ch; margin-top: 6px !important; font: 500 23px/1.35 "Saga Text", Georgia, serif; color: #f1e2c8; }
@@ -18,8 +18,8 @@
 .ch .ch-say .sg-realms button { padding: 0 13px; font-size: 14.5px; }
 .ch-start { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 18px !important; }
 .ch .ch-start .ip-btn { padding: 0 18px; text-shadow: none; }
-.ch-years { display: flex; align-items: center; gap: 6px; scroll-margin-top: 40px; }
-.ch-years h2 { min-width: 3em; text-align: center; font: 400 36px/1.1 var(--ip-head); color: #fbe3ae; }
+.ch-years { display: flex; align-items: center; gap: 6px; scroll-margin-top: calc(var(--bar) + 40px); }
+.ch-years h2 { min-width: 3em; text-align: center; font: 700 36px/1.1 var(--ip-head); color: #fbe3ae; }
 .ch-years h2:focus { outline: none; }
 .ch-page .ch-step { display: grid; place-items: center; width: 44px; height: 44px; color: var(--yf-gold); }
 .ch-step svg { grid-area: 1 / 1; z-index: 1; width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
@@ -35,8 +35,9 @@
 .ch-rack { position: relative; min-width: 0; }
 .ch-rack > svg { display: block; width: 100%; height: auto; overflow: visible; }
 .ch-rack > [role] { cursor: crosshair; touch-action: pan-y; filter: drop-shadow(0 18px 22px rgba(0, 0, 0, .5)); }
-.ch-rack > [role]:focus-visible { outline-offset: 8px; border-radius: 4px; }
-.ch-loom text { fill: #ecdcbc; stroke: none; font: 400 15px var(--ip-head); text-shadow: none; }
+/* the ring round the chosen day shows where the keyboard is */
+.sg .ch-rack > [role]:focus { outline: none; }
+.ch-loom text { fill: #ecdcbc; stroke: none; font: 700 15px var(--ip-head); text-shadow: none; }
 .ch-fringe { stroke: #b98a56; stroke-width: 2.6; }
 .ch-rack > .ch-mark { position: absolute; inset: 0 0 auto; pointer-events: none; }
 .ch-mark path { fill: none; stroke: #fffaf0; stroke-width: 2.2; stroke-linejoin: round; }
@@ -47,7 +48,7 @@
 }
 .ch-day { display: flex; flex-direction: column; min-height: 366px; padding: 18px 18px 16px; border-radius: 5px; background: repeating-linear-gradient(90deg, rgba(0, 0, 0, .2) 0 1px, transparent 1px 74px), linear-gradient(180deg, #35261d, #211712); box-shadow: var(--ip-edge); text-shadow: none; }
 .ch-day-at { display: flex; align-items: center; gap: 12px; }
-.ch-day-at b { font: 400 46px/1 var(--ip-head); color: #fbe3ae; }
+.ch-day-at b { font: 700 46px/1 var(--ip-head); color: #fbe3ae; }
 .ch-day-at span { font: 700 16px/1.25 var(--ip-caps); }
 .ch-day-at small { display: block; font: 400 13.5px/1.4 "Segoe UI", system-ui, sans-serif; color: var(--yf-muted); }
 .ch-day-sum { margin-top: 10px !important; padding-top: 10px !important; border-top: 1px solid var(--ip-line); font-size: 14.5px; line-height: 1.4; color: var(--yf-gold); }
@@ -71,6 +72,7 @@
 .ch-sums b { font: 700 26px/1.15 var(--ip-caps); color: var(--yf-gold); }
 .ch .ip-tabs button { min-height: 56px; padding: 0 22px; font: 700 15px/1.2 var(--ip-caps); }
 .ch-cols { display: grid; grid-template-columns: minmax(0, 1fr) 330px; gap: 20px; align-items: start; }
+.ch-cols .ip-side { --from: calc(var(--ip-top) + 56px); }
 .ch-foot { margin-top: 14px; text-align: center; }
 .ch-older { text-align: center; }
 .ch .ch-older .ip-btn { display: inline-flex; padding: 0 22px; }
@@ -78,15 +80,15 @@
 /* ── one month, day by day ── */
 .ch-month > header { position: relative; display: flex; align-items: center; justify-content: center; gap: 10px; margin: -4px 0 12px; padding-bottom: 12px; border-bottom: 1px solid var(--ip-line); text-align: center; }
 .ch-month > header > div { min-width: 260px; }
-.ch-month h2 { font: 400 22px/1.3 var(--ip-head); }
+.ch-month h2 { font: 700 22px/1.3 var(--ip-head); }
 .ch-month h2 span { color: var(--yf-gold); }
 .ch-month > header p { font-size: 14px; line-height: 1.4; color: var(--yf-muted); }
 .ch .ch-month .ch-tidy { position: absolute; right: 0; min-height: 44px; padding: 0 16px; font-size: 13.5px; }
 .ch .ch-tidy[aria-pressed="true"] { color: #1a1008; background: var(--yf-gold); }
-.ch-date { display: grid; grid-template-columns: 58px minmax(0, 1fr); gap: 0 16px; padding: 6px 0; scroll-margin-top: 74px; border-radius: 3px; }
+.ch-date { display: grid; grid-template-columns: 58px minmax(0, 1fr); gap: 0 16px; padding: 6px 0; scroll-margin-top: calc(var(--bar) + 74px); border-radius: 3px; }
 .ch-date + .ch-date { border-top: 1px solid var(--ip-line); }
 .ch-date h3 { padding-top: 7px; text-align: center; }
-.ch-date h3 b { display: block; font: 400 27px/1 var(--ip-head); color: #fbe3ae; }
+.ch-date h3 b { display: block; font: 700 27px/1 var(--ip-head); color: #fbe3ae; }
 .ch-date h3 span { font-size: 13px; font-weight: 400; color: var(--yf-dim); }
 .ch-date:focus { outline: none; background: linear-gradient(90deg, color-mix(in srgb, var(--yf-gold) 16%, transparent), transparent 75%); }
 .ch-entry { display: grid; grid-template-columns: 38px minmax(0, 1fr) minmax(0, 1.15fr); align-items: center; gap: 0 14px; min-height: 66px; padding: 5px 0; }
@@ -160,8 +162,8 @@
 }
 @media (max-width: 1179px) {
   .ch-cols { grid-template-columns: minmax(0, 1fr); }
-  .ch-cols > .ip-side { display: contents; }
-  .ip-side > :first-child { order: -1; }
+  .ch-cols > .ip-side, .ch-cols > .ip-side > .ip-col { display: contents; }
+  .ip-side > .ip-col > :first-child { order: -1; }
   .ch-months { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: 4px; }
   .ch .ch-months button { grid-template-columns: minmax(0, 1fr); gap: 5px; justify-items: center; align-content: center; min-height: 64px; padding: 6px 7px; text-align: center; }
   .ch-months s { width: 100%; }
@@ -177,7 +179,7 @@
   .ch-done { grid-template-columns: repeat(5, minmax(0, 1fr)); }
 }
 @media (max-width: 640px) {
-  .ch-hero { grid-template-columns: minmax(0, 1fr); padding: 18px 0 100px; }
+  .ch-hero { grid-template-columns: minmax(0, 1fr); padding: calc(var(--bar) + 18px) 0 100px; }
   .ch-say { text-align: center; }
   .ch-say h1 { margin-inline: auto !important; font-size: 34px; }
   .ch-words { margin-inline: auto !important; font-size: 19px; }

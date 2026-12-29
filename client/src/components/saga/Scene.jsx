@@ -18,9 +18,14 @@ export default function Scene({ place }) {
       const el = cv.parentElement?.querySelector('[data-ground]')
       return el ? el.getBoundingClientRect().bottom - cv.getBoundingClientRect().top : 0
     }
+    // The middle of what stands in the scene, so the drawing is centred on it
+    const mid = () => {
+      const el = cv.parentElement?.parentElement?.querySelector('[data-mid]'), box = el?.getBoundingClientRect()
+      return box ? box.left + box.width / 2 - cv.getBoundingClientRect().left : 0
+    }
     import('./engine').then(({ createScene }) => {
       if (gone) return
-      stop = createScene(cv, place, { still: prefersReducedMotion(), ground })
+      stop = createScene(cv, place, { still: prefersReducedMotion(), ground, mid })
       setReady(true)
     }).catch(() => {})
     return () => { gone = true; stop?.() }

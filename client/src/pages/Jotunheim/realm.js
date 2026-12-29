@@ -25,8 +25,8 @@ export const jotunheim = createRealm({
   top10: {
     title: 'Top 10 Titles', noun: 'title',
     tabs: [
-      { name: 'Series', type: 'Series', kind: 'tv',    one: 'series', many: 'series' },
       { name: 'Movies', type: 'Movie',  kind: 'movie', one: 'movie',  many: 'movies' },
+      { name: 'Series', type: 'Series', kind: 'tv',    one: 'series', many: 'series' },
     ],
   },
   words: {

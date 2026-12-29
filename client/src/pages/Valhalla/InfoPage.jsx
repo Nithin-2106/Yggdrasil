@@ -14,6 +14,7 @@ import { anilistDateToString, cleanDescription, orderCharacters, anilistTags, re
 import { hasEnded } from '../../components/info/progress'
 import { useProgress } from '../../components/info/useProgress'
 import { storyHref } from '../../components/featureTheme'
+import { timesOf } from '../../components/mylist/listModel'
 import { hasStory } from '../../components/story/anilistStory'
 import { storyList } from '../../components/story/storyList'
 import { C, TYPE_COLOR } from './theme'
@@ -107,7 +108,7 @@ export default function InfoPage({ anilistId }) {
     mine: {
       state: lookupFailed ? 'failed' : !entryChecked ? 'checking' : existing ? 'in' : 'out',
       entry: existing, status: STATUS_CONFIG[existing?.status], progress,
-      times: { label: 'Reread', count: existing?.rereadCount }, on: 'Reading on',
+      times: { label: 'Read', count: existing && timesOf(existing) }, on: 'Reading on',
       onOpen: () => (user ? openModal() : navigate('/profile', { state: { from: location.pathname + location.search } })), onRetry: fetchExisting,
     },
     compareTo: compareWithHref('manga', data.id ?? numericId),

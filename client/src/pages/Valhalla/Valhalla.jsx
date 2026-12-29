@@ -18,6 +18,7 @@ import { useAuth } from '../../context/AuthContext'
 import { currentPage } from '../../components/archive/archiveModel'
 import ListGate from '../../components/mylist/ListGate'
 import { C, FONT, STATUS_COLOR } from './theme'
+import { readAdultPref } from './adultPref'
 import { ShieldEmblem, TreeGlyph, KnotRule } from './ornaments'
 import { pagePath } from './links'
 import { useRecentSearches } from '../../hooks/useRecentSearches'
@@ -43,7 +44,7 @@ function PageTitle({ activePage }) {
   const title = activePage.toUpperCase()
 
   return (
-    <div style={{ marginBottom: 14 }}>
+    <div style={{ maxWidth: activePage === 'Dashboard' ? 1392 : undefined, margin: '0 auto 14px' }}>
       <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginBottom: 8 }}>
         <span aria-hidden="true" style={{ width: 26, height: 1, background: `linear-gradient(90deg, transparent, ${C.gold})` }} />
         <div style={{ fontSize: 'max(10px, var(--fs-min))', letterSpacing: 'min(0.45em, 0.9vw)', color: C.gold, textTransform: 'uppercase', fontFamily: FONT.display, fontWeight: 600, whiteSpace: 'nowrap' }}>
@@ -66,6 +67,8 @@ function PageTitle({ activePage }) {
 }
 
 // ── Root component ────────────────────────────────────────────────────────────
+const quickFind = q => import('./catalogue').then(m => m.finder.find(q, { adult: readAdultPref(), quick: true }))
+
 export default function Valhalla() {
   const { user, loading } = useAuth()
   const isCompact   = useIsCompact()
@@ -102,7 +105,7 @@ export default function Valhalla() {
   }
 
   // Pages that bring their own heading
-  const ownTitle = isStory || activePage === 'Search' || ID_PAGES.includes(activePage) || ['Dashboard', 'My List'].includes(activePage)
+  const ownTitle = isStory || activePage === 'Search' || ID_PAGES.includes(activePage) || activePage === 'My List'
 
   // Which navbar entry is lit (Archive and Compare light Discover)
   const navActive =
@@ -125,7 +128,6 @@ export default function Valhalla() {
 
       <RealmNav
         C={C}
-        FONT={FONT}
         realmKey="manga"
         name="Valhalla"
         runes="ᚹᚨᛚᚺᚨᛚᛚᚨ"
@@ -138,7 +140,7 @@ export default function Valhalla() {
           archive:   { to: pagePath('Archive') },
           myList:    { to: pagePath('My List') },
         }}
-        search={{ label: 'Search manga', onSearch: runSearch, recents: recentSearches }}
+        search={{ label: 'Search manga', onSearch: runSearch, find: quickFind, recents: recentSearches }}
       />
 
       {/* No z-index here: it would make <main> a stacking context and trap

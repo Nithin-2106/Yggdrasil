@@ -9,5 +9,5 @@ export function useProfileList() {
   const form = (entry, close) => (
     <EntryModal key={entry._id} mangaData={null} existingEntry={entry} onClose={close} onSaved={saved => { close(); if (!saved?._id) list.reload().catch(() => {}) }} onDeleted={close} />
   )
-  return { ...useWorkList(list, 'Plan to Read'), STATUS_CONFIG, form }
+  return { ...useWorkList(list), STATUS_CONFIG, form }
 }

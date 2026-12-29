@@ -6,7 +6,7 @@ import { REALMS } from './fixtures/realms.js'
 const MOODS = ['My taste', 'Something short', 'A finished story', 'Loved by most', 'Something different']
 
 for (const realm of REALMS) {
-  test(`${realm.name}: Compare picks one of two titles, says why, and starts it`, async ({ page, signedIn: _ }) => {
+  test(`${realm.name}: Compare picks one of two titles, and says why`, async ({ page }) => {
     await page.goto(`${realm.path}?page=Compare`)
     const main = page.getByRole('main')
     for (const [label, q, title] of [['Add a title', realm.query, realm.title], ['Add another title', realm.top10Query, realm.top10Title]]) {
@@ -28,9 +28,11 @@ for (const realm of REALMS) {
     await expect(moods.nth(1)).toHaveAttribute('aria-checked', 'true')
     await expect(moods.nth(1)).toBeFocused()
 
-    const doing = realm.active === 'Reading' ? 'reading' : 'watching'
-    await best.getByRole('button', { name: `Start ${doing}` }).click()
-    await expect(best).toContainText(`In your list: ${realm.active}`)
+    // On a phone the two stand side by side
+    await page.setViewportSize({ width: 390, height: 800 })
+    const [a, b] = await Promise.all([realm.title, realm.top10Title].map(t => main.getByRole('button', { name: `Remove ${t} from the comparison` }).boundingBox()))
+    expect(Math.abs(a.y - b.y)).toBeLessThan(40)
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0)
 
     await main.getByRole('button', { name: `Remove ${realm.title} from the comparison` }).click()
     await expect(best).toHaveCount(0)
@@ -42,7 +44,11 @@ for (const realm of REALMS) {
     const main = page.getByRole('main')
     await expect(main.getByRole('link', { name: realm.title }).first()).toBeVisible()
     await main.getByRole('button', { name: /Advanced/ }).click()
-    expect(await main.locator('.se-panel .yf-pop-label').allTextContents()).toEqual(['Type', 'Genres', 'Status', 'Score', 'From year', 'To year', realm.active === 'Reading' ? 'Chapters' : 'Episodes', 'My list'])
+    expect(await main.locator('.se-panel .yf-pop-label').allTextContents()).toEqual(['Type', 'Genres', 'Status', 'Score', 'Years', realm.active === 'Reading' ? 'Chapters' : 'Episodes', 'My list'])
+
+    // One line for the years, with a grip at each end
+    await page.getByRole('slider', { name: 'From year' }).press('ArrowRight')
+    await expect(page).toHaveURL(/from=1955/)
 
     // Without words the choices alone find titles
     await page.goto(`${realm.path}?page=Search&genre=Drama`)
@@ -56,17 +62,17 @@ for (const realm of REALMS) {
     await expect(main.locator('.se-none[role="alert"]')).toHaveCount(0)
   })
 
-  test(`${realm.name}: a title found by Search is planned with + and taken back with Undo`, async ({ page, signedIn: _ }) => {
-    await page.goto(`${realm.path}?page=Search&q=${realm.query}`)
-    const main = page.getByRole('main'), found = main.locator('.se-tile').filter({ has: page.locator('b').getByText(realm.title, { exact: true }) }).first()
-    const plus = found.getByRole('button', { name: `Add ${realm.title} to` })
-    await found.scrollIntoViewIfNeeded()
-    await found.hover()
-    await plus.click()
-    await expect(found.locator('.is-listed')).toHaveText('Planned')
-    await expect(plus).toHaveCount(0)
-    await page.getByRole('button', { name: 'Undo' }).click()
-    await expect(found.locator('.is-listed')).toHaveCount(0)
-    await expect(plus).toHaveCount(1)
+  test(`${realm.name}: the bar's search shows titles of this realm, all results and pages only`, async ({ page, signedIn: _ }) => {
+    await page.goto(realm.path)
+    const box = page.locator('.rn-search-input')
+    await box.fill(realm.query)
+    const drop = page.getByRole('listbox')
+    await expect(drop.locator('.rn-sopt.is-title').first()).toBeVisible()
+    expect(await drop.locator('.rn-sopt.is-title').count()).toBeLessThanOrEqual(3)
+    await expect(drop.locator('.rn-sopt.is-title').filter({ hasText: realm.title }).first()).toBeVisible()
+    await expect(drop.getByRole('option', { name: /^All results for/ })).toBeVisible()
+    await expect(page.locator('.rn-sdrop')).not.toContainText(/your list|other realms/i)
+    await box.press('Enter')
+    await expect(page).toHaveURL(/page=Search/)
   })
 }

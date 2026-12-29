@@ -187,7 +187,7 @@ export const PLACES = {
 
   // Oracle: the seer's well, ringed with stones, under a clear night
   well: {
-    at: L => { const wide = L.w >= 960; return { ...L, wx: wide ? L.w * .715 : L.cx, wy: L.h * .87, q: wide ? L.s : L.w / 700 } },
+    at: L => { const wide = L.w >= 960; return { ...L, wx: L.mid || (wide ? L.w * .715 : L.cx), wy: L.h * .87, q: wide ? L.s : L.w / 700 } },
     layers: [
       [(g, { w, h, s }) => {
         g.fillStyle = down(g, 0, h * .84, '#050817', '#0c1740', '#26307a', '#5d5aa8'); g.fillRect(-PAD, 0, w + PAD * 2, h); starry(g, w, h * .74, Math.round(w * .32), 21)

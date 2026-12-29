@@ -11,7 +11,7 @@ const gap = () => (window.matchMedia('(pointer: coarse)').matches ? 30 : 12)
  * still: one picture, no movement. `ground()` gives the height, in pixels from
  * the top, of whatever stands on the place's ground.
  */
-export function createScene(cv, name, { still = false, ground } = {}) {
+export function createScene(cv, name, { still = false, ground, mid } = {}) {
   const place = PLACES[name], g = cv.getContext('2d'), r = rng(12)
   const GAP = gap(), bits = Array.from({ length: 60 }, () => [r(), r(), r(), r()])
   let L, layers = [], front = [], S, raf = 0, last = 0, seen = true, dead = false, quality = 1, slow = 0, tx = 0, px = 0
@@ -25,7 +25,7 @@ export function createScene(cv, name, { still = false, ground } = {}) {
     const k = Math.min(window.devicePixelRatio || 1, 2, Math.sqrt(MAX_PIXELS / (w * h))) * quality
     free([...layers, ...front].map(q => q[0]))
     cv.width = Math.round(w * k); cv.height = Math.round(h * k)
-    L = place.at({ w, h, k, cx: w / 2, s: clamp(Math.min(w / 1280, h / 740), .5, 1.3), ground: ground?.() })
+    L = place.at({ w, h, k, cx: w / 2, s: clamp(Math.min(w / 1280, h / 740), .5, 1.3), ground: ground?.(), mid: mid?.() })
     layers = place.layers.map(([draw, drift]) => { const c = mk((w + PAD * 2) * k, h * k), q = c.getContext('2d'); q.scale(k, k); q.translate(PAD, 0); q.lineJoin = q.lineCap = 'round'; draw(q, L); return [c, drift, true] })
     front = place.front?.(L) || []
     draw(performance.now())
@@ -60,7 +60,7 @@ export function createScene(cv, name, { still = false, ground } = {}) {
   const onPointer = e => { tx = e.clientX / window.innerWidth * 2 - 1 }
   const onRestored = () => { if (dead) return; sprites(); build(); run() }
   let resizing, size = ''
-  const measure = () => `${cv.clientWidth}:${cv.clientHeight}:${Math.round(ground?.() || 0)}`
+  const measure = () => `${cv.clientWidth}:${cv.clientHeight}:${Math.round(ground?.() || 0)}:${Math.round(mid?.() || 0)}`
   const watchSize = new ResizeObserver(() => { clearTimeout(resizing); resizing = setTimeout(() => { if (dead || measure() === size) return; size = measure(); build(); run() }, size ? 90 : 0) })
   const watchView = new IntersectionObserver(es => { seen = es.at(-1).isIntersecting; run() })
   sprites()

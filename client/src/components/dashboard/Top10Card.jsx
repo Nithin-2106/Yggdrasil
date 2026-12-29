@@ -1,18 +1,19 @@
-// One Top 10 slot, the same card with the same controls in the same places
-// in every realm: on hover (a long press on touch screens, or keyboard
-// focus) the drag grip shows at the poster's bottom centre, with Edit /
-// Clear under the poster. A mouse can drag the poster itself; on touch
-// screens only the grip starts a drag, so the rail still scrolls. The grip
-// also takes the arrow keys (left / up: a place up; right / down: a place
+// One Top 10 slot, the same card in every realm. A poster is dragged from any
+// part of it: with a mouse straight away, with a finger after holding it for a
+// moment, so the rail still scrolls. Edit and Clear show under it on hover, or
+// after a hold that didn't move it. With the keyboard, Tab also reaches a grip
+// that takes the arrow keys (left / up: a place up; right / down: a place
 // down). Plus the skeleton shown while a Top 10 loads.
 import { useState, useEffect, useRef } from 'react'
 import { useDashTheme } from './dashTheme'
 import { CARD_W, CARD_H, RADIUS, BUSY_BTN, shimmerBg, clickable } from './dashKit'
-import { PosterBadge, GripIcon, Placeholder } from './DashUI'
+import { GripIcon, Placeholder } from './DashUI'
 import { fade } from '../../utils/display'
 
+const HOLD = 260 // ms a finger rests on a poster before it can be moved
+
 // adapter: the realm's Top 10 adapter (see Top10Board.jsx); the card uses
-// idKey, labels.noun, cardTone, cardBadge, PosterLink and Cover.
+// idKey, labels.noun, cardTone, PosterLink and Cover.
 export function Top10Card({ adapter, entry, index, onEdit, onClear, onMove, onDragStart, dragStyle, dragActive, slotRef, canMove, busy, isCompact }) {
   const { C, FONT, RANK_COLOR, Filigree, prefix, glass, panel, shade } = useDashTheme()
   const { PosterLink, Cover } = adapter
@@ -20,47 +21,40 @@ export function Top10Card({ adapter, entry, index, onEdit, onClear, onMove, onDr
   const [showActions, setActions]     = useState(false)
   const [confirming,  setConfirming]  = useState(false)
   // Closing the actions also backs out of a half-done Clear
-  const setShowActions = open => { setActions(open); if (!open) setConfirming(false) }
+  const setShowActions = open => { setActions(open); if (!open) { setConfirming(false); setByKeys(false) } }
   const id        = entry[adapter.idKey]
   const isEmpty   = !id
   const tColor    = adapter.cardTone(entry, C)
-  const badge     = isEmpty ? null : adapter.cardBadge(entry, isCompact)
   const rankColor = index < 3 ? RANK_COLOR[index] : index <= 5 ? C.primary : C.aurora
 
   const wrapperRef     = useRef(null)
-  const longPressTimer = useRef(null)
-  const longPressFired = useRef(false)
-  const touching       = useRef(false)
+  const holding  = useRef(0)     // the timer of a finger held on the poster
+  const touching = useRef(false)
+  const dragging = useRef(false)
+  const [byKeys, setByKeys] = useState(false) // reached with the keyboard: the grip shows
 
   const posterW      = isCompact ? CARD_W.compact : CARD_W.full
   const posterH      = isCompact ? CARD_H.compact : CARD_H.full
   const rankFontSize = isCompact ? 112 : 160
-  const actionsGap   = isCompact ? 50 : 44
+  const actionsGap   = isCompact ? 42 : 44
 
-  // Long press (touch) reveals the action buttons without opening the title
-  const startLongPress = () => {
-    if (isEmpty) return
+  // A finger that holds still picks the poster up
+  const onHold = ({ pointerId, clientX }) => {
     touching.current = true
-    longPressFired.current = false
-    longPressTimer.current = setTimeout(() => {
-      longPressFired.current = true
-      setShowActions(true)
-    }, 450)
+    clearTimeout(holding.current)
+    holding.current = setTimeout(() => {
+      dragging.current = onDragStart({ pointerId, clientX }, () => setShowActions(true))
+      if (dragging.current) { setShowActions(false); navigator.vibrate?.(12) }
+    }, HOLD)
   }
-  const cancelLongPress = () => {
-    if (longPressTimer.current) {
-      clearTimeout(longPressTimer.current)
-      longPressTimer.current = null
-    }
-  }
-  const endTouch = () => { touching.current = false; cancelLongPress() }
-  // The tap that ends a long press only opens the actions, not the title
-  const handlePosterClick = e => {
-    if (longPressFired.current) { longPressFired.current = false; e.preventDefault() }
-  }
-
-  // Clear a pending long-press timer on unmount
-  useEffect(() => () => clearTimeout(longPressTimer.current), [])
+  const letGo = () => { touching.current = dragging.current = false; clearTimeout(holding.current) }
+  useEffect(() => {
+    // Once the poster is up, the finger moves it and not the page
+    const el = wrapperRef.current
+    const onMove = e => { if (!dragging.current) clearTimeout(holding.current); else if (e.cancelable) e.preventDefault() }
+    el.addEventListener('touchmove', onMove, { passive: false })
+    return () => { el.removeEventListener('touchmove', onMove); clearTimeout(holding.current) }
+  }, [])
 
   // The poster link (or the empty slot) inside this card
   const posterEl = () => wrapperRef.current?.querySelector('[data-rail-art]')
@@ -74,13 +68,13 @@ export function Top10Card({ adapter, entry, index, onEdit, onClear, onMove, onDr
     if (!showActions) return
     const handleOutside = (e) => {
       if (wrapperRef.current && !wrapperRef.current.contains(e.target)) {
-        setActions(false); setConfirming(false)
+        setActions(false); setConfirming(false); setByKeys(false)
       }
     }
     const onKey = (e) => {
       // Escape already handled by a layer on top (a menu, a dialog) is theirs
       if (e.key !== 'Escape' || e.defaultPrevented) return
-      setActions(false); setConfirming(false)
+      setActions(false); setConfirming(false); setByKeys(false)
       if (wrapperRef.current?.contains(document.activeElement)) {
         quietFocus.current = true
         wrapperRef.current.querySelector('[data-rail-art]')?.focus({ preventScroll: true })
@@ -101,7 +95,7 @@ export function Top10Card({ adapter, entry, index, onEdit, onClear, onMove, onDr
     if (isEmpty || quietFocus.current || dragActive) return
     let visible = true
     try { visible = e.target.matches(':focus-visible') } catch { /* no :focus-visible: treat as keyboard */ }
-    if (visible) setActions(true)
+    if (visible) { setActions(true); setByKeys(true) }
   }
   // Tabbing out closes them. Focus lost to nothing (the card moved in the
   // rail after a keyboard reorder, or the window lost focus) keeps them.
@@ -124,10 +118,10 @@ export function Top10Card({ adapter, entry, index, onEdit, onClear, onMove, onDr
   }
 
   const actionBtn = (color, solid) => ({
-    fontFamily: FONT.display, fontSize: 'max(9.5px, var(--fs-badge))', fontWeight: 600, letterSpacing: 'min(0.12em, var(--ls-max))',
+    fontFamily: FONT.display, fontSize: isCompact ? 11 : 'max(9.5px, var(--fs-badge))', fontWeight: 600, letterSpacing: isCompact ? '.03em' : 'min(0.12em, var(--ls-max))',
     color: solid ? C.bg : color, background: solid ? color : `rgba(${glass},0.96)`,
     border: `1px solid ${solid ? color : color + '55'}`, borderRadius: 999,
-    padding: '0 14px', minHeight: isCompact ? 44 : 30, cursor: 'pointer',
+    padding: isCompact ? '0 10px' : '0 14px', minHeight: isCompact ? 28 : 30, cursor: 'pointer',
     WebkitTapHighlightColor: 'transparent', touchAction: 'manipulation',
   })
 
@@ -161,20 +155,19 @@ export function Top10Card({ adapter, entry, index, onEdit, onClear, onMove, onDr
     <div
       ref={el => { wrapperRef.current = el; slotRef?.(el) }}
       className={`${prefix}-top10`}
-      style={{ position: 'relative', flexShrink: 0, display: 'flex', alignItems: 'flex-end', paddingBottom: actionsGap, ...dragStyle }}
+      style={{ position: 'relative', flexShrink: 0, display: 'flex', alignItems: 'flex-end', paddingBottom: actionsGap, WebkitTouchCallout: 'none', ...dragStyle }}
       onPointerDown={e => {
-        // With a mouse, the poster itself can be dragged to a new place
-        if (!isEmpty && canMove && e.pointerType === 'mouse' && e.button === 0 && !e.target.closest('button')) onDragStart(e, false)
+        if (isEmpty || !canMove || e.target.closest('button')) return
+        if (e.pointerType !== 'mouse') onHold(e)
+        else if (e.button === 0) onDragStart(e)
       }}
       onPointerEnter={e => { if (e.pointerType === 'mouse' && !dragActive) { setHovered(true); setActions(true) } }}
       onPointerLeave={e => { if (e.pointerType === 'mouse' && !dragActive) { setHovered(false); setShowActions(false) } }}
       // A long press opens the actions, not the browser's menu; a mouse
       // right-click still gets the menu (with "Open in new tab")
       onContextMenu={isEmpty ? undefined : e => { if (touching.current) e.preventDefault() }}
-      onTouchStart={startLongPress}
-      onTouchEnd={endTouch}
-      onTouchCancel={endTouch}
-      onTouchMove={cancelLongPress}
+      onPointerUp={letGo}
+      onPointerCancel={letGo}
       onFocus={onFocusIn}
       onBlur={onFocusOut}
     >
@@ -211,7 +204,6 @@ export function Top10Card({ adapter, entry, index, onEdit, onClear, onMove, onDr
         // A real link to the title; the controls below are its siblings
         <PosterLink
           entry={entry}
-          onClick={handlePosterClick}
           draggable={false}
           data-rail-art=""
           aria-label={`${index + 1}. ${entry.title}`}
@@ -222,7 +214,6 @@ export function Top10Card({ adapter, entry, index, onEdit, onClear, onMove, onDr
             : <Placeholder size={28} />
           }
           <div style={{ position: 'absolute', inset: 0, background: `linear-gradient(180deg, rgba(${shade},0.45), transparent 28%)` }} />
-          {badge && <PosterBadge color={tColor} style={{ top: 8, left: 8, ...badge.style }}>{badge.text}</PosterBadge>}
           <div style={{
             position: 'absolute', inset: 0,
             background: `linear-gradient(to top, ${rankColor}40, transparent 60%)`,
@@ -236,29 +227,24 @@ export function Top10Card({ adapter, entry, index, onEdit, onClear, onMove, onDr
         </PosterLink>
       )}
 
-      {/* The grip to drag from, over the poster (on phones the drag starts
-          only here, so the rail still scrolls normally). It also takes the
-          arrow keys. */}
+      {/* For the keyboard: the arrow keys move the poster from here */}
       {!isEmpty && canMove && (
         <div className={`${prefix}-top10-actions`} style={{
           position: 'absolute', right: 0, bottom: actionsGap, width: posterW, height: posterH,
-          display: showActions ? 'block' : 'none', zIndex: 9, pointerEvents: 'none',
+          display: showActions && byKeys ? 'block' : 'none', zIndex: 9, pointerEvents: 'none',
           transform: hovered ? 'translateY(-10px)' : 'none',
           transition: 'transform .45s cubic-bezier(.16,1,.3,1)',
         }}>
           <button
             type="button"
             data-t10={`${id}-grip`}
-            aria-label={`Reorder ${entry.title}, number ${index + 1} of 10. Drag, or use the arrow keys.`}
-            onPointerDown={e => { e.stopPropagation(); onDragStart(e, true) }}
-            onTouchStart={e => e.stopPropagation()}
-            onContextMenu={e => e.preventDefault()}
+            aria-label={`Reorder ${entry.title}, number ${index + 1} of 10. Use the arrow keys.`}
             onClick={e => e.stopPropagation()}
             onKeyDown={e => {
               if (e.key === 'ArrowLeft' || e.key === 'ArrowUp')    { e.preventDefault(); e.stopPropagation(); onMove(-1, 'grip') }
               if (e.key === 'ArrowRight' || e.key === 'ArrowDown') { e.preventDefault(); e.stopPropagation(); onMove(1, 'grip') }
             }}
-            style={moveBtn({ left: '50%', bottom: 4, marginLeft: -22, cursor: dragActive ? 'grabbing' : 'grab', touchAction: 'none' })}
+            style={moveBtn({ left: '50%', bottom: 4, marginLeft: -22 })}
           ><span style={{ ...moveDisc, color: C.gold }}><GripIcon size={16} /></span></button>
         </div>
       )}
@@ -271,9 +257,9 @@ export function Top10Card({ adapter, entry, index, onEdit, onClear, onMove, onDr
           display: showActions ? 'flex' : 'none', justifyContent: 'center', gap: 6, zIndex: 10, whiteSpace: 'nowrap',
         }}>
           {/* Off while a new order saves, so they can't act on a slot mid-move */}
-          <button type="button" disabled={busy} onClick={e => { e.stopPropagation(); editFromMenu() }} style={{ ...actionBtn(C.primary), ...(busy && BUSY_BTN) }}>Edit</button>
+          <button type="button" className="t10-act" disabled={busy} onClick={e => { e.stopPropagation(); editFromMenu() }} style={{ ...actionBtn(C.primary), ...(busy && BUSY_BTN) }}>Edit</button>
           <button
-            type="button"
+            type="button" className="t10-act"
             disabled={busy}
             onClick={e => { e.stopPropagation(); clearFromMenu() }}
             aria-label={confirming ? `Confirm: clear slot ${index + 1}` : `Clear slot ${index + 1}`}

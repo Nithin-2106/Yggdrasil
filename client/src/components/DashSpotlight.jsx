@@ -1,22 +1,22 @@
-// The Dashboard spotlight: a rotating banner of five trending titles, the
-// same in every realm (only the colours, from the realm's theme, differ).
-// Each realm turns its own data into slides (see the realm's hero file):
-//   { id, title, to, art, artIsCover, poster, score, meta: [], genres: [], synopsis }
-// and passes `renderAction(slide, onAdded)` for the "Plan to …" / status
-// button; it calls `onAdded()` once the title is in the list, so focus moves
-// to the View link rather than dropping to the page when the button is
-// replaced by the title's status.
+// The Dashboard spotlight: a sliding banner of the five most trending titles,
+// the same in every realm (only the colours, from the realm's theme, differ).
+// Slides are { id, title, to, art, artIsCover, poster, score, meta: [],
+// genres: [], synopsis }.
 //
 // It turns every 8 seconds; it waits while hovered or keyboard-focused and
-// while the tab is hidden, stops when paused, and never turns on its own with reduced
-// motion. Prev/next, the dots and a sideways swipe move it by hand. The
-// banner has a fixed height and every line in it is clamped (DashSpotlight.css),
-// so the buttons and controls never move from one slide to the next.
+// while the tab is hidden, and never turns on its own with reduced motion.
+// By hand it moves with a drag (a finger or a mouse), a sideways swipe on a
+// trackpad, the arrows (not on a phone) and the dots. The banner has a fixed
+// height and every line in it is clamped (DashSpotlight.css), so nothing moves
+// from one slide to the next.
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import './DashSpotlight.css'
 
 const ROTATE_MS = 8000
+const DRAG = 6     // px before a press is a drag
+const TURN = 48    // px that turn the slide
+const WHEEL_REST = 260 // ms without a wheel event: the swipe is over
 
 // '#F2CF7E' -> '242, 207, 126'
 function rgbOf(hex) {
@@ -29,11 +29,8 @@ function rgbOf(hex) {
 
 // The realm's palette as the custom properties DashSpotlight.css reads
 function heroVars(C) {
-  const [r, g, b] = rgbOf(C.gold).split(', ').map(Number)
   return {
     '--hero-gold': rgbOf(C.gold),
-    '--hero-gold-deep': `rgb(${Math.round(r * 0.94)}, ${Math.round(g * 0.87)}, ${Math.round(b * 0.76)})`,
-    '--hero-primary': rgbOf(C.primary),
     '--hero-bg': rgbOf(C.bg),
     '--hero-text': C.text,
     '--hero-muted': C.textMuted,
@@ -63,23 +60,66 @@ function usePageVisible() {
   return visible
 }
 
+/**
+ * Dragging sideways: what is dragged follows (--drag, in px) and, let go far
+ * enough, calls turn(±1). An up or down swipe still scrolls the page
+ * (touch-action), and the click that ends a drag opens nothing.
+ */
+function useDrag(turn) {
+  const press = useRef(null), swallow = useRef(false), wheel = useRef({ sum: 0, at: 0, spent: false })
+  const end = e => {
+    const p = press.current
+    if (!p || p.id !== e.pointerId) return
+    press.current = null
+    const el = e.currentTarget
+    el.classList.remove('is-dragged')
+    el.style.removeProperty('--drag')
+    if (!p.moved) return
+    // The click, if one comes, comes before the next task
+    swallow.current = true
+    setTimeout(() => { swallow.current = false })
+    const dx = e.clientX - p.x
+    if (e.type === 'pointerup' && Math.abs(dx) > TURN) turn(dx < 0 ? 1 : -1)
+  }
+  return {
+    onPointerDown: e => {
+      if (e.button !== 0 || !e.isPrimary || e.target.closest('button')) return
+      press.current = { id: e.pointerId, x: e.clientX, y: e.clientY, moved: false }
+    },
+    onPointerMove: e => {
+      const p = press.current
+      if (!p || p.id !== e.pointerId) return
+      const dx = e.clientX - p.x
+      if (!p.moved) {
+        if (Math.abs(dx) < DRAG || Math.abs(dx) < Math.abs(e.clientY - p.y)) return
+        p.moved = true
+        try { e.currentTarget.setPointerCapture(e.pointerId) } catch { /* let go already */ }
+        e.currentTarget.classList.add('is-dragged')
+      }
+      e.currentTarget.style.setProperty('--drag', `${Math.round(dx)}px`)
+    },
+    onPointerUp: end,
+    onPointerCancel: end,
+    onClickCapture: e => { if (swallow.current) { e.preventDefault(); e.stopPropagation() } },
+    onDragStart: e => e.preventDefault(), // the browser's own dragging of links and pictures
+    // One turn for each swipe on a trackpad, however long it glides on
+    onWheel: e => {
+      if (Math.abs(e.deltaX) <= Math.abs(e.deltaY)) return
+      const w = wheel.current, now = performance.now()
+      if (now - w.at > WHEEL_REST) { w.sum = 0; w.spent = false }
+      w.at = now
+      w.sum += e.deltaX
+      if (!w.spent && Math.abs(w.sum) > TURN) { w.spent = true; turn(w.sum > 0 ? 1 : -1) }
+    },
+  }
+}
+
 function Chevron({ dir }) {
   return (
     <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
       <path d={dir < 0 ? 'M15 5l-7 7 7 7' : 'M9 5l7 7-7 7'} />
     </svg>
   )
-}
-
-function PauseIcon({ paused }) {
-  return paused
-    ? <svg width="14" height="14" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.5v13l11-6.5z" fill="currentColor" /></svg>
-    : <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><rect x="6.5" y="5" width="3.6" height="14" rx="1" /><rect x="13.9" y="5" width="3.6" height="14" rx="1" /></svg>
-}
-
-/** The plus icon for "Plan to …" buttons. */
-export function PlusIcon() {
-  return <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14" /></svg>
 }
 
 // Keyboard focus only: a mouse click on Next shouldn't stop the rotation.
@@ -95,28 +135,18 @@ export function SpotlightSkeleton({ theme }) {
 // A film and a series can share a TMDB id
 const slideKey = s => `${s.kind || ''}:${s.id}`
 
-export default function DashSpotlight({ theme, slides, label, renderAction }) {
+export default function DashSpotlight({ theme, slides, label }) {
   const reduced = useReducedMotion()
   const visible = usePageVisible()
-  const [index, setIndex] = useState(0)
+  const [{ index, dir }, setAt] = useState({ index: 0, dir: 1 })
   const [hovered, setHovered] = useState(false)
   const [focused, setFocused] = useState(false)
-  const [stopped, setStopped] = useState(false) // the reader pressed Pause
-  const touch = useRef(null)
-  const [actionsEl, setActionsEl] = useState(null)
-  // Only when focus was on the action button (or fell to the page as it
-  // unmounted), so a reader who has moved on keeps their place
-  const onAdded = useCallback(() => {
-    const view = actionsEl?.querySelector('.ygg-hero-view')
-    const active = document.activeElement
-    const lost = !active || active === document.body || actionsEl?.contains(active)
-    if (view?.isConnected && lost) view.focus({ preventScroll: true })
-  }, [actionsEl])
 
   const count = slides.length
   const i = count ? index % count : 0
-  const go = useCallback(d => setIndex(n => (count ? (n + d + count) % count : 0)), [count])
-  const paused = stopped || hovered || focused || !visible || reduced
+  const go = useCallback(d => setAt(a => ({ index: count ? (a.index + d + count) % count : 0, dir: d })), [count])
+  const paused = hovered || focused || !visible || reduced
+  const drag = useDrag(d => { if (count > 1) go(d) })
 
   useEffect(() => {
     if (paused || count < 2) return undefined
@@ -127,23 +157,10 @@ export default function DashSpotlight({ theme, slides, label, renderAction }) {
   if (!count) return null
   const m = slides[i]
 
-  const onTouchStart = e => {
-    const t = e.touches[0]
-    touch.current = t && e.touches.length === 1 ? { x: t.clientX, y: t.clientY } : null
-  }
-  const onTouchEnd = e => {
-    const s = touch.current
-    touch.current = null
-    const t = e.changedTouches[0]
-    if (!s || !t || count < 2) return
-    const dx = t.clientX - s.x
-    if (Math.abs(dx) > 45 && Math.abs(dx) > Math.abs(t.clientY - s.y)) go(dx < 0 ? 1 : -1)
-  }
-
   return (
     <section
       className="ygg-hero"
-      style={heroVars(theme)}
+      style={{ ...heroVars(theme), '--dir': dir }}
       aria-roledescription="carousel"
       aria-label={label}
       // (a tap also counts as the mouse entering, and never leaves)
@@ -151,12 +168,11 @@ export default function DashSpotlight({ theme, slides, label, renderAction }) {
       onPointerLeave={() => setHovered(false)}
       onFocus={e => setFocused(keyboardFocus(e.target))}
       onBlur={e => { if (!e.currentTarget.contains(e.relatedTarget)) setFocused(false) }}
-      onPointerDown={() => setFocused(false)}
-      onTouchStart={onTouchStart}
-      onTouchEnd={onTouchEnd}
+      {...drag}
+      onPointerDown={e => { setFocused(false); drag.onPointerDown(e) }}
     >
       <div className={`ygg-hero-bg${m.artIsCover ? ' cover' : ''}`} aria-hidden="true" key={`bg-${slideKey(m)}`}>
-        {m.art && <img src={m.art} alt="" />}
+        {m.art && <img src={m.art} alt="" draggable="false" />}
       </div>
       <div className="ygg-hero-shade" aria-hidden="true" />
 
@@ -166,13 +182,14 @@ export default function DashSpotlight({ theme, slides, label, renderAction }) {
         aria-roledescription="slide"
         aria-label={`${i + 1} of ${count}: ${m.title}`}
         aria-live={paused ? 'polite' : 'off'}
+        key={slideKey(m)}
       >
         <Link to={m.to} className="ygg-hero-poster" tabIndex={-1} aria-hidden="true" data-no-preview="">
-          {m.poster && <img src={m.poster} alt="" />}
+          {m.poster && <img src={m.poster} alt="" draggable="false" />}
         </Link>
-        <div className="ygg-hero-text" key={slideKey(m)}>
-          <div className="ygg-hero-eyebrow">Spotlight · #{i + 1} trending</div>
-          <h2 className="ygg-hero-title" title={m.title}><Link to={m.to}>{m.title}</Link></h2>
+        <div className="ygg-hero-text">
+          <div className="ygg-hero-eyebrow">#{i + 1} trending</div>
+          <h2 className="ygg-hero-title" title={m.title}><Link to={m.to} data-no-preview="">{m.title}</Link></h2>
           <div className="ygg-hero-meta">
             {m.score && <span className="ygg-hero-score">★ {m.score}</span>}
             {m.meta.map((x, n) => <span key={n}>{m.score || n > 0 ? '· ' : ''}{x}</span>)}
@@ -180,12 +197,8 @@ export default function DashSpotlight({ theme, slides, label, renderAction }) {
           <div className="ygg-hero-genres">
             {m.genres.map(g => <span key={g} className="ygg-hero-genre">{g}</span>)}
           </div>
-          <p className="ygg-hero-syn">{m.synopsis}</p>
-          <div className="ygg-hero-actions" ref={setActionsEl}>
-            <Link to={m.to} className="ygg-hero-btn solid ygg-hero-view" data-no-preview="" aria-label={`View ${m.title}`}>View</Link>
-            {renderAction?.(m, onAdded)}
-          </div>
         </div>
+        <p className="ygg-hero-syn">{m.synopsis}</p>
       </div>
 
       {count > 1 && (
@@ -193,17 +206,12 @@ export default function DashSpotlight({ theme, slides, label, renderAction }) {
           <button type="button" onClick={() => go(-1)} aria-label="Previous title"><Chevron dir={-1} /></button>
           <div className="ygg-hero-dots" role="group" aria-label="Choose a title">
             {slides.map((s, n) => (
-              <button key={slideKey(s)} type="button" className="ygg-hero-dot" onClick={() => setIndex(n)} aria-current={n === i ? 'true' : undefined} aria-label={`Show ${s.title}`}>
+              <button key={slideKey(s)} type="button" className="ygg-hero-dot" onClick={() => setAt({ index: n, dir: n < i ? -1 : 1 })} aria-current={n === i ? 'true' : undefined} aria-label={`Show ${s.title}`}>
                 <span aria-hidden="true" />
               </button>
             ))}
           </div>
           <button type="button" onClick={() => go(1)} aria-label="Next title"><Chevron dir={1} /></button>
-          {!reduced && (
-            <button type="button" onClick={() => setStopped(s => !s)} aria-label={stopped ? 'Resume rotation' : 'Pause rotation'} aria-pressed={stopped}>
-              <PauseIcon paused={stopped} />
-            </button>
-          )}
         </div>
       )}
     </section>

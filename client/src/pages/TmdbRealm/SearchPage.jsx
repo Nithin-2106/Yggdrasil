@@ -9,7 +9,7 @@ const poster = item => tmdbPosterProps(item.cover, '(max-width: 1023px) 30vw, 18
 
 function useList() {
   const { STATUS_CONFIG } = useRealm()
-  return { ...useWorkList(useRealmList(), 'Plan to Watch'), STATUS_CONFIG }
+  return { ...useWorkList(useRealmList()), STATUS_CONFIG }
 }
 
 export default function SearchPage({ recents }) {

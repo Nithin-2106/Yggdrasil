@@ -1,8 +1,8 @@
 // What the Story map says and offers for each part, given your list (no React
-// here): your place everywhere, the words under each isle, and the one thing
-// to press on the board.
+// here): your place everywhere, the words under each isle, and
+// the same in full for a screen reader.
 
-import { beginPatch, leftOf, nextUnit, placeOf, placeSeasons, progressOf, stepPatch } from './storyModel'
+import { leftOf, placeOf, placeSeasons, progressOf } from './storyModel'
 
 const UNIT = { manga: ['chapter', 'Read'], other: ['episode', 'Watched'] }
 const unitOf = realm => UNIT[realm] || UNIT.other
@@ -21,12 +21,11 @@ export function readVoyage(story, list) {
   const mine = new Map()
   story.parts.forEach((versions, i) => versions.forEach((p, k) => mine.set(p.key, { place: places[i][k], at: i })))
   story.side.forEach(p => mine.set(p.key, { place: p.abroad ? { s: '', at: 0, n: p.n } : placeOf(p, entryOf(p)), at: -1 }))
-  const outSeasons = story.seasons ? Math.max(1, ...story.parts.flat().filter(p => p.out).map(p => p.season)) : null
-  return { ...progress, places, mine, show, entryOf, outSeasons, left: leftOf(story.parts, places) }
+  return { ...progress, places, mine, show, left: leftOf(story.parts, places) }
 }
 
 /** The version of a stop to show first: the one you have, or the first. */
-export const chosenOf = (versions, places) => versions[Math.max(0, places.findIndex(p => p.s))]
+const chosenOf = (versions, places) => versions[Math.max(0, places.findIndex(p => p.s))]
 
 const progressWords = (part, place) => {
   const [unit] = unitOf(part.realm)
@@ -46,7 +45,7 @@ export function shortWords(voyage, versions, i) {
   return versions.length > 1 ? 'Either one will do' : ''
 }
 
-/** Your place in one part, in words, for the board. */
+/** Your place in one part, in words. */
 export function longWords(voyage, part, signedIn) {
   if (part.kind && part.abroad) return ''
   const { place, at } = voyage.mine.get(part.key), [unit, verb] = unitOf(part.realm)
@@ -63,33 +62,6 @@ export function longWords(voyage, part, signedIn) {
 }
 
 const caughtUp = (part, place) => (part.avail != null && place.at >= part.avail) || (!!place.n && part.ongoing && place.at >= place.n)
-
-/**
- * The one thing to do with a part: { label, patch, create } or null.
- * create: it isn't in your list yet; finishes: this ends the part.
- */
-export function actionFor(voyage, part) {
-  if (part.abroad) return null
-  const { place, at } = voyage.mine.get(part.key), entry = voyage.entryOf(part), [unit, verb] = unitOf(part.realm)
-  const seasons = voyage.outSeasons, create = !entry
-  const single = part.season == null && (place.n === 1 || part.n === 1)
-  const plan = create ? { label: voyage.outSeasons ? 'Plan this show' : 'Plan this', create, patch: {} } : null
-  if (place.s === 'f' || !part.out) return place.s ? null : plan
-  const whole = () => ({ label: `${verb} it`, create, finishes: true, patch: beginPatch(part, entry, { whole: true }) })
-  if (place.s === 'w') {
-    if (single) return whole()
-    if (caughtUp(part, place)) return null
-    const ends = part.season == null || part.season === seasons
-    const next = nextUnit(place)
-    return { label: `${verb} ${unit} ${next}`, finishes: !!place.n && next >= place.n && !part.ongoing, patch: stepPatch(part, place, entry, { ends, seasons }) }
-  }
-  const mayStart = place.s || at === voyage.here
-  if (single) return mayStart ? whole() : plan
-  // The other version of a part you've been through needs no start
-  if (!mayStart) return plan
-  const label = place.s === 'x' ? 'Pick it up again' : part.season != null && at > 0 ? `Start season ${part.season}` : `Start ${verb === 'Read' ? 'reading' : 'watching'}`
-  return { label, create, patch: beginPatch(part, entry, { seasons }) }
-}
 
 /** The line under the title. */
 export function headline(story, voyage, signedIn) {

@@ -64,7 +64,7 @@ export const REALMS = [
     active: 'Watching',
     progress: 'Episodes watched',
     top10Slot: 'Add title to Top 10 slot 1',
-    top10Query: 'Severance',
-    top10Title: 'Severance',
+    top10Query: 'Interstellar', // its Top 10 opens on Movies
+    top10Title: 'Interstellar',
   },
 ]

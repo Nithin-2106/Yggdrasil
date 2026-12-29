@@ -1,5 +1,5 @@
-// Your own record of a title: a serpent that swims as far as you've come, a
-// step on or back, your dates, where you watch it and what you wrote. (Your
+// Your own record of a title: a serpent that swims as far as you've come, your
+// dates, where you watch it and what you wrote. (Your
 // score stands beside everyone else's, at the top.)
 import { useState } from 'react'
 import { relativeTime, fullDate } from '../../utils/display'
@@ -32,14 +32,8 @@ function Worm({ pct }) {
 }
 
 /** progress: see useProgress.js */
-function Step({ progress: { unit, verb, season, current, total, canBack, canGo, step } }) {
-  return (
-    <div className="ip-step" role="group" aria-label={`My ${unit.toLowerCase()}`}>
-      <button type="button" onClick={() => step(-1)} disabled={!canBack} aria-label={`One ${unit.toLowerCase()} back`}>−</button>
-      <span aria-live="polite"><span>{unit} <b>{current}</b>{total ? ` of ${total}` : ''}</span>{season && <small>Season {season}</small>}</span>
-      <button type="button" onClick={() => step(1)} disabled={!canGo} aria-label={`${verb} one more`}>+</button>
-    </div>
-  )
+function Place({ progress: { unit, season, current, total } }) {
+  return <p className="ip-place">{season && `Season ${season}, `}{season ? unit.toLowerCase() : unit} <b>{current}</b>{total ? ` of ${total}` : ''}</p>
 }
 
 function Review({ text }) {
@@ -76,7 +70,7 @@ export default function Record({ look, realm, mine }) {
       end={kept && <button type="button" className="ip-link" aria-expanded={history} onClick={() => setHistory(h => !h)}>{history ? 'Hide history' : 'History'}</button>}>
       <p className="ip-status"><Stone rune={status?.rune} /><b>{entry.status}</b>{progress?.pct != null && <span>{progress.pct}%</span>}</p>
       {progress?.pct != null && <Worm pct={progress.pct} />}
-      {progress && <Step progress={progress} />}
+      {progress && <Place progress={progress} />}
       <dl className="ip-when">
         <div><dt>Started</dt><dd>{formatDate(entry.dateStarted) || 'Not yet'}</dd></div>
         <div><dt>Finished</dt><dd>{formatDate(entry.dateCompleted) || 'Not yet'}</dd></div>

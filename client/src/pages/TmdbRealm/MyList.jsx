@@ -4,7 +4,6 @@ import MyListPage from '../../components/mylist/MyListPage'
 import EntryModal from './EntryModal'
 import { useMyList } from './myListStore'
 import { useDramaGaps } from './useDramaGaps'
-import { useOneMoreSteps } from './useOneMoreSteps'
 import { useRealm } from './realmContext'
 
 export default function MyList({ onModalChange }) {
@@ -12,10 +11,9 @@ export default function MyList({ onModalChange }) {
   const myList = useMyList(), { entries, loading, error, retry, offlineCopy, signedIn, freshen, resolve } = myList
   useEffect(() => { freshen() }, [freshen])
   const gaps = useDramaGaps(entries, myList)
-  const steps = useOneMoreSteps()
   return (
     <MyListPage
-      realm={key} look={look} model={model} types={types} typeOf={entryType} smartFormats={smartFormats} ownSort={ownSort} steps={steps} gaps={gaps}
+      realm={key} look={look} model={model} types={types} typeOf={entryType} smartFormats={smartFormats} ownSort={ownSort} gaps={gaps}
       list={{ entries, signedIn, retry, offline: offlineCopy, state: loading ? 'loading' : error ? 'error' : 'ready' }}
       form={(entry, close) => <EntryModal key={entry._id} tmdbData={null} existingEntry={resolve(entry)} onClose={close} onSaved={close} onDeleted={close} />}
       onEditing={onModalChange}

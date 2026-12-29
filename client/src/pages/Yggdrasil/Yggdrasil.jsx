@@ -5,7 +5,6 @@ import { useMediaQuery } from '../../hooks/useMediaQuery'
 import { usePageTitle } from '../../hooks/usePageTitle'
 import Bifrost from './bifrost/Bifrost'
 import Hall from './hall/Hall'
-import '@fontsource/metamorphous/400.css'
 import './Yggdrasil.css'
 
 // Landing page, drawn live in code. Page 1 is Bifrost, the bridge of light to

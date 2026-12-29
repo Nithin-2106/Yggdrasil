@@ -4,7 +4,6 @@
 // bottom on phones.
 import { useRef } from 'react'
 import { createPortal } from 'react-dom'
-import '@fontsource/metamorphous/400.css'
 import { useFeatureDialog } from './useFeatureDialog'
 import { themeVars } from './featureTheme'
 import { sortButtonLabel } from './sortLabels'

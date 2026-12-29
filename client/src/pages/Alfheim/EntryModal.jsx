@@ -11,7 +11,7 @@ import { look } from './look'
 import { STATUS_CONFIG } from './entryShared'
 import { useEntryForm } from './entry/useEntryForm'
 
-const KIT = { look, statuses: STATUS_CONFIG, unit: 'Episode', units: 'Episodes', done: 'watched', again: 'Times rewatched', on: 'Where you watch it', review: 'What did you think of it?' }
+const KIT = { look, statuses: STATUS_CONFIG, unit: 'Episode', units: 'Episodes', done: 'watched', again: 'Times watched', on: 'Where you watch it', review: 'What did you think of it?' }
 
 export default function EntryModal(props) {
   return <EntryForm f={useEntryForm(props)} kit={KIT} />

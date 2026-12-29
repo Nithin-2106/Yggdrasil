@@ -3,15 +3,17 @@
 // realm changes. Far things shift less than near ones as the pointer moves.
 import { memo, useEffect, useMemo, useRef } from 'react'
 import { drawLand, drawSky, runWeather } from './scenery'
+import { swimSerpent } from './serpent'
 
 const inner = svg => ({ __html: svg })
 
 function World({ realm, width, height, horizon, top, calm }) {
-  const world = useRef(null), air = useRef(null)
+  const world = useRef(null), air = useRef(null), deep = useRef(null)
   const sky = useMemo(() => drawSky(realm, width, height, horizon, top), [realm, width, height, horizon, top])
   const land = useMemo(() => drawLand(realm, width, horizon), [realm, width, horizon])
 
   useEffect(() => (calm ? undefined : runWeather(air.current, realm)), [realm, calm])
+  useEffect(() => swimSerpent(deep.current, realm, width, height, horizon, calm), [realm, width, height, horizon, calm])
 
   useEffect(() => {
     if (calm || !window.matchMedia?.('(pointer: fine)').matches) return undefined
@@ -30,6 +32,7 @@ function World({ realm, width, height, horizon, top, calm }) {
     <>
       <div className="sm-world" ref={world} aria-hidden="true">
         <svg className="sm-back" viewBox={`0 0 ${width} ${height}`} style={{ width, height }} dangerouslySetInnerHTML={inner(sky)} />
+        <canvas className="sm-deep" ref={deep} />
         <svg className="sm-layer" data-shift="8" {...layer} dangerouslySetInnerHTML={inner(land.far)} />
         <svg className="sm-layer" data-shift="16" {...layer} dangerouslySetInnerHTML={inner(land.mid)} />
         <i className="sm-shoot" />

@@ -8,6 +8,7 @@ import { useAuth } from '../../context/AuthContext'
 import { usePageTitle } from '../../hooks/usePageTitle'
 import { fetchHistory, fetchHistoryYear, deleteHistoryEvent, describeEvent, summariseHistory, dayKey } from '../../utils/history'
 import { useIsCompact } from '../../hooks/useMediaQuery'
+import BackToTop from '../../components/BackToTop'
 import SagaShell, { RealmSwitch, Cover } from '../../components/SagaShell'
 import Scene from '../../components/saga/Scene'
 import Tabs from '../../components/info/Tabs'
@@ -198,6 +199,7 @@ export default function ChroniclePage() {
           </>
         ) : whole && year > firstYear && <p className="ch-older"><button type="button" className="ip-btn" onClick={() => goTo(year - 1)}>Go back to {year - 1}</button></p>}
       </div>
+      <BackToTop style={{ '--bt-c': VARS['--yf-gold'], '--bt-bg': VARS['--yf-surface'] }} />
     </SagaShell>
   )
 }

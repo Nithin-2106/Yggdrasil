@@ -15,10 +15,8 @@ import SortFilterSheet from '../SortFilterSheet'
 import SmartListDialog from '../SmartListDialog'
 import { ControlBar, Heading, Narrowed, Roof, StatusTabs } from './MyListControls'
 import MyListView from './MyListView'
-import { canGoOn, defaultDir, dirLabel, NARROW_QUERY } from './listModel'
+import { defaultDir, dirLabel, NARROW_QUERY } from './listModel'
 import { useListLayout, useMyListView } from './useMyList'
-import { useOneMore } from './useOneMore'
-import '@fontsource/metamorphous/400.css'
 import '../carved.css'
 import './MyList.css'
 
@@ -29,14 +27,13 @@ import './MyList.css'
  * model     createListModel's
  * types     [{ type, label, color }], typeOf(entry)
  * smartFormats  what a smart list's rules may pick from
- * steps     what the + needs, see useOneMore
  * ownSort, behindOf   the realm's own orders, and chapters behind
  * gaps      GapsDialog's props: { run, nodeHref, entryHref, onAdd, onFixTotal }
  * form      (entry, close) => the edit form
  * onEditing (open) => keeps the page mounted if the session ends mid-edit
  */
-export default function MyListPage({ realm, list, look, model, types, typeOf, smartFormats, steps, ownSort, behindOf, gaps, form, onEditing }) {
-  const meta = REALM_META[realm], { C, STATUS_COLOR, Emblem } = look, unit = meta.unit.slice(0, -1)
+export default function MyListPage({ realm, list, look, model, types, typeOf, smartFormats, ownSort, behindOf, gaps, form, onEditing }) {
+  const meta = REALM_META[realm], { C, STATUS_COLOR, Emblem } = look
   usePageTitle(`My List · ${meta.name}`)
   const statuses = useMemo(() => [meta.active, 'Completed', meta.plan, 'On Hold', 'Dropped'], [meta])
   const v = useMyListView({ realm, list, statuses, types, typeOf, sortKeys: model.SORT_KEYS, ownSort })
@@ -53,12 +50,9 @@ export default function MyListPage({ realm, list, look, model, types, typeOf, sm
 
   const { entries, state, signedIn } = list
   const ready = state === 'ready'
-  const planned = useMemo(() => entries.some(e => e.status === meta.plan), [entries, meta])
   const runes = useMemo(() => ({ All: 'ᚨ', [meta.active]: 'ᚹ', Completed: 'ᚲ', [meta.plan]: 'ᛈ', 'On Hold': 'ᛁ', Dropped: 'ᛞ' }), [meta])
-  const onMore = useOneMore(steps, { active: meta.active, unit, entries })
-  const goesOn = useCallback(e => canGoOn(e, meta.active), [meta])
 
-  const canPick = ready && planned && (v.status === 'All' || v.status === meta.plan)
+  const canPick = ready && entries.length > 0
   const findGaps = ready && signedIn && entries.length > 0 ? () => setOpen('gaps') : null
   const [first, ...others] = v.sort.chain
   const by = v.sort.isDefault || !first ? 'Newest added' : `${model.SORT_OPTIONS.find(o => o.key === first.key)?.label}${others.length ? ` + ${others.length}` : ''}`
@@ -91,7 +85,7 @@ export default function MyListPage({ realm, list, look, model, types, typeOf, sm
           empty={{ total: entries.length, status: v.status, search: v.search, tag: v.tag, smart: v.smart?.name, typesNarrowed: v.typesNarrowed, week: v.week }}
           clear={{ search: () => v.setSearch(''), tag: () => v.setTag(null), smart: () => v.setSmart(null), types: v.allTypes, status: () => v.setStatus('All') }}
           archive={`${meta.path}?page=Archive`}
-          unit={unit} goesOn={goesOn} onMore={onMore} onEdit={setEditing} onTag={v.setTag}
+          onEdit={setEditing} onTag={v.setTag}
         />
       </section>
       <div className="ml-end" aria-hidden="true"><Emblem size={24} color={C.gold} strokeWidth={1.6} /></div>

@@ -3,7 +3,6 @@ import { C, FORMAT_COLOR, STATUS_COLOR } from './theme'
 import { ElvenStar } from './ornaments'
 import EntryModal from './EntryModal'
 import { useAnimeList, addEntry, updateEntry, liveEntry } from './listStore'
-import { steps } from './oneMoreSteps'
 import { storedAnilistPosterProps } from '../../utils/display'
 import { anilistPayload } from '../../utils/quickAdd'
 import { entryHref, infoHref } from '../../components/featureTheme'
@@ -13,9 +12,9 @@ import { createListModel } from '../../components/mylist/listModel'
 const FORMATS = Object.keys(FORMAT_COLOR)
 const TYPES = FORMATS.map(f => ({ type: f, label: f, color: FORMAT_COLOR[f] }))
 const typeOf = e => e.format
-const model = createListModel({ repeat: { key: 'rewatchCount', label: 'Rewatches' } })
+const model = createListModel({ repeat: { key: 'rewatchCount', label: 'Watched', long: 'Times watched' } })
 const look = {
-  C, STATUS_COLOR, Emblem: ElvenStar, source: 'AniList', repeatKey: 'rewatchCount',
+  C, STATUS_COLOR, Emblem: ElvenStar, source: 'AniList', repeatKey: 'rewatchCount', repeatLabel: 'Watched',
   href: e => entryHref('anime', e),
   poster: storedAnilistPosterProps,
   kind: () => null,
@@ -36,7 +35,7 @@ export default function MyList({ onEditingChange }) {
   const { entries, status, offline, signedIn, reload } = useAnimeList({ fresh: true })
   return (
     <MyListPage
-      realm="anime" look={look} model={model} types={TYPES} typeOf={typeOf} smartFormats={FORMATS} steps={steps} gaps={gaps}
+      realm="anime" look={look} model={model} types={TYPES} typeOf={typeOf} smartFormats={FORMATS} gaps={gaps}
       list={{ entries, offline, signedIn, retry: reload, state: status === 'idle' ? 'ready' : status }}
       form={(entry, close) => <EntryModal key={entry._id} animeData={null} existingEntry={entry} onClose={close} onSaved={close} onDeleted={close} />}
       onEditing={onEditingChange}

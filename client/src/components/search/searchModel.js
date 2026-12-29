@@ -3,7 +3,7 @@
 // only what Type and Genre offer is its own.
 import { REALM_META } from '../featureTheme'
 
-const FIRST_YEAR = 1950
+const FIRST_YEAR = 1950, EACH_YEAR = 1990
 const any = label => ({ value: '', label })
 
 export const STATUS = [any('Any status'), { value: 'running', label: 'Still running' }, { value: 'finished', label: 'Finished' }, { value: 'upcoming', label: 'Not out yet' }]
@@ -22,11 +22,13 @@ export const SORTS = [
   { value: 'newest',  label: 'Newest first' },
   { value: 'az',      label: 'Title, A to Z' },
 ]
-export const years = (now = new Date().getFullYear()) => {
+/** Where the years' grips can rest: every fifth year long ago, then every one. */
+export const yearStops = (now = new Date().getFullYear()) => {
   const out = []
-  for (let y = now + 2; y >= FIRST_YEAR; y--) out.push({ value: String(y), label: String(y) })
+  for (let y = FIRST_YEAR; y <= now + 2; y += y < EACH_YEAR ? 5 : 1) out.push(y)
   return out
 }
+export const yearWords = ({ from, to }) => (!from && !to ? 'Any year' : !to ? `${from} and later` : !from ? `Up to ${to}` : from === to ? from : `${from} to ${to}`)
 
 const oneOf = (list, v) => (list.some(o => o.value === v) ? v : '')
 const yearOf = v => (/^(19|20)\d\d$/.test(v || '') ? v : '')

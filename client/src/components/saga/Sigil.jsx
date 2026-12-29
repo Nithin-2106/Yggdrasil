@@ -2,7 +2,6 @@
 // that circles the world and bites its own tail. Large enough (`runes`), their
 // name runs round it in runes.
 import { useId } from 'react'
-import '@fontsource/metamorphous/400.css'
 
 // Latin letters in runes (elder futhark; o is the older English ᚩ)
 const RUNE = {

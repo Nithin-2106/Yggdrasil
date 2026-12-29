@@ -58,11 +58,11 @@ describe('your list', () => {
     expect(onTheGo([{ ...e('old'), _id: 'o' }, { ...e('new', { updatedAt: '2026-12-20' }), _id: 'n' }], 'Watching', { o: 2, n: 1 }).map(x => x.title)).toEqual(['old', 'new'])
     expect(lastAdded([e('a', { createdAt: '2026-01-01' }), e('b')], 1).map(x => x.title)).toEqual(['b'])
   })
-  it('tells your place, and offers no + for a film', () => {
-    expect(placeOf('anime', e('x', { format: 'Series', episodes: { current: 4, total: 16 } }))).toEqual({ text: 'Ep 4 of 16', part: 0.25, more: true })
-    expect(placeOf('manga', e('x', { status: 'Reading', chapters: { current: 30, total: null } }))).toEqual({ text: 'Ch 30', part: null, more: true })
-    expect(placeOf('drama', e('x', { format: 'Series', episodes: { current: 1, total: 8 }, season: { current: 2, total: 3 } })).text).toBe('S2 · Ep 1 of 8')
-    expect(placeOf('screen', e('x', { tmdbKind: 'movie' }))).toMatchObject({ part: null, more: false })
+  it('tells your place', () => {
+    expect(placeOf('anime', e('x', { format: 'Series', episodes: { current: 4, total: 16 } }))).toBe('Ep 4 of 16')
+    expect(placeOf('manga', e('x', { status: 'Reading', chapters: { current: 30, total: null } }))).toBe('Ch 30')
+    expect(placeOf('drama', e('x', { format: 'Series', episodes: { current: 1, total: 8 }, season: { current: 2, total: 3 } }))).toBe('S2 · Ep 1 of 8')
+    expect(placeOf('screen', e('x', { tmdbKind: 'movie' }))).toBe('Movie')
   })
 })
 

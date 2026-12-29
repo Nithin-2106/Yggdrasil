@@ -1,6 +1,6 @@
 // The Top 10 section every realm Dashboard shows: ten ranked slots to fill
-// from a search picker, reorder by dragging (or the arrow keys on the
-// grip), edit, and clear with Undo. Signed out, the slots lead to
+// from a search picker, reorder by dragging a poster (or with the arrow
+// keys), edit, and clear with Undo. Signed out, the slots lead to
 // sign-in. The TMDB realms keep more than one Top 10, with tabs to switch.
 //
 // The realm's adapter (pages/<Realm>/dashboard/top10Adapter.js) says what
@@ -11,7 +11,7 @@
 //   emptySlot(i)          an empty slot i + 1, in the realm's shape
 //   entryBody(entry, pos) what Undo PUTs back for a cleared title
 //   itemBody(item, pos, region)  what the picker PUTs for a search result
-//   cardTone(entry, C), cardBadge(entry, isCompact)   the poster's colour and badge
+//   cardTone(entry, C)    the poster's colour
 //   PosterLink, Cover     the poster's link and image (realm components)
 //   search(q, region)     resolves to results; rejects when unreachable
 //   resultId, resultTitle, resultTone, ResultCover    how a result shows
@@ -210,21 +210,22 @@ export default function Top10Board({ adapter, showUndo, isCompact }) {
     }
   }
 
-  // Pointer drag (mouse from anywhere on the poster, touch from the grip).
-  // `immediate` starts at once (the grip); otherwise only after the pointer
-  // has moved a few pixels, so a plain click still opens the title.
-  const startDrag = (index, e, immediate) => {
-    if (!canMove || reordering || dragRef.current) return
+  // Dragging a poster. A mouse starts it by moving a few pixels, so a plain
+  // click still opens the title; a finger by holding still (`held`), so the
+  // rail still scrolls. `held` runs if that finger then lets go without
+  // having moved. Returns whether it began.
+  const startDrag = (index, e, held) => {
+    if (!canMove || reordering || dragRef.current) return false
     const el = slotEls.current[index]
     const scroller = el?.parentElement
-    if (!scroller) return
+    if (!scroller) return false
     const sRect = scroller.getBoundingClientRect()
     const mids = slotEls.current.slice(0, 10).map(n => {
       const r = n.getBoundingClientRect()
       return r.left - sRect.left + scroller.scrollLeft + r.width / 2
     })
     const w = el.getBoundingClientRect().width + 6
-    const d = { index, pointerId: e.pointerId, startX: e.clientX, x: e.clientX, startScroll: scroller.scrollLeft, started: false, to: index, raf: 0 }
+    const d = { index, pointerId: e.pointerId, startX: e.clientX, x: e.clientX, startScroll: scroller.scrollLeft, started: false, far: 0, to: index, raf: 0 }
 
     const compute = () => {
       const dx  = d.x - d.startX + (scroller.scrollLeft - d.startScroll)
@@ -249,8 +250,9 @@ export default function Top10Board({ adapter, showUndo, isCompact }) {
     const move = ev => {
       if (ev.pointerId !== d.pointerId) return
       d.x = ev.clientX
+      d.far = Math.max(d.far, Math.abs(d.x - d.startX))
       if (!d.started) {
-        if (Math.abs(d.x - d.startX) < 6) return
+        if (d.far < 6) return
         begin()
       }
       if (ev.cancelable) ev.preventDefault()
@@ -269,7 +271,9 @@ export default function Top10Board({ adapter, showUndo, isCompact }) {
       const swallow = c => { c.preventDefault(); c.stopPropagation() }
       window.addEventListener('click', swallow, { capture: true, once: true })
       setTimeout(() => window.removeEventListener('click', swallow, { capture: true }), 250)
-      if (!cancelled) reorder(index, d.to)
+      if (cancelled) return
+      if (held && d.far < 8) held()
+      else reorder(index, d.to)
     }
     const up     = ev => { if (ev.pointerId === d.pointerId) finish(false) }
     const cancel = ev => { if (ev.pointerId === d.pointerId) finish(true) }
@@ -281,7 +285,8 @@ export default function Top10Board({ adapter, showUndo, isCompact }) {
     window.addEventListener('pointerup', up)
     window.addEventListener('pointercancel', cancel)
     window.addEventListener('keydown', onKey, true)
-    if (immediate) begin()
+    if (held) begin()
+    return true
   }
 
   // Where each poster sits while one is dragged: the dragged one follows
@@ -300,7 +305,7 @@ export default function Top10Board({ adapter, showUndo, isCompact }) {
 
   // Region tabs take the header's right side; elsewhere it holds the hint
   const hint = !regions && user && status === 'ready' && entries.some(e => e[idKey])
-    ? (isCompact ? 'Press and hold a poster, then drag the grip' : 'Drag a poster to reorder')
+    ? (isCompact ? 'Hold a poster to move it' : 'Drag a poster to move it')
     : null
   const right = regions
     ? <regions.Tabs region={region} onChange={setRegion} isCompact={isCompact} />
@@ -331,7 +336,7 @@ export default function Top10Board({ adapter, showUndo, isCompact }) {
               onEdit={() => openEdit(entry.position)}
               onClear={() => clearSlot(entry.position)}
               onMove={(dir, focusKey) => reorder(i, i + dir, focusKey)}
-              onDragStart={(e, immediate) => startDrag(i, e, immediate)}
+              onDragStart={(e, held) => startDrag(i, e, held)}
               dragStyle={dragStyleFor(i)}
               dragActive={!!drag}
               canMove={canMove}

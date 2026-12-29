@@ -1,5 +1,5 @@
 import { withCache, Uncached } from './apiCache'
-import { anilistFetch, NOT_FOUND } from './anilistClient'
+import { anilistFetch, NOT_FOUND, NOT_OFFERED } from './anilistClient'
 import { tellFirst } from './explorePick'
 import { rankResults, fallbackTerms, anilistTitles, keepRelevant, cleanSearchTerm, ANILIST_RANK } from './searchRank'
 
@@ -183,14 +183,14 @@ const EXPLORE_GENRES = [
 const EXPLORE_ERAS = [
   [19800000, 19999999], [20000000, 20099999], [20100000, 20159999], [20160000, 20199999], [20200000, 29991231],
 ]
-const EXPLORE_BASE = 'type: ANIME, isAdult: false, format_in: [TV, TV_SHORT, MOVIE, ONA, OVA], status_not: NOT_YET_RELEASED, genre_not_in: ["Hentai"], averageScore_greater: 62'
+const EXPLORE_BASE = `type: ANIME, isAdult: false, format_in: [TV, TV_SHORT, MOVIE, ONA, OVA], status_not: NOT_YET_RELEASED, genre_not_in: ${NOT_OFFERED}, averageScore_greater: 62`
 
 const randomOf = list => list[Math.floor(Math.random() * list.length)]
 const withCover = list => (list || []).filter(item => getCover(item) !== '')
 
 export async function fetchAnimeDashboard() {
   const { year, season } = getCurrentSeason()
-  return withCache(`anilist:anime:dashboard:v3:${season}:${year}`, TTL_DASHBOARD, async () => {
+  return withCache(`anilist:anime:dashboard:v4:${season}:${year}`, TTL_DASHBOARD, async () => {
     const vars = { year, season, genre: randomOf(EXPLORE_GENRES) }
     ;[vars.from, vars.to] = randomOf(EXPLORE_ERAS)
     EXPLORE_SLICES.forEach((s, i) => { vars[`p${i}`] = Math.floor(Math.random() * s.pages) + 1 })
@@ -207,6 +207,7 @@ export async function fetchAnimeDashboard() {
             sort: [TRENDING_DESC]
             status_not: NOT_YET_RELEASED
             isAdult: false
+            genre_not_in: ${NOT_OFFERED}
           ) { ${MEDIA_FIELDS} bannerImage description(asHtml: false) }
         }
         recent: Page(page: 1, perPage: ${RAIL_COUNT}) {
@@ -218,10 +219,11 @@ export async function fetchAnimeDashboard() {
             sort: [POPULARITY_DESC]
             status_not: NOT_YET_RELEASED
             isAdult: false
+            genre_not_in: ${NOT_OFFERED}
           ) { ${MEDIA_FIELDS} }
         }
         soon: Page(page: 1, perPage: 24) {
-          media(type: ANIME, format_not_in: [MUSIC], sort: [POPULARITY_DESC], status: NOT_YET_RELEASED, isAdult: false) { ${MEDIA_FIELDS} }
+          media(type: ANIME, format_not_in: [MUSIC], sort: [POPULARITY_DESC], status: NOT_YET_RELEASED, isAdult: false, genre_not_in: ${NOT_OFFERED}) { ${MEDIA_FIELDS} }
         }${explore}
       }
     `

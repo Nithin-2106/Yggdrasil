@@ -147,8 +147,8 @@ function Well({ realm, onRealm, title, note, over, children }) {
 }
 
 function Reading({ entries, seen, creators, crowd, words, cred, realm, compact, lists, uid, onRealm, alert }) {
-  const undo = useUndoToast()
-  const picks = useOracle(lists, uid, realm, undo)
+  const toast = useUndoToast()
+  const picks = useOracle(lists, uid, realm, toast)
   const tabs = compact ? TABS.map(t => ({ ...t, label: t.short })) : TABS
   const { open, openTab, panel } = useTab(tabs)
   // The one over the well: the best there is, until you ask for another
@@ -160,9 +160,8 @@ function Reading({ entries, seen, creators, crowd, words, cred, realm, compact, 
   const another = () => setAsked({ realm, key: picks.lined[(at + 1) % picks.lined.length].key })
   const hide = c => {
     if (c === pick) setAsked({ realm, key: picks.lined[at + 1]?.key ?? null })
-    picks.act.onHide(c)
+    picks.onHide(c)
   }
-  const act = { ...picks.act, onHide: hide }
 
   const say = seen.enough ? words.map((p, i) => (p.em ? <em key={i}>{p.em}</em> : <span key={i}>{p.text}</span>)) : 'Rate a few more titles and the Oracle can read you'
   const note = seen.enough ? `Read from ${plural(seen.n, 'title')} you scored` : `You’ve scored ${seen.n} so far. It needs at least ${MIN_RATED}.`
@@ -170,7 +169,7 @@ function Reading({ entries, seen, creators, crowd, words, cred, realm, compact, 
     <>
       <Well
         realm={realm} onRealm={onRealm} title={say} note={note}
-        over={(pick || picks.waiting) && <Vision pick={pick} next={picks.lined[at + 1]} many={picks.lined.length > 1} another={another} {...act} />}
+        over={(pick || picks.waiting) && <Vision pick={pick} next={picks.lined[at + 1]} many={picks.lined.length > 1} another={another} onHide={hide} />}
       >
         {!seen.enough && !pick && !picks.waiting && <Start realm={realm} to="My List" word="Open" />}
       </Well>
@@ -179,13 +178,13 @@ function Reading({ entries, seen, creators, crowd, words, cred, realm, compact, 
       <div className="or-hall">
         <Tabs label="What the Oracle sees" tabs={tabs} open={open} phone={compact} onOpen={openTab} />
         <div className="ip-panel" id="ip-panel" role="tabpanel" aria-labelledby={`ip-tab-${open}`} tabIndex={-1} ref={panel}>
-          {open === 'next' && <Picks picks={picks} pick={pick} act={act} entries={entries} seen={seen} realm={realm} compact={compact} />}
+          {open === 'next' && <Picks picks={picks} pick={pick} onHide={hide} entries={entries} seen={seen} realm={realm} compact={compact} />}
           {open === 'taste' && <Taste entries={entries} seen={seen} realm={realm} compact={compact} />}
           {open === 'people' && <People creators={creators} entries={entries} cred={cred} realm={realm} />}
           {open === 'crowd' && <Crowd crowd={crowd} cred={cred} realm={realm} />}
         </div>
       </div>
-      <UndoToast {...undo.props} accent={C.gold} />
+      <UndoToast {...toast.props} accent={C.gold} />
     </>
   )
 }
@@ -193,26 +192,24 @@ function Reading({ entries, seen, creators, crowd, words, cred, realm, compact, 
 const SIZE = '230px'
 
 /** The Oracle's answer: one title, standing in its doorway over the water. */
-function Vision({ pick: c, next, many, another, added, onAdd, onHide }) {
-  if (!c) return <><div className="or-door is-wait" aria-hidden="true"><Doorway look={LOOK} title="" /></div><p className="or-told is-wait" role="status">Looking into the water…</p></>
+function Vision({ pick: c, next, many, another, onHide }) {
+  if (!c) return <><div className="or-door is-wait" data-mid="" aria-hidden="true"><Doorway look={LOOK} title="" /></div><p className="or-told is-wait" role="status">Looking into the water…</p></>
   if (next?.cover) preload(next.cover, { as: 'image', imageSrcSet: next.srcSet, imageSizes: next.srcSet && SIZE }) // it opens at once
-  const m = REALM_META[c.realm], state = added[c.key], problem = state && state !== 'busy' && state !== 'ok' ? state : ''
+  const m = REALM_META[c.realm]
   return (
     <>
-      <Link className="or-door" key={c.key} to={c.href} aria-label={`${c.title}, open in ${m.name}`}>
+      <Link className="or-door" data-mid="" key={c.key} to={c.href} aria-label={`${c.title}, open in ${m.name}`}>
         <Doorway look={LOOK} cover={c.cover && { src: c.cover, srcSet: c.srcSet, sizes: c.srcSet && SIZE }} title="" />
       </Link>
       <div className="or-told" style={{ '--c': m.accent }}>
         <p className="or-eye">The well shows you</p>
-        <h2><Link to={c.href}>{c.title}</Link></h2>
+        <h2 title={c.title}><Link to={c.href}>{c.title}</Link></h2>
         <ul className="ip-meta"><li>{m.sub}</li>{c.year && <li>{c.year}</li>}{c.length && <li>{c.length}</li>}{c.score > 0 && <li><Star /> {c.score.toFixed(1)}</li>}</ul>
         <p className="or-why">Because you loved <b>{c.from}</b>{c.others > 0 && ` and ${c.others} more`}</p>
         <div className="or-do">
-          {state === 'ok' ? <span className="or-in" role="status">In {m.plan}</span> : <button type="button" className="ip-btn is-main" disabled={state === 'busy'} onClick={() => onAdd(c)}>{state === 'busy' ? 'Adding…' : problem ? 'Try again' : m.plan}</button>}
-          {many && <button type="button" className="ip-btn" onClick={another}>Ask again</button>}
+          {many && <button type="button" className="ip-btn is-main" onClick={another}>Ask again</button>}
           <button type="button" className="ip-btn or-no" onClick={() => onHide(c)} aria-label={`Don’t suggest ${c.title} again`}>Not for me</button>
         </div>
-        {problem && <p className="or-problem" role="alert">{problem}</p>}
       </div>
     </>
   )

@@ -6,7 +6,7 @@
 //   realm, name   'anime', "Alfheim"
 //   C             its palette
 //   source        where its titles come from (loadPage, typeGroups, genresFor)
-//   Card          its card: ArchiveCard with the realm's colours and list
+//   Card          its card: ArchiveCard with the realm's colours
 //   ornaments     { Emblem, RuneStone, KnotRule, Filigree }
 //
 // The view lives in the URL (?tab=&type=&genre=&year=), so Back, reloads and

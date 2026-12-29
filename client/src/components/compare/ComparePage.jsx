@@ -10,7 +10,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { usePageTitle } from '../../hooks/usePageTitle'
 import { COMPARE_MAX, compareToken, fetchCompare, parseCompareIds, writeCompareSet } from '../../utils/compare'
-import { addToPlan, startEntry } from '../../utils/quickAdd'
+import { addToPlan } from '../../utils/quickAdd'
 import { listed } from '../../utils/display'
 import { radioKeys } from '../../utils/radioKeys'
 import { REALM_META, infoHref, themeVars } from '../featureTheme'
@@ -90,7 +90,7 @@ export default function ComparePage({ realm, look, finder, adult = false, entrie
         <p>{items.length > 1 ? 'Say what matters most, and here is the one to start with.' : 'Put two or three titles side by side. You’ll get one to start with, and the reasons why.'}</p>
       </header>
 
-      <ul className="cp-slots">
+      <ul className="cp-slots" style={{ '--n': items.length }} data-many={items.length > 1 || undefined}>
         {items.map(i => {
           const t = facts[keyOf(i)]
           return (
@@ -136,7 +136,7 @@ export default function ComparePage({ realm, look, finder, adult = false, entrie
                 <h3><Link to={infoHref(realm, best.t.id, best.t.kind)}>{best.t.title}</Link></h3>
                 <Reasons card={best} />
                 {best.t.about && <p className="cp-about">{best.t.about}</p>}
-                <Act key={keyOf(best.t)} realm={realm} card={best} signedIn={signedIn} main />
+                <Act key={keyOf(best.t)} realm={realm} card={best} signedIn={signedIn} />
               </div>
               {best.score != null && <Fit score={best.score} />}
             </article>
@@ -208,28 +208,17 @@ function Other({ card, realm, look, signedIn }) {
   )
 }
 
-// The next step for a title: start it, or keep it for later
-function Act({ realm, card: { t, entry }, signedIn, main = false }) {
-  const { active, plan } = REALM_META[realm], verb = realm === 'manga' ? 'reading' : 'watching'
+// Keep a title for later, or where it stands in your list
+function Act({ realm, card: { t, entry }, signedIn }) {
   const [state, setState] = useState({})
-  const run = (doing, job) => {
-    setState({ doing })
-    job().then(() => setState({}), err => setState({ error: err.message }))
+  const keep = () => {
+    setState({ busy: true })
+    addToPlan(realm, t.add, { kind: t.kind }).then(() => setState({}), err => setState({ error: err.message }))
   }
-  const cls = `cv-btn${main ? ' is-main' : ''}`
-  const paused = entry && (entry.status === plan || entry.status === 'On Hold')
+  if (!signedIn) return null
   return (
     <div className="cp-act">
-      {signedIn && t.state !== 'upcoming' && (!entry || paused) && (
-        <button type="button" className={cls} disabled={!!state.doing} onClick={() => run('start', () => (entry ? startEntry(realm, entry) : addToPlan(realm, t.add, { kind: t.kind, status: active })))}>
-          {state.doing === 'start' ? 'Saving…' : entry?.status === 'On Hold' ? `Carry on ${verb}` : `Start ${verb}`}
-        </button>
-      )}
-      {signedIn && !entry && (
-        <button type="button" className="cv-btn" disabled={!!state.doing} onClick={() => run('plan', () => addToPlan(realm, t.add, { kind: t.kind }))}>{state.doing === 'plan' ? 'Saving…' : 'Keep for later'}</button>
-      )}
-      <Link to={infoHref(realm, t.id, t.kind)} className={signedIn && !entry ? 'cp-page' : 'cv-btn'}>See its page</Link>
-      {entry && <span className="cp-mine">In your list: {entry.status}</span>}
+      {entry ? <span className="cp-mine">In your list: {entry.status}</span> : <button type="button" className="cv-btn" disabled={state.busy} onClick={keep}>{state.busy ? 'Saving…' : 'Keep for later'}</button>}
       {state.error && <span className="cp-error" role="alert">{state.error}</span>}
     </div>
   )

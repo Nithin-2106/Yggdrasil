@@ -1,5 +1,5 @@
 import { withCache, Uncached } from './apiCache'
-import { anilistFetch, NOT_FOUND } from './anilistClient'
+import { anilistFetch, NOT_FOUND, NOT_OFFERED } from './anilistClient'
 import { tellFirst } from './explorePick'
 import { rankResults, fallbackTerms, anilistTitles, keepRelevant, cleanSearchTerm, ANILIST_RANK } from './searchRank'
 
@@ -149,19 +149,19 @@ const EXPLORE_GENRES = [
   'Romance', 'Sci-Fi', 'Slice of Life', 'Sports', 'Supernatural', 'Thriller',
 ]
 const EXPLORE_COUNTRIES = ['JP', 'KR', 'CN']
-const EXPLORE_BASE = 'type: MANGA, isAdult: false, format_in: [MANGA, ONE_SHOT], status_not: NOT_YET_RELEASED, genre_not_in: ["Hentai"], averageScore_greater: 62'
+const EXPLORE_BASE = `type: MANGA, isAdult: false, format_in: [MANGA, ONE_SHOT], status_not: NOT_YET_RELEASED, genre_not_in: ${NOT_OFFERED}, averageScore_greater: 62`
 
 const randomOf = list => list[Math.floor(Math.random() * list.length)]
 const withCover = list => (list || []).filter(item => getCover(item) !== '')
 
 export async function fetchMangaDashboard() {
-  return withCache('anilist:manga:dashboard:v3', TTL_DASHBOARD, async () => {
+  return withCache('anilist:manga:dashboard:v4', TTL_DASHBOARD, async () => {
     const vars = { genre: randomOf(EXPLORE_GENRES), country: randomOf(EXPLORE_COUNTRIES) }
     EXPLORE_SLICES.forEach((s, i) => { vars[`p${i}`] = Math.floor(Math.random() * s.pages) + 1 })
     const since = new Date()
     since.setMonth(since.getMonth() - 6)
     vars.since = since.getFullYear() * 10000 + (since.getMonth() + 1) * 100 + since.getDate()
-    const rail = 'type: MANGA, format_not_in: [NOVEL, MUSIC], isAdult: false'
+    const rail = `type: MANGA, format_not_in: [NOVEL, MUSIC], isAdult: false, genre_not_in: ${NOT_OFFERED}`
     const explore = EXPLORE_SLICES.map((s, i) => `
         explore${i}: Page(page: $p${i}, perPage: ${EXPLORE_PER_PAGE}) {
           media(${EXPLORE_BASE}${s.extra ? `, ${s.extra}` : ''}, sort: [${s.sort}]) { ${MEDIA_FIELDS} isAdult }

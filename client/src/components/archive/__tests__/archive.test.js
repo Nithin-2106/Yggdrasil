@@ -1,9 +1,10 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
-vi.mock('../../../utils/anilistClient', () => ({ anilistFetchCached: vi.fn() }))
+vi.mock('../../../utils/anilistClient', async load => ({ ...(await load()), anilistFetchCached: vi.fn() }))
 import { anilistFetchCached } from '../../../utils/anilistClient'
 import { TABS, readView, withView, viewKey, archiveHref, currentPage, yearRange, yearGroups, loadBatch } from '../archiveModel'
 import { anilistVariables, createAnilistSource } from '../anilistSource'
 import { mergeQueues, archiveGenre, isLongRunningShow } from '../../../pages/TmdbRealm/archiveSource'
+import { EROTIC } from '../../../utils/tmdbRules'
 import { isoDay } from '../../../pages/TmdbRealm/tmdb'
 import { midgard } from '../../../pages/Midgard/realm'
 
@@ -71,6 +72,12 @@ describe('AniList', () => {
     expect(v('popular', { year: '1990s', genre: 'Drama' })).toMatchObject({ after: 19891231, before: 20000000, genre: 'Drama' })
     expect(anilistVariables('MANGA', view(), { country: 'KR' }, 2)).toMatchObject({ type: 'MANGA', country: 'KR', page: 2, formatsNot: ['NOVEL'] })
   })
+  it('leaves erotic titles out unless their genre is chosen', () => {
+    const v = genre => anilistVariables('ANIME', view({ genre }), undefined, 1).genresNot
+    expect(v('')).toEqual(['Ecchi', 'Hentai'])
+    expect(v('Drama')).toEqual(['Ecchi', 'Hentai'])
+    expect(v('Ecchi')).toBeUndefined()
+  })
   it('makes cards, and fails when AniList is unreachable', async () => {
     const source = createAnilistSource({ mediaType: 'MANGA', types: [{ value: 'all', label: 'All' }], typeOf: () => 'Manhwa', hrefOf: id => `/i/${id}` })
     anilistFetchCached.mockResolvedValueOnce({ Page: { pageInfo: { hasNextPage: true }, media: [
@@ -81,8 +88,7 @@ describe('AniList', () => {
     expect(page).toMatchObject({ cursor: 2, done: false })
     expect(page.items).toEqual([{
       key: '1', id: 1, title: 'E', cover: { large: 'x' }, type: 'Manhwa', year: 2020, score: '8.7', detail: '12 ch', to: '/i/1',
-      // enough for a quick add to save the whole title
-      part: { realm: 'manga', id: 1, item: { id: 1, title: 'E', cover: 'x', year: 2020, genres: ['Action'], format: 'MANGA', countryOfOrigin: 'KR', episodes: undefined, chapters: 12 } },
+      part: { realm: 'manga', id: 1 },
     }])
     anilistFetchCached.mockResolvedValueOnce(null)
     await expect(source.loadPage(view(), null)).rejects.toThrow()
@@ -107,9 +113,9 @@ describe('TMDB', () => {
     // This year still ends today
     expect(p('tv', { tab: 'recent', year: String(year) })['first_air_date.lte']).toBe(today)
   })
-  it('leaves out wrestling and long-running variety shows', () => {
-    expect(tmdbSource.params('tv', view({}), 1).without_keywords).toBe('367574,221524,191498')
-    expect(tmdbSource.params('movie', view({}), 1).without_keywords).toBeUndefined()
+  it('leaves out wrestling, erotic titles and long-running variety shows', () => {
+    expect(tmdbSource.params('tv', view({}), 1).without_keywords).toBe(['367574,221524,191498', ...EROTIC].join())
+    expect(tmdbSource.params('movie', view({}), 1).without_keywords).toBe(EROTIC.join())
     const show = (first_air_date, genre_ids) => isLongRunningShow({ first_air_date, genre_ids })
     expect([show('2014-04-23', [35]), show('1995-04-15', []), show('2002-04-09', [10762])]).toEqual([true, true, true])
     // Long-running dramas, and new series TMDB hasn't given a genre yet, stay

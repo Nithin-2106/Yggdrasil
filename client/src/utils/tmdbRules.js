@@ -90,6 +90,11 @@ export const isRealmItem = (rules, item) => inRealm(rules, item) && !!item.poste
 
 export const withoutBlocked = rules => [...rules.blocked].join(',')
 
+// TMDB's keywords for erotic films and series (softcore, erotic movie,
+// eroticism, pink film, erotic drama, sexploitation and their like). What the
+// Dashboard and the Archive offer leaves them out; Search still finds them.
+export const EROTIC = [155477, 190370, 1664, 159551, 364719, 343572, 10053, 256466, 207807, 238059, 301766, 155139]
+
 /** The rules of a realm that TMDB fills, by its key. */
 export const TMDB_RULES = { drama: ASIAN, screen: ENGLISH }
 export const TMDB_REALMS = Object.keys(TMDB_RULES)

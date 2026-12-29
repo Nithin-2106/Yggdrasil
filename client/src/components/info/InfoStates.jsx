@@ -4,7 +4,6 @@ import { Link } from 'react-router-dom'
 import { themeVars } from '../featureTheme'
 import { Doorway } from './Carving'
 import { knot } from './infoFormat'
-import '@fontsource/metamorphous/400.css'
 import '../carved.css'
 import './InfoView.css'
 

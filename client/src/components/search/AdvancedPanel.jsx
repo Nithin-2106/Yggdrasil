@@ -1,10 +1,10 @@
-// The advanced choices: the same eight fields, in the same places, in every
+// The advanced choices: the same seven fields, in the same places, in every
 // realm. They work with words in the search field or on their own.
 import PopSelect from '../PopSelect'
-import { MINE, SCORES, STATUS, years } from './searchModel'
+import YearRange from './YearRange'
+import { MINE, SCORES, STATUS } from './searchModel'
 
 const one = options => [{ id: 'o', options }]
-const YEARS = years()
 
 export default function AdvancedPanel({ view, source, change, clear, chosen, adult }) {
   const type = source.typeGroups.flatMap(g => g.options).find(o => o.value === view.type)
@@ -18,8 +18,7 @@ export default function AdvancedPanel({ view, source, change, clear, chosen, adu
         <PopSelect label="Genres" multiple groups={one([{ value: '', label: 'Any genre' }, ...source.genresFor(view.type)])} value={view.genres} onChange={genres => change({ genres })} display={view.genres.join(', ') || 'Any genre'} className={view.genres.length ? 'is-set' : ''} />
         {field('status', 'Status', STATUS)}
         {field('score', 'Score', SCORES)}
-        {field('from', 'From year', [{ value: '', label: 'Any year' }, ...YEARS])}
-        {field('to', 'To year', [{ value: '', label: 'Any year' }, ...YEARS])}
+        <YearRange view={view} change={change} />
         {field('length', source.length.label, source.length.options)}
         {field('mine', 'My list', MINE)}
       </div>

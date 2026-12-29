@@ -44,14 +44,9 @@
 .pr-star { display: inline-block; width: 13px; height: 13px; margin-right: 5px; vertical-align: -1px; fill: var(--yf-gold); }
 .pr-table td.is-mine button { display: grid; place-items: center; width: 44px; height: 44px; margin-left: -4px; }
 .pr-table .score-ring { width: 42px; height: 42px; }
-.pr-plus[aria-disabled="true"] { opacity: .45; }
-.pr-plus svg { width: 15px; height: 15px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; }
-.pr-plus::before { content: ""; grid-area: 1 / 1; width: 25px; height: 25px; transform: rotate(45deg); border: 1px solid color-mix(in srgb, var(--yf-gold) 38%, transparent); }
-.pr-plus > * { grid-area: 1 / 1; }
-.yf.pr .pr-plus { color: var(--yf-muted); }
-.yf.pr .pr-plus:hover { color: var(--yf-gold); }
-.yf.pr .pr-plus.is-in { color: var(--sc); }
-.pr-plus.is-in::before { border-color: color-mix(in srgb, var(--sc) 60%, transparent); }
+.pr-rune::before { content: ""; grid-area: 1 / 1; width: 25px; height: 25px; transform: rotate(45deg); border: 1px solid color-mix(in srgb, var(--sc) 60%, transparent); }
+.pr-rune > * { grid-area: 1 / 1; }
+.yf.pr .pr-rune { color: var(--sc); }
 .pr .ip-foot { margin-top: 10px; }
 .pr-rest { display: grid; justify-items: center; gap: 10px; min-height: 44px; align-content: center; text-align: center; color: var(--yf-muted); }
 .pr-rest .ip-btn { padding: 0 24px; }

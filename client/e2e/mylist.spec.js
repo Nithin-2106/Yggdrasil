@@ -178,12 +178,12 @@ for (const { realm, path, api, id, status } of [
   })
 }
 
-// The + in a row, the smart lists and the phone's menu, the same in every realm
-for (const { realm, api, id, counter, unit, type } of [
-  { realm: 'alfheim', api: 'anime', id: 'anilistId', counter: 'episodes', unit: 'episode' },
-  { realm: 'valhalla', api: 'manga', id: 'anilistId', counter: 'chapters', unit: 'chapter', type: 'Manga' },
-  { realm: 'midgard', api: 'drama', id: 'tmdbId', counter: 'episodes', unit: 'episode', type: 'Kdrama' },
-  { realm: 'jotunheim', api: 'screen', id: 'tmdbId', counter: 'episodes', unit: 'episode' },
+// The rows, the smart lists and the phone's menu, the same in every realm
+for (const { realm, api, id, counter, type } of [
+  { realm: 'alfheim', api: 'anime', id: 'anilistId', counter: 'episodes' },
+  { realm: 'valhalla', api: 'manga', id: 'anilistId', counter: 'chapters', type: 'Manga' },
+  { realm: 'midgard', api: 'drama', id: 'tmdbId', counter: 'episodes', type: 'Kdrama' },
+  { realm: 'jotunheim', api: 'screen', id: 'tmdbId', counter: 'episodes' },
 ]) {
   const status = realm === 'valhalla' ? 'Reading' : 'Watching'
   const entries = [
@@ -191,25 +191,15 @@ for (const { realm, api, id, counter, unit, type } of [
     { title: 'Mob Psycho 100', [id]: 1005, type, status: 'Completed', rating: 6, [counter]: { current: 12, total: 12 } },
   ]
 
-  test(`${realm}: + adds one ${unit}, keeps it, and can be undone`, async ({ page, request, baseURL, signedIn }) => {
-    await seed(request, baseURL, signedIn.token, api, entries)
+  test(`${realm}: rows tell how often a title was watched, and nothing adds from them`, async ({ page, request, baseURL, signedIn }) => {
+    const again = realm === 'valhalla' ? 'rereadCount' : 'rewatchCount'
+    await seed(request, baseURL, signedIn.token, api, [entries[0], { ...entries[1], [again]: 2 }])
     await page.goto(`/${realm}?page=My+List`)
-    const row = page.getByRole('main').getByRole('row').filter({ hasText: 'Cowboy Bebop' })
-    const more = row.getByRole('button', { name: `One more ${unit} of Cowboy Bebop` })
-    await expect(row).toContainText('4 / 26')
-    // Two quick presses both count
-    await more.click()
-    await more.click()
-    await expect(row).toContainText('6 / 26')
-    await page.getByRole('button', { name: 'Undo' }).click()
-    await expect(row).toContainText('5 / 26')
-    await expect(page.getByRole('button', { name: `One more ${unit} of Mob Psycho 100` })).toHaveCount(0)
-    await expect(async () => {
-      const res = await request.get(`${baseURL}/api/media/${api}`, { headers: { Authorization: `Bearer ${signedIn.token}` } })
-      expect((await res.json()).find(e => e.title === 'Cowboy Bebop')[counter].current).toBe(5)
-    }).toPass({ timeout: 10000 })
-    await page.reload()
-    await expect(row).toContainText('5 / 26')
+    const row = title => page.getByRole('main').getByRole('row').filter({ hasText: title })
+    await expect(row('Cowboy Bebop')).toContainText('4 / 26')
+    await expect(row('Cowboy Bebop')).toContainText('1×')
+    await expect(row('Mob Psycho 100')).toContainText('3×')
+    await expect(page.getByRole('button', { name: /^One more/ })).toHaveCount(0)
   })
 
   test(`${realm}: a smart list is made, shown and cleared; phones have it under More`, async ({ page, request, baseURL, signedIn }) => {

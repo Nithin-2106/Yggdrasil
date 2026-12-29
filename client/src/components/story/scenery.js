@@ -58,28 +58,6 @@ const LANDMARK = {
 }
 
 // ── Sky, moon and sea ────────────────────────────────────────────────────────
-// Jörmungandr, asleep under the voyage: a tapering body, ribbed and finned
-function serpent(W, H, hz, phone, color) {
-  const y0 = hz + (phone ? 120 : 210), y1 = H - (phone ? 330 : 250)
-  if (y1 - y0 < 260) return ''
-  // More bends in a longer sea, so the body keeps its shape
-  const rows = Math.max(1, (y1 - y0) / (phone ? 1250 : 900))
-  const at = t => [W / 2 + Math.sin(t * (phone ? 13 : 6.7) * rows + .5) * W * (phone ? .47 : .44), y0 + (y1 - y0) * t + Math.cos(t * (phone ? 26 : 14.8) * rows) * 18]
-  const N = Math.min(700, Math.round((phone ? 260 : 200) * rows)), left = [], right = [], step = .4 / N
-  let ribs = '', fins = ''
-  for (let i = 0; i <= N; i++) {
-    const t = i / N, [x, y] = at(t), [x2, y2] = at(t + step), a = Math.atan2(y2 - y, x2 - x)
-    const w = (phone ? 20 : 36) * Math.min(1, t * 3.2 * rows) * (t > .9 ? 1 - (t - .9) * (phone ? 9.9 : 4.2) : 1), nx = -Math.sin(a), ny = Math.cos(a), c = Math.cos(a), s = Math.sin(a)
-    left.push(`${f1(x + nx * w)} ${f1(y + ny * w)}`)
-    right.unshift(`${f1(x - nx * w)} ${f1(y - ny * w)}`)
-    if (i % 2 && t > .05) ribs += `M${f1(x + nx * w * .9)} ${f1(y + ny * w * .9)}Q${f1(x + c * 9)} ${f1(y + s * 9)} ${f1(x - nx * w * .9)} ${f1(y - ny * w * .9)}`
-    if (i % 6 === 0 && t > .12 && t < .95) fins += `M${f1(x - nx * w)} ${f1(y - ny * w)}l${f1(-nx * 13 - c * 11)} ${f1(-ny * 13 - s * 11)}l${f1(c * 20)} ${f1(s * 20)}Z`
-  }
-  const [hx, hy] = at(1), [px, py] = at(1 - 2 / N), turn = Math.atan2(hy - py, hx - px) * 180 / Math.PI, flip = Math.abs(turn) > 90 ? -1.1 : 1.1
-  const head = phone ? '' : `<g transform="translate(${f1(hx)} ${f1(hy)}) rotate(${f1(turn)}) scale(1.1 ${flip})"><path d="M-22 -30C4 -46 34 -34 52 -18L100 -8L104 2L84 5L98 14L60 24C34 36 2 38 -22 28L-6 0Z" fill="${color}" opacity=".13"/><path d="M-6 -36L-34 -58L10 -40M10 -38L-6 -64L30 -34" fill="${color}" opacity=".1"/><path d="M30 -13Q40 -20 50 -10" fill="none" stroke="#ffd98a" stroke-width="2.6" stroke-linecap="round" opacity=".55"/><circle cx="90" cy="-4" r="2" fill="${color}" opacity=".3"/></g>`
-  return `<g fill="${color}" opacity=".085"><path d="M${[...left, ...right].join('L')}Z"/><path d="${fins}"/></g><path d="${ribs}" fill="none" stroke="${color}" stroke-width="1.3" opacity=".09"/>${head}`
-}
-
 /** hz: how far down the horizon lies; top: the height the realm's bar covers */
 export function drawSky(realm, W, H, hz, top) {
   const Q = PALETTE[realm], E = Q.edge, phone = W < PHONE, narrow = !phone && W < 1100, r = random(11)
@@ -100,7 +78,7 @@ export function drawSky(realm, W, H, hz, top) {
   }
   return `<defs><linearGradient id="sm-sk" x2="0" y2="1">${stops(Q.sky, [0, .55, 1])}</linearGradient><linearGradient id="sm-se" x2="0" y2="1">${stops(Q.sea, [0, .1, .42, 1])}</linearGradient>${fade('radialGradient id="sm-mo"', '#f5f0da', [[.2, .5], [.45, .14], [1, 0]])}<radialGradient id="sm-ms" cx=".38" cy=".35"><stop stop-color="#fffbe9"/><stop offset="1" stop-color="#d9cfab"/></radialGradient><linearGradient id="sm-au" x2="0" y2="1"><stop stop-color="${Q.lights}" stop-opacity="0"/><stop offset=".8" stop-color="${Q.lights}" stop-opacity=".36"/><stop offset=".94" stop-color="#f2fff9" stop-opacity=".26"/><stop offset="1" stop-color="${Q.lights}" stop-opacity="0"/></linearGradient>${fade('radialGradient id="sm-ml"', '#fff3cf', [[0, .26], [1, 0]])}</defs>`
     + `<rect width="${W}" height="${hz}" fill="url(#sm-sk)"/><g fill="#eef5ff">${stars}</g>${lights}<circle cx="${mx}" cy="${my}" r="${mr * 4.6}" fill="url(#sm-mo)"/><circle cx="${mx}" cy="${my}" r="${mr * 1.9}" fill="none" stroke="#f4efd8" opacity=".12"/><circle cx="${mx}" cy="${my}" r="${mr}" fill="url(#sm-ms)"/><g fill="#c9be97" opacity=".5"><ellipse cx="${mx - mr * .3}" cy="${my - mr * .25}" rx="${mr * .24}" ry="${mr * .2}"/><circle cx="${mx + mr * .35}" cy="${my + mr * .2}" r="${mr * .16}"/><circle cx="${mx + mr * .1}" cy="${my - mr * .55}" r="${mr * .09}"/><ellipse cx="${mx - mr * .1}" cy="${my + mr * .5}" rx="${mr * .2}" ry="${mr * .12}"/></g>`
-    + `<rect y="${hz}" width="${W}" height="${H - hz}" fill="url(#sm-se)"/><ellipse cx="${mx}" cy="${hz + 130}" rx="${phone ? 120 : 240}" ry="230" fill="url(#sm-ml)"/>${serpent(W, H, hz, phone, E)}<g stroke="#fff0c9" stroke-width="1.7" stroke-linecap="round">${glitter}</g><g fill="none" stroke="${E}" stroke-width="1.2" stroke-linecap="round">${waves}</g>`
+    + `<rect y="${hz}" width="${W}" height="${H - hz}" fill="url(#sm-se)"/><ellipse cx="${mx}" cy="${hz + 130}" rx="${phone ? 120 : 240}" ry="230" fill="url(#sm-ml)"/><g stroke="#fff0c9" stroke-width="1.7" stroke-linecap="round">${glitter}</g><g fill="none" stroke="${E}" stroke-width="1.2" stroke-linecap="round">${waves}</g>`
 }
 
 // ── The land, in three layers ────────────────────────────────────────────────
@@ -203,11 +181,9 @@ export function drawIsle({ seed, width, pad, kind, lit, flag }) {
 /** The gradients the isles use, once for the whole map. */
 export const isleDefs = realm => `${fade('radialGradient id="sm-glow"', '#ffc861', [[0, .55], [1, 0]])}<linearGradient id="sm-stone" x2="0" y2="1">${stops(PALETTE[realm].stone, [0, .55, 1])}</linearGradient>${fade('linearGradient id="sm-shade" x2="0" y2="1"', '#02070c', [[0, 0], [1, .65]])}`
 
-/** What fills open water at the end of the last row: a compass, or on a phone the serpent's back. */
-export function drawOpenWater(realm, phone) {
-  const Q = PALETTE[realm]
-  if (!phone) return `<g fill="none" stroke="var(--edge)" opacity=".42"><circle r="62"/><circle r="56" stroke-dasharray="1 7" stroke-width="3"/>${[45, 0].map(o => [0, 90, 180, 270].map(a => `<path transform="rotate(${a + o})" d="M0 ${o ? -48 : -82}L${o ? 6 : 9} ${o ? -10 : -12}L0 0L${o ? -6 : -9} ${o ? -10 : -12}ZM0 ${o ? -48 : -82}V0" fill="var(--dark)"/>`).join('')).join('')}<circle r="5" fill="var(--edge)"/></g>`
-  return `<g transform="scale(.9)" opacity=".85"><g fill="${Q.stone[0]}" stroke="${Q.edge}" stroke-width="1.2"><path d="M-62 22C-58 -4 -34 -4 -30 22H-39C-41 8 -51 8 -53 22Z"/><path d="M-22 22C-18 -16 14 -16 18 22H7C5 -3 -9 -3 -11 22Z"/><path d="M27 22C27 0 30 -22 44 -32C52 -37 64 -33 72 -25L60 -22L68 -18C60 -16 54 -19 50 -21C42 -12 40 4 40 22Z"/></g><circle cx="55" cy="-28" r="1.8" fill="#ffd98a"/><path d="M-70 23Q-46 28 -20 23T24 23T50 23M-50 31Q-20 35 8 31T44 31" fill="none" stroke="${Q.edge}" stroke-width="1.2" opacity=".6"/></g>`
+/** What fills open water at the end of the last row: a compass. */
+export function drawOpenWater() {
+  return `<g fill="none" stroke="var(--edge)" opacity=".42"><circle r="62"/><circle r="56" stroke-dasharray="1 7" stroke-width="3"/>${[45, 0].map(o => [0, 90, 180, 270].map(a => `<path transform="rotate(${a + o})" d="M0 ${o ? -48 : -82}L${o ? 6 : 9} ${o ? -10 : -12}L0 0L${o ? -6 : -9} ${o ? -10 : -12}ZM0 ${o ? -48 : -82}V0" fill="var(--dark)"/>`).join('')).join('')}<circle r="5" fill="var(--edge)"/></g>`
 }
 
 // ── Weather ──────────────────────────────────────────────────────────────────

@@ -322,6 +322,7 @@ export function tmdbResponse(params) {
   const ok = body => ({ status: 200, body })
   const notFound = { status: 404, body: { success: false, status_code: 34, status_message: 'The resource you requested could not be found.' } }
 
+  if (path.startsWith('discover/') && q.with_keywords) return ok(listPage([], q)) // none of these is an erotic title
   if ((m = path.match(/^discover\/(tv|movie)$/))) return ok(discover(m[1], q))
   if ((m = path.match(/^trending\/(tv|movie)\/(day|week)$/))) return ok(listPage(rotate(m[1] === 'movie' ? allMovies() : allTv(), m[2]), q))
   if ((m = path.match(/^search\/(tv|movie|person)$/))) {

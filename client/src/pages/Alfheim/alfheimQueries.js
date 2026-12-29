@@ -4,7 +4,7 @@
 // (several Page/Media blocks under aliases in a single query), cached in
 // memory only: the id lists come from a personal list, so nothing is
 // written to localStorage.
-import { anilistFetchCached } from '../../utils/anilistClient'
+import { anilistFetchCached, isOffered } from '../../utils/anilistClient'
 
 const CARD_FIELDS = `
   id
@@ -88,7 +88,7 @@ export async function fetchRecommendations(seedIds) {
   return seeds.map(seedId => ({
     seedId,
     items: (byId.get(seedId)?.recommendations?.nodes || [])
-      .filter(n => n?.mediaRecommendation && !n.mediaRecommendation.isAdult && (n.rating ?? 0) > 0)
+      .filter(n => n?.mediaRecommendation && !n.mediaRecommendation.isAdult && isOffered(n.mediaRecommendation) && (n.rating ?? 0) > 0)
       .map(n => n.mediaRecommendation),
   }))
 }

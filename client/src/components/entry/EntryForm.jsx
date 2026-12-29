@@ -9,7 +9,7 @@
 //   platName, setPlatName, platUrl, setPlatUrl, addPlat, removePlat, tagEntries
 //   signedOut, signIn, saving, deleting, confirmDelete, requestClose, save, remove
 // kit: { look, statuses, unit: 'Episode', units: 'episodes', done: 'watched',
-//        again: 'Times rewatched', on: 'Where you watch it', half, review }
+//        again: 'Times watched', on: 'Where you watch it', half, review }
 // kinds / season: a realm's own choices, as [{ label, value, options, onChange }]
 import { useId, useRef } from 'react'
 import { createPortal } from 'react-dom'
@@ -83,7 +83,7 @@ export default function EntryForm({ f, kit, kinds = [], season }) {
   // selection dragged out of the window doesn't dismiss it
   const pressed = useRef(false)
   const [times, setTimes] = f.times
-  const again = Number(times) || 0
+  const again = Number(times) || 0 // repeats after the first time
   // On a phone the fixed strip is only the cover and title
   const phone = useMediaQuery('(max-width: 860px)')
   const choices = kinds.map(k => <Choice key={k.label} {...k} />)
@@ -142,7 +142,7 @@ export default function EntryForm({ f, kit, kinds = [], season }) {
                 <div className="ef-field" role="group" aria-labelledby={id('again')}><span id={id('again')}>{kit.again}</span>
                   <div className="ef-count">
                     <button type="button" onClick={() => setTimes(again - 1)} disabled={again <= 0} aria-label="One less">−</button>
-                    <output>{again}</output>
+                    <output>{again + 1}</output>
                     <button type="button" onClick={() => setTimes(again + 1)} aria-label="One more">+</button>
                   </div>
                 </div>

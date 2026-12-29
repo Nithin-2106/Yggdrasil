@@ -1,7 +1,7 @@
 /* My List before you sign in (ListGate): the same hall as the list itself. */
 .lg-hall { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.05fr); }
 .lg-say { display: grid; justify-items: center; align-content: center; gap: 8px; padding: 48px 40px; text-align: center; }
-.lg h2 { font: 400 28px/1.3 "Metamorphous", Georgia, serif; color: var(--yf-text); }
+.lg h2 { font: 700 28px/1.3 "Cinzel Decorative", "Cinzel", Georgia, serif; color: var(--yf-text); }
 .lg-say > p { max-width: 38ch; font-size: 16.5px; line-height: 1.55; text-wrap: balance; }
 .lg-say small { font-size: 13.5px; color: var(--yf-dim); }
 .lg-ways { display: flex; flex-wrap: wrap; justify-content: center; gap: 12px; margin: 14px 0 6px; }
@@ -11,9 +11,11 @@
 .lg-what li { display: grid; grid-template-columns: 172px minmax(0, 1fr); align-items: center; justify-items: center; gap: 24px; min-height: 124px; padding: 18px 32px; }
 .lg-what li + li { border-top: 1px solid var(--ml-line); }
 .lg-what li > div { justify-self: start; }
-.lg h3 { margin: 0 0 3px; font: 400 18px/1.35 "Metamorphous", Georgia, serif; color: var(--yf-gold); }
+.lg h3 { margin: 0 0 3px; font: 700 18px/1.35 "Cinzel Decorative", "Cinzel", Georgia, serif; color: var(--yf-gold); }
 .lg-what p { font-size: 15px; line-height: 1.5; text-wrap: pretty; }
-.lg .ml-serpent { width: 100%; max-width: none; height: auto; --sc: var(--yf-accent); }
+.lg-going { display: grid; justify-items: center; gap: 9px; width: 100%; max-width: 130px; }
+.lg-going > b { font-size: 19px; color: var(--yf-text); }
+.lg .ml-bar { width: 100%; height: 6px; }
 .lg .score-ring { width: 84px; height: 84px; }
 .lg-marks { display: flex; gap: 11px; }
 .lg-marks i { display: grid; place-items: center; width: 25px; height: 25px; isolation: isolate; position: relative; font: 400 15px/1 var(--ml-rune); color: var(--sc); }

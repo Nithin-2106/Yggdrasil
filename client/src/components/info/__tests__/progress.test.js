@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, afterEach, beforeEach } from 'vitest'
-import { placeAt, placeIn, placePatch, seasonAt, stepTo, watchedIn } from '../progress'
+import { placeAt, placeIn, placePatch, seasonAt, watchedIn } from '../progress'
 import { howMany, serviceRows, votes } from '../infoFormat'
 import { today } from '../../story/storyModel'
 
@@ -15,19 +15,6 @@ describe('your place in a title', () => {
     expect(placeIn(SHOW, watching(8, 2))).toMatchObject({ current: 8, total: 26, season: 2, pct: 50 })
     expect(placeIn(SHOW, watching(18))).toMatchObject({ current: 18, total: 36, season: null, pct: 50 })
     expect(placeIn({ counter: 'chapters', total: null }, { chapters: { current: 45.5 } })).toMatchObject({ current: 45.5, total: null, pct: null })
-  })
-
-  it('steps on into the next season and back into the one before', () => {
-    expect(stepTo(SHOW, watching(10, 1), 1)).toEqual({ season: 2, at: 1 })
-    expect(stepTo(SHOW, watching(0, 2), -1)).toEqual({ season: 1, at: 10 })
-    expect(stepTo(SHOW, watching(26, 2), 1)).toBeNull()
-    expect(stepTo(SHOW, watching(0), -1)).toBeNull()
-  })
-
-  it('steps to whole chapters from a half', () => {
-    const manga = { counter: 'chapters', active: 'Reading', total: null }
-    expect(stepTo(manga, { chapters: { current: 45.5 } }, 1).at).toBe(46)
-    expect(stepTo(manga, { chapters: { current: 45.5 } }, -1).at).toBe(45)
   })
 })
 

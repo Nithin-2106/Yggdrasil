@@ -2,14 +2,12 @@
 // a heading sorts by it. On a narrow screen a row folds up into a small card.
 import { useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { workKey } from './useWorkList'
 import { useMediaQuery } from '../../hooks/useMediaQuery'
 import SerpentScore from '../score/SerpentScore'
 import { Card } from '../info/Carving'
 import { GROUPS, nextSort, sorted } from './works'
 
 const Star = () => <svg className="pr-star" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.5l2.9 6.2 6.8.8-5 4.6 1.3 6.7L12 17.5l-6 3.3 1.3-6.7-5-4.6 6.8-.8z" /></svg>
-const Plus = () => <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 2.5v11M2.5 8h11" /></svg>
 const Arrow = ({ dir }) => <svg viewBox="0 0 10 6" aria-hidden="true" className={dir > 0 ? 'is-up' : dir < 0 ? 'is-down' : undefined}><path d="M1 1l4 4 4-4" /></svg>
 
 const Roles = ({ roles }) => roles.map((r, i) => (
@@ -19,16 +17,12 @@ const Roles = ({ roles }) => roles.map((r, i) => (
   </span>
 ))
 
-/** Your score, your status, or a + to plan it. list: see ProfileView.jsx */
+/** Your score, or your status. list: see ProfileView.jsx */
 function Mine({ work, entry, list }) {
   const { title } = work
   if (entry?.rating) return <button type="button" onClick={() => list.onEdit(entry)} aria-label={`My score for ${title}: ${entry.rating}. Edit it`}><SerpentScore rating={entry.rating} /></button>
-  if (entry) return <button type="button" className="pr-plus is-in" onClick={() => list.onEdit(entry)} aria-label={`${title}: ${entry.status}. Edit it`}><i aria-hidden="true">{list.STATUS_CONFIG[entry.status]?.rune}</i></button>
-  // "Add" is never offered for one that may be on your list already
-  // (nor for one that belongs in another realm)
-  if (!list.ready || work.foreign) return null
-  const busy = list.adding.has(workKey(work))
-  return <button type="button" className="pr-plus" aria-disabled={busy} onClick={() => !busy && list.onAdd(work)} aria-label={`Add ${title} to ${list.plan}`}><Plus /></button>
+  if (entry) return <button type="button" className="pr-rune" onClick={() => list.onEdit(entry)} aria-label={`${title}: ${entry.status}. Edit it`}><i aria-hidden="true">{list.STATUS_CONFIG[entry.status]?.rune}</i></button>
+  return null
 }
 
 function Row({ work: w, entry, list, look: { C, Emblem }, unit, roles, lengths }) {

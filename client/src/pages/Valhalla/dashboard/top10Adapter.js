@@ -37,7 +37,6 @@ export const VAL_TOP10 = {
     format:     detectMangaFormat(item),
   }),
   cardTone:  (entry, C) => (entry.type ? (TYPE_COLOR[entry.type] || C.primary) : C.textDim),
-  cardBadge: entry => (entry.type ? { text: entry.type } : null),
   PosterLink, Cover,
   // null from searchManga: AniList unreachable, which is not "no results"
   search: async q => {

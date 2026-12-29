@@ -3,9 +3,9 @@
 import { safeFetch } from '../../../utils/tmdbSearch'
 import { withCache, Uncached } from '../../../utils/apiCache'
 import { EXPLORE_COUNT } from '../../../utils/explorePick'
-import { ASIAN, isRealmItem, withoutBlocked, itemKey } from '../../../utils/tmdbRules'
+import { ASIAN, EROTIC, isRealmItem, withoutBlocked, itemKey } from '../../../utils/tmdbRules'
 import { itemDate } from '../entryShared'
-import { loadExplorePool, isoDay } from '../tmdb'
+import { eroticKeys, loadExplorePool, isoDay } from '../tmdb'
 
 const TMDB_BASE  = '/api/tmdb'
 
@@ -18,7 +18,7 @@ const TMDB_TIMEOUT = 8000
 const tmdbList = (path, query) =>
   safeFetch(`${TMDB_BASE}?path=${path}&${query}`, TMDB_TIMEOUT)
     .then(d => d.results || [])
-const discover = (query, kind = 'tv') => tmdbList(`discover/${kind}`, query)
+const discover = (query, kind = 'tv') => tmdbList(`discover/${kind}`, `without_keywords=${EROTIC}&${query}`)
 
 async function settledResults(promises) {
   const settled = await Promise.allSettled(promises)
@@ -55,15 +55,15 @@ const byPopularity = (a, b) => (b.popularity || 0) - (a.popularity || 0)
 const newestFirst = (a, b) => itemDate(b).localeCompare(itemDate(a))
 const RAIL_SIZE = 45
 
-// Midgard's rails hold series. TMDB's chart is global, so several pages are
-// read; if it still yields only a handful, popular dramas that first aired
-// in the last ~60 days top it up.
+// Midgard's rails hold series. TMDB's chart is global and holds few of them,
+// so the ones people follow now among the last half year's new dramas come
+// after the chart's own.
 async function asianTrending(valid) {
   let list = dedupe(await settledResults([1, 2, 3, 4, 5, 6].map(page => tmdbList('trending/tv/week', `page=${page}`)))).filter(valid)
-  if (list.length < 12) {
-    const extra = await settledResults(ASIAN.languages.map(lang =>
-      discover(`with_original_language=${lang}&first_air_date.gte=${isoDay(-60)}&first_air_date.lte=${isoDay()}&sort_by=popularity.desc`)
-    )).catch(() => [])
+  if (list.length < RAIL_SIZE) {
+    const extra = await settledResults(ASIAN.languages.flatMap(lang => [1, 2].map(page =>
+      discover(`with_original_language=${lang}&first_air_date.gte=${isoDay(-180)}&first_air_date.lte=${isoDay()}&without_genres=${withoutBlocked(ASIAN)}&sort_by=popularity.desc&page=${page}`)
+    ))).catch(() => [])
     list = dedupe([...list, ...extra.filter(valid).sort(byPopularity)])
   }
   return list
@@ -118,13 +118,15 @@ export function createRails(rules) {
   const valid = item => isRealmItem(rules, item)
   const asian = rules === ASIAN
   // Trending: TMDB's weekly chart, kept to the realm's titles
-  const loadTrending = () => cachedRail(`tmdb:dash:${rules.cachePart}trending-week`, async () =>
-    (await (asian ? asianTrending : englishTrending)(valid)).slice(0, RAIL_SIZE))
-  const loadRecentlyReleased = () => cachedRail(`tmdb:dash:${rules.cachePart}recent`, async () =>
+  const loadTrending = () => cachedRail(`tmdb:dash:${rules.cachePart}trending-week:v2`, async () => {
+    const erotic = await eroticKeys(rules)
+    return (await (asian ? asianTrending : englishTrending)(item => valid(item) && !erotic.has(itemKey(item)))).slice(0, RAIL_SIZE)
+  })
+  const loadRecentlyReleased = () => cachedRail(`tmdb:dash:${rules.cachePart}recent:v2`, async () =>
     (await (asian ? asianRecent : englishRecent)(valid, rules)).slice(0, RAIL_SIZE))
   // A kept list can be from yesterday: what came out since is no longer coming
   const loadComingSoon = async () =>
-    (await cachedRail(`tmdb:dash:${rules.cachePart}coming`, () => comingSoon(valid, rules))).filter(item => itemDate(item) >= isoDay())
+    (await cachedRail(`tmdb:dash:${rules.cachePart}coming:v2`, () => comingSoon(valid, rules))).filter(item => itemDate(item) >= isoDay())
   // Explore's pool (tmdb.js, loadExplorePool), minus what Trending and
   // Recently Released already show
   const loadExplore = async () => {

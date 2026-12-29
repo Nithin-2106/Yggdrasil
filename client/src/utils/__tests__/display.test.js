@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { relativeTime, ratingColor, ratingLabel, storedAnilistPosterProps, tmdbPosterProps, anilistPosterProps } from '../display'
+import { relativeTime, ratingLabel, storedAnilistPosterProps, tmdbPosterProps, anilistPosterProps } from '../display'
 
 const NOW = new Date('2026-12-19T12:00:00Z').getTime()
 
@@ -13,14 +13,9 @@ describe('relativeTime', () => {
   })
 })
 
-describe('ratingColor', () => {
+describe('ratingLabel', () => {
   it('uses one scale for every realm', () => {
-    expect(ratingColor(9.5)).toBe('#F3C969')
-    expect(ratingColor(8)).toBe('#6EE7A8')
-    expect(ratingColor(7.5)).toBe('#7CC4FF')
-    expect(ratingColor(3)).toBe('#FF8A8A')
-    expect(ratingColor(null)).toBeNull()
-    expect(ratingLabel(9)).toBe('Masterpiece')
+    expect([9.5, 8, 7.5, 5, 3, null].map(ratingLabel)).toEqual(['Masterpiece', 'Great', 'Good', 'Fine', 'Poor', ''])
   })
 })
 

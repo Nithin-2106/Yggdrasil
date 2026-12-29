@@ -1,6 +1,6 @@
 // Your page: your shield above the high seat of your hall and what you've
-// gathered in numbers. Under it, what you're in the middle of and did lately,
-// the doors to the four realms, your Top 10s, and the way to all that is yours.
+// gathered in numbers. Under it, the doors to the four realms, what you're in
+// the middle of and did lately, your Top 10s, and the way to all that is yours.
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import axios from 'axios'
@@ -148,7 +148,7 @@ function UnderWay({ titles }) {
             )
           })}
         </ul>
-      ) : <p className="ip-note">Nothing under way just now. Step through a door below and begin something.</p>}
+      ) : <p className="ip-note">Nothing under way just now. Step through a door above and begin something.</p>}
     </Card>
   )
 }
@@ -243,13 +243,13 @@ export default function ProfileView() {
       <Roof />
       <div className="hs-hall">
         {settled && all.length > 0 && <Sums entries={all} />}
+        <Realms title="Your realms" about={k => listed(k, lists[k])} />
         {settled && all.length > 0 && (
           <div className="hs-cols">
             <UnderWay titles={now} />
             {lately !== false && lately !== null && <Lately titles={last} />}
           </div>
         )}
-        <Realms title="Your realms" about={k => listed(k, lists[k])} />
         <div className="hs-cols">
           <Favourites />
           <div className="hs-stack">

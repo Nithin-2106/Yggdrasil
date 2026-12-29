@@ -149,10 +149,6 @@ describe('creditWorks', () => {
     expect(by('tv:2').roles[0].name).toBe('As themselves, guest')
     expect(creditWorks(null, () => ({}), () => ({}))).toEqual([])
   })
-  it('marks the titles that belong in another realm', () => {
-    const marked = creditWorks(person, () => ({}), () => ({}), item => item.id !== 5)
-    expect(marked.filter(r => r.foreign).map(r => r.key)).toEqual(['movie:5'])
-  })
   it('gives no score on a handful of votes, and leaves talk shows out of what they are known for', () => {
     expect([by('tv:1').score, by('movie:1').score]).toEqual(['7.8', null])
     expect(bestKnown(rows)[0].key).toBe('tv:1')

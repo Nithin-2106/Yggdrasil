@@ -24,7 +24,7 @@ const today = () => { const d = new Date(); return { year: d.getFullYear(), mont
 const SEASON = { WINTER: 'Winter', SPRING: 'Spring', SUMMER: 'Summer', FALL: 'Fall' }
 const seasonOf = m => (m.season && m.seasonYear ? `${SEASON[m.season]} ${m.seasonYear}` : '')
 
-// Explore: eight titles drawn from a broad pool (utils/explorePick): one per
+// Explore: five titles drawn from a broad pool (utils/explorePick): one per
 // franchise, nothing you have or a sequel of it, and none again until the
 // whole pool has been shown. Kept for the tab.
 const exploreKeys = m => franchiseKeys(m.title?.english, m.title?.romaji)

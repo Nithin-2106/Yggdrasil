@@ -3,7 +3,7 @@
    phone. Colours come from the realm (--yf-*, featureTheme.js). */
 .ip {
   --ip-line: color-mix(in srgb, var(--yf-gold) 13%, transparent);
-  --ip-head: "Metamorphous", "Cinzel", Georgia, serif;
+  --ip-head: "Cinzel Decorative", "Cinzel", Georgia, serif;
   --ip-caps: "Cinzel", Georgia, serif;
   --ip-rune: "Segoe UI Historic", "Noto Sans Runic", serif;
   --ip-black: #07080c;
@@ -23,16 +23,20 @@
 
 .ip-page { position: relative; max-width: 1312px; margin: 0 auto; display: grid; grid-template-columns: 232px minmax(0, 1fr) 296px; gap: 28px; align-items: start; }
 .ip-col { display: grid; gap: 20px; min-width: 0; }
-/* the sides stay in view while the middle scrolls; one taller than the
-   screen stops at its own end (--ip-h is its height) */
-.ip-side { position: sticky; top: min(calc(var(--ip-top) + 14px), calc(100vh - var(--ip-h, 0px) - 18px)); }
+/* the sides stay put while the middle scrolls; one taller than the window
+   scrolls by itself. The padding leaves room for what stands out of a box. */
+.ip-side { --from: calc(var(--ip-top) + 30px); position: sticky; top: var(--from); max-height: calc(100vh - var(--from)); box-sizing: border-box; min-width: 0; margin: -14px -12px -96px; padding: 14px 12px 20px; overflow: hidden auto; scrollbar-width: none; }
+.ip-side::-webkit-scrollbar { display: none; }
+.ip-side[data-below] { -webkit-mask: linear-gradient(#000 calc(100% - 54px), transparent); mask: linear-gradient(#000 calc(100% - 54px), transparent); }
+.ip-side[data-above] { -webkit-mask: linear-gradient(transparent, #000 40px); mask: linear-gradient(transparent, #000 40px); }
+.ip-side[data-above][data-below] { -webkit-mask: linear-gradient(transparent, #000 40px calc(100% - 54px), transparent); mask: linear-gradient(transparent, #000 40px calc(100% - 54px), transparent); }
 
 /* ── One box, used for everything ──────────────────────────────────────────── */
 .ip-card { position: relative; min-width: 0; padding: 18px 20px; border-radius: 5px; background: var(--ip-wood); box-shadow: var(--ip-edge); }
 .ip-h { position: relative; display: flex; align-items: center; gap: 10px; min-height: 52px; margin: -18px -20px 12px; padding: 4px 20px 0; }
 .ip-h::after, .ip-rule { content: ""; height: 10px; opacity: .62; background: var(--ip-knot) left center / 24px 10px repeat-x; -webkit-mask: linear-gradient(90deg, #000 45%, transparent); mask: linear-gradient(90deg, #000 45%, transparent); }
 .ip-h::after { position: absolute; left: 20px; right: 20px; bottom: -4px; }
-.ip-h h2 { display: flex; align-items: center; min-width: 0; font: 400 17px/1.3 var(--ip-head); color: var(--yf-text); }
+.ip-h h2 { display: flex; align-items: center; min-width: 0; font: 700 17px/1.3 var(--ip-head); color: var(--yf-text); }
 .ip-h > small { font-size: 13px; color: var(--yf-dim); }
 .ip-h > .is-end { margin-left: auto; flex: none; }
 .ip-stone { position: relative; flex: none; display: grid; place-items: center; width: 28px; height: 28px; margin: 0 12px 0 -2px; font: 400 13px/1 var(--ip-rune); color: var(--yf-gold); }
@@ -74,7 +78,7 @@
 .ip-scores b { display: block; font-size: 22px; line-height: 1.2; color: var(--yf-text); }
 .ip-scores b em { font-style: normal; font-weight: 400; font-size: 14px; color: var(--yf-dim); }
 .ip-scores small { display: block; font-size: 13px; line-height: 1.35; color: var(--yf-muted); }
-.ip-scores .ip-word { font: 400 20px/1.3 var(--ip-head); }
+.ip-scores .ip-word { font: 700 20px/1.3 var(--ip-head); }
 .ip-scores .score-ring { flex: none; width: 54px; height: 54px; }
 
 /* ── What you can do ───────────────────────────────────────────────────────── */
@@ -97,7 +101,7 @@
 .ip-failed { display: grid; gap: 10px; font-size: 14px; color: var(--yf-red); text-align: center; }
 
 /* ── Tabs: runes on a beam, a jewel under the open one ─────────────────────── */
-.ip-tabs { position: sticky; top: calc(var(--ip-top) + 2px); z-index: 10; display: flex; gap: 4px; overflow: auto hidden; scrollbar-width: none; border-radius: 3px; background: repeating-linear-gradient(90deg, rgba(0, 0, 0, .2) 0 1px, transparent 1px 74px), var(--yf-surface); box-shadow: var(--ip-edge); }
+.ip-tabs { position: sticky; top: calc(var(--ip-top) - 3px); z-index: 10; display: flex; gap: 4px; overflow: auto hidden; scrollbar-width: none; border-radius: 3px; background: repeating-linear-gradient(90deg, rgba(0, 0, 0, .2) 0 1px, transparent 1px 74px), var(--yf-surface); box-shadow: var(--ip-edge); }
 .ip-tabs::-webkit-scrollbar { display: none; }
 .ip .ip-tabs button { position: relative; flex: none; display: flex; align-items: center; gap: 8px; min-height: 52px; padding: 0 15px; font: 700 14px/1.2 var(--ip-caps); letter-spacing: .02em; color: var(--yf-muted); }
 .ip .ip-tabs button:focus-visible { outline-offset: -3px; }
@@ -143,21 +147,15 @@
 .ip-ledger + .ip-foot { margin-top: 20px; }
 .ip-status { display: flex; align-items: center; font-weight: 600; font-size: 16px; }
 .ip-status .ip-stone { margin-right: 10px; color: var(--sc); }
-.ip-status b { font: 400 18px/1.3 var(--ip-head); color: var(--sc); }
+.ip-status b { font: 700 18px/1.3 var(--ip-head); color: var(--sc); }
 .ip-status > :last-child:not(b) { margin-left: auto; }
 .ip-worm { display: block; width: 100%; height: auto; margin: 8px 0 12px; overflow: visible; }
 .ip-worm .is-groove { fill: none; stroke: color-mix(in srgb, var(--sc) 30%, transparent); stroke-width: 1.6; }
 .ip-worm .is-skin { fill: color-mix(in srgb, var(--sc) 66%, var(--yf-surface)); }
 .ip-worm .is-head { fill: var(--sc); }
-.ip-step { display: grid; grid-template-columns: 46px minmax(0, 1fr) 46px; margin-top: 12px; text-align: center; border: 1px solid color-mix(in srgb, var(--yf-gold) 28%, transparent); border-radius: 4px; background: rgba(0, 0, 0, .22); }
-.ip-worm + .ip-step { margin-top: 0; }
-.ip-step > * + * { border-left: 1px solid color-mix(in srgb, var(--yf-gold) 20%, transparent) !important; }
-.ip .ip-step button { min-height: 46px; font-size: 21px; line-height: 1; }
-.ip .ip-step button:hover { color: var(--yf-gold); }
-.ip .ip-step button:disabled { opacity: .3; color: inherit; cursor: default; }
-.ip-step > span { display: grid; place-content: center; padding: 3px 4px; font-size: 14.5px; line-height: 1.35; white-space: nowrap; }
-.ip-step b { font-size: 16px; }
-.ip-step small { font-size: 12.5px; color: var(--yf-dim); }
+.ip-place { margin-top: 10px; font-size: 15px; color: var(--yf-muted); }
+.ip-worm + .ip-place { margin-top: 0; }
+.ip-place b { font-size: 17px; color: var(--yf-text); }
 .ip-when { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 16px !important; font-size: 14px; }
 .ip-when dt { font-size: 13px; color: var(--yf-dim); }
 .ip-when dd { font-weight: 600; }
@@ -261,7 +259,7 @@
 
 /* ── Trailers and photos, full size ────────────────────────────────────────── */
 .ip-over { position: fixed; inset: 0; z-index: 999; display: grid; place-items: center; align-content: center; gap: 14px; padding: calc(70px + env(safe-area-inset-top, 0px)) 16px 24px; background: color-mix(in srgb, var(--yf-bg) 60%, rgba(0, 0, 0, .94)); overscroll-behavior: contain; animation: fadeIn .25s ease; }
-.ip-over > header { position: absolute; top: calc(12px + env(safe-area-inset-top, 0px)); left: 16px; right: 16px; display: flex; align-items: center; justify-content: space-between; gap: 14px; min-height: 44px; font: 400 17px/1.3 var(--ip-head); }
+.ip-over > header { position: absolute; top: calc(12px + env(safe-area-inset-top, 0px)); left: 16px; right: 16px; display: flex; align-items: center; justify-content: space-between; gap: 14px; min-height: 44px; font: 700 17px/1.3 var(--ip-head); }
 .ip-over > header span { min-width: 0; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 .ip-round { flex: none; display: grid; place-items: center; width: 44px; height: 44px; border-radius: 50%; background: var(--yf-surface); border: 1px solid var(--yf-line-gold) !important; color: var(--yf-gold) !important; }
 .ip-round:hover { border-color: var(--yf-gold) !important; }
@@ -281,7 +279,7 @@
 .ip-waits { display: grid; gap: 14px; }
 .ip-narrow { display: none; }
 .ip-lost { display: grid; justify-items: center; gap: 14px; padding: 72px 16px; text-align: center; }
-.ip-lost h1 { font: 400 26px/1.3 var(--ip-head); }
+.ip-lost h1 { font: 700 26px/1.3 var(--ip-head); }
 .ip-lost p { font-size: 16px; color: var(--yf-muted); }
 .ip-lost p b { color: var(--yf-text); }
 .ip-lost > div { display: flex; flex-wrap: wrap; justify-content: center; gap: 14px; margin-top: 12px; }
@@ -289,13 +287,11 @@
 
 @media (max-width: 1179px) {
   .ip-page { grid-template-columns: 232px minmax(0, 1fr); gap: 24px; }
-  .ip-side { position: static; }
+  .ip-side { position: static; max-height: none; margin: 0; padding: 0; overflow: visible; }
   .ip-tiles, .ip-pics.is-poster { grid-template-columns: repeat(4, minmax(0, 1fr)); }
   .ip-people { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .ip .ip-tabs button { padding: 0 11px; }
   .ip-tabs i { display: none; }
-  .ip-step { grid-template-columns: 44px minmax(0, 1fr) 44px; }
-  .ip-step > span { font-size: 13.5px; }
 }
 @media (max-width: 759px) {
   .ip-art { height: 500px; }
@@ -328,7 +324,7 @@
   .ip-when { margin-top: 14px !important; }
   .ip-when div { display: flex; gap: 7px; }
   .ip-when :is(dt, dd) { font-size: 13.5px; }
-  .ip-tabs { top: var(--ip-top); margin: 0 -16px; padding: 0 4px; border-radius: 0; }
+  .ip-tabs { margin: 0 -16px; padding: 0 4px; border-radius: 0; }
   .ip .ip-tabs button { gap: 0; padding: 0 9px; font-size: 13px; letter-spacing: 0; }
   .ip-panel { gap: 18px; }
   .ip-story { font-size: 15.5px; }

@@ -31,7 +31,6 @@ export const ALF_TOP10 = {
     format:     detectAnimeFormat(item),
   }),
   cardTone:  (entry, C) => (entry.format ? (FORMAT_COLOR[entry.format] || C.primary) : C.textDim),
-  cardBadge: entry => (entry.format ? { text: entry.format } : null),
   PosterLink, Cover,
   search:      q => searchAnime(q),
   resultId:    item => item.id,

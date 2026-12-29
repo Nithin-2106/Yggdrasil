@@ -7,5 +7,5 @@ import { useRealmList } from './useRealmList'
 const form = (entry, close) => <EntryModal key={entry._id} animeData={null} existingEntry={entry} onClose={close} onSaved={close} onDeleted={close} />
 
 export function useProfileList() {
-  return { ...useWorkList(useRealmList(), 'Plan to Watch'), STATUS_CONFIG, form }
+  return { ...useWorkList(useRealmList()), STATUS_CONFIG, form }
 }

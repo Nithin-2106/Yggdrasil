@@ -16,7 +16,7 @@ import { useEntryForm } from './entry/useEntryForm'
 export default function EntryModal(props) {
   const { look, STATUS_CONFIG, TYPES, hasOrigin } = useRealm()
   const f = useEntryForm(props)
-  const kit = useMemo(() => ({ look, statuses: STATUS_CONFIG, unit: 'Episode', units: 'Episodes', done: 'watched', again: 'Times rewatched', on: 'Where you watch it', review: 'What did you think of it?' }), [look, STATUS_CONFIG])
+  const kit = useMemo(() => ({ look, statuses: STATUS_CONFIG, unit: 'Episode', units: 'Episodes', done: 'watched', again: 'Times watched', on: 'Where you watch it', review: 'What did you think of it?' }), [look, STATUS_CONFIG])
   // Detected from TMDB, but correctable
   const kinds = [
     hasOrigin && { label: 'Origin', value: f.form.type, options: TYPES.map(t => ({ value: t.key, label: t.label })), onChange: v => f.set('type', v) },

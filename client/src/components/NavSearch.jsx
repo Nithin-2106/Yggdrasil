@@ -2,22 +2,24 @@
 // the phone menu. Focused, it opens a dropdown under the field:
 //   empty      the realm's recent searches (run or remove each), then a few
 //              pages to jump to (desktop only)
-//   typing     "Search <this realm> for “q”" (what Enter does: the realm's
-//              own search, which records the recent search), titles from
-//              your lists, the other realms, and matching pages
-// The options come from searchOptions.js, shared with the Ctrl K palette.
+//   typing     the three likeliest titles of this realm, every result (what
+//              Enter does: the realm's own search, which records the recent
+//              search), and matching pages
+// The pages come from searchOptions.js, shared with the Ctrl K palette.
 //
 // Keyboard: the input keeps focus (combobox + listbox with
 // aria-activedescendant). Up/Down move, Enter runs the highlighted option,
 // Delete removes a highlighted recent search, Escape closes the dropdown
 // (only the dropdown). Focus leaving the field closes it.
-// Styles live in RealmNav.css (.rn-search*, .rn-sdrop*).
+// Styles live in NavBar.css (.rn-search*, .rn-sdrop*).
 import { useEffect, useId, useMemo, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { useAuth } from '../context/AuthContext'
-import { REALM_KEYS, REALM_META } from './featureTheme'
+import { REALM_META } from './featureTheme'
 import { commandShortcutLabel } from '../utils/globalUi'
-import { loadLists, listOptions, realmSearchOptions, pageOptions, realmPagePath } from './searchOptions'
+import { rankLikely } from '../utils/searchRank'
+import { pageOptions, realmPagePath } from './searchOptions'
+
+const SHOWS = 3
 
 const PATHS = {
   search: <><circle cx="10.5" cy="10.5" r="6.5" /><path d="M15.5 15.5 21 21" /></>,
@@ -39,14 +41,14 @@ function Glyph({ name, size = 16, strokeWidth = 1.8 }) {
  *   realmKey   a REALM_META key
  *   label      the field's accessible name ("Search anime")
  *   onSearch   q => runs the realm's own search
+ *   find       q => { items }, the realm's finder (quick: its first page)
  *   recents    the realm's useRecentSearches() object
  *   mobile     the phone-menu version (larger, dropdown in the menu's flow)
  *   inputRef   optional ref to the <input> (the menu focuses it)
  */
-export default function NavSearch({ realmKey, label, onSearch, recents, mobile = false, inputRef }) {
+export default function NavSearch({ realmKey, label, onSearch, find, recents, mobile = false, inputRef }) {
   const id = useId()
   const navigate = useNavigate()
-  const { user } = useAuth()
   const ownRef = useRef(null)
   const ref = inputRef || ownRef
   const listRef = useRef(null)
@@ -54,10 +56,25 @@ export default function NavSearch({ realmKey, label, onSearch, recents, mobile =
   const [focused, setFocused] = useState(false)
   const [dismissed, setDismissed] = useState(false)
   const [active, setActive] = useState(-1)
-  const [titles, setTitles] = useState([])
+  const [found, setFound] = useState({ q: '', items: [] }) // the last search that ended; `failed` if it couldn't
   const meta = REALM_META[realmKey]
   const text = query.trim()
   const { recent, forget, clear } = recents
+  const asked = text.length >= 2
+  const searching = asked && found.q !== text
+
+  // This realm's titles, a moment after the last key. Until they come, the
+  // ones already shown stay, so the list doesn't jump.
+  useEffect(() => {
+    if (!asked) return undefined
+    let live = true
+    const timer = setTimeout(() => {
+      find(text)
+        .then(r => { if (live) setFound({ q: text, items: rankLikely(text, r.items).slice(0, SHOWS).map(x => x.item) }) })
+        .catch(() => { if (live) setFound({ q: text, items: [], failed: true }) })
+    }, 300)
+    return () => { live = false; clearTimeout(timer) }
+  }, [text, asked, find])
 
   // ── Options, in groups ───────────────────────────────────────────────────
   const groups = useMemo(() => {
@@ -75,14 +92,17 @@ export default function NavSearch({ realmKey, label, onSearch, recents, mobile =
       }
       return out
     }
-    out.push({ key: 'here', options: realmSearchOptions(text, [realmKey], navigate, { here: realmKey, runHere: onSearch }) })
-    const hits = user ? listOptions(text, titles, navigate, 6) : []
-    if (hits.length) out.push({ key: 'lists', label: 'Your lists', options: hits })
-    out.push({ key: 'realms', label: 'Other realms', options: realmSearchOptions(text, REALM_KEYS.filter(r => r !== realmKey), navigate) })
+    out.push({
+      key: 'here', label: meta.sub, shows: true,
+      options: [
+        ...(asked ? found.items : []).map(i => ({ key: `t-${i.key}`, kind: 'title', title: i.title, sub: [i.type, i.year].filter(Boolean).join(' · '), cover: i.thumb, rune: meta.rune, run: () => navigate(i.to) })),
+        { key: 'all', kind: 'search', title: `All results for “${text}”`, run: () => onSearch(text) },
+      ],
+    })
     const pages = pageOptions(text, navigate, { limit: 4, here: realmKey, strict: true })
     if (pages.length) out.push({ key: 'pages', label: 'Pages', options: pages })
     return out
-  }, [text, recent, mobile, realmKey, navigate, onSearch, user, titles])
+  }, [text, recent, mobile, realmKey, navigate, onSearch, asked, found, meta])
 
   // Each option knows its place in the flat list the arrow keys walk
   const flat = useMemo(() => groups.flatMap(g => g.options), [groups])
@@ -91,14 +111,6 @@ export default function NavSearch({ realmKey, label, onSearch, recents, mobile =
   const idx = open ? Math.min(active, flat.length - 1) : -1
   const listId = `${id}-list`
   const optionId = i => `${id}-opt-${i}` // keep in step with the scroll effect below
-
-  // Your lists, once the dropdown first opens (signed in only)
-  useEffect(() => {
-    if (!open || !user) return undefined
-    let live = true
-    loadLists().then(l => { if (live) setTitles(l) })
-    return () => { live = false }
-  }, [open, user])
 
   // The highlighted option stays in view
   useEffect(() => {
@@ -168,14 +180,14 @@ export default function NavSearch({ realmKey, label, onSearch, recents, mobile =
           aria-controls={open ? listId : undefined}
           aria-activedescendant={idx >= 0 ? optionId(idx) : undefined}
           aria-keyshortcuts={mobile ? undefined : 'Control+K Meta+K'}
-          placeholder={!mobile ? `Search ${meta.name}…` : user ? `Search ${meta.name}, your lists, pages…` : `Search ${meta.name} or a page…`}
+          placeholder={mobile ? `Search ${meta.name} or a page…` : `Search ${meta.name}…`}
           autoComplete="off"
           autoCorrect="off"
           autoCapitalize="off"
           spellCheck="false"
           enterKeyHint="search"
           value={query}
-          onChange={e => { setQuery(e.target.value); setFocused(true); setDismissed(false); setActive(e.target.value.trim() ? 0 : -1) }}
+          onChange={e => { setQuery(e.target.value); setFocused(true); setDismissed(false); setActive(-1) }}
           onFocus={() => { setFocused(true); reopen() }}
           // Clicking a field that already has focus brings the dropdown back
           onMouseDown={() => { if (focused && dismissed) reopen() }}
@@ -218,12 +230,15 @@ export default function NavSearch({ realmKey, label, onSearch, recents, mobile =
           ))}
           <div ref={listRef} id={listId} role="listbox" aria-label={`${label}: suggestions`} className="rn-sdrop-list">
             {groups.map(g => (
-              <div key={g.key} role="group" aria-labelledby={g.label ? `${id}-${g.key}` : undefined} aria-label={g.label ? undefined : `Search ${meta.name}`} className="rn-sdrop-group">
-                {g.label && !g.clear && (
+              <div key={g.key} role="group" aria-labelledby={`${id}-${g.key}`} className="rn-sdrop-group">
+                {!g.clear && (
                   <div className="rn-sdrop-head" role="presentation">
                     <span id={`${id}-${g.key}`}>{g.label}</span>
                   </div>
                 )}
+                {g.shows && asked && !found.items.length && (searching
+                  ? Array.from({ length: SHOWS }, (_, i) => <div key={i} role="presentation" className="rn-sopt is-wait"><span className="rn-sopt-ico has-cover" /><span className="rn-sopt-text"><i /><i /></span></div>)
+                  : <div role="presentation" className="rn-sdrop-none">{found.failed ? 'The search didn’t answer. Try again in a moment.' : 'No title by that name here.'}</div>)}
                 {g.options.map(o => {
                   const i = indexOf.get(o)
                   return (

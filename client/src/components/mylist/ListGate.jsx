@@ -5,9 +5,7 @@ import { usePageTitle } from '../../hooks/usePageTitle'
 import { REALM_META, themeVars } from '../featureTheme'
 import { knot } from '../info/infoFormat'
 import SerpentScore from '../score/SerpentScore'
-import { SMALL_GROOVE, smallSerpent } from '../score/serpent'
 import { Heading, Roof } from './MyListControls'
-import '@fontsource/metamorphous/400.css'
 import '../carved.css'
 import './MyList.css'
 import './ListGate.css'
@@ -16,7 +14,6 @@ const WHAT = {
   anime: 'every anime you watch', manga: 'every manga you read',
   drama: 'every drama and film you watch', screen: 'every series and movie you watch',
 }
-const swum = smallSerpent(62)
 
 export default function ListGate({ realm, look: { C, STATUS_COLOR, Emblem } }) {
   const meta = REALM_META[realm], { pathname, search } = useLocation()
@@ -40,8 +37,8 @@ export default function ListGate({ realm, look: { C, STATUS_COLOR, Emblem } }) {
         </div>
         <ul className="lg-what">
           <li>
-            <svg className="ml-serpent" viewBox="14 10 372 28" aria-hidden="true"><path className="is-groove" d={SMALL_GROOVE} /><path className="is-skin" d={swum.skin} /><path className="is-head" d={swum.head} /></svg>
-            <div><h3>Keep your place</h3><p>Press + after each {unit}, and the serpent swims on.</p></div>
+            <span className="lg-going" aria-hidden="true"><b>5 / 8</b><span className="ml-bar"><b style={{ width: '62%' }} /></span></span>
+            <div><h3>Keep your place</h3><p>Mark each {unit} as you go, and see how much is left.</p></div>
           </li>
           <li>
             <span aria-hidden="true"><SerpentScore rating={9} /></span>

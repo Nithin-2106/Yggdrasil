@@ -15,6 +15,7 @@ import { hasEnded } from '../../components/info/progress'
 import { useProgress } from '../../components/info/useProgress'
 import { anilistDateToString, cleanDescription, orderCharacters, anilistTags, relatedTitles, howMany, votes } from '../../components/info/infoFormat'
 import { storyHref } from '../../components/featureTheme'
+import { timesOf } from '../../components/mylist/listModel'
 import { hasStory } from '../../components/story/anilistStory'
 import { storyList } from '../../components/story/storyList'
 import { C, FORMAT_COLOR } from './theme'
@@ -104,7 +105,7 @@ export default function InfoPage({ anilistId }) {
     mine: {
       state: lookupFailed ? 'failed' : !existingReady ? 'checking' : existing ? 'in' : 'out',
       entry: existing, status: STATUS_CONFIG[existing?.status], progress,
-      times: { label: 'Rewatched', count: existing?.rewatchCount }, on: 'Watching on',
+      times: { label: 'Watched', count: existing && timesOf(existing) }, on: 'Watching on',
       onOpen: () => (user ? openModal() : signIn()), onRetry: retryLookup,
     },
     compareTo: compareWithHref('anime', anilistId),

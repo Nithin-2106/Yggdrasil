@@ -15,7 +15,7 @@
 .sp { display: grid; gap: 10px; min-width: 0; }
 .sp-now { display: flex; align-items: center; gap: 16px; }
 .sp-now .score-ring { width: 76px; height: 76px; }
-.sp-now p { font: 400 19px/1.25 "Metamorphous", Georgia, serif; color: var(--yf-text); }
+.sp-now p { font: 700 19px/1.25 "Cinzel Decorative", "Cinzel", Georgia, serif; color: var(--yf-text); }
 .sp-now small { display: block; margin-top: 4px; font-family: "Segoe UI", system-ui, sans-serif; font-size: 13.5px; color: var(--yf-muted); }
 .sp-now button { min-height: 44px; margin-left: auto; padding: 0 12px; font-size: 14px; color: var(--yf-muted); text-decoration: underline; text-underline-offset: 3px; }
 .sp-now button:hover { color: var(--yf-text); }

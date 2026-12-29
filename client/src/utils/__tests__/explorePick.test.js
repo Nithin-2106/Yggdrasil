@@ -35,7 +35,7 @@ describe('franchiseKey', () => {
 describe('pickExplore', () => {
   const pool = Array.from({ length: 40 }, (_, i) => item(i + 1, `Series ${String.fromCharCode(65 + (i % 26))}${String.fromCharCode(65 + Math.floor(i / 26))} story`))
 
-  it('draws eight distinct titles', () => {
+  it('draws five distinct titles', () => {
     const { items } = pickExplore(pool, opts())
     expect(items).toHaveLength(EXPLORE_COUNT)
     expect(new Set(items.map(i => i.id)).size).toBe(EXPLORE_COUNT)
@@ -69,18 +69,18 @@ describe('pickExplore', () => {
     let seen = new Set()
     let current = []
     const shown = new Set()
-    for (let round = 0; round < 5; round++) {
+    for (let round = 0; round < 8; round++) {
       const res = pickExplore(pool, opts({ seen, current, rng: seeded(round + 3) }))
       res.items.forEach(i => { expect(shown.has(i.id)).toBe(false); shown.add(i.id) })
       seen = res.seen
       current = res.items.map(i => i.id)
     }
     expect(shown.size).toBe(40)
-    // The sixth draw starts a new cycle, without repeating the last eight
+    // The ninth draw starts a new cycle, without repeating the last five
     const next = pickExplore(pool, opts({ seen, current, rng: seeded(99) }))
-    expect(next.items).toHaveLength(8)
+    expect(next.items).toHaveLength(EXPLORE_COUNT)
     next.items.forEach(i => expect(current).not.toContain(i.id))
-    expect(next.seen.size).toBe(8)
+    expect(next.seen.size).toBe(EXPLORE_COUNT)
   })
 
   it('copes with a small pool and an empty one', () => {

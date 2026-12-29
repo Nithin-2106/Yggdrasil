@@ -43,8 +43,12 @@ describe('My List sorting', () => {
     expect(sortValue({ chapters: { current: 0 } }, 'progress')).toBe(0)
     expect(sortValue(e, 'updatedAt')).toBe(Date.UTC(2024, 0, 2)) // never updated: when added
     expect(sortValue({ tmdbKind: 'movie' }, 'format')).toBe('Movie')
-    for (const k of ['title', 'rating', 'rewatchCount', 'year', 'progress', 'dateCompleted', 'format', 'status']) expect(sortValue({ title: ' ', rating: 0, status: 'Completed' }, k)).toBeNull()
+    for (const k of ['title', 'rating', 'year', 'progress', 'dateCompleted', 'format', 'status']) expect(sortValue({ title: ' ', rating: 0, status: 'Completed' }, k)).toBeNull()
     expect(sortValue({ createdAt: 'not a date' }, 'createdAt')).toBeNull()
+    // Watched twice more is three times; what is only planned has none
+    expect(sortValue(e, 'rewatchCount')).toBe(3)
+    expect(sortValue({ status: 'Completed' }, 'rewatchCount')).toBe(1)
+    expect(sortValue({ status: 'Plan to Watch' }, 'rewatchCount')).toBeNull()
   })
   it("asks the realm for its own orders", () => {
     const { ownSort } = midgard.list

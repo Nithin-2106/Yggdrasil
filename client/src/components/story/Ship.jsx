@@ -66,7 +66,7 @@ export default function Ship({ realm, map, width, at, seen, done, ready, calm })
     return () => { cancelAnimationFrame(frame); el.classList.remove('is-sailing') }
   }, [map, width, at, seen, done, ready, calm])
 
-  const water = map.open && `<g transform="translate(${map.open.x} ${map.open.y})">${drawOpenWater(realm, map.phone)}</g>`
+  const water = map.open && `<g transform="translate(${map.open.x} ${map.open.y}) scale(${map.phone ? .72 : 1})">${drawOpenWater()}</g>`
   return (
     <>
       <svg className="sm-route" aria-hidden="true">

@@ -9,10 +9,10 @@ export function createListSetup({ key: realmKey, C, STATUS_COLOR, Emblem, types,
   return {
     model: createListModel({
       origin: hasOrigin ? { key: 'country', label: 'Country' } : null,
-      repeat: { key: 'rewatchCount', label: 'Rewatches' },
+      repeat: { key: 'rewatchCount', label: 'Watched', long: 'Times watched' },
     }),
     look: {
-      C, STATUS_COLOR, Emblem, source: 'TMDB', repeatKey: 'rewatchCount',
+      C, STATUS_COLOR, Emblem, source: 'TMDB', repeatKey: 'rewatchCount', repeatLabel: 'Watched',
       href: e => entryHref(realmKey, e),
       poster: tmdbPosterProps,
       kind,

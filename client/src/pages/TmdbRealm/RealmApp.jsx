@@ -1,4 +1,4 @@
-import { Suspense, lazy, useState } from 'react'
+import { Suspense, lazy, useCallback, useState } from 'react'
 import { useIsCompact } from '../../hooks/useMediaQuery'
 import { useSearchParams } from 'react-router-dom'
 import SearchPage  from './SearchPage'
@@ -34,7 +34,7 @@ function PageTitle({ activePage }) {
   const title = activePage.toUpperCase()
 
   return (
-    <div style={{ marginBottom: 14 }}>
+    <div style={{ maxWidth: activePage === 'Dashboard' ? 1392 : undefined, margin: '0 auto 14px' }}>
       <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginBottom: 8 }}>
         <span aria-hidden="true" style={{ width: 26, height: 1, background: `linear-gradient(90deg, transparent, ${C.gold})` }} />
         <div style={{ fontSize: 'max(10px, var(--fs-min))', letterSpacing: 'min(0.45em, 0.9vw)', color: C.gold, textTransform: 'uppercase', fontFamily: FONT.display, fontWeight: 600, whiteSpace: 'nowrap' }}>
@@ -63,6 +63,7 @@ const PAGES = new Set(['Dashboard', 'Archive', 'My List', 'Search', 'Info', 'Per
 /** A whole TMDB realm: `realm` comes from createRealm(). */
 export default function RealmApp({ realm }) {
   const { C, name, slug, pageTo, Emblem, Backdrop, words } = realm
+  const quickFind = useCallback(q => realm.finder.find(q, { quick: true }), [realm])
 
   const { user, loading } = useAuth()
   const isCompact   = useIsCompact()
@@ -102,7 +103,7 @@ export default function RealmApp({ realm }) {
   )
 
   // Pages that bring their own heading
-  const ownTitle = isStory || ['Info', 'Person', 'Search'].includes(activePage) || ['Dashboard', 'My List'].includes(activePage)
+  const ownTitle = isStory || ['Info', 'Person', 'Search'].includes(activePage) || activePage === 'My List'
 
   // Which navbar entry is lit (Archive and Compare light Discover)
   const navActive =
@@ -124,7 +125,6 @@ export default function RealmApp({ realm }) {
 
       <RealmNav
         C={C}
-        FONT={FONT}
         realmKey={realm.key}
         name={name}
         runes={realm.runes}
@@ -137,7 +137,7 @@ export default function RealmApp({ realm }) {
           archive:   { to: pageTo('Archive') },
           myList:    { to: pageTo('My List') },
         }}
-        search={{ label: `Search ${words.all}`, onSearch: q => handleNavigate('Search', q), recents: recentSearches }}
+        search={{ label: `Search ${words.all}`, onSearch: q => handleNavigate('Search', q), find: quickFind, recents: recentSearches }}
       />
 
       {/* No z-index here: it would make <main> a stacking context and trap

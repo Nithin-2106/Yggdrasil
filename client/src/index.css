@@ -10,3 +10,10 @@ html::-webkit-scrollbar, body::-webkit-scrollbar, *::-webkit-scrollbar { display
    Wide-set capitals draw closer together there too (--ls-max). */
 :root { --fs-min: 0px; --fs-badge: 0px; --ls-max: 1em; }
 @media (max-width: 1023px) { :root { --fs-min: 12px; --fs-badge: 11px; --ls-max: .06em; } }
+
+/* A sideways swipe on a trackpad scrolls; it never leaves the page */
+html, body { overscroll-behavior-x: none; }
+/* Cinzel Decorative, the headings' font, would join LL and others into one
+   ornate letter, and its kerning lays one O over the next */
+*, ::before, ::after { font-variant-ligatures: no-common-ligatures no-discretionary-ligatures !important; }
+:is(h1, h2, h3, b, button, .sg a, .ip-word, .sp-now p, .cp-ruling), :is(h1, h2, h3) * { font-kerning: none !important; }

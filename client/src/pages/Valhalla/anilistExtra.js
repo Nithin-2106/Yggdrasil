@@ -5,7 +5,7 @@
 // (AniList allows ~30 requests a minute for the whole app), so a page
 // visited twice costs nothing. Public lists are also kept on this device
 // (`persist`) so they show at once next time.
-import { anilistFetchCached } from '../../utils/anilistClient'
+import { anilistFetchCached, isOffered } from '../../utils/anilistClient'
 import { visibleMedia } from './extraUtil'
 import { firstPage, morePages, readPages } from '../../components/profile/anilistPages'
 
@@ -140,12 +140,12 @@ const LIKED_QUERY = `
   }
 `
 
-/** For each id its best recommendations: no novels, and adult titles only if you asked for them. */
+/** For each id its best recommendations: no novels or erotic titles. */
 export async function fetchLiked(ids) {
   // (kept in memory only: what is asked for tells what you like)
   const d = reached(await anilistFetchCached(LIKED_QUERY, { ids }, { ttl: HOUR }))
   const byId = new Map((d.Page?.media || []).map(m => [m.id, m]))
   return ids.map(id => visibleMedia((byId.get(id)?.recommendations?.nodes || [])
-    .filter(n => n?.mediaRecommendation && n.mediaRecommendation.format !== 'NOVEL' && (n.rating ?? 0) > 0)
+    .filter(n => n?.mediaRecommendation && n.mediaRecommendation.format !== 'NOVEL' && isOffered(n.mediaRecommendation) && (n.rating ?? 0) > 0)
     .map(n => n.mediaRecommendation)))
 }

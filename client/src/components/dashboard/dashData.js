@@ -1,7 +1,7 @@
 // What the Dashboard's boxes say, worked out from your list and the
 // catalogues (no React here).
 import { filmWord, REALM_META } from '../featureTheme'
-import { canGoOn } from '../mylist/listModel'
+import { isFilm } from '../mylist/listModel'
 import { lastTouched } from './dashKit'
 import { shortDate, startsText } from '../../utils/releaseDates'
 
@@ -58,13 +58,13 @@ export const onTheGo = (entries, active, touched = {}) => {
   return entries.filter(e => e.status === active).sort((a, b) => when(b) - when(a))
 }
 
-/** Your place: { text: 'S2 · Ep 4 of 16', part: 0 to 1, or null when the total isn't known, more: whether a + belongs there }. */
+/** Your place: 'S2 · Ep 4 of 16', or what it is when it has no episodes. */
 export function placeOf(realm, entry) {
   const meta = REALM_META[realm], own = entry[meta.unit]
-  if (!canGoOn(entry, meta.active)) return { text: filmWord(realm), part: null, more: false }
+  if (isFilm(entry)) return filmWord(realm)
   const at = Number(own?.current) || 0, total = Number(own?.total) || 0
   const season = Number(entry.season?.current) > 0 && Number(entry.season?.total) > 1 ? `S${entry.season.current} · ` : ''
-  return { text: `${season}${meta.unit === 'chapters' ? 'Ch' : 'Ep'} ${at}${total ? ` of ${total}` : ''}`, part: total ? Math.min(1, at / total) : null, more: true }
+  return `${season}${meta.unit === 'chapters' ? 'Ch' : 'Ep'} ${at}${total ? ` of ${total}` : ''}`
 }
 
 /** The last ones added, the newest first. */

@@ -1,4 +1,4 @@
-// How far along you are in a title and what one step on or back changes in
+// How far along you are in a title and what pressing an episode changes in
 // your list (no React here).
 //
 // A title, as the Info pages describe it:
@@ -31,22 +31,6 @@ export function placeIn(title, entry) {
     current, total, season: season && out.length > 1 ? tracked : null, seasonNo: tracked,
     pct: pct == null ? null : Math.min(100, Math.round(pct * 100)),
   }
-}
-
-const upNext = n => Math.floor(n) + 1, downTo = n => Math.max(0, Math.ceil(n) - 1)
-
-/** Where one step takes you, { season, at }, or null at either end. */
-export function stepTo(title, entry, by) {
-  const { current, total, seasonNo } = placeIn(title, entry)
-  if (by > 0) {
-    if (!total || current < total) return { season: seasonNo, at: upNext(current) }
-    // At a season's end the next one begins
-    const next = seasonNo && title.seasons?.find(s => s.n === seasonNo + 1 && s.out)
-    return next ? { season: next.n, at: 1 } : null
-  }
-  if (current > 0) return { season: seasonNo, at: downTo(current) }
-  const before = seasonNo > 1 && title.seasons?.find(s => s.n === seasonNo - 1)
-  return before ? { season: before.n, at: before.count } : null
 }
 
 /** What changes in your entry when you are at episode `at` (of `season`). */

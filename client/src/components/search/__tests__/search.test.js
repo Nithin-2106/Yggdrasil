@@ -1,6 +1,6 @@
 import { describe, it, expect, vi, afterEach } from 'vitest'
 import { rankLikely } from '../../../utils/searchRank'
-import { countFilters, EPISODES, NO_FILTERS, openingView, passes, readSearch, sortItems, splitYear, withSearch, yearSpan } from '../searchModel'
+import { countFilters, EPISODES, NO_FILTERS, openingView, passes, readSearch, sortItems, splitYear, withSearch, yearSpan, yearStops, yearWords } from '../searchModel'
 import { discoverVariables } from '../anilistFinder'
 import { finder as anime } from '../../../pages/Alfheim/catalogue'
 import { createTmdbFinder, discoverParams } from '../../../pages/TmdbRealm/finder'
@@ -9,6 +9,18 @@ import { ENGLISH } from '../../../utils/tmdbRules'
 
 afterEach(() => vi.unstubAllGlobals())
 const source = { typeGroups: [{ options: [{ value: 'all' }, { value: 'movie' }] }], genresFor: () => [{ value: 'Drama' }, { value: 'Comedy' }], isType: (i, v) => i.type === v, length: EPISODES }
+
+describe('the years', () => {
+  it('step by five long ago, then one by one to two years ahead', () => {
+    const stops = yearStops(2026)
+    expect([stops[0], stops[1], stops.at(-1)]).toEqual([1950, 1955, 2028])
+    expect(stops.slice(stops.indexOf(1990), stops.indexOf(1990) + 3)).toEqual([1990, 1991, 1992])
+  })
+  it('say what is chosen', () => {
+    const say = (from, to) => yearWords({ from, to })
+    expect([say('', ''), say('2000', ''), say('', '2015'), say('2000', '2015'), say('2020', '2020')]).toEqual(['Any year', '2000 and later', 'Up to 2015', '2000 to 2015', '2020'])
+  })
+})
 
 describe('the search address', () => {
   it('reads what is offered and drops the rest', () => {

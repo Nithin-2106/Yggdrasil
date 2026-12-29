@@ -46,8 +46,8 @@ function rolesOf({ cast, parts, jobs }) {
 // known for; nor is a title without a poster
 const fameOf = row => (groupOf(row) === 'Shows and appearances' || !row.item.poster_path ? 0 : (row.item.vote_count || 0) * 0.2 + (row.item.popularity || 0))
 
-/** The credits as rows for the tables (components/profile/works.js). toItem: the realm's card data for a title; isOurs: whether the realm lists such titles. */
-export const creditWorks = (person, toItem, img, isOurs = () => true) => buildCredits(person).map(row => {
+/** The credits as rows for the tables (components/profile/works.js). toItem: the realm's card data for a title. */
+export const creditWorks = (person, toItem, img) => buildCredits(person).map(row => {
   const { kind, item } = row, card = toItem(item, kind)
   return {
     key: row.key, id: item.id, title: card.title, to: card.to,
@@ -56,6 +56,6 @@ export const creditWorks = (person, toItem, img, isOurs = () => true) => buildCr
     score: item.vote_count >= 5 && item.vote_average > 0 ? item.vote_average.toFixed(1) : null,
     fame: fameOf(row), group: groupOf(row), roles: rolesOf(row), length: row.episodes || null,
     ...img(item.poster_path),
-    part: { tmdbKind: kind, id: item.id, item }, foreign: !isOurs(item),
+    part: { tmdbKind: kind, id: item.id },
   }
 })

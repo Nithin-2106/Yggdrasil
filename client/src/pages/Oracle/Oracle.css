@@ -2,8 +2,8 @@
    title stands over the water; below it, the same boxes, tabs and tables as a
    title's page (components/info), in blue stone and pale gold (look.jsx). */
 .or { --sg-bg: #070b1c; --sg-accent: #cdd9ff; --wood: #151d42; }
-.or-page { --ip-top: 0px; --ml-black: #07080c; font-family: "Segoe UI", system-ui, -apple-system, sans-serif; font-weight: 400; font-variant-numeric: normal; color: var(--yf-text); }
-.or .ip-h h2 { font: 400 18px/1.3 var(--ip-head); color: var(--yf-text); }
+.or-page { --ml-black: #07080c; font-family: "Segoe UI", system-ui, -apple-system, sans-serif; font-weight: 400; font-variant-numeric: normal; color: var(--yf-text); }
+.or .ip-h h2 { font: 700 18px/1.3 var(--ip-head); color: var(--yf-text); }
 .or .ip-card { min-width: 0; }
 .or-page svg.pr-star { fill: var(--yf-gold); stroke: none; }
 .or-page .score-ring { stroke: none; }
@@ -12,7 +12,7 @@
 .or-page .ip-link { min-height: 44px; }
 
 /* ── the well ── */
-.or-well { position: relative; display: grid; grid-template: "say door" auto "told door" 1fr / minmax(0, 1fr) minmax(0, 43%); column-gap: 40px; min-height: 610px; padding: 34px 0 118px; text-shadow: 0 0 5px var(--sg-bg), 0 1px 14px var(--sg-bg); }
+.or-well { position: relative; display: grid; grid-template: "say door" auto "told door" 1fr / minmax(0, 1fr) minmax(0, 43%); column-gap: 40px; min-height: calc(var(--bar) + 610px); padding: calc(var(--bar) + 34px) 0 118px; text-shadow: 0 0 5px var(--sg-bg), 0 1px 14px var(--sg-bg); }
 .or-land { position: absolute; z-index: -1; inset: 0 calc(50% - 50vw); }
 .or-say { grid-area: say; }
 .or-say h1 { font-size: 46px; line-height: 1.15; text-shadow: none; background: var(--gold); -webkit-background-clip: text; background-clip: text; color: transparent; width: fit-content; }
@@ -22,20 +22,19 @@
 .or-say .sg-realms { margin-top: 20px; }
 .or .or-say .sg-realms button { padding: 0 13px; font-size: 14.5px; }
 .or-told { grid-area: told; align-self: end; max-width: 580px; margin-top: 34px !important; animation: or-in .5s both; }
-.or-eye { font: 400 16px/1.3 var(--ip-head); color: var(--yf-gold); }
-.or-told h2 { margin: 6px 0 0; font: 700 clamp(28px, 3.3vw, 46px)/1.12 var(--ip-caps); color: #fff; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere; }
-.or-told .ip-meta { font-size: 16px; color: #d5dcf4; }
+.or-eye { font: 700 16px/1.3 var(--ip-head); color: var(--yf-gold); }
+.or-told h2 { margin: 6px 0 0; font: 700 clamp(28px, 2.9vw, 40px)/1.15 var(--ip-caps); color: #fff; height: 2.3em; display: grid; align-content: end; }
+.or-told h2 a { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere; }
+/* every line keeps its height, so the buttons stay where they are */
+.or-told .ip-meta { height: 28px; overflow: hidden; font-size: 16px; color: #d5dcf4; }
 .or-told .ip-meta li:first-child { color: var(--c); }
-.or-why { margin-top: 6px !important; font-size: 15px; color: var(--yf-muted); }
+.or-why { height: 3em; margin-top: 6px !important; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; line-height: 1.5; font-size: 15px; color: var(--yf-muted); }
 .or-why b { font-weight: 600; color: var(--yf-text); }
-.or-do { display: flex; flex-wrap: wrap; gap: 14px; margin-top: 22px; text-shadow: none; }
+.or-do { display: flex; flex-wrap: wrap; gap: 14px; margin-top: 16px; text-shadow: none; }
 .or .or-do .ip-btn { padding: 0 20px; min-height: 50px; }
 .or .or-do .ip-btn.is-main { padding: 0 36px; }
 .or .ip-btn:disabled { opacity: .6; }
-.or .or-do .or-no { background: none; box-shadow: none; padding: 0 8px; color: var(--yf-muted); }
 .or .or-do .or-no:hover { color: var(--yf-red); }
-.or-in { display: inline-flex; align-items: center; min-height: 50px; padding-right: 8px; font: 400 18px/1 var(--ip-head); color: var(--c); }
-.or-problem { font-size: 14px; color: var(--yf-red) !important; }
 .or-door { grid-area: door; align-self: end; justify-self: center; width: 252px; text-shadow: none; animation: or-rise .8s var(--ease) both; }
 .or-door .ip-poster img { transition: transform .7s var(--ease); }
 .or-door:hover .ip-poster img { transform: scale(1.04); }
@@ -78,15 +77,11 @@
 .or-grid i, .or-list i { font-style: normal; color: var(--c); }
 .or-grid small:is(.is-what, .is-like) { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .or-grid .is-like { color: var(--yf-dim); }
-/* add it, or never see it again */
-.or-page :is(.or-plus, .or-hide) { display: grid; place-items: center; width: 44px; height: 44px; color: var(--yf-gold); }
-.or-page :is(.or-plus, .or-hide) svg { grid-area: 1 / 1; z-index: 1; width: 16px; height: 16px; stroke-width: 2.2; }
-.or-page :is(.or-plus, .or-hide)::before { content: ""; grid-area: 1 / 1; width: 27px; height: 27px; transform: rotate(45deg); border: 1px solid currentColor; background: rgba(5, 7, 16, .82); transition: background-color .2s; }
-.or-page .or-plus:hover { color: #14100a; }
-.or-page .or-plus:hover::before { background: var(--yf-gold); border-color: var(--yf-gold); }
-.or-page .or-plus.is-in { color: var(--c); }
-.or-art :is(.or-plus, .or-hide) { position: absolute; top: 2px; }
-.or-art .or-plus { right: 2px; }
+/* never see it again */
+.or-page .or-hide { display: grid; place-items: center; width: 44px; height: 44px; color: var(--yf-gold); }
+.or-page .or-hide svg { grid-area: 1 / 1; z-index: 1; width: 16px; height: 16px; stroke-width: 2.2; }
+.or-page .or-hide::before { content: ""; grid-area: 1 / 1; width: 27px; height: 27px; transform: rotate(45deg); border: 1px solid currentColor; background: rgba(5, 7, 16, .82); transition: background-color .2s; }
+.or-art .or-hide { position: absolute; top: 2px; }
 .or-page .or-art .or-hide { left: 2px; color: #d9dff5; }
 .or-page .or-art .or-hide::before { border-color: transparent; }
 .or-page .or-art .or-hide:hover { color: var(--yf-red); }
@@ -95,12 +90,10 @@
 .or-more { margin-top: 20px; text-align: center; }
 
 .or-list { margin: -4px 0 -8px !important; }
-.or-list li { display: grid; grid-template-columns: 46px minmax(0, 1fr) auto; align-items: center; gap: 13px; padding: 9px 0; }
+.or-list li { display: grid; grid-template-columns: 46px minmax(0, 1fr); align-items: center; gap: 13px; padding: 9px 0; }
 .or-list li + li { border-top: 1px solid var(--ip-line); }
 .or-list p :is(a, b) { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; font-size: 14.5px; font-weight: 600; line-height: 1.35; }
 .or-list small { display: block; margin-top: 2px; font-size: 13px; color: var(--yf-muted); }
-.or-list .or-plus { margin-right: -8px; }
-.or-list .or-plus::before { background: none; border-color: color-mix(in srgb, var(--yf-gold) 45%, transparent); }
 .or-list.is-blind li { grid-template-columns: minmax(0, 1fr) auto; }
 .or-list li > span:last-child { font-weight: 600; white-space: nowrap; }
 
@@ -114,7 +107,7 @@
 .or-ring circle:first-child { stroke: #0c1230; stroke-width: 32; opacity: .82; }
 .or-sky .or-ring text { fill: #ffdf9d; font: 400 17px "Segoe UI Historic", "Noto Sans Runic", serif; }
 .or-you { fill: #ffdf9d; stroke: rgba(255, 223, 157, .3); stroke-width: 8; }
-.or-sky .or-you-n { fill: #241a05; font: 400 29px var(--head); text-shadow: none; }
+.or-sky .or-you-n { fill: #241a05; font: 700 29px var(--head); text-shadow: none; }
 .or-sky .or-you-t { fill: #241a05; font-size: 18px; font-weight: 700; text-shadow: none; }
 .or-star { cursor: pointer; }
 .or-star path { fill: var(--c); stroke: none; filter: drop-shadow(0 0 7px var(--c)); transform-box: fill-box; transform-origin: center; transition: transform .35s var(--ease); }
@@ -204,13 +197,13 @@
   .or-genres { gap: 20px; }
 }
 @media (max-width: 959px) {
-  .or-well { grid-template: "say" auto "door" auto "told" auto / minmax(0, 1fr); padding: 22px 0 84px; min-height: 0; }
+  .or-well { grid-template: "say" auto "door" auto "told" auto / minmax(0, 1fr); padding: calc(var(--bar) + 22px) 0 84px; min-height: 0; }
   .or-land { bottom: var(--told, 250px); }
   .or-door { width: 208px; margin-top: 26px; }
   .or-told { justify-self: center; margin-top: 44px !important; text-align: center; }
   .or-told :is(.ip-meta, .or-alert), .or-do, .or-start { justify-content: center; }
   .or-told.is-wait { min-height: 176px; }
-  .or-well.is-quiet { min-height: 620px; }
+  .or-well.is-quiet { min-height: calc(var(--bar) + 620px); }
   .or-well.is-quiet .or-land { bottom: 0; }
   .or-genres, .or-halves { grid-template-columns: minmax(0, 1fr); }
   .or-sky { width: min(100%, 560px); justify-self: center; }
@@ -227,8 +220,6 @@
   .or-land { bottom: 272px; }
   .or-do { gap: 12px; }
   .or .or-do > * { flex: 1 1 40%; }
-  .or .or-do .ip-btn.is-main, .or-in { flex-basis: 100%; justify-content: center; }
-  .or .or-do .or-no { box-shadow: inset 0 0 0 1px var(--ip-line); }
   .or-page .ml-roof svg { transform-origin: bottom; }
   .or .ip-tabs { overflow: visible; }
   .or .ip-tabs button { flex: 1 1 auto; justify-content: center; min-height: 50px; padding: 0 6px; font-size: 14px; }

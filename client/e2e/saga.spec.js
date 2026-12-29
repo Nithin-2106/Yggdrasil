@@ -101,30 +101,30 @@ test('Chronicle: earlier years, and the way back up', async ({ page, signedIn: _
   await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(0)
 })
 
-test('Oracle: picks can be planned, hidden and brought back; realms switch', async ({ page, request, baseURL, signedIn }) => {
+test('Oracle: picks can be asked for again and hidden; realms switch', async ({ page, request, baseURL, signedIn }) => {
   await seed(request, baseURL, signedIn.token)
   await page.goto('/for-you') // one of the two pages it replaced
   await expect(page).toHaveURL(/\/oracle$/)
   await expect(page.locator('.or-words')).toContainText('You ')
 
-  // The one over the well: another, never again, and into the list
+  // The one over the well: another, or never again. The buttons hold still
   const shown = page.locator('.or-told h2')
   await expect(shown).toBeVisible()
-  const title = await shown.innerText()
-  await page.getByRole('button', { name: 'Ask again' }).click()
+  const title = await shown.innerText(), ask = page.getByRole('button', { name: 'Ask again' }), top = async () => Math.round((await ask.boundingBox()).y)
+  const before = await top()
+  await ask.click()
   await expect(shown).not.toHaveText(title)
+  expect(await top()).toBe(before)
   const second = await shown.innerText()
   await page.locator('.or-told').getByRole('button', { name: /^Don’t suggest/ }).click()
   await expect(shown).not.toHaveText(second)
-  await page.getByRole('button', { name: 'Undo' }).click()
-  await expect(page.getByRole('status').filter({ hasText: 'won’t be suggested' })).toHaveCount(0)
-  await page.getByRole('button', { name: 'Plan to Watch', exact: true }).click()
-  await expect(page.locator('.or-told').getByText('In Plan to Watch')).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Undo' })).toHaveCount(0)
+  await expect(page.getByRole('main').getByRole('button', { name: /^Add |^Plan to/ })).toHaveCount(0)
 
-  // The rest of the picks have a + and a × of their own
-  const rest = page.locator('.or-grid li')
-  await rest.first().getByRole('button', { name: /^Add / }).click()
-  await expect(rest.first().getByLabel(/^In Plan to/)).toBeVisible()
+  // The rest of the picks have a × of their own
+  const rest = page.locator('.or-grid li'), next = await rest.first().locator('.or-name').innerText()
+  await rest.first().getByRole('button', { name: `Don’t suggest ${next} again` }).click()
+  await expect(rest.filter({ hasText: next })).toHaveCount(0)
 
   // Two quick taps: the last one counts, even before the first has opened
   await page.getByRole('tablist').evaluate(bar => { bar.children[1].click(); bar.children[0].click() })
