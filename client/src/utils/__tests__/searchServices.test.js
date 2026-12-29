@@ -41,7 +41,7 @@ describe('AniList anime search', () => {
     const res = await searchAnime('  Demon   SLAYER ')
     expect(calls).toHaveLength(1)
     expect(calls[0].query).toContain('synonyms')
-    expect(calls[0].query).toContain('isAdult: false')
+    expect(calls[0].query).toContain('isAdult: $adult')
     expect(calls[0].search).toBe('demon slayer')
     expect(res[0].id).toBe(2)
     expect(res.map(m => m.id).indexOf(1)).toBeGreaterThan(0)
@@ -91,11 +91,12 @@ describe('AniList manga search', () => {
     await expect(searchManga('offline manga query')).resolves.toBeNull()
   })
 
-  it('keeps 18+ titles out unless asked for', async () => {
-    const calls = mockAniList(() => ({ media: [{ ...media(30, 'Adult one', 'Adult one'), isAdult: true }, media(31, 'Adult two', 'Adult two')] }))
-    const res = await searchManga('adult')
-    expect(calls[0].query).toContain('isAdult: false')
-    expect(res.map(m => m.id)).toEqual([31])
+  it('finds 18+ titles too, unless they were left out', async () => {
+    const calls = mockAniList(() => ({ media: [media(31, 'Adult two', 'Adult two')] }))
+    await searchManga('adult')
+    vi.stubGlobal('window', { localStorage: { getItem: () => 'no' } })
+    await searchManga('adult')
+    expect(calls.map(c => c.adult)).toEqual([undefined, false])
   })
 })
 

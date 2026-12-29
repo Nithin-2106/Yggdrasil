@@ -13,17 +13,32 @@ const clock = at => new Date(at).toLocaleTimeString(undefined, { hour: 'numeric'
 const dayMonth = at => new Date(at).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })
 const weekday = at => new Date(at).toLocaleDateString('en-GB', { weekday: 'long' })
 
+// ── Trending ────────────────────────────────────────────────────────────────
+const SLIDES = 5
+/**
+ * [the slides, the others]: the first five trending titles that have a wide
+ * picture (a cover stretched that far is only a blur), or the first five when
+ * none has. Too few to share out: both show them all.
+ */
+export function slidesOf(items) {
+  const wide = items.filter(m => m.art && !m.art.isCover)
+  const slides = (wide.length ? wide : items).slice(0, SLIDES)
+  const rest = items.filter(m => !slides.includes(m))
+  return [slides, rest.length > 1 ? rest : items]
+}
+
 // ── What comes next ─────────────────────────────────────────────────────────
 /**
  * A title's next episode, { ep, season?, at (ms), timed: whether the hour is
- * known }, as { text: 'Ep 5 at 18:30', soon: it is today }.
+ * known, guess: the day is worked out, not announced }, as
+ * { text: 'Ep 5 at 18:30', soon: it is today }.
  * null when there is none within a month.
  */
-export function nextNote(next, now) {
+export function nextNote(next, now, unit = 'Ep') {
   const days = next ? daysUntil(next.at, now) : -1
   if (days < 0 || days > 30) return null
   const when = days === 0 ? (next.timed ? `at ${clock(next.at)}` : 'today') : days === 1 ? 'tomorrow' : `on ${days < 7 ? weekday(next.at) : dayMonth(next.at)}`
-  return { text: `${next.season > 1 ? `S${next.season} ` : ''}Ep ${next.ep} ${when}`, soon: days === 0 }
+  return { text: `${next.season > 1 ? `S${next.season} ` : ''}${unit} ${next.ep} ${next.guess ? `expected ${when.replace('on ', '')}` : when}`, soon: days === 0 }
 }
 
 /** The next seven days' episodes, [{ ep, at, timed, planned, … }], day by day; days with none are left out. */
@@ -33,7 +48,7 @@ export function weekDays(episodes, now) {
     const n = daysUntil(e.at, now)
     if (n < 0 || n > 6) continue
     if (!days.has(n)) days.set(n, { key: n, today: n === 0, name: n === 0 ? 'Today' : n === 1 ? 'Tomorrow' : weekday(e.at), date: dayMonth(e.at), items: [] })
-    days.get(n).items.push({ ...e, time: !e.timed ? '' : e.at <= now ? 'out now' : clock(e.at) })
+    days.get(n).items.push({ ...e, time: e.out ? 'out now' : e.guess ? 'expected' : !e.timed ? '' : e.at <= now ? 'out now' : clock(e.at) })
   }
   return [...days.values()]
 }

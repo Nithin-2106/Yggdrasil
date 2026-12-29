@@ -3,7 +3,7 @@
 // when another would suit you better. decide.js does the weighing.
 //
 //   realm, look    the realm's key, colours and ornaments (its look.js)
-//   finder, adult  the Search page's finder, for picking titles
+//   finder         the Search page's finder, for picking titles
 //   entries        your list, or null when signed out or still loading
 //   signedIn
 import { useEffect, useMemo, useRef, useState } from 'react'
@@ -31,7 +31,7 @@ function Cover({ t, look: { C, Emblem } }) {
   return t.cover ? <img src={t.cover} alt="" decoding="async" /> : <span className="cp-blank"><Emblem size={34} color={C.gold} strokeWidth={1} /></span>
 }
 
-export default function ComparePage({ realm, look, finder, adult = false, entries, signedIn }) {
+export default function ComparePage({ realm, look, finder, entries, signedIn }) {
   const meta = REALM_META[realm], manga = realm === 'manga'
   usePageTitle(`Compare · ${meta.name}`)
   const { C, RuneStone, KnotRule } = look
@@ -105,7 +105,7 @@ export default function ComparePage({ realm, look, finder, adult = false, entrie
         })}
         {free > 0 && (
           <li className="cp-slot is-free">
-            <TitlePicker find={finder.find} adult={adult} taken={taken} owned={owned} onPick={pick} label={items.length ? 'Add another title' : 'Add a title'} />
+            <TitlePicker find={finder.find} taken={taken} owned={owned} onPick={pick} label={items.length ? 'Add another title' : 'Add a title'} />
           </li>
         )}
       </ul>

@@ -32,6 +32,23 @@ for (const realm of REALMS) {
       await expectNoSideways(page)
     })
 
+    test('the menu’s search scrolls above the keyboard', async ({ page }) => {
+      await page.goto(realm.path)
+      await page.getByRole('button', { name: 'Open menu' }).click()
+      const menu = page.getByRole('dialog', { name: `${realm.name} menu` })
+      // A phone's keyboard leaves this much to see
+      await page.evaluate(() => {
+        Object.defineProperty(window.visualViewport, 'height', { get: () => 400 })
+        window.visualViewport.dispatchEvent(new Event('resize'))
+      })
+      await menu.getByRole('combobox').fill('dashboard')
+      await expect(menu.getByText('Pages', { exact: true })).toBeVisible()
+      const last = menu.getByRole('option').last()
+      await last.scrollIntoViewIfNeeded()
+      expect((await last.boundingBox()).y + 40).toBeLessThan(400)
+      expect(await menu.evaluate(el => el.getBoundingClientRect().bottom)).toBeLessThanOrEqual(400)
+    })
+
     test('the phone menu opens and navigates', async ({ page }) => {
       await page.goto(realm.path)
       await page.getByRole('button', { name: 'Open menu' }).click()

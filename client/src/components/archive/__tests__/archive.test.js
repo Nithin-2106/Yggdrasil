@@ -88,7 +88,8 @@ describe('AniList', () => {
     expect(page).toMatchObject({ cursor: 2, done: false })
     expect(page.items).toEqual([{
       key: '1', id: 1, title: 'E', cover: { large: 'x' }, type: 'Manhwa', year: 2020, score: '8.7', detail: '12 ch', to: '/i/1',
-      part: { realm: 'manga', id: 1 },
+      following: 0,
+      part: { realm: 'manga', id: 1, item: { id: 1, title: 'E', cover: 'x', format: 'MANGA', chapters: 12, year: 2020, genres: ['Action'], countryOfOrigin: 'KR' } },
     }])
     anilistFetchCached.mockResolvedValueOnce(null)
     await expect(source.loadPage(view(), null)).rejects.toThrow()
@@ -105,6 +106,7 @@ describe('TMDB', () => {
     expect(p('tv', { tab: 'trending' })).toMatchObject({ 'first_air_date.gte': isoDay(-365), with_type: '2|4' })
     expect(p('tv', { tab: 'trending', year: '2016' })['first_air_date.gte']).toBe('2016-01-01')
     expect(p('tv', { tab: 'popular' }).sort_by).toBe('vote_count.desc')
+    expect(p('tv', { tab: 'popular', since: 365 })['first_air_date.gte']).toBe(isoDay(-365))
     expect(p('movie', { tab: 'toprated' })).toMatchObject({ sort_by: 'vote_average.desc', 'vote_count.gte': 150 })
     expect(p('movie', { tab: 'recent', type: 'japanese' })).toMatchObject({ sort_by: 'primary_release_date.desc', with_original_language: 'ja' })
     expect(p('tv', { tab: 'upcoming' })).toMatchObject({ 'first_air_date.gte': today })

@@ -37,6 +37,7 @@ const progressWords = (part, place) => {
 export function shortWords(voyage, versions, i) {
   const places = voyage.places[i], state = voyage.states[i], k = Math.max(0, places.findIndex(p => p.s === state)), part = versions[k], place = places[k]
   if (state === 'f') return 'Finished'
+  if (place.said) return place.said
   if (state === 'w') return [place.hold && 'On hold', progressWords(part, place)].filter(Boolean).join(' · ') || 'Up next'
   if (state === 'x') return 'You left here'
   if (voyage.passed.includes(i)) return 'You sailed past'
@@ -51,6 +52,7 @@ export function longWords(voyage, part, signedIn) {
   const { place, at } = voyage.mine.get(part.key), [unit, verb] = unitOf(part.realm)
   const seen = place.at ? `${verb} ${place.at}${place.n ? ` of ${place.n}` : ` ${unit}${place.at === 1 ? '' : 's'}`}` : ''
   if (place.s === 'f') return 'Finished'
+  if (place.said) return part.out ? place.said : `${place.said}, not out yet`
   if (place.s === 'w') return [seen || 'Up next', place.hold && 'on hold', caughtUp(part, place) && 'all caught up'].filter(Boolean).join(', ')
   if (place.s === 'x') return seen ? `${seen}, then dropped` : 'Dropped'
   if (!part.out) return place.s === 'p' ? 'In your plan, not out yet' : 'Not out yet'

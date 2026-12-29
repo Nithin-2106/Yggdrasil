@@ -44,11 +44,24 @@ for (const realm of REALMS) {
     const main = page.getByRole('main')
     await expect(main.getByRole('link', { name: realm.title }).first()).toBeVisible()
     await main.getByRole('button', { name: /Advanced/ }).click()
-    expect(await main.locator('.se-panel .yf-pop-label').allTextContents()).toEqual(['Type', 'Genres', 'Status', 'Score', 'Years', realm.active === 'Reading' ? 'Chapters' : 'Episodes', 'My list'])
+    expect(await main.locator('.se-panel .yf-pop-label').allTextContents()).toEqual(['Type', 'Genres', 'Status', 'Score', 'Year', realm.active === 'Reading' ? 'Chapters' : 'Episodes', 'My list', '18+ titles'])
 
-    // One line for the years, with a grip at each end
-    await page.getByRole('slider', { name: 'From year' }).press('ArrowRight')
-    await expect(page).toHaveURL(/from=1955/)
+    const choose = async (field, option) => {
+      await main.locator('.se-panel .yf-pop').filter({ hasText: field }).getByRole('button').click()
+      await main.getByRole('option', { name: option, exact: true }).click()
+    }
+    await choose('Year', '2010s')
+    await expect(page).toHaveURL(/from=2010&to=2019/)
+
+    // 18+ titles are in unless left out, which this device remembers
+    const adult = main.locator('.se-panel .yf-pop').filter({ hasText: '18+ titles' }).locator('.yf-pop-val')
+    await expect(adult).toHaveText('Including 18+')
+    await choose('18+ titles', 'Only 18+')
+    await expect(page).toHaveURL(/adult=only/)
+    await choose('18+ titles', 'No 18+')
+    await expect(page).not.toHaveURL(/adult=/)
+    await page.reload()
+    await expect(adult).toHaveText('No 18+')
 
     // Without words the choices alone find titles
     await page.goto(`${realm.path}?page=Search&genre=Drama`)

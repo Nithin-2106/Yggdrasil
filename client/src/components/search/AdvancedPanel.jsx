@@ -1,12 +1,13 @@
-// The advanced choices: the same seven fields, in the same places, in every
+// The advanced choices: the same eight fields, in the same places, in every
 // realm. They work with words in the search field or on their own.
 import PopSelect from '../PopSelect'
-import YearRange from './YearRange'
-import { MINE, SCORES, STATUS } from './searchModel'
+import { ADULT } from '../../utils/adultPref'
+import { MINE, SCORES, spanOfYear, STATUS, yearChoices, yearOfSpan, yearWords } from './searchModel'
 
 const one = options => [{ id: 'o', options }]
 
-export default function AdvancedPanel({ view, source, change, clear, chosen, adult }) {
+/** adult: 'with' | 'no' | 'only', set by setAdult */
+export default function AdvancedPanel({ view, source, change, clear, chosen, adult, setAdult }) {
   const type = source.typeGroups.flatMap(g => g.options).find(o => o.value === view.type)
   const field = (key, label, options) => (
     <PopSelect label={label} groups={one(options)} value={view[key]} onChange={v => change({ [key]: v })} display={options.find(o => o.value === view[key])?.label} className={view[key] ? 'is-set' : ''} />
@@ -18,13 +19,13 @@ export default function AdvancedPanel({ view, source, change, clear, chosen, adu
         <PopSelect label="Genres" multiple groups={one([{ value: '', label: 'Any genre' }, ...source.genresFor(view.type)])} value={view.genres} onChange={genres => change({ genres })} display={view.genres.join(', ') || 'Any genre'} className={view.genres.length ? 'is-set' : ''} />
         {field('status', 'Status', STATUS)}
         {field('score', 'Score', SCORES)}
-        <YearRange view={view} change={change} />
+        <PopSelect label="Year" groups={yearChoices()} value={view.from || view.to ? yearOfSpan(view) || null : ''} onChange={y => change(spanOfYear(y))} display={yearWords(view)} className={view.from || view.to ? 'is-set' : ''} />
         {field('length', source.length.label, source.length.options)}
         {field('mine', 'My list', MINE)}
+        <PopSelect label="18+ titles" groups={one(ADULT)} value={adult} onChange={setAdult} display={ADULT.find(o => o.value === adult).label} className={adult !== 'with' ? 'is-set' : ''} />
       </div>
       <div className="se-foot">
         <p>{view.length && source.length.note ? source.length.note : view.q ? 'Your choices narrow the results below.' : 'Leave the field empty to search by these alone.'}</p>
-        {adult && <label className="se-adult"><input type="checkbox" role="switch" checked={adult.on} onChange={e => adult.set(e.target.checked)} /><i aria-hidden="true" />Include 18+ titles</label>}
         <button type="button" className="ip-link" onClick={clear} disabled={!chosen}>Clear all</button>
       </div>
     </div>

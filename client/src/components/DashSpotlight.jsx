@@ -1,7 +1,7 @@
-// The Dashboard spotlight: a sliding banner of the five most trending titles,
+// The Dashboard spotlight: a sliding banner of five trending titles,
 // the same in every realm (only the colours, from the realm's theme, differ).
-// Slides are { id, title, to, art, artIsCover, poster, score, meta: [],
-// genres: [], synopsis }.
+// Slides are { id, title, rank, to, art (a wide picture, or ''), poster, score,
+// meta: [], genres: [], synopsis }.
 //
 // It turns every 8 seconds; it waits while hovered or keyboard-focused and
 // while the tab is hidden, and never turns on its own with reduced motion.
@@ -11,12 +11,14 @@
 // from one slide to the next.
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
+import { useStableCallback } from '../hooks/useStableCallback'
 import './DashSpotlight.css'
 
 const ROTATE_MS = 8000
 const DRAG = 6     // px before a press is a drag
 const TURN = 48    // px that turn the slide
-const WHEEL_REST = 260 // ms without a wheel event: the swipe is over
+const SWIPE = 36   // px of a trackpad's swipe that turn it
+const SWIPE_REST = 220 // ms without a wheel event: the swipe is over
 
 // '#F2CF7E' -> '242, 207, 126'
 function rgbOf(hex) {
@@ -66,7 +68,7 @@ function usePageVisible() {
  * (touch-action), and the click that ends a drag opens nothing.
  */
 function useDrag(turn) {
-  const press = useRef(null), swallow = useRef(false), wheel = useRef({ sum: 0, at: 0, spent: false })
+  const press = useRef(null), swallow = useRef(false)
   const end = e => {
     const p = press.current
     if (!p || p.id !== e.pointerId) return
@@ -103,16 +105,45 @@ function useDrag(turn) {
     onPointerCancel: end,
     onClickCapture: e => { if (swallow.current) { e.preventDefault(); e.stopPropagation() } },
     onDragStart: e => e.preventDefault(), // the browser's own dragging of links and pictures
-    // One turn for each swipe on a trackpad, however long it glides on
-    onWheel: e => {
-      if (Math.abs(e.deltaX) <= Math.abs(e.deltaY)) return
-      const w = wheel.current, now = performance.now()
-      if (now - w.at > WHEEL_REST) { w.sum = 0; w.spent = false }
-      w.at = now
-      w.sum += e.deltaX
-      if (!w.spent && Math.abs(w.sum) > TURN) { w.spent = true; turn(w.sum > 0 ? 1 : -1) }
-    },
   }
+}
+
+/**
+ * Two fingers sideways on a trackpad: the slide follows them and turns once,
+ * however long the swipe glides on; another swipe turns it again. Listened for
+ * directly, not through React, whose wheel listener can't keep the browser
+ * from taking the swipe for itself.
+ */
+function useSwipe(el, turn) {
+  const onTurn = useStableCallback(turn)
+  useEffect(() => {
+    if (!el) return undefined
+    let x = 0, y = 0, slowest = Infinity, turned = 0, rest = 0
+    const end = () => { x = y = turned = 0; slowest = Infinity; el.style.removeProperty('--drag') }
+    const onWheel = e => {
+      const by = e.deltaMode === 1 ? 20 : 1, dx = e.deltaX * by, now = performance.now()
+      x += dx
+      y += e.deltaY * by
+      clearTimeout(rest)
+      rest = setTimeout(end, SWIPE_REST)
+      if (!dx || Math.abs(x) <= Math.abs(y)) return // the page's own scrolling
+      if (e.cancelable) e.preventDefault()
+      if (turned) {
+        // Gliding only slows down: faster again is a new swipe
+        slowest = Math.min(slowest, Math.abs(dx))
+        if (now - turned < 300 || Math.abs(dx) < slowest + 12) return
+        end()
+        x = dx
+      }
+      if (Math.abs(x) < SWIPE) { el.style.setProperty('--drag', `${Math.round(-x)}px`); return }
+      onTurn(x > 0 ? 1 : -1)
+      turned = now
+      slowest = Math.abs(dx)
+      el.style.removeProperty('--drag')
+    }
+    el.addEventListener('wheel', onWheel, { passive: false })
+    return () => { clearTimeout(rest); el.removeEventListener('wheel', onWheel) }
+  }, [el, onTurn])
 }
 
 function Chevron({ dir }) {
@@ -148,7 +179,10 @@ export default function DashSpotlight({ theme, slides, label }) {
   const i = count ? index % count : 0
   const go = useCallback(d => setAt(a => ({ index: count ? (a.index + d + count) % count : 0, dir: d })), [count])
   const paused = hovered || focused || touched || !visible || reduced
-  const drag = useDrag(d => { if (count > 1) go(d) })
+  const turn = d => { if (count > 1) go(d) }
+  const drag = useDrag(turn)
+  const [box, setBox] = useState(null)
+  useSwipe(box, turn)
 
   useEffect(() => {
     if (paused || count < 2) return undefined
@@ -161,6 +195,7 @@ export default function DashSpotlight({ theme, slides, label }) {
 
   return (
     <section
+      ref={setBox}
       className="ygg-hero"
       style={{ ...heroVars(theme), '--dir': dir }}
       aria-roledescription="carousel"
@@ -175,7 +210,7 @@ export default function DashSpotlight({ theme, slides, label }) {
       onPointerUp={e => { setTouched(false); drag.onPointerUp(e) }}
       onPointerCancel={e => { setTouched(false); drag.onPointerCancel(e) }}
     >
-      <div className={`ygg-hero-bg${m.artIsCover ? ' cover' : ''}`} aria-hidden="true" key={`bg-${slideKey(m)}`}>
+      <div className="ygg-hero-bg" aria-hidden="true" key={`bg-${slideKey(m)}`}>
         {m.art && <img src={m.art} alt="" draggable="false" />}
       </div>
       <div className="ygg-hero-shade" aria-hidden="true" />
@@ -193,7 +228,7 @@ export default function DashSpotlight({ theme, slides, label }) {
           {m.poster && <img src={m.poster} alt="" draggable="false" />}
         </Link>
         <div className="ygg-hero-text">
-          <div className="ygg-hero-eyebrow">#{i + 1} trending</div>
+          <div className="ygg-hero-eyebrow">#{m.rank} trending</div>
           <h2 className="ygg-hero-title" title={m.title}><Link to={m.to} data-no-preview="">{m.title}</Link></h2>
           <div className="ygg-hero-meta">
             {m.score && <span className="ygg-hero-score">★ {m.score}</span>}

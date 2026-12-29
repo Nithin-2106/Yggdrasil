@@ -6,7 +6,7 @@ import { useLocation, useNavigationType, useSearchParams } from 'react-router-do
 import { useSortChain, compareByChain } from '../../hooks/useSortChain'
 import { useStableCallback } from '../../hooks/useStableCallback'
 import { entryMatchesQuery } from '../../utils/entryTitles'
-import { isWeekParam, readTypes, toggleTypeParam, WEEK_STATUSES } from '../../utils/listFilters'
+import { isWeekParam, readTypes, toggleTypeParam, weekStatuses } from '../../utils/listFilters'
 import { matchesRules, useSmartLists } from '../../utils/smartLists'
 import { hasTag, normaliseTag } from '../../utils/tags'
 import { paramsNow } from '../../utils/urlNow'
@@ -66,7 +66,7 @@ export function useMyListView({ realm, list: { entries, signedIn }, statuses, ty
   const statusParam = params.get('status')
   const status = !smart && statuses.includes(statusParam) ? statusParam : 'All'
   // This Week's "See all" shows two statuses at once
-  const week = !smart && isWeekParam(statusParam)
+  const week = !smart && isWeekParam(statusParam, realm)
 
   // Everything but the tab and smart list: the tabs' counts are what each
   // would show
@@ -77,7 +77,7 @@ export function useMyListView({ realm, list: { entries, signedIn }, statuses, ty
     for (const e of ofTypes) n[e.status] = (n[e.status] || 0) + 1
     return n
   }, [ofTypes])
-  const inView = useCallback(e => (smart ? matchesRules(e, smart.rules) : week ? WEEK_STATUSES.includes(e.status) : status === 'All' || e.status === status), [smart, week, status])
+  const inView = useCallback(e => (smart ? matchesRules(e, smart.rules) : week ? weekStatuses(realm).includes(e.status) : status === 'All' || e.status === status), [smart, week, status, realm])
   const typeCounts = useMemo(() => {
     const n = {}
     for (const e of narrowed) if (inView(e)) n[typeOf(e)] = (n[typeOf(e)] || 0) + 1

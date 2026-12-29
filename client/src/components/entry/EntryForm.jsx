@@ -13,7 +13,7 @@
 // kinds / season: a realm's own choices, as [{ label, value, options, onChange }]
 import { useId, useRef } from 'react'
 import { createPortal } from 'react-dom'
-import { themeVars } from '../featureTheme'
+import { notStarted, themeVars } from '../featureTheme'
 import { TagInput } from '../Tags'
 import { useFeatureDialog } from '../useFeatureDialog'
 import { useMediaQuery } from '../../hooks/useMediaQuery'
@@ -139,7 +139,7 @@ export default function EntryForm({ f, kit, kinds = [], season }) {
               <div className="ef-when">
                 <DateField id={id('from')} label="Started" value={form.dateStarted} onChange={v => f.setDate('dateStarted', v)} />
                 <DateField id={id('to')} label="Finished" value={form.dateCompleted} onChange={v => f.setDate('dateCompleted', v)} />
-                {!form.status?.startsWith('Plan') && <div className="ef-field" role="group" aria-labelledby={id('again')}><span id={id('again')}>{kit.again}</span>
+                {!notStarted(form.status) && <div className="ef-field" role="group" aria-labelledby={id('again')}><span id={id('again')}>{kit.again}</span>
                   <div className="ef-count">
                     <button type="button" onClick={() => setTimes(again - 1)} disabled={again <= 0} aria-label="One less">−</button>
                     <output>{again + 1}</output>

@@ -1,7 +1,7 @@
 import mongoose, { Document, Model, Types } from 'mongoose'
 import type { IPlatform } from './Anime.js'
 
-type MangaStatus = 'Reading' | 'Completed' | 'Dropped' | 'Plan to Read' | 'On Hold'
+type MangaStatus = 'Reading' | 'Completed' | 'Dropped' | 'Plan to Read' | 'On Hold' | 'Undecided' | 'Not Interested'
 type MangaType = 'Manhwa' | 'Manga' | 'Manhua'
 type MangaFormat = 'Series' | 'Special'
 
@@ -34,7 +34,7 @@ const mangaSchema = new mongoose.Schema<IManga>({
   title:        { type: String, required: true },
   anilistId:    { type: Number, default: null },
   coverImage:   { type: String, default: '' },
-  status:       { type: String, enum: ['Reading', 'Completed', 'Dropped', 'Plan to Read', 'On Hold'], required: true },
+  status:       { type: String, enum: ['Reading', 'Completed', 'Dropped', 'Plan to Read', 'On Hold', 'Undecided', 'Not Interested'], required: true },
   type:         { type: String, enum: ['Manhwa', 'Manga', 'Manhua'], required: true },
   format:       { type: String, enum: ['Series', 'Special'], required: true },
   rating:       { type: Number, min: 1, max: 10, default: null },

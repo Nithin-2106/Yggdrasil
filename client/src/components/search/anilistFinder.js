@@ -3,10 +3,12 @@
 //   find(q, { adult, quick })        every match, with characters and people;
 //                                    quick: the first titles only, for pickers
 //   discover(view, cursor, { adult }) titles by the advanced choices alone
+//                                    (adult: utils/adultPref.js)
 //   isType                           whether a title is of a chosen type
 //   length                           the choices for how long a title is
 // AniList allows about 30 `Page` blocks a minute, so each search asks for as
 // few as it can.
+import { readAdult } from '../../utils/adultPref'
 import { anilistFetchCached } from '../../utils/anilistClient'
 import { cleanSearchTerm, fallbackTerms, matchScore, MATCH_MIN } from '../../utils/searchRank'
 import { CHAPTERS, EPISODES, hasPortrait, lengthSpan, splitYear, yearSpan } from './searchModel'
@@ -57,13 +59,16 @@ const RATED_BY = 500 // followers a title needs before its score says much
 
 const mediaTitle = m => m?.title?.english || m?.title?.romaji || ''
 
+// AniList gives both kinds when nothing is said
+const rated = adult => (adult === 'with' ? {} : { adult: adult === 'only' })
+const fits = (m, adult) => adult === 'with' || !!m?.isAdult === (adult === 'only')
+
 /** AniList's variables for one batch of a search by choices alone. */
 export function discoverVariables({ mediaType, filter }, v, cursor, adult) {
   const vars = {
-    type: mediaType, not: [mediaType === 'ANIME' ? 'MUSIC' : 'NOVEL'], sort: [SORT[v.sort], 'ID_DESC'], ...filter,
+    type: mediaType, not: [mediaType === 'ANIME' ? 'MUSIC' : 'NOVEL'], sort: [SORT[v.sort], 'ID_DESC'], ...filter, ...rated(adult),
     ...Object.fromEntries(DISCOVER_PAGES.map(n => [`p${n}`, cursor + n])),
   }
-  if (!adult) vars.adult = false
   if (v.genres.length) vars.genres = v.genres
   if (v.status) vars.status = STATUSES[v.status]
   // Dates are YYYYMMDD, and YYYY0000 when only the year is known
@@ -106,13 +111,13 @@ export function createAnilistFinder({ source, mediaType, types, characterTo, per
   })
   const collect = (pages, adult) => {
     const seen = new Set(), out = []
-    pages.flatMap(p => p?.media || []).forEach(m => { if (m?.id && (adult || !m.isAdult) && !seen.has(m.id) && seen.add(m.id)) out.push(m) })
+    pages.flatMap(p => p?.media || []).forEach(m => { if (m?.id && fits(m, adult) && !seen.has(m.id) && seen.add(m.id)) out.push(m) })
     return out
   }
   // Only people with a title in this realm (voice actors have no list to ask);
-  // someone known only for adult titles stays out, like those titles do
+  // someone known for adult titles comes and goes with those titles
   const worksOf = p => (p.media || p.staffMedia)?.nodes || []
-  const known = (adult, needsWork) => p => hasPortrait(p?.image?.large) && (worksOf(p).length || !needsWork) && (adult || !worksOf(p)[0]?.isAdult)
+  const known = (adult, needsWork) => p => hasPortrait(p?.image?.large) && (worksOf(p).length || !needsWork) && (fits(worksOf(p)[0], adult) || (adult !== 'only' && !worksOf(p).length))
   const person = (p, to, sub) => ({
     id: p.id, name: p.name?.full || p.name?.native || '', image: p.image.large, sub, to: to(p.id), fame: p.favourites || 0,
     names: [p.name?.full, p.name?.native].filter(Boolean), altNames: (p.name?.alternative || []).filter(Boolean),
@@ -123,11 +128,11 @@ export function createAnilistFinder({ source, mediaType, types, characterTo, per
     isType: (item, value) => value === 'all' || item.type === byValue.get(value)?.label,
     length: mediaType === 'ANIME' ? EPISODES : { ...CHAPTERS, note: 'AniList has no chapter count for titles still being released, so they are left out here.' },
 
-    async find(q, { adult = false, quick = false } = {}) {
+    async find(q, { adult = readAdult(), quick = false } = {}) {
       const { text, year } = splitYear(q)
       const term = cleanSearchTerm(q)
       const ask = async (words, page, people) => {
-        const data = await anilistFetchCached(FIND, { type: mediaType, q: words, page, people, not: [mediaType === 'ANIME' ? 'MUSIC' : 'NOVEL'], ...(adult ? {} : { adult: false }) }, { ttl: TTL })
+        const data = await anilistFetchCached(FIND, { type: mediaType, q: words, page, people, not: [mediaType === 'ANIME' ? 'MUSIC' : 'NOVEL'], ...rated(adult) }, { ttl: TTL })
         if (!data) throw new Error('AniList could not be reached')
         return data
       }
@@ -159,7 +164,7 @@ export function createAnilistFinder({ source, mediaType, types, characterTo, per
       }
     },
 
-    async discover(v, cursor, { adult = false } = {}) {
+    async discover(v, cursor, { adult = readAdult() } = {}) {
       const at = cursor || 1
       const ask = view => anilistFetchCached(DISCOVER, discoverVariables({ mediaType, filter: byValue.get(v.type)?.filter }, view, at, adult), { ttl: TTL })
       // AniList can't ask for airing anime by length (no total yet), so those

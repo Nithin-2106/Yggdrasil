@@ -5,7 +5,7 @@ export interface IPlatform {
   url: string
 }
 
-type AnimeStatus = 'Watching' | 'Completed' | 'Dropped' | 'Plan to Watch' | 'On Hold'
+type AnimeStatus = 'Watching' | 'Completed' | 'Dropped' | 'Plan to Watch' | 'On Hold' | 'Undecided' | 'Not Interested'
 type AnimeFormat = 'Series' | 'Movie' | 'Special' | 'OVA'
 
 export interface IAnime extends Document {
@@ -36,7 +36,7 @@ const animeSchema = new mongoose.Schema<IAnime>({
   title:        { type: String, required: true },
   anilistId:        { type: Number, default: null },
   coverImage:   { type: String, default: '' },
-  status:       { type: String, enum: ['Watching', 'Completed', 'Dropped', 'Plan to Watch', 'On Hold'], required: true },
+  status:       { type: String, enum: ['Watching', 'Completed', 'Dropped', 'Plan to Watch', 'On Hold', 'Undecided', 'Not Interested'], required: true },
   format:       { type: String, enum: ['Series', 'Movie', 'Special', 'OVA'], required: true },
   rating:       { type: Number, min: 1, max: 10, default: null },
   episodes: {

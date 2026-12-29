@@ -11,7 +11,7 @@ export const smartListSchema = z.object({
   realm: z.enum(MEDIA_TYPES),
   name: z.string().trim().min(1, 'Give the list a name').max(40, 'Names can be at most 40 characters'),
   rules: z.object({
-    statuses: z.array(z.string().trim().min(1).max(30)).max(5).optional().default([]),
+    statuses: z.array(z.string().trim().min(1).max(30)).max(7).optional().default([]),
     tags: z.array(z.string().trim().min(1).max(50)).max(15).optional().default([]),
     tagMode: z.enum(['any', 'all']).optional().default('any'),
     genres: z.array(z.string().trim().min(1).max(50)).max(15).optional().default([]),

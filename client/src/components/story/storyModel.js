@@ -6,7 +6,7 @@
 //            avail, ongoing, item, season }
 // Your place in a part (`mine`): { s, at, n, hold }, s being
 //   'f' finished, 'w' under way, 'p' planned, 'x' dropped, '' not in your list
-import { REALM_META } from '../featureTheme'
+import { notStarted } from '../featureTheme'
 
 // ── Names ────────────────────────────────────────────────────────────────────
 const plain = w => w.toLowerCase().normalize('NFKD').replace(/[^\p{L}\p{N}]+/gu, '')
@@ -60,6 +60,8 @@ export function nameParts(parts) {
 // ── Your place ───────────────────────────────────────────────────────────────
 const NONE = { s: '', at: 0, n: null }
 const num = v => Number(v) || 0
+// Not begun: planned, or put aside, which `said` tells
+const waiting = ({ status }) => (status === 'Undecided' ? { s: 'p', said: 'Undecided' } : status === 'Not Interested' ? { s: 'x', said: 'Not interested' } : { s: 'p' })
 
 /** Your place in a title of its own (everything but a show's seasons). */
 export function placeOf(part, entry) {
@@ -67,10 +69,9 @@ export function placeOf(part, entry) {
   const count = entry.episodes || entry.chapters
   const n = part.n || num(count?.total) || null
   const at = num(count?.current)
-  const meta = REALM_META[part.realm]
   if (entry.status === 'Completed') return { s: 'f', at: n || at, n }
   if (entry.status === 'Dropped') return { s: 'x', at, n }
-  if (entry.status === meta.plan) return { s: 'p', at, n }
+  if (notStarted(entry.status)) return { ...waiting(entry), at, n }
   return { s: 'w', at, n, hold: entry.status === 'On Hold' }
 }
 
@@ -81,7 +82,7 @@ export function placeSeasons(seasons, entry) {
   const last = seasons.at(-1).season
   const tracked = Math.min(num(entry.season?.current), last)
   const at = num(entry.episodes?.current)
-  if (entry.status.startsWith('Plan')) return blank.map(p => ({ ...p, s: 'p' }))
+  if (notStarted(entry.status)) return blank.map(p => ({ ...p, ...waiting(entry) }))
   if (entry.status === 'Completed') {
     // The seasons that were out when you finished
     const upTo = Math.max(tracked, num(entry.season?.total)) || last

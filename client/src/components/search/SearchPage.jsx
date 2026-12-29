@@ -9,7 +9,6 @@
 //   useList()  its list, as useWorkList gives it, with STATUS_CONFIG
 //   poster(item)   its cover's image props
 //   recents    useRecentSearches(realm)
-//   adult      { on, set } where a realm offers 18+ titles
 //   label      what the field is called: "Search anime"
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
@@ -18,6 +17,7 @@ import { useGrowingList } from '../../hooks/useGrowingList'
 import { usePageTitle } from '../../hooks/usePageTitle'
 import { useAniListBusy } from '../../hooks/useAniListBusy'
 import { paramsNow } from '../../utils/urlNow'
+import { keepAdult, readAdult } from '../../utils/adultPref'
 import { REALM_KEYS, REALM_META, themeVars } from '../featureTheme'
 import PopSelect from '../PopSelect'
 import { End } from '../info/Carving'
@@ -53,7 +53,7 @@ function Portrait({ p }) {
   )
 }
 
-export default function SearchPage({ realm, name, look, source, useList, poster, recents, adult, label }) {
+export default function SearchPage({ realm, name, look, source, useList, poster, recents, label }) {
   const { C, Emblem } = look
   const [params, setParams] = useSearchParams()
   const view = useMemo(() => readSearch(params, source), [params, source])
@@ -63,7 +63,9 @@ export default function SearchPage({ realm, name, look, source, useList, poster,
   const busy = useAniListBusy()
   const list = useList(), { find, adding, ready } = list
   const statusOf = useCallback(item => find(item)?.status || null, [find])
-  const s = useSearch({ realm, source, view, adult: !!adult?.on, statusOf })
+  const [kept, setKept] = useState(readAdult)
+  const adult = view.adult || kept
+  const s = useSearch({ realm, source, view, adult, statusOf })
   const drawn = useGrowingList(s.items)
   // Kept, so typing in the field doesn't draw every card again
   const tile = item => <SearchTile key={item.key} item={item} list={list} poster={poster} Emblem={Emblem} />
@@ -92,6 +94,10 @@ export default function SearchPage({ realm, name, look, source, useList, poster,
     if (isCompact) field.current?.blur()
   }
   const clear = () => change(NO_FILTERS)
+  const setAdult = choice => {
+    if (choice !== 'only') { keepAdult(choice); setKept(choice) }
+    change({ adult: choice === 'only' ? choice : '' })
+  }
 
   const shownView = view.view && (view.view === 'titles' || s[view.view]?.length) ? view.view : s.opening
   const views = ['titles', 'characters', 'people'].filter(v => v === 'titles' || s[v].length)
@@ -121,7 +127,7 @@ export default function SearchPage({ realm, name, look, source, useList, poster,
             Advanced{chosen > 0 && <b aria-label={`${chosen} chosen`}>{chosen}</b>}
           </button>
         </form>
-        {open && <AdvancedPanel view={view} source={source} change={change} clear={clear} chosen={chosen} adult={adult} />}
+        {open && <AdvancedPanel view={view} source={source} change={change} clear={clear} chosen={chosen} adult={adult} setAdult={setAdult} />}
 
         {!s.active && recents.recent.length > 0 && (
           <div className="se-recent" role="group" aria-label="Your last searches">

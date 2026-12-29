@@ -18,7 +18,6 @@ import { useAuth } from '../../context/AuthContext'
 import { currentPage } from '../../components/archive/archiveModel'
 import ListGate from '../../components/mylist/ListGate'
 import { C, FONT, STATUS_COLOR } from './theme'
-import { readAdultPref } from './adultPref'
 import { ShieldEmblem, TreeGlyph, KnotRule } from './ornaments'
 import { pagePath } from './links'
 import { useRecentSearches } from '../../hooks/useRecentSearches'
@@ -67,7 +66,7 @@ function PageTitle({ activePage }) {
 }
 
 // ── Root component ────────────────────────────────────────────────────────────
-const quickFind = q => import('./catalogue').then(m => m.finder.find(q, { adult: readAdultPref(), quick: true }))
+const quickFind = q => import('./catalogue').then(m => m.finder.find(q, { quick: true }))
 
 export default function Valhalla() {
   const { user, loading } = useAuth()

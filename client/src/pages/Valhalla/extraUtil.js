@@ -1,11 +1,11 @@
 // Small helpers shared by Valhalla's newer pages (characters,
 // people): the reader's 18+ choice, roles.
-import { readAdultPref } from './adultPref'
+import { readAdult } from '../../utils/adultPref'
 import { getCover } from '../../utils/anilistSearch'
 
-/** What the reader may see: adult titles only if they opted in, and only ones with a cover. `mediaOf` finds an item's title. */
+/** What the reader may see: adult titles unless they chose to leave them out, and only ones with a cover. `mediaOf` finds an item's title. */
 export function visibleMedia(list, mediaOf = m => m) {
-  const adult = readAdultPref()
+  const adult = readAdult() !== 'no'
   const seen = new Set()
   return (list || []).filter(item => {
     const m = mediaOf(item)

@@ -6,9 +6,9 @@ import { useIsCompact, useMediaQuery } from '../../hooks/useMediaQuery'
 import { useGrowingList } from '../../hooks/useGrowingList'
 import { usePageTitle } from '../../hooks/usePageTitle'
 import { openPickForMe } from '../../utils/globalUi'
-import { WEEK_LABEL } from '../../utils/listFilters'
+import { weekStatuses } from '../../utils/listFilters'
 import { describeRules } from '../../utils/smartLists'
-import { REALM_META, themeVars } from '../featureTheme'
+import { REALM_META, statusRunes, themeVars } from '../featureTheme'
 import { knot } from '../info/infoFormat'
 import GapsDialog from '../GapsDialog'
 import SortFilterSheet from '../SortFilterSheet'
@@ -35,7 +35,7 @@ import './MyList.css'
 export default function MyListPage({ realm, list, look, model, types, typeOf, smartFormats, ownSort, behindOf, gaps, form, onEditing }) {
   const meta = REALM_META[realm], { C, STATUS_COLOR, Emblem } = look
   usePageTitle(`My List · ${meta.name}`)
-  const statuses = useMemo(() => [meta.active, 'Completed', meta.plan, 'On Hold', 'Dropped'], [meta])
+  const statuses = useMemo(() => Object.keys(statusRunes(realm)), [realm])
   const v = useMyListView({ realm, list, statuses, types, typeOf, sortKeys: model.SORT_KEYS, ownSort })
   const isCompact = useIsCompact(), narrow = useMediaQuery(NARROW_QUERY)
   const layout = useListLayout(meta.path.slice(1))
@@ -50,16 +50,16 @@ export default function MyListPage({ realm, list, look, model, types, typeOf, sm
 
   const { entries, state, signedIn } = list
   const ready = state === 'ready'
-  const runes = useMemo(() => ({ All: 'ᚨ', [meta.active]: 'ᚹ', Completed: 'ᚲ', [meta.plan]: 'ᛈ', 'On Hold': 'ᛁ', Dropped: 'ᛞ' }), [meta])
+  const runes = useMemo(() => ({ All: 'ᚨ', ...statusRunes(realm) }), [realm])
 
-  const canPick = ready && entries.length > 0
+  const pick = ready && entries.length > 0 ? () => openPickForMe({ realm }) : null
   const findGaps = ready && signedIn && entries.length > 0 ? () => setOpen('gaps') : null
   const [first, ...others] = v.sort.chain
   const by = v.sort.isDefault || !first ? 'Newest added' : `${model.SORT_OPTIONS.find(o => o.key === first.key)?.label}${others.length ? ` + ${others.length}` : ''}`
 
   return (
     <div className="ml" style={{ ...themeVars(C), '--ml-knot': knot(C.gold), '--ml-wait': C.crystal || C.silver }}>
-      <Heading count={ready ? v.shown.length : null} isCompact={isCompact} pick={canPick ? () => openPickForMe({ realm }) : null} gaps={findGaps} />
+      <Heading count={ready ? v.shown.length : null} isCompact={isCompact} pick={pick} gaps={findGaps} />
       <Roof />
       <section className="ml-hall" aria-label="Your list">
         <StatusTabs
@@ -67,7 +67,7 @@ export default function MyListPage({ realm, list, look, model, types, typeOf, sm
           active={v.status} onChange={v.setStatus}
         />
         <ControlBar
-          isCompact={isCompact} layout={layout} gaps={findGaps}
+          isCompact={isCompact} layout={layout} pick={pick} gaps={findGaps}
           find={{ value: v.search, onChange: v.setSearch }}
           sort={{ by, lit: v.typesNarrowed || !v.sort.isDefault, open: open === 'sort', onOpen: () => setOpen('sort') }}
           smart={signedIn ? { realm, entries, unit: meta.short, activeId: v.smart?.id || null, onSelect: v.setSmart, onNew: () => setSmartEdit('new') } : null}
@@ -75,7 +75,7 @@ export default function MyListPage({ realm, list, look, model, types, typeOf, sm
         <Narrowed
           smart={v.smart && { name: v.smart.name, rules: describeRules(v.smart.rules, meta.short), onEdit: () => setSmartEdit(v.smart), onClear: () => v.setSmart(null) }}
           lost={v.smartLost}
-          week={v.week && { label: WEEK_LABEL, onClear: () => v.setStatus('All') }}
+          week={v.week && { label: weekStatuses(realm).join(' + '), onClear: () => v.setStatus('All') }}
           tag={v.tag && { name: v.tag, onClear: () => v.setTag(null) }}
           offline={list.offline && ready}
         />

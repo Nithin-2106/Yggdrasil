@@ -143,7 +143,10 @@ function tmdbParams(rules, type, kind, view, page) {
       p['vote_count.gte'] = 10
       if (!view.year) from = isoDay(-365)
       break
-    case 'popular':  p.sort_by = 'vote_count.desc'; break
+    case 'popular':
+      p.sort_by = 'vote_count.desc'
+      if (view.since) from = isoDay(-view.since)
+      break
     case 'toprated': p.sort_by = 'vote_average.desc'; p['vote_count.gte'] = MIN_VOTES[rules.key][kind]; break
     case 'recent':   p.sort_by = `${date}.desc`; break
     default:         from = today
@@ -186,6 +189,10 @@ export function mergeQueues(queues) {
   return { out, left }
 }
 
+// What a new entry is made of (entryShared.js, quickAddPayload)
+const ADDS = ['id', 'name', 'title', 'original_name', 'original_title', 'poster_path', 'genre_ids', 'first_air_date', 'release_date', 'original_language', 'origin_country']
+const toAdd = item => Object.fromEntries(ADDS.filter(k => item[k] !== undefined).map(k => [k, item[k]]))
+
 /** The Archive's source for a realm (see components/archive/ArchivePage). */
 export function createTmdbSource(rules, { path, typeLabel }) {
   const asian = rules === ASIAN
@@ -208,7 +215,8 @@ export function createTmdbSource(rules, { path, typeLabel }) {
     // Beside the year: what the badge doesn't say
     detail: asian ? (kind === 'movie' ? 'Film' : 'Series') : shortGenre(GENRE_NAME[(item.genre_ids || []).find(g => g !== TV_MOVIE)]),
     to: `${path}?page=Info&id=${item.id}${kind === 'movie' ? '&kind=movie' : ''}`,
-    part: { id: item.id, tmdbKind: kind }, // how your list finds it
+    following: item.vote_count || 0,
+    part: { id: item.id, tmdbKind: kind, item: toAdd(item) }, // how your list finds it, and what adds it
   })
 
   const kindsOf = (type, genres = []) => types.get(type).kinds.filter(k => genres.every(g => genreOf(g)[k]))

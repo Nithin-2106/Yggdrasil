@@ -34,3 +34,6 @@ export function clickable(onActivate, enabled = true) {
     onKeyDown: e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onActivate() } },
   }
 }
+
+/** What stands under a title: 'Series · 2024'. */
+export const about = m => [m.type, m.year].filter(Boolean).join(' · ')

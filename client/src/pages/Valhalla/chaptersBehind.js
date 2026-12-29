@@ -3,19 +3,22 @@
 // the Info page's Release Ledger), or from AniList's chapter count once a
 // title has finished. Results are kept for the tab and in localStorage for
 // a few hours, so a visit doesn't refetch them; MangaUpdates is asked at
-// most three titles at a time, and only for Reading entries.
+// most three titles at a time, and only for Reading entries (the Dashboard
+// also asks about the last planned ones, for its week).
 import { useEffect, useSyncExternalStore } from 'react'
 import { anilistFetch } from '../../utils/anilistClient'
 import { fetchMangaUpdates, MU_UNAVAILABLE } from '../../utils/mangaUpdates'
 import { readHiddenLedgers } from './info/infoUtils'
+import { rhythmOf } from './releaseRhythm'
 
-const STORE_KEY  = 'val:latest-ch:v1'
+const STORE_KEY  = 'val:latest-ch:v2'
 const TTL        = 4 * 60 * 60 * 1000
 const FAIL_TTL   = 10 * 60 * 1000 // a failed lookup waits a while before retrying
 const MU_PARALLEL = 3
 const ANILIST_BATCH = 50
 
-// anilistId -> { latest: number|null, at: ms, failed?: true }
+// anilistId -> { latest: number|null, at: ms, failed?: true, last?, gap? }
+// (last and gap: see releaseRhythm.js)
 let results = readStore()
 let shown = results // what the pages have been told; follows a moment later
 let telling = 0
@@ -141,7 +144,7 @@ async function lookUp(ids) {
     if (match === MU_UNAVAILABLE) { match = null; failed = true }
     const latest = toNumber(match?.latestChapter) ?? toNumber(m.chapters)
     if ((failed && latest == null && isOffline()) || mine !== account) return
-    publish({ [m.id]: failed && latest == null ? { latest: null, at: Date.now(), failed: true } : { latest, at: Date.now() } })
+    publish({ [m.id]: failed && latest == null ? { latest: null, at: Date.now(), failed: true } : { latest, at: Date.now(), ...(match && !match.completed && rhythmOf(match.releases)) } })
   })
 }
 
@@ -189,6 +192,14 @@ if (typeof window !== 'undefined') {
   })
 }
 
+/** Look up again what couldn't be read. */
+export function askAgain(ids) {
+  results = { ...results }
+  ids.forEach(id => { if (results[id]?.failed) delete results[id] })
+  tell()
+  want(ids)
+}
+
 function want(ids) {
   let added = false
   for (const id of ids) {
@@ -203,19 +214,28 @@ function subscribe(fn) {
 }
 const getSnapshot = () => shown
 
-const readingIds = entries => [...new Set(
+const idsOf = (entries, status) => [...new Set(
   (entries || [])
-    .filter(m => m.status === 'Reading' && Number(m.anilistId) > 0)
+    .filter(m => m.status === status && Number(m.anilistId) > 0)
     .map(m => Number(m.anilistId)),
 )]
+export const readingIds = entries => idsOf(entries, 'Reading').sort((a, b) => a - b)
+
+// Someone can plan hundreds: only the last ones are asked about
+const PLANNED = 20
+/** What you're reading, then the titles you planned last. */
+export function followedIds(entries) {
+  const newest = [...(entries || [])].sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt))
+  return [...new Set([...readingIds(entries), ...idsOf(newest, 'Plan to Read').slice(0, PLANNED)])]
+}
 
 /**
- * Latest-chapter results for the Reading entries in `entries`, looked up
- * as needed. Returns `{ [anilistId]: { latest } }`; read with behindOf().
+ * Latest-chapter results, looked up as needed for `ids` (readingIds or
+ * followedIds). Returns `{ [anilistId]: { latest } }`; read with behindOf().
  */
-export function useLatestChapters(entries) {
+export function useLatestChapters(ids) {
   const snap = useSyncExternalStore(subscribe, getSnapshot)
-  const key = readingIds(entries).sort((a, b) => a - b).join(',')
+  const key = ids.join(',')
   useEffect(() => {
     if (key) want(key.split(',').map(Number))
   }, [key])

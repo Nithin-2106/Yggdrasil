@@ -2,6 +2,7 @@
 // (manga). Both ask the same query the same way; only the media type and
 // what "Type" means (format or country) differ.
 import { anilistFetchCached, EROTIC_GENRES } from '../../utils/anilistClient'
+import { isoDay } from '../../utils/releaseDates'
 import { ANILIST_GENRES, yearRange } from './archiveModel'
 
 const PER_PAGE = 30
@@ -48,6 +49,7 @@ const QUERY = `
         format
         countryOfOrigin
         averageScore
+        popularity
         episodes
         chapters
         genres
@@ -70,6 +72,8 @@ export function anilistVariables(mediaType, view, filter, page) {
   if (range) {
     vars.after = (range[0] - 1) * 10000 + 1231
     vars.before = (range[1] + 1) * 10000
+  } else if (view.since) {
+    vars.after = Number(isoDay(-view.since).replaceAll('-', ''))
   } else if (view.tab === 'recent') {
     // Titles with no start date would otherwise come first
     vars.after = 10000101
@@ -100,7 +104,9 @@ export function createAnilistSource({ mediaType, types, typeOf, hrefOf }) {
       score: m.averageScore ? (m.averageScore / 10).toFixed(1) : null,
       detail: count(m),
       to: hrefOf(m.id),
-      part: { realm, id: m.id }, // how your list finds it
+      following: m.popularity || 0,
+      // How your list finds it, and what adds it
+      part: { realm, id: m.id, item: { id: m.id, title, cover: m.coverImage?.extraLarge || m.coverImage?.large || '', format: m.format, episodes: m.episodes, chapters: m.chapters, year, genres: m.genres || [], countryOfOrigin: m.countryOfOrigin } },
     }
   }
   return {

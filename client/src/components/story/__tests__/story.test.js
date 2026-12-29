@@ -31,6 +31,12 @@ describe('your place', () => {
   it('ends on the last part when all is finished', () => {
     expect(progressOf([[placeOf(part(1), entry('Completed', 12))]])).toMatchObject({ here: 0, done: 1, missing: [], passed: [] })
   })
+  it('says what you put aside, and doesn’t count it as missing', () => {
+    const places = ['Completed', 'Undecided', 'Not Interested'].map((s, i) => placeOf(part(i), entry(s, 0)))
+    expect(places.map(p => [p.s, p.said])).toEqual([['f', undefined], ['p', 'Undecided'], ['x', 'Not interested']])
+    expect(progressOf(places.map(p => [p])).missing).toEqual([])
+    expect(placeSeasons([part(1, { season: 1, n: 10 })], entry('Not Interested', 0))[0]).toMatchObject({ s: 'x', said: 'Not interested' })
+  })
   const seasons = [1, 2, 3].map(s => part(9, { season: s, n: 10, out: s < 3 }))
   it('reads a show’s seasons from its one entry', () => {
     const states = e => placeSeasons(seasons, e).map(p => `${p.s}${p.at}`)

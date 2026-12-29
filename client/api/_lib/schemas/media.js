@@ -70,7 +70,7 @@ function buildSchemas(withDefaults) {
   const anime = z.object({
     ...base,
     anilistId: z.number().int().nullable().optional(),
-    status: z.enum(['Watching', 'Completed', 'Dropped', 'Plan to Watch', 'On Hold']),
+    status: z.enum(['Watching', 'Completed', 'Dropped', 'Plan to Watch', 'On Hold', 'Undecided', 'Not Interested']),
     format: z.enum(['Series', 'Movie', 'Special', 'OVA']),
     episodes: opt(progressSchema(), {}),
     rewatchCount: opt(z.number().int().nonnegative(), 0),
@@ -79,7 +79,7 @@ function buildSchemas(withDefaults) {
   const manga = z.object({
     ...base,
     anilistId: z.number().int().nullable().optional(),
-    status: z.enum(['Reading', 'Completed', 'Dropped', 'Plan to Read', 'On Hold']),
+    status: z.enum(['Reading', 'Completed', 'Dropped', 'Plan to Read', 'On Hold', 'Undecided', 'Not Interested']),
     type: z.enum(['Manhwa', 'Manga', 'Manhua']),
     format: z.enum(['Series', 'Special']),
     chapters: opt(progressSchema(true), {}),
@@ -95,7 +95,7 @@ function buildSchemas(withDefaults) {
       current: z.number().int().min(1).max(100).nullable().optional(),
       total: z.number().int().min(1).max(100).nullable().optional(),
     }).optional(),
-    status: z.enum(['Watching', 'Completed', 'Dropped', 'Plan to Watch', 'On Hold']),
+    status: z.enum(['Watching', 'Completed', 'Dropped', 'Plan to Watch', 'On Hold', 'Undecided', 'Not Interested']),
     format: z.enum(['Series', 'Movie', 'Special']),
     episodes: opt(progressSchema(), {}),
     rewatchCount: opt(z.number().int().nonnegative(), 0),

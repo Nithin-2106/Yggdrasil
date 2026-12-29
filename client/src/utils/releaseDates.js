@@ -3,6 +3,14 @@
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
 const DAY_MS = 86400000
 
+/** A local calendar day, as TMDB writes them ('YYYY-MM-DD') */
+export function isoDay(offsetDays = 0) {
+  const d = new Date()
+  d.setDate(d.getDate() + offsetDays)
+  const pad = n => String(n).padStart(2, '0')
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`
+}
+
 /** "5 Dec 2000", "Dec 2000", "5 Dec" (no year), "2000" or '' */
 export function shortDate(d) {
   if (!d || (!d.month && !d.year)) return ''

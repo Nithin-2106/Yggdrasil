@@ -68,15 +68,15 @@ export const ENGLISH = {
   entryFields: (item, kind) => ({ format: screenFormat(item, kind) }),
 }
 
-/** Is this TMDB list item one of the realm's (poster or not)? */
-export function inRealm(rules, item) {
-  if (!item || item.id == null || item.adult) return false
+/** Is this TMDB list item one of the realm's (poster or not)? TMDB's `adult` ones only where they are asked for. */
+export function inRealm(rules, item, adult = false) {
+  if (!item || item.id == null || (item.adult && !adult)) return false
   if (genreIds(item).some(g => rules.blocked.has(g))) return false
   return rules.isOrigin(item) && !rules.isOther(item)
 }
 
 /** Can it show on a card, too? Those need a poster. */
-export const isRealmItem = (rules, item) => inRealm(rules, item) && !!item.poster_path
+export const isRealmItem = (rules, item, adult) => inRealm(rules, item, adult) && !!item.poster_path
 
 export const withoutBlocked = rules => [...rules.blocked].join(',')
 

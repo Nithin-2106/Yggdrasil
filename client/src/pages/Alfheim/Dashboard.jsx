@@ -17,7 +17,7 @@ import { look } from './look'
 import { STATUS_COLOR } from './theme'
 import { useProfileList } from './useProfileList'
 
-const words = { all: 'anime', plan: 'Plan to watch', cast: 'Cast the runes' }
+const words = { all: 'anime', plan: 'Plan to watch', cast: 'Cast the runes', follow: 'watchers' }
 const toItem = anilistItem(source)
 const loadLiked = async seeds => (await fetchRecommendations(seeds.map(e => e.anilistId))).map(g => g.items.map(toItem))
 
@@ -25,13 +25,13 @@ export default function Dashboard({ isCompact = false }) {
   usePageTitle('Alfheim')
   const { entries, status, reload } = useAnimeList({ fresh: true })
   const list = useMemo(() => ({ entries, retry: reload, state: status === 'idle' ? 'off' : status }), [entries, status, reload])
-  const { find, form } = useProfileList()
+  const { find, form, create } = useProfileList()
   const boxes = useAnilistDash({ fetchBoard: fetchAnimeDashboard, toItem, loadLiked, list, find, memoryKey: 'alf:explore' })
   const airing = useAiring(entries, status === 'ready')
   return (
     <DashView
       realm="anime" look={look} words={words} list={list} find={find} boxes={boxes} airing={airing}
-      poster={anilistPoster} entryPoster={storedAnilistPosterProps} statusColor={STATUS_COLOR} form={form}
+      poster={anilistPoster} entryPoster={storedAnilistPosterProps} statusColor={STATUS_COLOR} form={form} source={source} add={m => create(m.part)}
       top10={<DashThemeContext.Provider value={ALF_DASH}><Top10Section isCompact={isCompact} /></DashThemeContext.Provider>}
       note={<BusyNote active={boxes.trending.state === 'loading'} style={{ marginTop: 14 }} />}
     />

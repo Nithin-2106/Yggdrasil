@@ -63,6 +63,8 @@ export function readView(params, source) {
   }
 }
 
+// (the Dashboard's Most popular also asks for a view with `since`: only what
+// came out in that many days)
 export const viewKey = v => [v.tab, v.type, v.genre, v.year].join('|')
 
 /** The params with `patch` applied; default values are left out. */

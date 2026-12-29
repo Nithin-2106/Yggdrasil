@@ -3,6 +3,7 @@
 // `rules`, see tmdbRules.js) and ranked by the shared search brain in
 // searchRank.js, with a looser retry when nothing matches
 import { withCache } from './apiCache'
+import { readAdult } from './adultPref'
 import { rankResults, fallbackTerms, keepRelevant } from './searchRank'
 import { ASIAN, inRealm } from './tmdbRules'
 
@@ -30,9 +31,9 @@ export async function safeFetch(url, timeoutMs = 6000) {
 }
 
 // ── Fetch one page of TV (or film) search results (rejects on failure) ─────
-async function fetchPage(query, page = 1, kind = 'tv') {
+async function fetchPage(query, page, kind, adult) {
   const data = await safeFetch(
-    `${BASE}?path=search/${kind === 'movie' ? 'movie' : 'tv'}&query=${encodeURIComponent(query)}&include_adult=false&page=${page}`
+    `${BASE}?path=search/${kind === 'movie' ? 'movie' : 'tv'}&query=${encodeURIComponent(query)}&include_adult=${adult}&page=${page}`
   )
   return { results: data.results || [], totalPages: Number(data.total_pages) || 0 }
 }
@@ -75,7 +76,8 @@ const FEW_VALID = 8
 export async function searchTmdb(query, kind = 'tv', rules = ASIAN) {
   const q = String(query ?? '').trim().replace(/\s+/g, ' ').toLowerCase()
   if (!q) return []
-  return withCache(`tmdb:search:${rules.cachePart}${kind === 'movie' ? 'movie:' : ''}${q}`, TTL_SEARCH, async () => {
+  const adult = readAdult() !== 'no'
+  return withCache(`tmdb:search:${adult ? '' : 'no18:'}${rules.cachePart}${kind === 'movie' ? 'movie:' : ''}${q}`, TTL_SEARCH, async () => {
     let requests = 0
     for (const term of [q, ...fallbackTerms(q)]) {
       if (requests >= MAX_SEARCH_REQUESTS) break
@@ -84,18 +86,18 @@ export async function searchTmdb(query, kind = 'tv', rules = ASIAN) {
       // "no results"); a fallback that fails just ends the retries
       let first
       try {
-        first = await fetchPage(term, 1, kind)
+        first = await fetchPage(term, 1, kind, adult)
       } catch (err) {
         if (term === q) throw err
         break
       }
       let raw = first.results
-      if (raw.filter(item => inRealm(rules, item)).length < FEW_VALID && first.totalPages > 1 && requests < MAX_SEARCH_REQUESTS) {
+      if (raw.filter(item => inRealm(rules, item, adult)).length < FEW_VALID && first.totalPages > 1 && requests < MAX_SEARCH_REQUESTS) {
         requests++
         // A failed second page just means fewer results
-        raw = [...raw, ...(await fetchPage(term, 2, kind).catch(() => ({ results: [] }))).results]
+        raw = [...raw, ...(await fetchPage(term, 2, kind, adult).catch(() => ({ results: [] }))).results]
       }
-      const valid = dedupe(raw).filter(item => inRealm(rules, item))
+      const valid = dedupe(raw).filter(item => inRealm(rules, item, adult))
       if (!valid.length) continue
       const ranked = rankResults(q, valid, TMDB_RANK)
       return term === q ? ranked : keepRelevant(q, ranked, TMDB_RANK.titles)

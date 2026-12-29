@@ -3,7 +3,6 @@
 import { useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { Card } from '../../components/info/Carving'
-import { Side } from '../../components/info/Tabs'
 import { Columns, Cover } from '../../components/SagaShell'
 import SerpentScore from '../../components/score/SerpentScore'
 import { REALM_KEYS, REALM_META, entryHref } from '../../components/featureTheme'
@@ -38,7 +37,7 @@ export function Standing({ entries, events, realm, failed }) {
       <Card look={LOOK} title="Where things stand" rune="ᛏ" aside={count(entries.length, 'title')}>
         <Tally realms={(realm === 'all' ? REALM_KEYS : [realm]).map(key => ({ key, entries: entries.filter(e => e.__type === key), failed: failed.includes(key) }))} />
       </Card>
-      <Side>
+      <div className="ip-col an-side">
         <Card look={LOOK} title="Still waiting" rune="ᛃ">
           {backlog.planned > 0
             ? <Facts rows={[['Planned', count(backlog.planned, 'title')], ['To get through them', `about ${count(backlog.hours, 'hour')}`], backlog.weeks && ['At your recent pace', count(backlog.weeks, 'week')]]} />
@@ -54,7 +53,7 @@ export function Standing({ entries, events, realm, failed }) {
             {backlog.stalled.length > 3 && <div className="ip-foot an-foot"><button type="button" className="ip-link" aria-expanded={all} onClick={() => setAll(v => !v)}>{all ? 'Show fewer' : backlog.stalled.length > 20 ? 'Show the oldest 20' : `Show all ${backlog.stalled.length}`}</button></div>}
           </Card>
         )}
-      </Side>
+      </div>
     </div>
   )
 }

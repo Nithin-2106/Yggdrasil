@@ -1,4 +1,5 @@
 import { withCache, Uncached } from './apiCache'
+import { readAdult } from './adultPref'
 import { anilistFetch, NOT_FOUND, NOT_OFFERED } from './anilistClient'
 import { tellFirst } from './explorePick'
 import { rankResults, fallbackTerms, anilistTitles, keepRelevant, cleanSearchTerm, ANILIST_RANK } from './searchRank'
@@ -82,19 +83,18 @@ export function formatStatus(status) {
 }
 
 // ── Search (the Top 10 picker's; the Search page has its own finder) ──────────
-const mangaSearchGql = includeAdult => `
-  query ($search: String) {
+const MANGA_SEARCH_GQL = `
+  query ($search: String, $adult: Boolean) {
     Page(perPage: 24) {
       media(
         search: $search
         type: MANGA
         format_not_in: [NOVEL, MUSIC]
         sort: [SEARCH_MATCH, POPULARITY_DESC]
-        ${includeAdult ? '' : 'isAdult: false'}
+        isAdult: $adult
       ) {
         ${MEDIA_FIELDS}
         synonyms
-        isAdult
       }
     }
   }
@@ -104,15 +104,17 @@ const mangaSearchGql = includeAdult => `
 // native, synonyms) matches what was typed; [] when nothing did, `null` when
 // AniList couldn't be reached. With no match it retries once or twice with
 // looser forms of the query ("solo levling" → "solo"): at most three
-// requests. Adult titles are left out unless `includeAdult` is set.
-export async function searchManga(query, { includeAdult = false } = {}) {
+// requests.
+export async function searchManga(query) {
   const q = cleanSearchTerm(query)
   if (!q) return []
-  return withCache(`anilist:search:${includeAdult ? 'adult:' : ''}${q}`, TTL_SEARCH, async () => {
+  // (AniList gives 18+ titles too when nothing is said of them)
+  const only = readAdult() === 'no' ? { adult: false } : {}
+  return withCache(`anilist:search:${JSON.stringify(only)}${q}`, TTL_SEARCH, async () => {
     for (const term of [q, ...fallbackTerms(q)]) {
-      const data = await anilistFetch(mangaSearchGql(includeAdult), { search: term })
+      const data = await anilistFetch(MANGA_SEARCH_GQL, { search: term, ...only })
       if (!data) throw new Uncached(null)
-      const media = rankResults(q, (data.Page?.media || []).filter(m => m && (includeAdult || !m.isAdult)), ANILIST_RANK)
+      const media = rankResults(q, (data.Page?.media || []).filter(Boolean), ANILIST_RANK)
       if (media.length) return term === q ? media : keepRelevant(q, media, anilistTitles)
     }
     return []
@@ -152,7 +154,7 @@ const randomOf = list => list[Math.floor(Math.random() * list.length)]
 const withCover = list => (list || []).filter(item => getCover(item) !== '')
 
 export async function fetchMangaDashboard() {
-  return withCache('anilist:manga:dashboard:v4', TTL_DASHBOARD, async () => {
+  return withCache('anilist:manga:dashboard:v5', TTL_DASHBOARD, async () => {
     const vars = { genre: randomOf(EXPLORE_GENRES), country: randomOf(EXPLORE_COUNTRIES) }
     EXPLORE_SLICES.forEach((s, i) => { vars[`p${i}`] = Math.floor(Math.random() * s.pages) + 1 })
     const since = new Date()

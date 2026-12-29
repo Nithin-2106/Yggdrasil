@@ -3,7 +3,6 @@
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { Card } from '../../components/info/Carving'
-import { Side } from '../../components/info/Tabs'
 import { Cover } from '../../components/SagaShell'
 import SerpentScore from '../../components/score/SerpentScore'
 import { REALM_META, infoHref } from '../../components/featureTheme'
@@ -64,7 +63,7 @@ export function Days({ months, month, byDay, year, whole, past, firstYear, goToM
           </div>
         )}
       </section>
-      <Side>
+      <div className="ip-col ch-side">
         <Card look={LOOK} title={compact ? 'Choose a month' : `The months of ${year}`} rune="ᛃ">
           <ol className="ch-months">
             {months.map(x => {
@@ -91,7 +90,7 @@ export function Days({ months, month, byDay, year, whole, past, firstYear, goToM
             </ul>
           </Card>
         )}
-      </Side>
+      </div>
     </div>
   )
 }
@@ -151,7 +150,7 @@ export function Finished({ titles, year, now }) {
 
 // ── Longest companions ──────────────────────────────────────────────────────
 // Where a title stood after the last thing you logged of it
-const STOOD = { Completed: 'Finished', Dropped: 'Dropped', 'On Hold': 'On hold' }
+const STOOD = { Completed: 'Finished', Dropped: 'Dropped', 'On Hold': 'On hold', Undecided: 'Undecided', 'Not Interested': 'Not interested' }
 
 export function Companions({ titles, now }) {
   const [count, setCount] = useState(12)

@@ -75,8 +75,9 @@ describe('pickExplore', () => {
       seen = res.seen
       current = res.items.map(i => i.id)
     }
-    expect(shown.size).toBe(40)
-    // The ninth draw starts a new cycle, without repeating the last five
+    expect(shown.size).toBe(8 * EXPLORE_COUNT)
+    // Once all have been shown a new cycle starts, without repeating the last ones
+    seen = new Set(pool.map(i => i.id))
     const next = pickExplore(pool, opts({ seen, current, rng: seeded(99) }))
     expect(next.items).toHaveLength(EXPLORE_COUNT)
     next.items.forEach(i => expect(current).not.toContain(i.id))
@@ -84,11 +85,11 @@ describe('pickExplore', () => {
   })
 
   it('copes with a small pool and an empty one', () => {
-    const small = pool.slice(0, 5)
+    const small = pool.slice(0, EXPLORE_COUNT)
     const res = pickExplore(small, opts({ exclude: new Set([1, 2]) }))
-    // Five is all there is: the titles in the list come last, but still come
-    expect(res.items).toHaveLength(5)
-    expect(res.items.slice(0, 3).map(i => i.id).sort()).toEqual([3, 4, 5])
+    // That is all there is: the titles in the list come last, but still come
+    expect(res.items).toHaveLength(EXPLORE_COUNT)
+    expect(res.items.slice(0, 2).map(i => i.id).sort()).toEqual([3, 4])
     expect(pickExplore([], opts()).items).toEqual([])
     expect(pickExplore(null, opts()).items).toEqual([])
   })

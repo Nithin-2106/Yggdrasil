@@ -72,7 +72,6 @@
 .ch-sums b { font: 700 26px/1.15 var(--ip-caps); color: var(--yf-gold); }
 .ch .ip-tabs button { min-height: 56px; padding: 0 22px; font: 700 15px/1.2 var(--ip-caps); }
 .ch-cols { display: grid; grid-template-columns: minmax(0, 1fr) 330px; gap: 20px; align-items: start; }
-.ch-cols .ip-side { --from: calc(var(--ip-top) + 56px); }
 .ch-foot { margin-top: 14px; text-align: center; }
 .ch-older { text-align: center; }
 .ch .ch-older .ip-btn { display: inline-flex; padding: 0 22px; }
@@ -162,8 +161,8 @@
 }
 @media (max-width: 1179px) {
   .ch-cols { grid-template-columns: minmax(0, 1fr); }
-  .ch-cols > .ip-side, .ch-cols > .ip-side > .ip-col { display: contents; }
-  .ip-side > .ip-col > :first-child { order: -1; }
+  .ip-col.ch-side { display: contents; }
+  .ch-side > :first-child { order: -1; }
   .ch-months { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: 4px; }
   .ch .ch-months button { grid-template-columns: minmax(0, 1fr); gap: 5px; justify-items: center; align-content: center; min-height: 64px; padding: 6px 7px; text-align: center; }
   .ch-months s { width: 100%; }

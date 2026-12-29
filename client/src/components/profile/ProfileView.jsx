@@ -26,7 +26,7 @@ import { Title } from '../info/Head'
 import { People, Tiles } from '../info/Lists'
 import { Details } from '../info/Story'
 import Photos from '../info/Photos'
-import Tabs, { Side } from '../info/Tabs'
+import Tabs from '../info/Tabs'
 import { knot } from '../info/infoFormat'
 import { useTab } from '../info/useTab'
 import RichText from './RichText'
@@ -160,7 +160,7 @@ export default function ProfileView({ view, list }) {
         <div className="ip-page"><div className="ip-col"><div className="ip-top">{poster}{head}</div>{sums}{main}</div></div>
       ) : (
         <div className="ip-page">
-          <Side>{poster}{details}</Side>
+          <div className="ip-col">{poster}{details}</div>
           <div className="ip-col"><header>{head}{sums}</header>{main}</div>
         </div>
       )}

@@ -17,7 +17,7 @@ export function storyList({ api, find, payload, upsert, idOf = e => e._id, reloa
       return data?._id ? data : null
     },
     /** Resolves the new entry; null when it was in the list after all. */
-    async create(part, patch) {
+    async create(part, patch = {}) {
       try {
         const { data } = await axios.post(api, { ...payload(part), ...patch })
         if (data?._id) { upsert(data); return data }

@@ -13,6 +13,7 @@ import { useLocation, useNavigate } from 'react-router-dom'
 import { useAuth } from '../context/AuthContext'
 import { themeVars, WORLD_THEME, REALM_META } from './featureTheme'
 import { useFeatureDialog } from './useFeatureDialog'
+import { useKeyboardRoom } from '../hooks/useKeyboardRoom'
 import { openPickForMe, commandShortcutLabel } from '../utils/globalUi'
 import { I } from './FeatureIcons'
 import { loadLists, listOptions, realmSearchOptions, realmOrder, pageOptions, realmOfPath, norm, score } from './searchOptions'
@@ -55,6 +56,7 @@ function Palette({ onClose }) {
   const { pathname } = useLocation()
   const { user } = useAuth()
   const ref = useFeatureDialog(true, onClose)
+  useKeyboardRoom()
   const listRef = useRef(null)
   const [q, setQ] = useState('')
   const [titles, setTitles] = useState([])

@@ -128,6 +128,17 @@ describe('createListHandler — POST /api/media/anime', () => {
     expect(stored.userId.toString()).toBe(userA)
   })
 
+  it('takes every status, and no other', async () => {
+    const post = async (status, anilistId) => {
+      const { req, res } = mockReqRes({ method: 'POST', query: { type: 'anime' }, headers: authHeader(tokenA), body: { ...sampleAnime, status, anilistId } })
+      await listHandler(req, res)
+      return res.statusCode
+    }
+    const statuses = ['Watching', 'Completed', 'Plan to Watch', 'On Hold', 'Dropped', 'Undecided', 'Not Interested']
+    for (const [i, s] of statuses.entries()) expect([s, await post(s, 500 + i)]).toEqual([s, 201])
+    expect(await post('Reading', 600)).toBe(400)
+  })
+
   it('ignores a client-supplied userId and uses the authenticated user instead', async () => {
     const { req, res } = mockReqRes({
       method: 'POST',

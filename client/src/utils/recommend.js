@@ -27,7 +27,7 @@ const titleOf = m => m?.title?.english || m?.title?.userPreferred || m?.title?.r
 const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v))
 const mean = xs => (xs.length ? xs.reduce((a, b) => a + b, 0) / xs.length : null)
 
-/** Your average rating, how far above it each genre sits, and the genres you drop. */
+/** Your average rating, how far above it each genre sits, and the genres you drop or turn away. */
 export function tasteProfile(entries) {
   const rated = entries.filter(e => typeof e.rating === 'number')
   const avg = mean(rated.map(e => e.rating)) ?? 7
@@ -42,7 +42,7 @@ export function tasteProfile(entries) {
   }
   const affinity = new Map([...sums].map(([g, s]) => [g, (s.d / s.n) * (s.n / (s.n + 2))]))
   const dropped = new Map()
-  for (const e of entries.filter(x => x.status === 'Dropped')) for (const g of e.genres || []) dropped.set(g, (dropped.get(g) || 0) + 1)
+  for (const e of entries.filter(x => ['Dropped', 'Not Interested'].includes(x.status))) for (const g of e.genres || []) dropped.set(g, (dropped.get(g) || 0) + 1)
   return { avg, affinity, dropped }
 }
 

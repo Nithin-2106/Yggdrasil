@@ -4,11 +4,14 @@
 // (the Dashboard's) are also kept on the device
 // so they show again after a reload. Per-title / per-person lookups stay in
 // memory only, so no browsing history is left behind.
-// Adult titles are always left out.
+// Credits hold 18+ titles unless the viewer left those out of Search; what is
+// offered (recommendations) never does.
+import { readAdult } from '../../utils/adultPref'
 import { anilistFetchCached } from '../../utils/anilistClient'
 import { firstPage, morePages, readPages } from '../../components/profile/anilistPages'
 
 const HOUR = 60 * 60 * 1000
+const shown = media => !media.isAdult || readAdult() !== 'no'
 
 // The fields a title card needs (also enough for the quick "add" actions)
 const CARD = `
@@ -46,7 +49,7 @@ const charMedia = page => `media(type: ANIME, sort: [POPULARITY_DESC, ID], page:
 `
 
 const appearances = edges => edges
-  .filter(e => e?.node && !e.node.isAdult)
+  .filter(e => e?.node && shown(e.node))
   .map(e => ({ role: e.characterRole, media: e.node, jp: e.jp || [], en: e.en || [] }))
 
 /** Resolves { character, appearances: { items, next } }, or null when AniList has no such id. */
@@ -101,7 +104,7 @@ function creditsIn(edges) {
   const out = []
   const byId = new Map()
   for (const e of edges) {
-    if (!e?.node || e.node.isAdult) continue
+    if (!e?.node || !shown(e.node)) continue
     const had = byId.get(e.node.id)
     if (had) { if (e.staffRole && !had.roles.includes(e.staffRole)) had.roles.push(e.staffRole); continue }
     const item = { media: e.node, roles: e.staffRole ? [e.staffRole] : [] }
@@ -114,7 +117,7 @@ function creditsIn(edges) {
 function voicedIn(edges) {
   const items = []
   for (const e of edges) {
-    if (!e?.node || e.node.isAdult || (e.node.type && e.node.type !== 'ANIME')) continue
+    if (!e?.node || !shown(e.node) || (e.node.type && e.node.type !== 'ANIME')) continue
     for (const ch of e.characters || []) {
       if (ch?.id) items.push({ character: ch, role: e.characterRole, media: e.node })
     }

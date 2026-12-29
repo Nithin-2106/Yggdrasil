@@ -72,7 +72,7 @@ describe('analytics model', () => {
       { label: 'Action', value: 2, rated: 2, score: 8 },
       { label: 'Drama', value: 2, rated: 1, score: 7 },
     ])
-    expect(statusCounts(entries).map(s => s.n)).toEqual([1, 2, 0, 0, 1])
+    expect(statusCounts(entries).map(s => s.n)).toEqual([1, 2, 0, 0, 1, 0, 0])
     expect(scoreColumns(entries)[8].value).toBe(1)
     expect(decadeColumns(entries, now).map(d => [d.label, d.value])).toEqual([['1990s', 1], ['2000s', 0], ['2010s', 2]])
     expect(entries.map(e => kindOf(e)[0])).toEqual(['Anime series', 'Manga', 'English movies', 'Kdramas'])

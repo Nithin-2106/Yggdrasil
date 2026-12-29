@@ -1,4 +1,5 @@
 import { withCache, Uncached } from './apiCache'
+import { readAdult } from './adultPref'
 import { anilistFetch, NOT_FOUND, NOT_OFFERED } from './anilistClient'
 import { tellFirst } from './explorePick'
 import { rankResults, fallbackTerms, anilistTitles, keepRelevant, cleanSearchTerm, ANILIST_RANK } from './searchRank'
@@ -115,14 +116,14 @@ function getCurrentSeason() {
 
 // ── Search (the Top 10 picker's; the Search page has its own finder) ──────────
 const ANIME_SEARCH_GQL = `
-  query ($search: String) {
+  query ($search: String, $adult: Boolean) {
     Page(perPage: 24) {
       media(
         search: $search
         type: ANIME
         format_not_in: [MUSIC]
         sort: [SEARCH_MATCH, POPULARITY_DESC]
-        isAdult: false
+        isAdult: $adult
       ) {
         ${MEDIA_FIELDS}
         synonyms
@@ -139,9 +140,11 @@ const ANIME_SEARCH_GQL = `
 export async function searchAnime(query) {
   const q = cleanSearchTerm(query)
   if (!q) return []
-  return withCache(`anilist:anime:search:${q}`, TTL_SEARCH, async () => {
+  // (AniList gives 18+ titles too when nothing is said of them)
+  const only = readAdult() === 'no' ? { adult: false } : {}
+  return withCache(`anilist:anime:search:${JSON.stringify(only)}${q}`, TTL_SEARCH, async () => {
     for (const term of [q, ...fallbackTerms(q)]) {
-      const data = await anilistFetch(ANIME_SEARCH_GQL, { search: term })
+      const data = await anilistFetch(ANIME_SEARCH_GQL, { search: term, ...only })
       if (!data) throw new Error('AniList search failed')
       const items = rankResults(q, (data.Page?.media || []).filter(Boolean), ANILIST_RANK)
       if (items.length) return term === q ? items : keepRelevant(q, items, anilistTitles)
@@ -187,7 +190,7 @@ const withCover = list => (list || []).filter(item => getCover(item) !== '')
 
 export async function fetchAnimeDashboard() {
   const { year, season } = getCurrentSeason()
-  return withCache(`anilist:anime:dashboard:v4:${season}:${year}`, TTL_DASHBOARD, async () => {
+  return withCache(`anilist:anime:dashboard:v5:${season}:${year}`, TTL_DASHBOARD, async () => {
     const vars = { year, season, genre: randomOf(EXPLORE_GENRES) }
     ;[vars.from, vars.to] = randomOf(EXPLORE_ERAS)
     EXPLORE_SLICES.forEach((s, i) => { vars[`p${i}`] = Math.floor(Math.random() * s.pages) + 1 })

@@ -1,6 +1,7 @@
 // My List's columns, sort orders and wording: one set for every realm, so the
 // four lists can't drift apart. A realm says only what is its own (its origin
 // column, what a repeat is called). No React here.
+import { notStarted } from '../featureTheme'
 
 // Everything in the table, left to right. The cover sits in the Title cell.
 const columnsFor = ({ origin, repeat }) => [
@@ -68,7 +69,7 @@ export function dirLabel(key, dir) {
 }
 
 /** How many times you've been through it: the first, and every repeat; null before the first. */
-export const timesOf = e => (e.status?.startsWith('Plan') ? null : (Number(e.rewatchCount ?? e.rereadCount) || 0) + 1)
+export const timesOf = e => (notStarted(e.status) ? null : (Number(e.rewatchCount ?? e.rereadCount) || 0) + 1)
 
 const time = v => (v ? new Date(v).getTime() || null : null)
 const count = e => Number((e.chapters ?? e.episodes)?.current ?? NaN)

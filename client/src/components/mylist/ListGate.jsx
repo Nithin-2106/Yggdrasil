@@ -2,7 +2,7 @@
 // you, shown with its own pieces, and the way in.
 import { Link, useLocation } from 'react-router-dom'
 import { usePageTitle } from '../../hooks/usePageTitle'
-import { REALM_META, themeVars } from '../featureTheme'
+import { REALM_META, statusRunes, themeVars } from '../featureTheme'
 import { knot } from '../info/infoFormat'
 import SerpentScore from '../score/SerpentScore'
 import { Heading, Roof } from './MyListControls'
@@ -19,7 +19,7 @@ export default function ListGate({ realm, look: { C, STATUS_COLOR, Emblem } }) {
   const meta = REALM_META[realm], { pathname, search } = useLocation()
   usePageTitle(`My List · ${meta.name}`)
   const unit = meta.unit.slice(0, -1), from = pathname + search
-  const marks = [[meta.active, 'ᚹ'], ['Completed', 'ᚲ'], [meta.plan, 'ᛈ'], ['On Hold', 'ᛁ'], ['Dropped', 'ᛞ']]
+  const marks = Object.entries(statusRunes(realm))
   return (
     <div className="ml lg" style={{ ...themeVars(C), '--ml-knot': knot(C.gold) }}>
       <Heading count={null} />

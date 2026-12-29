@@ -11,8 +11,9 @@
 //   quickTypes [type of its Archive, label], Search's row of types
 //   top10      its Top 10 tabs
 //   words      its wording
+import { statusConfig } from '../../components/featureTheme'
 import { isRealmItem } from '../../utils/tmdbRules'
-import { kindOf, quickAddPayload, STATUS_RUNE } from './entryShared'
+import { kindOf, quickAddPayload } from './entryShared'
 import { createListSetup } from './listSetup'
 import { createTmdbSource } from './archiveSource'
 import { createTmdbFinder } from './finder'
@@ -40,10 +41,10 @@ export function createRealm(config) {
     detectType: item => rules.typeOf(item) || rules.fallbackType(item),
     // An entry's type: its origin, or its format in a realm without origins
     entryType: entry => (hasOrigin ? entry?.type : entry?.format || (kindOf(entry) === 'movie' ? 'Movie' : 'Series')),
-    isRealmItem: item => isRealmItem(rules, item),
+    isRealmItem: (item, adult) => isRealmItem(rules, item, adult),
     quickAddPayload: (item, kind, status) => quickAddPayload(item, kind, status, rules),
 
-    STATUS_CONFIG: Object.fromEntries(Object.entries(STATUS_RUNE).map(([status, rune]) => [status, { color: STATUS_COLOR[status], rune }])),
+    STATUS_CONFIG: statusConfig(key, STATUS_COLOR),
   }
   realm.list = createListSetup(realm)
   realm.source = createTmdbSource(rules, realm)

@@ -22,6 +22,8 @@ const STATUS = [
   { key: 'hold', label: 'On hold', match: ['on hold'], color: '#C08A1E' },
   { key: 'drop', label: 'Dropped', match: ['dropped'], color: '#D94F63' },
   { key: 'plan', label: 'Planned', match: ['plan to watch', 'plan to read'], color: '#9B7BEA' },
+  { key: 'unsure', label: 'Undecided', match: ['undecided'], color: '#B4BAC6' },
+  { key: 'no', label: 'Not interested', match: ['not interested'], color: '#646C7C' },
 ]
 
 const statusOf = e => STATUS.find(s => s.match.includes(String(e.status || '').toLowerCase()))?.key || 'plan'

@@ -11,7 +11,7 @@
 // Better-rated titles are a little more likely, so the rail leans towards
 // good picks while staying random.
 
-export const EXPLORE_COUNT = 5
+export const EXPLORE_COUNT = 4
 
 const NUMBER_WORDS = 'second|third|fourth|fifth|sixth|seventh|eighth|ninth|tenth|final|last|new|2nd|3rd|[4-9]th|1[0-9]th'
 
@@ -196,7 +196,8 @@ export function recallExplore(saved, pool, count = EXPLORE_COUNT, opts = {}) {
   return { items: next, seen: new Set([...fill.seen, ...keptIds]) }
 }
 
-// The Dashboard tells the ten most trending titles in full (the slides and the
-// box after them): the others are kept without their words and banner
-const TOLD = 10
+// The Dashboard tells ten trending titles in full (the slides, which need a
+// wide picture, and the box after them), all from the first of the list: the
+// others are kept without their words and banner
+const TOLD = 20
 export const tellFirst = list => list.map((m, i) => (i < TOLD ? m : { ...m, bannerImage: undefined, description: undefined }))

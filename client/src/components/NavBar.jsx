@@ -15,6 +15,7 @@ import { useEffect, useId, useRef, useState } from 'react'
 import { flushSync } from 'react-dom'
 import { Link, useLocation } from 'react-router-dom'
 import ProfileIcon from './ProfileIcon'
+import { useKeyboardRoom } from '../hooks/useKeyboardRoom'
 import { commandShortcutLabel, openCommandBar } from '../utils/globalUi'
 import './NavBar.css'
 
@@ -121,6 +122,7 @@ export default function NavBar({ C, name, runes, Emblem, Tree, home, links, menu
   const [menuAt, setMenuAt] = useState(null)
   const [openAt, setOpenAt] = useState(null)
   const menuOpen = isCompact && menuAt === location.key
+  useKeyboardRoom(menuOpen)
   const panelOpen = !isCompact && openAt === location.key
   const closeMenu = () => setMenuAt(null)
   const closePanel = () => setOpenAt(null)

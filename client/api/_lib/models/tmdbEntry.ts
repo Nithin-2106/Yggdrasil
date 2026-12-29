@@ -3,7 +3,7 @@
 import mongoose, { Document, Types } from 'mongoose'
 import type { IPlatform } from './Anime.js'
 
-type EntryStatus = 'Watching' | 'Completed' | 'Dropped' | 'Plan to Watch' | 'On Hold'
+type EntryStatus = 'Watching' | 'Completed' | 'Dropped' | 'Plan to Watch' | 'On Hold' | 'Undecided' | 'Not Interested'
 type EntryFormat = 'Series' | 'Movie' | 'Special'
 
 export interface ITmdbEntry extends Document {
@@ -45,7 +45,7 @@ export function tmdbEntrySchema(own: Record<string, object> = {}) {
       total:      { type: Number, default: null }
     },
     coverImage:   { type: String, default: '' },
-    status:       { type: String, enum: ['Watching', 'Completed', 'Dropped', 'Plan to Watch', 'On Hold'], required: true },
+    status:       { type: String, enum: ['Watching', 'Completed', 'Dropped', 'Plan to Watch', 'On Hold', 'Undecided', 'Not Interested'], required: true },
     format:       { type: String, enum: ['Series', 'Movie', 'Special'], required: true },
     rating:       { type: Number, min: 1, max: 10, default: null },
     episodes: {

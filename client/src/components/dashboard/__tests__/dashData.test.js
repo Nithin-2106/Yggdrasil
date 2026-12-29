@@ -1,8 +1,21 @@
 import { describe, it, expect } from 'vitest'
-import { lastAdded, likedSeeds, nextNote, onTheGo, placeOf, premiere, shareOut, toCome, weekDays } from '../dashData'
+import { lastAdded, likedSeeds, nextNote, onTheGo, placeOf, premiere, shareOut, slidesOf, toCome, weekDays } from '../dashData'
 
 const at = (day, hour = 0, minute = 0) => new Date(2026, 11, day, hour, minute).getTime()
 const now = at(28, 12) // a Monday
+
+describe('slidesOf', () => {
+  const m = (id, isCover = false) => ({ id, art: { src: 'x', isCover } })
+  const ids = lists => lists.map(l => l.map(x => x.id))
+  it('takes the first five with a wide picture, and leaves the others to Trending', () => {
+    expect(ids(slidesOf([m(1), m(2, true), m(3), m(4), m(5), m(6), m(7), m(8, true)]))).toEqual([[1, 3, 4, 5, 6], [2, 7, 8]])
+  })
+  it('shows them all twice when they are few, and covers when none has a picture', () => {
+    expect(ids(slidesOf([m(1), m(2)]))).toEqual([[1, 2], [1, 2]])
+    expect(ids(slidesOf([1, 2, 3, 4, 5, 6, 7].map(n => m(n, true))))).toEqual([[1, 2, 3, 4, 5], [6, 7]])
+    expect(slidesOf([])).toEqual([[], []])
+  })
+})
 
 describe('nextNote', () => {
   it('names the hour today when it is known, and the day otherwise', () => {
@@ -13,6 +26,10 @@ describe('nextNote', () => {
     expect(nextNote({ ep: 6, at: at(29, 1), timed: true }, now).text).toBe('Ep 6 tomorrow')
     expect(nextNote({ ep: 1, season: 3, at: at(31), timed: false }, now).text).toBe('S3 Ep 1 on Thursday')
     expect(nextNote({ ep: 7, at: new Date(2027, 0, 9).getTime() }, now).text).toBe('Ep 7 on 9 Jan')
+  })
+  it('says when a day is only worked out', () => {
+    expect(nextNote({ ep: 8, at: at(31), guess: true }, now, 'Ch').text).toBe('Ch 8 expected Thursday')
+    expect(nextNote({ ep: 8, at: at(28), guess: true }, now, 'Ch')).toEqual({ text: 'Ch 8 expected today', soon: true })
   })
   it('says nothing without an episode, or when it is past or far off', () => {
     expect(nextNote(undefined, now)).toBeNull()

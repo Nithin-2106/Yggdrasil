@@ -11,7 +11,7 @@ import { useWorkList } from '../../components/profile/useWorkList'
 import { tmdbPosterProps } from '../../utils/display'
 import { franchiseKeys, scoreWeight } from '../../utils/explorePick'
 import { itemKey, itemKind, TMDB_RULES } from '../../utils/tmdbRules'
-import { fetchRecommendations } from '../../utils/tmdbSearch'
+import { fetchRecommendations, fetchTvSlim } from '../../utils/tmdbSearch'
 import Top10Section from './dashboard/Top10Section'
 import { useAiring } from './dashboard/useAiring'
 import EntryModal from './EntryModal'
@@ -22,7 +22,7 @@ import { GENRE_NAME, eroticKeys } from './tmdb'
 import { useRealmList } from './useRealmList'
 
 const poster = (item, sizes) => tmdbPosterProps(item.cover, sizes)
-// Explore: five titles drawn from a broad pool (utils/explorePick): one per
+// Explore: a few titles drawn from a broad pool (utils/explorePick): one per
 // franchise, nothing you have or a new season of it, and none again until the
 // whole pool has been shown. Kept for the tab.
 const exploreKeys = m => franchiseKeys(m.name || m.title, m.original_name || m.original_title)
@@ -36,7 +36,7 @@ export default function Dashboard({ isCompact = false }) {
   useEffect(() => { freshen() }, [freshen])
   const state = my.loading ? 'loading' : !my.signedIn ? 'off' : my.error ? 'error' : 'ready'
   const list = useMemo(() => ({ entries, retry, state }), [entries, retry, state])
-  const { find } = useWorkList(useRealmList())
+  const { find, create } = useWorkList(useRealmList())
 
   const toItem = useCallback((raw, kind = itemKind(raw)) => {
     const item = source.toItem(raw, kind)
@@ -75,11 +75,16 @@ export default function Dashboard({ isCompact = false }) {
     },
   }
   const airing = useAiring(entries, state === 'ready')
+  // TMDB's lists don't say how many episodes a series has
+  const add = async ({ part }) => {
+    const more = part.tmdbKind === 'tv' ? await fetchTvSlim(part.id).catch(() => null) : null
+    return create({ ...part, item: { ...part.item, number_of_episodes: more?.number_of_episodes } })
+  }
   return (
     <DashView
-      realm={key} look={look} words={useMemo(() => ({ all: words.all, plan: 'Plan to watch', cast: words.refresh }), [words])}
+      realm={key} look={look} words={useMemo(() => ({ all: words.all, plan: 'Plan to watch', cast: words.refresh, follow: 'votes' }), [words])}
       list={list} find={find} boxes={boxes} airing={airing}
-      poster={poster} entryPoster={tmdbPosterProps} statusColor={STATUS_COLOR}
+      poster={poster} entryPoster={tmdbPosterProps} statusColor={STATUS_COLOR} source={source} add={add}
       form={(entry, close) => <EntryModal key={entry._id} tmdbData={null} existingEntry={resolve(entry)} onClose={close} onSaved={close} onDeleted={close} />}
       top10={<DashThemeContext.Provider value={dash}><Top10Section isCompact={isCompact} /></DashThemeContext.Provider>}
     />

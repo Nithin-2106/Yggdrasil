@@ -44,7 +44,7 @@ export function createTop10({ C, short, rules, words, typeColor, detectType, isR
     // Tab-locked: the Korean Top 10 can only ever surface Korean results
     search: async (q, region) => {
       const { kind, type } = tab(region)
-      const res = (await searchTmdb(q, kind || 'tv', rules)).filter(isRealmItem)
+      const res = (await searchTmdb(q, kind || 'tv', rules)).filter(item => isRealmItem(item, true))
       return kind ? res : res.filter(item => detectType(item) === type)
     },
     resultId:    item => item.id,

@@ -21,16 +21,16 @@ const ICON = {
 }
 
 // ── The name over the hall, and the beam with a dragon at each end ──────────
-/** count: how many are showing, or null while that isn't known; pick, gaps: () => void, or null */
+/** count: how many are showing, or null while that isn't known; pick, gaps: () => void, or null (on a phone both are in the row's menu) */
 export function Heading({ count, isCompact, pick, gaps }) {
   return (
     <div className="ml-top">
       <h1>My List</h1>
       <p aria-live="polite">{count != null && <><b>{count.toLocaleString()}</b> title{count === 1 ? '' : 's'}</>}</p>
-      <div className="ml-do">
-        {gaps && !isCompact && <button type="button" className="ml-btn" onClick={gaps} aria-haspopup="dialog">{ICON.gap}Find gaps</button>}
+      {!isCompact && <div className="ml-do">
+        {gaps && <button type="button" className="ml-btn" onClick={gaps} aria-haspopup="dialog">{ICON.gap}Find gaps</button>}
         {pick && <button type="button" className="ml-btn is-main" onClick={pick} aria-haspopup="dialog">{ICON.dice}Pick for me</button>}
-      </div>
+      </div>}
     </div>
   )
 }
@@ -132,9 +132,9 @@ function Find({ value, onChange }) {
  * sort     { by: the order in words, lit: changed from the usual, open, onOpen }
  * layout   ['list' | 'grid', set]
  * smart    { realm, entries, unit, activeId, onSelect(id | null), onNew } or null
- * gaps     () => void, or null
+ * pick, gaps   () => void, or null
  */
-export function ControlBar({ isCompact, find, sort, layout: [view, setView], smart, gaps }) {
+export function ControlBar({ isCompact, find, sort, layout: [view, setView], smart, pick, gaps }) {
   const { lists } = useSmartLists(smart?.realm, !!smart)
   const entries = smart?.entries
   const counts = useMemo(() => new Map(lists.map(l => [l.id, (entries || []).filter(e => matchesRules(e, l.rules)).length])), [lists, entries])
@@ -157,12 +157,13 @@ export function ControlBar({ isCompact, find, sort, layout: [view, setView], sma
         <button type="button" aria-pressed={view !== 'grid'} onClick={() => setView('list')} aria-label="Show as a list" title="List">{ICON.list}</button>
         <button type="button" aria-pressed={view === 'grid'} onClick={() => setView('grid')} aria-label="Show as covers" title="Covers">{ICON.grid}</button>
       </div>
-      {isCompact && (smart || gaps) && (
+      {isCompact && (smart || pick || gaps) && (
         <Menu
           className={smart?.activeId ? 'is-lit' : ''} label="More" aria-label="More"
           items={[
+            ...(pick ? [{ key: 'pick', icon: 'dice', label: 'Pick for me', note: 'Let the runes choose what’s next', onClick: pick }] : []),
             ...(gaps ? [{ key: 'gaps', icon: 'gap', label: 'Find gaps', note: 'Sequels and parts you’re missing', onClick: gaps }] : []),
-            ...(gaps && smart ? ['rule'] : []), ...smartItems,
+            ...((pick || gaps) && smart ? ['rule'] : []), ...smartItems,
           ]}
         >{ICON.more}</Menu>
       )}

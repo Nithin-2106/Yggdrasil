@@ -13,7 +13,7 @@ describe('My List’s URL filters', () => {
     expect(toggleTypeParam('Manga', ['Manhwa', 'Manhua'], ALL)).toBeNull()
   })
   it('links This Week to both of its statuses', () => {
-    const q = new URL(weekListPath('midgard'), 'http://x').searchParams
-    expect([q.get('page'), isWeekParam(q.get('status')), isWeekParam('Watching')]).toEqual(['My List', true, false])
+    const q = new URL(weekListPath('drama'), 'http://x').searchParams
+    expect([q.get('page'), isWeekParam(q.get('status'), 'drama'), isWeekParam('Watching', 'drama')]).toEqual(['My List', true, false])
   })
 })

@@ -20,7 +20,6 @@
 /* what is dragged follows the hand, the picture a little less than the words */
 .ygg-hero-bg { position: absolute; inset: 0; z-index: -2; translate: calc(var(--drag, 0px) * .22); animation: ygg-hero-fade .6s ease both; }
 .ygg-hero-bg img { width: 100%; height: 100%; object-fit: cover; object-position: center 25%; display: block; }
-.ygg-hero-bg.cover img { filter: blur(18px) saturate(1.1); transform: scale(1.15); opacity: .55; }
 .ygg-hero-shade {
   position: absolute; inset: 0; z-index: -1;
   background:
@@ -78,17 +77,17 @@
 @keyframes ygg-hero-shimmer { 0% { background-position: 200% 0; } 100% { background-position: -200% 0; } }
 
 /* Phones and tablets: the picture in its own band across the top, hardly
-   cropped, the poster hanging over its edge beside the title, then the story */
+   cropped, the poster hanging over its edge beside the title (no summary) */
 @media (max-width: 1023px) {
-  .ygg-hero { --band: clamp(150px, 46vw, 330px); height: calc(var(--band) + 246px); }
+  .ygg-hero { --band: clamp(150px, 46vw, 330px); height: calc(var(--band) + 150px); }
   .ygg-hero-bg { inset: 0 0 auto; height: var(--band); }
   .ygg-hero-shade { inset: 0 0 auto; height: var(--band); background: linear-gradient(0deg, var(--hero-surface), rgba(var(--hero-bg), .28) 42%, transparent 72%); }
-  .ygg-hero-body { inset: auto 0 0; height: 300px; padding: 0 16px 46px; grid-template-columns: 104px minmax(0, 1fr); grid-template-rows: 156px 1fr; column-gap: 16px; align-items: start; }
+  .ygg-hero-body { inset: auto 0 0; height: 204px; padding: 0 16px 46px; grid-template-columns: 104px minmax(0, 1fr); grid-template-rows: 156px; column-gap: 16px; align-items: start; }
   .ygg-hero-poster { grid-row: 1; }
   .ygg-hero-text { align-self: end; }
   .ygg-hero-title { margin: 4px 0 6px !important; font-size: 20px; line-height: 1.22; }
   .ygg-hero-genres { margin-top: 8px; }
-  .ygg-hero-syn { grid-column: 1 / 3; margin-top: 12px !important; font-size: 14.5px; line-height: 1.55; height: 4.65em; }
+  .ygg-hero-syn { display: none; }
   .ygg-hero-ctrl { left: 0; right: 0; bottom: 2px; justify-content: center; }
   .ygg-hero-ctrl > button { display: none; }
   .ygg-hero-dot { width: 34px; height: 44px; }

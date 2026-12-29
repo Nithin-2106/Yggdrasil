@@ -39,6 +39,8 @@ export const STATUS_COLOR = {
   'Plan to Read': C.aurora,
   'On Hold':      C.crystal,
   'Dropped':      C.red,
+  'Undecided':    '#E7A3C4',
+  'Not Interested': '#98A1B2',
 }
 
 export const RANK_COLOR = ['#FFE3A0', '#F5CF78', '#D99A5C']

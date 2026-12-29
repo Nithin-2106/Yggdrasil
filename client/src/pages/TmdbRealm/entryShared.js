@@ -3,15 +3,6 @@
 import { ASIAN } from '../../utils/tmdbRules'
 import { GENRE_NAME } from './tmdb'
 
-// Runes per status. On Hold uses Isa (ice: frozen in place).
-export const STATUS_RUNE = {
-  'Watching':      'ᚹ',
-  'Completed':     'ᚲ',
-  'Dropped':       'ᛞ',
-  'Plan to Watch': 'ᛈ',
-  'On Hold':       'ᛁ',
-}
-
 // Editable in the modal so a mis-detected format can be corrected
 export const FORMATS = ['Series', 'Movie', 'Special']
 

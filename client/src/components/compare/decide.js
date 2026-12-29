@@ -5,6 +5,7 @@
 import { tasteProfile } from '../../utils/recommend'
 import { listed } from '../../utils/display'
 import { isTmdbRealm } from '../../utils/tmdbRules'
+import { notStarted } from '../featureTheme'
 
 const MIN_RATED = 3
 const USUAL_SCORE = 7.2   // what an average title scores on AniList and TMDB
@@ -103,7 +104,7 @@ function weigh(c, mood, allSeen) {
   if (t.state === 'upcoming') v -= 30
   if (entry?.status === 'Completed' && !allSeen) v -= 20
   if (left === 0) v -= 20 // caught up: nothing of it to see yet
-  if (entry?.status === 'Dropped') v -= 10
+  if (['Dropped', 'Not Interested'].includes(entry?.status)) v -= 10
   if (c.missing) v -= mood === 'taste' ? 1.2 : 3
   return v
 }
@@ -116,6 +117,7 @@ function reasons(c, all, read) {
   const rivals = all.filter(o => o !== c)
   if (entry?.status === 'Completed') bad.push(`You’ve already finished it${ratingOf(entry) ? ` and gave it ${ratingOf(entry)}` : ''}`)
   if (entry?.status === 'Dropped') bad.push('You dropped it before')
+  if (entry?.status === 'Not Interested') bad.push('You marked it as not interested')
   if (t.state === 'upcoming') bad.push('It isn’t out yet')
   if (c.missing) bad.push(`It continues ${t.before.title}, which you haven’t finished`)
   const loved = (taste?.alike || []).filter(e => ratingOf(e) >= 8)
@@ -167,7 +169,7 @@ export function decide(titles, { realm, entries = [], mood = 'taste' }) {
     return {
       t, entry, left: minutesLeft(t, entry), taste: expect(t, mine, realm), novelty: novelty(t, mine),
       // Someone who has started it knows what came before
-      missing: !!t.before && before?.status !== 'Completed' && (!entry || /^Plan/.test(entry.status)),
+      missing: !!t.before && before?.status !== 'Completed' && (!entry || notStarted(entry.status)),
     }
   })
   const allSeen = cards.every(c => c.entry?.status === 'Completed')

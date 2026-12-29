@@ -161,15 +161,14 @@ const Card = memo(function Card({ entry, look, runes, behind, onEdit, onTag }) {
   )
 })
 
-const CoverCard = memo(function CoverCard({ entry, look, runes, behind, onEdit, onTag }) {
+const CoverCard = memo(function CoverCard({ entry, look, runes, behind, onEdit }) {
   const p = progressOf(entry)
   return (
     <li className="ml-tile" {...cardProps(entry, look, onEdit)}>
-      <Cover entry={entry} look={look} sizes="(max-width: 599px) 31vw, 190px">{entry.rating > 0 && <SerpentScore rating={entry.rating} />}</Cover>
+      <Cover entry={entry} look={look} sizes="(max-width: 599px) 31vw, 190px">{entry.rating > 0 && <b className="ml-score"><span className="ml-sr">My score </span>{entry.rating}</b>}</Cover>
       <Title entry={entry} to={look.href(entry)} onEdit={onEdit} />
       {!look.href(entry) && <NoPage look={look} />}
       <span className="ml-facts">{factsOf(entry, look)}</span>
-      <Tags entry={entry} onTag={onTag} max={2} />
       <div className="ml-going">
         <div>
           <Status entry={entry} runes={runes} />

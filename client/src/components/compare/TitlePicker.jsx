@@ -7,7 +7,7 @@ const SHOW = 8
 const Glass = () => <svg className="yf-i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.500" cy="10.500" r="6.500" /><path d="M15.500 15.500L21 21" /></svg>
 
 /** find: a finder's; taken: Set of "kind:id" already compared; owned: Set of those in your list */
-export default function TitlePicker({ find, adult, taken, owned, onPick, label }) {
+export default function TitlePicker({ find, taken, owned, onPick, label }) {
   const [q, setQ] = useState('')
   const [found, setFound] = useState({ q: '', items: null, failed: false })
   const id = useId()
@@ -17,12 +17,12 @@ export default function TitlePicker({ find, adult, taken, owned, onPick, label }
     if (term.length < 2) return undefined
     let live = true
     const timer = setTimeout(() => {
-      find(term, { adult, quick: true })
+      find(term, { quick: true })
         .then(r => { if (live) setFound({ q: term, items: r.items, failed: false }) })
         .catch(() => { if (live) setFound({ q: term, items: null, failed: true }) })
     }, 350)
     return () => { live = false; clearTimeout(timer) }
-  }, [term, adult, find])
+  }, [term, find])
 
   const keyOf = i => `${i.kind || 'tv'}:${i.id}`
   const ready = found.q === term

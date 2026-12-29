@@ -2,8 +2,8 @@
 // React or network here). Every realm has the same fields in the same order;
 // only what Type and Genre offer is its own.
 import { REALM_META } from '../featureTheme'
+import { yearGroups, yearRange } from '../archive/archiveModel'
 
-const FIRST_YEAR = 1950, EACH_YEAR = 1990
 const any = label => ({ value: '', label })
 
 export const STATUS = [any('Any status'), { value: 'running', label: 'Still running' }, { value: 'finished', label: 'Finished' }, { value: 'upcoming', label: 'Not out yet' }]
@@ -22,13 +22,13 @@ export const SORTS = [
   { value: 'newest',  label: 'Newest first' },
   { value: 'az',      label: 'Title, A to Z' },
 ]
-/** Where the years' grips can rest: every fifth year long ago, then every one. */
-export const yearStops = (now = new Date().getFullYear()) => {
-  const out = []
-  for (let y = FIRST_YEAR; y <= now + 2; y += y < EACH_YEAR ? 5 : 1) out.push(y)
-  return out
-}
-export const yearWords = ({ from, to }) => (!from && !to ? 'Any year' : !to ? `${from} and later` : !from ? `Up to ${to}` : from === to ? from : `${from} to ${to}`)
+/** The Year choices: the Archive's decades and years, and the two years ahead. */
+export const yearChoices = (now = new Date().getFullYear()) =>
+  yearGroups('popular', now).map(g => (g.id === 'years' ? { ...g, options: [now + 2, now + 1].map(y => ({ value: String(y), label: String(y) })).concat(g.options) } : g))
+/** A choice as the search's { from, to }, and back ('' when it isn't one of them: an older link's span). */
+export const spanOfYear = value => { const [from, to] = yearRange(value) || ['', '']; return { from: String(from), to: String(to) } }
+export const yearOfSpan = ({ from, to }) => (from && from === to ? from : from && yearRange(`${from}s`)?.[1] === Number(to) ? `${from}s` : '')
+export const yearWords = ({ from, to }) => (!from && !to ? 'Any year' : yearOfSpan({ from, to }) ? yearOfSpan({ from, to }) : !to ? `${from} and later` : !from ? `Up to ${to}` : `${from} to ${to}`)
 
 const oneOf = (list, v) => (list.some(o => o.value === v) ? v : '')
 const yearOf = v => (/^(19|20)\d\d$/.test(v || '') ? v : '')
@@ -50,12 +50,13 @@ export function readSearch(params, source) {
     score: oneOf(SCORES, params.get('score')),
     length: oneOf(source.length.options, params.get('length')),
     mine: oneOf(MINE, params.get('mine')),
+    adult: params.get('adult') === 'only' ? 'only' : '', // the other two are kept on the device
     sort: oneOf(SORTS, params.get('sort')),
     view: ['titles', 'characters', 'people'].includes(params.get('view')) ? params.get('view') : '',
   }
 }
 
-export const NO_FILTERS = { type: 'all', genres: [], status: '', from: '', to: '', score: '', length: '', mine: '' }
+export const NO_FILTERS = { type: 'all', genres: [], status: '', from: '', to: '', score: '', length: '', mine: '', adult: '' }
 
 /** The params with `patch` applied; default values are left out. */
 export function withSearch(params, patch) {
@@ -73,7 +74,7 @@ export function withSearch(params, patch) {
 export const searchHref = (realm, q) => `${REALM_META[realm].path}?${new URLSearchParams({ page: 'Search', q })}`
 
 /** How many advanced choices are made. */
-export const countFilters = v => (v.type !== 'all') + v.genres.length + ['status', 'from', 'to', 'score', 'length', 'mine'].filter(k => v[k]).length
+export const countFilters = v => (v.type !== 'all') + v.genres.length + (v.from || v.to ? 1 : 0) + ['status', 'score', 'length', 'mine', 'adult'].filter(k => v[k]).length
 
 /** [from, to], the right way round, open ends as null. */
 export function yearSpan(v) {

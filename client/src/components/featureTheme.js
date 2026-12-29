@@ -42,6 +42,18 @@ export const REALM_META = {
 }
 export const REALM_KEYS = Object.keys(REALM_META)
 
+// ── Statuses ────────────────────────────────────────────────────────────────
+/** A realm's statuses in the order they are shown, each with its rune. On Hold is Isa: ice, frozen in place. */
+export const statusRunes = realm => ({
+  [REALM_META[realm].active]: 'ᚹ', Completed: 'ᚲ', [REALM_META[realm].plan]: 'ᛈ', 'On Hold': 'ᛁ', Dropped: 'ᛞ', Undecided: 'ᚢ', 'Not Interested': 'ᚾ',
+})
+/** The same as { status: { color, rune } }. */
+export const statusConfig = (realm, colors) => Object.fromEntries(Object.entries(statusRunes(realm)).map(([status, rune]) => [status, { color: colors[status], rune }]))
+/** A status of a title you haven't begun. */
+export const notStarted = status => /^(Plan|Undecided|Not )/.test(status || '')
+
+/** A status where there is little room: 'Plan to Watch' → 'Planned'. */
+export const shortStatus = status => (status?.startsWith('Plan') ? 'Planned' : status)
 /** What a realm calls a film on its cards. */
 export const filmWord = realm => REALM_META[realm]?.film || 'Film'
 

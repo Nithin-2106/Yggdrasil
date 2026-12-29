@@ -23,13 +23,6 @@
 
 .ip-page { position: relative; max-width: 1312px; margin: 0 auto; display: grid; grid-template-columns: 232px minmax(0, 1fr) 296px; gap: 28px; align-items: start; }
 .ip-col { display: grid; gap: 20px; min-width: 0; }
-/* the sides stay put while the middle scrolls; one taller than the window
-   scrolls by itself. The padding leaves room for what stands out of a box. */
-.ip-side { --from: calc(var(--ip-top) + 30px); position: sticky; top: var(--from); max-height: calc(100vh - var(--from)); box-sizing: border-box; min-width: 0; margin: -14px -12px -96px; padding: 14px 12px 20px; overflow: hidden auto; scrollbar-width: none; }
-.ip-side::-webkit-scrollbar { display: none; }
-.ip-side[data-below] { -webkit-mask: linear-gradient(#000 calc(100% - 54px), transparent); mask: linear-gradient(#000 calc(100% - 54px), transparent); }
-.ip-side[data-above] { -webkit-mask: linear-gradient(transparent, #000 40px); mask: linear-gradient(transparent, #000 40px); }
-.ip-side[data-above][data-below] { -webkit-mask: linear-gradient(transparent, #000 40px calc(100% - 54px), transparent); mask: linear-gradient(transparent, #000 40px calc(100% - 54px), transparent); }
 
 /* ── One box, used for everything ──────────────────────────────────────────── */
 .ip-card { position: relative; min-width: 0; padding: 18px 20px; border-radius: 5px; background: var(--ip-wood); box-shadow: var(--ip-edge); }
@@ -102,6 +95,8 @@
 
 /* ── Tabs: runes on a beam, a jewel under the open one ─────────────────────── */
 .ip-tabs { position: sticky; top: calc(var(--ip-top) - 3px); z-index: 10; display: flex; gap: 4px; overflow: auto hidden; scrollbar-width: none; border-radius: 3px; background: repeating-linear-gradient(90deg, rgba(0, 0, 0, .2) 0 1px, transparent 1px 74px), var(--yf-surface); box-shadow: var(--ip-edge); }
+/* on a title's page everything scrolls as one */
+.ip-page .ip-tabs { position: relative; top: 0; }
 .ip-tabs::-webkit-scrollbar { display: none; }
 .ip .ip-tabs button { position: relative; flex: none; display: flex; align-items: center; gap: 8px; min-height: 52px; padding: 0 15px; font: 700 14px/1.2 var(--ip-caps); letter-spacing: .02em; color: var(--yf-muted); }
 .ip .ip-tabs button:focus-visible { outline-offset: -3px; }
@@ -287,7 +282,6 @@
 
 @media (max-width: 1179px) {
   .ip-page { grid-template-columns: 232px minmax(0, 1fr); gap: 24px; }
-  .ip-side { position: static; max-height: none; margin: 0; padding: 0; overflow: visible; }
   .ip-tiles, .ip-pics.is-poster { grid-template-columns: repeat(4, minmax(0, 1fr)); }
   .ip-people { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .ip .ip-tabs button { padding: 0 11px; }

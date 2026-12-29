@@ -4,11 +4,12 @@
 // both and shows them as one list.
 import { withCache } from '../../utils/apiCache'
 import { fetchTvSlim, mapLimit } from '../../utils/tmdbSearch'
-import { inRealm } from '../../utils/tmdbRules'
+import { EROTIC, inRealm, itemKey } from '../../utils/tmdbRules'
+import { readAdult } from '../../utils/adultPref'
 import { cleanSearchTerm, fallbackTerms, matchScore, MATCH_MIN } from '../../utils/searchRank'
 import { EPISODES, hasPortrait, splitYear, yearSpan } from '../../components/search/searchModel'
 import { itemTitle, tmdbImg } from './entryShared'
-import { tmdbGet, personPath, isoDay, MINUTE } from './tmdb'
+import { tmdbGet, eroticKeys, isErotic, personPath, isoDay, MINUTE } from './tmdb'
 
 const TTL = 10 * MINUTE
 const KINDS = ['tv', 'movie']
@@ -19,6 +20,7 @@ const DISCOVER_PAGES = 5
 // known first (TMDB's "popular" is mostly soaps with hundreds of episodes)
 const SIFT_PAGES = 8
 const LOOK_UPS = 150       // series asked about one by one, per go; answers are kept
+const KEYWORD_LOOKS = 90    // titles whose keywords are asked for, best known first
 const MAX_PAGES = 500      // TMDB's own limit
 // TMDB found it by a name it doesn't send us ("goblin" → Guardian)
 const HIDDEN_NAME = 560
@@ -50,22 +52,35 @@ export function createTmdbFinder(rules, source, { votes }) {
     count: kind === 'movie' ? null : undefined, // a series' own page says
     thumb: tmdbImg(raw.poster_path, 'w92') || '',
     place, floor,
+    adult: !!raw.adult,
   })
+  // What a search by words found, by the 18+ choice. TMDB marks few titles
+  // itself; the rest is told by their keywords, which its lists don't carry.
+  async function sift(items, adult) {
+    if (adult === 'with') return items
+    const erotic = await eroticKeys(rules).catch(() => new Set())
+    const marked = i => i.adult || erotic.has(itemKey({ tmdbKind: i.kind, id: i.id }))
+    if (adult === 'no') return items.filter(i => !marked(i))
+    const ask = items.filter(i => !marked(i)).sort((a, b) => b.fame - a.fame).slice(0, KEYWORD_LOOKS)
+    const told = await mapLimit(ask, AT_ONCE, i => isErotic(i.kind, i.id))
+    const more = new Set(ask.filter((_, n) => told[n].value === true).map(i => i.key))
+    return items.filter(i => marked(i) || more.has(i.key))
+  }
   const known = new Map() // series id → { run, count }, for this visit
   const unique = items => { const seen = new Set(); return items.filter(i => !seen.has(i.key) && seen.add(i.key)) }
 
   // Every page of `term` in both catalogues, from page `from` on
-  async function sweep(term, from, floor, count = FIND_PAGES) {
+  async function sweep(term, from, floor, adult, count = FIND_PAGES) {
     let next = null
     const parts = await Promise.all(KINDS.map(async kind => {
-      const params = { query: term, include_adult: 'false' }
+      const params = { query: term, include_adult: String(adult !== 'no') }
       const first = await page(`search/${kind}`, { ...params, page: from })
       const total = Math.min(first?.total_pages || 1, MAX_PAGES), last = Math.min(total, from + count - 1)
       if (last < total) next = from + count
       const raw = [...(first?.results || []), ...await readPages(`search/${kind}`, params, from + 1, last)]
-      return raw.map((r, i) => ({ r, i })).filter(({ r }) => inRealm(rules, r)).map(({ r, i }) => toItem(r, kind, Math.min(1, ((from - 1) * 20 + i) / 60), floor))
+      return raw.map((r, i) => ({ r, i })).filter(({ r }) => inRealm(rules, r, adult !== 'no')).map(({ r, i }) => toItem(r, kind, Math.min(1, ((from - 1) * 20 + i) / 60), floor))
     }))
-    return { items: unique(parts.flat()), next }
+    return { items: await sift(unique(parts.flat()), adult), next }
   }
 
   async function people(term) {
@@ -84,17 +99,17 @@ export function createTmdbFinder(rules, source, { votes }) {
     ...source,
     length: EPISODES,
 
-    async find(q, { cursor, quick = false } = {}) {
+    async find(q, { cursor, adult = readAdult(), quick = false } = {}) {
       const { text, year } = splitYear(q)
       const term = cleanSearchTerm(q)
-      if (cursor) return { ...await sweep(cursor.term, cursor.page, HIDDEN_NAME).then(r => ({ ...r, next: r.next && { term: cursor.term, page: r.next } })), characters: [], people: [] }
-      const [titles, persons] = await Promise.all([sweep(term, 1, HIDDEN_NAME, quick ? 1 : FIND_PAGES), quick ? [] : people(term).catch(() => [])])
+      if (cursor) return { ...await sweep(cursor.term, cursor.page, HIDDEN_NAME, adult).then(r => ({ ...r, next: r.next && { term: cursor.term, page: r.next } })), characters: [], people: [] }
+      const [titles, persons] = await Promise.all([sweep(term, 1, HIDDEN_NAME, adult, quick ? 1 : FIND_PAGES), quick || adult === 'only' ? [] : people(term).catch(() => [])])
       let { items } = titles
       let next = titles.next && { term, page: titles.next }
       // Little or nothing: the same words more loosely, and without the year
       const loose = [...new Set([...(year ? [cleanSearchTerm(text)] : []), ...(items.length < 4 ? fallbackTerms(text) : [])])].filter(t => t !== term).slice(0, 2)
       for (const words of loose) {
-        const more = await sweep(words, 1, 0, quick ? 1 : FIND_PAGES).catch(() => ({ items: [] }))
+        const more = await sweep(words, 1, 0, adult, quick ? 1 : FIND_PAGES).catch(() => ({ items: [] }))
         const near = more.items.filter(i => matchScore(text, i.names) >= MATCH_MIN)
         items = unique([...items, ...(near.length || items.length ? near : more.items)])
         if (items.length >= 4 && !year) break
@@ -102,18 +117,18 @@ export function createTmdbFinder(rules, source, { votes }) {
       return { items, characters: [], people: persons, next }
     },
 
-    async discover(v, cursor) {
+    async discover(v, cursor, { adult = readAdult() } = {}) {
       const from = cursor || 1, batch = v.length ? SIFT_PAGES : DISCOVER_PAGES
       let next = null
       const parts = await Promise.all(source.kindsOf(v.type, v.genres).map(async kind => {
-        const params = discoverParams(source, votes, kind, v)
+        const params = discoverParams(source, votes, kind, v, adult)
         if (!params) return []
         const first = await page(`discover/${kind}`, { ...params, page: from })
         const total = Math.min(first?.total_pages || 1, MAX_PAGES), last = Math.min(total, from + batch - 1)
         if (last < total) next = from + batch
         const raw = [...(first?.results || []), ...await readPages(`discover/${kind}`, params, from + 1, last)]
         // Asked for by status already, so TMDB's word is taken for it
-        return raw.filter(r => inRealm(rules, r)).map(r => [r.popularity || 0, { ...toItem(r, kind, 0), ...(v.status && { run: v.status }) }])
+        return raw.filter(r => inRealm(rules, r, adult !== 'no')).map(r => [r.popularity || 0, { ...toItem(r, kind, 0), ...(v.status && { run: v.status }) }])
       }))
       // Series and films side by side, the best known of either first (Sort by
       // orders them its own way later)
@@ -137,9 +152,12 @@ export function createTmdbFinder(rules, source, { votes }) {
 }
 
 /** discover/tv or discover/movie params for the advanced choices; null when that kind has none. */
-export function discoverParams(source, votes, kind, v) {
+export function discoverParams(source, votes, kind, v, adult = 'with') {
   if (kind === 'movie' && (v.status === 'running' || v.length)) return null
   const p = source.baseParams(kind, v.type, v.genres)
+  p.include_adult = String(adult !== 'no')
+  if (adult === 'only') p.with_keywords = EROTIC.join('|')
+  if (adult === 'no') p.without_keywords = [p.without_keywords, ...EROTIC].filter(Boolean).join(',')
   const date = kind === 'movie' ? 'primary_release_date' : 'first_air_date'
   const today = isoDay()
   const [from, to] = yearSpan(v)

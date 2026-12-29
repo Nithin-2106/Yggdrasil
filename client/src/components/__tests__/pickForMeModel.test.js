@@ -42,6 +42,11 @@ describe('statuses', () => {
     expect(sourcePool(all, { source: statusValue('active') }).map(x => x._id)).toEqual(['a1', 'm1', 'd2'])
     expect(sourcePool(all, { source: statusValue('Dropped') }).map(x => x._id)).toEqual(['a5'])
   })
+  it('offers a title you turned away only when asked for', () => {
+    const more = [...all, e('n1', 'anime', { status: 'Not Interested' }), e('u1', 'manga', { status: 'Undecided' })]
+    expect(sourcePool(more, { source: DEFAULT_SOURCE }).map(x => x._id)).toEqual([...all.map(x => x._id), 'u1'])
+    expect(sourcePool(more, { source: statusValue('Not Interested') }).map(x => x._id)).toEqual(['n1'])
+  })
 })
 
 describe('smart lists', () => {

@@ -32,25 +32,33 @@ for (const realm of REALMS) {
     // (what you liked may have nothing left to recommend)
     await expect(box(page, 'Explore').getByRole('link').first()).toBeAttached()
     expect((await boxes(page)).filter(b => b !== 'Because you liked')).toEqual([
-      'Trending now', manga ? 'New chapters' : 'This week', now, expect.stringMatching(/^Top 10 /), 'Recently released', 'Coming soon', 'Recently added', 'Explore',
+      'Trending now', 'This week', now, expect.stringMatching(/^Top 10 /), 'Recently released', 'Most popular', 'Coming soon', 'Recently added', 'Explore',
     ])
     await expect(box(page, 'Recently added')).toContainText(realm.title)
-    // One line of five to explore
-    const finds = box(page, 'Explore').locator('.dv-finds > li')
-    expect(await finds.count()).toBeLessThanOrEqual(5)
-    expect(new Set(await finds.evaluateAll(els => els.map(e => Math.round(e.getBoundingClientRect().top)))).size).toBe(1)
-    // Nothing adds from a card
-    await expect(page.getByRole('main').getByRole('button', { name: /^(One more|Add .* to Plan)/ })).toHaveCount(0)
+    // Four to explore, in the narrow column
+    expect(await box(page, 'Explore').getByRole('link').count()).toBeLessThanOrEqual(4)
+    // Only Most popular adds from here, and it knows what you have
+    const adds = scope => scope.getByRole('button', { name: /^(One more|Add .* to Plan)/ })
+    const popular = box(page, 'Most popular')
+    await popular.scrollIntoViewIfNeeded()
+    await expect(adds(popular).first()).toBeVisible()
+    expect(await adds(page.getByRole('main')).count()).toBe(await adds(popular).count())
+    const first = await adds(popular).first().getAttribute('aria-label')
+    await adds(popular).first().click()
+    await expect(popular.getByRole('button', { name: first, exact: true })).toHaveCount(0)
+    await expect(box(page, 'Recently added')).toContainText(first.replace(/^Add (.*) to Plan.*$/, '$1'))
   })
 
   test(`${realm.name}: a trending title is told in full, and the box keeps its height`, async ({ page }) => {
     await page.goto(realm.path)
     const trending = box(page, 'Trending now'), told = trending.getByRole('article')
-    // The slides have the first five, so the box goes on from the sixth
-    const second = trending.getByRole('button', { name: /^7\. / })
-    await expect(trending.getByRole('button', { name: /^6\. / })).toHaveAttribute('aria-pressed', 'true')
-    const title = (await second.getAttribute('aria-label')).slice(3)
+    // The slides have five of them, so the box goes on with the others
+    const names = trending.getByRole('button', { name: /^\d+\. / }), second = names.nth(1)
+    await expect(names.first()).toHaveAttribute('aria-pressed', 'true')
+    const title = (await second.getAttribute('aria-label')).replace(/^\d+\. /, '')
+    await expect(told.locator('.dv-text')).toBeVisible()
     await page.setViewportSize({ width: 390, height: 800 })
+    await expect(told.locator('.dv-text')).toBeHidden()
     const height = async () => Math.round((await trending.boundingBox()).height)
     const before = await height()
     await second.click()
@@ -61,7 +69,7 @@ for (const realm of REALMS) {
   test(`${realm.name}: signed out it shows the catalogue and offers to sign in`, async ({ page }) => {
     await page.goto(realm.path)
     await expect(box(page, 'Trending now').getByRole('article')).toBeVisible()
-    expect(await boxes(page)).toEqual(['Trending now', expect.stringMatching(/^Top 10 /), 'Recently released', 'Coming soon', 'Explore'])
+    expect(await boxes(page)).toEqual(['Trending now', expect.stringMatching(/^Top 10 /), 'Recently released', 'Most popular', 'Coming soon', 'Explore'])
     await page.getByRole('main').getByRole('link', { name: 'Sign in' }).click()
     await expect(page).toHaveURL(/\/profile$/)
   })

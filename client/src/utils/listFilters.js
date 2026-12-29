@@ -1,4 +1,5 @@
 // My List's filters that live in the URL, the same in every realm.
+import { REALM_META } from '../components/featureTheme'
 
 // ── Types (?types=Manga,Manhwa) ──────────────────────────────────────────────
 // Left out while every type shows; "none" when nothing is chosen
@@ -10,9 +11,7 @@ export function toggleTypeParam(type, selected, all) {
 }
 
 // ── This Week's "See all" ────────────────────────────────────────────────────
-// The section covers titles you're watching or plan to: one ?status= for both
-export const WEEK_STATUSES = ['Watching', 'Plan to Watch']
-const WEEK_PARAM = WEEK_STATUSES.join(',')
-export const isWeekParam = param => param === WEEK_PARAM
-export const WEEK_LABEL = WEEK_STATUSES.join(' + ')
-export const weekListPath = realm => `/${realm}?${new URLSearchParams({ page: 'My List', status: WEEK_PARAM })}`
+// The section covers titles you're on or plan to be: one ?status= for both
+export const weekStatuses = realm => [REALM_META[realm].active, REALM_META[realm].plan]
+export const isWeekParam = (param, realm) => param === weekStatuses(realm).join(',')
+export const weekListPath = realm => `${REALM_META[realm].path}?${new URLSearchParams({ page: 'My List', status: weekStatuses(realm).join(',') })}`

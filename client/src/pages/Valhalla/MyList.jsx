@@ -9,7 +9,7 @@ import { C, STATUS_COLOR, TYPE_COLOR } from './theme'
 import { ShieldEmblem } from './ornaments'
 import EntryModal from './EntryModal'
 import { useMangaList, refreshMangaList, useListIsOfflineCopy } from './listCache'
-import { behindOf, useLatestChapters } from './chaptersBehind'
+import { behindOf, readingIds, useLatestChapters } from './chaptersBehind'
 import { useListGaps } from './useListGaps'
 
 const TYPE_KEYS = Object.keys(TYPE_COLOR)
@@ -31,7 +31,7 @@ export default function MyList({ onDialogChange }) {
   const { user, loading: authLoading } = useAuth()
   const { manga, loading, error, retry } = useMangaList(user, authLoading)
   // The latest released chapters of what's being read ("N behind")
-  const latest = useLatestChapters(manga)
+  const latest = useLatestChapters(readingIds(manga))
   const own = useMemo(() => ({
     sort: (e, key) => (key === 'behind' ? behindOf(e, latest) : key === 'type' ? e.type || null : null),
     behind: e => behindOf(e, latest),

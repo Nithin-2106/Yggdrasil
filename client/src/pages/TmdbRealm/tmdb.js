@@ -2,6 +2,7 @@
 // Info episodes and recommendations). What belongs in a
 // realm is decided by its rules (utils/tmdbRules.js).
 import { withCache, Uncached } from '../../utils/apiCache'
+import { isoDay } from '../../utils/releaseDates'
 import { ASIAN, EROTIC, isRealmItem, itemKey, withoutBlocked } from '../../utils/tmdbRules'
 
 const TMDB_BASE = '/api/tmdb'
@@ -59,13 +60,7 @@ export const GENRE_NAME = {
 }
 
 // ── Dates ─────────────────────────────────────────────────────────────────────
-// Local calendar days as TMDB writes them ('YYYY-MM-DD')
-export function isoDay(offsetDays = 0) {
-  const d = new Date()
-  d.setDate(d.getDate() + offsetDays)
-  const pad = n => String(n).padStart(2, '0')
-  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`
-}
+export { isoDay }
 
 /** Whole days from today to a 'YYYY-MM-DD' day (negative: past), or null. */
 export function daysUntil(day) {
@@ -126,6 +121,12 @@ export const eroticKeys = rules => withCache(`tmdb:dash:${rules.cachePart}erotic
   if (!whole) throw new Uncached({ keys, whole })
   return { keys, whole }
 }, { persist: true }).then(({ keys, whole }) => Object.assign(new Set(keys), { whole }))
+
+/** Do TMDB's keywords of a title say it is erotic? */
+export const isErotic = (kind, id) => withCache(`tmdb:erotic:${kind}:${id}`, 24 * HOUR, async () => {
+  const d = await tmdbGet(`${kind}/${id}/keywords`)
+  return (d.keywords || d.results || []).some(k => EROTIC.includes(k.id))
+})
 
 // ── Dashboard: the Explore pool ───────────────────────────────────────────────
 // Explore draws from a broad pool built from four differently made slices of

@@ -1,24 +1,27 @@
 import { describe, it, expect, vi, afterEach } from 'vitest'
 import { rankLikely } from '../../../utils/searchRank'
-import { countFilters, EPISODES, NO_FILTERS, openingView, passes, readSearch, sortItems, splitYear, withSearch, yearSpan, yearStops, yearWords } from '../searchModel'
+import { countFilters, EPISODES, NO_FILTERS, openingView, passes, readSearch, sortItems, splitYear, spanOfYear, withSearch, yearChoices, yearOfSpan, yearSpan, yearWords } from '../searchModel'
 import { discoverVariables } from '../anilistFinder'
 import { finder as anime } from '../../../pages/Alfheim/catalogue'
 import { createTmdbFinder, discoverParams } from '../../../pages/TmdbRealm/finder'
 import { createTmdbSource } from '../../../pages/TmdbRealm/archiveSource'
-import { ENGLISH } from '../../../utils/tmdbRules'
+import { ENGLISH, EROTIC } from '../../../utils/tmdbRules'
 
 afterEach(() => vi.unstubAllGlobals())
 const source = { typeGroups: [{ options: [{ value: 'all' }, { value: 'movie' }] }], genresFor: () => [{ value: 'Drama' }, { value: 'Comedy' }], isType: (i, v) => i.type === v, length: EPISODES }
 
 describe('the years', () => {
-  it('step by five long ago, then one by one to two years ahead', () => {
-    const stops = yearStops(2026)
-    expect([stops[0], stops[1], stops.at(-1)]).toEqual([1950, 1955, 2028])
-    expect(stops.slice(stops.indexOf(1990), stops.indexOf(1990) + 3)).toEqual([1990, 1991, 1992])
+  it('come as decades and single years, to two years ahead', () => {
+    const [decades, years] = yearChoices(2026).map(g => g.options.map(o => o.value))
+    expect(decades.slice(0, 3)).toEqual(['', '2020s', '2010s'])
+    expect(years.slice(0, 3)).toEqual(['2028', '2027', '2026'])
+    for (const y of [...decades, ...years]) expect(yearOfSpan(spanOfYear(y))).toBe(y)
+    // An older link's span is none of them
+    expect(yearOfSpan({ from: '2000', to: '2015' })).toBe('')
   })
   it('say what is chosen', () => {
     const say = (from, to) => yearWords({ from, to })
-    expect([say('', ''), say('2000', ''), say('', '2015'), say('2000', '2015'), say('2020', '2020')]).toEqual(['Any year', '2000 and later', 'Up to 2015', '2000 to 2015', '2020'])
+    expect([say('', ''), say('2000', ''), say('', '2015'), say('2000', '2015'), say('2020', '2020'), say('1990', '1999')]).toEqual(['Any year', '2000 and later', 'Up to 2015', '2000 to 2015', '2020', '1990s'])
   })
 })
 
@@ -32,6 +35,8 @@ describe('the search address', () => {
     const p = withSearch(new URLSearchParams('page=Search&q=x&kind=movie'), { type: 'movie', genres: ['Drama', 'Comedy'], status: '' })
     expect(p.toString()).toBe('page=Search&q=x&type=movie&genre=Drama%2CComedy')
     expect(withSearch(p, NO_FILTERS).toString()).toBe('page=Search&q=x')
+    const adult = readSearch(new URLSearchParams('adult=only'), source)
+    expect([adult.adult, countFilters(adult), readSearch(new URLSearchParams('adult=no'), source).adult]).toEqual(['only', 1, ''])
   })
   it('knows a year typed after the title', () => {
     expect(splitYear('dune 2021', 2026)).toEqual({ text: 'dune', year: 2021 })
@@ -112,14 +117,16 @@ describe('AniList finder', () => {
     expect(r.characters).toEqual([])
   })
   it('turns the choices into AniList’s own', () => {
-    const v = discoverVariables({ mediaType: 'ANIME' }, { ...NO_FILTERS, genres: ['Drama'], status: 'finished', from: '2000', to: '2010', score: '8', sort: 'rated' }, 3, false)
+    const v = discoverVariables({ mediaType: 'ANIME' }, { ...NO_FILTERS, genres: ['Drama'], status: 'finished', from: '2000', to: '2010', score: '8', sort: 'rated' }, 3, 'no')
     expect(v).toMatchObject({ genres: ['Drama'], after: 19991231, before: 20110000, score: 79, p0: 3, p1: 4, adult: false })
   })
   it('asks for a length by episodes or chapters, without films', () => {
-    expect(discoverVariables({ mediaType: 'ANIME' }, { ...NO_FILTERS, length: '13-26' }, 1, false)).toMatchObject({ epOver: 12, epUnder: 27, not: ['MUSIC', 'MOVIE'] })
-    const long = discoverVariables({ mediaType: 'MANGA' }, { ...NO_FILTERS, length: '201-' }, 1, false)
+    expect(discoverVariables({ mediaType: 'ANIME' }, { ...NO_FILTERS, length: '13-26' }, 1, 'no')).toMatchObject({ epOver: 12, epUnder: 27, not: ['MUSIC', 'MOVIE'] })
+    const long = discoverVariables({ mediaType: 'MANGA' }, { ...NO_FILTERS, length: '201-' }, 1, 'only')
     expect(long.chOver).toBe(200)
     expect(long).not.toHaveProperty('chUnder')
+    expect(long.adult).toBe(true)
+    expect(discoverVariables({ mediaType: 'MANGA' }, NO_FILTERS, 1, 'with')).not.toHaveProperty('adult')
   })
 })
 
@@ -142,6 +149,22 @@ describe('TMDB finder', () => {
     expect(new Set(r.items.map(i => i.kind))).toEqual(new Set(['tv', 'movie']))
     expect(r.people.map(p => p.name)).toEqual(['Seen'])
     expect(r.next).toBeNull()
+  })
+  it('tells 18+ titles by TMDB’s mark and by their keywords', async () => {
+    const film = (id, x) => ({ id, title: `Raven ${id}`, original_language: 'en', genre_ids: [18], vote_count: 10, ...x })
+    vi.stubGlobal('fetch', vi.fn(async url => {
+      const p = new URL(url, 'http://x').searchParams, path = p.get('path')
+      const body = path === 'search/movie' ? { results: [film(1), film(2, { adult: true }), film(3), film(4)].filter(f => !f.adult || p.get('include_adult') === 'true'), total_pages: 1 }
+        : path === 'discover/movie' && p.get('page') === '1' ? { results: [film(3)] }
+        : path.endsWith('/keywords') ? { keywords: path === 'movie/4/keywords' ? [{ id: EROTIC[0] }] : [] } : { results: [], total_pages: 1 }
+      return { ok: true, json: async () => body }
+    }))
+    const finder = createTmdbFinder(ENGLISH, src, { votes }), ids = async adult => (await finder.find('raven', { adult })).items.map(i => i.id)
+    expect(await ids('with')).toEqual([1, 2, 3, 4])
+    expect(await ids('no')).toEqual([1, 4])
+    expect(await ids('only')).toEqual([2, 3, 4])
+    expect(discoverParams(src, votes, 'movie', NO_FILTERS, 'only')).toMatchObject({ include_adult: 'true', with_keywords: EROTIC.join('|') })
+    expect(discoverParams(src, votes, 'tv', NO_FILTERS, 'no').without_keywords).toContain(EROTIC.join())
   })
   it('asks for no films when only running series fit', () => {
     expect(discoverParams(src, votes, 'movie', { ...NO_FILTERS, status: 'running' })).toBeNull()

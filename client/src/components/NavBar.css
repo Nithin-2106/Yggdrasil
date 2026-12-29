@@ -424,7 +424,7 @@
 }
 .rn-panel {
   position: fixed; top: var(--rn-below); left: 0; right: 0; z-index: 99;
-  max-height: calc(100dvh - var(--rn-below)); overflow-y: auto; overscroll-behavior: contain;
+  max-height: calc(var(--seen, 100dvh) - var(--rn-below)); overflow-y: auto; overscroll-behavior: contain;
   box-sizing: border-box; outline: none;
   background: color-mix(in srgb, color-mix(in srgb, var(--rn-surface) 45%, var(--rn-bg)) 98%, transparent);
   border-bottom: 1px solid var(--rn-line-gold);

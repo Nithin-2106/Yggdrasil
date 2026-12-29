@@ -30,7 +30,7 @@ import { People, Tiles } from './Lists'
 import { Details, Story } from './Story'
 import Photos from './Photos'
 import Record from './Record'
-import Tabs, { Side } from './Tabs'
+import Tabs from './Tabs'
 import Trailers from './Trailers'
 import WhereToWatch from './WhereToWatch'
 import { knot } from './infoFormat'
@@ -109,9 +109,9 @@ export default function InfoView({ view, children }) {
         </div>
       ) : wide ? (
         <div className="ip-page">
-          <Side>{poster}{acts}{where}</Side>
+          <div className="ip-col">{poster}{acts}{where}</div>
           <div className="ip-col"><header><Title view={view} />{scores}</header>{main}</div>
-          <Side>{record}{details}</Side>
+          <div className="ip-col">{record}{details}</div>
         </div>
       ) : (
         <div className="ip-page">

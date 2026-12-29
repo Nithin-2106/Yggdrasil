@@ -1,29 +1,5 @@
-// The bar of tabs on a title's, a person's and a character's page, and the
-// side column that stays in view
+// The bar of tabs on a title's, a person's and a character's page
 import { useEffect, useRef } from 'react'
-
-/**
- * A side column that stays where it is while the page scrolls. One taller than
- * the window scrolls by itself, and fades at an edge that hides more of it.
- */
-export function Side({ children }) {
-  const ref = useRef(null)
-  useEffect(() => {
-    const el = ref.current
-    if (!el || typeof ResizeObserver === 'undefined') return undefined
-    const read = () => {
-      const under = el.scrollHeight - el.clientHeight - el.scrollTop
-      el.toggleAttribute('data-above', el.scrollTop > 4)
-      el.toggleAttribute('data-below', under > 4)
-    }
-    const watch = new ResizeObserver(read)
-    watch.observe(el)
-    watch.observe(el.firstElementChild)
-    el.addEventListener('scroll', read, { passive: true })
-    return () => { watch.disconnect(); el.removeEventListener('scroll', read) }
-  }, [])
-  return <div className="ip-side" ref={ref}><div className="ip-col">{children}</div></div>
-}
 
 /** tabs: [{ key, label, rune, count }]; counts: show them on a phone too, where there is room */
 export default function Tabs({ label, tabs, open, phone, counts = !phone, onOpen }) {

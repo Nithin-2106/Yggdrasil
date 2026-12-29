@@ -20,7 +20,7 @@ export const LENGTH_LABEL = { any: 'Any length', short: 'Short', medium: 'Medium
 
 // Status choices, as keys: 'active' and 'plan' are the realm's own names
 // (Watching / Reading, Plan to Watch / Plan to Read).
-export const STATUS_KEYS = ['all', 'active', 'Completed', 'On Hold', 'Dropped', 'plan']
+export const STATUS_KEYS = ['all', 'active', 'Completed', 'On Hold', 'Dropped', 'Undecided', 'Not Interested', 'plan']
 
 /** The stored status a key stands for in a realm, or null for "all". */
 export function statusName(key, realm) {
@@ -96,7 +96,7 @@ export function inSource(entry, source, smartLists = []) {
     return list.realm === entry._realm && matchesRules(entry, list.rules)
   }
   const name = statusName(arg || 'all', entry._realm)
-  return name === null ? true : entry.status === name
+  return name === null ? entry.status !== 'Not Interested' : entry.status === name
 }
 
 /** The titles for the source alone (moods and genres are offered from these). */

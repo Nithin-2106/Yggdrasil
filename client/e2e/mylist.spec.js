@@ -225,7 +225,9 @@ for (const { realm, api, id, counter, type } of [
     await expect(rows.filter({ hasText: 'Mob Psycho 100' })).toBeVisible()
 
     await page.setViewportSize({ width: 390, height: 800 })
+    await expect(page.getByRole('main').getByRole('button', { name: 'Pick for me' })).toHaveCount(0)
     await page.getByRole('main').getByRole('button', { name: 'More', exact: true }).click()
+    await expect(page.getByRole('menuitem', { name: /Pick for me/ })).toBeVisible()
     await expect(page.getByRole('menuitem', { name: /Find gaps/ })).toBeVisible()
     await page.getByRole('menuitemradio', { name: /On the go/ }).click()
     const cards = page.getByRole('main').getByRole('listitem')

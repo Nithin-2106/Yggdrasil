@@ -4,7 +4,6 @@ import { useRef } from 'react'
 import { searchManga, detectMangaType, detectMangaFormat, getTitle, getYear, getCover } from '../../../utils/anilistSearch'
 import { TYPE_COLOR } from '../theme'
 import { useDialog } from '../a11y'
-import { readAdultPref } from '../adultPref'
 import { PosterLink, Cover, ResultCover, SearchBusy, SearchError, LoadError } from './Top10Parts'
 
 // The picker's dialog: focus starts in the search field
@@ -40,7 +39,7 @@ export const VAL_TOP10 = {
   PosterLink, Cover,
   // null from searchManga: AniList unreachable, which is not "no results"
   search: async q => {
-    const res = await searchManga(q, { includeAdult: readAdultPref() })
+    const res = await searchManga(q)
     if (res == null) throw new Error('AniList unreachable')
     return res
   },
