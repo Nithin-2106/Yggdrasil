@@ -45,12 +45,12 @@ describe('nextNote', () => {
 
 describe('weekDays', () => {
   const wed = at(30, 12), names = days => days.map(d => d.name.slice(0, 3)).join(' ')
-  it('are Monday to Sunday, whatever day it is, and hold nothing of another week', () => {
+  it('run from Monday to Sunday, whatever day it is, without the empty days or another week', () => {
     for (const day of [28, 30, 34]) { // 34: Sunday 3 January
       const days = weekDays([{ ep: 1, at: at(27, 23) }, { ep: 2, at: at(28) }, { ep: 3, at: at(34, 23), timed: true }, { ep: 4, at: at(35) }], at(day, 23, 59))
-      expect(names(days)).toBe('Mon Tue Wed Thu Fri Sat Sun')
-      expect(days.map(d => d.items.map(i => i.ep))).toEqual([[2], [], [], [], [], [], [3]])
-      expect(days.findIndex(d => d.today)).toBe(day - 28)
+      expect(names(days)).toBe('Mon Sun')
+      expect(days.map(d => d.items.map(i => i.ep))).toEqual([[2], [3]])
+      expect(days.map(d => d.today)).toEqual([day === 28, day === 34])
     }
   })
   it('say what is out already, yours before the planned ones', () => {
@@ -58,14 +58,14 @@ describe('weekDays', () => {
       { ep: 1, at: at(29) }, { ep: 2, at: at(30, 9), timed: true }, { ep: 3, at: at(30, 18), timed: true },
       { ep: 5, at: at(31), planned: true }, { ep: 4, at: at(31) }, { ep: 6, at: at(28), out: true }, { ep: 7, at: at(32), guess: true }, { ep: 8, at: at(30) },
     ], wed)
-    expect(days.map(d => d.items.map(i => [i.ep, i.aired]))).toEqual([[[6, true]], [[1, true]], [[8, false], [2, true], [3, false]], [[4, false], [5, false]], [[7, false]], [], []])
+    expect(days.map(d => d.items.map(i => [i.ep, i.aired]))).toEqual([[[6, true]], [[1, true]], [[8, false], [2, true], [3, false]], [[4, false], [5, false]], [[7, false]]])
     expect(days[4].items[0].time).toBe('expected')
     expect(days[1].items[0].time).toBe('')
   })
   it('puts a title’s episodes of one day on one line', () => {
     const a = { _id: 'a' }, b = { _id: 'b' }
     const days = weekDays([...[9, 10, 11].map(ep => ({ ep, at: at(30), entry: a, season: 1 })), { ep: 12, at: at(31), entry: a, season: 1 }, { ep: 10, at: at(30), entry: b, season: 1 }], now)
-    expect(days.slice(2, 4).map(d => d.items.map(i => [i.entry._id, i.ep, i.to]))).toEqual([[['a', 9, 11], ['b', 10, undefined]], [['a', 12, undefined]]])
+    expect(days.map(d => d.items.map(i => [i.entry._id, i.ep, i.to]))).toEqual([[['a', 9, 11], ['b', 10, undefined]], [['a', 12, undefined]]])
   })
   it('the next episode is never one that is out', () => {
     expect(nextOf([{ ep: 1, at: at(29) }, { ep: 2, at: at(30) }], wed).ep).toBe(2)

@@ -1,5 +1,5 @@
 // Alfheim's Dashboard: the shared page (components/dashboard) with your anime
-import { useCallback, useMemo } from 'react'
+import { useMemo } from 'react'
 import { usePageTitle } from '../../hooks/usePageTitle'
 import { DashThemeContext } from '../../components/dashboard/dashTheme'
 import DashView from '../../components/dashboard/DashView'
@@ -25,14 +25,13 @@ export default function Dashboard({ isCompact = false }) {
   usePageTitle('Alfheim')
   const { entries, status, reload } = useAnimeList({ fresh: true })
   const list = useMemo(() => ({ entries, retry: reload, state: status === 'idle' ? 'off' : status }), [entries, status, reload])
-  const { find, form, create } = useProfileList()
+  const { find, form } = useProfileList()
   const boxes = useAnilistDash({ fetchBoard: fetchAnimeDashboard, toItem, loadLiked, list, find, memoryKey: 'alf:explore' })
   const airing = useAiring(entries, status === 'ready')
-  const add = useCallback(m => create(m.part), [create])
   return (
     <DashView
       realm="anime" look={look} words={words} list={list} find={find} boxes={boxes} airing={airing}
-      poster={anilistPoster} entryPoster={storedAnilistPosterProps} statusColor={STATUS_COLOR} form={form} source={source} add={add}
+      poster={anilistPoster} entryPoster={storedAnilistPosterProps} statusColor={STATUS_COLOR} form={form} source={source}
       top10={<DashThemeContext.Provider value={ALF_DASH}><Top10Section isCompact={isCompact} /></DashThemeContext.Provider>}
       note={<BusyNote active={boxes.trending.state === 'loading'} style={{ marginTop: 14 }} />}
     />

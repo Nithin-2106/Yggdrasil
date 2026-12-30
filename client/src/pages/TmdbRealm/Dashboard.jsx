@@ -11,7 +11,7 @@ import { useWorkList } from '../../components/profile/useWorkList'
 import { tmdbPosterProps } from '../../utils/display'
 import { franchiseKeys, scoreWeight } from '../../utils/explorePick'
 import { itemKey, itemKind, TMDB_RULES } from '../../utils/tmdbRules'
-import { fetchRecommendations, fetchTvSlim } from '../../utils/tmdbSearch'
+import { fetchRecommendations } from '../../utils/tmdbSearch'
 import Top10Section from './dashboard/Top10Section'
 import { useAiring } from './dashboard/useAiring'
 import EntryModal from './EntryModal'
@@ -36,7 +36,7 @@ export default function Dashboard({ isCompact = false }) {
   useEffect(() => { freshen() }, [freshen])
   const state = my.loading ? 'loading' : !my.signedIn ? 'off' : my.error ? 'error' : 'ready'
   const list = useMemo(() => ({ entries, retry, state }), [entries, retry, state])
-  const { find, create } = useWorkList(useRealmList())
+  const { find } = useWorkList(useRealmList())
 
   const toItem = useCallback((raw, kind = itemKind(raw)) => {
     const item = source.toItem(raw, kind)
@@ -75,16 +75,11 @@ export default function Dashboard({ isCompact = false }) {
     },
   }
   const airing = useAiring(entries, state === 'ready')
-  // TMDB's lists don't say how many episodes a series has
-  const add = useCallback(async ({ part }) => {
-    const more = part.tmdbKind === 'tv' ? await fetchTvSlim(part.id).catch(() => null) : null
-    return create({ ...part, item: { ...part.item, number_of_episodes: more?.number_of_episodes } })
-  }, [create])
   return (
     <DashView
       realm={key} look={look} words={useMemo(() => ({ all: words.all, plan: 'Plan to watch', cast: words.refresh, follow: 'votes' }), [words])}
       list={list} find={find} boxes={boxes} airing={airing}
-      poster={poster} entryPoster={tmdbPosterProps} statusColor={STATUS_COLOR} source={source} add={add}
+      poster={poster} entryPoster={tmdbPosterProps} statusColor={STATUS_COLOR} source={source}
       form={(entry, close) => <EntryModal key={entry._id} tmdbData={null} existingEntry={resolve(entry)} onClose={close} onSaved={close} onDeleted={close} />}
       top10={<DashThemeContext.Provider value={dash}><Top10Section isCompact={isCompact} /></DashThemeContext.Provider>}
     />

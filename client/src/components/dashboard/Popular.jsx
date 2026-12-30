@@ -1,12 +1,12 @@
-// Most popular: the ten titles with the biggest following, in two columns,
-// each with a + that puts it in your list. The link opens the Archive's Most
+// Most popular: the ten titles with the biggest following, in two columns.
+// The link opens the Archive's Most
 // Popular tab, which holds the all-time ones.
 import { memo, useEffect, useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { useNear } from '../../hooks/useNear'
 import { archiveHref, loadBatch } from '../archive/archiveModel'
 import { Card } from '../info/Carving'
-import { REALM_META, shortStatus } from '../featureTheme'
+import { shortStatus } from '../featureTheme'
 import PopSelect from '../PopSelect'
 import { about } from './dashKit'
 import { All, Fill, Score, Thumb } from './DashParts'
@@ -35,33 +35,18 @@ function usePopular(source, type, since, near) {
   }
 }
 
-const Plus = () => <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14" /></svg>
-const Tick = () => <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5" /></svg>
+// Which of them you have
+const Tick = ({ status }) => (
+  <span className="dv-in" role="img" aria-label={`In your list: ${status}`} title={shortStatus(status)}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5" /></svg></span>
+)
 
-/** Adds a title to your list; once it is there it says so. */
-function Add({ m, entry, add, plan }) {
-  const [now, setNow] = useState('') // '' | 'busy' | 'failed' | 'added'
-  if (entry && now !== 'added' && now !== 'busy') return <span className="dv-add is-in" role="img" aria-label={`In your list: ${entry.status}`} title={shortStatus(entry.status)}><Tick /></span>
-  // Pressed just now, the button stays: the keyboard's place is on it
-  const still = !!entry || now === 'busy'
-  const press = () => { if (still) return; setNow('busy'); add(m).then(() => setNow('added'), () => setNow('failed')) }
-  return (
-    <>
-      {now === 'failed' && <span className="dv-oops" role="alert">Not added</span>}
-      <button type="button" className={`dv-add${entry ? ' is-in' : ''}`} onClick={press} aria-disabled={still} aria-label={entry ? `In your list: ${entry.status}` : `Add ${m.title} to ${plan}`} title={entry ? shortStatus(entry.status) : `Add to ${plan}`}>{entry ? <Tick /> : <Plus />}</button>
-      <span className="ml-sr" role="status">{entry ? `Added ${m.title}` : ''}</span>
-    </>
-  )
-}
-
-/** source: the realm's Archive source; add(title) puts one in your list, or null (signed out) */
-export default memo(function Popular({ realm, source, look, words, find, poster, add }) {
+/** source: the realm's Archive source; find: a title's entry in your list */
+export default memo(function Popular({ realm, source, look, words, find, poster }) {
   const [near, ref] = useNear('600px')
   const [time, setTime] = useState(TIMES[0]), [type, setType] = useState('all')
   const box = usePopular(source, type, time.since, near)
   const options = useMemo(() => source.typeGroups.flatMap(g => g.options), [source])
   const chosen = options.find(o => o.value === type), what = `the most popular ${words.all}`
-  const { plan } = REALM_META[realm]
   return (
     <Card look={look} ref={ref} data-box="popular" title="Most popular" rune="ᚠ" end={<All to={archiveHref(realm, { tab: 'popular', type })} what={what} text={time.since ? 'All-time list' : undefined} />}>
       <div className="dv-by">
@@ -82,7 +67,7 @@ export default memo(function Popular({ realm, source, look, words, find, poster,
                   {m.following > 0 && <small>{m.following.toLocaleString()} {words.follow}</small>}
                 </span>
               </Link>
-              {(add || find(m)) && <Add m={m} entry={find(m)} add={add} plan={plan} />}
+              {find(m) && <Tick status={find(m).status} />}
             </li>
           ))}
         </ol>

@@ -104,21 +104,7 @@
   .dv-lines.is-tall .dv-thumb { width: auto; height: min(100cqh - 14px, 190px); aspect-ratio: 2 / 3; }
 }
 /* the week: a rope, with a knot for each day */
-.dv-days { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); margin-bottom: 14px; border-block: 1px solid var(--ip-line); }
-.dv .dv-days button { position: relative; display: grid; justify-items: center; align-content: center; gap: 4px; min-height: 70px; padding: 6px 0; color: var(--yf-muted); }
-.dv .dv-days button + button { border-left: 1px solid var(--ip-line); }
-.dv-days span { font-size: 12.5px; line-height: 1.2; }
-.dv-days b { font: 700 16px/1.15 system-ui, sans-serif; color: var(--yf-text); }
-/* a knot under each day that has something */
-.dv-days i { width: 6px; height: 6px; transform: rotate(45deg); }
-.dv-days [data-any] { background: color-mix(in srgb, var(--yf-gold) 75%, #1d140b); }
-.dv-days .is-today :is(span, b) { color: var(--yf-gold); }
-.dv .dv-days button:hover { background: rgba(255, 255, 255, .04); }
-.dv .dv-days [aria-pressed="true"] { background: linear-gradient(0deg, color-mix(in srgb, var(--yf-gold) 20%, transparent), transparent 85%); }
-.dv-days [aria-pressed="true"]::after { content: ""; position: absolute; inset: auto 0 -1px; height: 2px; background: var(--yf-gold); }
-.dv .dv-days button:focus-visible { outline-offset: -3px; }
 .dv-week { position: relative; }
-.dv-week .ip-note { margin: 2px 0 8px; font-size: 14px; }
 .dv-week::before { content: ""; position: absolute; left: 5px; top: 12px; bottom: 30px; width: 3px; border-radius: 2px; background: repeating-linear-gradient(155deg, color-mix(in srgb, var(--yf-gold) 52%, #1d140b) 0 4px, #1d140b 4px 6px); }
 .dv-week > li { position: relative; padding: 0 0 8px 27px; }
 .dv-week > li::before { content: ""; position: absolute; left: 0; top: 6px; width: 13px; height: 13px; box-sizing: border-box; transform: rotate(45deg); border: 2px solid color-mix(in srgb, var(--yf-gold) 62%, #1d140b); background: var(--yf-surface); }
@@ -166,13 +152,8 @@
 .dv-best small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .dv-best small + small { color: var(--yf-dim); }
 .dv-best u { display: inline-flex; align-items: center; gap: 4px; margin-right: 9px; text-decoration: none; font-weight: 600; color: var(--yf-text); }
-.dv .dv-add { flex: none; display: grid; place-items: center; width: 44px; height: 44px; }
-.dv-add svg { box-sizing: border-box; width: 32px; height: 32px; padding: 7px; border-radius: 50%; fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; color: var(--yf-gold); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--yf-gold) 55%, transparent); }
-.dv-add.is-in svg { color: #7fd8a4; box-shadow: none; }
-.dv button.dv-add:not(.is-in):hover svg { background: var(--yf-gold); color: #14100a; }
-.dv .dv-add[aria-disabled=true] { cursor: default; }
-.dv .dv-add[aria-disabled=true]:not(.is-in) { opacity: .5; }
-.dv-oops { flex: none; font-size: 13px; color: var(--yf-red); }
+.dv-in { flex: none; display: grid; place-items: center; width: 32px; height: 32px; }
+.dv-in svg { width: 18px; height: 18px; fill: none; stroke: #7fd8a4; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
 
 /* fewer liked titles share the box between them */
 @media (min-width: 768px) {
@@ -242,7 +223,6 @@
   .dv [data-box="recent"] { order: 0; }
   .dv-land > .dv-now { order: 1; }
   .dv [data-box="week"] { order: 2; }
-  .dv-week > li + li { display: none; }
   .dv-land > .dv-ten { order: 3; margin-top: 10px; }
   .dv [data-box="liked"] { order: 4; }
   .dv [data-box="trending"] { order: 5; }

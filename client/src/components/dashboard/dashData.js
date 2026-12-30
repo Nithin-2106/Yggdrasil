@@ -56,8 +56,8 @@ export function nextNote(next, now, unit = 'Ep') {
 export const nextOf = (episodes, now) => episodes.find(e => (e.timed ? e.at > now : !e.out && daysUntil(e.at, now) >= 0))
 
 /**
- * This week's episodes, [{ ep, at, timed, planned, … }], as its seven days from
- * Monday. Several of a title on one day are one line, `to` the last of them;
+ * This week's episodes, [{ ep, at, timed, planned, … }], by day, from Monday to
+ * Sunday; a day with none is left out. Several of a title on one day are one line, `to` the last of them;
  * `aired`: it is out already.
  */
 export function weekDays(episodes, now) {
@@ -65,7 +65,7 @@ export function weekDays(episodes, now) {
   const days = Array.from({ length: 7 }, (_, n) => {
     const at = new Date(monday)
     at.setDate(at.getDate() + n)
-    return { key: n, name: weekday(at), date: dayMonth(at), number: at.getDate(), today: daysUntil(at, now) === 0, items: [] }
+    return { name: weekday(at), date: dayMonth(at), today: daysUntil(at, now) === 0, items: [] }
   })
   for (const e of [...episodes].sort((a, b) => a.at - b.at || !!a.planned - !!b.planned)) {
     const { items } = days[daysUntil(e.at, monday)] || {}
@@ -74,7 +74,7 @@ export function weekDays(episodes, now) {
     if (same) same.to = e.ep
     else items.push({ ...e, time: e.guess ? 'expected' : e.timed ? clock(e.at) : '', aired: !!e.out || (e.timed ? e.at <= now : !e.guess && daysUntil(e.at, now) < 0) })
   }
-  return days
+  return days.filter(d => d.items.length)
 }
 
 /** An upcoming title's { day: '9 Jan 2027', when: 'in 12 days' }. start: { year, month, day }, any part unknown. */

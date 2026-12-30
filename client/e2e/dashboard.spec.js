@@ -41,16 +41,11 @@ for (const realm of REALMS) {
     const end = loc => loc.evaluate(el => Math.round(el.getBoundingClientRect().bottom))
     await expect.poll(async () => await end(page.locator('[data-box="popular"]')) - await end(explore.locator('li').last())).toBeLessThan(30)
     expect(await box(page, 'This week').getByRole('alert').count()).toBe(0)
-    // Only Most popular adds from here, and it knows what you have
-    const adds = scope => scope.getByRole('button', { name: /^(One more|Add .* to Plan)/ })
+    // Nothing is added from here
     const popular = box(page, 'Most popular')
     await popular.scrollIntoViewIfNeeded()
-    await expect(adds(popular).first()).toBeVisible()
-    expect(await adds(page.getByRole('main')).count()).toBe(await adds(popular).count())
-    const first = await adds(popular).first().getAttribute('aria-label')
-    await adds(popular).first().click()
-    await expect(popular.getByRole('button', { name: first, exact: true })).toHaveCount(0)
-    await expect(box(page, 'Recently added')).toContainText(first.replace(/^Add (.*) to Plan.*$/, '$1'))
+    await expect(popular.locator('.dv-best').getByRole('link').first()).toBeVisible()
+    await expect(page.getByRole('main').getByRole('button', { name: /^(One more|Add .* to Plan)/ })).toHaveCount(0)
   })
 
   test(`${realm.name}: the newest are told in full, one sliding after another, and the box keeps its height`, async ({ page }) => {
@@ -108,13 +103,10 @@ test('Alfheim: This week shows the episodes of what you follow', async ({ page, 
   await seed(request, baseURL, signedIn.token, REALMS.find(r => r.key === 'alfheim'), [{ id: 1002, title: 'An airing one', status: 'Watching' }])
   await page.goto('/alfheim')
   const week = page.locator('[data-box="week"]')
-  // Opened on today; the days run from Monday to Sunday
-  const days = week.getByRole('group', { name: 'Day' }).getByRole('button')
-  await expect(days).toHaveText([/^Mon/, /^Tue/, /^Wed/, /^Thu/, /^Fri/, /^Sat/, /^Sun/])
-  await expect(days.and(page.locator('[aria-pressed="true"]'))).toHaveAccessibleName(/today: 1/)
+  // Only the days it comes out, by their own names
   await expect(week.getByRole('link', { name: /An airing one.*Episode 4/ })).toBeVisible()
-  const none = days.and(page.getByRole('button', { name: /: nothing/ })).first(), name = (await none.getAttribute('aria-label')).split(':')[0]
-  await none.click()
-  await expect(week.getByRole('listitem').filter({ has: page.getByRole('heading', { name }) }).getByText('Nothing of yours.')).toBeVisible()
+  const days = await week.getByRole('heading', { level: 3 }).evaluateAll(all => all.map(h => h.firstChild.textContent))
+  expect(days.length).toBeLessThan(3)
+  for (const day of days) expect(day).toMatch(/^(Mon|Tues|Wednes|Thurs|Fri|Satur|Sun)day$/)
   await expect(week.getByRole('alert')).toHaveCount(0)
 })

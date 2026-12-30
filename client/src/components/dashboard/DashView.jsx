@@ -197,30 +197,17 @@ function NowOn({ list, titles, realm, words, look, path, entryPoster, onEdit }) 
   )
 }
 
-// This week, Monday to Sunday: a button for each day, and what comes out on it.
-// Where there is room (beside Recently released) the days after it follow.
+// This week, Monday to Sunday: the days something of yours comes out, one under another
 function Week({ box, days, realm, words, look, entryPoster, onEdit }) {
   const { active, unit } = REALM_META[realm], Part = unit === 'chapters' ? 'Chapter' : 'Episode'
-  const [picked, setPicked] = useState(null) // today, until you choose
-  const at = picked ?? days.findIndex(d => d.today), any = days.some(d => d.items.length)
-  const next = days.slice(at + 1).find(d => d.items.length)
   return (
     <Card look={look} data-box="week" title="This week" rune="ᛃ" end={<All to={weekListPath(realm)} what={`${words.all} you follow`} />}>
-      <Fill box={box} what={box.of ? `this week’s ${unit}` : 'your list'} as="lines" count={6} empty={!any && `Nothing you’re ${active.toLowerCase()} or planning comes out this week.`}>{() => <>
-        <div className="dv-days" role="group" aria-label="Day">
-          {days.map(d => (
-            <button key={d.key} type="button" aria-pressed={d.key === at} className={d.today ? 'is-today' : undefined} onClick={() => setPicked(d.key)}
-              aria-label={`${d.name}${d.today ? ', today' : ''}: ${d.items.length || 'nothing'}`}>
-              <span>{d.name.slice(0, 3)}</span><b>{d.number}</b><i data-any={d.items.length > 0 || undefined} />
-            </button>
-          ))}
-        </div>
-        <div className="dv-room is-week"><div key={at}>
-          <ol className="dv-week" aria-live="polite">
-            {days.slice(at).filter((d, i) => !i || d.items.length).map(d => (
-              <li key={d.key} className={d.today ? 'is-today' : undefined}>
-                <h3>{d.today ? 'Today' : d.name}<small>{d.date}</small></h3>
-                {!d.items.length && <p className="ip-note">Nothing of yours. {next && <button type="button" className="ip-link" onClick={() => setPicked(next.key)}>Next: {next.name}</button>}</p>}
+      <Fill box={box} what={box.of ? `this week’s ${unit}` : 'your list'} as="lines" count={6} empty={!days.length && `Nothing you’re ${active.toLowerCase()} or planning comes out this week.`}>{() => (
+        <div className="dv-room is-week"><div>
+          <ol className="dv-week">
+            {days.map(d => (
+              <li key={d.name} className={d.today ? 'is-today' : undefined}>
+                <h3>{d.name}<small>{d.date}</small></h3>
                 <ul>{d.items.map(t => (
                   <li key={`${t.entry._id}:${t.season}:${t.ep}`}><Mine className="dv-line" realm={realm} entry={t.entry} onEdit={onEdit}>
                     <Thumb image={entryPoster(t.entry.coverImage, SIZES.line)} look={look} /><span><b>{t.entry.title}</b><small>{t.season > 1 && `Season ${t.season}, `}{t.season > 1 ? 'episode' : Part}{t.to ? `s ${t.ep}–${t.to}` : ` ${t.ep}`}{t.time && ` · ${t.time}`}{t.planned && ' · planned'}</small></span>
@@ -232,7 +219,7 @@ function Week({ box, days, realm, words, look, entryPoster, onEdit }) {
           </ol>
           {box.note && <p className="ip-note dv-guess">{box.note}</p>}
         </div></div>
-      </>}</Fill>
+      )}</Fill>
     </Card>
   )
 }
@@ -268,11 +255,11 @@ function SignIn({ words }) {
  * behindOf    (entry) → chapters out that you haven't read, null when unknown
  * poster, entryPoster   (item, sizes) and (stored cover, sizes) → image props
  * statusColor { [status]: colour }
- * source      the Archive's titles, for Most popular; add(title) puts one in your list
+ * source      the Archive's titles, for Most popular
  * form        (entry, close) → its edit form, for a title with no page
  * note        shown above the boxes while the catalogue is slow
  */
-export default function DashView({ realm, look, words, list, find, boxes, airing, behindOf, poster, entryPoster, statusColor, source, add, form, top10, note }) {
+export default function DashView({ realm, look, words, list, find, boxes, airing, behindOf, poster, entryPoster, statusColor, source, form, top10, note }) {
   const { C } = look, meta = REALM_META[realm], { path } = meta
   const now = useNow()
   const [editing, setEditing] = useState(null)
@@ -330,7 +317,7 @@ export default function DashView({ realm, look, words, list, find, boxes, airing
           <div className="dv-col">
             {boxes.liked && <Liked box={boxes.liked} entryPoster={entryPoster} look={look} poster={poster} />}
             <Trending box={others} to={tab('trending')} name={`${path}:rail:trending`} {...sold} />
-            <Popular realm={realm} source={source} add={mine && list.state === 'ready' ? add : null} {...sold} />
+            <Popular realm={realm} source={source} {...sold} />
           </div>
           <div className="dv-col">
             <Soon box={boxes.soon} to={tab('upcoming')} {...sold} />
