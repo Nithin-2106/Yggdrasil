@@ -10,11 +10,11 @@
 // outbox is sent; then the list reloads quietly so they get their real ids.
 import { useEffect, useState, useSyncExternalStore } from 'react'
 import axios from 'axios'
-import { isOfflineId, flushOutbox } from '../../utils/offline'
+import { deviceList, isOfflineId, flushOutbox } from '../../utils/offline'
 
 const API = '/api/media/manga'
 
-// loadedAt: when the server last sent it
+// loadedAt: when the server last sent it (0: this device's copy, until it has)
 let cache    = { key: null, entries: null, offline: false, loadedAt: 0 }
 const FRESH  = 30_000 // a copy this young isn't fetched again for a new page
 let inflight = null
@@ -48,6 +48,10 @@ export function refreshMangaList(user, { fresh = false } = {}) {
   if (!key) return Promise.resolve([])
   lastUser = user
   if (!fresh && inflight?.key === key && inflight.changes === changes) return inflight.promise
+  // This device's copy stands in until the server has answered
+  if (cache.key !== key || !cache.entries) {
+    deviceList('manga').then(list => { if (list && userKey(lastUser) === key && !(cache.key === key && cache.entries)) store(key, list) })
+  }
   const id = ++newest
   const startedAt = changes
   const promise = axios.get(API)
@@ -61,6 +65,8 @@ export function refreshMangaList(user, { fresh = false } = {}) {
     })
     .finally(() => { if (inflight?.promise === promise) inflight = null })
   inflight = { key, promise, changes }
+  // No answer, and only this device's copy to show: say so
+  promise.catch(() => { if (id === newest && cache.key === key && cache.entries && !cache.loadedAt) store(key, cache.entries, { offline: true }) })
   return promise
 }
 
@@ -167,6 +173,7 @@ export function useListIsOfflineCopy(user) {
 export function useMangaList(user, authLoading) {
   const key     = userKey(user)
   const entries = useCachedList(user)
+  const loaded  = useSyncExternalStore(subscribe, () => cache.key === key && cache.loadedAt > 0)
   const [attempt, setAttempt] = useState(0)
   const [failed,  setFailed]  = useState({ key: null, attempt: -1 })
 
@@ -181,12 +188,14 @@ export function useMangaList(user, authLoading) {
     return () => { cancelled = true }
   }, [user, key, authLoading, attempt])
 
-  if (!key) return { manga: [], loading: !!authLoading, error: false, retry: () => {} }
+  if (!key) return { manga: [], loading: !!authLoading, error: false, standIn: false, retry: () => {} }
   const error = !entries && failed.key === key && failed.attempt === attempt
   return {
     manga:   entries || [],
     loading: !entries && !error,
     error,
+    // Not the server's word yet: another device may have changed it
+    standIn: !!entries && !loaded,
     retry:   () => setAttempt(a => a + 1),
   }
 }

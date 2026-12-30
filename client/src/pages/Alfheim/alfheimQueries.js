@@ -38,18 +38,18 @@ export async function fetchAiring(ids) {
   if (!unique.length) return out
   const now = Date.now(), from = weekStart(now) / 1000 - 1, to = weekEnd(now) / 1000
   const query = (page, later) => `
-    query ($ids: [Int], $from: Int, $to: Int) {
+    query ($ids: [Int], $from: Int, $to: Int${later ? ', $last: Int' : ''}) {
       week: Page(page: ${page}, perPage: ${PER_PAGE}) {
         pageInfo { hasNextPage }
         airingSchedules(mediaId_in: $ids, airingAt_greater: $from, airingAt_lesser: $to, sort: TIME) { mediaId episode airingAt }
       }${later ? `
       later: Page(page: 1, perPage: ${PER_PAGE}) {
-        airingSchedules(mediaId_in: $ids, airingAt_greater: $to, sort: TIME) { mediaId episode airingAt }
+        airingSchedules(mediaId_in: $ids, airingAt_greater: $last, sort: TIME) { mediaId episode airingAt }
       }` : ''}
     }`
   const week = [], later = []
   for (let page = 1, more = true; more && page <= WEEK_PAGES; page++) {
-    const data = await anilistFetchCached(query(page, page === 1), { ids: unique, from, to }, { ttl: TTL_AIRING })
+    const data = await anilistFetchCached(query(page, page === 1), { ids: unique, from, to, ...(page === 1 && { last: to - 1 }) }, { ttl: TTL_AIRING })
     if (!data?.week) throw new Error('AniList could not be reached')
     week.push(...(data.week.airingSchedules || []))
     later.push(...(data.later?.airingSchedules || []))

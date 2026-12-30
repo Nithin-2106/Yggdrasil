@@ -45,7 +45,11 @@ export default function ComparePage({ realm, look, finder, entries, signedIn }) 
   useEffect(() => { writeCompareSet(realm, items) }, [realm, tokens]) // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
     let live = true
-    if (items.length) fetchCompare(realm, items).then(ts => { if (live) setFacts(f => ({ ...f, ...Object.fromEntries(ts.map(t => [keyOf(t), t])) })) })
+    if (items.length) fetchCompare(realm, items).then(ts => { if (live) setFacts(f => {
+      // One that is here already isn't lost to a request that failed
+      const fresh = ts.filter(t => !t.error || !f[keyOf(t)] || f[keyOf(t)].error)
+      return { ...f, ...Object.fromEntries(fresh.map(t => [keyOf(t), t])) }
+    }) })
     return () => { live = false }
   }, [realm, tokens, attempt]) // eslint-disable-line react-hooks/exhaustive-deps
 

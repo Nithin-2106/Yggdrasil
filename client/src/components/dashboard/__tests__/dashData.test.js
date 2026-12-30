@@ -67,6 +67,12 @@ describe('weekDays', () => {
     const days = weekDays([...[9, 10, 11].map(ep => ({ ep, at: at(30), entry: a, season: 1 })), { ep: 12, at: at(31), entry: a, season: 1 }, { ep: 10, at: at(30), entry: b, season: 1 }], now)
     expect(days.map(d => d.items.map(i => [i.entry._id, i.ep, i.to]))).toEqual([[['a', 9, 11], ['b', 10, undefined]], [['a', 12, undefined]]])
   })
+  it('keeps an episode that is out apart from one later that day', () => {
+    const a = { _id: 'a' }, both = [{ ep: 5, at: at(30, 18), timed: true, entry: a, season: 1 }, { ep: 6, at: at(30, 19), timed: true, entry: a, season: 1 }]
+    const said = when => weekDays(both, when)[0].items.map(i => [i.ep, i.to, i.aired])
+    expect(said(at(30, 18, 30))).toEqual([[5, undefined, true], [6, undefined, false]])
+    expect(said(at(30, 20))).toEqual([[5, 6, true]])
+  })
   it('the next episode is never one that is out', () => {
     expect(nextOf([{ ep: 1, at: at(29) }, { ep: 2, at: at(30) }], wed).ep).toBe(2)
     expect(nextOf([{ ep: 1, at: at(30, 9), timed: true }, { ep: 2, at: at(30, 18), timed: true }], wed).ep).toBe(2)

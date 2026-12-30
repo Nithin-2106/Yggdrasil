@@ -26,9 +26,9 @@ const loadLiked = async seeds => (await fetchLiked(seeds.map(e => Number(e.anili
 export default function Dashboard({ isCompact = false }) {
   usePageTitle('Valhalla')
   const { user, loading: authLoading } = useAuth()
-  const { manga: entries, loading, error, retry } = useMangaList(user, authLoading)
+  const { manga: entries, loading, error, standIn, retry } = useMangaList(user, authLoading)
   const state = authLoading ? 'loading' : !user ? 'off' : loading ? 'loading' : error ? 'error' : 'ready'
-  const list = useMemo(() => ({ entries, retry, state }), [entries, retry, state])
+  const list = useMemo(() => ({ entries, standIn, retry, state }), [entries, standIn, retry, state])
   const { find, form } = useProfileList()
   const boxes = useAnilistDash({ fetchBoard: fetchMangaDashboard, toItem, loadLiked, list, find, memoryKey: 'val:explore' })
   const releases = useReleases(entries, state === 'ready'), { latest } = releases

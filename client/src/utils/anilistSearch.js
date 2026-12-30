@@ -192,7 +192,7 @@ export async function fetchMangaDashboard() {
       .filter(item => !item.isAdult && !seen.has(item.id) && seen.add(item.id))
 
     return { trending, recent, soon: withCover(data.soon?.media).filter(m => !/to be announced/i.test(getTitle(m))), explore: explorePool }
-  }, { persist: true })
+  }, { persist: true, early: true })
 }
 
 /** Resolves the title; null when AniList didn't answer, false when it has no such title. */

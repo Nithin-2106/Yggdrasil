@@ -20,8 +20,11 @@ export function useListGaps(user) {
     }
   }, [user])
   const fixGapTotal = useCallback(async (entry, total) => {
-    // The gap result may be older than your latest progress: use the live copy.
-    const live = liveCachedEntry(entry)
+    // Your progress is saved along with the total, so it has to be the latest,
+    // from any device
+    const mine = liveCachedEntry(entry)
+    const live = await axios.get('/api/media/manga', { params: { anilistId: Number(mine.anilistId) } })
+      .then(r => r.data?.find?.(e => e._id === mine._id) || mine, () => mine)
     const id = await resolveEntryId(live)
     const chapters = { ...(live.chapters || {}), total, current: live.status === 'Completed' ? total : Math.min(live.chapters?.current ?? 0, total) }
     const res = await axios.put(`/api/media/manga/${id}`, { chapters })

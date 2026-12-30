@@ -8,13 +8,14 @@
 import { useEffect, useSyncExternalStore } from 'react'
 import axios from 'axios'
 import { useAuth } from '../../context/AuthContext'
-import { isOfflineId } from '../../utils/offline'
+import { deviceList, isOfflineId } from '../../utils/offline'
 
 const API = '/api/media/anime'
 
 // status: 'idle' (signed out) | 'loading' | 'ready' | 'error'
-// offline: the list on screen is this device's copy (no connection)
-let state = { key: null, entries: [], status: 'idle', loadedAt: 0, offline: false }
+// offline: the list on screen is this device's copy (the server can't be reached)
+// standIn: it is this device's copy until the server has answered
+let state = { key: null, entries: [], status: 'idle', loadedAt: 0, offline: false, standIn: false }
 const listeners = new Set()
 let asking = null     // whose list is on its way
 let loadSeq = 0       // the newest load wins
@@ -44,16 +45,20 @@ function load(key, { quiet = false } = {}) {
   const seq = ++loadSeq
   const startedAt = mutationSeq
   asking = key
-  if (!quiet) setState({ key, entries: state.key === key ? state.entries : [], status: 'loading' })
+  if (!quiet) {
+    setState({ key, entries: state.key === key ? state.entries : [], status: 'loading' })
+    // This device's copy stands in until the server has answered
+    deviceList('anime').then(list => { if (list && seq === loadSeq && state.key === key && state.status === 'loading') setState({ entries: list, status: 'ready', standIn: true }) })
+  }
   return axios.get(API)
     .then(r => {
       if (seq !== loadSeq || state.key !== key) return
       asking = null
       if (!Array.isArray(r.data)) throw new Error('Not a list')
       // A quick change made while this was in flight is newer than this answer
-      if (quiet && state.status === 'ready' && startedAt !== mutationSeq) return load(key, { quiet: true })
+      if (state.status === 'ready' && startedAt !== mutationSeq) return load(key, { quiet: true })
       const offline = !!r.fromOfflineCopy
-      setState({ entries: r.data, status: 'ready', loadedAt: Date.now(), offline })
+      setState({ entries: r.data, status: 'ready', loadedAt: Date.now(), offline, standIn: false })
       // Changed while the first load was out: ask again, quietly
       if (startedAt !== mutationSeq) load(key, { quiet: true })
     })
@@ -61,8 +66,9 @@ function load(key, { quiet = false } = {}) {
       if (seq !== loadSeq || state.key !== key) return
       asking = null
       console.error('Alfheim list load error:', err)
-      // (a quiet reload that replaced the first load has no list to keep)
-      if (!quiet || state.status === 'loading') setState({ status: 'error' })
+      // (a list that is shown already stays)
+      if (state.status === 'loading') setState({ status: 'error' })
+      else if (state.standIn) setState({ offline: true })
     })
 }
 
@@ -104,6 +110,10 @@ export function resolveId(entry) {
 export function liveEntry(entry) {
   return state.entries.find(e => e._id === entry?._id) || entry
 }
+
+/** The server's copy of an entry; the one given when it can't be asked. */
+export const newestEntry = entry => axios.get(API, { params: { anilistId: Number(entry.anilistId) } })
+  .then(r => r.data?.find?.(e => e._id === entry._id) || entry, () => entry)
 
 export function upsertEntry(entry) {
   if (!entry?._id) return
@@ -238,6 +248,8 @@ export function useAnimeList({ fresh = false } = {}) {
     status: !key ? (authLoading ? 'loading' : 'idle') : current ? snap.status : 'loading',
     // Showing this device's copy of the list (no connection)
     offline: current && snap.offline,
+    // Not the server's word yet: another device may have changed it
+    standIn: current && snap.standIn,
     entries,
     byAnilistId,
     reload: () => reloadList(),

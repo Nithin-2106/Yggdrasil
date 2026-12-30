@@ -34,7 +34,7 @@ const exploreWeight = m => scoreWeight(m.averageScore)
  * fetchBoard   resolves { trending, recent, soon, explore }, null when unreachable
  * toItem       anilistItem(the realm's source)
  * loadLiked    see useLiked
- * list         { state: 'off' | 'loading' | 'error' | 'ready', entries }
+ * list         { state: 'off' | 'loading' | 'error' | 'ready', entries, standIn (see the realm's list) }
  * find         a title's entry in your list
  * memoryKey    where this tab remembers Explore's draw
  */
@@ -52,7 +52,7 @@ export function useAnilistDash({ fetchBoard, toItem, loadLiked, list, find, memo
   const picks = useExplorePicks({
     pool: data?.explore || null,
     // Waits for your list, so the first draw already leaves it out
-    ready: list.state !== 'loading', known: list.state !== 'error',
+    ready: list.state !== 'loading', known: list.state !== 'error' && !list.standIn,
     memoryKey, exclude, avoidKeys, keysOf: exploreKeys, weightOf: exploreWeight,
   })
   const explore = useMemo(() => picks.items.map(toItem), [picks.items, toItem])

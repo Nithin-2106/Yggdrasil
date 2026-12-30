@@ -68,10 +68,12 @@ export default function NavSearch({ realmKey, label, onSearch, find, recents, mo
   useEffect(() => {
     if (!asked) return undefined
     let live = true
+    // (the options move down for them: nothing stays highlighted by mistake)
+    const show = f => { if (live) { setFound(f); setActive(-1) } }
     const timer = setTimeout(() => {
       find(text)
-        .then(r => { if (live) setFound({ q: text, items: rankLikely(text, r.items).slice(0, SHOWS).map(x => x.item) }) })
-        .catch(() => { if (live) setFound({ q: text, items: [], failed: true }) })
+        .then(r => show({ q: text, items: rankLikely(text, r.items).slice(0, SHOWS).map(x => x.item) }))
+        .catch(() => show({ q: text, items: [], failed: true }))
     }, 300)
     return () => { live = false; clearTimeout(timer) }
   }, [text, asked, find])

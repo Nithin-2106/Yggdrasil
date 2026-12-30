@@ -65,12 +65,18 @@ export function ratingLabel(rating) {
 // Phones and ordinary screens keep the small file; only high-density
 // screens fetch the bigger one. `sizes` is the poster's rendered width.
 
+// AniList's own files are 100, 230 and 460 wide, the last three to six times
+// as heavy. A phone packs its pixels so tightly that a cover in a row looks the
+// same from the middle one, so there the two smaller ones count as wider.
+const PHONE = typeof window !== 'undefined' && !!window.matchMedia?.('(max-width: 767px)').matches
+const [SMALL, MIDDLE] = PHONE ? [130, 380] : [100, 230]
+
 /** For an AniList `coverImage` object from the API. */
 export function anilistPosterProps(coverImage, sizes = '180px') {
   if (!coverImage) return { src: '' }
   const { medium, large, extraLarge } = coverImage
   const src = large || extraLarge || medium || ''
-  const set = [medium && `${medium} 100w`, large && `${large} 230w`, extraLarge && `${extraLarge} 460w`].filter(Boolean)
+  const set = [medium && `${medium} ${SMALL}w`, large && `${large} ${MIDDLE}w`, extraLarge && `${extraLarge} 460w`].filter(Boolean)
   return set.length > 1 ? { src, srcSet: set.join(', '), sizes } : { src }
 }
 
@@ -85,7 +91,7 @@ export function storedAnilistPosterProps(url, sizes = '180px') {
   const small = url.replace(ANILIST_STORED, '$1small/')
   return {
     src: medium,
-    srcSet: `${small} 100w, ${medium} 230w, ${url} 460w`,
+    srcSet: `${small} ${SMALL}w, ${medium} ${MIDDLE}w, ${url} 460w`,
     sizes,
     // If a smaller file is missing, fall back to the stored one.
     onError: e => { if (e.currentTarget.src !== url) { e.currentTarget.removeAttribute('srcset'); e.currentTarget.src = url } },

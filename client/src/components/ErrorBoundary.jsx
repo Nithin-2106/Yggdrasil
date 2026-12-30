@@ -1,5 +1,5 @@
 import { Component } from 'react'
-import * as Sentry from '@sentry/react'
+import { reportError } from '../utils/report'
 
 // ─────────────────────────────────────────────────────────────────────────
 // Shared error boundary — themed via `colors` prop so each realm can pass
@@ -161,7 +161,7 @@ export default class ErrorBoundary extends Component {
 
   componentDidCatch(error, info) {
     console.error(`[ErrorBoundary${this.props.realmName ? ` — ${this.props.realmName}` : ''}]`, error, info)
-    Sentry.captureException(error, {
+    reportError(error, {
       contexts: {
         react: { componentStack: info.componentStack },
         boundary: { realm: this.props.realmName || 'unknown' },

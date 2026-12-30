@@ -105,13 +105,14 @@ export function useInfoPage({ tmdbId, kind, validId }) {
   }, [tmdbId, kind, validId, attempt])
 
   // Signed out: nothing to check. Signed in: wait for this user's lookup
-  // (or the realm's shared list, once that has loaded).
-  const entryKnown = !authLoading && (!user || checkedFor === user || myList.ready)
+  // (or the realm's shared list, once the server has sent it).
+  const listed = myList.ready && !myList.standIn
+  const entryKnown = !authLoading && (!user || checkedFor === user || listed)
   // The shared list wins once loaded, so quick changes, deletes and Undo
   // elsewhere show here too. Signing out drops the entry from view.
-  const myEntry = !user ? null : myList.ready ? myList.find(kind, tmdbId) : existing
+  const myEntry = !user ? null : listed ? myList.find(kind, tmdbId) : existing
 
-  const lookupFailed = !!user && checkFailed && !myList.ready && !existing
+  const lookupFailed = !!user && checkFailed && !listed && !existing
   const retryLookup = () => { myList.retry(); fetchExisting(Number(tmdbId) || tmdbId) }
 
   const retry = () => { setLoading(true); setAttempt(a => a + 1) }

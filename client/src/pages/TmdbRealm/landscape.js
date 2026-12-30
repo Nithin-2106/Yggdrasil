@@ -1,6 +1,6 @@
 // Drawing helpers for the realms' backdrops
 
-import { onTheMove } from '../../utils/moving'
+import { steadyFrames } from '../../utils/moving'
 
 // Small seeded RNG so a landscape is the same on every visit
 export function rng(seed) {
@@ -42,42 +42,34 @@ export function glowSprite(color) {
  * as fractions of the viewport, `draw(ctx, now, { w, h, phone })` paints a
  * frame. Things are scattered again only when the width changes: a phone's
  * address bar showing or hiding just stretches them, so nothing jumps. Stops
- * while the tab is hidden; reduced motion gets one still frame. Phones and
- * touch tablets draw at about 30 frames a second, to save battery.
+ * while the tab is hidden; reduced motion gets one still frame.
  * Returns the clean-up.
  */
 export function runSky(cv, { scatter, draw }) {
   const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches
   const ctx = cv.getContext('2d')
   const view = { w: 0, h: 0, phone: false }
-  let raf = 0, timer, laidOutFor = -1, last = 0, lowPower = false
+  let timer, laidOutFor = -1
   const paint = now => { ctx.globalAlpha = 1; ctx.clearRect(0, 0, view.w, view.h); draw(ctx, now, view) }
   const size = () => {
     view.w = cv.width = window.innerWidth
     view.h = cv.height = window.innerHeight
     view.phone = view.w < 760
-    lowPower = view.phone || window.matchMedia('(pointer: coarse)').matches
     if (view.w !== laidOutFor) { laidOutFor = view.w; scatter(view.w, view.phone) }
     // Resizing wipes the canvas, and no frame is drawn while the page is scrolling
     paint(performance.now())
   }
-  const frame = now => {
-    raf = requestAnimationFrame(frame)
-    if ((lowPower && now - last < 30) || onTheMove()) return
-    last = now
-    paint(now)
-  }
-  const run = () => { cancelAnimationFrame(raf); raf = requestAnimationFrame(frame) }
-  const onVis = () => (document.hidden ? cancelAnimationFrame(raf) : run())
+  const frames = steadyFrames(paint)
+  const onVis = () => (document.hidden ? frames.stop() : frames.start())
   const onResize = () => { clearTimeout(timer); timer = setTimeout(size, 150) }
   size()
   if (!reduced) {
-    run()
+    onVis()
     document.addEventListener('visibilitychange', onVis)
   }
   window.addEventListener('resize', onResize)
   return () => {
-    cancelAnimationFrame(raf); clearTimeout(timer)
+    frames.stop(); clearTimeout(timer)
     document.removeEventListener('visibilitychange', onVis)
     window.removeEventListener('resize', onResize)
   }

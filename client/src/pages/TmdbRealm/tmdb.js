@@ -120,7 +120,7 @@ export const eroticKeys = rules => withCache(`tmdb:dash:${rules.cachePart}erotic
   const keys = asked.flatMap(r => r.value?.results || []).map(itemKey), whole = asked.every(r => r.value)
   if (!whole) throw new Uncached({ keys, whole })
   return { keys, whole }
-}, { persist: true }).then(({ keys, whole }) => Object.assign(new Set(keys), { whole }))
+}, { persist: true, early: true }).then(({ keys, whole }) => Object.assign(new Set(keys), { whole }))
 
 /** Do TMDB's keywords of a title say it is erotic? */
 export const isErotic = (kind, id) => withCache(`tmdb:erotic:${kind}:${id}`, 24 * HOUR, async () => {
@@ -166,5 +166,5 @@ export function loadExplorePool(rules) {
     // An empty pool isn't kept, so the next visit tries again
     if (!pool.length) throw new Uncached([])
     return pool
-  }, { persist: true })
+  }, { persist: true, early: true })
 }

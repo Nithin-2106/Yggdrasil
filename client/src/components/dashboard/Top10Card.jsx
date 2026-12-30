@@ -6,7 +6,7 @@
 // down). Plus the skeleton shown while a Top 10 loads.
 import { useState, useEffect, useRef } from 'react'
 import { useDashTheme } from './dashTheme'
-import { CARD_W, CARD_H, RADIUS, BUSY_BTN, shimmerBg, clickable } from './dashKit'
+import { CARD_W, CARD_H, RADIUS, BUSY_BTN, waitBg, clickable } from './dashKit'
 import { GripIcon, Placeholder } from './DashUI'
 import { fade } from '../../utils/display'
 
@@ -283,8 +283,8 @@ export function Top10Skeleton({ isCompact }) {
     <div style={{ display: 'flex', gap: 6, paddingTop: 16, overflow: 'hidden' }}>
       {Array.from({ length: 10 }).map((_, i) => (
         <div key={i} style={{ display: 'flex', alignItems: 'flex-end', flexShrink: 0 }}>
-          <div style={{ width: rankW, height: posterH * 0.6, marginRight: isCompact ? -18 : -26, zIndex: 1, borderRadius: 8, opacity: 0.5, ...shimmerBg(C) }} />
-          <div style={{ width: posterW, height: posterH, position: 'relative', zIndex: 2, borderRadius: RADIUS, ...shimmerBg(C) }} />
+          <div style={{ width: rankW, height: posterH * 0.6, marginRight: isCompact ? -18 : -26, zIndex: 1, borderRadius: 8, opacity: 0.5, ...waitBg(C) }} />
+          <div style={{ width: posterW, height: posterH, position: 'relative', zIndex: 2, borderRadius: RADIUS, ...waitBg(C) }} />
         </div>
       ))}
     </div>

@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom'
 import ProfileIcon from '../../components/ProfileIcon'
 import { useMediaQuery } from '../../hooks/useMediaQuery'
 import { usePageTitle } from '../../hooks/usePageTitle'
+import { preload } from '../../utils/pages'
 import Bifrost from './bifrost/Bifrost'
 import Hall from './hall/Hall'
 import './Yggdrasil.css'
@@ -120,6 +121,7 @@ export default function Yggdrasil() {
   const chooseRealm = (realm, i) => {
     if (busy.current) return
     busy.current = true
+    preload(realm.path) // while the walk plays
     const walk = hallRef.current?.enter(i) ?? 0
     if (!walk) { navigate(realm.path); return }
     setEntering(realm)

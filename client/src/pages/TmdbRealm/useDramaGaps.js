@@ -3,6 +3,7 @@ import { useMemo } from 'react'
 import axios from 'axios'
 import { infoHref, entryHref } from '../../components/featureTheme'
 import { runDramaGaps } from './dramaGaps'
+import { kindOf } from './entryShared'
 import { useRealm } from './realmContext'
 
 export function useDramaGaps(entries, { add, resolve, upsert }) {
@@ -13,7 +14,11 @@ export function useDramaGaps(entries, { add, resolve, upsert }) {
     entryHref: e => entryHref(key, e),
     onAdd: node => add(node.item || { id: node.id, title: node.title }, node.kind, 'Plan to Watch'),
     onFixTotal: async (entry, total) => {
-      const cur = resolve(entry)
+      // Your progress is saved along with the total, so it has to be the latest,
+      // from any device
+      const mine = resolve(entry)
+      const cur = await axios.get(API, { params: { tmdbId: mine.tmdbId, tmdbKind: kindOf(mine) } })
+        .then(r => r.data?.find?.(e => e._id === mine._id) || mine, () => mine)
       // A finished title is finished at the new total too
       const current = cur.status === 'Completed' ? total : Math.min(Number(cur.episodes?.current) || 0, total)
       const episodes = { ...(cur.episodes || {}), total, current }

@@ -2,7 +2,7 @@
 import { C, FORMAT_COLOR, STATUS_COLOR } from './theme'
 import { ElvenStar } from './ornaments'
 import EntryModal from './EntryModal'
-import { useAnimeList, addEntry, updateEntry, liveEntry } from './listStore'
+import { useAnimeList, addEntry, updateEntry, liveEntry, newestEntry } from './listStore'
 import { storedAnilistPosterProps } from '../../utils/display'
 import { anilistPayload } from '../../utils/quickAdd'
 import { entryHref, infoHref } from '../../components/featureTheme'
@@ -23,9 +23,10 @@ const gaps = {
   nodeHref: node => infoHref('anime', node.id),
   entryHref: e => entryHref('anime', e),
   onAdd: node => addEntry(anilistPayload('anime', node)),
-  onFixTotal: (entry, total) => {
-    // The result may be older than your latest progress: use the live copy
-    const live = liveEntry(entry)
+  onFixTotal: async (entry, total) => {
+    // Your progress is saved along with the total, so it has to be the latest,
+    // from any device
+    const live = await newestEntry(liveEntry(entry))
     const current = live.status === 'Completed' ? total : Math.min(live.episodes?.current ?? 0, total)
     return updateEntry(live, { episodes: { ...(live.episodes || {}), current, total } })
   },

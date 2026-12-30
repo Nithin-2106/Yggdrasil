@@ -7,7 +7,7 @@ import axios from 'axios'
 import { useAuth } from '../../context/AuthContext'
 import { useUndoToast } from '../../components/UndoToast'
 import { kindOf, listKey, restorable } from './entryShared'
-import { isOfflineId } from '../../utils/offline'
+import { deviceList, isOfflineId } from '../../utils/offline'
 
 export const MyListContext = createContext(null)
 
@@ -16,7 +16,7 @@ const rejectSignedOut = () => Promise.reject(new Error('Not signed in'))
 // Outside the provider (never in practice): an empty, signed-out list
 const FALLBACK = {
   entries: [], status: 'signedOut', signedIn: false, ready: false, loading: false, error: false, offlineCopy: false,
-  find: () => null, resolve: e => e, retry: noop, freshen: noop, reload: () => Promise.resolve(), upsert: noop, removeLocal: noop,
+  standIn: false, find: () => null, resolve: e => e, retry: noop, freshen: noop, reload: () => Promise.resolve(), upsert: noop, removeLocal: noop,
   add: rejectSignedOut, announceRemoval: noop, showUndo: noop,
   undoProps: { toast: null, onClose: noop, duration: 0 },
 }
@@ -36,6 +36,7 @@ export function useMyListState({ key: realmKey, name, API, quickAddPayload }) {
   // shown is derived: 'pending' (auth resolving) | 'signedOut' | 'loading'
   // (no load for this user + attempt yet) | 'ready' | 'error'.
   // `offline`: the list came from this device's offline copy, not the server
+  // `standIn`: so it did, but only until the server has answered
   const [state, setState] = useState({ entries: [], status: 'idle', user: null, attempt: -1, offline: false })
   const [attempt, setAttempt] = useState(0)
   const undo = useUndoToast()
@@ -64,19 +65,24 @@ export function useMyListState({ key: realmKey, name, API, quickAddPayload }) {
     target.current = { user, attempt }
     loadedAt.current = 0
     if (authLoading || !user) return
+    const shown = s => s.user === user && s.attempt === attempt
+    // A list that is shown already stays; the next page asks for it again
+    const fail = () => { loadedAt.current = 1; setState(s => (!shown(s) ? { entries: [], status: 'error', user, attempt, offline: false } : s.standIn ? { ...s, offline: true } : s)) }
+    // This device's copy stands in until the server has answered
+    deviceList(realmKey).then(list => { if (list && gen === generation.current) setState(s => (shown(s) ? s : { entries: list, status: 'ready', user, attempt, offline: false, standIn: true })) })
     fetchList()
       .then(r => {
         if (!r || gen !== generation.current) return
         // Anything but a list (an HTML error page, a proxy reply) is a failed load
         if (isList(r.data)) setState({ entries: r.data, status: 'ready', user, attempt, offline: !!r.fromOfflineCopy })
-        else setState({ entries: [], status: 'error', user, attempt, offline: false })
+        else fail()
       })
       .catch(err => {
         if (gen !== generation.current) return
         console.error(`${name} list load error:`, err)
-        setState({ entries: [], status: 'error', user, attempt, offline: false })
+        fail()
       })
-  }, [user, authLoading, attempt, fetchList, name])
+  }, [user, authLoading, attempt, fetchList, name, realmKey])
 
   const retry = useCallback(() => setAttempt(a => a + 1), [])
 
@@ -90,7 +96,7 @@ export function useMyListState({ key: realmKey, name, API, quickAddPayload }) {
       console.error(`${name} list reload error:`, err)
       // It took over from the first load: there's no list to keep
       const { user: who, attempt: n } = target.current
-      if (gen === generation.current) setState(s => (s.user === who && s.attempt === n ? s : { entries: [], status: 'error', user: who, attempt: n, offline: false }))
+      if (gen === generation.current) setState(s => (s.user === who && s.attempt === n ? (s.standIn ? { ...s, offline: true } : s) : { entries: [], status: 'error', user: who, attempt: n, offline: false }))
     }
   }, [fetchList, name])
 
@@ -110,7 +116,7 @@ export function useMyListState({ key: realmKey, name, API, quickAddPayload }) {
   // added offline get their real ids (and anything the server refused goes).
   // Back online with a list read from the device copy: refresh it too.
   const isCurrent = !authLoading && !!user && state.user === user && state.attempt === attempt
-  const showingOfflineCopy = isCurrent && state.offline
+  const showingOfflineCopy = isCurrent && state.offline, standIn = isCurrent && !!state.standIn
   useEffect(() => {
     if (authLoading || !user) return undefined
     const onSynced = e => {
@@ -211,9 +217,9 @@ export function useMyListState({ key: realmKey, name, API, quickAddPayload }) {
     ready: status === 'ready',
     loading: status === 'loading' || status === 'pending',
     error: status === 'error',
-    offlineCopy: showingOfflineCopy,
+    offlineCopy: showingOfflineCopy, standIn,
     find, resolve, retry, reload, freshen, upsert, removeLocal, add, announceRemoval,
     showUndo: showToast,
     undoProps,
-  }), [entries, status, user, showingOfflineCopy, find, resolve, retry, reload, freshen, upsert, removeLocal, add, announceRemoval, showToast, undoProps])
+  }), [entries, status, user, showingOfflineCopy, standIn, find, resolve, retry, reload, freshen, upsert, removeLocal, add, announceRemoval, showToast, undoProps])
 }

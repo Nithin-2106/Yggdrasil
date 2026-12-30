@@ -87,13 +87,28 @@ describe('withCache({ persist: true })', () => {
     }
   })
 
-  it('saves fresh results and ignores expired ones', async () => {
+  it('hands out one that ran out lately, and fetches the new one for next time', async () => {
     const store = fakeStorage()
     vi.stubGlobal('window', { localStorage: store })
     try {
-      store.setItem('ygg:cache:v1:t:persist-old', JSON.stringify({ value: ['stale'], expiresAt: Date.now() - 1 }))
+      store.setItem('ygg:cache:v1:t:persist-late', JSON.stringify({ value: ['late'], expiresAt: Date.now() - 1 }))
       const fn = vi.fn().mockResolvedValue(['fresh'])
-      expect(await withCache('t:persist-old', 60_000, fn, { persist: true })).toEqual(['fresh'])
+      expect(await withCache('t:persist-late', 60_000, fn, { persist: true, early: true })).toEqual(['late'])
+      await vi.waitFor(() => expect(JSON.parse(store.getItem('ygg:cache:v1:t:persist-late')).value).toEqual(['fresh']))
+      expect(await withCache('t:persist-late', 60_000, fn, { persist: true, early: true })).toEqual(['fresh'])
+      expect(fn).toHaveBeenCalledTimes(1)
+    } finally {
+      vi.unstubAllGlobals()
+    }
+  })
+
+  it('saves fresh results and waits for them when the old ones are over a day late', async () => {
+    const store = fakeStorage()
+    vi.stubGlobal('window', { localStorage: store })
+    try {
+      store.setItem('ygg:cache:v1:t:persist-old', JSON.stringify({ value: ['stale'], expiresAt: Date.now() - 25 * 60 * 60 * 1000 }))
+      const fn = vi.fn().mockResolvedValue(['fresh'])
+      expect(await withCache('t:persist-old', 60_000, fn, { persist: true, early: true })).toEqual(['fresh'])
       expect(JSON.parse(store.getItem('ygg:cache:v1:t:persist-old')).value).toEqual(['fresh'])
     } finally {
       vi.unstubAllGlobals()

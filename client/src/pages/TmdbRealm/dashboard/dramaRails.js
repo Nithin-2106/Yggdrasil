@@ -49,7 +49,7 @@ const cachedRail = (key, build) =>
     const list = await build()
     if (!list.length) throw new Uncached([])
     return list
-  }, { persist: true })
+  }, { persist: true, early: true })
 
 const byPopularity = (a, b) => (b.popularity || 0) - (a.popularity || 0)
 const newestFirst = (a, b) => itemDate(b).localeCompare(itemDate(a))
@@ -57,16 +57,15 @@ const RAIL_SIZE = 45
 
 // Midgard's rails hold series. TMDB's chart is global and holds few of them,
 // so the ones people follow now among the last half year's new dramas come
-// after the chart's own.
+// after the chart's own. (Asked for at the same time: the chart alone is never enough.)
 async function asianTrending(valid) {
-  let list = dedupe(await settledResults([1, 2, 3, 4, 5, 6].map(page => tmdbList('trending/tv/week', `page=${page}`)))).filter(valid)
-  if (list.length < RAIL_SIZE) {
-    const extra = await settledResults(ASIAN.languages.flatMap(lang => [1, 2].map(page =>
+  const [chart, extra] = await Promise.all([
+    settledResults([1, 2, 3, 4, 5, 6].map(page => tmdbList('trending/tv/week', `page=${page}`))),
+    settledResults(ASIAN.languages.flatMap(lang => [1, 2].map(page =>
       discover(`with_original_language=${encodeURIComponent(lang)}&first_air_date.gte=${isoDay(-180)}&first_air_date.lte=${isoDay()}&without_genres=${withoutBlocked(ASIAN)}&sort_by=popularity.desc&page=${page}`)
-    ))).catch(() => [])
-    list = dedupe([...list, ...extra.filter(valid).sort(byPopularity)])
-  }
-  return list
+    ))).catch(() => []),
+  ])
+  return dedupe([...chart.filter(valid), ...extra.filter(valid).sort(byPopularity)])
 }
 
 // The last ~three months of first episodes
@@ -119,8 +118,8 @@ export function createRails(rules) {
   const asian = rules === ASIAN
   // Trending: TMDB's weekly chart, kept to the realm's titles
   const loadTrending = () => cachedRail(`tmdb:dash:${rules.cachePart}trending-week:v3`, async () => {
-    const erotic = await eroticKeys(rules)
-    const list = (await (asian ? asianTrending : englishTrending)(item => valid(item) && !erotic.has(itemKey(item)))).slice(0, RAIL_SIZE)
+    const [erotic, all] = await Promise.all([eroticKeys(rules), (asian ? asianTrending : englishTrending)(valid)])
+    const list = all.filter(item => !erotic.has(itemKey(item))).slice(0, RAIL_SIZE)
     // Not kept for hours when an erotic title may have slipped in
     if (!erotic.whole) throw new Uncached(list)
     return list

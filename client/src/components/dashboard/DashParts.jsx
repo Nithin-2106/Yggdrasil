@@ -9,8 +9,9 @@ export const Cover = ({ image, Emblem, now }) => (image?.src
   ? <img {...image} alt="" draggable="false" decoding="async" loading={now ? undefined : 'lazy'} />
   : <span className="dv-bare"><Emblem size={24} color="currentColor" strokeWidth={1.2} /></span>)
 
-// The Top 10's corners, which show when the cover is pointed at
-export const Corners = ({ look, size = 13, inset = 6 }) => <span className="dv-corners" aria-hidden="true"><look.Filigree color={look.C.gold} size={size} opacity={1} inset={inset} /></span>
+// The Top 10's corners, which show when the cover is pointed at (so not drawn for a finger)
+const POINTS = typeof window !== 'undefined' && !!window.matchMedia?.('(any-hover: hover)').matches
+export const Corners = ({ look, size = 13, inset = 6 }) => POINTS && <span className="dv-corners" aria-hidden="true"><look.Filigree color={look.C.gold} size={size} opacity={1} inset={inset} /></span>
 /** A small cover, beside its words */
 export const Thumb = ({ image, look }) => <span className="dv-thumb"><Cover image={image} Emblem={look.Emblem} /><Corners look={look} size={9} inset={3} /></span>
 

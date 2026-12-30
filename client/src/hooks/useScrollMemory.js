@@ -9,6 +9,9 @@ const positions = new Map() // location.key -> scrollY
 const MAX_WAIT  = 4000      // ms to wait for content before settling
 let restoring   = false
 
+/** Whether you were further down a page when you left this history entry. */
+export const wasBelow = key => positions.get(key) > 0
+
 export function useScrollMemory(pageKey) {
   const { key } = useLocation()
   const navType = useNavigationType()

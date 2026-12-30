@@ -17,3 +17,7 @@ html, body { overscroll-behavior-x: none; }
    ornate letter, and its kerning lays one O over the next */
 *, ::before, ::after { font-variant-ligatures: no-common-ligatures no-discretionary-ligatures !important; }
 :is(h1, h2, h3, b, button, .sg a, .ip-word, .sp-now p, .cp-ruling), :is(h1, h2, h3) * { font-kerning: none !important; }
+
+/* One large thing that waits for its content breathes. (Not the many small
+   ones: each would be a layer of its own, all of them redone every frame.) */
+@keyframes ygg-wait { 50% { opacity: .5; } }

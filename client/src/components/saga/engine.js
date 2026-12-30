@@ -1,11 +1,9 @@
 // Draws one of the places on a canvas and keeps it moving while it can be seen.
 import { clamp, mk, rng } from '../../pages/Yggdrasil/bifrost/art'
-import { onTheMove } from '../../utils/moving'
+import { steadyFrames } from '../../utils/moving'
 import { PAD, PLACES } from './places'
 
 const MAX_PIXELS = 2.4e6
-// Every frame of an ordinary screen; phones and tablets about half, to save battery
-const gap = () => (window.matchMedia('(pointer: coarse)').matches ? 30 : 12)
 
 /**
  * still: one picture, no movement. `ground()` gives the height, in pixels from
@@ -13,8 +11,8 @@ const gap = () => (window.matchMedia('(pointer: coarse)').matches ? 30 : 12)
  */
 export function createScene(cv, name, { still = false, ground, mid } = {}) {
   const place = PLACES[name], g = cv.getContext('2d'), r = rng(12)
-  const GAP = gap(), bits = Array.from({ length: 60 }, () => [r(), r(), r(), r()])
-  let L, layers = [], front = [], S, raf = 0, last = 0, seen = true, dead = false, quality = 1, slow = 0, tx = 0, px = 0
+  const bits = Array.from({ length: 60 }, () => [r(), r(), r(), r()])
+  let L, layers = [], front = [], S, last = 0, seen = true, dead = false, quality = 1, slow = 0, tx = 0, px = 0
   const free = list => list.forEach(c => { if (c) c.width = c.height = 0 })
   const sprites = () => { S = { ...place.sprites(), bits } }
   const canvases = v => (v instanceof HTMLCanvasElement ? [v] : Array.isArray(v) ? v.flatMap(canvases) : [])
@@ -38,24 +36,20 @@ export function createScene(cv, name, { still = false, ground, mid } = {}) {
     layers.forEach(lay); g.save(); place.live(g, L, still ? 6 : now / 1000, S); g.restore(); front.forEach(lay)
   }
   function frame(now) {
-    if (dead) return
-    raf = requestAnimationFrame(frame)
     const wait = now - last
-    if (wait < GAP) return
     last = now
-    // It holds still while the page is scrolled, so every bit of a frame goes to that
-    if (onTheMove()) return
-     px += (tx - px) * (1 - Math.exp(-wait / 500)); draw(now)
+    px += (tx - px) * (1 - Math.exp(-Math.min(wait, 50) / 500)); draw(now)
     // A device that can't keep up gets a softer picture, and at worst a still one
     slow = wait > 60 ? slow + 1 : Math.max(0, slow - 1)
     if (slow < 40) return
     slow = 0
     if (quality > .55) { quality *= .75; build() } else { still = true; run() }
   }
+  const frames = steadyFrames(frame)
   function run() {
-    cancelAnimationFrame(raf)
+    frames.stop()
     if (dead || !seen || document.hidden) return
-    if (still) draw(0); else { last = performance.now(); raf = requestAnimationFrame(frame) }
+    if (still) draw(0); else { last = performance.now(); frames.start() }
   }
   const onPointer = e => { tx = e.clientX / window.innerWidth * 2 - 1 }
   const onRestored = () => { if (dead) return; sprites(); build(); run() }
@@ -72,7 +66,7 @@ export function createScene(cv, name, { still = false, ground, mid } = {}) {
   cv.addEventListener('contextrestored', onRestored)
   size = measure(); build(); run()
   return () => {
-    dead = true; cancelAnimationFrame(raf); clearTimeout(resizing); watchSize.disconnect(); watchView.disconnect()
+    dead = true; frames.stop(); clearTimeout(resizing); watchSize.disconnect(); watchView.disconnect()
     window.removeEventListener('pointermove', onPointer); document.removeEventListener('visibilitychange', run); cv.removeEventListener('contextrestored', onRestored)
     free([...layers, ...front].map(q => q[0])); free(Object.values(S).flatMap(canvases))
   }

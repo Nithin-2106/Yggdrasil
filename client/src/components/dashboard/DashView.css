@@ -128,7 +128,7 @@
 .dv-liked .dv-poster small { display: none; }
 
 /* ── Most popular: ten lines in two columns ────────────────────────────────── */
-.dv-by { position: relative; z-index: 6; display: flex; align-items: center; gap: 22px; margin: -4px 0 6px; }
+.dv-by { position: relative; z-index: 6; display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: -4px 0 6px; }
 .dv-by > [role="group"] { display: flex; gap: 22px; }
 .dv .dv-by [role="group"] button { position: relative; min-height: 44px; font-size: 15px; font-weight: 600; white-space: nowrap; color: var(--yf-dim); }
 .dv .dv-by [role="group"] button:hover { color: var(--yf-text); }
@@ -268,7 +268,7 @@
   .dv .dv-liked[data-groups] { grid-template-columns: minmax(0, 1fr); gap: 20px; }
   .dv-liked section + section { padding: 20px 0 0; border-left: 0; border-top: 1px solid var(--ip-line); }
   .dv-best { display: block; }
-  .dv-by { gap: 16px; margin-bottom: 10px; }
+  .dv-by { justify-content: flex-start; gap: 16px; margin-bottom: 10px; }
   .dv-by > [role="group"] { flex: none; gap: 16px; }
   .dv-by .yf-pop { flex: 0 1 150px; }
   .dv .dv-best a { gap: 11px; }

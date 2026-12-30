@@ -1,6 +1,5 @@
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
-import * as Sentry from '@sentry/react'
 // Self-hosted fonts (were loaded from Google Fonts)
 import '@fontsource/cinzel/400.css'
 import '@fontsource/cinzel/600.css'
@@ -10,8 +9,10 @@ import '@fontsource/cinzel-decorative/700.css'
 import '@fontsource/cinzel-decorative/900.css'
 import '@fontsource/cormorant-garamond/400-italic.css'
 import './index.css'
-import App from './App.jsx'
+import App, { ready } from './App.jsx'
 import { installOffline } from './utils/offline'
+import { wantsExtra } from './utils/pages'
+import { installReports } from './utils/report'
 
 // Your lists stay readable offline, and changes made offline sync later.
 installOffline()
@@ -27,6 +28,7 @@ if ('caches' in window) for (const old of ['yggdrasil-api-cache', 'yggdrasil-lan
 // a reload loop if the file is genuinely broken.
 const RELOAD_KEY = 'ygg:chunk-reload'
 window.addEventListener('vite:preloadError', (event) => {
+  if (wantsExtra()) return // asked for early: it is tried again when it's needed
   const last = Number(sessionStorage.getItem(RELOAD_KEY) || 0)
   if (Date.now() - last < 15000) return // already tried; let the error screen show
   event.preventDefault()
@@ -64,17 +66,13 @@ document.addEventListener('load', (e) => {
   }
 }, true)
 
-const dsn = import.meta.env.VITE_SENTRY_DSN
-if (dsn) {
-  Sentry.init({
-    dsn,
-    environment: import.meta.env.MODE,
-    tracesSampleRate: 0, // error-only, no perf tracing — free-tier friendly
-  })
-}
+installReports()
 
-createRoot(document.getElementById('root')).render(
+// The page asked for is on its way already; shown before it's here, the app
+// would put up its loading screen and hold that for a moment
+const root = createRoot(document.getElementById('root'))
+Promise.race([ready, new Promise(r => setTimeout(r, 600))]).then(() => root.render(
   <StrictMode>
     <App />
   </StrictMode>,
-)
+))

@@ -10,9 +10,11 @@ const DAY_MS = 24 * 60 * 60 * 1000
 const midnight = t => new Date(t).setHours(0, 0, 0, 0)
 /** Calendar days from now until then (rounded: a day can be 23 hours long). */
 export const daysUntil = (at, now) => Math.round((midnight(at) - midnight(now)) / DAY_MS)
-const clock = at => new Date(at).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' })
-const dayMonth = at => new Date(at).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })
-const weekday = at => new Date(at).toLocaleDateString('en-GB', { weekday: 'long' })
+// (each made once: making one is far slower than using it)
+const says = (lang, how) => { const f = new Intl.DateTimeFormat(lang, how); return at => f.format(at) }
+const clock = says(undefined, { hour: 'numeric', minute: '2-digit' })
+const dayMonth = says('en-GB', { day: 'numeric', month: 'short' })
+const weekday = says('en-GB', { weekday: 'long' })
 
 // ── Trending ────────────────────────────────────────────────────────────────
 const SLIDES = 5
@@ -57,7 +59,7 @@ export const nextOf = (episodes, now) => episodes.find(e => (e.timed ? e.at > no
 
 /**
  * This week's episodes, [{ ep, at, timed, planned, … }], by day, from Monday to
- * Sunday; a day with none is left out. Several of a title on one day are one line, `to` the last of them;
+ * Sunday; a day with none is left out. Several of a title on one day are one line (what is out apart from what isn't), `to` the last of them;
  * `aired`: it is out already.
  */
 export function weekDays(episodes, now) {
@@ -70,9 +72,10 @@ export function weekDays(episodes, now) {
   for (const e of [...episodes].sort((a, b) => a.at - b.at || !!a.planned - !!b.planned)) {
     const { items } = days[daysUntil(e.at, monday)] || {}
     if (!items) continue
-    const same = e.entry && items.find(i => i.entry === e.entry && i.season === e.season && (i.to ?? i.ep) + 1 === e.ep)
+    const aired = !!e.out || (e.timed ? e.at <= now : !e.guess && daysUntil(e.at, now) < 0)
+    const same = e.entry && items.find(i => i.entry === e.entry && i.aired === aired && i.season === e.season && (i.to ?? i.ep) + 1 === e.ep)
     if (same) same.to = e.ep
-    else items.push({ ...e, time: e.guess ? 'expected' : e.timed ? clock(e.at) : '', aired: !!e.out || (e.timed ? e.at <= now : !e.guess && daysUntil(e.at, now) < 0) })
+    else items.push({ ...e, time: e.guess ? 'expected' : e.timed ? clock(e.at) : '', aired })
   }
   return days.filter(d => d.items.length)
 }

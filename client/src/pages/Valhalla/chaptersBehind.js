@@ -113,10 +113,11 @@ async function lookUp(ids) {
   const mine = account
   // One AniList request per 50 titles gives the names MangaUpdates is
   // searched by, and the final count for finished titles.
-  const media = new Map()
+  const media = new Map(), answered = new Set()
   for (let i = 0; i < ids.length; i += ANILIST_BATCH) {
     const chunk = ids.slice(i, i + ANILIST_BATCH)
     const data = await anilistFetch(MEDIA_QUERY, { ids: chunk })
+    if (data?.Page) chunk.forEach(id => answered.add(id))
     ;(data?.Page?.media || []).forEach(m => media.set(m.id, m))
   }
 
@@ -127,6 +128,8 @@ async function lookUp(ids) {
   const wrongMatch = new Set(readHiddenLedgers().map(Number))
   for (const id of ids) {
     const m = media.get(id)
+    // One AniList no longer has stays lost however often it is asked
+    if (!m && answered.has(id)) { done[id] = { latest: null, at: now }; continue }
     if (!m) { if (!isOffline()) done[id] = { latest: null, at: now, failed: true }; continue }
     const aniCount = toNumber(m.chapters)
     if ((m.status === 'FINISHED' && aniCount) || wrongMatch.has(id)) done[id] = { latest: aniCount, at: now }

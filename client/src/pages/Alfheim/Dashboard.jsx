@@ -23,8 +23,8 @@ const loadLiked = async seeds => (await fetchRecommendations(seeds.map(e => e.an
 
 export default function Dashboard({ isCompact = false }) {
   usePageTitle('Alfheim')
-  const { entries, status, reload } = useAnimeList({ fresh: true })
-  const list = useMemo(() => ({ entries, retry: reload, state: status === 'idle' ? 'off' : status }), [entries, status, reload])
+  const { entries, status, standIn, reload } = useAnimeList({ fresh: true })
+  const list = useMemo(() => ({ entries, standIn, retry: reload, state: status === 'idle' ? 'off' : status }), [entries, status, standIn, reload])
   const { find, form } = useProfileList()
   const boxes = useAnilistDash({ fetchBoard: fetchAnimeDashboard, toItem, loadLiked, list, find, memoryKey: 'alf:explore' })
   const airing = useAiring(entries, status === 'ready')

@@ -1,4 +1,4 @@
-import { Suspense, lazy } from 'react'
+import { Suspense } from 'react'
 import { BrowserRouter, Routes, Route, useLocation, Navigate } from 'react-router-dom'
 import { AuthProvider } from './context/AuthContext'
 import ErrorBoundary from './components/ErrorBoundary'
@@ -6,22 +6,16 @@ import StatusBar from './components/StatusBar'
 import CommandBar from './components/CommandBar'
 import PickForMe from './components/PickForMe'
 import HoverPreview from './components/HoverPreview'
-import Yggdrasil   from './pages/Yggdrasil/Yggdrasil'
+import Yggdrasil from './pages/Yggdrasil/Yggdrasil'
+import { page, preload } from './utils/pages'
 
-// Code-split every realm + Profile — only the visited page's bundle
-// loads. Initial bundle stays down to Yggdrasil (the hub) + shared chrome.
-const Alfheim     = lazy(() => import('./pages/Alfheim/Alfheim'))
-const Valhalla    = lazy(() => import('./pages/Valhalla/Valhalla'))
-const Midgard     = lazy(() => import('./pages/Midgard/Midgard'))
-const Jotunheim   = lazy(() => import('./pages/Jotunheim/Jotunheim'))
-const ProfilePage = lazy(() => import('./pages/Profile/ProfilePage'))
-const AnalyticsPage = lazy(() => import('./pages/Analytics/AnalyticsPage'))
-const OraclePage = lazy(() => import('./pages/Oracle/OraclePage'))
-const AccountPage = lazy(() => import('./pages/Account/AccountPage'))
-const PublicProfile = lazy(() => import('./pages/Account/PublicProfile'))
-const YearReview = lazy(() => import('./pages/Review/YearReview'))
-const NotFound = lazy(() => import('./pages/NotFound'))
-const ChroniclePage = lazy(() => import('./pages/Chronicle/ChroniclePage'))
+const Alfheim = page('alfheim'), Valhalla = page('valhalla'), Midgard = page('midgard'), Jotunheim = page('jotunheim')
+const ProfilePage = page('profile'), AnalyticsPage = page('analytics'), OraclePage = page('oracle'), AccountPage = page('account')
+const PublicProfile = page('u'), YearReview = page('review'), ChroniclePage = page('chronicle'), NotFound = page('lost')
+
+/** Settles once the page this visit opens on is here (main.jsx). */
+// eslint-disable-next-line react-refresh/only-export-components
+export const ready = preload(window.location.pathname)
 
 function RouteLoading() {
   return (

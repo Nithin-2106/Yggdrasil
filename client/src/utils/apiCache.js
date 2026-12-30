@@ -35,8 +35,10 @@ function setCached(key, value, ttlMs) {
 // ignored instead of breaking a page.
 const STORE_PREFIX = 'ygg:cache:v1:'
 const MAX_PERSISTED = 40
-// An expired list is kept a while longer as a stale copy: shown only when
-// the fresh fetch fails (offline, AniList down), never in place of it.
+// An expired list is kept a while longer as a stale copy. One that ran out
+// lately may be shown straight away (`early`) while the new one is fetched for
+// the next visit; any other only when that fetch fails (offline, AniList down).
+const STALE_SHOW_MS = 24 * 60 * 60 * 1000
 const STALE_KEEP_MS = 7 * 24 * 60 * 60 * 1000
 const staleUntil = entry => entry.expiresAt + STALE_KEEP_MS
 
@@ -137,22 +139,26 @@ const isAbort = (err) =>
  * - Concurrent calls with the same key while one is in flight share the
  *   same promise instead of firing duplicate requests.
  * - Rejections are never cached — a failed call is retried next time.
- * - `{ persist: true }` also keeps the value in localStorage until it
- *   expires, so it outlives a reload. Public, non-personal data only.
+ * - `{ persist: true }` also keeps the value in localStorage, so it outlives
+ *   a reload. Public, non-personal data only.
+ * - `{ early: true }`, with persist: up to a day after it expired it is still
+ *   handed out while the new one is fetched. For lists that stand alone, not
+ *   the first page of one that goes on.
  */
-export async function withCache(key, ttlMs, fn, { persist = false } = {}) {
+export async function withCache(key, ttlMs, fn, { persist = false, early = false } = {}) {
   const hit = getCached(key)
   if (hit !== undefined) return hit
 
-  if (persist) {
-    const stored = readPersisted(key)
-    if (stored && isFresh(stored)) {
-      cache.set(key, { value: stored.value, expiresAt: stored.expiresAt })
-      return stored.value
-    }
-  }
-  // A stale copy to fall back on if this fetch fails
+  // A stored one that is too old is still there to fall back on if this fetch fails
   const stale = persist ? readPersisted(key) : undefined
+  if (stale && isFresh(stale)) {
+    cache.set(key, stale)
+    return stale.value
+  }
+  if (stale && early && stale.expiresAt + STALE_SHOW_MS > Date.now()) {
+    if (!pending.has(key)) withCache(key, ttlMs, fn, { persist }).catch(() => { /* next time, then */ })
+    return stale.value
+  }
 
   if (pending.has(key)) {
     try {
@@ -161,7 +167,7 @@ export async function withCache(key, ttlMs, fn, { persist = false } = {}) {
       // The shared request was cancelled by the caller that started it
       // (it left the page). That cancellation isn't ours: fetch again.
       if (!isAbort(err)) throw err
-      if (pending.has(key)) return withCache(key, ttlMs, fn, { persist })
+      if (pending.has(key)) return withCache(key, ttlMs, fn, { persist, early })
     }
   }
 

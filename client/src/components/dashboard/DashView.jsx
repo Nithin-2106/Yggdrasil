@@ -1,9 +1,10 @@
 // The Dashboard, the same in every realm: the moving slides, what's new,
 // what you're on, your Top 10, what's trending, then what's most popular. Each realm hands it its look,
 // its words and its titles (useAnilistDash.js, pages/TmdbRealm/Dashboard.jsx).
-import { memo, useCallback, useMemo, useState } from 'react'
+import { memo, startTransition, useCallback, useEffect, useMemo, useState } from 'react'
 import { Link, useLocation } from 'react-router-dom'
 import { useNow } from '../../hooks/useNow'
+import { wasBelow } from '../../hooks/useScrollMemory'
 import { relativeTime } from '../../utils/display'
 import { weekListPath } from '../../utils/listFilters'
 import { Card, End } from '../info/Carving'
@@ -22,7 +23,7 @@ import '../info/InfoView.css'
 import './DashView.css'
 
 const TREND = 25, RECENT = 20, NOW = 40, LINES = 5
-const SIZES = { slide: '200px', row: '(max-width: 767px) 118px, 166px', now: '(max-width: 767px) 124px, 172px', rank: '50px', line: '56px', tall: '110px' }
+const SIZES = { slide: '200px', row: '(max-width: 767px) 118px, 166px', now: '(max-width: 767px) 124px, 172px', rank: '50px', line: '38px', tall: '110px' }
 // (the covers rise under the mouse, so there is room above them)
 const PAD = { gap: 'var(--dv-gap)', paddingTop: 14, paddingBottom: 4 }
 
@@ -87,14 +88,21 @@ const Recent = memo(function Recent({ box, words, look, to, find, poster, name }
   const { told, items } = box, count = told.length, what = `recently released ${words.all}`
   const { i, pick, paused, props } = useCarousel(count)
   const side = n => { const d = (n - i + count) % count; return d > count / 2 ? d - count : d }
+  // The first one's large picture goes first; from then on, or once it is
+  // touched, its neighbours' are ready too. One that has been shown stays.
+  const [ahead, setAhead] = useState(false)
+  useEffect(() => { const t = setTimeout(setAhead, 2500, true); return () => clearTimeout(t) }, [])
+  const near = told.filter((m, n) => Math.abs(side(n)) <= (ahead ? 1 : 0)).map(m => m.key)
+  const [ready, setReady] = useState(near)
+  if (near.some(k => !ready.includes(k))) setReady([...new Set([...ready, ...near])])
   return (
     <Card look={look} data-box="recent" title="Recently released" rune="ᚾ" end={<All to={to} what={what} />}>
       <Fill box={box} what={what} as="lead" count={2} empty={!count && 'Nothing new right now.'}>{() => <>
-        <div className="dv-lead" {...props}>
+        <div className="dv-lead" {...props} onPointerOver={ahead ? undefined : () => setAhead(true)}>
           <div className="dv-tales">
             {told.map((m, n) => (
               <article key={m.key} className="dv-tale" style={{ '--side': side(n) }} data-on={n === i || undefined} inert={n !== i}>
-                <div className={`dv-scene${m.art?.isCover ? ' is-cover' : ''}`} aria-hidden="true">{m.art?.src && <img src={m.art.src} alt="" decoding="async" draggable="false" />}</div>
+                <div className={`dv-scene${m.art?.isCover ? ' is-cover' : ''}`} aria-hidden="true">{m.art?.src && ready.includes(m.key) && <img src={m.art.src} alt="" decoding="async" draggable="false" />}</div>
                 <div className="dv-words">
                   <h3><Link to={m.to}>{m.title}</Link></h3>
                   <p className="dv-facts"><Score m={m} as="span" className="is-score" /><span>{about(m)}</span><span>{m.genres.join(', ')}</span></p>
@@ -177,10 +185,10 @@ function NowOn({ list, titles, realm, words, look, path, entryPoster, onEdit }) 
     <Card look={look} title={heading} rune="ᚹ" end={titles.length > 0 && <All to={on} what={`${words.all} you’re ${meta.active.toLowerCase()}`} />}>
       <Fill box={list} what="your list" as="row" count={8}>{() => (titles.length ? (
         <Rail label={heading} colors={look} storeKey={`${path}:rail:now`} style={PAD}>
-          {titles.slice(0, NOW).map(({ entry, place, note }) => (
+          {titles.slice(0, NOW).map(({ entry, place, note }, n) => (
             <div className="dv-poster is-now" key={entry._id}>
               <Mine realm={realm} entry={entry} onEdit={onEdit}>
-                <span className="dv-art" data-rail-art=""><Cover image={entryPoster(entry.coverImage, SIZES.now)} Emblem={look.Emblem} now /><Corners look={look} /></span>
+                <span className="dv-art" data-rail-art=""><Cover image={entryPoster(entry.coverImage, SIZES.now)} Emblem={look.Emblem} now={n < 3} /><Corners look={look} /></span>
                 <b>{entry.title}</b><small>{place}</small>{note && <small className={note.soon ? 'is-soon' : undefined}>{note.text}</small>}
               </Mine>
             </div>
@@ -299,6 +307,11 @@ export default function DashView({ realm, look, words, list, find, boxes, airing
     const told = new Set(recent.told.map(m => m.key))
     return { ...trending, items: chart.filter(m => !told.has(m.key)) }
   }, [trending, chart, recent])
+  // The first screens show before the rest is made; back where you were further
+  // down, it is all there at once
+  const { key } = useLocation()
+  const [whole, setWhole] = useState(() => wasBelow(key))
+  useEffect(() => { startTransition(() => setWhole(true)) }, [])
   const tab = name => `${path}?page=Archive&tab=${name}`
 
   return (
@@ -312,7 +325,7 @@ export default function DashView({ realm, look, words, list, find, boxes, airing
           {mine && <Week box={list.state === 'ready' ? airing : list} days={days} {...own} />}
         </div>
         {mine && <div className="dv-now"><NowOn list={list} titles={titles} {...own} /></div>}
-        <div className="dv-ten">{top10}</div>
+        {whole && <><div className="dv-ten">{top10}</div>
         <div className="dv-pair">
           <div className="dv-col">
             {boxes.liked && <Liked box={boxes.liked} entryPoster={entryPoster} look={look} poster={poster} />}
@@ -325,7 +338,7 @@ export default function DashView({ realm, look, words, list, find, boxes, airing
             <Explore box={boxes.explore} {...sold} />
           </div>
         </div>
-        <End look={look} />
+        <End look={look} /></>}
       </div>
       {editing && form(editing, close)}
     </div>

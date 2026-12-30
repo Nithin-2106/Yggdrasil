@@ -9,7 +9,7 @@ const NONE = []
  *   pool       the realm's Explore pool (null while it loads)
  *   ready      false until the reader's list is known (signed out: true),
  *              so the first draw can already leave out what they have
- *   known      false when the list couldn't be read: once it can, what they
+ *   known      false while the server hasn't sent the list: once it has, what they
  *              have already leaves the draw
  *   memoryKey  where this tab remembers the draw (kept per account)
  *   exclude    Set of ids in the reader's list

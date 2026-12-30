@@ -12,7 +12,6 @@
 import { memo } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { relativeTime, fullDate } from '../../utils/display'
-import { useCalmScroll } from '../../hooks/useCalmScroll'
 import { useStableCallback } from '../../hooks/useStableCallback'
 import { SortHeaderCell } from '../SortControls'
 import { TagLine } from '../Tags'
@@ -206,7 +205,6 @@ function Note({ look, title, text, action, spin, alert }) {
  * behindOf   (entry) => chapters behind, or null
  */
 export default function MyListView({ look, runes, state, onRetry, view, isCompact, entries, columns, sort, empty, clear, archive, behindOf, onEdit, onTag }) {
-  useCalmScroll()
   const go = useNavigate()
   const onOpen = useStableCallback(to => go(to))
   const each = Item => entries.map((e, i) => (

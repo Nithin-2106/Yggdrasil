@@ -53,8 +53,10 @@ export default function Rail({ children, label, colors: { C, glass }, storeKey, 
   const measure = useCallback(() => {
     const el = ref.current
     if (!el || (!ARROWS && waiting.current === 0)) return
-    room.current = el.scrollWidth - el.clientWidth
     if (waiting.current === null) waiting.current = storeKey ? readSpot(storeKey) : 0
+    // (asking for its width makes the browser lay out the whole page there and then)
+    if (!ARROWS && !waiting.current) return
+    room.current = el.scrollWidth - el.clientWidth
     if (waiting.current > 0 && room.current >= waiting.current) {
       el.scrollLeft = waiting.current
       waiting.current = 0
@@ -98,7 +100,7 @@ export default function Rail({ children, label, colors: { C, glass }, storeKey, 
   // left to themselves they start only as they slide in, and arrive late
   const near = useRef(false)
   const loadPictures = useCallback(() => {
-    if (near.current) ref.current?.querySelectorAll('img[loading="lazy"]').forEach(i => { i.loading = 'eager' })
+    if (near.current) ref.current?.querySelectorAll('img[loading="lazy"]').forEach(i => { i.fetchPriority = 'low'; i.loading = 'eager' })
   }, [])
   useEffect(() => {
     if (typeof IntersectionObserver === 'undefined') return undefined

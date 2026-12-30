@@ -13,8 +13,7 @@
 .ygg-hero.is-dragged { cursor: grabbing; }
 .ygg-hero.is-dragged * { pointer-events: none; }
 .ygg-hero-skeleton {
-  cursor: default; background: linear-gradient(110deg, var(--hero-surface) 30%, rgba(var(--hero-gold), .06) 50%, var(--hero-surface) 70%);
-  background-size: 200% 100%; animation: ygg-hero-shimmer 1.6s infinite;
+  cursor: default; animation: ygg-wait 1.8s ease-in-out infinite;
 }
 
 /* what is dragged follows the hand, the picture a little less than the words */
@@ -77,7 +76,6 @@
 
 @keyframes ygg-hero-fade { from { opacity: 0; } to { opacity: 1; } }
 @keyframes ygg-hero-in { from { opacity: 0; transform: translateX(calc(var(--dir, 1) * 46px)); } to { opacity: 1; transform: none; } }
-@keyframes ygg-hero-shimmer { 0% { background-position: 200% 0; } 100% { background-position: -200% 0; } }
 
 /* Phones and tablets: the picture fills it, the poster and the words along its
    foot, the arrows in its corner (no summary) */

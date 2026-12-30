@@ -81,12 +81,14 @@ const EXPIRED_KEY = 'ygg:session-expired'
 const AUTH_FORMS = /^\/api\/auth\/(login|register)/
 
 export function AuthProvider({ children }) {
-  const [user, setUser]       = useState(null)
+  // You are taken to be who you were last time while the server is asked, so
+  // your lists don't wait for its answer; a rejected login signs you out
+  const [user, setUser]       = useState(() => (localStorage.getItem(TOKEN_KEY) ? readCachedUser() : null))
   // Keeps the same object when nothing changed (a renewed token), so the
   // app doesn't re-render, or lists load again, for nothing
   const show = useCallback(next => setUser(prev => (JSON.stringify(prev) === JSON.stringify(next) ? prev : next)), [])
-  // true while checking a saved token
-  const [loading, setLoading] = useState(() => !!localStorage.getItem(TOKEN_KEY))
+  // true while checking a saved token whose owner isn't known here
+  const [loading, setLoading] = useState(() => !!localStorage.getItem(TOKEN_KEY) && !readCachedUser())
   // Set when the server rejected a saved login mid-session (token expired or
   // revoked). The sign-in page uses it to explain why you were signed out.
   // Kept in sessionStorage so the notice survives a reload of the tab.
@@ -205,14 +207,12 @@ export function AuthProvider({ children }) {
       // Offline: carry on as the last known profile straight away (the
       // offline copy of your lists needs it), and check once back online.
       if (typeof navigator !== 'undefined' && navigator.onLine === false && readCachedUser()) {
-        setUser(readCachedUser())
         window.addEventListener('online', () => {
           checkLogin().then(profile => { if (profile) show(profile) }).catch(() => { /* a 401 is handled by the interceptor */ })
         }, { once: true })
         return
       }
-      // A network blip or a cold-start 5xx is retried, and meanwhile you carry
-      // on as the last known profile; only a rejected token signs you out.
+      // A network blip or a cold-start 5xx is retried; only a rejected token signs you out.
       for (const delay of [0, 1500, 4000]) {
         if (delay) await new Promise(r => setTimeout(r, delay))
         if (cancelled) return
@@ -227,11 +227,11 @@ export function AuthProvider({ children }) {
             const now = localStorage.getItem(TOKEN_KEY)
             if (now && now !== token) { if (!cancelled) setUser(readCachedUser()); return }
             loginRanOut()
+            setUser(null)
             setSessionExpired(true)
             return
           }
           if (cancelled) return
-          setUser(readCachedUser())
           setLoading(false)
         }
       }

@@ -6,11 +6,8 @@ export const CARD_W = { compact: 124, full: 164 }
 export const CARD_H = { compact: 178, full: 236 }
 export const RADIUS = 12
 
-// The moving shimmer of loading placeholders
-export const shimmerBg = C => ({
-  background: `linear-gradient(110deg, ${C.surface} 30%, ${C.surfaceHover} 50%, ${C.surface} 70%)`,
-  backgroundSize: '200% 100%', animation: 'shimmer 1.6s infinite',
-})
+// A loading placeholder
+export const waitBg = C => ({ background: C.surfaceHover })
 
 // Read by screen readers only (live announcements)
 export const srOnly = {

@@ -231,7 +231,7 @@ export async function fetchAnimeDashboard() {
       .filter(item => !item.isAdult && !seen.has(item.id) && seen.add(item.id))
 
     return { trending, recent, soon: withCover(data.soon?.media), explore: explorePool }
-  }, { persist: true })
+  }, { persist: true, early: true })
 }
 
 /** Resolves the title; null when AniList didn't answer, false when it has no such title. */

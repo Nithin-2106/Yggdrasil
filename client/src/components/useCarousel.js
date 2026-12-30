@@ -136,12 +136,12 @@ export function useCarousel(count) {
   const [{ index, dir }, setAt] = useState({ index: 0, dir: 1 })
   const [hovered, setHovered] = useState(false)
   const [focused, setFocused] = useState(false)
-  const [touched, setTouched] = useState(false) // a finger is on it
+  const touching = useRef(false) // a finger is on it (not state: a touch shouldn't draw it again)
 
   const i = count ? index % count : 0
   const go = useCallback(d => setAt(a => ({ index: count ? (a.index + d + count) % count : 0, dir: d })), [count])
   const pick = n => setAt({ index: n, dir: n < i ? -1 : 1 })
-  const paused = hovered || focused || touched || !visible || reduced
+  const paused = hovered || focused || !visible || reduced
   const turn = d => { if (count > 1) go(d) }
   const drag = useDrag(turn)
   const [box, setBox] = useState(null)
@@ -149,8 +149,8 @@ export function useCarousel(count) {
 
   useEffect(() => {
     if (paused || count < 2) return undefined
-    const t = setTimeout(() => go(1), ROTATE_MS)
-    return () => clearTimeout(t)
+    const t = setInterval(() => { if (!touching.current) go(1) }, ROTATE_MS)
+    return () => clearInterval(t)
   }, [paused, count, index, go])
 
   const props = {
@@ -160,9 +160,9 @@ export function useCarousel(count) {
     onPointerLeave: () => setHovered(false),
     onFocus: e => setFocused(keyboardFocus(e.target)),
     onBlur: e => { if (!e.currentTarget.contains(e.relatedTarget)) setFocused(false) },
-    onPointerDown: e => { setFocused(false); if (e.pointerType !== 'mouse') setTouched(true); drag.onPointerDown(e) },
-    onPointerUp: e => { setTouched(false); drag.onPointerUp(e) },
-    onPointerCancel: e => { setTouched(false); drag.onPointerCancel(e) },
+    onPointerDown: e => { setFocused(false); touching.current = e.pointerType !== 'mouse'; drag.onPointerDown(e) },
+    onPointerUp: e => { touching.current = false; drag.onPointerUp(e) },
+    onPointerCancel: e => { touching.current = false; drag.onPointerCancel(e) },
   }
   return { i, dir, go, pick, paused, props }
 }

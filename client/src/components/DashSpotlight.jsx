@@ -62,7 +62,7 @@ export default function DashSpotlight({ theme, slides, label }) {
       {...props}
     >
       <div className="ygg-hero-bg" aria-hidden="true" key={`bg-${slideKey(m)}`}>
-        {m.art && <img src={m.art} alt="" draggable="false" />}
+        {m.art && <img src={m.art} alt="" fetchPriority="high" draggable="false" />}
       </div>
       <div className="ygg-hero-shade" aria-hidden="true" />
       {/* Said when the title changes by hand, not as they turn by themselves */}

@@ -175,6 +175,12 @@ async function answerRead(path, params, uid) {
   return hit ? hit.data : null
 }
 
+/** This device's copy of a whole list ('anime', 'manga', ...), to show while the server is asked; null without one. */
+export async function deviceList(type) {
+  const uid = userId()
+  return uid ? answerRead(`/api/media/${type}`, {}, uid).catch(() => null) : null
+}
+
 // Coalesce with what's already waiting: edits to an entry made offline go
 // into its pending "add"; deleting it cancels an add that was never sent.
 function queue(ops, op) {

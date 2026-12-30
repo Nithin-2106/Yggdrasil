@@ -154,7 +154,7 @@
 .ml-name .ml-cover { width: 50px; height: 74px; }
 .ml-progress { display: grid; justify-items: center; gap: 7px; }
 .ml-progress .ml-amount { font-weight: 600; }
-/* The row under the mouse lights up once the page is still (useCalmScroll) */
+/* The row under the mouse lights up once the page is still (utils/moving.js) */
 @media (hover: hover) {
   :root:not([data-scrolling]) .ml tbody tr:hover { background: linear-gradient(90deg, color-mix(in srgb, var(--sc) 9%, transparent), transparent 60%); }
   :root:not([data-scrolling]) .ml :is(tr, .ml-card, .ml-tile):hover .ml-title { color: var(--yf-gold); }

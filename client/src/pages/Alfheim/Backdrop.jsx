@@ -1,5 +1,5 @@
 import { memo, useEffect, useRef } from 'react'
-import { onTheMove } from '../../utils/moving'
+import { steadyFrames } from '../../utils/moving'
 
 // Living, code-drawn sky behind the whole realm (no photo or painting):
 //   1. night gradient and a moon with a breathing halo
@@ -165,10 +165,7 @@ function Backdrop() {
     const moteSprites = [sprite('rgba(125,242,196,.7)'), sprite('rgba(125,242,196,.7)'), sprite('rgba(242,207,126,.7)'), sprite('rgba(185,166,255,.7)')]
     const starSprite = sprite('rgba(220,230,255,.8)')
     let stars = [], motes = [], shooter = null, nextShot = performance.now() + 4000
-    let raf = 0, last = performance.now(), w = 0, h = 0
-    // Phones and touch tablets draw at ~30fps to save battery
-    let lowPower = false
-    const FRAME_MS_LOW = 30
+    let last = performance.now(), w = 0, h = 0
 
     const spawnMote = anywhere => ({
       x: Math.random() * w, y: anywhere ? h * 0.35 + Math.random() * h * 0.65 : h + 16,
@@ -191,7 +188,6 @@ function Backdrop() {
       w = nw; h = nh
       cv.width = w; cv.height = h
       const phone = w < 760
-      lowPower = phone || window.matchMedia('(pointer: coarse)').matches
       const nStars = phone ? 70 : 150
       stars = Array.from({ length: nStars }, () => {
         const big = Math.random() < 0.08
@@ -235,24 +231,21 @@ function Backdrop() {
         }
       }
     }
-    const frame = now => {
-      raf = requestAnimationFrame(frame)
-      if ((lowPower && now - last < FRAME_MS_LOW) || onTheMove()) return
+    const frames = steadyFrames(now => {
       const dt = Math.min(48, now - last) / 16.7; last = now
       draw(now, dt)
-    }
-    const run = () => { cancelAnimationFrame(raf); last = performance.now(); raf = requestAnimationFrame(frame) }
-    const onVis = () => (document.hidden ? cancelAnimationFrame(raf) : run())
+    })
+    const onVis = () => (document.hidden ? frames.stop() : frames.start())
     let t
     const onResize = () => { clearTimeout(t); t = setTimeout(size, 150) }
     size()
     if (!reduced) {
-      run()
+      onVis()
       document.addEventListener('visibilitychange', onVis)
     }
     window.addEventListener('resize', onResize)
     return () => {
-      cancelAnimationFrame(raf); clearTimeout(t)
+      frames.stop(); clearTimeout(t)
       document.removeEventListener('visibilitychange', onVis)
       window.removeEventListener('resize', onResize)
     }

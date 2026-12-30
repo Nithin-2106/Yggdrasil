@@ -98,10 +98,9 @@
 /* loading placeholders */
 .ar-skel { display: grid; align-content: start; gap: 8px; }
 .ar-skel > * { display: block; border-radius: 4px; background: var(--yf-surface); }
-.ar-skel i { aspect-ratio: 2 / 3; border-radius: 12px; background: linear-gradient(110deg, var(--yf-surface) 30%, var(--yf-surface-2) 50%, var(--yf-surface) 70%) 0 0 / 200% 100%; animation: ar-shimmer 1.6s infinite; }
+.ar-skel i { aspect-ratio: 2 / 3; border-radius: 12px; background: var(--yf-surface-2); }
 .ar-skel b { width: 80%; height: 12px; }
 .ar-skel s { width: 45%; height: 10px; }
-@keyframes ar-shimmer { from { background-position: -200% 0; } to { background-position: 200% 0; } }
 
 /* ── Nothing found, errors, Show more, the end ── */
 .ar-note {

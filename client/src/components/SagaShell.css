@@ -113,8 +113,7 @@
 .sg-cols > [aria-checked="true"]::after { content: ""; position: absolute; top: calc(100% + 34px); left: 50%; width: 9px; height: 9px; rotate: 45deg; translate: -50%; background: #ffe0a0; }
 .sg-cols.is-many { gap: 2px; }
 
-.sg-skel { border-radius: 5px; background: var(--sg-tint); animation: sg-wait 1.6s ease-in-out infinite; }
-@keyframes sg-wait { 50% { opacity: .45; } }
+.sg-skel { border-radius: 5px; background: var(--sg-tint); animation: ygg-wait 1.8s ease-in-out infinite; }
 .sg-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 
 @media (max-width: 640px) {
