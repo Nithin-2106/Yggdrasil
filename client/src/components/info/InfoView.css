@@ -369,3 +369,6 @@
   .ip-rows button::after { content: ""; position: absolute; inset: -10px -6px; }
 }
 @media (prefers-reduced-motion: reduce) { .ip *, .ip-over { animation: none !important; transition: none !important; } }
+/* one of your Legends */
+.ip-face:has(> i) { position: relative; }
+.ip-face > i { position: absolute; right: 0; bottom: 0; display: grid; place-items: center; width: 22px; height: 22px; border-radius: 3px 0 0; color: #1c1408; background: linear-gradient(#ffe2a0, #d9a94f); }

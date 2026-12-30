@@ -5,6 +5,7 @@ import axios from 'axios'
 import { REALM_KEYS, REALM_META } from '../../components/featureTheme'
 import { announceListChange } from '../../utils/quickAdd'
 import { reloadSmartLists } from '../../utils/smartLists'
+import { forgetLegendIds } from '../../utils/legends'
 import { flushOutbox, getOfflineStatus } from '../../utils/offline'
 
 export const API = '/api/account'
@@ -29,7 +30,7 @@ export async function bringBack(what, mode) {
   await sendUnsaved()
   const { data } = await axios.post(`${API}/restore`, { ...what, mode })
   REALM_KEYS.forEach(announceListChange)
-  reloadSmartLists()
+  reloadSmartLists(); forgetLegendIds()
   const unread = data.invalid ? ` ${titles(data.invalid)} couldn’t be read.` : ''
   if (mode === 'replace') return `Done. Everything is as it was, with ${titles(data.added)}.${unread}`
   return `Done. ${data.added ? `${titles(data.added)} brought back` : 'No titles were missing'}${data.kept ? `, ${data.kept.toLocaleString()} already there` : ''}.${unread}`

@@ -6,6 +6,8 @@ import { useMemo } from 'react'
 import { usePageTitle } from '../../hooks/usePageTitle'
 import { withCache } from '../../utils/apiCache'
 import { tmdbPosterProps } from '../../utils/display'
+import AddToLegends from '../../components/legends/AddToLegends'
+import { listFor } from '../../utils/legends'
 import ProfileView from '../../components/profile/ProfileView'
 import { InfoLost, InfoSkeleton } from '../../components/info/InfoStates'
 import { useProfile } from '../../components/profile/useProfile'
@@ -44,6 +46,9 @@ function factsOf(d) {
   ]
 }
 
+// What they are best known for, most known first, by language
+const languagesOf = d => [...(d.combined_credits?.cast || [])].sort((a, b) => (b.vote_count || 0) * .2 + (b.popularity || 0) - (a.vote_count || 0) * .2 - (a.popularity || 0)).map(c => c.original_language)
+
 const coversOf = path => ({ thumb: path ? tmdbImg(path, 'w92') : null, poster: tmdbPosterProps(path, '150px') })
 
 export default function PersonPage({ id }) {
@@ -69,6 +74,7 @@ export default function PersonPage({ id }) {
     name: data.name, others: data.also_known_as || [],
     meta: [JOB[data.known_for_department] || data.known_for_department, data.place_of_birth?.split(',')[0].trim()],
     photo: portrait && tmdbImg(portrait, 'w500'),
+    act: data.known_for_department === 'Acting' && <AddToLegends key={data.id} list={listFor(data.gender, languagesOf(data))} person={{ id: data.id, name: data.name, photo: portrait ? tmdbImg(portrait, 'w500') : '' }} />,
     facts: factsOf(data),
     about: { tokens: bio ? [{ t: 'text', v: bio }] : [], length: bio.length },
   }

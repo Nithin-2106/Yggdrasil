@@ -6,6 +6,7 @@ import Top10 from '../_lib/models/Top10.js'
 import AnimeTop10 from '../_lib/models/AnimeTop10.js'
 import MangaTop10 from '../_lib/models/MangaTop10.js'
 import { MEDIA_MODELS } from '../_lib/models/mediaModels.js'
+import Legends from '../_lib/models/Legends.js'
 import { byRealmAndRegion } from '../_lib/schemas/top10.js'
 import { withSentry } from '../_lib/sentry.js'
 
@@ -52,7 +53,7 @@ async function handler(req, res) {
   }).select('username createdAt').lean()
   if (!user) return res.status(404).json({ message: 'Profile not found' })
 
-  const [anime, manga, drama, screen, animeTop10, mangaTop10, tmdbTop10] = await Promise.all([
+  const [anime, manga, drama, screen, animeTop10, mangaTop10, tmdbTop10, legends] = await Promise.all([
     realmStats(MEDIA_MODELS.anime, user._id, 'episodes'),
     realmStats(MEDIA_MODELS.manga, user._id, 'chapters'),
     realmStats(MEDIA_MODELS.drama, user._id, 'episodes'),
@@ -60,7 +61,9 @@ async function handler(req, res) {
     AnimeTop10.findOne({ userId: user._id }).lean(),
     MangaTop10.findOne({ userId: user._id }).lean(),
     Top10.find({ userId: user._id }).lean(),
+    Legends.findOne({ userId: user._id }, { shown: 1 }).lean(),
   ])
+  const { legends: people, ...tmdb } = byRealmAndRegion(tmdbTop10, d => filled(d.entries))
   // Short CDN life, so turning the profile private takes effect within a minute
   res.setHeader('Cache-Control', 'public, max-age=30, s-maxage=30')
   return res.json({
@@ -70,7 +73,8 @@ async function handler(req, res) {
     top10: {
       anime: filled(animeTop10?.entries),
       manga: filled(mangaTop10?.entries),
-      ...byRealmAndRegion(tmdbTop10, d => filled(d.entries)),
+      ...tmdb,
+      ...(legends?.shown && { legends: people }), // only when they chose to show them
     },
   })
 }

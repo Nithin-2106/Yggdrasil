@@ -150,7 +150,7 @@ export default function ImportTab({ onRestored }) {
       <Card look={LOOK} title="Good to know" rune="ᛁ">
         <ul className="ac-know">
           {source === 'backup'
-            ? <><li>You choose whether to add only what’s missing, or go back to the backup completely.</li><li>A backup brings back everything: scores, reviews, Top 10s, smart lists and history.</li></>
+            ? <><li>You choose whether to add only what’s missing, or go back to the backup completely.</li><li>A backup brings back everything: scores, reviews, Top 10s, Legends, smart lists and history.</li></>
             : <><li>Titles already in your lists are skipped, never overwritten.</li>{source === 'mal' ? <li>Titles are matched with AniList. You see any that couldn’t be before you import.</li> : <li>The AniList profile must be public.</li>}</>}
           <li>MyDramaList has no export, so dramas, and English series and movies, can only come from a Yggdrasil backup.</li>
         </ul>

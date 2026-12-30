@@ -6,6 +6,8 @@ import { Link, useParams } from 'react-router-dom'
 import axios from 'axios'
 import { useAuth } from '../../context/AuthContext'
 import { usePageTitle } from '../../hooks/usePageTitle'
+import { LISTS, listName } from '../../utils/legends'
+import { personHref } from '../../components/legends/personHref'
 import { radioKeys } from '../../utils/radioKeys'
 import { REALM_KEYS, REALM_META, entryHref } from '../../components/featureTheme'
 import SagaShell, { Cover } from '../../components/SagaShell'
@@ -25,15 +27,17 @@ const BOARDS = [
   ['anime', null, 'Anime'], ['manga', null, 'Manga'],
   ['drama', 'Korean', 'Korean dramas'], ['drama', 'Chinese', 'Chinese dramas'], ['drama', 'Japanese', 'Japanese dramas'],
   ['screen', 'Series', 'Series'], ['screen', 'Movies', 'Movies'],
+  // People, when its owner chose to show them; they belong to the realm that has their work
+  ...LISTS.map(k => [k.startsWith('English') ? 'screen' : 'drama', k, listName(k), 'legends']),
 ]
 const titles = n => `${n.toLocaleString()} ${n === 1 ? 'title' : 'titles'}`
 const sum = list => list.reduce((a, b) => a + b, 0)
 
 /** The Top 10s that have something in them, each in its own order. */
 const boardsOf = top10 => BOARDS
-  .map(([realm, part, name]) => ({
-    realm, name, key: part || realm,
-    entries: [...((part ? top10?.[realm]?.[part] : top10?.[realm]) || [])].sort((a, b) => a.position - b.position),
+  .map(([realm, part, name, group = realm]) => ({
+    realm, name, group, key: part || realm,
+    entries: [...((part ? top10?.[group]?.[part] : top10?.[group]) || [])].sort((a, b) => a.position - b.position),
   }))
   .filter(b => b.entries.length)
 
@@ -47,7 +51,7 @@ function TopTens({ boards }) {
   const [at, setAt] = useState(boards[0]?.key)
   const board = boards.find(b => b.key === at) || boards[0]
   if (!board) return <Card look={LOOK} title="Top 10s" rune="ᛏ"><p className="ip-note">No Top 10s hang here yet.</p></Card>
-  const { realm, entries } = board
+  const { realm, entries, group } = board
   return (
     <Card look={LOOK} title="Top 10s" rune="ᛏ">
       {boards.length > 1 && (
@@ -55,14 +59,14 @@ function TopTens({ boards }) {
           {boards.map(b => (
             <button key={b.key} type="button" role="radio" aria-checked={b === board} tabIndex={b === board ? 0 : -1} style={{ '--c': REALM_META[b.realm].accent }} onClick={() => setAt(b.key)}>
               <Cover src={b.entries[0].coverImage} realm={b.realm} />
-              <span><small>{REALM_META[b.realm].name}</small><b>{b.name}</b></span>
+              <span><small>{b.group === 'legends' ? 'Legends' : REALM_META[b.realm].name}</small><b>{b.name}</b></span>
             </button>
           ))}
         </div>
       )}
       <ol className="pp-top" key={board.key} style={{ '--c': REALM_META[realm].accent }} aria-label={`Top 10: ${board.name}`}>
         {entries.map((e, i) => {
-          const href = entryHref(realm, e)
+          const href = group === 'legends' ? personHref(board.key, e.tmdbId) : entryHref(realm, e)
           const inner = (
             <>
               {i ? <Cover src={e.coverImage} realm={realm} /> : <Doorway look={LOOKS[realm]} cover={{ src: e.coverImage }} title="" />}

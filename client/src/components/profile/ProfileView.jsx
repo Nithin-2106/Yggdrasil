@@ -10,6 +10,7 @@
 //   photo       their portrait, photos: [{ thumb, large }], more of them
 //   facts       [{ label, value: text or tokens }]
 //   about       { tokens, length }
+//   act         a button under the name, if any
 //   works       see works.js, unit: 'Eps' | 'Ch.'
 //   none        said when there are no works to show
 //   people      { title, rune, items } for the second tab (see info/Lists.jsx)
@@ -131,7 +132,7 @@ export default function ProfileView({ view, list }) {
 
   const poster = <Doorway look={look} cover={{ src: view.photo }} title={view.name} />
   const details = <Details view={{ look, facts: factsOf(view) }} />
-  const head = <Title view={{ title: view.name, subtitles: [view.native], accent: look.C.primary, meta: [...view.meta, view.likes > 0 && `${view.likes.toLocaleString()} favourites`] }} />
+  const head = <div className="pr-head"><Title view={{ title: view.name, subtitles: [view.native], accent: look.C.primary, meta: [...view.meta, view.likes > 0 && `${view.likes.toLocaleString()} favourites`] }} />{view.act}</div>
   const sums = <Tally works={works} list={list} more={rest?.hasMore} only={only} onOnly={() => { setWantsMine(!only); openTab('overview') }} />
   const main = (
     <>

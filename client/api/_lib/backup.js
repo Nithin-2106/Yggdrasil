@@ -3,8 +3,9 @@
 //
 // The file (also what "Download" gives and what the monthly email carries):
 //   { app, version, exportedAt, username, anime, manga, drama, screen,
-//     top10: { anime, manga, drama: { region: slots }, screen: {…} },
-//     smartLists, history }
+//     top10: { anime, manga, drama: { region: slots }, screen: {…}, legends: {…} },
+//     legends: { shown, people, bench, history }, smartLists, history }
+// Pictures uploaded in Legends are in it as addresses, not as pictures.
 import { gzipSync, gunzipSync } from 'node:zlib'
 import mongoose from 'mongoose'
 import { z } from 'zod'
@@ -17,7 +18,8 @@ import Backup from './models/Backup.js'
 import { MEDIA_MODELS, MEDIA_TYPES, EXTERNAL_ID, hasTmdbKind } from './models/mediaModels.js'
 import { MEDIA_SCHEMAS } from './schemas/media.js'
 import { smartListSchema, MAX_SMART_LISTS } from './schemas/smartLists.js'
-import { animeSlotSchema, mangaSlotSchema, tmdbSlotSchema, byRealmAndRegion, isTop10Region } from './schemas/top10.js'
+import { legendsForBackup, readLegends, restoreLegends } from './legends.js'
+import { animeSlotSchema, mangaSlotSchema, tmdbSlotSchema, byRealmAndRegion, isTop10Region, LEGEND_LISTS } from './schemas/top10.js'
 import { sendBackupEmail } from './email.js'
 import { HttpError } from './codes.js'
 
@@ -31,11 +33,12 @@ const strip = ({ _id, __v, userId, ...rest }) => rest // eslint-disable-line no-
 
 /** Everything in an account as one plain object. */
 export async function buildBackup(user, { historyCap = MAX_HISTORY, covers = true } = {}) {
-  const [lists, animeTop10, mangaTop10, tmdbTop10, history] = await Promise.all([
+  const [lists, animeTop10, mangaTop10, tmdbTop10, legends, history] = await Promise.all([
     Promise.all(MEDIA_TYPES.map(type => MEDIA_MODELS[type].find({ userId: user._id }).sort({ title: 1 }).lean())),
     AnimeTop10.findOne({ userId: user._id }).lean(),
     MangaTop10.findOne({ userId: user._id }).lean(),
     Top10.find({ userId: user._id }).lean(),
+    legendsForBackup(user._id),
     HistoryEvent.find({ userId: user._id }, { _id: 0, realm: 1, externalId: 1, tmdbKind: 1, film: 1, past: 1, title: 1, kind: 1, from: 1, to: 1, at: 1, ...(covers ? { coverImage: 1, status: 1 } : {}) })
       .sort({ at: -1 }).limit(historyCap + 1).lean(),
   ])
@@ -50,6 +53,7 @@ export async function buildBackup(user, { historyCap = MAX_HISTORY, covers = tru
       manga: mangaTop10?.entries ?? [],
       ...byRealmAndRegion(tmdbTop10),
     },
+    ...(legends && { legends }),
     smartLists: user.smartLists || [],
     history: history.slice(0, historyCap),
     ...(history.length > historyCap ? { historyTruncated: true } : {}),
@@ -58,7 +62,7 @@ export async function buildBackup(user, { historyCap = MAX_HISTORY, covers = tru
 
 const countsOf = file => Object.fromEntries([...MEDIA_TYPES, 'history'].map(k => [k, file[k].length]))
 const filled = slots => (Array.isArray(slots) ? slots : []).some(s => s?.title)
-const slotsOf = ({ top10: t }) => [t?.anime, t?.manga, ...Object.values({ ...t?.drama, ...t?.screen })]
+const slotsOf = ({ top10: t }) => [t?.anime, t?.manga, ...Object.values({ ...t?.drama, ...t?.screen, ...t?.legends })]
 const isEmpty = file => !file.history.length && !file.smartLists.length && MEDIA_TYPES.every(t => !file[t].length) && !slotsOf(file).some(filled)
 
 /** Lets go of the oldest copies of a kind. */
@@ -150,7 +154,7 @@ function readSlots(schema, given) {
 /** Every Top 10 in a file: [Model, what finds it, its ten slots]. */
 function readTop10s(file, userId) {
   const t = file.top10 || {}
-  const regions = Object.entries({ ...t.drama, ...t.screen }).filter(([r]) => isTop10Region(r))
+  const regions = Object.entries({ ...t.drama, ...t.screen, ...t.legends }).filter(([r]) => isTop10Region(r))
   return [
     [AnimeTop10, { userId }, readSlots(animeSlotSchema, t.anime)],
     [MangaTop10, { userId }, readSlots(mangaSlotSchema, t.manga)],
@@ -181,6 +185,7 @@ export async function restore(user, file, mode, own) {
   const lists = MEDIA_TYPES.map(type => ({ type, ...readTitles(type, file, userId, own) }))
   const invalid = lists.reduce((n, l) => n + l.invalid, 0)
   const top10s = readTop10s(file, userId)
+  const legends = readLegends(file)
   const smart = rows(file.smartLists, MAX_SMART_LISTS).map(l => smartListSchema.safeParse(l)).filter(r => r.success).map(r => r.data)
   const history = rows(file.history, MAX_HISTORY).map(e => historySchema.safeParse(e)).filter(r => r.success).map(r => r.data)
   if (!history.length && !smart.length && !top10s.length && lists.every(l => !l.docs.length)) throw new HttpError(400, 'There is nothing in that backup to bring back.')
@@ -222,11 +227,16 @@ export async function restore(user, file, mode, own) {
       }
     }
 
-    if (replace) for (const M of [AnimeTop10, MangaTop10, Top10]) await M.deleteMany({ userId }, opt)
+    // (a file from before there were Legends says nothing about them: they stay)
+    if (replace) for (const M of [AnimeTop10, MangaTop10, Top10]) await M.deleteMany({ userId, ...(M === Top10 && !legends && { region: { $nin: LEGEND_LISTS } }) }, opt)
+    const back = []
     for (const [M, where, entries] of top10s) {
       const there = replace ? null : await M.findOne(where, null, opt).lean()
-      if (!filled(there?.entries)) await M.updateOne(where, { $set: { entries } }, { ...opt, upsert: true })
+      if (filled(there?.entries)) continue
+      await M.updateOne(where, { $set: { entries } }, { ...opt, upsert: true })
+      back.push(where.region)
     }
+    if (legends) await restoreLegends(userId, legends, { replace, lists: back }, opt)
 
     const mine = replace ? [] : user.smartLists || []
     const smartLists = [...mine, ...smart.filter(l => !mine.some(m => m.id === l.id))].slice(0, MAX_SMART_LISTS)

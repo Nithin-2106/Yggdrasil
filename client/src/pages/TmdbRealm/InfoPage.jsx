@@ -3,6 +3,8 @@
 import { useMemo } from 'react'
 import { useIsCompact } from '../../hooks/useMediaQuery'
 import { tmdbPosterProps } from '../../utils/display'
+import { useLegendIds } from '../../utils/legends'
+import { useAuth } from '../../context/AuthContext'
 import { compareWithHref } from '../../utils/compare'
 import InfoView from '../../components/info/InfoView'
 import { InfoSkeleton, InfoLost } from '../../components/info/InfoStates'
@@ -32,7 +34,7 @@ export default function InfoPage({ tmdbId, kind = 'tv' }) {
   const { key: realmKey, path, API, look, rules, STATUS_CONFIG, detectType, typeColor, typeLabel, isRealmItem, words } = useRealm()
   const validId = isValidTmdbId(tmdbId)
   const isFilm = kind === 'movie'
-  const isCompact = useIsCompact()
+  const isCompact = useIsCompact(), legends = useLegendIds(useAuth().user)
   const {
     myList, user, signIn, data, credits, images, videos, keywords, loading, missing, origSynopsis,
     entryKnown, myEntry, retry, lookupFailed, retryLookup,
@@ -120,7 +122,7 @@ export default function InfoPage({ tmdbId, kind = 'tv' }) {
     },
     people: [{
       title: 'Cast', rune: 'ᛗ',
-      items: (credits?.cast || []).map((p, i) => ({ key: `${p.id}-${i}`, image: p.profile_path && `${IMG_BASE}/w185${p.profile_path}`, name: p.name, sub: p.character, to: p.id != null && personPath(p.id) })),
+      items: (credits?.cast || []).map((p, i) => ({ key: `${p.id}-${i}`, image: p.profile_path && `${IMG_BASE}/w185${p.profile_path}`, name: p.name, sub: p.character, to: p.id != null && personPath(p.id), legend: !!legends[p.id] })),
     }],
     photos: [
       { title: 'Photos', rune: 'ᛒ', images: pictures(images?.backdrops, 'w300', 'w1280') },

@@ -10,7 +10,7 @@ import Yggdrasil from './pages/Yggdrasil/Yggdrasil'
 import { page, preload } from './utils/pages'
 
 const Alfheim = page('alfheim'), Valhalla = page('valhalla'), Midgard = page('midgard'), Jotunheim = page('jotunheim')
-const ProfilePage = page('profile'), AnalyticsPage = page('analytics'), OraclePage = page('oracle'), AccountPage = page('account')
+const ProfilePage = page('profile'), AnalyticsPage = page('analytics'), OraclePage = page('oracle'), LegendsPage = page('legends'), AccountPage = page('account')
 const PublicProfile = page('u'), YearReview = page('review'), ChroniclePage = page('chronicle'), NotFound = page('lost')
 
 /** Settles once the page this visit opens on is here (main.jsx). */
@@ -78,6 +78,7 @@ function App() {
             <Route path="/profile"    element={<ProfilePage />} />
             <Route path="/analytics"  element={<AnalyticsPage />} />
             <Route path="/oracle"     element={<OraclePage />} />
+            <Route path="/legends"    element={<LegendsPage />} />
             <Route path="/account"    element={<AccountPage />} />
             <Route path="/review"     element={<YearReview />} />
             <Route path="/chronicle"  element={<ChroniclePage />} />

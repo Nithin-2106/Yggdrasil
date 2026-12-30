@@ -59,6 +59,8 @@ Yggdrasil tracks status, progress, ratings, reviews, rewatch counts, custom tags
 
 Every realm ships the same page set: a Dashboard (trending, currently watching, Top 10, explore-and-shuffle), an Archive (airing, trending, most popular, top rated, recent and upcoming, by type, genre and year), live Search, a detail-rich Info page, and a sortable/filterable My List table.
 
+Pages above the realms include Legends: ranked Top 10s of favourite actresses and actors, with their journey, your own photos and past rankings.
+
 **Authentication** is JWT-based (one-year tokens, renewed automatically while you keep using the app, with a "sign out on all devices" option), gates all write actions (adding to a list, editing Top 10, reviews), and every API route checks the requester actually owns the record before returning or mutating it — never just that a valid token was presented.
 
 ---

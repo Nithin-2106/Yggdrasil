@@ -25,6 +25,7 @@ const PAGES = [
   { label: 'Oracle', hint: 'Your taste, and what to watch next', to: '/oracle', rune: 'ᚷ', words: 'for you recommendations suggest discover taste profile favourite favorite creators studios directors authors crowd sweet spot blind spots' },
   { label: 'Chronicle', hint: 'Everything you watched and read', to: '/chronicle', rune: 'ᛞ', words: 'history log activity timeline streak calendar' },
   { label: 'Analytics', hint: 'Stats and charts', to: '/analytics', rune: 'ᚨ', words: 'stats charts numbers tags' },
+  { label: 'Legends', hint: 'Your Top 10 actresses and actors', to: '/legends', rune: 'ᛗ', words: 'top 10 people actor actress cast star favourite favorite birthday ranking past rankings bench' },
   { label: 'Year in Review', hint: 'Your saga of the year', to: '/review', rune: 'ᛃ', words: 'year review recap wrapped' },
   { label: 'Account settings', hint: 'Password, email, backups', to: '/account', rune: 'ᚱ', words: 'settings password email export import backup delete' },
   { label: 'Profile', hint: 'Your legend', to: '/profile', rune: 'ᛗ', words: 'profile sign in sign out' },

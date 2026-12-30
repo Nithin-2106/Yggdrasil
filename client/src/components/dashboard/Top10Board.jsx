@@ -43,7 +43,9 @@ function storedRegion(regions) {
 }
 
 // showUndo(message, undo): the realm's toast with an Undo button
-export default function Top10Board({ adapter, showUndo, isCompact }) {
+// given: the list's entries, from a page that has them already (Legends); a new
+// one replaces what is on screen. onChange(entries): the list as it now is.
+export default function Top10Board({ adapter, showUndo, isCompact, given, onChange }) {
   const { C, FONT, prefix } = useDashTheme()
   const { idKey, api, regions, labels } = adapter
   const { user, loading: authLoading } = useAuth()
@@ -91,7 +93,7 @@ export default function Top10Board({ adapter, showUndo, isCompact }) {
     if (authLoading) return
     let cancelled = false
     const snap = { user: userKey, region, attempt, actionError: '', modalSlot: null }
-    const request = userKey ? axios.get(api.list(region)).then(res => res.data.entries) : Promise.resolve([])
+    const request = given ? Promise.resolve(given) : userKey ? axios.get(api.list(region)).then(res => res.data.entries) : Promise.resolve([])
     request
       .then(raw => { if (!cancelled) setLoaded({ ...snap, status: 'ready', entries: normaliseEntries(raw, adapter.emptySlot) }) })
       .catch(err => {
@@ -100,7 +102,9 @@ export default function Top10Board({ adapter, showUndo, isCompact }) {
         if (!cancelled) setLoaded({ ...snap, status: 'error', entries: emptyEntries(adapter.emptySlot) })
       })
     return () => { cancelled = true }
-  }, [userKey, authLoading, region, attempt, api, adapter])
+  }, [userKey, authLoading, region, attempt, api, adapter, given])
+
+  useEffect(() => { if (current && status === 'ready') onChange?.(entries) }, [current, status, entries, onChange])
 
   // Changes to the list on screen, kept only while it is still the list
   // they were made for (the reader may have switched region, or user)

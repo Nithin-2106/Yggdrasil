@@ -46,6 +46,7 @@ export default function RealmNav({ realmKey, links, active, search, ...bar }) {
             { key: 'saga', label: 'Your saga', note: signedOut ? 'Sign in' : null, items: [
               { key: 'oracle', label: 'Oracle', note: 'Your taste, and what to watch next', icon: 'oracle', ...mine('/oracle') },
               { key: 'chronicle', label: 'Chronicle', note: 'Everything you watched and read', icon: 'chronicle', ...mine('/chronicle') },
+              { key: 'legends', label: 'Legends', note: 'Your Top 10 actresses and actors', icon: 'legends', ...mine('/legends') },
             ] },
           ],
         }}

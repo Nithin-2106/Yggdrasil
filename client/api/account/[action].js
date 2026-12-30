@@ -7,6 +7,7 @@ import Top10 from '../_lib/models/Top10.js'
 import AnimeTop10 from '../_lib/models/AnimeTop10.js'
 import MangaTop10 from '../_lib/models/MangaTop10.js'
 import HistoryEvent from '../_lib/models/HistoryEvent.js'
+import Legends from '../_lib/models/Legends.js'
 import { moveHistory } from '../_lib/history.js'
 import { MEDIA_MODELS, MEDIA_TYPES, EXTERNAL_ID, hasTmdbKind } from '../_lib/models/mediaModels.js'
 import { MEDIA_SCHEMAS } from '../_lib/schemas/media.js'
@@ -19,6 +20,8 @@ import { validateBody, ValidationError } from '../_lib/validate.js'
 import { rateLimitKey, countRecentAttempts, recordAttempt, removeAttempts, overLimit } from '../_lib/rateLimit.js'
 import { HttpError, issueCode, consumeCode, CODE_TTL_MIN } from '../_lib/codes.js'
 import { EmailNotConfigured, EmailSendFailed } from '../_lib/email.js'
+import { changeLegends, findPhoto, forgetLegends, getLegends, legendIds, legendsChange, photoUpload, savePhoto } from '../_lib/legends.js'
+import { tooManyBursts } from '../_lib/burstLimit.js'
 import { withSentry } from '../_lib/sentry.js'
 import * as Sentry from '@sentry/node'
 import jwt from 'jsonwebtoken'
@@ -110,6 +113,17 @@ async function handler(req, res) {
       return res.json({ ok: true })
     }
 
+    // GET /api/account/photo?id= — a picture uploaded in Legends, for <img>
+    if (req.query.action === 'photo' && req.method === 'GET') {
+      if (tooManyBursts(req, 'photo', 600)) return res.status(429).json({ message: 'Too many requests. Please slow down.' })
+      await connectDB()
+      const found = await findPhoto(req.query.id)
+      if (!found) return res.status(404).json({ message: 'Not found' })
+      res.setHeader('Content-Type', found.type)
+      res.setHeader('Cache-Control', 'private, max-age=31536000, immutable')
+      return res.status(200).end(Buffer.from(found.data.buffer ?? found.data))
+    }
+
     const auth = await requireAuth(req)
     if (auth.error) return res.status(auth.status).json({ message: auth.error })
     // requireAuth selects without the password; settings need it.
@@ -125,6 +139,7 @@ async function handler(req, res) {
         hasPassword: !!user.password,
         googleConnected: !!user.googleId,
         isPublic: !!user.isPublic,
+        legendsShown: !!(await Legends.findOne({ userId: user._id }, { shown: 1 }).lean())?.shown,
       })
     }
 
@@ -202,6 +217,7 @@ async function handler(req, res) {
         MangaTop10.deleteMany({ userId: user._id }),
         HistoryEvent.deleteMany({ userId: user._id }),
         Backup.deleteMany({ userId: user._id }),
+        forgetLegends(user._id),
         EmailCode.deleteMany({ email: user.email }),
       ])
       await User.deleteOne({ _id: user._id })
@@ -245,6 +261,26 @@ async function handler(req, res) {
       if (ids.size !== lists.length) return res.status(400).json({ message: 'Two smart lists share an id' })
       await User.updateOne({ _id: user._id }, { $set: { smartLists: lists } })
       return res.json({ lists })
+    }
+
+    // GET /api/account/legends[?ids=1], PUT { do, … } — the Top 10s of people
+    // and all that belongs to them (see _lib/legends.js). A change answers with
+    // everything as it is now.
+    if (action === 'legends' && req.method === 'GET') {
+      res.setHeader('Cache-Control', 'no-store')
+      return res.json(await (req.query.ids ? legendIds(user._id) : getLegends(user._id)))
+    }
+    if (action === 'legends' && req.method === 'PUT') {
+      const position = await changeLegends(user._id, validateBody(legendsChange, req.body))
+      return res.json({ ...await getLegends(user._id), position })
+    }
+
+    // POST /api/account/legend-photo { data } — keeps an uploaded picture.
+    if (action === 'legend-photo' && req.method === 'POST') {
+      const { data } = validateBody(photoUpload, req.body)
+      if (await overLimit(`legend-photo:${user._id}`, 60 * 60 * 1000, 80))
+        return res.status(429).json({ message: 'That’s a lot of pictures. Please try again in an hour.' })
+      return res.status(201).json({ url: await savePhoto(user._id, data) })
     }
 
     // GET /api/account/export — everything, as one JSON backup.

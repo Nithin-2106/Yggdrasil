@@ -1,4 +1,4 @@
-// The navbar of the pages about you: Oracle, Chronicle, Analytics, Account
+// The navbar of the pages about you: Oracle, Chronicle, Analytics, Legends, Account
 // and your profile. They belong to no realm, so they are Asgard, the seat from
 // which Odin sees all of them. The same bar as in a realm (NavBar.jsx), with
 // Realms ▾ where a realm has Discover. Its colours are the page's own.
@@ -33,7 +33,7 @@ function Tree({ size }) {
   )
 }
 
-const PAGES = [['oracle', 'Oracle'], ['chronicle', 'Chronicle'], ['analytics', 'Analytics']]
+const PAGES = [['oracle', 'Oracle'], ['chronicle', 'Chronicle'], ['analytics', 'Analytics'], ['legends', 'Legends']]
 const realm = key => { const m = REALM_META[key]; return { key, label: m.name, note: m.sub, rune: m.rune, accent: m.accent, to: m.path } }
 const REALMS = {
   label: 'Realms',

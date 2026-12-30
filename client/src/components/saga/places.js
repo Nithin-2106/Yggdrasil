@@ -322,3 +322,50 @@ export const PLACES = {
   },
 }
 
+// Legends: a hall of high seats, with the fire between them
+function throne(g, x, y, k, d, lit, sign) { // d: which way it is turned; lit: how much firelight reaches it
+  put(g, x, y, k, () => {
+    g.save(); g.transform(1, d * .05, 0, 1, 0, 0)
+    const wood = (a, b, c) => { const f = g.createLinearGradient(-60, 0, 60, 0); f.addColorStop(d > 0 ? 1 : 0, a); f.addColorStop(.5, b); f.addColorStop(d > 0 ? 0 : 1, c); return f }
+    const oak = wood('#1a0f12', '#33201f', '#6d4a34')
+    // the tall back under its little gable
+    poly3(g, [[-50, 0], [-50, -196], [0, -244], [50, -196], [50, 0]], oak, BRASS(.35 + lit * .3), 1.4)
+    g.save(); g.beginPath(); g.moveTo(-36, -84); g.lineTo(-36, -174); g.quadraticCurveTo(-34, -208, 0, -212); g.quadraticCurveTo(34, -208, 36, -174); g.lineTo(36, -84); g.closePath(); g.fillStyle = down(g, -212, -84, '#6a1f33', '#3a1120'); g.fill(); g.strokeStyle = BRASS(.55); g.lineWidth = 1.6; g.stroke(); g.restore()
+    g.save(); g.globalAlpha = .55 + lit * .4; emblem(g, sign, -150, 17, '#f0cd92', 2.3); g.restore()
+    for (const e of [-1, 1]) { g.fillStyle = oak; g.beginPath(); g.moveTo(e * 62, -186); g.lineTo(0, -256); g.lineTo(0, -238); g.lineTo(e * 58, -174); g.closePath(); g.fill(); g.strokeStyle = BRASS(.6); g.lineWidth = 1.2; g.stroke(); dragon(g, e * 56, -186, e, .42) }
+    // seat, cushion, arms, step
+    g.fillStyle = '#2a181a'; g.fillRect(-60, -66, 120, 66); g.save(); g.translate(0, -30); plait(g, u => [u - 54, 0, 0, 1], 108, 7, 27, 2.8, '#b18a5a', '#1c0f13'); g.restore()
+    g.fillStyle = down(g, -84, -62, '#94314a', '#531a2b'); g.beginPath(); g.moveTo(-50, -64); g.quadraticCurveTo(-52, -84, -36, -84); g.lineTo(36, -84); g.quadraticCurveTo(52, -84, 50, -64); g.closePath(); g.fill()
+    for (const e of [-1, 1]) { g.fillStyle = oak; g.fillRect(e * 56 - 8, -116, 16, 116); g.strokeStyle = BRASS(.5); g.lineWidth = 1; g.strokeRect(e * 56 - 8, -116, 16, 116); g.fillStyle = BRASS(.85); g.beginPath(); g.arc(e * 56, -120, 7.5, 0, TAU); g.fill() }
+    g.fillStyle = '#1c1115'; g.fillRect(-74, -4, 148, 14); g.fillStyle = BRASS(.45); g.fillRect(-74, -4, 148, 1.4)
+    g.restore()
+  })
+}
+const GARNET = { wall: ['#0f080c', '#231219', '#3a1e28', '#28141b'], grain: '235,170,150', roof: '#0a0508', beam: '#33201f', floor: ['#2f1a20', '#1c1015', '#110a0e'] }
+const SIGNS = ['alfheim', 'midgard', 'valhalla', 'jotunheim']
+const bowl = (g, x, y, k) => put(g, x, y, k, () => { poly3(g, [[-4, 0], [-3, -74], [3, -74], [4, 0]], '#1b1216', BRASS(.5)); poly3(g, [[-22, 4], [0, -16], [22, 4]], '#1b1216', BRASS(.4)); poly3(g, [[-27, -92], [27, -92], [15, -70], [-15, -70]], '#4a3527', BRASS(.85)) })
+PLACES.legends = {
+  at(L) {
+    const wide = L.w > 760, cx = L.mid || L.cx, floor = L.h * (wide ? .84 : .8)
+    // from the far end toward us, on both sides of the fire
+    const seats = [.62, .86, 1.2].flatMap((z, i) => [-1, 1].map(d => ({ d, i, x: cx + d * (190 + i * 150 * (1 + i * .14)) * L.s * (wide ? 1 : .62), y: floor + (i * 24 + i * i * 9) * L.s, k: z * L.s * (wide ? 1.05 : .74) })))
+    return { ...L, cx, floor, wide, seats }
+  },
+  layers: [[(g, L) => {
+    const { w, h, s, cx, floor, seats } = L; room(g, L, GARNET); glow(g, cx, h * .42, 520 * s, '255,170,110', .26)
+    // shields hung along the wall
+    for (const d of [-1, 1]) for (let i = 0; i < 4; i++) { const x = cx + d * (268 + i * 176) * s, y = h * .3 + i * 7 * s, R = 32 * s; if (Math.abs(x - w / 2) > w / 2 + R) continue; g.beginPath(); g.arc(x, y, R, 0, TAU); g.fillStyle = ['#5c2331', '#27414a', '#5a4220', '#3b2c58'][(i + (d > 0 ? 1 : 0)) % 4]; g.fill(); g.fillStyle = 'rgba(0,0,0,.28)'; g.beginPath(); g.moveTo(x, y); g.arc(x, y, R, 0, Math.PI / 2); g.moveTo(x, y); g.arc(x, y, R, Math.PI, Math.PI * 1.5); g.fill(); g.strokeStyle = BRASS(.6); g.lineWidth = 3 * s; g.beginPath(); g.arc(x, y, R, 0, TAU); g.stroke(); g.fillStyle = BRASS(.8); g.beginPath(); g.arc(x, y, 6.5 * s, 0, TAU); g.fill() }
+    // a woven runner up to the seat of honour
+    g.save(); g.beginPath(); g.moveTo(cx - 92 * s, floor); g.lineTo(cx + 92 * s, floor); g.lineTo(cx + 250 * s, h); g.lineTo(cx - 250 * s, h); g.closePath(); g.fillStyle = down(g, floor, h, '#5a1b2d', '#34101b'); g.fill(); g.strokeStyle = BRASS(.55); g.lineWidth = 2; g.stroke(); g.restore()
+    for (const q of seats) { g.fillStyle = 'rgba(0,0,0,.42)'; g.beginPath(); g.ellipse(q.x, q.y + 6 * q.k, 96 * q.k, 15 * q.k, 0, 0, TAU); g.fill(); throne(g, q.x, q.y, q.k, q.d, 1 - q.i * .25, SIGNS[(q.i * 2 + (q.d > 0 ? 1 : 0)) % 4]) }
+    for (let i = 0; i < 2; i++) { const q = (150 + i * 30) * s; g.fillStyle = ['#4a2b2c', '#2c181d'][i]; g.fillRect(cx - q, floor + i * 12 * s, q * 2, 13 * s); g.fillStyle = BRASS(.55 - i * .15); g.fillRect(cx - q, floor + i * 12 * s, q * 2, 1.3) }
+    for (const d of [-1, 1]) bowl(g, cx + d * 176 * s * (L.wide ? 1 : .86), floor + 34 * s, s * 1.1)
+  }, 0]],
+  front: L => (L.wide ? [[drawRib(L, L.k, L.w / 2 - 6, 88 * L.s, true), 16]] : []),
+  sprites: warmSprites,
+  live(g, L, t, S) {
+    const { w, h, s, cx, floor } = L
+    for (const d of [-1, 1]) { const x = cx + d * 176 * s * (L.wide ? 1 : .86), y = floor - 66 * s; firelight(g, x, y - 20 * s, 250 * s, t + d, .32); drawFlames(g, S.ember, x, y, .22 * s, t + d * 3) }
+    embers(g, S, t, cx, h, w, h * .8, 34, s)
+  },
+}

@@ -101,9 +101,10 @@ export function storedAnilistPosterProps(url, sizes = '180px') {
 const TMDB = 'https://image.tmdb.org/t/p'
 const TMDB_PATH = /^https:\/\/image\.tmdb\.org\/t\/p\/(?:w\d+|original)(\/.+)$/
 
-/** For a TMDB poster path ("/abc.jpg") or a full TMDB poster URL. */
+/** For a TMDB poster path ("/abc.jpg"), a full TMDB poster URL, or any other picture's address. */
 export function tmdbPosterProps(pathOrUrl, sizes = '180px') {
   if (!pathOrUrl) return { src: '' }
+  if (pathOrUrl.startsWith('/api/')) return { src: pathOrUrl } // your own photo of a legend
   let path = pathOrUrl
   if (/^https?:/.test(pathOrUrl)) {
     const m = pathOrUrl.match(TMDB_PATH)

@@ -1,7 +1,11 @@
 import mongoose, { Document, Model, Types } from 'mongoose'
 
-// Midgard keeps a Top 10 per region, Jotunheim one for series and one for movies
-const REGIONS = ['Korean', 'Chinese', 'Japanese', 'Series', 'Movies'] as const
+// Midgard keeps a Top 10 per region, Jotunheim one for series and one for
+// movies, and Legends one of people per region and gender (actresses: f)
+const REGIONS = [
+  'Korean', 'Chinese', 'Japanese', 'Series', 'Movies',
+  'Korean-f', 'Korean-m', 'Chinese-f', 'Chinese-m', 'Japanese-f', 'Japanese-m', 'English-f', 'English-m',
+] as const
 type Top10Region = typeof REGIONS[number]
 
 interface ITop10Entry {

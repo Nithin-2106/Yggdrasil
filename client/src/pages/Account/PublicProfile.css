@@ -35,6 +35,12 @@
 .pp-own .hs-acts { margin-top: 0; }
 .pp .hs-acts .ip-btn.is-main { padding: 0 34px; }
 
+/* with Legends among them there can be fifteen */
+@media (min-width: 1180px) {
+  .pp-boards:has(> :nth-child(9)) { grid-auto-flow: row; grid-template-columns: repeat(5, minmax(0, 1fr)); }
+  .pp-boards:has(> :nth-child(9)) > :nth-child(5n + 1) { border-left: 0; }
+  .pp-boards:has(> :nth-child(9)) > :nth-child(n + 6) { border-top: 1px solid color-mix(in srgb, var(--yf-gold) 18%, transparent); }
+}
 @media (max-width: 1179px) {
   .pp-boards { grid-auto-flow: row; grid-template-columns: repeat(4, minmax(0, 1fr)); }
   .pp-boards button:nth-child(4n + 1) { border-left: 0; }

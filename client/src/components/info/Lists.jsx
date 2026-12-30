@@ -1,10 +1,11 @@
 // Rows of faces and covers: people, related titles, titles you may also like
 import { Link } from 'react-router-dom'
+import { Throne } from '../legends/Throne'
 import { Card, SeeAll } from './Carving'
 
 const initial = name => (name || '?').trim()[0]?.toUpperCase()
 
-/** items: [{ key, image, name, sub, to, subTo, subLabel, main }]; few: how many without `full` */
+/** items: [{ key, image, name, sub, to, subTo, subLabel, main, legend: in your Legends }]; few: how many without `full` */
 export function People({ look, title, rune, items, full, onAll }) {
   const shown = full ? items : items.slice(0, 6)
   return (
@@ -16,9 +17,9 @@ export function People({ look, title, rune, items, full, onAll }) {
           const role = p.main ? 'Main' : null
           return (
             <li key={p.key}>
-              <Name {...link} className="ip-face" tabIndex={p.to ? -1 : undefined} aria-hidden="true">{p.image ? <img src={p.image} alt="" loading="lazy" decoding="async" /> : initial(p.name)}</Name>
+              <Name {...link} className="ip-face" tabIndex={p.to ? -1 : undefined} aria-hidden="true">{p.image ? <img src={p.image} alt="" loading="lazy" decoding="async" /> : initial(p.name)}{p.legend && <i title="In your Legends"><Throne size={14} strokeWidth={2} /></i>}</Name>
               <div>
-                <Name {...link}><b>{p.name}</b>{!p.subTo && (p.sub || role) && <small>{[role, p.sub].filter(Boolean).join(' · ')}</small>}</Name>
+                <Name {...link}><b>{p.name}</b>{p.legend && <span className="sr-only">, in your Legends</span>}{!p.subTo && (p.sub || role) && <small>{[role, p.sub].filter(Boolean).join(' · ')}</small>}</Name>
                 {p.subTo && <>{role && <small>{role}</small>}<Link className="is-sub" to={p.subTo} aria-label={p.subLabel}><small>{p.sub}</small></Link></>}
               </div>
             </li>

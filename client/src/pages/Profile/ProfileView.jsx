@@ -30,6 +30,7 @@ const PAGES = [
   { to: '/chronicle', name: 'Chronicle', text: 'What you watched and read, day by day', d: 'M4 4h24M7 4v22M25 4v22M11 9h10M11 14h10M11 19h10M11 24l2.5 4M16 24v4M21 24l-2.5 4' },
   { to: '/oracle', name: 'Oracle', text: 'Your taste, and what to pick up next', d: 'M4 22a12 4.5 0 1 0 24 0a12 4.5 0 1 0-24 0M9 22a7 2 0 1 0 14 0M16 3v11M10.5 8.5h11M12.5 5l7 7M19.5 5l-7 7' },
   { to: '/analytics', name: 'Analytics', text: 'Your hours, scores and habits in numbers', d: 'M3 28h26M5 28l1-9 3-2 2 2v9M13 28V7l3-3 4 2v22M22 28V14l3-2 3 3v13' },
+  { to: '/legends', name: 'Legends', text: 'The actresses and actors you love, ranked', d: 'M8 29V11l8-7 8 7v18M8 19h16M12 19v-5a4 4 0 0 1 8 0v5M5 29h22' },
   { to: '/review', name: 'Year in Review', text: 'The best of each year you’ve tracked', d: 'M10 5h12v7a6 6 0 0 1-12 0zM10 7H5c0 5 2 7 5.5 7M22 7h5c0 5-2 7-5.5 7M16 18v6M11 28h10M12 24h8' },
 ]
 const titles = n => `${n.toLocaleString()} ${n === 1 ? 'title' : 'titles'}`

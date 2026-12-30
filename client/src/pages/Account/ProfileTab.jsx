@@ -7,9 +7,11 @@ import Shield from '../../components/saga/Shield'
 import { Field, Note, SubmitButton } from '../Profile/AuthParts'
 import { API, fail } from './accountApi'
 import { Setting } from './parts'
+import { changeLegends } from '../../utils/legends'
 import { LOOK } from './look'
 
 const SEEN = ['Your name, your shield and when you joined', 'Your Top 10s', 'How many titles, episodes and chapters you have in each realm', 'How many you finished, and your average scores']
+const LEGENDS = 'Your Legends: your Top 10 actresses and actors'
 const HIDDEN = ['Your lists', 'What you scored or wrote about a title', 'Your history', 'Your email']
 
 export default function ProfileTab({ summary, onSaved }) {
@@ -33,6 +35,19 @@ export default function ProfileTab({ summary, onSaved }) {
       setBusy(false)
     }
   }
+  const showLegends = async () => {
+    setBusy(true); setMsg({})
+    try {
+      const { shown } = await changeLegends({ do: 'show', on: !summary.legendsShown })
+      onSaved({ legendsShown: shown })
+      setMsg({ of: 'page', ok: shown ? 'Your Legends are on your public page.' : 'Your Legends are private.' })
+    } catch (err) {
+      setMsg({ of: 'page', error: fail(err, 'Couldn’t save. Please try again.') })
+    } finally {
+      setBusy(false)
+    }
+  }
+  const seen = summary.legendsShown ? [...SEEN, LEGENDS] : SEEN, hidden = summary.legendsShown ? HIDDEN : [...HIDDEN, LEGENDS]
   const said = of => msg.of === of && <><Note>{msg.error}</Note><Note kind="ok">{msg.ok}</Note></>
 
   const link = `${window.location.origin}/u/${encodeURIComponent(summary.username)}`
@@ -58,6 +73,9 @@ export default function ProfileTab({ summary, onSaved }) {
           <Setting label="Public profile" on={summary.isPublic} onChange={() => save('page', { isPublic: !summary.isPublic })} disabled={busy}>
             {summary.isPublic ? 'Anyone with the link can see it.' : 'Only you can see your profile.'}
           </Setting>
+          <Setting label="Show your Legends on it" on={!!summary.legendsShown} onChange={showLegends} disabled={busy}>
+            {summary.legendsShown ? 'Your Top 10 actresses and actors are part of your public page.' : 'Your Top 10 actresses and actors stay private.'}
+          </Setting>
           {said('page')}
           {summary.isPublic && (
             <div className="ac-link">
@@ -66,8 +84,8 @@ export default function ProfileTab({ summary, onSaved }) {
             </div>
           )}
           <div className="ac-shown">
-            <div><h3>Others see</h3><ul className="is-seen">{SEEN.map(s => <li key={s}>{s}</li>)}</ul></div>
-            <div><h3>Always private</h3><ul>{HIDDEN.map(s => <li key={s}>{s}</li>)}</ul></div>
+            <div><h3>Others see</h3><ul className="is-seen">{seen.map(s => <li key={s}>{s}</li>)}</ul></div>
+            <div><h3>Always private</h3><ul>{hidden.map(s => <li key={s}>{s}</li>)}</ul></div>
           </div>
         </div>
       </Card>

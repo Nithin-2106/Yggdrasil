@@ -159,7 +159,7 @@ for (const realm of REALMS) {
       const onList = main.locator('.pr-tally button')
       await expect(onList).toContainText('0')
       await expect(onList).toBeDisabled()
-      await expect(main.getByRole('button', { name: /^Add / })).toHaveCount(0)
+      await expect(main.locator('table').getByRole('button', { name: /^Add / })).toHaveCount(0)
 
       const link = main.locator('tbody .is-title a').first(), title = await link.locator('b').textContent()
       const to = new URL(await link.getAttribute('href'), baseURL).searchParams, tmdb = realm.infoId > 70000

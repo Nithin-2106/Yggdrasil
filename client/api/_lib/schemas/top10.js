@@ -36,15 +36,19 @@ export const positionSchema = z
   .min(1, 'Position must be between 1 and 10')
   .max(10, 'Position must be between 1 and 10')
 
-// The Top 10 regions of the realms TMDB fills (must match the Top10 model's
-// enum).
+// The Top 10s of people (see ../legends.js): actresses (f) and actors (m)
+export const LEGEND_LISTS = ['Korean', 'Chinese', 'Japanese', 'English'].flatMap(r => [`${r}-f`, `${r}-m`])
+
+// The Top 10 regions of the realms TMDB fills, and of Legends (must match the
+// Top10 model's enum).
 const TOP10_REGIONS = {
   drama: ['Korean', 'Chinese', 'Japanese'],
   screen: ['Series', 'Movies'],
+  legends: LEGEND_LISTS,
 }
 export const isTop10Region = (value) => Object.values(TOP10_REGIONS).flat().includes(value)
 
-// A user's Top10 documents → { drama: { Korean: entries, … }, screen: { … } }
+// A user's Top10 documents → { drama: { Korean: entries, … }, screen: { … }, legends: { … } }
 export const byRealmAndRegion = (docs, entriesOf = d => d.entries) => Object.fromEntries(
   Object.entries(TOP10_REGIONS).map(([realm, regions]) => [
     realm,

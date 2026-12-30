@@ -380,7 +380,7 @@ test('My List before signing in: the same in every realm, and back to it afterwa
 })
 
 test('your own pages ask for an account first', async ({ page }) => {
-  for (const path of ['/chronicle', '/oracle', '/analytics', '/account', '/review']) {
+  for (const path of ['/chronicle', '/oracle', '/analytics', '/legends', '/account', '/review']) {
     await page.goto(path)
     await expect(page).toHaveURL(/\/profile$/)
   }

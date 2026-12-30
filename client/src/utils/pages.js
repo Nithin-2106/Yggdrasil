@@ -10,6 +10,7 @@ const loaders = {
   profile: () => import('../pages/Profile/ProfilePage'),
   analytics: () => import('../pages/Analytics/AnalyticsPage'),
   oracle: () => import('../pages/Oracle/OraclePage'),
+  legends: () => import('../pages/Legends/LegendsPage'),
   account: () => import('../pages/Account/AccountPage'),
   u: () => import('../pages/Account/PublicProfile'),
   review: () => import('../pages/Review/YearReview'),

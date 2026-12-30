@@ -79,7 +79,7 @@ export default function BackupTab({ kept }) {
     <div className="ac-two is-side">
       <Card look={LOOK} title="Saved copies" rune="ᚠ">
         <div className="ac-lead">
-          <p className="ip-note">Once a month a copy of everything is saved here: your lists, ratings, reviews, Top 10s, smart lists and history. The last six are kept.</p>
+          <p className="ip-note">Once a month a copy of everything is saved here: your lists, ratings, reviews, Top 10s, Legends, smart lists and history. The last six are kept.</p>
           <button type="button" className="ip-btn is-main" onClick={() => attempt('copies', saveNow, 'Couldn’t save a copy.')} disabled={busy}>Back up now</button>
         </div>
         {said('copies')}

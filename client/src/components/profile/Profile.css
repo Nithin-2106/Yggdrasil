@@ -99,3 +99,7 @@
   .pr-tally > * { flex: 1 1 auto; gap: 9px; padding: 10px !important; }
   .pr-tally b:not(.ip-word) { font-size: 21px; }
 }
+/* into your Legends */
+.pr-head { min-width: 0; }
+.pr-legend { width: fit-content; margin-top: 14px; gap: 8px; }
+.pr-legend.is-in { color: var(--yf-gold); }
