@@ -84,7 +84,7 @@
 @media (max-width: 1023px) {
   .ygg-hero { height: clamp(320px, 54vw, 430px); }
   .ygg-hero-bg img { object-position: center 30%; }
-  .ygg-hero-shade { background: linear-gradient(0deg, rgba(var(--hero-bg), .97) 4%, rgba(var(--hero-bg), .8) 36%, rgba(var(--hero-bg), .2) 72%, rgba(var(--hero-bg), .1)); }
+  .ygg-hero-shade { background: radial-gradient(190px 110px at 100% 0, rgba(var(--hero-bg), .78), transparent), linear-gradient(0deg, rgba(var(--hero-bg), .97) 4%, rgba(var(--hero-bg), .8) 36%, rgba(var(--hero-bg), .2) 72%, rgba(var(--hero-bg), .1)); }
   .ygg-hero-body { inset: auto 0 0; padding: 0 16px 18px; grid-template-columns: 112px minmax(0, 1fr); grid-template-rows: 168px; column-gap: 16px; align-items: end; }
   .ygg-hero-poster { grid-row: 1; }
   .ygg-hero-eyebrow { font-size: 12.5px; }
@@ -92,11 +92,13 @@
   .ygg-hero-meta { color: color-mix(in srgb, var(--hero-text) 78%, var(--hero-muted)); }
   .ygg-hero-genres { margin-top: 10px; }
   .ygg-hero-syn { display: none; }
-  .ygg-hero-ctrl { top: 12px; right: 14px; bottom: auto; gap: 0; height: 44px; }
-  .ygg-hero-ctrl::before { content: ""; position: absolute; inset: 4px 0; z-index: -1; border-radius: 4px; background: rgba(var(--hero-bg), .78); border: 1px solid rgba(var(--hero-gold), .3); }
-  .ygg-hero-ctrl > button { width: 44px; height: 44px; background: none; border: 0; }
+  /* (small and bare, the arrows close to the numbers; each is still pressed on 44px) */
+  .ygg-hero-ctrl { top: 12px; right: 0; bottom: auto; gap: 0; height: 44px; filter: drop-shadow(0 0 3px rgba(0, 0, 0, .9)) drop-shadow(0 1px 1px rgba(0, 0, 0, .8)); }
+  .ygg-hero-ctrl > button { width: 44px; height: 44px; padding: 0 5px; justify-content: end; background: none; border: 0; }
+  .ygg-hero-ctrl > button:last-child { justify-content: start; }
+  .ygg-hero-ctrl svg { width: 11px; height: 11px; }
   .ygg-hero-dots { display: none; }
-  .ygg-hero-count { display: block; }
+  .ygg-hero-count { display: block; min-width: 25px; font-size: 12px; }
 }
 @media (min-width: 600px) and (max-width: 1023px) {
   .ygg-hero-body { padding: 0 24px 24px; grid-template-columns: 140px minmax(0, 1fr); grid-template-rows: 210px; column-gap: 22px; }

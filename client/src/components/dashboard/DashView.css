@@ -128,7 +128,7 @@
 .dv-liked .dv-poster small { display: none; }
 
 /* ── Most popular: ten lines in two columns ────────────────────────────────── */
-.dv-by { position: relative; z-index: 6; display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: -4px 0 6px; }
+.dv-by { position: relative; z-index: 6; display: flex; align-items: center; gap: 22px; margin: -4px 0 6px; }
 .dv-by > [role="group"] { display: flex; gap: 22px; }
 .dv .dv-by [role="group"] button { position: relative; min-height: 44px; font-size: 15px; font-weight: 600; white-space: nowrap; color: var(--yf-dim); }
 .dv .dv-by [role="group"] button:hover { color: var(--yf-text); }
@@ -236,8 +236,6 @@
 }
 @media (max-width: 1023px) {
   .dv-slides { margin-top: 16px; }
-  /* (the arrows are in the ornament's top right corner) */
-  .dv-slides > span { clip-path: polygon(0 0, 50% 0, 50% 50%, 100% 50%, 100% 100%, 0 100%); }
 }
 @media (max-width: 767px) {
   .dv { --dv-gap: 12px; }
@@ -270,8 +268,8 @@
   .dv .dv-liked[data-groups] { grid-template-columns: minmax(0, 1fr); gap: 20px; }
   .dv-liked section + section { padding: 20px 0 0; border-left: 0; border-top: 1px solid var(--ip-line); }
   .dv-best { display: block; }
-  .dv-by { flex-wrap: wrap; margin-bottom: 10px; }
-  .dv-by > [role="group"] { gap: 18px; }
+  .dv-by { gap: 16px; margin-bottom: 10px; }
+  .dv-by > [role="group"] { flex: none; gap: 16px; }
   .dv-by .yf-pop { flex: 0 1 150px; }
   .dv .dv-best a { gap: 11px; }
   .dv-best i { width: 22px; font-size: 18px; }
