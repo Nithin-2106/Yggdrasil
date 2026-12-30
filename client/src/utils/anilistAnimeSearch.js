@@ -182,7 +182,7 @@ const randomOf = list => list[Math.floor(Math.random() * list.length)]
 const withCover = list => (list || []).filter(item => getCover(item) !== '')
 
 export async function fetchAnimeDashboard() {
-  return withCache('anilist:anime:dashboard:v6', TTL_DASHBOARD, async () => {
+  return withCache('anilist:anime:dashboard:v7', TTL_DASHBOARD, async () => {
     // (a season's own list would be nearly empty in its first days)
     const vars = { since: Number(isoDay(-92).replaceAll('-', '')), genre: randomOf(EXPLORE_GENRES) }
     ;[vars.from, vars.to] = randomOf(EXPLORE_ERAS)
@@ -212,7 +212,7 @@ export async function fetchAnimeDashboard() {
             status_not: NOT_YET_RELEASED
             isAdult: false
             genre_not_in: ${NOT_OFFERED}
-          ) { ${MEDIA_FIELDS} }
+          ) { ${MEDIA_FIELDS} bannerImage description(asHtml: false) }
         }
         soon: Page(page: 1, perPage: 24) {
           media(type: ANIME, format_not_in: [MUSIC], sort: [POPULARITY_DESC], status: NOT_YET_RELEASED, isAdult: false, genre_not_in: ${NOT_OFFERED}) { ${MEDIA_FIELDS} }
@@ -223,7 +223,7 @@ export async function fetchAnimeDashboard() {
     if (!data) throw new Uncached(null)
 
     const trending = tellFirst(withCover(data.trending?.media))
-    const recent = withCover(data.recent?.media)
+    const recent = tellFirst(withCover(data.recent?.media))
     // Explore leaves out what the rails above it already show
     const seen = new Set([...trending, ...recent].map(item => item.id))
     const explorePool = EXPLORE_SLICES

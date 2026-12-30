@@ -1,5 +1,5 @@
-// The Dashboard, the same in every realm: the moving slides, what's trending,
-// what you're on, your Top 10, what's new, then what's most popular. Each realm hands it its look,
+// The Dashboard, the same in every realm: the moving slides, what's new,
+// what you're on, your Top 10, what's trending, then what's most popular. Each realm hands it its look,
 // its words and its titles (useAnilistDash.js, pages/TmdbRealm/Dashboard.jsx).
 import { memo, useCallback, useMemo, useState } from 'react'
 import { Link, useLocation } from 'react-router-dom'
@@ -11,16 +11,17 @@ import { entryHref, REALM_META, shortStatus, themeVars } from '../featureTheme'
 import { knot } from '../info/infoFormat'
 import DashSpotlight, { SpotlightSkeleton } from '../DashSpotlight'
 import Rail from '../Rail'
+import { useCarousel } from '../useCarousel'
 import { about, lastTouched } from './dashKit'
 import { All, Corners, Cover, Fill, Score, Thumb } from './DashParts'
 import { EXPLORE_COUNT } from '../../utils/explorePick'
-import { lastAdded, laterOn, nextNote, onTheGo, placeOf, slidesOf, weekDays } from './dashData'
+import { lastAdded, nextNote, nextOf, onTheGo, placeOf, slidesOf, toldOf, weekDays } from './dashData'
 import Popular from './Popular'
 import '../carved.css'
 import '../info/InfoView.css'
 import './DashView.css'
 
-const TOLD = 5, TREND = 25, RECENT = 20, NOW = 40, LINES = 5, WEEK = 8
+const TREND = 25, RECENT = 20, NOW = 40, LINES = 5
 const SIZES = { slide: '200px', row: '(max-width: 767px) 118px, 166px', now: '(max-width: 767px) 124px, 172px', rank: '50px', line: '56px', tall: '110px' }
 // (the covers rise under the mouse, so there is room above them)
 const PAD = { gap: 'var(--dv-gap)', paddingTop: 14, paddingBottom: 4 }
@@ -70,32 +71,49 @@ const Slides = memo(function Slides({ box, words, look: { C, Filigree }, poster 
   )
 })
 
-// The ones the slides don't show: one told in full, four a press away, the rest in a row
-const Trending = memo(function Trending({ box, words, look, to, find, poster, name }) {
-  const [at, setAt] = useState(0)
-  const top = box.items.slice(0, TOLD), rest = box.items.slice(TOLD)
-  const m = top[Math.min(at, top.length - 1)], what = `trending ${words.all}`
+// The ones the slides don't show
+const Trending = memo(function Trending({ box, words, to, ...row }) {
+  const what = `trending ${words.all}`
   return (
-    <Card look={look} data-box="trending" title="Trending now" rune="ᚦ" end={<All to={to} what={what} />}>
-      <Fill box={box} what={what} as="lead" count={2} empty={!m && 'Nothing is trending right now.'}>{() => <>
-        <div className="dv-lead">
-          <article className="dv-tale">
-            <div key={m.key} className={`dv-scene${m.art?.isCover ? ' is-cover' : ''}`} aria-hidden="true">{m.art?.src && <img src={m.art.src} alt="" decoding="async" />}</div>
-            <div aria-live="polite"><div className="dv-words" key={m.key}>
-              <h3><Link to={m.to}>{m.title}</Link></h3>
-              <p className="dv-facts"><Score m={m} as="span" className="is-score" /><span>{about(m)}</span><span>{m.genres.join(', ')}</span></p>
-              {m.text && <p className="dv-text">{m.text}</p>}
-            </div></div>
-          </article>
+    <Card look={row.look} data-box="trending" title="Trending now" rune="ᚦ" end={<All to={to} what={what} />}>
+      <Fill box={box} what={what} as="row" count={8} empty={!box.items.length && 'Nothing is trending right now.'}>{() => <Row items={box.items} label="Trending now" {...row} />}</Fill>
+    </Card>
+  )
+})
+
+// What's new, on the big display: five told in full, sliding from one to the
+// next (each stands to the left or right of the one shown), the others in a row
+const Recent = memo(function Recent({ box, words, look, to, find, poster, name }) {
+  const { told, items } = box, count = told.length, what = `recently released ${words.all}`
+  const { i, pick, paused, props } = useCarousel(count)
+  const side = n => { const d = (n - i + count) % count; return d > count / 2 ? d - count : d }
+  return (
+    <Card look={look} data-box="recent" title="Recently released" rune="ᚾ" end={<All to={to} what={what} />}>
+      <Fill box={box} what={what} as="lead" count={2} empty={!count && 'Nothing new right now.'}>{() => <>
+        <div className="dv-lead" {...props}>
+          <div className="dv-tales">
+            {told.map((m, n) => (
+              <article key={m.key} className="dv-tale" style={{ '--side': side(n) }} data-on={n === i || undefined} inert={n !== i}>
+                <div className={`dv-scene${m.art?.isCover ? ' is-cover' : ''}`} aria-hidden="true">{m.art?.src && <img src={m.art.src} alt="" decoding="async" draggable="false" />}</div>
+                <div className="dv-words">
+                  <h3><Link to={m.to}>{m.title}</Link></h3>
+                  <p className="dv-facts"><Score m={m} as="span" className="is-score" /><span>{about(m)}</span><span>{m.genres.join(', ')}</span></p>
+                  {m.text && <p className="dv-text">{m.text}</p>}
+                </div>
+              </article>
+            ))}
+          </div>
+          {/* Said when it changes by hand, not as they turn by themselves */}
+          <p className="ip-sr" aria-live="polite">{paused ? told[i].title : ''}</p>
           <ol className="dv-ranks">
-            {top.map((t, i) => (
-              <li key={t.key}><button type="button" aria-pressed={t === m} aria-label={`${t.rank}. ${t.title}`} onClick={() => setAt(i)}>
-                <i>{t.rank}</i><Thumb image={poster(t, SIZES.rank)} look={look} /><span><b>{t.title}</b><small>{about(t)}</small></span>
+            {told.map((t, n) => (
+              <li key={t.key}><button type="button" aria-pressed={n === i} aria-label={`Show ${t.title}`} onClick={() => pick(n)}>
+                <Thumb image={poster(t, SIZES.rank)} look={look} /><span><b>{t.title}</b><small>{about(t)}</small></span>
               </button></li>
             ))}
           </ol>
         </div>
-        {rest.length > 0 && <Row items={rest} label={`More trending ${words.all}`} name={name} look={look} find={find} poster={poster} />}
+        {items.length > 0 && <Row items={items} label={`More ${what}`} name={name} look={look} find={find} poster={poster} />}
       </>}</Fill>
     </Card>
   )
@@ -149,15 +167,6 @@ const Explore = memo(function Explore({ box, words, look, find, poster }) {
   )
 })
 
-const Recent = memo(function Recent({ box, words, to, ...row }) {
-  const what = `recently released ${words.all}`
-  return (
-    <Card look={row.look} data-box="recent" title="Recently released" rune="ᚾ" end={<All to={to} what={what} />}>
-      <Fill box={box} what={what} as="row" count={8} empty={!box.items.length && 'Nothing new right now.'}>{() => <Row items={box.items} label="Recently released" {...row} />}</Fill>
-    </Card>
-  )
-})
-
 // ── Your own titles ─────────────────────────────────────────────────────────
 // What you're on, the newest first: covers like every other row, with your place under each
 function NowOn({ list, titles, realm, words, look, path, entryPoster, onEdit }) {
@@ -188,27 +197,42 @@ function NowOn({ list, titles, realm, words, look, path, entryPoster, onEdit }) 
   )
 }
 
-// The next seven days; a quiet week goes on with what comes after it
+// This week, Monday to Sunday: a button for each day, and what comes out on it.
+// Where there is room (beside Recently released) the days after it follow.
 function Week({ box, days, realm, words, look, entryPoster, onEdit }) {
   const { active, unit } = REALM_META[realm], Part = unit === 'chapters' ? 'Chapter' : 'Episode'
+  const [picked, setPicked] = useState(null) // today, until you choose
+  const at = picked ?? days.findIndex(d => d.today), any = days.some(d => d.items.length)
+  const next = days.slice(at + 1).find(d => d.items.length)
   return (
     <Card look={look} data-box="week" title="This week" rune="ᛃ" end={<All to={weekListPath(realm)} what={`${words.all} you follow`} />}>
-      <Fill box={box} what={box.of ? `this week’s ${unit}` : 'your list'} as="lines" count={6}>{() => <div className="dv-room is-week"><div>
-        {(!days.length || days[0].key === 'later') && <p className="ip-note">Nothing you’re {active.toLowerCase()} or planning comes out in the next seven days.</p>}
-        <ol className="dv-week">
+      <Fill box={box} what={box.of ? `this week’s ${unit}` : 'your list'} as="lines" count={6} empty={!any && `Nothing you’re ${active.toLowerCase()} or planning comes out this week.`}>{() => <>
+        <div className="dv-days" role="group" aria-label="Day">
           {days.map(d => (
-            <li key={d.key} className={d.today ? 'is-today' : undefined}>
-              <h3>{d.name}{d.date && <small>{d.date}</small>}</h3>
-              <ul>{d.items.map(t => (
-                <li key={`${t.entry._id}:${t.ep}`}><Mine className="dv-line" realm={realm} entry={t.entry} onEdit={onEdit}>
-                  <Thumb image={entryPoster(t.entry.coverImage, SIZES.line)} look={look} /><span><b>{t.entry.title}</b><small>{t.season > 1 && `Season ${t.season}, `}{t.season > 1 ? 'episode' : Part}{t.to ? `s ${t.ep}–${t.to}` : ` ${t.ep}`}{t.time && ` · ${t.time}`}{t.planned && ' · planned'}</small></span>
-                </Mine></li>
-              ))}</ul>
-            </li>
+            <button key={d.key} type="button" aria-pressed={d.key === at} className={d.today ? 'is-today' : undefined} onClick={() => setPicked(d.key)}
+              aria-label={`${d.name}${d.today ? ', today' : ''}: ${d.items.length || 'nothing'}`}>
+              <span>{d.name.slice(0, 3)}</span><b>{d.number}</b><i data-any={d.items.length > 0 || undefined} />
+            </button>
           ))}
-        </ol>
-        {days.length > 0 && box.note && <p className="ip-note dv-guess">{box.note}</p>}
-      </div></div>}</Fill>
+        </div>
+        <div className="dv-room is-week"><div key={at}>
+          <ol className="dv-week" aria-live="polite">
+            {days.slice(at).filter((d, i) => !i || d.items.length).map(d => (
+              <li key={d.key} className={d.today ? 'is-today' : undefined}>
+                <h3>{d.today ? 'Today' : d.name}<small>{d.date}</small></h3>
+                {!d.items.length && <p className="ip-note">Nothing of yours. {next && <button type="button" className="ip-link" onClick={() => setPicked(next.key)}>Next: {next.name}</button>}</p>}
+                <ul>{d.items.map(t => (
+                  <li key={`${t.entry._id}:${t.season}:${t.ep}`}><Mine className="dv-line" realm={realm} entry={t.entry} onEdit={onEdit}>
+                    <Thumb image={entryPoster(t.entry.coverImage, SIZES.line)} look={look} /><span><b>{t.entry.title}</b><small>{t.season > 1 && `Season ${t.season}, `}{t.season > 1 ? 'episode' : Part}{t.to ? `s ${t.ep}–${t.to}` : ` ${t.ep}`}{t.time && ` · ${t.time}`}{t.planned && ' · planned'}</small></span>
+                    {t.aired && <em>Out</em>}
+                  </Mine></li>
+                ))}</ul>
+              </li>
+            ))}
+          </ol>
+          {box.note && <p className="ip-note dv-guess">{box.note}</p>}
+        </div></div>
+      </>}</Fill>
     </Card>
   )
 }
@@ -263,7 +287,7 @@ export default function DashView({ realm, look, words, list, find, boxes, airing
   if (arrived.length) setTouched({ ...touched, ...Object.fromEntries(arrived.map(e => [e._id, lastTouched(e)])) })
   const titles = useMemo(() => onTheGo(entries, meta.active, touched).map(entry => {
     const behind = behindOf ? behindOf(entry) : null
-    const next = airing.of(entry).find(e => (e.timed ? e.at > now : !e.out))
+    const next = nextOf(airing.of(entry), now)
     const told = behind > 0 ? { text: `${behind} new chapter${behind === 1 ? '' : 's'}`, soon: true } : nextNote(next, now, meta.unit === 'chapters' ? 'Ch' : 'Ep')
     return { entry, place: placeOf(realm, entry), note: told }
   }), [entries, meta, realm, touched, airing, behindOf, now])
@@ -272,28 +296,32 @@ export default function DashView({ realm, look, words, list, find, boxes, airing
       const planned = entry.status === meta.plan
       return planned || entry.status === meta.active ? airing.of(entry).map(e => ({ ...e, entry, planned })) : []
     })
-    const week = weekDays(all, now), out = week.reduce((n, d) => n + d.items.length, 0)
-    const later = out < WEEK && laterOn(all, now, WEEK - out)
-    return later ? [...week, later] : week
+    return weekDays(all, now)
   }, [entries, meta, airing, now])
 
-  // No title twice: Trending leaves out what the slides show, and Recently released what either does
+  // No title twice: the slides, what's new on the big display, then the two rows
   const trending = useMemo(() => ({ ...boxes.trending, items: boxes.trending.items.slice(0, TREND).map((m, i) => ({ ...m, rank: i + 1 })) }), [boxes.trending])
-  const [slides, told] = useMemo(() => slidesOf(trending.items).map(items => ({ ...trending, items })), [trending])
+  const [slides, chart] = useMemo(() => slidesOf(trending.items), [trending])
+  const slideBox = useMemo(() => ({ ...trending, items: slides }), [trending, slides])
   const recent = useMemo(() => {
-    const seen = new Set(trending.items.map(m => m.key)), all = boxes.recent.items, fresh = all.filter(m => !seen.has(m.key))
-    return { ...boxes.recent, items: (fresh.length >= LINES ? fresh : all).slice(0, RECENT) }
-  }, [boxes.recent, trending])
+    const without = (items, taken) => { const keys = new Set(taken.map(m => m.key)); return items.filter(m => !keys.has(m.key)) }
+    const [told, rest] = toldOf(without(boxes.recent.items, slides))
+    return { ...boxes.recent, told, items: without(rest, trending.items).slice(0, RECENT) }
+  }, [boxes.recent, slides, trending])
+  const others = useMemo(() => {
+    const told = new Set(recent.told.map(m => m.key))
+    return { ...trending, items: chart.filter(m => !told.has(m.key)) }
+  }, [trending, chart, recent])
   const tab = name => `${path}?page=Archive&tab=${name}`
 
   return (
     <div className="dv ip yf" style={{ ...themeVars(C), '--ip-knot': knot(C.gold) }}>
       {!mine && <SignIn words={words} />}
       {note}
-      <Slides box={slides} {...sold} />
+      <Slides box={slideBox} {...sold} />
       <div className="dv-land">
         <div className={`dv-pair${mine ? '' : ' is-alone'}`}>
-          <Trending box={told} to={tab('trending')} name={`${path}:rail:trending`} {...sold} />
+          <Recent box={recent} to={tab('recent')} name={`${path}:rail:recent`} {...sold} />
           {mine && <Week box={list.state === 'ready' ? airing : list} days={days} {...own} />}
         </div>
         {mine && <div className="dv-now"><NowOn list={list} titles={titles} {...own} /></div>}
@@ -301,7 +329,7 @@ export default function DashView({ realm, look, words, list, find, boxes, airing
         <div className="dv-pair">
           <div className="dv-col">
             {boxes.liked && <Liked box={boxes.liked} entryPoster={entryPoster} look={look} poster={poster} />}
-            <Recent box={recent} to={tab('recent')} name={`${path}:rail:recent`} {...sold} />
+            <Trending box={others} to={tab('trending')} name={`${path}:rail:trending`} {...sold} />
             <Popular realm={realm} source={source} add={mine && list.state === 'ready' ? add : null} {...sold} />
           </div>
           <div className="dv-col">

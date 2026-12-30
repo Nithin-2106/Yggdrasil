@@ -26,8 +26,18 @@
 .dv-star { width: 13px; height: 13px; fill: var(--yf-gold); }
 
 .dv-lead { display: grid; grid-template-columns: minmax(0, 1fr) 272px; min-height: 356px; margin-bottom: 20px; border-radius: 3px; overflow: hidden; box-shadow: 0 0 0 1px var(--ip-black), 0 0 0 2px color-mix(in srgb, var(--yf-gold) 26%, transparent); background: var(--yf-bg); }
-.dv-tale { position: relative; display: flex; align-items: flex-end; min-width: 0; overflow: hidden; }
-.dv-scene { position: absolute; inset: 0; animation: dv-in .5s both; }
+.dv-lead { touch-action: pan-y; user-select: none; -webkit-user-select: none; }
+.dv-lead.is-dragged .dv-tales * { pointer-events: none; }
+/* side by side, the one shown in the middle; as tall as the tallest, so nothing below moves */
+.dv-tales { display: grid; min-width: 0; overflow: hidden; }
+.dv-tale {
+  grid-area: 1 / 1; position: relative; display: flex; align-items: flex-end; min-width: 0; overflow: hidden; visibility: hidden;
+  translate: calc(var(--side) * 100% + var(--drag, 0px)); transition: translate .65s cubic-bezier(.22, 1, .36, 1), visibility 0s .65s;
+}
+.dv-tale[data-on], .is-dragged .dv-tale { visibility: visible; transition-delay: 0s; }
+.is-dragged .dv-tale { transition: none; }
+@media (prefers-reduced-motion: reduce) { .dv-tale { transition: none; } }
+.dv-scene { position: absolute; inset: 0; }
 .dv-scene img { width: 100%; height: 100%; object-fit: cover; object-position: 60% 25%; }
 .dv-scene.is-cover img { object-position: 50% 20%; }
 @media (min-width: 768px) {
@@ -35,22 +45,19 @@
   .dv-scene.is-cover img { width: auto; margin-left: auto; -webkit-mask: linear-gradient(90deg, transparent, #000 45%); mask: linear-gradient(90deg, transparent, #000 45%); }
 }
 .dv-scene::after { content: ""; position: absolute; inset: 0; background: linear-gradient(0deg, var(--yf-bg) 6%, color-mix(in srgb, var(--yf-bg) 86%, transparent) 46%, color-mix(in srgb, var(--yf-bg) 12%, transparent) 88%), linear-gradient(90deg, color-mix(in srgb, var(--yf-bg) 66%, transparent), transparent 70%); }
-@keyframes dv-in { from { opacity: 0; } }
-.dv-words { position: relative; width: min(100%, 600px); padding: 24px; animation: dv-in .5s both; }
+.dv-words { position: relative; width: min(100%, 600px); padding: 24px; }
 .dv-words h3 { font: 700 clamp(22px, 2.1vw, 29px)/1.2 var(--ip-caps); color: var(--yf-text); text-wrap: balance; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 .dv .dv-facts { display: flex; flex-wrap: wrap; gap: 2px 14px; margin-top: 8px; font-size: 14px; color: var(--yf-muted); }
 .dv .dv-text { margin-top: 10px; font-size: 14.5px; line-height: 1.6; color: color-mix(in srgb, var(--yf-text) 82%, var(--yf-muted)); display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere; }
 .dv-facts .is-score { display: inline-flex; align-items: center; gap: 5px; font-weight: 600; color: var(--yf-gold); }
 .dv-ranks { display: grid; grid-auto-rows: 1fr; background: color-mix(in srgb, var(--yf-surface) 82%, var(--yf-bg)); border-left: 1px solid color-mix(in srgb, var(--yf-gold) 22%, transparent); }
 .dv-ranks li + li { border-top: 1px solid var(--ip-line); }
-.dv .dv-ranks button { position: relative; display: grid; grid-template-columns: 22px 38px minmax(0, 1fr); align-items: center; gap: 12px; width: 100%; height: 100%; min-height: 70px; padding: 6px 14px; text-align: left; }
-.dv-ranks i { font: 700 20px/1 var(--ip-head); text-align: center; color: var(--yf-dim); }
+.dv .dv-ranks button { position: relative; display: grid; grid-template-columns: 38px minmax(0, 1fr); align-items: center; gap: 12px; width: 100%; height: 100%; min-height: 70px; padding: 6px 14px; text-align: left; }
 .dv-ranks img { width: 38px; height: 55px; }
 .dv-ranks b, .dv-line b { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; font-size: 14px; font-weight: 600; line-height: 1.35; color: var(--yf-text); overflow-wrap: anywhere; }
 .dv :is(.dv-ranks, .dv-line, .dv-best, .dv-poster) small { display: block; font-size: 13px; line-height: 1.45; color: var(--yf-muted); }
 .dv .dv-ranks button:hover { background: rgba(255, 255, 255, .03); }
 .dv .dv-ranks [aria-pressed="true"] { background: linear-gradient(90deg, color-mix(in srgb, var(--yf-gold) 17%, transparent), transparent); }
-.dv-ranks [aria-pressed="true"] i { color: var(--yf-gold); }
 .dv-ranks [aria-pressed="true"]::before { content: ""; position: absolute; left: -5px; top: 50%; width: 9px; height: 9px; transform: translateY(-50%) rotate(45deg); background: var(--yf-gold); }
 .dv .dv-ranks button:focus-visible { outline-offset: -3px; }
 
@@ -97,7 +104,21 @@
   .dv-lines.is-tall .dv-thumb { width: auto; height: min(100cqh - 14px, 190px); aspect-ratio: 2 / 3; }
 }
 /* the week: a rope, with a knot for each day */
+.dv-days { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); margin-bottom: 14px; border-block: 1px solid var(--ip-line); }
+.dv .dv-days button { position: relative; display: grid; justify-items: center; align-content: center; gap: 4px; min-height: 70px; padding: 6px 0; color: var(--yf-muted); }
+.dv .dv-days button + button { border-left: 1px solid var(--ip-line); }
+.dv-days span { font-size: 12.5px; line-height: 1.2; }
+.dv-days b { font: 700 16px/1.15 system-ui, sans-serif; color: var(--yf-text); }
+/* a knot under each day that has something */
+.dv-days i { width: 6px; height: 6px; transform: rotate(45deg); }
+.dv-days [data-any] { background: color-mix(in srgb, var(--yf-gold) 75%, #1d140b); }
+.dv-days .is-today :is(span, b) { color: var(--yf-gold); }
+.dv .dv-days button:hover { background: rgba(255, 255, 255, .04); }
+.dv .dv-days [aria-pressed="true"] { background: linear-gradient(0deg, color-mix(in srgb, var(--yf-gold) 20%, transparent), transparent 85%); }
+.dv-days [aria-pressed="true"]::after { content: ""; position: absolute; inset: auto 0 -1px; height: 2px; background: var(--yf-gold); }
+.dv .dv-days button:focus-visible { outline-offset: -3px; }
 .dv-week { position: relative; }
+.dv-week .ip-note { margin: 2px 0 8px; font-size: 14px; }
 .dv-week::before { content: ""; position: absolute; left: 5px; top: 12px; bottom: 30px; width: 3px; border-radius: 2px; background: repeating-linear-gradient(155deg, color-mix(in srgb, var(--yf-gold) 52%, #1d140b) 0 4px, #1d140b 4px 6px); }
 .dv-week > li { position: relative; padding: 0 0 8px 27px; }
 .dv-week > li::before { content: ""; position: absolute; left: 0; top: 6px; width: 13px; height: 13px; box-sizing: border-box; transform: rotate(45deg); border: 2px solid color-mix(in srgb, var(--yf-gold) 62%, #1d140b); background: var(--yf-surface); }
@@ -218,12 +239,13 @@
   .dv-land { display: flex; flex-direction: column; align-items: stretch; gap: 18px; margin-top: 18px; }
   .dv-pair, .dv-col { display: contents; }
   .dv-land > *, .dv-pair > *, .dv-col > * { order: 10; min-width: 0; }
-  .dv [data-box="trending"] { order: 0; }
+  .dv [data-box="recent"] { order: 0; }
   .dv-land > .dv-now { order: 1; }
   .dv [data-box="week"] { order: 2; }
+  .dv-week > li + li { display: none; }
   .dv-land > .dv-ten { order: 3; margin-top: 10px; }
   .dv [data-box="liked"] { order: 4; }
-  .dv [data-box="recent"] { order: 5; }
+  .dv [data-box="trending"] { order: 5; }
   .dv [data-box="soon"] { order: 6; }
   .dv [data-box="added"] { order: 7; }
   .dv [data-box="popular"] { order: 8; }
@@ -232,7 +254,11 @@
   .dv .dv-line { min-height: 62px; }
   .dv .dv-text { display: none; }
 }
-@media (max-width: 1023px) { .dv-slides { margin-top: 16px; } }
+@media (max-width: 1023px) {
+  .dv-slides { margin-top: 16px; }
+  /* (the arrows are in the ornament's top right corner) */
+  .dv-slides > span { clip-path: polygon(0 0, 50% 0, 50% 50%, 100% 50%, 100% 100%, 0 100%); }
+}
 @media (max-width: 767px) {
   .dv { --dv-gap: 12px; }
   .dv-lead { display: flex; flex-direction: column; min-height: 0; margin-bottom: 16px; }
@@ -249,7 +275,7 @@
   .dv-ranks { grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); grid-auto-rows: auto; border-left: 0; border-top: 1px solid color-mix(in srgb, var(--yf-gold) 22%, transparent); }
   .dv-ranks li + li { border-top: 0; border-left: 1px solid var(--ip-line); }
   .dv .dv-ranks button { display: flex; justify-content: center; min-height: 0; padding: 9px 4px; }
-  .dv .dv-ranks button > span:last-child, .dv-ranks i { display: none; }
+  .dv .dv-ranks button > span:last-child { display: none; }
   .dv-ranks .dv-thumb { width: 100%; max-width: 50px; aspect-ratio: 2 / 3; opacity: .6; }
   .dv-ranks :is(img, .dv-bare) { width: 100%; height: 100%; }
   .dv-ranks [aria-pressed="true"] .dv-thumb { opacity: 1; }

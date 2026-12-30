@@ -1,14 +1,14 @@
 // When your anime air, for Alfheim's Dashboard
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { weekStart } from '../../../utils/week'
 import { fetchAiring } from '../alfheimQueries'
 
-const DAY = 24 * 60 * 60 * 1000
 const PAUSE = 1500 // titles added one after another are asked about together
 const NONE = []
 
 /**
  * The airing schedule for titles you're watching or plan to watch, in one
- * AniList request: { state, retry, of(entry) → its next episodes }. A new set
+ * AniList request: { state, retry, of(entry) → its episodes from Monday on }. A new set
  * of titles keeps showing the last schedule until its own arrives.
  */
 export function useAiring(anime, enabled) {
@@ -35,8 +35,8 @@ export function useAiring(anime, enabled) {
 
   const map = key ? state.map : null
   const of = useCallback(entry => {
-    // What came out earlier today still belongs to today
-    return (map?.get(Number(entry.anilistId)) || NONE).filter(e => e.airingAt > Date.now() - DAY).map(e => ({ ep: e.episode, at: e.airingAt, timed: true }))
+    const monday = weekStart(Date.now())
+    return (map?.get(Number(entry.anilistId)) || NONE).filter(e => e.airingAt >= monday).map(e => ({ ep: e.episode, at: e.airingAt, timed: true }))
   }, [map])
   const failed = !!key && state.key === key && state.error
   const retry = useCallback(() => { setState(s => ({ ...s, error: false })); setRetryKey(k => k + 1) }, [])

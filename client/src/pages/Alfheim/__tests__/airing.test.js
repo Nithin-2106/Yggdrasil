@@ -21,7 +21,7 @@ describe('fetchAiring', () => {
     expect(map.get(1)[0].airingAt).toBe(NOW - 5 * 3600000)
     const { ids, from, to } = ask.mock.calls[0][1]
     expect(ids).toEqual([1, 2, 3])
-    expect([from, to]).toEqual([new Date(2026, 11, 29).getTime() / 1000 - 1, new Date(2027, 0, 5).getTime() / 1000])
+    expect([from, to]).toEqual([new Date(2026, 11, 28).getTime() / 1000 - 1, new Date(2027, 0, 4).getTime() / 1000])
   })
   it('asks about a long list in one question, and on for a week of more than fifty', async () => {
     ask.mockResolvedValueOnce({ week: { pageInfo: { hasNextPage: true }, airingSchedules: [on(1, 1, 1)] }, later: { airingSchedules: [] } })

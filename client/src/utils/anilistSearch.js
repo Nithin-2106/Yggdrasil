@@ -154,7 +154,7 @@ const randomOf = list => list[Math.floor(Math.random() * list.length)]
 const withCover = list => (list || []).filter(item => getCover(item) !== '')
 
 export async function fetchMangaDashboard() {
-  return withCache('anilist:manga:dashboard:v5', TTL_DASHBOARD, async () => {
+  return withCache('anilist:manga:dashboard:v6', TTL_DASHBOARD, async () => {
     const vars = { genre: randomOf(EXPLORE_GENRES), country: randomOf(EXPLORE_COUNTRIES) }
     EXPLORE_SLICES.forEach((s, i) => { vars[`p${i}`] = Math.floor(Math.random() * s.pages) + 1 })
     const since = new Date()
@@ -171,7 +171,7 @@ export async function fetchMangaDashboard() {
           media(${rail}, status_not: NOT_YET_RELEASED, sort: [TRENDING_DESC]) { ${MEDIA_FIELDS} bannerImage description(asHtml: false) }
         }
         recent: Page(page: 1, perPage: ${RAIL_COUNT}) {
-          media(${rail}, status_not: NOT_YET_RELEASED, startDate_greater: $since, sort: [POPULARITY_DESC]) { ${MEDIA_FIELDS} }
+          media(${rail}, status_not: NOT_YET_RELEASED, startDate_greater: $since, sort: [POPULARITY_DESC]) { ${MEDIA_FIELDS} bannerImage description(asHtml: false) }
         }
         soon: Page(page: 1, perPage: 24) {
           media(${rail}, status: NOT_YET_RELEASED, sort: [POPULARITY_DESC]) { ${MEDIA_FIELDS} }
@@ -183,7 +183,7 @@ export async function fetchMangaDashboard() {
 
     const trending = tellFirst(withCover(data.trending?.media))
     // (a re-listed older title can slip through AniList's date filter)
-    const recent = withCover(data.recent?.media).filter(m => (m.startDate?.year || 0) >= since.getFullYear())
+    const recent = tellFirst(withCover(data.recent?.media).filter(m => (m.startDate?.year || 0) >= since.getFullYear()))
 
     // Explore leaves out what the rails above it already show
     const seen = new Set([...trending, ...recent].map(item => item.id))

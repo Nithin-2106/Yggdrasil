@@ -14,8 +14,8 @@ describe('a series’ next episodes', () => {
 
   it('are all of this week’s, not only the next', async () => {
     net.tv.mockResolvedValue({ seasons, last_episode_to_air: ep(7, '2026-12-29'), next_episode_to_air: ep(8, '2026-12-30') })
-    net.get.mockResolvedValue({ episodes: [ep(6, '2026-12-23'), ep(7, '2026-12-29'), ep(8, '2026-12-30'), ep(9, '2027-01-05'), ep(10, null)] })
-    expect((await fetchEpisodes(1)).map(e => e.ep)).toEqual([7, 8, 9])
+    net.get.mockResolvedValue({ episodes: [ep(5, '2026-12-27'), ep(6, '2026-12-28'), ep(7, '2026-12-29'), ep(8, '2026-12-30'), ep(9, '2027-01-03'), ep(10, null)] })
+    expect((await fetchEpisodes(1)).map(e => e.ep)).toEqual([6, 7, 8, 9])
   })
   it('need no season when nothing is out this week, and do without one that can’t be read', async () => {
     net.tv.mockResolvedValue({ seasons, last_episode_to_air: ep(7, '2026-12-01'), next_episode_to_air: ep(8, '2027-02-01') })

@@ -11,6 +11,7 @@ import './Yggdrasil.css'
 // Asgard (bifrost/); "Cross the Bifröst" flies over it and through the door to
 // page 2, the great hall inside (hall/), where four carved doors open onto the
 // realms. Choosing one walks through its door, then routes into the realm.
+// A click anywhere skips either journey.
 
 const REALMS = [
   { id: 'alfheim', name: 'Alfheim', subtitle: 'Anime', path: '/alfheim', glow: '#8dffd0', description: 'Where spirits dance between worlds' },
@@ -53,6 +54,7 @@ export default function Yggdrasil() {
   const warmHall = useCallback(() => setHallWanted(true), [])
   useEffect(() => { const t = setTimeout(warmHall, 6000); return () => clearTimeout(t) }, [warmHall])
   const [diving, setDiving] = useState(false)
+  const [skipped, setSkipped] = useState(false) // the flight was cut short: no fade either
   const [entering, setEntering] = useState(null) // the realm being walked into
 
   const bridgeRef = useRef(null)
@@ -63,6 +65,20 @@ export default function Yggdrasil() {
   const timers = useRef([])
 
   const later = useCallback((fn, ms) => { timers.current.push(setTimeout(fn, ms)) }, [])
+  // An animation on the way in: `done` runs when it ends, or when a click ends it early
+  const playing = useRef(null)
+  const play = (ms, done, step = {}) => {
+    const p = { ...step, since: performance.now(), end: skipped => { if (playing.current === p) { playing.current = null; done(skipped) } } }
+    playing.current = p
+    later(() => p.end(false), ms)
+  }
+  const onClickCapture = e => {
+    const p = playing.current
+    // (the second half of a double click on the way in isn't a wish to skip it)
+    if (!p || performance.now() - p.since < 300) return
+    if (!p.through) { e.preventDefault(); e.stopPropagation() }
+    p.end(true)
+  }
   useEffect(() => () => timers.current.forEach(clearTimeout), [])
 
   const cross = () => {
@@ -71,17 +87,25 @@ export default function Yggdrasil() {
     warmHall()
     setDiving(true)
     const flight = bridgeRef.current?.dive() ?? 0
-    later(() => {
+    const arrive = skipped => {
+      busy.current = false
+      if (skipped) later(() => hallRef.current?.skip(), 0) // once the hall is on
+      focusWhenShown(realmTitleRef)
+    }
+    play(flight, skipped => {
       setPhase('realms')
       setDiving(false)
-      later(() => { busy.current = false; focusWhenShown(realmTitleRef) }, 700)
-    }, flight)
+      setSkipped(skipped)
+      if (skipped) arrive(true)
+      else play(700, arrive, { through: true }) // the doors show: a click also opens one
+    })
   }
 
   const backToBridge = useCallback(() => {
     if (busy.current) return
     busy.current = true
     bridgeRef.current?.reset()
+    setSkipped(false)
     setPhase('bridge')
     later(() => { busy.current = false; focusWhenShown(enterRef) }, 700)
   }, [later, setPhase])
@@ -99,11 +123,11 @@ export default function Yggdrasil() {
     const walk = hallRef.current?.enter(i) ?? 0
     if (!walk) { navigate(realm.path); return }
     setEntering(realm)
-    later(() => navigate(realm.path), walk + 350)
+    play(walk + 350, () => navigate(realm.path))
   }
 
   return (
-    <div className={`ygg${diving ? ' is-diving' : ''}${entering ? ' is-entering' : ''}`} data-phase={phase}>
+    <div className={`ygg${diving ? ' is-diving' : ''}${entering ? ' is-entering' : ''}${skipped ? ' is-skipped' : ''}`} data-phase={phase} onClickCapture={onClickCapture}>
       <Bifrost sceneRef={bridgeRef} active={phase === 'bridge'} />
 
       <div className="ygg-profile">

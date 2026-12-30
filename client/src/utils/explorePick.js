@@ -196,8 +196,8 @@ export function recallExplore(saved, pool, count = EXPLORE_COUNT, opts = {}) {
   return { items: next, seen: new Set([...fill.seen, ...keptIds]) }
 }
 
-// The Dashboard tells ten trending titles in full (the slides, which need a
-// wide picture, and the box after them), all from the first of the list: the
-// others are kept without their words and banner
+// The Dashboard tells five trending and five new titles in full, with a wide
+// picture, from the first of each list: the others are kept without their words
+// and banner
 const TOLD = 20
 export const tellFirst = list => list.map((m, i) => (i < TOLD ? m : { ...m, bannerImage: undefined, description: undefined }))

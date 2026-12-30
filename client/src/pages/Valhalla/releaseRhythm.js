@@ -1,5 +1,7 @@
 // How often a manga's chapters come out, and when the next is due (no React
 // or network here)
+import { weekEnd, weekStart } from '../../utils/week'
+
 const DAY = 24 * 60 * 60 * 1000
 const dayOf = iso => { const [y, m, d] = iso.split('-').map(Number); return new Date(y, m - 1, d) }
 const between = (a, b) => Math.round((dayOf(b) - dayOf(a)) / DAY)
@@ -28,20 +30,22 @@ export function rhythmOf(releases) {
 }
 
 /**
- * What is out today and what is due next: [{ ep, at, out | guess }]. A day that
- * went by without a chapter moves on to the next in its rhythm; one long
- * overdue is on a break, and nothing is expected.
+ * What came out this week and what is due: [{ ep, at, out | guess }], as far as
+ * Sunday, and always the next one. A day that went by without a chapter moves
+ * on to the next in its rhythm; one long overdue is on a break, and nothing is
+ * expected.
  */
-export function nextRelease({ latest, last, gap }, now = Date.now()) {
+export function releasesOf({ latest, last, gap }, now = Date.now()) {
   if (!last || !(latest > 0)) return []
-  const today = new Date(now)
-  today.setHours(0, 0, 0, 0)
-  const since = Math.round((today - dayOf(last)) / DAY)
-  if (since > Math.max(gap * 3, 21)) return []
-  const due = dayOf(last)
+  const from = dayOf(last), list = from.getTime() >= weekStart(now) ? [{ ep: latest, at: from.getTime(), out: true }] : []
+  const since = Math.round((new Date(now).setHours(0, 0, 0, 0) - from) / DAY)
+  if (since > Math.max(gap * 3, 21)) return list
+  const due = new Date(from), end = weekEnd(now)
   due.setDate(due.getDate() + gap * Math.max(1, Math.ceil(since / gap)))
-  return [
-    ...(since === 0 ? [{ ep: latest, at: today.getTime(), out: true }] : []),
-    { ep: Math.floor(latest) + 1, at: due.getTime(), guess: true },
-  ]
+  let ep = Math.floor(latest)
+  do {
+    list.push({ ep: ++ep, at: due.getTime(), guess: true })
+    due.setDate(due.getDate() + gap)
+  } while (due.getTime() < end)
+  return list
 }

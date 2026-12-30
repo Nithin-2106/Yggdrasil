@@ -1,10 +1,10 @@
-// When a series' next episodes are out, from TMDB (no React here)
+// When a series' episodes are out, from TMDB (no React here)
 import { withCache } from '../../../utils/apiCache'
 import { fetchTvSlim, safeFetch } from '../../../utils/tmdbSearch'
+import { weekEnd, weekStart } from '../../../utils/week'
 import { kindOf } from '../entryShared'
 
 const HOUR = 60 * 60 * 1000
-const DAYS = 7
 const MOST = 200 // series asked about: a list can plan more than TMDB answers in a minute
 
 /** What you're watching, then the series you planned last: their TMDB ids. */
@@ -18,16 +18,13 @@ const dayOf = e => {
   const [y, m, d] = (e?.air_date || '').split('-').map(Number)
   return y && m && d ? new Date(y, m - 1, d).getTime() : null
 }
-const morning = now => new Date(now).setHours(0, 0, 0, 0)
-/** Midnight, a week from this morning. */
-export const weekEnd = now => { const d = new Date(morning(now)); return d.setDate(d.getDate() + DAYS) }
 
-/** TMDB's episodes as [{ ep, season, at }], from today on, the soonest first and none twice. */
+/** TMDB's episodes as [{ ep, season, at }], from this Monday on, the soonest first and none twice. */
 export function upcoming(episodes, now) {
   const seen = new Map()
   for (const e of episodes) {
     const at = dayOf(e)
-    if (at == null || at < morning(now)) continue
+    if (at == null || at < weekStart(now)) continue
     const key = `${e.season_number}:${e.episode_number}`
     if (!seen.has(key)) seen.set(key, { ep: e.episode_number, season: e.season_number, at, timed: false })
   }
@@ -40,7 +37,7 @@ const fetchSeason = (id, n) => withCache(`tmdb:season-days:${id}:${n}`, 6 * HOUR
 })
 
 /**
- * A series' episodes from today on. TMDB names only the last and the next one;
+ * A series' episodes from this Monday on. TMDB names only the last and the next one;
  * when either is out this week its season is read too, as many series have two
  * or more a week.
  */

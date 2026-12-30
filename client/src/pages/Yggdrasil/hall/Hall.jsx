@@ -6,7 +6,7 @@ const measure = () => layout(window.innerWidth, window.innerHeight)
 
 // Page 2: the canvas and, over its four doors, the realm buttons. The drawing
 // code loads by itself once `wanted`; the buttons work without it. sceneRef
-// gets the running scene: enter(i).
+// gets the running scene: enter(i), skip().
 export default function Hall({ realms, sceneRef, wanted, active, onChoose }) {
   const canvasRef = useRef(null)
   const activeRef = useRef(active)

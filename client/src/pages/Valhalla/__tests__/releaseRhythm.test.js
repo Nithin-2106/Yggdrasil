@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { nextRelease, rhythmOf } from '../releaseRhythm'
+import { releasesOf, rhythmOf } from '../releaseRhythm'
 
 const rel = (chapter, date) => ({ chapter, date })
 const at = day => new Date(2026, 11, day, 15).getTime()
@@ -19,19 +19,23 @@ describe('rhythmOf', () => {
   })
 })
 
-describe('nextRelease', () => {
+describe('releasesOf', () => {
   const weekly = { latest: 12, last: '2026-12-10', gap: 7 }
   it('is due one gap after the last, and moves on when a day is missed', () => {
-    expect(told(nextRelease(weekly, at(12)))).toEqual([[13, 17, 'guess']])
-    expect(told(nextRelease(weekly, at(17)))).toEqual([[13, 17, 'guess']])
-    expect(told(nextRelease(weekly, at(18)))).toEqual([[13, 24, 'guess']])
+    expect(told(releasesOf(weekly, at(14)))).toEqual([[13, 17, 'guess']])
+    expect(told(releasesOf(weekly, at(17)))).toEqual([[13, 17, 'guess']])
+    expect(told(releasesOf(weekly, at(18)))).toEqual([[13, 24, 'guess']])
   })
-  it('also tells what came out today', () => {
-    expect(told(nextRelease({ ...weekly, latest: 12.5 }, at(10)))).toEqual([[12.5, 10, 'out'], [13, 17, 'guess']])
+  it('also tells what came out this week', () => {
+    expect(told(releasesOf(weekly, at(12)))).toEqual([[12, 10, 'out'], [13, 17, 'guess']])
+    expect(told(releasesOf({ ...weekly, latest: 12.5 }, at(10)))).toEqual([[12.5, 10, 'out'], [13, 17, 'guess']])
+  })
+  it('goes on to Sunday for one with several a week', () => {
+    expect(told(releasesOf({ latest: 40, last: '2026-12-15', gap: 2 }, at(16)))).toEqual([[40, 15, 'out'], [41, 17, 'guess'], [42, 19, 'guess']])
   })
   it('expects nothing of a title on a break, or an unknown one', () => {
-    expect(nextRelease({ ...weekly, last: '2026-12-01' }, at(31))).toEqual([])
-    expect(nextRelease({ latest: 12 }, at(1))).toEqual([])
-    expect(nextRelease({ latest: null, last: '2026-12-10', gap: 7 }, at(12))).toEqual([])
+    expect(releasesOf({ ...weekly, last: '2026-12-01' }, at(31))).toEqual([])
+    expect(releasesOf({ latest: 12 }, at(1))).toEqual([])
+    expect(releasesOf({ latest: null, last: '2026-12-10', gap: 7 }, at(12))).toEqual([])
   })
 })

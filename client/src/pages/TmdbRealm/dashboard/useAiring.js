@@ -1,14 +1,15 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { mapLimit } from '../../../utils/tmdbSearch'
 import { kindOf } from '../entryShared'
-import { fetchEpisodes, followedIds, weekEnd } from './airingEpisodes'
+import { weekEnd } from '../../../utils/week'
+import { fetchEpisodes, followedIds } from './airingEpisodes'
 
 const NONE = []
 
 /**
  * When the series you're watching or plan to watch are out, asked at most
  * four at a time and kept for the browser session:
- * { state, retry, of(entry) → its episodes from today on }. `state` is
+ * { state, retry, of(entry) → its episodes from Monday on }. `state` is
  * 'loading' until an episode for this week is found or all have answered,
  * 'error' when some couldn't be asked and there is none to show.
  */

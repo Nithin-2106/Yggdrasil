@@ -352,6 +352,9 @@ function filterMedia(args) {
     const off = sortOffset(args.sort) % Math.max(1, list.length)
     list = [...list.slice(off), ...list.slice(0, off)]
   }
+  // Asked for what began lately, the made-up titles began this month
+  const today = new Date(), ago = today.getFullYear() * 10000 - 10000
+  if (args.startDate_greater > ago && args.startDate_lesser == null) list = list.map(m => ({ ...m, startDate: { year: today.getFullYear(), month: today.getMonth() + 1, day: 1 } }))
   return list
 }
 
@@ -377,7 +380,7 @@ function page(pageArgs) {
     staff: ({ search, id_in } = {}) => paged(PEOPLE.map((_, k) => staff(STAFF_BASE + k + 1))
       .filter(s => (!search || norm(s.name.full).includes(norm(search))) && (!id_in || id_in.includes(s.id)))),
     airingSchedules: ({ mediaId_in = [], airingAt_greater = 0, airingAt_lesser = Infinity } = {}) => paged(filterMedia({ id_in: mediaId_in, type: 'ANIME' })
-      .map(m => m.nextAiringEpisode).filter(e => e && e.airingAt > airingAt_greater && e.airingAt < airingAt_lesser)
+      .flatMap(m => [m.status === 'RELEASING' && { id: m.id * 100 + 50, episode: 4, airingAt: now() - 60, mediaId: m.id }, m.nextAiringEpisode]).filter(e => e && e.airingAt > airingAt_greater && e.airingAt < airingAt_lesser)
       .sort((a, b) => a.airingAt - b.airingAt)),
     recommendations: () => paged([]),
     reviews: () => paged([]),

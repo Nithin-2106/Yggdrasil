@@ -42,6 +42,19 @@ test('the way in works on a device that cannot draw the scene', async ({ page })
   await expect(page.getByRole('region', { name: 'Choose a realm' }).getByRole('heading', { level: 2 })).toBeFocused()
 })
 
+test('a click while walking into a realm goes straight there', async ({ page }) => {
+  await page.goto('/')
+  await page.getByRole('button', { name: 'Cross the Bifröst' }).click()
+  const chooser = page.getByRole('region', { name: 'Choose a realm' })
+  await expect(chooser.getByRole('heading', { level: 2 })).toBeFocused()
+  await expect(chooser.locator('.ygg-doors[data-ready="true"]')).toBeAttached()
+  await chooser.getByRole('button', { name: /^Midgard, / }).click()
+  // (a device too slow for the walk is there already)
+  await page.waitForTimeout(400)
+  if (await page.locator('.ygg.is-entering').count()) await page.mouse.click(20, 400)
+  await expect(page).toHaveURL(/\/midgard$/, { timeout: 1500 })
+})
+
 for (const realm of REALMS) {
   test(`realm chooser reaches the ${realm.name} dashboard`, async ({ page }) => {
     await page.goto('/')

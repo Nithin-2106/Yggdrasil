@@ -72,31 +72,36 @@
 .ygg-hero-dot span { width: 8px; height: 8px; transform: rotate(45deg); background: rgba(255, 255, 255, .3); transition: background .3s; }
 .ygg-hero-dot[aria-current="true"] span { width: 11px; height: 11px; background: rgb(var(--hero-gold)); }
 
+/* (in the dots' place on a phone) */
+.ygg-hero-count { display: none; min-width: 34px; text-align: center; font-size: 14px; font-weight: 600; font-variant-numeric: tabular-nums; color: var(--hero-text); }
+
 @keyframes ygg-hero-fade { from { opacity: 0; } to { opacity: 1; } }
 @keyframes ygg-hero-in { from { opacity: 0; transform: translateX(calc(var(--dir, 1) * 46px)); } to { opacity: 1; transform: none; } }
 @keyframes ygg-hero-shimmer { 0% { background-position: 200% 0; } 100% { background-position: -200% 0; } }
 
-/* Phones and tablets: the picture in its own band across the top, hardly
-   cropped, the poster hanging over its edge beside the title (no summary) */
+/* Phones and tablets: the picture fills it, the poster and the words along its
+   foot, the arrows in its corner (no summary) */
 @media (max-width: 1023px) {
-  .ygg-hero { --band: clamp(150px, 46vw, 330px); height: calc(var(--band) + 150px); }
-  .ygg-hero-bg { inset: 0 0 auto; height: var(--band); }
-  .ygg-hero-shade { inset: 0 0 auto; height: var(--band); background: linear-gradient(0deg, var(--hero-surface), rgba(var(--hero-bg), .28) 42%, transparent 72%); }
-  .ygg-hero-body { inset: auto 0 0; height: 204px; padding: 0 16px 46px; grid-template-columns: 104px minmax(0, 1fr); grid-template-rows: 156px; column-gap: 16px; align-items: start; }
+  .ygg-hero { height: clamp(320px, 54vw, 430px); }
+  .ygg-hero-bg img { object-position: center 30%; }
+  .ygg-hero-shade { background: linear-gradient(0deg, rgba(var(--hero-bg), .97) 4%, rgba(var(--hero-bg), .8) 36%, rgba(var(--hero-bg), .2) 72%, rgba(var(--hero-bg), .1)); }
+  .ygg-hero-body { inset: auto 0 0; padding: 0 16px 18px; grid-template-columns: 112px minmax(0, 1fr); grid-template-rows: 168px; column-gap: 16px; align-items: end; }
   .ygg-hero-poster { grid-row: 1; }
-  .ygg-hero-text { align-self: end; }
-  .ygg-hero-title { margin: 4px 0 6px !important; font-size: 20px; line-height: 1.22; }
-  .ygg-hero-genres { margin-top: 8px; }
+  .ygg-hero-eyebrow { font-size: 12.5px; }
+  .ygg-hero-title { margin: 5px 0 7px !important; font-size: 22px; line-height: 1.22; }
+  .ygg-hero-meta { color: color-mix(in srgb, var(--hero-text) 78%, var(--hero-muted)); }
+  .ygg-hero-genres { margin-top: 10px; }
   .ygg-hero-syn { display: none; }
-  .ygg-hero-ctrl { left: 0; right: 0; bottom: 2px; justify-content: center; }
-  .ygg-hero-ctrl > button { display: none; }
-  .ygg-hero-dot { width: 34px; height: 44px; }
+  .ygg-hero-ctrl { top: 12px; right: 14px; bottom: auto; gap: 0; height: 44px; }
+  .ygg-hero-ctrl::before { content: ""; position: absolute; inset: 4px 0; z-index: -1; border-radius: 4px; background: rgba(var(--hero-bg), .78); border: 1px solid rgba(var(--hero-gold), .3); }
+  .ygg-hero-ctrl > button { width: 44px; height: 44px; background: none; border: 0; }
+  .ygg-hero-dots { display: none; }
+  .ygg-hero-count { display: block; }
 }
 @media (min-width: 600px) and (max-width: 1023px) {
-  .ygg-hero-body { padding: 0 24px 46px; }
-  .ygg-hero-title { font-size: 25px; }
+  .ygg-hero-body { padding: 0 24px 24px; grid-template-columns: 140px minmax(0, 1fr); grid-template-rows: 210px; column-gap: 22px; }
+  .ygg-hero-title { font-size: 27px; }
 }
-@media (max-width: 359px) { .ygg-hero-body { grid-template-columns: 96px minmax(0, 1fr); column-gap: 12px; padding-inline: 13px; } }
 
 @media (prefers-reduced-motion: reduce) {
   .ygg-hero-bg, .ygg-hero-body, .ygg-hero-skeleton { animation: none; }

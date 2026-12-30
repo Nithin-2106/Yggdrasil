@@ -5,6 +5,7 @@
 // memory only: the id lists come from a personal list, so nothing is
 // written to localStorage.
 import { anilistFetchCached, isOffered } from '../../utils/anilistClient'
+import { weekEnd, weekStart } from '../../utils/week'
 
 const CARD_FIELDS = `
   id
@@ -19,15 +20,14 @@ const CARD_FIELDS = `
 `
 
 const PER_PAGE = 50
-const WEEK = 7 * 24 * 60 * 60 // seconds
 const TTL_AIRING = 15 * 60 * 1000
 const TTL_RECS   = 60 * 60 * 1000
 
 const WEEK_PAGES = 4 // of fifty episodes
 
 /**
- * When the given AniList ids air: from this morning to a week ahead, then the
- * nearest fifty after that. Resolves to a Map of id → [{ episode, airingAt }]
+ * When the given AniList ids air: all of this week, Monday to Sunday, then the
+ * nearest fifty after it. Resolves to a Map of id → [{ episode, airingAt }]
  * (in ms, the soonest first); titles with nothing scheduled are left out. The
  * whole list goes into one question, however long it is. Rejects when AniList
  * can't be reached.
@@ -36,10 +36,7 @@ export async function fetchAiring(ids) {
   const unique = [...new Set(ids.map(Number).filter(n => n > 0))].sort((a, b) => a - b)
   const out = new Map()
   if (!unique.length) return out
-  // The day's edges, not the hour, so the answer can be kept
-  const morning = new Date()
-  morning.setHours(0, 0, 0, 0)
-  const from = morning.getTime() / 1000 - 1, to = from + WEEK + 1
+  const now = Date.now(), from = weekStart(now) / 1000 - 1, to = weekEnd(now) / 1000
   const query = (page, later) => `
     query ($ids: [Int], $from: Int, $to: Int) {
       week: Page(page: ${page}, perPage: ${PER_PAGE}) {

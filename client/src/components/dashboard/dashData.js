@@ -3,6 +3,7 @@
 import { filmWord, REALM_META } from '../featureTheme'
 import { isFilm } from '../mylist/listModel'
 import { lastTouched } from './dashKit'
+import { weekStart } from '../../utils/week'
 import { shortDate, startsText } from '../../utils/releaseDates'
 
 const DAY_MS = 24 * 60 * 60 * 1000
@@ -27,6 +28,16 @@ export function slidesOf(items) {
   return [slides, rest.length > 1 ? rest : items]
 }
 
+/**
+ * The big display's titles and the others: the first five with a wide picture,
+ * made up to five with ones that have only a cover.
+ */
+export function toldOf(items) {
+  const wide = items.filter(m => m.art && !m.art.isCover)
+  const told = [...wide, ...items.filter(m => !wide.includes(m))].slice(0, SLIDES)
+  return [told, items.filter(m => !told.includes(m))]
+}
+
 // ── What comes next ─────────────────────────────────────────────────────────
 /**
  * A title's next episode, { ep, season?, at (ms), timed: whether the hour is
@@ -41,34 +52,29 @@ export function nextNote(next, now, unit = 'Ep') {
   return { text: `${next.season > 1 ? `S${next.season} ` : ''}${unit} ${next.ep} ${next.guess ? `expected ${when.replace('on ', '')}` : when}`, soon: days === 0 }
 }
 
-/**
- * The next seven days' episodes, [{ ep, at, timed, planned, … }], day by day; days with none
- * are left out. Several of a title on one day are one line, `to` the last of them.
- */
-export function weekDays(episodes, now) {
-  const days = new Map()
-  for (const e of [...episodes].sort((a, b) => a.at - b.at || !!a.planned - !!b.planned)) {
-    const n = daysUntil(e.at, now)
-    if (n < 0 || n > 6) continue
-    if (!days.has(n)) days.set(n, { key: n, today: n === 0, name: n === 0 ? 'Today' : n === 1 ? 'Tomorrow' : weekday(e.at), date: dayMonth(e.at), items: [] })
-    const { items } = days.get(n), same = e.entry && items.find(i => i.entry === e.entry && i.season === e.season && (i.to ?? i.ep) + 1 === e.ep)
-    if (same) same.to = e.ep
-    else items.push({ ...e, time: e.out ? 'out now' : e.guess ? 'expected' : !e.timed ? '' : e.at <= now ? 'out now' : clock(e.at) })
-  }
-  return [...days.values()]
-}
+/** A title's first episode still to come. */
+export const nextOf = (episodes, now) => episodes.find(e => (e.timed ? e.at > now : !e.out && daysUntil(e.at, now) >= 0))
 
 /**
- * What comes after those seven days: each title's next one that has none in
- * them, the soonest first, as one more "day"; null when there is none.
+ * This week's episodes, [{ ep, at, timed, planned, … }], as its seven days from
+ * Monday. Several of a title on one day are one line, `to` the last of them;
+ * `aired`: it is out already.
  */
-export function laterOn(episodes, now, count) {
-  const next = new Map()
-  for (const e of [...episodes].sort((a, b) => a.at - b.at)) {
-    if (daysUntil(e.at, now) >= 0 && !next.has(e.entry._id)) next.set(e.entry._id, e)
+export function weekDays(episodes, now) {
+  const monday = weekStart(now)
+  const days = Array.from({ length: 7 }, (_, n) => {
+    const at = new Date(monday)
+    at.setDate(at.getDate() + n)
+    return { key: n, name: weekday(at), date: dayMonth(at), number: at.getDate(), today: daysUntil(at, now) === 0, items: [] }
+  })
+  for (const e of [...episodes].sort((a, b) => a.at - b.at || !!a.planned - !!b.planned)) {
+    const { items } = days[daysUntil(e.at, monday)] || {}
+    if (!items) continue
+    const same = e.entry && items.find(i => i.entry === e.entry && i.season === e.season && (i.to ?? i.ep) + 1 === e.ep)
+    if (same) same.to = e.ep
+    else items.push({ ...e, time: e.guess ? 'expected' : e.timed ? clock(e.at) : '', aired: !!e.out || (e.timed ? e.at <= now : !e.guess && daysUntil(e.at, now) < 0) })
   }
-  const items = [...next.values()].filter(e => daysUntil(e.at, now) > 6).slice(0, count)
-  return items.length ? { key: 'later', name: 'Later', date: '', items: items.map(e => ({ ...e, time: `${e.guess ? 'expected ' : ''}${dayMonth(e.at)}` })) } : null
+  return days
 }
 
 /** An upcoming title's { day: '9 Jan 2027', when: 'in 12 days' }. start: { year, month, day }, any part unknown. */

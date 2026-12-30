@@ -134,6 +134,8 @@ export function createHall(cv, { still = false } = {}) {
     setActive(v) { if (v === active) return; active = v; if (v) { go = null; hot = -1; t0 = performance.now() } run() },
     // i is the door being pointed at, or -1
     setHot(i) { if (go) return; hot = i; if (still) run(); else if (i >= 0) setTimeout(() => { if (!dead && !go && hot === i) warm(i) }, 160) },
+    // No bright arrival: the hall as it stands
+    skip() { t0 = performance.now() - 3000 },
     // Walks through door i; returns how long that takes
     enter(i) { if (still || dead) return 0; warm(i); hot = i; go = { i, t: performance.now(), e: 0 }; return TRAVEL_MS },
     destroy() {
