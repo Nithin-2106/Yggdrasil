@@ -30,8 +30,10 @@ for (const realm of REALMS) {
 
     // On a phone the two stand side by side
     await page.setViewportSize({ width: 390, height: 800 })
-    const [a, b] = await Promise.all([realm.title, realm.top10Title].map(t => main.getByRole('button', { name: `Remove ${t} from the comparison` }).boundingBox()))
-    expect(Math.abs(a.y - b.y)).toBeLessThan(40)
+    await expect.poll(async () => { // (the page is still settling at first)
+      const [a, b] = await Promise.all([realm.title, realm.top10Title].map(t => main.getByRole('button', { name: `Remove ${t} from the comparison` }).boundingBox()))
+      return Math.abs(a.y - b.y)
+    }).toBeLessThan(40)
     expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0)
 
     await main.getByRole('button', { name: `Remove ${realm.title} from the comparison` }).click()

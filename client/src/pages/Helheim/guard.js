@@ -7,10 +7,11 @@
 export const BARRED = [
   170389, 312313, 171341, 190372, 41525, 158752, 160089, 2337, 2087, 229706, 235790, 156777, 190116, 10873,
   10683, 516, 2086, 295738, 41355, 6270, 33910, 41172, 259337, 285902, 173186, 6271, 3551,
+  10809, 7665, 254641, 1525, 222303, 160140,
 ]
 
 /** TMDB's keywords for boys' love and love between men, which Helheim leaves out too. */
-export const BL = [289844, 258533, 240305, 265777, 346492, 10180, 171808]
+export const BL = [289844, 258533, 240305, 265777, 346492, 10180, 171808, 238059, 363345, 381994, 157096]
 const BL_WORDS = /\b(?:boy'?s'?[ -]love|yaoi|sh[oō]u?nen[ -]ai|gay (?:romance|love|lovers?|couple|relationship|affair|m[ae]n|sex|erotic\w*|porn\w*|film|movie|drama|series))\b|ボーイズ・?ラブ|보이즈 ?러브/i
 const BL_SHORT = /\bBL\b/
 

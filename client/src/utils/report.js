@@ -6,7 +6,9 @@ const dsn = import.meta.env.VITE_SENTRY_DSN
 let sentry = null
 const load = () => (sentry ||= extra(() => import('./sentry')).then(S => {
   // error-only, no perf tracing: free-tier friendly
-  S.init({ dsn, environment: import.meta.env.MODE, tracesSampleRate: 0 })
+  // Nothing about Helheim is sent
+  const there = () => window.location.pathname.startsWith('/helheim')
+  S.init({ dsn, environment: import.meta.env.MODE, tracesSampleRate: 0, beforeSend: e => (there() ? null : e), beforeBreadcrumb: b => (there() ? null : b) })
   return S
 }).catch(err => { sentry = null; throw err }))
 

@@ -37,6 +37,23 @@ describe('the key to the fifth door', () => {
   })
 })
 
+describe('an emailed code', () => {
+  it('is remembered for ten minutes, until it is used or the account changes', async () => {
+    axios.post.mockResolvedValue({ data: { key: 'k2' } })
+    expect(hel.codeSent()).toBe(false)
+    await hel.forgotWord()
+    expect(hel.codeSent()).toBe(true)
+    vi.advanceTimersByTime(10 * 60_000)
+    expect(hel.codeSent()).toBe(false)
+    await hel.forgotWord()
+    await hel.resetWord('123456', 'quiet-river')
+    expect(hel.codeSent()).toBe(false)
+    await hel.forgotWord()
+    window.dispatchEvent(new Event('ygg:account-changed'))
+    expect(hel.codeSent()).toBe(false)
+  })
+})
+
 describe('watchLeaving', () => {
   const watch = () => { const leave = vi.fn(); return { leave, stop: hel.watchLeaving(leave) } }
 

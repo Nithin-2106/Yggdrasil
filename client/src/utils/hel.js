@@ -12,7 +12,7 @@ export const helOpen = () => !!key
 export const helKey = () => key
 export const useHelOpen = () => useSyncExternalStore(subscribe, helOpen)
 // Another account, or none
-if (typeof window !== 'undefined') window.addEventListener('ygg:account-changed', shutHel)
+if (typeof window !== 'undefined') window.addEventListener('ygg:account-changed', () => { shutHel(); forgetCode() })
 
 const URL = '/api/account/gate', TIMEOUT = { timeout: 20_000 }
 const opens = ({ data }) => keep(data.key)
@@ -20,8 +20,13 @@ const opens = ({ data }) => keep(data.key)
 export const askGate = () => axios.get(URL, TIMEOUT).then(r => r.data)
 export const speakWord = word => axios.post(URL, { word }, TIMEOUT).then(opens)
 export const chooseWord = word => axios.put(URL, { word }, TIMEOUT).then(opens)
-export const forgotWord = () => axios.post(`${URL}-forgot`, {}, TIMEOUT)
-export const resetWord = (code, word) => axios.post(`${URL}-reset`, { code, word }, TIMEOUT).then(opens)
+// A code already in the mail is still good after the stone has closed
+const CODE_MS = 10 * 60_000
+let sentAt = 0
+export const codeSent = () => Date.now() - sentAt < CODE_MS
+export const forgotWord = () => axios.post(`${URL}-forgot`, {}, TIMEOUT).then(() => { sentAt = Date.now() })
+export const forgetCode = () => { sentAt = 0 }
+export const resetWord = (code, word) => axios.post(`${URL}-reset`, { code, word }, TIMEOUT).then(r => { forgetCode(); opens(r) })
 /** Has the server confirm the key; one it no longer accepts is dropped. */
 export const checkKey = () => axios.get(`${URL}-inside`, { ...TIMEOUT, headers: { 'X-Gate': key } })
   .catch(err => { if (err.response?.status === 403) shutHel() })

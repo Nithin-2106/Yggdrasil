@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { chooseWord, forgotWord, resetWord, speakWord } from '../../../utils/hel'
+import { chooseWord, codeSent, forgetCode, forgotWord, resetWord, shutHel, speakWord } from '../../../utils/hel'
 
 // One question at a time, so the stone is the same size for all of them.
 const ASKS = {
@@ -39,7 +39,9 @@ export default function Stone({ at, first, state, slab, still, onOpen, onWrong, 
     setBusy(true); setNote(null)
     try {
       await what()
-      if (alive.current) setBusy(false)
+      // Stepped back meanwhile: it stays shut
+      if (!alive.current) { shutHel(); return false }
+      setBusy(false)
       return true
     } catch (err) {
       if (!alive.current) return false
@@ -62,14 +64,21 @@ export default function Stone({ at, first, state, slab, still, onOpen, onWrong, 
       code.current = said.trim(); go('choose')
     } else if (step === 'choose') {
       if (said.length < 6) { setNote('At least 6 characters'); return }
+      if (new TextEncoder().encode(said).length > 72) { setNote('That is too long'); return }
       word.current = said; go('again')
     } else if (said !== word.current) go('choose', 'They were not the same. Choose again.')
     else {
-      const wrongCode = (status, r) => { if (!code.current || status !== 400) return false; go(r?.expired ? 'speak' : 'code', r?.message); code.current = ''; return true }
+      const wrongCode = (status, r) => { if (!code.current || status !== 400) return false; if (r?.expired) forgetCode(); go(r?.expired ? 'speak' : 'code', r?.message); code.current = ''; return true }
       if (await run(() => (code.current ? resetWord(code.current, said) : chooseWord(said)), wrongCode)) onOpen()
     }
   }
-  const forgotten = async () => { if (!busy && await run(forgotWord)) go('code') }
+  const forgotten = async () => {
+    if (busy) return
+    // (one asked for a moment ago is on its way)
+    const underway = (status, r) => { if (status !== 429 || !r?.retryAfter) return false; go('code'); return true }
+    if (codeSent() || await run(forgotWord, underway)) go('code')
+  }
+  const again = async () => { if (!busy && await run(forgotWord)) go('code', 'A new code is on its way') }
 
   return (
     <div className="hel-pit" style={{ height: Math.max(at.base, tall + 6) }} onPointerDown={e => { if (e.target === e.currentTarget) onLeave() }}>
@@ -79,13 +88,14 @@ export default function Stone({ at, first, state, slab, still, onOpen, onWrong, 
         <p id="hel-note" role="status" data-bad={!!note}>{busy ? '…' : note || hint}</p>
         <input
           id="hel-word" ref={input} key={secret ? 'word' : 'code'} type={secret ? 'password' : 'text'} inputMode={secret ? undefined : 'numeric'}
-          value={text} onChange={e => setText(e.target.value)} maxLength={secret ? 72 : 7} readOnly={state !== 'up'}
+          value={text} onChange={e => setText(e.target.value)} onKeyDown={e => { if (e.repeat && e.key === ' ' && !text) e.preventDefault() }} maxLength={secret ? 72 : 7} readOnly={state !== 'up'}
           autoComplete="one-time-code" autoCapitalize="none" autoCorrect="off" spellCheck="false" enterKeyHint="go" aria-describedby="hel-note"
         />
         <button type="submit" disabled={!text || busy || state !== 'up'}>{does}</button>
         <div className="hel-ways">
           <button type="button" onClick={onLeave}>Step back</button>
           {step === 'speak' && <button type="button" onClick={forgotten}>Forgotten?</button>}
+          {step === 'code' && <button type="button" onClick={again}>Send another</button>}
         </div>
       </form>
     </div>

@@ -7,7 +7,7 @@ import { withCache } from './apiCache'
 import { safeFetch } from './tmdbSearch'
 import { dayKey } from './history'
 import { REALM_META, filmWord } from '../components/featureTheme'
-import { isTmdbRealm } from './tmdbRules'
+import { TMDB_RULES, isTmdbRealm } from './tmdbRules'
 
 export const COMPARE_MAX = 3
 const DAY = 24 * 60 * 60 * 1000
@@ -190,6 +190,7 @@ export async function fetchCompare(realm, items) {
           if (!r) throw new Error('TMDB didn’t answer')
           return r
         })
+        if (TMDB_RULES[realm].refuses?.(d)) return lost(i)
         return fromTmdb(d, kind, realm)
       } catch {
         return lost(i)

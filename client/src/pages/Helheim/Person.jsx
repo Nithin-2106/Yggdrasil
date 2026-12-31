@@ -6,7 +6,7 @@ import ProfileView from '../../components/profile/ProfileView'
 import { useProfile } from '../../components/profile/useProfile'
 import { useWorkList } from '../../components/profile/useWorkList'
 import { tmdbPosterProps } from '../../utils/display'
-import { withCache } from '../../utils/apiCache'
+import { Uncached, withCache } from '../../utils/apiCache'
 import EntryModal from '../TmdbRealm/EntryModal'
 import { tmdbImg } from '../TmdbRealm/entryShared'
 import { useMyList } from '../TmdbRealm/myListStore'
@@ -16,7 +16,7 @@ import { useRealmList } from '../TmdbRealm/useRealmList'
 import { itemKey, itemKind } from '../../utils/tmdbRules'
 import { mustStayOut } from './guard'
 import { helheim } from './realm'
-import { learn, mayShow } from './source'
+import { isKnown, learn, mayShow } from './source'
 
 const { look, path, source, STATUS_CONFIG } = helheim
 const LOOKS = 150 // the best known of someone's titles; each one's keywords are read first
@@ -26,12 +26,14 @@ async function allowed(credits) {
   const titles = [...new Map([...cast, ...crew].map(c => [itemKey(c), c])).values()].sort((a, b) => (b.vote_count || 0) - (a.vote_count || 0)).slice(0, LOOKS)
   await learn(titles.map(c => ({ kind: itemKind(c), id: c.id })))
   const may = c => mayShow(itemKind(c), c.id)
-  return { cast: cast.filter(may), crew: crew.filter(may) }
+  return { credits: { cast: cast.filter(may), crew: crew.filter(may) }, whole: titles.every(c => isKnown(itemKind(c), c.id)) }
 }
 const fetchPerson = id => withCache(`hel:person:${id}`, HOUR, async () => {
   const d = await tmdbGet(`person/${id}`, { append_to_response: 'combined_credits,images' })
   if (!d?.id) throw new Error(`Failed to load person/${id}`)
-  return { ...d, combined_credits: await allowed(d.combined_credits) }
+  const { credits, whole } = await allowed(d.combined_credits), found = { ...d, combined_credits: credits }
+  if (!whole) throw new Uncached(found) // some couldn't be told: asked again next time
+  return found
 }).catch(err => { if (err.status === 404) return null; throw err })
 const covers = cover => ({ thumb: cover ? tmdbImg(cover, 'w92') : null, poster: tmdbPosterProps(cover, '150px') })
 

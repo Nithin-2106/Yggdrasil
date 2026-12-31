@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 vi.mock('../Backdrop', () => ({ default: () => null }))
 import { REALM_KEYS, REALM_META, infoHref } from '../../../components/featureTheme'
 import { EROTIC, TMDB_REALMS, TMDB_RULES, isTmdbRealm } from '../../../utils/tmdbRules'
+import { fetchCompare } from '../../../utils/compare'
 import { BARRED, BL } from '../guard'
 import { helheim } from '../realm'
 import { helUrl } from '../requests'
@@ -27,21 +28,27 @@ describe('Helheim as a realm', () => {
   })
 
   it('asks for erotic titles without the school-age ones, and drops what slips through', async () => {
-    answer = () => ({ total_pages: 1, results: [film(1), film(2, { overview: 'A high school romance.' }), film(3, { adult: true }), film(4, { overview: '' }), film(5, { original_language: 'fr' }), film(6, { genre_ids: [16] })] })
+    const words = { 1: [{ id: EROTIC[0], name: 'softcore' }], 7: [{ id: EROTIC[0], name: 'softcore' }, { id: 999001, name: 'teenage love' }] }
+    answer = q => {
+      const id = /^movie\/(\d+)\/keywords$/.exec(q.path)?.[1]
+      if (id === '8') throw new Error('offline')
+      return id ? { keywords: words[id] || [] } : list
+    }
+    const list = ({ total_pages: 1, results: [film(1), film(7), film(8), film(2, { overview: 'A high school romance.' }), film(3, { adult: true }), film(4, { overview: '' }), film(5, { original_language: 'fr' }), film(6, { genre_ids: [16] })] })
     const { items } = await helheim.source.loadPage({ tab: 'popular', type: 'films', genre: '', year: '' }, null)
     expect(items.map(i => i.id)).toEqual([1])
     const q = asked[0]
     expect(q.with_keywords.split('|').map(Number)).toEqual(EROTIC)
     for (const id of [...BARRED, ...BL]) expect(q.without_keywords.split(',').map(Number)).toContain(id)
     await helheim.source.loadPage({ tab: 'popular', type: 'films', genre: '', year: '', lang: 'zh' }, null)
-    expect(asked[1].with_original_language).toBe('zh|cn')
+    expect(asked.filter(a => a.path === 'discover/movie')[1].with_original_language).toBe('zh|cn')
     expect(q.include_adult).toBe('false')
     expect(q.with_original_language).toBe('ko|zh|cn|ja|en')
     expect(q.without_genres.split(',')).toEqual(expect.arrayContaining(['16', '10770']))
   })
 
   it('finds only its own titles by name', async () => {
-    const words = { 21: [{ id: EROTIC[0], name: 'softcore' }], 22: [{ id: 1, name: 'cooking' }], 23: [{ id: EROTIC[0], name: 'softcore' }, { id: BARRED[0], name: 'x' }] }
+    const words = { 30: [{ id: EROTIC[0], name: 'softcore' }], 21: [{ id: EROTIC[0], name: 'softcore' }], 22: [{ id: 1, name: 'cooking' }], 23: [{ id: EROTIC[0], name: 'softcore' }, { id: BARRED[0], name: 'x' }] }
     answer = q => {
       if (q.path.startsWith('discover/')) return { total_pages: 1, results: q.path.endsWith('movie') ? [film(30, { title: 'Winter inn' })] : [] }
       const id = /^movie\/(\d+)\/keywords$/.exec(q.path)?.[1]
@@ -54,6 +61,16 @@ describe('Helheim as a realm', () => {
     const { items, people } = await helheim.finder.find('inn')
     expect(items.map(i => i.id).sort()).toEqual([21, 30])
     expect(people).toEqual([])
+  })
+})
+
+describe('compared titles', () => {
+  it('refuses one that must stay out, however it was asked for', async () => {
+    const page = (id, words) => ({ ...film(id), genres: [], keywords: { keywords: words }, recommendations: { results: [] } })
+    answer = q => (q.path === 'movie/41' ? page(41, [{ id: EROTIC[0], name: 'softcore' }]) : page(42, [{ id: BARRED[0], name: 'x' }]))
+    const [fine, out] = await fetchCompare('hel', [{ id: 41, kind: 'movie' }, { id: 42, kind: 'movie' }])
+    expect(fine.error).toBeFalsy()
+    expect(out).toEqual({ id: '42', kind: 'movie', error: true })
   })
 })
 

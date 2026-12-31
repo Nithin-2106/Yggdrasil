@@ -29,7 +29,8 @@ function Inside() {
   useEffect(() => {
     const clean = watchTraces()
     window.addEventListener('pagehide', clean)
-    return () => { window.removeEventListener('pagehide', clean); clean() }
+    // (and once more for what was still loading)
+    return () => { window.removeEventListener('pagehide', clean); clean(); setTimeout(clean, 8000) }
   }, [])
   // The tab doesn't tell where you are, whatever a page calls itself
   useEffect(() => {

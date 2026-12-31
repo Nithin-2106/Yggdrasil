@@ -52,6 +52,14 @@ describe('keepEdits', () => {
     expect(kept).toEqual({ form: { ...stored, review: 'new' }, any: true })
     expect(keepEdits(base, base, stored)).toEqual({ form: stored, any: false })
   })
+
+  it('never puts one season’s count on another season', () => {
+    const from = { ...base, season: { current: 1, total: 3 } }
+    const stored = { ...from, season: { current: 2, total: 3 }, episodes: { current: 3, total: 10 } }
+    const done = { ...from, status: 'Completed', episodes: { current: 16, total: 16 } }
+    expect(keepEdits(done, from, stored).form).toMatchObject({ status: 'Completed', season: { current: 1 }, episodes: { current: 16, total: 16 } })
+    expect(keepEdits({ ...from, review: 'new' }, from, stored).form).toMatchObject({ season: { current: 2 }, episodes: { current: 3, total: 10 } })
+  })
 })
 
 describe('formError', () => {

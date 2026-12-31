@@ -76,6 +76,9 @@ export default function Gate({ hallRef, active, onStage, onEnter }) {
     return () => clearTimeout(t)
   }, [wait])
 
+  // Gone back to the bridge while holding it
+  useEffect(() => { if (!active && holding.current) { stop(); gate.current?.hold(false) } }, [active, stop])
+
   const release = () => { if (!holding.current) return; stop(); gate.current?.hold(false) }
   const hold = () => {
     if (!active || live.current || holding.current || !gate.current) return
@@ -101,6 +104,7 @@ export default function Gate({ hallRef, active, onStage, onEnter }) {
 
   const slab = useCallback(() => gate.current.slab(), [])
   const onOpen = () => {
+    if (live.current !== 'stone') return
     setStone('split'); buzz([40, 60, 120])
     later(async () => {
       go('opening')

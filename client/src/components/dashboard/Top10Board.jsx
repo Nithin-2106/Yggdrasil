@@ -193,7 +193,7 @@ export default function Top10Board({ adapter, showUndo, isCompact, given, onChan
 
   // Titles already in a different slot: the picker won't take them twice
   const existingIdsForSlot = (pos) =>
-    entries.filter(e => e.position !== pos && e[idKey]).map(e => e[idKey])
+    entries.filter(e => e.position !== pos && e[idKey]).map(e => adapter.slotId?.(e) ?? e[idKey])
 
   // ── Reorder ──
   // Moves slot `from` to `to` at once, then saves; a failed save puts the

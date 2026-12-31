@@ -2,7 +2,7 @@
 // when it closes: where a page was scrolled to, the chosen view, titles
 // compared, and the pictures and answers the service worker kept.
 const drop = (store, is) => { for (const k of Object.keys(store)) if (is(k)) store.removeItem(k) }
-const OWN = /^(hel[:-]|ygg:compare:hel$|ygg:hel(heim)?:|ygg:recent-search:hel)/
+const OWN = /^(hel[:-]|\/helheim:|ygg:compare:hel$|ygg:hel(heim)?:)/
 const KEPT = /^(yggdrasil-(tmdb|cover))/
 
 const slims = () => { try { return Object.keys(sessionStorage).filter(k => k.startsWith('mid:tv-slim:')) } catch { return [] } }

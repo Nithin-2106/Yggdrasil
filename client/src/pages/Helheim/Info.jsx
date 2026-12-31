@@ -6,7 +6,7 @@ import InfoPage from '../TmdbRealm/InfoPage'
 import { fetchTitle, isValidTmdbId } from '../TmdbRealm/info/infoData'
 import { mustStayOut } from './guard'
 import { helheim } from './realm'
-import { isKnown, learn } from './source'
+import { isKnown, learn, mayShow } from './source'
 
 const { look, path } = helheim
 
@@ -17,6 +17,7 @@ async function ask(kind, id) {
   // (its page may have come without its keywords), and which of what TMDB
   // recommends beside it belongs here
   await learn([{ kind, id }, ...(d.recommendations?.results || []).map(r => ({ kind: itemKind(r), id: r.id }))])
+  if (isKnown(kind, id) && !mayShow(kind, id)) return 'out'
   if (!d.keywords?.results?.length && !isKnown(kind, id)) throw new Error('Its keywords could not be read')
   return 'in'
 }

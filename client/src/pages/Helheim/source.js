@@ -12,7 +12,7 @@ import { tmdbImg } from '../TmdbRealm/entryShared'
 import { HOUR, MINUTE, isoDay, tmdbGet } from '../TmdbRealm/tmdb'
 import { BARRED, BL, mustStayOut } from './guard'
 
-const KINDS = ['tv', 'movie'], MAX_PAGES = 500, AT_ONCE = 6
+const KINDS = ['tv', 'movie'], MAX_PAGES = 500, AT_ONCE = 8
 const SPECIAL = 10770 // made for TV
 const dateField = kind => (kind === 'movie' ? 'primary_release_date' : 'first_air_date')
 const dateOf = i => i.first_air_date || i.release_date || ''
@@ -29,24 +29,30 @@ export const HIDDEN = {
   blocked: new Set([16, 10764, 10767, 10763]), // no animation, reality, talk or news
   isOrigin: item => LANGUAGES.includes((item?.original_language || '').toLowerCase()),
   isOther: mustStayOut,
+  refuses: d => d.adult || mustStayOut(d), // a title's page with its keywords
   typeOf: item => formatOf(item, itemKind(item)),
   fallbackType: item => formatOf(item, itemKind(item)),
   entryFields: (item, kind) => ({ format: formatOf(item, kind) }),
 }
 
 // ── Which titles are its own ────────────────────────────────────────────────
-// TMDB's lists don't carry keywords. What a list was asked for by keyword is
-// known already; anything else (a search, a recommendation) is looked up.
+// TMDB's lists don't carry keywords, and leaving some out by number misses
+// those only their name gives away: every title's own are read before it shows.
 const known = new Map() // itemKey → is it one of Helheim's
 const barred = new Set() // itemKeys whose keywords keep them out
 const knownAs = (kind, id) => known.get(`${kind}:${id}`)
-const lookUp = (kind, id) => withCache(`hel:keywords:${kind}:${id}`, 24 * HOUR, async () => {
+const asking = new Map() // itemKey → the lookup under way
+async function readWords(kind, id) {
   const d = await tmdbGet(`${kind}/${id}/keywords`), words = d.keywords || d.results || []
   const out = mustStayOut({ overview: '-', keywords: { results: words } }), own = !out && words.some(k => EROTIC.includes(k.id))
   if (out) barred.add(`${kind}:${id}`)
   known.set(`${kind}:${id}`, own)
-  return own
-})
+}
+function lookUp(kind, id) {
+  const key = `${kind}:${id}`
+  if (!asking.has(key)) asking.set(key, readWords(kind, id).finally(() => asking.delete(key)))
+  return asking.get(key)
+}
 /** Finds out about [{ kind, id }]; one that can't be told stays out. */
 export async function learn(titles) {
   await mapLimit(titles.filter(t => knownAs(t.kind, t.id) === undefined), AT_ONCE, t => lookUp(t.kind, t.id))
@@ -93,12 +99,21 @@ function viewParams(base, kind, view, page) {
   return p
 }
 
+/** Those of TMDB's items that are Helheim's; rejects when none could be told. */
+async function own(kind, items) {
+  await learn(items.map(i => ({ kind, id: i.id })))
+  const told = items.filter(i => isKnown(kind, i.id))
+  if (items.length && !told.length) throw new Error('Keywords could not be read')
+  return told.filter(i => knownAs(kind, i.id))
+}
+
 /** One page of a list asked for by keyword: { items (TMDB's), pages }. */
 async function listPage(kind, params, signal) {
   const data = await withCache(`hel:${kind}:${new URLSearchParams(params)}`, 15 * MINUTE, () => tmdbGet(`discover/${kind}`, params, signal))
-  const items = (data?.results || []).filter(i => i.poster_path && inRealm(HIDDEN, i))
-  items.forEach(i => known.set(`${kind}:${i.id}`, true))
-  return { items, least: data?.results?.at(-1)?.vote_count || 0, got: data?.results?.length || 0, pages: Math.min(Number(data?.total_pages) || 1, MAX_PAGES) }
+  return {
+    items: (data?.results || []).filter(i => i.poster_path && inRealm(HIDDEN, i)),
+    least: data?.results?.at(-1)?.vote_count || 0, got: data?.results?.length || 0, pages: Math.min(Number(data?.total_pages) || 1, MAX_PAGES),
+  }
 }
 
 /** The Archive's source: `base` (createTmdbSource's) with Helheim's own lists. */
@@ -115,7 +130,7 @@ export function hiddenSource(base) {
       const filled = await Promise.all(queues.map(async q => {
         if (q.items.length || q.done) return q
         const { items, got, pages } = await listPage(q.kind, params(q.kind, view, q.next), signal)
-        return { kind: q.kind, next: q.next + 1, done: !got || q.next >= pages, items: items.map(i => ({ rank: rankOf(view.tab, i), item: base.toItem(i, q.kind) })) }
+        return { kind: q.kind, next: q.next + 1, done: !got || q.next >= pages, items: (await own(q.kind, items)).map(i => ({ rank: rankOf(view.tab, i), item: base.toItem(i, q.kind) })) }
       }))
       const { out, left } = mergeQueues(filled)
       return { items: out, cursor: left, done: left.every(q => q.done && !q.items.length) }
@@ -128,15 +143,15 @@ const TYPE = { tv: 'series', movie: 'all' }
 /** Its loaders: { trending, recent, explore }, each resolving to TMDB's items. */
 export function hiddenRails(base) {
   const pull = async (tab, page = 1) => {
-    const asked = await Promise.allSettled(KINDS.map(kind => listPage(kind, viewParams(base, kind, { tab, type: TYPE[kind], genre: '', year: '' }, page))))
+    const asked = await Promise.allSettled(KINDS.map(async kind => own(kind, (await listPage(kind, viewParams(base, kind, { tab, type: TYPE[kind], genre: '', year: '' }, page))).items)))
     if (asked.every(r => r.status === 'rejected')) throw asked[0].reason
-    return asked.flatMap(r => r.value?.items || []).sort((a, b) => (rankOf(tab, b) > rankOf(tab, a) ? 1 : -1))
+    return asked.flatMap(r => r.value || []).sort((a, b) => (rankOf(tab, b) > rankOf(tab, a) ? 1 : -1))
   }
   return {
     trending: () => pull('trending').then(l => l.slice(0, 20)),
     recent: () => pull('recent').then(l => l.slice(0, 20)),
     explore: async () => {
-      const asked = await Promise.allSettled([pull('popular'), pull('popular', 2), pull('popular', 3), pull('toprated'), pull('toprated', 2)])
+      const asked = await Promise.allSettled([pull('popular'), pull('popular', 2), pull('toprated')])
       if (asked.every(r => r.status === 'rejected')) throw asked[0].reason
       const seen = new Set()
       return asked.flatMap(r => r.value || []).filter(i => !seen.has(itemKey(i)) && seen.add(itemKey(i)))
@@ -183,8 +198,10 @@ const toResult = (source, { votes }, raw, kind) => ({
 /** The realms' own search (TmdbRealm/finder.js), kept to Helheim's titles and to titles alone. */
 export function hiddenFinder(source, options) {
   const inner = createTmdbFinder(HIDDEN, source, options)
-  const own = async (items, most, floor) => {
-    const open = items.filter(i => !i.adult && knownAs(i.kind, i.id) === undefined && i.following <= floor[i.kind])
+  // Of what a search finds, those that are its own: the best known are looked up
+  const mine = async (items, most, best) => {
+    const has = new Set(best.items.map(i => `${i.kind}:${i.raw.id}`))
+    const open = items.filter(i => !i.adult && !isKnown(i.kind, i.id) && (has.has(`${i.kind}:${i.id}`) || i.following <= best.floor[i.kind]))
     await learn(open.sort((a, b) => b.fame - a.fame).slice(0, most))
     return items.filter(i => !i.adult && knownAs(i.kind, i.id) === true)
   }
@@ -195,16 +212,18 @@ export function hiddenFinder(source, options) {
         inner.find(q, { cursor, quick, adult: 'with' }),
         bestKnown(source).catch(() => ({ items: [], floor: { tv: Infinity, movie: Infinity } })),
       ])
-      const items = await own(r.items, quick ? QUICK_LOOKS : LOOKS, best.floor)
+      const most = quick ? QUICK_LOOKS : LOOKS, items = await mine(r.items, most, best)
       const has = new Set(items.map(i => i.key))
       // Named like it, but too far down TMDB's own results
-      const more = cursor ? [] : best.items.map(({ raw, kind }) => toResult(source, options, raw, kind)).filter(i => !has.has(i.key) && matchScore(q, i.names) >= MATCH_MIN)
-      return { ...r, items: [...items, ...more], characters: [], people: [] }
+      const missed = cursor ? [] : best.items.map(({ raw, kind }) => toResult(source, options, raw, kind)).filter(i => !has.has(i.key) && matchScore(q, i.names) >= MATCH_MIN)
+      return { ...r, items: [...items, ...await mine(missed, most, best)], characters: [], people: [] }
     },
     async discover(view, cursor) {
       const r = await inner.discover(view, cursor, { adult: 'only' })
-      r.items.forEach(i => { if (!i.adult) known.set(`${i.kind}:${i.id}`, true) })
-      return { ...r, items: r.items.filter(i => !i.adult) }
+      const open = r.items.filter(i => !i.adult)
+      await learn(open)
+      if (open.length && !open.some(i => isKnown(i.kind, i.id))) throw new Error('Keywords could not be read')
+      return { ...r, items: open.filter(i => knownAs(i.kind, i.id)) }
     },
   }
 }

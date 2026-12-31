@@ -190,7 +190,7 @@ export default function SearchPage({ realm, name, look, source, useList, poster,
                 <Emblem size={40} color={C.gold} strokeWidth={1} />
                 <p>{q && s.total > 0 ? `${s.total} ${s.total === 1 ? 'title matches' : 'titles match'} “${q}”, but none fit your choices.` : q ? `Nothing in ${name} matches “${q}”.` : 'Nothing fits these choices.'}</p>
                 {chosen > 0 && <button type="button" className="ml-btn" onClick={clear}>Clear the choices</button>}
-                {q && !s.total && (
+                {q && !s.total && REALM_KEYS.includes(realm) && (
                   <p>Try it in {REALM_KEYS.filter(r => r !== realm).map(r => <Link key={r} className="ip-link" to={searchHref(r, q)}>{REALM_META[r].name}</Link>)}</p>
                 )}
               </div>

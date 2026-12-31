@@ -88,8 +88,9 @@ export default function NavSearch({ realmKey, label, onSearch, find, recents, mo
           options: recent.map(q => ({ key: `r-${q}`, kind: 'recent', title: q, recent: q, run: () => onSearch(q) })),
         })
       }
-      if (!mobile) {
-        const only = [realmPagePath(realmKey, 'Archive'), '/oracle', '/chronicle']
+      const archive = realmPagePath(realmKey, 'Archive')
+      if (!mobile && archive) {
+        const only = [archive, '/oracle', '/chronicle']
         out.push({ key: 'pages', label: 'Go to', options: pageOptions('', navigate, { only }) })
       }
       return out

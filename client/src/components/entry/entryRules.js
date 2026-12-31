@@ -53,6 +53,8 @@ const EDITABLE = [
 // entry the list turned out to have already
 export function keepEdits(form, from, stored) {
   const kept = EDITABLE.filter(k => !same(form[k], from[k]))
+  // A count belongs to its season
+  if (kept.includes('episodes') && !kept.includes('season') && !same(form.season?.current, stored.season?.current)) kept.push('season')
   return { form: { ...stored, ...Object.fromEntries(kept.map(k => [k, form[k]])) }, any: kept.length > 0 }
 }
 

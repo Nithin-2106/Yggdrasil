@@ -18,10 +18,10 @@ import { useMyList } from '../TmdbRealm/myListStore'
 import { GENRE_NAME } from '../TmdbRealm/tmdb'
 import { useRealmList } from '../TmdbRealm/useRealmList'
 import { helheim } from './realm'
-import { hiddenRails, isHidden, learn } from './source'
+import { isHidden, learn } from './source'
 
 const NONE = []
-const { source } = helheim, rails = hiddenRails(source)
+const { source, rails } = helheim
 // Boxes that aren't shown ask for nothing
 const NO_SOON = { state: 'ready', items: NONE }, NO_AIRING = { state: 'ready', of: () => NONE }
 const poster = (item, sizes) => tmdbPosterProps(item.cover, sizes)
