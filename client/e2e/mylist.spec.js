@@ -238,19 +238,21 @@ for (const { realm, api, id, counter, type } of [
 }
 
 // One device has the form open while another changes the same title
-for (const [path, api, entry] of [
-  ['/midgard', 'drama', { type: 'Kdrama', format: 'Series', tmdbId: 990001, tmdbKind: 'tv' }],
+for (const [path, api, entry, count = 'episodes', status = 'Watching'] of [
   ['/alfheim', 'anime', { format: 'Series', anilistId: 990001 }],
+  ['/valhalla', 'manga', { type: 'Manga', format: 'Series', anilistId: 990001 }, 'chapters', 'Reading'],
+  ['/midgard', 'drama', { type: 'Kdrama', format: 'Series', tmdbId: 990001, tmdbKind: 'tv' }],
+  ['/jotunheim', 'screen', { format: 'Series', tmdbId: 990001, tmdbKind: 'tv' }],
 ]) test(`${path}: saving a score leaves another device’s progress alone`, async ({ page, request, baseURL, signedIn }) => {
   const headers = { Authorization: `Bearer ${signedIn.token}` }, title = 'Two Devices'
-  const post = await request.post(`${baseURL}/api/media/${api}`, { headers, data: { ...entry, title, status: 'Watching', episodes: { current: 2, total: 16 } } })
+  const post = await request.post(`${baseURL}/api/media/${api}`, { headers, data: { ...entry, title, status, [count]: { current: 2, total: 16 } } })
   expect(post.status(), await post.text()).toBe(201)
   const made = await post.json()
   await page.goto(`${path}?page=My+List`)
   await page.getByRole('button', { name: `Edit ${title}` }).first().click()
   const dialog = page.getByRole('dialog')
   await dialog.getByRole('slider', { name: 'My score' }).fill('8')
-  expect((await request.put(`${baseURL}/api/media/${api}/${made._id}`, { headers, data: { episodes: { current: 7, total: 16 } } })).ok()).toBe(true)
+  expect((await request.put(`${baseURL}/api/media/${api}/${made._id}`, { headers, data: { [count]: { current: 7, total: 16 } } })).ok()).toBe(true)
   // This one reads the list again with the form still open
   const again = page.waitForResponse(r => r.url().endsWith(`/api/media/${api}`) && r.request().method() === 'GET')
   await page.evaluate(realm => window.dispatchEvent(new CustomEvent('ygg:list-changed', { detail: { realm } })), api)
@@ -259,5 +261,33 @@ for (const [path, api, entry] of [
   await dialog.getByRole('button', { name: 'Save changes' }).click()
   await expect(dialog).toBeHidden()
   const now = await (await request.get(`${baseURL}/api/media/${api}/${made._id}`, { headers })).json()
-  expect(now).toMatchObject({ rating: 8, episodes: { current: 7 } })
+  expect(now).toMatchObject({ rating: 8, [count]: { current: 7 } })
 })
+
+// Another device adds the title while the form to add it is open here
+for (const [path, api, id] of [['/alfheim', 'anime', 1001], ['/valhalla', 'manga', 5001], ['/midgard', 'drama', 70005], ['/jotunheim', 'screen', 70065]]) {
+  test(`${path}: adding a title that is in the list already edits that one, with your changes on top`, async ({ page, request, baseURL, signedIn }) => {
+    const headers = { Authorization: `Bearer ${signedIn.token}` }
+    let theirs
+    await page.route(`**/api/media/${api}`, async route => {
+      if (route.request().method() === 'POST' && !theirs) {
+        const made = await request.post(`${baseURL}/api/media/${api}`, { headers, data: { ...route.request().postDataJSON(), rating: 6, review: 'theirs' } })
+        theirs = await made.json()
+      }
+      await route.fallback()
+    })
+    await page.goto(`${path}?page=Info&id=${id}`)
+    await page.getByRole('button', { name: '+ Add to My List' }).click()
+    const dialog = page.getByRole('dialog')
+    await dialog.getByLabel('My thoughts').fill('mine')
+    await dialog.getByRole('button', { name: 'Add to my list' }).click()
+    await expect(dialog.getByRole('status')).toContainText('your changes are kept on top')
+    await expect(dialog.getByRole('heading', { name: 'Edit my entry' })).toBeVisible()
+    await expect(dialog.getByRole('slider', { name: 'My score' })).toHaveValue('6')
+    await expect(dialog.getByLabel('My thoughts')).toHaveValue('mine')
+    await dialog.getByRole('button', { name: 'Save changes' }).click()
+    await expect(dialog).toBeHidden()
+    const now = await (await request.get(`${baseURL}/api/media/${api}/${theirs._id}`, { headers })).json()
+    expect(now).toMatchObject({ rating: 6, review: 'mine' })
+  })
+}

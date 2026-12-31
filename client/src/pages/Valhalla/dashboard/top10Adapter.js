@@ -1,17 +1,8 @@
 // What Valhalla's Top 10 is made of, for the shared board
 // (components/dashboard/Top10Board.jsx, which documents each field)
-import { useRef } from 'react'
 import { searchManga, detectMangaType, detectMangaFormat, getTitle, getYear, getCover } from '../../../utils/anilistSearch'
 import { TYPE_COLOR } from '../theme'
-import { useDialog } from '../a11y'
 import { PosterLink, Cover, ResultCover, SearchBusy, SearchError, LoadError } from './Top10Parts'
-
-// The picker's dialog: focus starts in the search field
-function useTop10Dialog(onClose, inputRef) {
-  const ref = useRef(null)
-  useDialog(ref, onClose, () => inputRef.current)
-  return ref
-}
 
 export const VAL_TOP10 = {
   idKey: 'anilistId',
@@ -47,7 +38,6 @@ export const VAL_TOP10 = {
   resultTitle: item => getTitle(item),
   resultTone:  (item, C) => TYPE_COLOR[detectMangaType(item)] || C.primary,
   ResultCover, SearchBusy, SearchError, LoadError,
-  useDialog: useTop10Dialog,
   railMemoryKey: 'top10',
   labels: {
     title:         'Top 10 Manga',

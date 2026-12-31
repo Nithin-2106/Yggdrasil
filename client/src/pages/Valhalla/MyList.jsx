@@ -1,5 +1,5 @@
 // Valhalla's My List: the shared page (components/mylist) with the manga list
-import { useCallback, useMemo } from 'react'
+import { useMemo } from 'react'
 import { useAuth } from '../../context/AuthContext'
 import { storedAnilistPosterProps } from '../../utils/display'
 import { entryHref } from '../../components/featureTheme'
@@ -8,7 +8,7 @@ import { createListModel } from '../../components/mylist/listModel'
 import { C, STATUS_COLOR, TYPE_COLOR } from './theme'
 import { ShieldEmblem } from './ornaments'
 import EntryModal from './EntryModal'
-import { useMangaList, refreshMangaList, useListIsOfflineCopy } from './listCache'
+import { useMangaList, useListIsOfflineCopy } from './listCache'
 import { behindOf, readingIds, useLatestChapters } from './chaptersBehind'
 import { useListGaps } from './useListGaps'
 
@@ -38,7 +38,6 @@ export default function MyList({ onDialogChange }) {
   }), [latest])
   const offline = useListIsOfflineCopy(user)
   const { addGap, fixGapTotal, gapNodeHref, gapEntryHref } = useListGaps(user)
-  const onSaved = useCallback(saved => { if (!saved?._id && user) refreshMangaList(user).catch(() => {}) }, [user])
   return (
     <MyListPage
       realm="manga" look={look} model={model} types={TYPES} typeOf={typeOf} smartFormats={SMART_FORMATS}
@@ -46,7 +45,7 @@ export default function MyList({ onDialogChange }) {
       gaps={{ onAdd: addGap, onFixTotal: fixGapTotal, nodeHref: gapNodeHref, entryHref: gapEntryHref }}
       list={{ entries: manga, offline, signedIn: !!user, retry, state: loading ? 'loading' : error ? 'error' : 'ready' }}
       form={(entry, close) => (
-        <EntryModal key={entry._id} mangaData={null} existingEntry={entry} onClose={close} onSaved={saved => { close(); onSaved(saved) }} onDeleted={close} />
+        <EntryModal key={entry._id} mangaData={null} existingEntry={entry} onClose={close} onSaved={close} onDeleted={close} />
       )}
       onEditing={onDialogChange}
     />

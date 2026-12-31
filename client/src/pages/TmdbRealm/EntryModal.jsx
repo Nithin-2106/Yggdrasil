@@ -2,9 +2,8 @@
 // page) or without it (My List, Dashboard, or when TMDB fails): then the
 // entry's own title, cover, type and episode total are used.
 // onSaved receives the saved entry (from the API) when available.
-// `onConflict` (optional) is called when adding fails because the title is
-// already in the list (409) and resolves to the stored entry, or null; the
-// form then switches to editing that one.
+// onFoundExisting(entry), optional: adding found the title in the list
+// already, so the form switched to editing the stored entry.
 // `kind` is 'movie' for a film (tmdbData is then the film's details, with the
 // series field names: name, first_air_date…); entries carry their own tmdbKind.
 import { useMemo } from 'react'

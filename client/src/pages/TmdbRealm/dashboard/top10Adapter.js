@@ -9,11 +9,7 @@ import { readAdult } from '../../../utils/adultPref'
 import { itemKey, itemKind } from '../../../utils/tmdbRules'
 import { tmdbImg, itemTitle, itemYear } from '../entryShared'
 import { eroticKeys } from '../tmdb'
-import { useDialog } from '../useDialog'
 import { PosterLink, Cover, ResultCover, SearchError, LoadError, RegionTabs } from './Top10Parts'
-
-// The picker's dialog: focus starts in the search field
-const useTop10Dialog = (onClose, inputRef) => useDialog(onClose, { initialFocus: inputRef })
 
 export function createTop10({ C, short, rules, words, typeColor, detectType, isRealmItem, top10: { title, noun, tabs } }) {
   const tab = name => tabs.find(t => t.name === name) || tabs[0]
@@ -56,7 +52,6 @@ export function createTop10({ C, short, rules, words, typeColor, detectType, isR
     resultTone:  item => typeColor(detectType(item)),
     ResultCover, SearchError, LoadError,
     SearchBusy: null,
-    useDialog: useTop10Dialog,
     railMemoryKey: 'top10',
     labels: {
       title, noun,

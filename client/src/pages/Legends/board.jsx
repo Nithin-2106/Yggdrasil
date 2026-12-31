@@ -1,5 +1,4 @@
 // The Dashboards' own Top 10, filled with people instead of titles
-import { useDialog } from '../TmdbRealm/useDialog'
 import { FONT } from '../TmdbRealm/fonts'
 import { listName } from '../../utils/legends'
 import { Throne } from '../../components/legends/Throne'
@@ -14,7 +13,6 @@ export const DASH = {
 }
 
 const fill = { width: '100%', height: '100%', objectFit: 'cover' }
-const useDlg = (close, input) => useDialog(close, { initialFocus: input })
 
 // A real <button> would keep the poster from being dragged
 function Seat({ entry, style, children, ...rest }) {
@@ -49,7 +47,6 @@ export function boardFor(key, photoOf) {
     SearchBusy: null,
     SearchError: ({ onRetry, sidePad }) => <p className="lg-lost" role="alert" style={{ padding: `0 ${sidePad}px 20px` }}>Couldn’t reach TMDB. <button type="button" className="ip-link" onClick={onRetry}>Try again</button></p>,
     LoadError: () => null, // the page loads the list, and says so itself
-    useDialog: useDlg,
     labels: {
       title: `Top 10 ${listName(key)}`, noun: one,
       removed: name => `${name} left your Top 10`, clearFailed: () => 'Couldn’t take them off the list. Please try again.', reorderFailed: 'Couldn’t save the new order. Please try again.',

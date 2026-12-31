@@ -120,17 +120,6 @@ export function useInfoPage({ tmdbId, kind, validId }) {
   const openModal  = () => { setModalEntry(myEntry); setShowModal(true) }
   const closeModal = useCallback(() => setShowModal(false), [])
 
-  // Adding a title that's already in the list (409): the form asks for the
-  // stored entry, to edit that instead of failing.
-  const handleConflict = async () => {
-    const r = await axios.get(API, { params: { tmdbId: data?.id ?? tmdbId, tmdbKind: kind } })
-    const entry = Array.isArray(r.data) ? (r.data[0] ?? null) : null
-    if (!entry) return null
-    setExisting(entry)
-    myList.upsert(entry)
-    return entry
-  }
-
   // After a save, use the entry the API sent back (or look it up again)
   const handleSaved = (saved, matchId) => {
     setShowModal(false)
@@ -143,6 +132,6 @@ export function useInfoPage({ tmdbId, kind, validId }) {
     myList, user, signIn,
     data, credits, images, videos, keywords, loading, missing, origSynopsis,
     entryKnown, myEntry, retry, lookupFailed, retryLookup,
-    setExisting, showModal, modalEntry, openModal, closeModal, handleConflict, handleSaved, handleDeleted,
+    setExisting, showModal, modalEntry, openModal, closeModal, handleSaved, handleDeleted,
   }
 }

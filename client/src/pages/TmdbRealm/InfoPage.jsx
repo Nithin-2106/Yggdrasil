@@ -38,7 +38,7 @@ export default function InfoPage({ tmdbId, kind = 'tv' }) {
   const {
     myList, user, signIn, data, credits, images, videos, keywords, loading, missing, origSynopsis,
     entryKnown, myEntry, retry, lookupFailed, retryLookup,
-    setExisting, showModal, modalEntry, openModal, closeModal, handleConflict, handleSaved, handleDeleted,
+    setExisting, showModal, modalEntry, openModal, closeModal, handleSaved, handleDeleted,
   } = useInfoPage({ tmdbId, kind, validId })
 
   const { seasons, ongoing } = useMemo(() => (data && !isFilm ? countedSeasons(data, realmKey) : { seasons: [], ongoing: false }), [data, isFilm, realmKey])
@@ -55,7 +55,7 @@ export default function InfoPage({ tmdbId, kind = 'tv' }) {
       tmdbData={data}
       existingEntry={myList.resolve(modalEntry)}
       kind={kind}
-      onConflict={data ? handleConflict : undefined}
+      onFoundExisting={setExisting}
       onClose={closeModal}
       onSaved={saved => handleSaved(saved, data?.id ?? tmdbId)}
       onDeleted={handleDeleted}

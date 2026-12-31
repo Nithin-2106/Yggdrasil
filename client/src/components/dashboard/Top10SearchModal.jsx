@@ -6,11 +6,12 @@ import { useState, useEffect, useRef, useCallback } from 'react'
 import axios from 'axios'
 import { useDashTheme } from './dashTheme'
 import { clickable } from './dashKit'
+import { useDialog } from '../useDialog'
 import { slotSeen } from './top10Model'
 
 export default function Top10SearchModal({ adapter, position, was, region, existingIds, onClose, onSaved, onFailed, isCompact }) {
   const { C, FONT, Filigree, RuneStone, prefix, overlay, searchEnd } = useDashTheme()
-  const { labels, ResultCover, SearchBusy, SearchError, useDialog } = adapter
+  const { labels, ResultCover, SearchBusy, SearchError } = adapter
   const [query,   setQuery]   = useState('')
   const [results, setResults] = useState([])
   const [loading, setLoading] = useState(false)

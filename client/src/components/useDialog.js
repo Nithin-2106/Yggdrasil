@@ -1,11 +1,11 @@
-// Shared behaviour for the TMDB realms' dialogs and sheets (the Top 10 picker,
-// the image viewer): focus moves into
-// the dialog on open and returns to whatever opened it on close, Tab and
-// Shift+Tab loop inside the dialog instead of escaping to the page behind,
-// Escape closes, and the page behind doesn't scroll.
+// For the Top 10 picker and Legends' dialogs: focus moves into the dialog on
+// open and returns to whatever opened it on close, Tab and Shift+Tab loop
+// inside it instead of escaping to the page behind, Escape closes, and the
+// page behind doesn't scroll.
+// initialFocus: optional ref of what to focus first.
 // Returns a ref for the dialog element (give it tabIndex={-1}).
 import { useEffect, useRef } from 'react'
-import { featureDialogOpen } from '../../components/useFeatureDialog'
+import { featureDialogOpen } from './useFeatureDialog'
 
 const FOCUSABLE = [
   'a[href]', 'button:not([disabled])', 'input:not([disabled])', 'select:not([disabled])',
@@ -17,7 +17,7 @@ function tabbables(root) {
   return [...root.querySelectorAll(FOCUSABLE)].filter(el => el.getClientRects().length > 0)
 }
 
-export function useDialog(onClose, { initialFocus = null } = {}) {
+export function useDialog(onClose, initialFocus = null) {
   const ref = useRef(null)
   // Latest onClose without re-binding the listener on every render
   const closeRef = useRef(onClose)

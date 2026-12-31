@@ -1,17 +1,7 @@
-// The add/edit form's pure rules: the starting values, what a status or
-// season change does to the form, and the checks before saving (no React
-// here, so they can be unit-tested).
+// The add/edit form's rules for a TMDB title: the starting values, and what
+// picking a season does (no React here, so they can be unit-tested). The rest
+// is shared: components/entry/entryRules.js.
 import { isoDay } from '../../../utils/releaseDates'
-
-// The fields the user edits in the form
-const EDITABLE = ['type', 'format', 'coverImage', 'status', 'rating', 'season', 'episodes', 'rewatchCount', 'dateStarted', 'dateCompleted', 'review', 'platforms', 'customTags']
-
-// What was changed in a form (`from` its starting values), on top of the
-// entry the list turned out to have already
-export function keepEdits(form, from, stored) {
-  const kept = EDITABLE.filter(k => JSON.stringify(form[k] ?? null) !== JSON.stringify(from[k] ?? null))
-  return { form: { ...stored, ...Object.fromEntries(kept.map(k => [k, form[k]])) }, any: kept.length > 0 }
-}
 
 // The show's real seasons (season 0 = specials is left out), in order
 export const realSeasons = seasons => (seasons || [])
@@ -65,44 +55,6 @@ export function initialEntryForm({ existingEntry, tmdb, tmdbSeasons, isFilm, ent
   }
 }
 
-// Completed maxes out the episode count and fills in today as the
-// completion (and, if empty, start) date; Watching fills in the start date.
-// Dates the user set are never overwritten. Times-watched is left alone (it
-// counts rewatches).
-// auto: what this form filled in by itself (not typed by the user), updated
-// in place. Switching to another status takes it back out, so trying a
-// status on doesn't leave stray dates or episodes behind.
-export function applyStatus(f, newStatus, auto, today) {
-  if (newStatus === f.status) return f
-  const next = { ...f, status: newStatus }
-  for (const k of ['dateStarted', 'dateCompleted']) {
-    if (auto[k] && next[k] === auto[k]) next[k] = null
-    delete auto[k]
-  }
-  if (auto.episodes) {
-    const { before, filled, season } = auto.episodes
-    const now = next.episodes?.current
-    if ((next.season?.current ?? null) !== season) {
-      // Another season was picked since: none of it is watched yet
-      if (now === next.episodes?.total) next.episodes = { ...next.episodes, current: 0 }
-    } else if (now === filled) next.episodes = { ...next.episodes, current: before }
-    delete auto.episodes
-  }
-  const fill = k => { if (!next[k]) { next[k] = today; auto[k] = today } }
-  if (newStatus === 'Completed') {
-    const total = next.episodes?.total
-    if (total && next.episodes.current !== total) {
-      auto.episodes = { before: next.episodes.current ?? 0, filled: total, season: next.season?.current ?? null }
-      next.episodes = { ...next.episodes, current: total }
-    }
-    fill('dateStarted')
-    fill('dateCompleted')
-  } else if (newStatus === 'Watching') {
-    fill('dateStarted')
-  }
-  return next
-}
-
 // Season n (null = the whole show): the total becomes that season's episode
 // count and watched resets to 0 (all of it when Completed), unless it was
 // typed (`keepCurrent`). `saved` ({ season, current }) is what the entry had
@@ -121,17 +73,4 @@ export function applySeason(f, n, seasonList, showEpisodes, keepCurrent, saved) 
     season: { current: n ?? null, total: seasonCount(seasonList, n) || null },
     episodes: { ...f.episodes, total, current },
   }
-}
-
-// The checks that need nothing but the form; '' when it can be saved
-export function formError(form, platName, platUrl) {
-  if (!(form.title || '').trim()) return 'Title is required'
-  const cur = form.episodes?.current, tot = form.episodes?.total
-  if ([cur, tot].some(n => n != null && (!Number.isInteger(n) || n < 0))) return 'Episodes must be whole numbers'
-  if (cur != null && tot > 0 && cur > tot) return 'Episodes watched can’t be more than the total'
-  if (form.dateStarted && form.dateCompleted && form.dateCompleted.slice(0, 10) < form.dateStarted.slice(0, 10)) {
-    return 'Completion date is before the start date'
-  }
-  if (!platName.trim() && platUrl.trim()) return 'Give the platform a name, or clear its URL'
-  return ''
 }

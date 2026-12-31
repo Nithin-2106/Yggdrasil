@@ -17,7 +17,6 @@
 //   search(q, region)     resolves to results; rejects when unreachable
 //   resultId, resultTitle, resultTone, ResultCover    how a result shows
 //   SearchBusy, SearchError, LoadError                realm notices
-//   useDialog(onClose, inputRef)   the realm's dialog hook; returns the ref
 //   railMemoryKey         the rail's scroll-memory name
 //   labels                wording
 import { useState, useEffect, useRef, useCallback, useMemo } from 'react'

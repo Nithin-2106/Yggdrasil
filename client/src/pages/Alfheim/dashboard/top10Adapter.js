@@ -1,17 +1,8 @@
 // What Alfheim's Top 10 is made of, for the shared board
 // (components/dashboard/Top10Board.jsx, which documents each field)
-import { useRef } from 'react'
 import { searchAnime, detectAnimeFormat, getTitle, getYear, getCover } from '../../../utils/anilistAnimeSearch'
 import { FORMAT_COLOR } from '../theme'
-import { useDialog } from '../useDialog'
 import { PosterLink, Cover, ResultCover, SearchBusy, SearchError, LoadError } from './Top10Parts'
-
-// The picker's dialog: focus starts in the search field
-function useTop10Dialog(onClose) {
-  const ref = useRef(null)
-  useDialog(ref, onClose, 'input')
-  return ref
-}
 
 export const ALF_TOP10 = {
   idKey: 'anilistId',
@@ -37,7 +28,6 @@ export const ALF_TOP10 = {
   resultTitle: item => getTitle(item),
   resultTone:  (item, C) => FORMAT_COLOR[detectAnimeFormat(item)] || C.primary,
   ResultCover, SearchBusy, SearchError, LoadError,
-  useDialog: useTop10Dialog,
   railMemoryKey: 'top10',
   labels: {
     title:         'Top 10 Anime',

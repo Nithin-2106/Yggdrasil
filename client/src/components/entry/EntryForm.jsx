@@ -1,7 +1,7 @@
 // The add/edit window, the same in every realm: the cover on the left, and a
 // carved board with your status, progress, score, dates and notes. The cover
 // and title stay put while the rest scrolls. A realm's
-// own hook (its entry/useEntryForm) keeps the state and does the saving:
+// entry/useEntryForm (over the shared one here) keeps the state and saves:
 //   entry, title, year, notice, error, form, set, setStatus, setDate
 //   counter        { current, total, setCurrent, setTotal, fill } or null (a film)
 //   times          [value, setValue]
