@@ -21,6 +21,7 @@ import { rateLimitKey, countRecentAttempts, recordAttempt, removeAttempts, overL
 import { HttpError, issueCode, consumeCode, CODE_TTL_MIN } from '../_lib/codes.js'
 import { EmailNotConfigured, EmailSendFailed } from '../_lib/email.js'
 import { changeLegends, dayOf, findPhoto, forgetLegends, getLegends, legendIds, legendsChange, photoUpload, savePhoto } from '../_lib/legends.js'
+import { choose, chooseSchema, forgot, gateState, requireKey, resetGate, resetGateSchema, speak, speakSchema } from '../_lib/gate.js'
 import { tooManyBursts } from '../_lib/burstLimit.js'
 import { withSentry } from '../_lib/sentry.js'
 import * as Sentry from '@sentry/node'
@@ -281,6 +282,20 @@ async function handler(req, res) {
       if (await overLimit(`legend-photo:${user._id}`, 60 * 60 * 1000, 80))
         return res.status(429).json({ message: 'That’s a lot of pictures. Please try again in an hour.' })
       return res.status(201).json({ url: await savePhoto(user._id, data) })
+    }
+
+    // The fifth door (see _lib/gate.js). GET/POST/PUT /api/account/gate: is there
+    // a word, say it, choose the first; gate-forgot and gate-reset change it by
+    // an emailed code; gate-inside answers only to its key.
+    if (action.startsWith('gate')) {
+      res.setHeader('Cache-Control', 'no-store')
+      const id = user._id, what = `${req.method} ${action}`
+      if (what === 'GET gate') return res.json(await gateState(id))
+      if (what === 'POST gate') return res.json(await speak(id, validateBody(speakSchema, req.body).word))
+      if (what === 'PUT gate') return res.json(await choose(id, validateBody(chooseSchema, req.body).word))
+      if (what === 'POST gate-forgot') return res.json(await forgot(req, id))
+      if (what === 'POST gate-reset') return res.json(await resetGate(req, id, validateBody(resetGateSchema, req.body)))
+      if (what === 'GET gate-inside') { await requireKey(req, id); return res.json({ ok: true }) }
     }
 
     // GET /api/account/export — everything, as one JSON backup.

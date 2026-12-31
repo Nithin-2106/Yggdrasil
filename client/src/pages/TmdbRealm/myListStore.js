@@ -69,7 +69,7 @@ export function useMyListState({ key: realmKey, name, API, quickAddPayload }) {
     // A list that is shown already stays; the next page asks for it again
     const fail = () => { loadedAt.current = 1; setState(s => (!shown(s) ? { entries: [], status: 'error', user, attempt, offline: false } : s.standIn ? { ...s, offline: true } : s)) }
     // This device's copy stands in until the server has answered
-    deviceList(realmKey).then(list => { if (list && gen === generation.current) setState(s => (shown(s) ? s : { entries: list, status: 'ready', user, attempt, offline: false, standIn: true })) })
+    const kept = deviceList(realmKey).then(list => { if (list && gen === generation.current) setState(s => (shown(s) ? s : { entries: list, status: 'ready', user, attempt, offline: false, standIn: true })) })
     fetchList()
       .then(r => {
         if (!r || gen !== generation.current) return
@@ -77,7 +77,8 @@ export function useMyListState({ key: realmKey, name, API, quickAddPayload }) {
         if (isList(r.data)) setState({ entries: r.data, status: 'ready', user, attempt, offline: !!r.fromOfflineCopy })
         else fail()
       })
-      .catch(err => {
+      .catch(async err => {
+        await kept // a quick refusal mustn't hide it
         if (gen !== generation.current) return
         console.error(`${name} list load error:`, err)
         fail()

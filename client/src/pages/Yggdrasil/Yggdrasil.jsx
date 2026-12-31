@@ -4,8 +4,11 @@ import ProfileIcon from '../../components/ProfileIcon'
 import { useMediaQuery } from '../../hooks/useMediaQuery'
 import { usePageTitle } from '../../hooks/usePageTitle'
 import { preload } from '../../utils/pages'
+import { useAuth } from '../../context/AuthContext'
 import Bifrost from './bifrost/Bifrost'
 import Hall from './hall/Hall'
+import Gate from './hel/Gate'
+import Flourish from './Flourish'
 import './Yggdrasil.css'
 
 // Landing page, drawn live in code. Page 1 is Bifrost, the bridge of light to
@@ -21,6 +24,9 @@ const REALMS = [
   { id: 'jotunheim', name: 'Jotunheim', subtitle: 'Series & Movies', path: '/jotunheim', glow: '#cdb8ff', description: 'Where the tallest tales are told' },
 ]
 
+// Behind the fifth door (hel/)
+const HELHEIM = { name: 'Helheim', path: '/helheim', glow: '#a9dfe8' }
+
 // A page that has just been revealed can't take focus until a frame of it has
 // been drawn. A slow device can need several, so this tries until it works, or
 // until the person has moved on to something else.
@@ -31,19 +37,11 @@ const focusWhenShown = (ref, tries = 60) => requestAnimationFrame(() => {
   focusWhenShown(ref, tries - 1)
 })
 
-function Flourish() {
-  return (
-    <svg viewBox="0 0 132 16" aria-hidden="true">
-      <path d="M2 8H92C104 8 106 2 113 2C119 2 120 9 114.5 9.5C111 9.5 110.5 6.5 113 6M60 8C70 8 74 13 82 13C87 13 88 9.5 85 9" />
-      <path className="gem" d="M124 3L129 8L124 13L119 8Z" />
-    </svg>
-  )
-}
-
 const PHASE_KEY = 'ygg:landing-phase'
 
 export default function Yggdrasil() {
   const navigate = useNavigate()
+  const { user } = useAuth()
   const isPhone = useMediaQuery('(max-width: 760px)')
   usePageTitle(null)
   // Within one visit, coming Back from a realm returns to the hall rather than
@@ -57,6 +55,8 @@ export default function Yggdrasil() {
   const [diving, setDiving] = useState(false)
   const [skipped, setSkipped] = useState(false) // the flight was cut short: no fade either
   const [entering, setEntering] = useState(null) // the realm being walked into
+
+  const [hel, setHel] = useState(null) // the fifth door's stage; null while it is a crack in the floor
 
   const bridgeRef = useRef(null)
   const hallRef = useRef(null)
@@ -113,10 +113,10 @@ export default function Yggdrasil() {
 
   useEffect(() => {
     if (phase !== 'realms') return
-    const onKey = e => { if (e.key === 'Escape') backToBridge() }
+    const onKey = e => { if (e.key === 'Escape' && !hel && !e.defaultPrevented) backToBridge() }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
-  }, [phase, backToBridge])
+  }, [phase, backToBridge, hel])
 
   const chooseRealm = (realm, i) => {
     if (busy.current) return
@@ -128,11 +128,20 @@ export default function Yggdrasil() {
     play(walk + 350, () => navigate(realm.path))
   }
 
+  const enterHelheim = walk => {
+    const arrive = () => navigate(HELHEIM.path, { state: { hel: true } })
+    preload(HELHEIM.path)
+    if (!walk) { arrive(); return }
+    busy.current = true
+    setEntering(HELHEIM)
+    play(walk + 350, arrive)
+  }
+
   return (
-    <div className={`ygg${diving ? ' is-diving' : ''}${entering ? ' is-entering' : ''}${skipped ? ' is-skipped' : ''}`} data-phase={phase} onClickCapture={onClickCapture}>
+    <div className={`ygg${diving ? ' is-diving' : ''}${entering ? ' is-entering' : ''}${skipped ? ' is-skipped' : ''}`} data-phase={phase} data-hel={hel || undefined} onClickCapture={onClickCapture}>
       <Bifrost sceneRef={bridgeRef} active={phase === 'bridge'} />
 
-      <div className="ygg-profile">
+      <div className="ygg-profile" inert={!!hel}>
         <ProfileIcon size={isPhone ? 34 : 38} />
       </div>
 
@@ -155,7 +164,7 @@ export default function Yggdrasil() {
       </section>
 
       {/* Page 2: the hall of realms */}
-      <section className="ygg-hall" aria-label="Choose a realm" inert={phase !== 'realms'}>
+      <section className="ygg-hall" aria-label="Choose a realm" inert={phase !== 'realms' || !!hel}>
         <header className="ygg-hall-head">
           <h2 ref={realmTitleRef} className="ygg-realm-title" tabIndex={-1}>Choose Your Realm</h2>
           <p className="ygg-tag"><Flourish />Four doors, four worlds<Flourish /></p>
@@ -166,6 +175,7 @@ export default function Yggdrasil() {
           <span>Back to the bridge</span>
         </button>
       </section>
+      {user && hallWanted && <Gate hallRef={hallRef} active={phase === 'realms' && (!entering || entering === HELHEIM)} onStage={setHel} onEnter={enterHelheim} />}
       <p className="ygg-arrive" style={{ '--glow': entering?.glow }} aria-hidden="true">{entering?.name}</p>
     </div>
   )

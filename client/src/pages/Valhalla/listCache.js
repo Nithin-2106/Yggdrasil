@@ -49,8 +49,9 @@ export function refreshMangaList(user, { fresh = false } = {}) {
   lastUser = user
   if (!fresh && inflight?.key === key && inflight.changes === changes) return inflight.promise
   // This device's copy stands in until the server has answered
+  let kept = null
   if (cache.key !== key || !cache.entries) {
-    deviceList('manga').then(list => { if (list && userKey(lastUser) === key && !(cache.key === key && cache.entries)) store(key, list) })
+    kept = deviceList('manga').then(list => { if (list && userKey(lastUser) === key && !(cache.key === key && cache.entries)) store(key, list) })
   }
   const id = ++newest
   const startedAt = changes
@@ -66,7 +67,7 @@ export function refreshMangaList(user, { fresh = false } = {}) {
     .finally(() => { if (inflight?.promise === promise) inflight = null })
   inflight = { key, promise, changes }
   // No answer, and only this device's copy to show: say so
-  promise.catch(() => { if (id === newest && cache.key === key && cache.entries && !cache.loadedAt) store(key, cache.entries, { offline: true }) })
+  promise.catch(async () => { await kept; if (id === newest && cache.key === key && cache.entries && !cache.loadedAt) store(key, cache.entries, { offline: true }) })
   return promise
 }
 

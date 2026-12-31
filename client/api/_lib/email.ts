@@ -8,7 +8,7 @@ export class EmailNotConfigured extends Error {}
 // The email service refused or couldn't be reached.
 export class EmailSendFailed extends Error {}
 
-type Purpose = 'signup' | 'reset' | 'email-change'
+type Purpose = 'signup' | 'reset' | 'email-change' | 'gate'
 
 const COPY: Record<Purpose, { subject: string; heading: string; lead: string }> = {
   signup: {
@@ -20,6 +20,12 @@ const COPY: Record<Purpose, { subject: string; heading: string; lead: string }> 
     subject: 'Confirm your new Yggdrasil email',
     heading: 'Confirm your new email',
     lead: 'Enter this code to move your Yggdrasil account to this email address.',
+  },
+  // (says nothing of what it is for)
+  gate: {
+    subject: 'Your Yggdrasil code',
+    heading: 'Your code',
+    lead: 'Enter this code where you were asked for it.',
   },
   reset: {
     subject: 'Your Yggdrasil password reset code',

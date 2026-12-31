@@ -45,10 +45,11 @@ function load(key, { quiet = false } = {}) {
   const seq = ++loadSeq
   const startedAt = mutationSeq
   asking = key
+  let kept = null
   if (!quiet) {
     setState({ key, entries: state.key === key ? state.entries : [], status: 'loading' })
     // This device's copy stands in until the server has answered
-    deviceList('anime').then(list => { if (list && seq === loadSeq && state.key === key && state.status === 'loading') setState({ entries: list, status: 'ready', standIn: true }) })
+    kept = deviceList('anime').then(list => { if (list && seq === loadSeq && state.key === key && state.status === 'loading') setState({ entries: list, status: 'ready', standIn: true }) })
   }
   return axios.get(API)
     .then(r => {
@@ -62,7 +63,8 @@ function load(key, { quiet = false } = {}) {
       // Changed while the first load was out: ask again, quietly
       if (startedAt !== mutationSeq) load(key, { quiet: true })
     })
-    .catch(err => {
+    .catch(async err => {
+      await kept // a quick refusal mustn't hide it
       if (seq !== loadSeq || state.key !== key) return
       asking = null
       console.error('Alfheim list load error:', err)

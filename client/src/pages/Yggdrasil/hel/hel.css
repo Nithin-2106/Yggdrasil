@@ -1,0 +1,44 @@
+/* The fifth door, over the hall of realms (Gate.jsx): the crack's button, the
+   stone and its form, and the door's name. The canvas draws the rest. */
+.hel { position: absolute; inset: 0; z-index: 6; pointer-events: none; text-align: center; }
+.hel > :not(canvas) { pointer-events: auto; }
+.hel * { box-sizing: border-box; }
+.hel-crack { position: absolute; z-index: 2; width: 176px; height: 92px; margin: -46px 0 0 -88px; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent; }
+@media (max-aspect-ratio: 95/100) { .hel-crack { width: 84px; height: 64px; margin: -32px 0 0 -42px; } }
+.hel-gate { position: absolute; inset: 0; z-index: 6; width: 100%; height: 100%; pointer-events: none; }
+.ygg:is([data-hel="opening"], [data-hel="open"], [data-hel="walk"]) :is(.ygg-hall-head, .ygg-doors button) { opacity: 0; }
+.ygg[data-hel] :is(.ygg-back, .ygg-profile) { opacity: 0; pointer-events: none; }
+
+/* the stone */
+.hel-pit { position: absolute; inset: 0 0 auto; z-index: 8; overflow: hidden; }
+.hel-stone { position: absolute; left: 50%; bottom: 0; width: 320px; margin: 0 0 0 -160px; padding: 98px 50px 0; display: flex; flex-direction: column; align-items: center; animation: hel-rise 1.1s cubic-bezier(.2, .8, .3, 1) both; filter: drop-shadow(0 24px 34px rgba(0, 0, 0, .8)); }
+.hel-stone canvas { position: absolute; inset: 0; z-index: -1; width: 100%; height: 100%; }
+.hel-stone label { font: 600 19px/1.3 "Cinzel", Georgia, serif; color: #ffefc6; text-shadow: 0 2px 3px #0a0a0d; }
+.hel-stone input { width: 100%; height: 48px; margin-top: 8px; padding: 0 12px; border: 0; border-radius: 3px; background: rgba(5, 9, 12, .72); box-shadow: inset 0 3px 8px #000, 0 0 0 1px rgba(226, 196, 142, .4); color: #fff3d2; font: 20px/1 Georgia, serif; letter-spacing: .22em; text-align: center; }
+.ygg .hel-stone input:focus-visible { outline: 2px solid #e2c48e; outline-offset: 1px; }
+.ygg .hel-stone button { min-height: 46px; margin-top: 10px; padding: 0 26px; font: 600 16px/1 "Cinzel", Georgia, serif; color: #1a1405; background: linear-gradient(180deg, #f0d59a, #b98f4e); border-radius: 3px; box-shadow: 0 2px 0 #4b3a20; }
+.ygg .hel-stone button:disabled { background: #3c3530; color: #c2b299; box-shadow: none; cursor: default; }
+.hel-stone p { min-height: 20px; margin: 4px -24px 0; font: 400 14px/20px "Cinzel", Georgia, serif; color: #e6d8bb; text-shadow: 0 1px 3px #0a0a0d; }
+.hel-stone p[data-bad="true"] { color: #ffc9a8; }
+.hel-ways { display: flex; justify-content: center; margin: 2px -34px 0; }
+.ygg .hel-stone .hel-ways button { margin: 0; padding: 0 12px; white-space: nowrap; background: none; box-shadow: none; color: #d9cbb0; font-weight: 400; font-size: 15px; }
+@keyframes hel-rise { from { transform: translateY(100%); } }
+.hel-stone[data-state="sink"] { animation: hel-wrong 1.25s both; }
+@keyframes hel-wrong { 8%, 24% { transform: translateX(-9px); } 16%, 32% { transform: translateX(9px); } 40% { transform: none; } to { transform: translateY(100%); } }
+.hel-stone[data-state="split"] { animation: hel-split .75s ease-in both; }
+@keyframes hel-split { 35% { filter: brightness(1.9) drop-shadow(0 0 40px #a9dfe8); transform: none; opacity: 1; } to { filter: brightness(3) drop-shadow(0 0 60px #a9dfe8); transform: translateY(12vh) scale(.96); opacity: 0; } }
+
+.hel-door { position: absolute; z-index: 7; display: flex; flex-direction: column; align-items: center; padding-bottom: 6px; animation: hel-in .6s both; }
+.hel-door .ygg-name { font-size: clamp(24px, 4vh, 36px); color: #e9fafc; }
+.hel-door .ygg-sub { color: #bcd6db; }
+@keyframes hel-in { from { opacity: 0; } }
+.ygg .hel-seal { position: absolute; z-index: 9; left: 16px; top: max(14px, env(safe-area-inset-top)); min-height: 44px; padding: 0 14px; font: 600 15px/1 "Cinzel", Georgia, serif; color: #d3e8ec; animation: hel-in .6s both; }
+.ygg .hel-seal:hover { color: #fff; }
+
+.hel-say { position: absolute; z-index: 11; left: 50%; top: max(15vh, 92px); transform: translateX(-50%); width: max-content; max-width: calc(100vw - 32px); margin: 0; padding: 9px 16px; font: 400 15px/1.4 "Cinzel", Georgia, serif; text-align: center; color: #e7f3f5; background: rgba(6, 12, 16, .88); border-radius: 4px; pointer-events: none; }
+.hel-say:empty { display: none; }
+@media (max-aspect-ratio: 95/100) { .hel-say { top: 62px; } }
+@media (prefers-reduced-motion: reduce) { .hel *, .hel *::before { animation-duration: .01ms !important; animation-iteration-count: 1 !important; } }
+.ygg .hel-door:focus-visible { outline: none; }
+.hel-door:focus-visible .ygg-name { text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 7px; }
+@media (max-aspect-ratio: 95/100) { .ygg[data-hel="stone"] .ygg-doors button { opacity: 0; } }

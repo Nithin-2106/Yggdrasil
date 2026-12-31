@@ -15,6 +15,7 @@ const loaders = {
   u: () => import('../pages/Account/PublicProfile'),
   review: () => import('../pages/Review/YearReview'),
   chronicle: () => import('../pages/Chronicle/ChroniclePage'),
+  helheim: () => import('../pages/Helheim/Helheim'),
   lost: () => import('../pages/NotFound'),
 }
 const here = {} // the ones that have arrived

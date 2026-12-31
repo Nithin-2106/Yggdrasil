@@ -3,6 +3,8 @@
 import { clamp, drawShip, lerp, rng } from '../bifrost/art'
 import { DOORS, M, VH, VW, archPath, drawAwake, drawCurtain, drawDot, drawFlames, drawHearth, drawRib, drawWall, drawWorld } from './art'
 import { AH, AW, layout } from './layout'
+import { drawFloorCrack } from '../hel/floor'
+import { crackState } from '../hel/place'
 
 const MAX_PIXELS = 3e6, TRAVEL_MS = 2300
 const SPAN = AH - AW * .3
@@ -80,6 +82,7 @@ export function createHall(cv, { still = false } = {}) {
         const z = 3.2, y1 = eye + (floor - eye) * z, F = (x, q) => cx + (x - cx) * q; for (let n = 0; n < 4; n++) { const hw = AW * s / 2, f = g.createLinearGradient(0, Y(floor), 0, Y(y1)); f.addColorStop(0, `rgba(${rgb},${.2 * a})`); f.addColorStop(.3, `rgba(${rgb},${.085 * a})`); f.addColorStop(1, `rgba(${rgb},0)`); g.fillStyle = f; g.beginPath(); g.moveTo(X(d.x - hw), Y(floor + 1)); g.lineTo(X(d.x + hw), Y(floor + 1)); g.lineTo(X(F(d.x + hw * (1 + n * .16), z)), Y(y1)); g.lineTo(X(F(d.x - hw * (1 + n * .16), z)), Y(y1)); g.fill() } })
       g.globalCompositeOperation = 'source-over'
     }
+    if (crackState.on && e < .5) drawFloorCrack(g, X, Y, S, L, t)
     // the hearth and its light
     const fx = cx, fz = .46, fs = L.tall ? 0 : (L.flat ? .3 : .4) * s, fy = h * (L.flat ? .93 : .915), Z = z => z / Math.max(.001, z - c), near = z => c < z - .05
     if (near(fz) && fs) { const q = Z(fz), hx = cx + (fx - cx - cam / fz) * q, hy = eyeTo + (fy - eye - cay / fz) * q, fl = 1 + .06 * Math.sin(t * 7.1) + .05 * Math.sin(t * 11.7); g.globalAlpha = clamp((fz - c) * 6)

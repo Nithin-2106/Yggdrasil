@@ -21,6 +21,10 @@ export interface IUser extends Document {
   emailBackups: boolean
   backupMonth?: string
   backupEmailMonth?: string
+  // The fifth door's own word, hashed, and a number that goes up when it is
+  // changed (see ../gate.js). Only read where it is asked for.
+  gateHash?: string
+  gateVersion: number
   comparePassword(candidate: string): Promise<boolean>
 }
 
@@ -36,6 +40,8 @@ const userSchema = new mongoose.Schema<IUser>({
   emailBackups:  { type: Boolean, default: false },
   backupMonth:   { type: String },
   backupEmailMonth: { type: String },
+  gateHash:      { type: String, select: false },
+  gateVersion:   { type: Number, default: 0 },
 }, { timestamps: true })
 
 // Hashes a newly set password. A sign-up confirmed by email arrives with the

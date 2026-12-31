@@ -1,4 +1,4 @@
-import { Suspense } from 'react'
+import { Suspense, useEffect } from 'react'
 import { BrowserRouter, Routes, Route, useLocation, Navigate } from 'react-router-dom'
 import { AuthProvider } from './context/AuthContext'
 import ErrorBoundary from './components/ErrorBoundary'
@@ -8,10 +8,11 @@ import PickForMe from './components/PickForMe'
 import HoverPreview from './components/HoverPreview'
 import Yggdrasil from './pages/Yggdrasil/Yggdrasil'
 import { page, preload } from './utils/pages'
+import { shutHel } from './utils/hel'
 
 const Alfheim = page('alfheim'), Valhalla = page('valhalla'), Midgard = page('midgard'), Jotunheim = page('jotunheim')
 const ProfilePage = page('profile'), AnalyticsPage = page('analytics'), OraclePage = page('oracle'), LegendsPage = page('legends'), AccountPage = page('account')
-const PublicProfile = page('u'), YearReview = page('review'), ChroniclePage = page('chronicle'), NotFound = page('lost')
+const PublicProfile = page('u'), YearReview = page('review'), ChroniclePage = page('chronicle'), NotFound = page('lost'), Helheim = page('helheim')
 
 /** Settles once the page this visit opens on is here (main.jsx). */
 // eslint-disable-next-line react-refresh/only-export-components
@@ -63,6 +64,13 @@ function RouteErrorBoundary({ children }) {
   )
 }
 
+// Leaving Helheim, by any road, closes it
+function HelWarden() {
+  const { pathname } = useLocation()
+  useEffect(() => { if (pathname !== '/helheim') shutHel() }, [pathname])
+  return null
+}
+
 function App() {
   return (
     <AuthProvider>
@@ -87,10 +95,12 @@ function App() {
             <Route path="/for-you"    element={<Navigate to="/oracle" replace />} />
             <Route path="/taste"      element={<Navigate to="/oracle" replace />} />
             <Route path="/u/:username" element={<PublicProfile />} />
+            <Route path="/helheim"   element={<Helheim />} />
             <Route path="*"           element={<NotFound />} />
           </Routes>
         </Suspense>
         </RouteErrorBoundary>
+        <HelWarden />
         <StatusBar />
         <CommandBar />
         <PickForMe />
