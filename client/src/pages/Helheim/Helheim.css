@@ -1,15 +1,46 @@
-/* Helheim, inside its door. Lettering and the cut button come from Yggdrasil.css. */
-.hh { position: absolute; inset: 0; z-index: 10; display: grid; place-items: center; text-align: center; padding: 20px; animation: hh-in .5s both; }
-@keyframes hh-in { from { opacity: 0; } }
-.hh * { box-sizing: border-box; }
-.hh > canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
-.hh > div { position: relative; width: min(560px, 100%); padding: 26px 18px 18px; background: radial-gradient(closest-side, rgba(3, 7, 10, .95), rgba(3, 7, 10, .86) 62%, transparent); }
-.hh h1 { margin: 0; font-weight: 400; font-size: clamp(42px, 12vw, 84px); line-height: 1.1; color: #eefbfd; text-shadow: 0 0 40px rgba(169, 223, 232, .6), 0 3px 10px #03070a; }
-.hh h1:focus { outline: none; }
-.hh .ygg-tag { color: #dcebee; white-space: nowrap; font-size: clamp(16px, 4.2vw, 22px); } .hh .ygg-tag svg { stroke: #a9dfe8; width: clamp(24px, 7vw, 90px); } .hh .gem { fill: #a9dfe8; }
-.hh-note { margin: 18px auto 20px; max-width: 34ch; font: 400 16px/1.5 "Cinzel", Georgia, serif; color: #cfdfe2; }
-.hh .ygg-cross { color: #e9fafc; } .hh .ygg-cross::before { background: linear-gradient(180deg, #e3f7fa, #6f9aa5 55%, #cdeaf0); } .hh .ygg-cross::after { background: linear-gradient(180deg, #17262d, #0a1317); }
-.hh nav { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; margin-top: 16px; font: 400 15px/1 "Cinzel", Georgia, serif; color: #b9ccd0; }
-.hh nav span { flex: 0 0 100%; }
-.ygg .hh nav button { min-height: 44px; padding: 0 6px; font-size: 14px; color: var(--glow); }
-@media (prefers-reduced-motion: reduce) { .hh { animation: none; } }
+/* What the shared realm pages (TmdbRealm/realm.css) don't have */
+.hbk { position: fixed; inset: 0; overflow: hidden; pointer-events: none; background: #07090B; }
+.hbk > * { position: absolute; }
+.hbk b, .hbk u { will-change: transform; }
+.hbk canvas { left: 0; top: 0; width: 100vw; height: 100vh; opacity: .62; }
+.hbk b { left: -30%; width: 160%; height: 26vh; bottom: 4vh; background: radial-gradient(50% 50% at 45% 50%, rgba(170,214,224,.13), transparent 70%); animation: hel-roll 58s linear infinite alternate; }
+.hbk b + b { bottom: 24vh; opacity: .6; animation-duration: 83s; animation-direction: alternate-reverse; }
+@keyframes hel-roll { from { transform: translateX(-9%); } to { transform: translateX(9%); } }
+.hbk i { inset: 0; background: radial-gradient(ellipse at 50% 42%, rgba(7,9,11,.2) 35%, rgba(5,7,9,.82)), linear-gradient(rgba(5,7,9,.55), transparent 30%); }
+.hbk u { top: -12px; width: 4px; height: 4px; border-radius: 50%; background: #cfe3e7; opacity: .34; animation: hel-ash 20s linear infinite; }
+.hbk u:nth-of-type(3n) { width: 3px; height: 3px; opacity: .22; } .hbk u:nth-of-type(4n) { width: 6px; height: 6px; opacity: .16; }
+@keyframes hel-ash { 40% { transform: translate(34px, 42vh); } 70% { transform: translate(-14px, 74vh); } to { transform: translate(26px, 106vh); } }
+
+.hh1 { margin-bottom: 20px; }
+.hh1 > div:first-child { display: flex; align-items: center; gap: 12px; margin-bottom: 8px; }
+.hh1 i { width: 26px; height: 1px; background: linear-gradient(90deg, transparent, #D3C9B4); }
+.hh1 span { font: 600 max(10px, var(--fs-min))/1.5 "Cinzel", serif; letter-spacing: min(.45em, .9vw); text-transform: uppercase; color: #D3C9B4; }
+.hh1 h1 { margin: 0; font: 700 clamp(26px, 3.4vw, 42px)/1.1 "Cinzel Decorative", serif; letter-spacing: min(.14em, var(--ls-max)); color: #EEF3F3; }
+
+/* All, series or movies: one carved plank */
+.hel-root .hk { position: relative; display: flex; gap: 4px; margin-bottom: 24px; padding: 5px; border-radius: 5px; background: repeating-linear-gradient(90deg, rgba(0,0,0,.2) 0 1px, transparent 2px 74px), rgba(17,23,27,.9); box-shadow: 0 0 0 1px #050708, 0 0 0 2px rgba(211,201,180,.3), 0 10px 26px rgba(0,0,0,.35); width: fit-content; }
+.hel-root .hk button { min-height: 44px; padding: 0 22px; border: 0; border-radius: 3px; background: none; font: 700 14px/1.2 "Cinzel", serif; color: #AEBCC0; cursor: pointer; white-space: nowrap; touch-action: manipulation; }
+.hel-root .hk button small { margin-left: 8px; font: 600 13px/1 system-ui, sans-serif; color: #82949A; }
+.hel-root .hk button:hover { color: #EEF3F3; background: rgba(169,223,232,.06); }
+.hel-root .hk button[aria-pressed=true] { color: #DDF6FA; background: linear-gradient(rgba(169,223,232,.2), rgba(169,223,232,.08)); box-shadow: inset 0 0 0 1px rgba(169,223,232,.4); }
+.hel-root .hk button[aria-pressed=true] small { color: #A9DFE8; }
+.hel-root .hl .hk { margin: -6px auto 30px 0; }
+.hel-root .ml-hall { background-color: rgba(12,17,20,.93); }
+.hel-root .hl { max-width: 1400px; margin: 0 auto; }
+.hel-root .ip-gable .is-board { filter: saturate(.25) brightness(.82); }
+
+.hel-root .hs { display: flex; justify-content: center; margin: 34px 0 0; }
+.hel-root .hs button { display: flex; align-items: center; gap: 10px; min-height: 46px; padding: 0 24px; border: 0; border-radius: 4px; background: rgba(17,23,27,.92); box-shadow: 0 0 0 1px #050708, 0 0 0 2px rgba(169,223,232,.32); font: 700 14px/1 "Cinzel", serif; color: #A9DFE8; cursor: pointer; }
+.hel-root .hs button:hover { background: #1B252B; }
+/* Nothing here leads to Oracle or the Story map, its search has no 18+ choice
+   (every title is), and its titles keep no history */
+.hel-root .is-end > .ip-link[aria-expanded],
+.hel-root [data-box=liked] .dv-all, .hel-root .se-fields > :last-child, .hel-root a[href*="page=Story"] { display: none; }
+@media (max-width: 640px) {
+  .hel-root .hk { width: auto; } .hel-root .hk button { flex: 1; padding: 0 6px; }
+  .hel-root .hl .hk { margin: 0 0 26px; }
+  .hh1 span { letter-spacing: .14em; white-space: nowrap; }
+  /* a still picture and a little ash: phones scroll over it smoothly */
+  .hbk b { animation: none; } .hbk b + b, .hbk u:nth-of-type(n+6) { display: none; }
+}
+@media (prefers-reduced-motion: reduce) { .hbk b { animation: none; } .hbk u { display: none; } }

@@ -9,6 +9,7 @@ const keep = k => { if (key === k) return; key = k; heard.forEach(f => f()) }
 const subscribe = f => { heard.add(f); return () => heard.delete(f) }
 export const shutHel = () => keep(null)
 export const helOpen = () => !!key
+export const helKey = () => key
 export const useHelOpen = () => useSyncExternalStore(subscribe, helOpen)
 // Another account, or none
 if (typeof window !== 'undefined') window.addEventListener('ygg:account-changed', shutHel)

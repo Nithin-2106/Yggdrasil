@@ -43,7 +43,8 @@ test('a first word is chosen, the door opens, and a refresh forgets it all', asy
   await chooseWord(page, WORD)
   await door(page).click({ timeout: 15_000 })
   await expect(page).toHaveURL(/\/helheim$/)
-  await expect(page.getByRole('heading', { name: 'Helheim', level: 1 })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'DASHBOARD', level: 1 })).toBeVisible()
+  await expect(page.locator('.hel-root')).toBeVisible()
   await expect(page).toHaveTitle('Yggdrasil')
   await page.reload()
   await expect(crack(page)).toBeVisible()
@@ -58,7 +59,8 @@ test('leaving for another realm closes it behind you', async ({ page, request, s
   await raise(page)
   await say(page, WORD, 'Speak')
   await door(page).click({ timeout: 15_000 })
-  await page.getByRole('navigation', { name: 'Other realms' }).getByRole('button', { name: 'Midgard' }).click()
+  await expect(page.locator('.hel-root')).toBeVisible()
+  await page.evaluate(() => { window.history.pushState(null, '', '/midgard'); window.dispatchEvent(new PopStateEvent('popstate', { state: null })) })
   await expect(page.getByRole('heading', { name: 'DASHBOARD', level: 1 })).toBeVisible()
   await page.goBack()
   await expect(crack(page)).toBeVisible()
@@ -114,4 +116,79 @@ test('a forgotten word is replaced by an emailed code', async ({ page, request, 
   await say(page, code, 'Go on')
   await chooseWord(page, 'new-river')
   await expect(door(page)).toBeVisible({ timeout: 15_000 })
+})
+
+// ── Inside ──────────────────────────────────────────────────────────────────
+async function enter(page, request, account) {
+  await hasWord(request, account)
+  await toHall(page)
+  await raise(page)
+  await say(page, WORD, 'Speak')
+  await door(page).click({ timeout: 15_000 })
+  await expect(page.locator('.hel-root')).toBeVisible()
+}
+const box = (page, name) => page.locator(`[data-box="${name}"]`)
+/** Most popular asks for its list once it is nearly in view. */
+const popular = async page => {
+  await expect(() => box(page, 'popular').scrollIntoViewIfNeeded({ timeout: 1000 })).toPass()
+  return box(page, 'popular')
+}
+const show = (page, name) => page.getByRole('group', { name: 'Show', exact: true }).getByRole('button', { name: new RegExp(`^${name}`) })
+
+test('inside: real lists of films and series, a list of its own, and nothing left behind', async ({ page, request, signedIn }) => {
+  test.slow()
+  await enter(page, request, signedIn)
+  await expect(await popular(page)).toContainText('Lantern House')
+  await expect(page.locator('main')).not.toContainText('Lantern Barred')
+  await show(page, 'Series').click()
+  await expect(await popular(page)).toContainText('Lantern House: The Series')
+  await expect((await popular(page)).getByText('The Quiet Tenant')).toHaveCount(0)
+
+  // Search: its own titles only, and never a barred one
+  const field = page.getByRole('combobox', { name: 'Search Helheim' })
+  await field.fill('lantern')
+  await field.press('Enter')
+  const cards = page.locator('.se-grid')
+  await expect(cards).toContainText('Lantern House')
+  await expect(page.locator('main')).not.toContainText(/Lantern (Barred|Untold)/)
+  await cards.getByRole('link', { name: /^Lantern House(?!:)/ }).first().click()
+  await expect(page.getByRole('heading', { name: 'Lantern House', level: 1 })).toBeVisible()
+
+  // Add it, and find it in the list
+  await page.getByRole('button', { name: '+ Add to My List' }).click()
+  await page.getByRole('dialog').getByRole('button', { name: 'Add to my list' }).click()
+  await expect(page.getByRole('dialog')).toBeHidden()
+  await page.getByRole('navigation').getByRole('link', { name: 'My List' }).first().click()
+  await expect(page.locator('.ml-hall')).toContainText('Lantern House')
+  await expect(show(page, 'Movies')).toContainText('1')
+  await show(page, 'Series').click()
+  await expect(page.locator('.ml-hall')).not.toContainText('Lantern House')
+
+  // Nothing of it anywhere else
+  const auth = { headers: { authorization: `Bearer ${signedIn.token}` } }
+  for (const at of ['media/drama', 'media/screen', 'account/history', 'account/summary', 'account/export']) expect(await (await request.get(`/api/${at}`, auth)).text()).not.toContain('Lantern')
+  await page.getByRole('main').getByRole('button', { name: 'Seal the gate' }).click()
+  await expect(crack(page)).toBeVisible()
+  await expect(page).toHaveURL(/\/$/)
+  await expect.poll(() => page.evaluate(() => JSON.stringify([{ ...sessionStorage }, { ...localStorage }]))).not.toMatch(/hel(heim)?[:|-]|Lantern/)
+  await page.goBack().catch(() => {})
+  await expect(page.locator('.hel-root')).toHaveCount(0)
+})
+
+test('inside: a barred title has no page, and the Top 10 holds films and series together', async ({ page, request, signedIn }) => {
+  await enter(page, request, signedIn)
+  const slot = n => page.getByRole('button', { name: `Add title to Top 10 slot ${n}`, exact: true })
+  for (const [n, title] of [[1, 'Lantern House'], [2, 'Lantern House: The Series']]) {
+    await slot(n).click()
+    const picker = page.getByRole('dialog', { name: /Top 10 slot/ })
+    await picker.getByRole('textbox').fill('lantern')
+    await picker.getByRole('button', { name: 'Search', exact: true }).click()
+    await picker.getByText(title, { exact: true }).first().click()
+    await expect(picker).toBeHidden()
+    await expect(page.getByRole('link', { name: `${n}. ${title}`, exact: true })).toBeVisible()
+  }
+  for (const id of [91200, 91201]) {
+    await page.evaluate(to => { window.history.pushState(null, '', to); window.dispatchEvent(new PopStateEvent('popstate', { state: null })) }, `/helheim?page=Info&id=${id}&kind=movie`)
+    await expect(page.getByRole('heading', { name: 'This link leads nowhere' })).toBeVisible()
+  }
 })

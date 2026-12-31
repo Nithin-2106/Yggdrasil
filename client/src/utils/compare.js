@@ -112,7 +112,7 @@ const span = (from, to, state) => {
 const plain = s => String(s || '').replace(/<br\s*\/?>/gi, ' ').replace(/<[^>]*>/g, '').replace(/&quot;/g, '"').replace(/&#0?39;|&rsquo;/g, '’').replace(/&amp;/g, '&').replace(/&mdash;/g, '—').replace(/\s*\((?:Source|Written by)[^)]*\)\s*$/i, '').replace(/\s+/g, ' ').trim()
 function lengthOf(realm, { film, units, unitMinutes, running }) {
   if (film) return { units: 1, unitMinutes: unitMinutes || USUAL_FILM, minutes: unitMinutes || USUAL_FILM, rough: !unitMinutes }
-  const each = unitMinutes || USUAL_MINUTES[realm]
+  const each = unitMinutes || (USUAL_MINUTES[realm] ?? 45)
   return { units: units || null, unitMinutes: each, minutes: units ? units * each : null, rough: !unitMinutes || !!running }
 }
 
@@ -170,7 +170,7 @@ export function fromTmdb(d, kind, realm, today = dayKey(new Date())) {
     nextAt: next && next >= today ? new Date(`${next}T12:00:00`).getTime() : null,
     score: d.vote_count >= 5 && d.vote_average ? d.vote_average : null,
     followers: d.vote_count || 0,
-    trusted: (d.vote_count || 0) >= TRUST[realm],
+    trusted: (d.vote_count || 0) >= (TRUST[realm] ?? 20),
     fans: (d.recommendations?.results || []).map(r => `${r.media_type === 'movie' || (!r.media_type && film) ? 'movie' : 'tv'}:${r.id}`),
     before: null,
     add: d,

@@ -1,6 +1,8 @@
 // Deterministic fake TMDB, answered for /api/tmdb?path=... (the app's proxy).
 // Shapes follow TMDB's v3 API for the paths the proxy allows.
 
+import { HIDDEN, hiddenItem, hiddenKeywords, hiddenList } from './hidden.js'
+
 const TV = [
   ['Crash Landing on You', '사랑의 불시착', 'ko', 'KR'],
   ['Guardian: The Lonely and Great God', '쓸쓸하고 찬란하神-도깨비', 'ko', 'KR'],
@@ -83,6 +85,7 @@ const day = (y, m, d) => `${y}-${String(m).padStart(2, '0')}-${String(d).padStar
 const isoIn = days => new Date(Date.now() + days * 86400000).toISOString().slice(0, 10)
 
 function tvItem(id) {
+  if (hiddenItem('tv', id)) return hiddenItem('tv', id)
   const i = id - TV_BASE - 1
   const row = TV[i]
   if (!row) return null
@@ -108,6 +111,7 @@ function tvItem(id) {
 }
 
 function movieItem(id) {
+  if (hiddenItem('movie', id)) return hiddenItem('movie', id)
   const i = id - MOVIE_BASE - 1
   const row = MOVIES[i]
   if (!row) return null
@@ -234,8 +238,8 @@ function tvDetail(id, append = []) {
     aggregate_credits: credits(id),
     images: media('tv', id),
     videos: { results: [] },
-    keywords: { results: [{ id: 1, name: 'friendship' }, { id: 2, name: 'workplace' }] },
-    recommendations: listPage(allTv().filter(t => t.id !== id && sameRealm(t, item)).slice(id % 6, (id % 6) + 8), {}),
+    keywords: { results: hiddenKeywords(id) || [{ id: 1, name: 'friendship' }, { id: 2, name: 'workplace' }] },
+    recommendations: listPage(hiddenKeywords(id) ? HIDDEN.filter(t => t.media_type === 'tv' && t.id !== id) : allTv().filter(t => t.id !== id && sameRealm(t, item)).slice(id % 6, (id % 6) + 8), {}),
     'watch/providers': providers,
     content_ratings: { results: [{ iso_3166_1: 'KR', rating: '15' }] },
   }
@@ -267,8 +271,8 @@ function movieDetail(id, append = []) {
     credits: credits(id),
     images: media('movie', id),
     videos: { results: [] },
-    keywords: { keywords: [{ id: 3, name: 'family' }] },
-    recommendations: listPage(allMovies().filter(m => m.id !== id && sameRealm(m, item)), {}),
+    keywords: { keywords: hiddenKeywords(id) || [{ id: 3, name: 'family' }] },
+    recommendations: listPage(hiddenKeywords(id) ? HIDDEN.filter(m => m.media_type === 'movie' && m.id !== id) : allMovies().filter(m => m.id !== id && sameRealm(m, item)), {}),
     'watch/providers': providers,
     release_dates: { results: [] },
   }
@@ -322,12 +326,13 @@ export function tmdbResponse(params) {
   const ok = body => ({ status: 200, body })
   const notFound = { status: 404, body: { success: false, status_code: 34, status_message: 'The resource you requested could not be found.' } }
 
+  if (path.startsWith('discover/') && q.with_keywords && /\b170389\b/.test(q.without_keywords || '')) return ok(listPage(hiddenList(path.slice(9), q), q)) // Helheim asks
   if (path.startsWith('discover/') && q.with_keywords) return ok(listPage([], q)) // none of these is an erotic title
   if ((m = path.match(/^discover\/(tv|movie)$/))) return ok(discover(m[1], q))
   if ((m = path.match(/^trending\/(tv|movie)\/(day|week)$/))) return ok(listPage(rotate(m[1] === 'movie' ? allMovies() : allTv(), m[2]), q))
   if ((m = path.match(/^search\/(tv|movie|person)$/))) {
     const term = norm(q.query)
-    const items = m[1] === 'tv' ? allTv() : m[1] === 'movie' ? allMovies() : PEOPLE.map((_, i) => personItem(PERSON_BASE + 1 + i))
+    const items = m[1] === 'tv' ? [...allTv(), ...HIDDEN.filter(i => i.media_type === 'tv')] : m[1] === 'movie' ? [...allMovies(), ...HIDDEN.filter(i => i.media_type === 'movie')] : PEOPLE.map((_, i) => personItem(PERSON_BASE + 1 + i))
     return ok(listPage(items.filter(it => [it.name, it.original_name, it.title, it.original_title].some(t => t && norm(t).includes(term))), q))
   }
   if ((m = path.match(/^genre\/(tv|movie)\/list$/)))

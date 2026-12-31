@@ -8,6 +8,8 @@ import AnimeTop10 from '../_lib/models/AnimeTop10.js'
 import MangaTop10 from '../_lib/models/MangaTop10.js'
 import HistoryEvent from '../_lib/models/HistoryEvent.js'
 import Legends from '../_lib/models/Legends.js'
+import HelTitle from '../_lib/models/HelTitle.js'
+import HelTop10 from '../_lib/models/HelTop10.js'
 import { moveHistory } from '../_lib/history.js'
 import { MEDIA_MODELS, MEDIA_TYPES, EXTERNAL_ID, hasTmdbKind } from '../_lib/models/mediaModels.js'
 import { MEDIA_SCHEMAS } from '../_lib/schemas/media.js'
@@ -219,6 +221,8 @@ async function handler(req, res) {
         HistoryEvent.deleteMany({ userId: user._id }),
         Backup.deleteMany({ userId: user._id }),
         forgetLegends(user._id),
+        HelTitle.deleteMany({ userId: user._id }),
+        HelTop10.deleteMany({ userId: user._id }),
         EmailCode.deleteMany({ email: user.email }),
       ])
       await User.deleteOne({ _id: user._id })

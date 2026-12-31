@@ -88,4 +88,4 @@ export const EROTIC = [155477, 190370, 1664, 159551, 364719, 343572, 10053, 2564
 /** The rules of a realm that TMDB fills, by its key. */
 export const TMDB_RULES = { drama: ASIAN, screen: ENGLISH }
 export const TMDB_REALMS = Object.keys(TMDB_RULES)
-export const isTmdbRealm = realm => TMDB_REALMS.includes(realm)
+export const isTmdbRealm = realm => Object.hasOwn(TMDB_RULES, realm)
