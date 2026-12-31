@@ -236,3 +236,28 @@ for (const { realm, api, id, counter, type } of [
     expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0)
   })
 }
+
+// One device has the form open while another changes the same title
+for (const [path, api, entry] of [
+  ['/midgard', 'drama', { type: 'Kdrama', format: 'Series', tmdbId: 990001, tmdbKind: 'tv' }],
+  ['/alfheim', 'anime', { format: 'Series', anilistId: 990001 }],
+]) test(`${path}: saving a score leaves another device’s progress alone`, async ({ page, request, baseURL, signedIn }) => {
+  const headers = { Authorization: `Bearer ${signedIn.token}` }, title = 'Two Devices'
+  const post = await request.post(`${baseURL}/api/media/${api}`, { headers, data: { ...entry, title, status: 'Watching', episodes: { current: 2, total: 16 } } })
+  expect(post.status(), await post.text()).toBe(201)
+  const made = await post.json()
+  await page.goto(`${path}?page=My+List`)
+  await page.getByRole('button', { name: `Edit ${title}` }).first().click()
+  const dialog = page.getByRole('dialog')
+  await dialog.getByRole('slider', { name: 'My score' }).fill('8')
+  expect((await request.put(`${baseURL}/api/media/${api}/${made._id}`, { headers, data: { episodes: { current: 7, total: 16 } } })).ok()).toBe(true)
+  // This one reads the list again with the form still open
+  const again = page.waitForResponse(r => r.url().endsWith(`/api/media/${api}`) && r.request().method() === 'GET')
+  await page.evaluate(realm => window.dispatchEvent(new CustomEvent('ygg:list-changed', { detail: { realm } })), api)
+  await again
+  await page.waitForTimeout(300)
+  await dialog.getByRole('button', { name: 'Save changes' }).click()
+  await expect(dialog).toBeHidden()
+  const now = await (await request.get(`${baseURL}/api/media/${api}/${made._id}`, { headers })).json()
+  expect(now).toMatchObject({ rating: 8, episodes: { current: 7 } })
+})

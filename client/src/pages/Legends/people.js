@@ -71,10 +71,11 @@ export function usePeople(uid, ids) {
 
   useEffect(() => {
     if (!uid) return undefined
-    const job = { live: true, kept: null, asked: new Set(), failed: new Set(), busy: 0 }
+    const job = { live: true, kept: null, asked: new Set(), failed: new Set(), busy: 0, unsaved: false }
     work.current = job
     const show = () => { if (job.live) setState({ uid, kept: { ...job.kept }, failed: new Set(job.failed) }) }
     const save = () => {
+      job.unsaved = false
       if (signedInId() !== uid) return // signed out meanwhile: nothing is written back
       const newest = Object.entries(job.kept).sort((a, b) => b[1].at - a[1].at).slice(0, KEEP)
       idbSet(storeKey(uid), Object.fromEntries(newest)).catch(() => { /* storage full or blocked */ })
@@ -85,7 +86,7 @@ export function usePeople(uid, ids) {
       const one = async () => {
         for (let i = next(); i != null && job.live; i = next()) {
           job.asked.add(i)
-          try { job.kept[i] = { at: Date.now(), v: await loadPerson(i) } }
+          try { job.kept[i] = { at: Date.now(), v: await loadPerson(i) }; job.unsaved = true }
           catch { if (!job.kept[i]) job.failed.add(i) }
           show()
         }
@@ -98,7 +99,7 @@ export function usePeople(uid, ids) {
       job.kept = stored && typeof stored === 'object' ? { ...stored } : {}
       show(); job.run()
     })
-    return () => { job.live = false }
+    return () => { job.live = false; if (job.unsaved) save() } // leaving early keeps who is here
   }, [uid, attempt])
 
   useEffect(() => { want.current = list ? list.split(',').map(Number) : []; work.current?.run?.() }, [list, uid, attempt])

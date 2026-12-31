@@ -13,6 +13,8 @@ interface ILegends extends Document {
   bench: Record<string, number[]>
   // Each list as it stood after every day it changed, oldest first: { d, ids }
   history: Record<string, { d: string; ids: (number | null)[] }[]>
+  // Counts the writes of `history`, so that none is written over
+  rev?: number
 }
 
 const mixed = { type: mongoose.Schema.Types.Mixed, default: () => ({}) }
@@ -23,6 +25,7 @@ const legendsSchema = new mongoose.Schema<ILegends>({
   people:  mixed,
   bench:   mixed,
   history: mixed,
+  rev:     { type: Number },
 }, { timestamps: true, minimize: false })
 
 export default (mongoose.models.Legends as Model<ILegends>) || mongoose.model<ILegends>('Legends', legendsSchema)

@@ -6,7 +6,7 @@ import { Card } from '../../components/info/Carving'
 import { REALM_KEYS } from '../../components/featureTheme'
 import { dayKey } from '../../utils/history'
 import { Note } from '../Profile/AuthParts'
-import { API, day, fail, titles } from './accountApi'
+import { API, day, fail, titles, sendUnsaved } from './accountApi'
 import { RestoreChoice, Setting } from './parts'
 import { LOOK } from './look'
 
@@ -41,6 +41,7 @@ function Download() {
   const download = async () => {
     setBusy(true); setError('')
     try {
+      await sendUnsaved()
       const res = await axios.get(`${API}/export`)
       const url = URL.createObjectURL(new Blob([JSON.stringify(res.data, null, 2)], { type: 'application/json' }))
       const a = document.createElement('a')

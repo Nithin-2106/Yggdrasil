@@ -16,9 +16,9 @@ import { Dlg, Ico, PLUS, Poster, TICK } from './parts'
 
 const LONGEST = 36
 /** Ready-made titles, each from one of their roles, or your own words. */
-function TitlePicker({ id, value, ours, onPick, close }) {
+function TitlePicker({ id, value, saved, ours, onPick, close }) {
   const [own, setOwn] = useState(ours.some(([t]) => t === value) ? '' : value)
-  const take = t => { if (t !== value) onPick(t); close() }
+  const take = t => { if (t !== saved) onPick(t); close() } // (one the page picked itself can be kept)
   return (
     <Dlg title={`A title for ${useHall().name(id)}`} close={close}>
       {ours.length > 0 && <ul className="lg-titles">{ours.map(([t, role]) => <li key={t}><button type="button" aria-pressed={t === value} onClick={() => take(t)}><b>{t}</b><small>For {role}</small>{t === value && <Ico d={TICK} />}</button></li>)}</ul>}
@@ -118,7 +118,7 @@ export default function Person({ id, listKey, person, lost, onRetry, own = {}, r
         </div>
         <Journey titles={journey} hidden={own.hidden} onHide={onHide} />
       </div>
-      {open === 'title' && <TitlePicker id={id} value={title} ours={titlesFor(id, a.done.length ? a.done : person?.titles)} onPick={t => onSet({ title: t })} close={() => setOpen('')} />}
+      {open === 'title' && <TitlePicker id={id} value={title} saved={own.title} ours={titlesFor(id, a.done.length ? a.done : person?.titles)} onPick={t => onSet({ title: t })} close={() => setOpen('')} />}
       {open === 'photo' && <PhotoPicker id={id} person={person} onPick={onPhoto} close={() => setOpen('')} />}
     </Card>
   )

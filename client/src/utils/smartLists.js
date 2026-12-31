@@ -87,13 +87,14 @@ const emit = () => listeners.forEach(fn => fn(lists))
 
 function loadSmartLists(force = false) {
   if (lists && !force) return Promise.resolve(lists)
-  if (loading) return loading
+  if (loading && !force) return loading
   // A failed load rejects: it must not look like "no smart lists", or saving
   // would replace the whole set on the server.
   const gen = generation
   const load = axios.get('/api/account/smart-lists')
     .then(res => {
       if (gen !== generation) return []
+      if (loading !== load && lists) return lists // a newer load answered, or is about to
       // The device's old copy will do to read, never to build a save on
       if (force && res.fromOfflineCopy) throw new Error('Offline')
       lists = Array.isArray(res.data?.lists) ? res.data.lists : []

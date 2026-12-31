@@ -95,14 +95,20 @@ export default function Top10Board({ adapter, showUndo, isCompact, given, onChan
     const snap = { user: userKey, region, attempt, actionError: '', modalSlot: null }
     const request = given ? Promise.resolve(given) : userKey ? axios.get(api.list(region)).then(res => res.data.entries) : Promise.resolve([])
     request
-      .then(raw => { if (!cancelled) setLoaded({ ...snap, status: 'ready', entries: normaliseEntries(raw, adapter.emptySlot) }) })
+      .then(raw => { if (!cancelled) {
+          const now = normaliseEntries(raw, adapter.emptySlot)
+          // An open picker stays when only the other slots changed
+          const at = (list, pos) => list?.find(e => e.position === pos)?.[idKey]
+          setLoaded(s => ({ ...snap, status: 'ready', entries: now, modalSlot: given && s?.user === userKey && s.region === region && at(s.entries, s.modalSlot) === at(now, s.modalSlot) ? s.modalSlot : null }))
+        }
+      })
       .catch(err => {
         // Never show empty slots for a failed load: editing stays off
         console.error('Top10 load error:', err)
         if (!cancelled) setLoaded({ ...snap, status: 'error', entries: emptyEntries(adapter.emptySlot) })
       })
     return () => { cancelled = true }
-  }, [userKey, authLoading, region, attempt, api, adapter, given])
+  }, [userKey, authLoading, region, attempt, api, adapter, given, idKey])
 
   useEffect(() => { if (current && status === 'ready') onChange?.(entries) }, [current, status, entries, onChange])
 
@@ -112,6 +118,9 @@ export default function Top10Board({ adapter, showUndo, isCompact, given, onChan
     setLoaded(s => (s && s.user === forUser && s.region === forRegion ? { ...s, ...change(s) } : s))
   }, [])
   const setEntries = (forUser, forRegion, next) => patch(forUser, forRegion, s => ({ entries: typeof next === 'function' ? next(s.entries) : next }))
+  // What the server has now. The board may be gone when its answer comes, so
+  // the page that gave the list is told here as well
+  const settle = (forUser, forRegion, next) => { setEntries(forUser, forRegion, next); onChange?.(next) }
   const setActionError = msg => patch(userKey, region, () => ({ actionError: msg }))
 
   // A drag in progress is dropped if the section goes away
@@ -128,7 +137,7 @@ export default function Top10Board({ adapter, showUndo, isCompact, given, onChan
   // A save answers with the region's whole list; use it as-is. Without one,
   // the saved pick goes into its slot on screen.
   const applySaved = (forUser, forRegion, data, body, slot) => {
-    if (Array.isArray(data?.entries)) { setEntries(forUser, forRegion, normaliseEntries(data.entries, adapter.emptySlot)); return }
+    if (Array.isArray(data?.entries)) { settle(forUser, forRegion, normaliseEntries(data.entries, adapter.emptySlot)); return }
     const saved = data?.position === slot && data?.[idKey] ? data : body
     setEntries(forUser, forRegion, es => es.map(e => (e.position === slot ? { ...adapter.emptySlot(slot - 1), ...saved, position: slot } : e)))
   }
@@ -151,7 +160,7 @@ export default function Top10Board({ adapter, showUndo, isCompact, given, onChan
     const u = userKey, r = region
     try {
       const { data } = await axios.delete(slotSeen(api.slot(r, pos), removed?.[idKey]))
-      if (Array.isArray(data?.entries)) setEntries(u, r, normaliseEntries(data.entries, adapter.emptySlot))
+      if (Array.isArray(data?.entries)) settle(u, r, normaliseEntries(data.entries, adapter.emptySlot))
       else setEntries(u, r, es => es.map(e => (e.position === pos ? adapter.emptySlot(pos - 1) : e)))
       if (removed?.[idKey]) {
         showUndo(labels.removed(removed.title, r), async () => {
@@ -213,12 +222,13 @@ export default function Top10Board({ adapter, showUndo, isCompact, given, onChan
     }
     try {
       const { data } = await axios.put(api.reorder(r), { order, ids: prev.map(e => e[idKey] ?? null) })
-      if (regionRef.current === r && Array.isArray(data?.entries)) setEntries(u, r, normaliseEntries(data.entries, adapter.emptySlot))
+      if (regionRef.current === r && Array.isArray(data?.entries)) settle(u, r, normaliseEntries(data.entries, adapter.emptySlot))
     } catch (err) {
       console.error('Top10 reorder error:', err)
       if (!outdated(u, r, err) && regionRef.current === r) {
         entriesRef.current = prev
         patch(u, r, () => ({ entries: prev, actionError: err.response?.data?.message || labels.reorderFailed }))
+        onChange?.(prev)
       }
       setLiveMsg('')
     } finally {

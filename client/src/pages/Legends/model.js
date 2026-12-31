@@ -80,5 +80,5 @@ export function birthday(p, now = local(isoDay())) {
   let next = new Date(now.getFullYear(), m - 1, d)
   if (next < now) next = new Date(now.getFullYear() + 1, m - 1, d)
   const days = Math.round((next - now) / 864e5), turns = next.getFullYear() - y
-  return { days, turns, age: days ? turns - 1 : turns, date: next.toLocaleDateString('en-GB', { day: 'numeric', month: 'long' }) }
+  return { days, turns, age: days ? turns - 1 : turns, date: new Date(2024, m - 1, d).toLocaleDateString('en-GB', { day: 'numeric', month: 'long' }) }
 }

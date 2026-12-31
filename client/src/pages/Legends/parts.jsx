@@ -1,3 +1,4 @@
+import { useRef } from 'react'
 import { createPortal } from 'react-dom'
 import { tmdbPosterProps } from '../../utils/display'
 import { radioKeys } from '../../utils/radioKeys'
@@ -44,9 +45,9 @@ export function Switch({ value, onChange }) {
 
 /** A window over the page, carved like the boxes. */
 export function Dlg({ title, close, children }) {
-  const ref = useDialog(close)
+  const ref = useDialog(close), pressed = useRef(false) // a press that began inside doesn't close it
   return createPortal(
-    <div className="lg lg-page ip lg-over" style={VARS} onPointerDown={e => { if (e.target === e.currentTarget) close() }}>
+    <div className="lg lg-page ip lg-over" style={VARS} onPointerDown={e => { pressed.current = e.target === e.currentTarget }} onClick={e => { if (pressed.current && e.target === e.currentTarget) close() }}>
       <div className="lg-dlg" role="dialog" aria-modal="true" aria-label={title} tabIndex={-1} ref={ref}>
         <Filigree color={C.gold} size={15} opacity={0.62} inset={5} />
         <header><h2>{title}</h2><button type="button" className="lg-x" aria-label="Close" onClick={close}><Ico d={CROSS} /></button></header>

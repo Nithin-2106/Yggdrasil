@@ -17,11 +17,15 @@ export function useOwnEntry({ user, authLoading, anilistId, validId }) {
   const lookupCurrent = !!user && lookup.key === lookupKey
   const found         = lookupCurrent ? lookup.entry : null
   // Added offline and sent since: the shared list has it with its real id
-  const { byAnilistId } = useAnimeList()
-  const existing      = found && isOfflineId(found._id) ? byAnilistId.get(Number(anilistId)) || found : found
+  const { byAnilistId, status, standIn } = useAnimeList()
+  // …and it answers when asking for this one entry failed
+  const listed        = byAnilistId.get(Number(anilistId)) || null
+  const asked         = lookupCurrent && lookup.failed && !lookup.entry
+  const fromList      = asked && status === 'ready' && !standIn
+  const existing      = fromList ? listed : found && isOfflineId(found._id) ? listed || found : found
   const existingReady = !authLoading && (!user || lookupCurrent)
   // The check itself failed: not the same as "not in your list"
-  const lookupFailed  = lookupCurrent && lookup.failed && !lookup.entry
+  const lookupFailed  = asked && !fromList
   const setExisting   = useCallback(entry => setLookup({ key: lookupKey, entry, failed: false }), [lookupKey])
 
   // Resolves to the entry (or null), or undefined when the lookup failed

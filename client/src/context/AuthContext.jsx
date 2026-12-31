@@ -1,3 +1,4 @@
+import { isoDay } from '../utils/releaseDates'
 import { createContext, useContext, useState, useEffect, useCallback, useRef } from 'react'
 import axios from 'axios'
 import { clearOfflineData, flushOutbox } from '../utils/offline'
@@ -72,6 +73,8 @@ axios.interceptors.request.use(config => {
   const url = config.url || ''
   if (token && url.startsWith('/api/') && !config.headers?.Authorization) {
     config.headers.Authorization = `Bearer ${token}`
+    // Past rankings are kept by your day, not the server's
+    if (/legends|top10|restore/.test(url)) config.headers['X-Day'] = isoDay()
   }
   return config
 })
@@ -153,7 +156,7 @@ export function AuthProvider({ children }) {
   // Whenever the signed-in account changes (sign-out, expired login, a
   // sign-out in another tab, someone else signing in), drop the per-account
   // caches so nothing from the last account shows or gets saved into this one.
-  const lastUserId = useRef(null)
+  const lastUserId = useRef(null), lastPerson = useRef(null) // (the second outlives an expired login)
   const userId = user ? (user.id ?? user._id ?? null) : null
   useEffect(() => {
     // (Not when the app opens and finds who is signed in: nothing to drop)
@@ -161,6 +164,10 @@ export function AuthProvider({ children }) {
       resetSmartLists()
       window.dispatchEvent(new CustomEvent('ygg:account-changed'))
       if (!userId) flushOutbox() // nothing of theirs is waiting any more
+    }
+    if (userId) {
+      if (lastPerson.current && lastPerson.current !== userId) forgetActivity()
+      lastPerson.current = userId
     }
     lastUserId.current = userId
   }, [userId])

@@ -20,7 +20,7 @@ export const day = at => new Date(at).toLocaleDateString(undefined, { day: 'nume
 export const REALM_OF = Object.fromEntries(REALM_KEYS.map(k => [k, `${REALM_META[k].name} (${REALM_META[k].sub.toLowerCase()})`]))
 
 // Changes made offline must reach the server first: they belong in the copy
-async function sendUnsaved() {
+export async function sendUnsaved() {
   await flushOutbox()
   if (getOfflineStatus().pending) throw new Error('Some changes made offline aren’t saved yet. Connect to the internet and try again.')
 }

@@ -19,12 +19,13 @@ const useDlg = (close, input) => useDialog(close, { initialFocus: input })
 // A real <button> would keep the poster from being dragged
 function Seat({ entry, style, children, ...rest }) {
   const hall = useHall(), id = entry.tmdbId, on = hall.picked === id, a = hall.about(id), title = entry.position <= 3 && hall.title(id)
+  const known = !!hall.person(id) // until then nothing can be counted
   const open = () => hall.pick(id)
   return (
-    <div role="button" tabIndex={0} {...rest} className={`lg-seat${on ? ' is-on' : ''}`} aria-pressed={on} aria-label={`${rest['aria-label']}, ${a.done.length} finished`} style={style}
+    <div role="button" tabIndex={0} {...rest} className={`lg-seat${on ? ' is-on' : ''}`} aria-pressed={on} aria-label={known ? `${rest['aria-label']}, ${a.done.length} finished` : rest['aria-label']} style={style}
       onClick={open} onKeyDown={e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); open() } }}>
       {children}
-      <span className="lg-plate"><b>{entry.title}</b>{title && <i>{title}</i>}<small>{a.done.length} finished{a.avg > 0 && <em>★ {a.avg.toFixed(1)}</em>}</small></span>
+      <span className="lg-plate"><b>{entry.title}</b>{title && <i>{title}</i>}<small>{known ? `${a.done.length} finished` : '…'}{a.avg > 0 && <em>★ {a.avg.toFixed(1)}</em>}</small></span>
     </div>
   )
 }

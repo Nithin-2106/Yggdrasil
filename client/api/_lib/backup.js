@@ -4,7 +4,7 @@
 // The file (also what "Download" gives and what the monthly email carries):
 //   { app, version, exportedAt, username, anime, manga, drama, screen,
 //     top10: { anime, manga, drama: { region: slots }, screen: {…}, legends: {…} },
-//     legends: { shown, people, bench, history }, smartLists, history }
+//     legends: { people, bench, history }, smartLists, history }
 // Pictures uploaded in Legends are in it as addresses, not as pictures.
 import { gzipSync, gunzipSync } from 'node:zlib'
 import mongoose from 'mongoose'
@@ -53,7 +53,7 @@ export async function buildBackup(user, { historyCap = MAX_HISTORY, covers = tru
       manga: mangaTop10?.entries ?? [],
       ...byRealmAndRegion(tmdbTop10),
     },
-    ...(legends && { legends }),
+    legends,
     smartLists: user.smartLists || [],
     history: history.slice(0, historyCap),
     ...(history.length > historyCap ? { historyTruncated: true } : {}),
@@ -179,7 +179,7 @@ async function together(work) {
  * Returns { added, kept, invalid }: titles added, titles left as they were
  * (missing) and rows that couldn't be read.
  */
-export async function restore(user, file, mode, own) {
+export async function restore(user, file, mode, own, day) {
   const userId = user._id
   const replace = mode === 'replace'
   const lists = MEDIA_TYPES.map(type => ({ type, ...readTitles(type, file, userId, own) }))
@@ -236,7 +236,7 @@ export async function restore(user, file, mode, own) {
       await M.updateOne(where, { $set: { entries } }, { ...opt, upsert: true })
       back.push(where.region)
     }
-    if (legends) await restoreLegends(userId, legends, { replace, lists: back }, opt)
+    if (legends) await restoreLegends(userId, legends, { replace, lists: back, day }, opt)
 
     const mine = replace ? [] : user.smartLists || []
     const smartLists = [...mine, ...smart.filter(l => !mine.some(m => m.id === l.id))].slice(0, MAX_SMART_LISTS)

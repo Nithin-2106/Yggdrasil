@@ -33,8 +33,8 @@ beforeEach(async () => {
   user = await User.create({ username: 'Runa', email: 'runa@example.com', password: 'hunter22', emailVerified: true, isPublic: true })
   token = jwt.sign({ id: user._id, tv: 0 }, process.env.JWT_SECRET)
 })
-const run = (handler, { method = 'GET', query = {}, body = {}, auth = token } = {}) => {
-  const { req, res } = mockReqRes({ method, query, body, headers: auth ? { authorization: `Bearer ${auth}` } : {} })
+const run = (handler, { method = 'GET', query = {}, body = {}, auth = token, day } = {}) => {
+  const { req, res } = mockReqRes({ method, query, body, headers: { ...(auth && { authorization: `Bearer ${auth}` }), ...(day && { 'x-day': day }) } })
   return handler(req, res).then(() => res)
 }
 const get = async query => (await run(account, { query: { action: 'legends', ...query } }))._json
@@ -72,6 +72,39 @@ describe('legends', () => {
     expect(back.bench[KF]).toEqual([])
     await put({ do: 'bench', list: KF, id: 1 })
     expect((await put({ do: 'drop', list: KF, id: 1 }))._json.bench[KF]).toEqual([])
+  })
+
+  it('puts someone back on the bench after Undo, and keeps both of two at once', async () => {
+    for (let i = 1; i <= 10; i++) await seat(i)
+    await Promise.all([seat(11), seat(12)])
+    expect((await get()).bench[KF].sort()).toEqual([11, 12])
+    await put({ do: 'drop', list: KF, id: 11 })
+    expect((await put({ do: 'bench', list: KF, id: 11 }))._json.bench[KF]).toContain(11)
+  })
+
+  it('writes down how the list really stands after changes at once', async () => {
+    await Promise.all([1, 2, 3, 4].map(i => seat(i)))
+    const { lists, history } = await get()
+    expect(history[KF].at(-1).ids).toEqual(lists[KF].sort((a, b) => a.position - b.position).map(e => e.tmdbId))
+    expect(lists[KF]).toHaveLength(4)
+  })
+
+  it('keeps the past by the day it is where you are', async () => {
+    const at = n => new Date(Date.now() + n * 864e5).toISOString().slice(0, 10)
+    const on = (id, day) => run(account, { method: 'PUT', query: { action: 'legends' }, body: { do: 'seat', list: KF, id, name: 'x', photo: PIC }, day })
+    expect((await on(1, at(1)))._json.history[KF]).toEqual([{ d: at(1), ids: [1] }])
+    expect((await on(2, at(0)))._json.history[KF]).toEqual([{ d: at(1), ids: [1, 2] }]) // never backwards
+    expect((await on(3, at(40)))._json.history[KF]).toHaveLength(1) // can't be
+  })
+
+  it('keeps the photo you chose when someone is added again', async () => {
+    await seat(1)
+    await put({ do: 'person', id: 1, set: { photo: 'https://x.org/mine.jpg' } })
+    await put({ do: 'bench', list: KF, id: 1 }); await put({ do: 'drop', list: KF, id: 1 })
+    const now = (await seat(1))._json
+    expect(now.lists[KF][0].coverImage).toBe('https://x.org/mine.jpg')
+    await run(slot, { method: 'PUT', query: { region: 'English-f', position: '1' }, body: { tmdbId: 1, title: 'P1', coverImage: PIC } })
+    expect((await get()).lists['English-f'][0].coverImage).toBe('https://x.org/mine.jpg')
   })
 
   it('writes the board’s own changes down too', async () => {
@@ -157,5 +190,31 @@ describe('legends', () => {
     now = await get()
     expect(now.lists[KF]).toHaveLength(2)
     expect(now.history[KF]).toHaveLength(1)
+  })
+  it('adds only what is missing, and goes back to having none', async () => {
+    const restore = (mode, f) => run(account, { method: 'POST', query: { action: 'restore' }, body: { file: gzipSync(JSON.stringify(f)).toString('base64'), mode } })
+    const exported = async () => JSON.parse(JSON.stringify((await run(account, { query: { action: 'export' } }))._json))
+    const watched = [{ realm: 'anime', kind: 'added', externalId: 1, title: 'x', to: 'Watching', at: '2026-01-01T00:00:00.000Z' }]
+    const empty = { ...await exported(), history: watched }
+
+    await seat(1)
+    await put({ do: 'person', id: 1, set: { title: 'Moon' } })
+    await put({ do: 'show', on: true })
+    const file = await exported()
+    file.legends.history[KF] = [{ d: '2026-01-01', ids: [1] }]
+    await Legends.updateOne({}, { $set: { [`history.${KF}`]: [{ d: '2026-02-01', ids: [2] }, { d: '2026-03-01', ids: [] }], 'people.1': { name: 'P1', photo: PIC, note: 'mine' }, [`bench.${KF}`]: [1] } })
+    await Top10.deleteMany({})
+    await put({ do: 'show', on: false })
+    expect((await restore('missing', file)).statusCode).toBe(200)
+    let now = await get()
+    expect(now.history[KF].map(h => h.d)).toEqual(['2026-01-01', '2026-02-01', '2026-03-01', today])
+    expect(now.people[1]).toMatchObject({ title: 'Moon', note: 'mine' })
+    expect(now.bench[KF]).toEqual([])
+    expect(now.shown).toBe(false)
+
+    expect((await restore('replace', empty)).statusCode).toBe(200)
+    now = await get()
+    expect(now.lists[KF]).toEqual([])
+    expect(now.people).toEqual({})
   })
 })

@@ -1,7 +1,7 @@
 import Top10 from "../../_lib/models/Top10.js";
 import { requireAuth } from "../../_lib/auth.js";
 import { withSentry } from "../../_lib/sentry.js";
-import { noteRanking } from "../../_lib/legends.js";
+import { dayOf, noteRanking } from "../../_lib/legends.js";
 import { isTop10Region, LEGEND_LISTS, reorderSchema, reorderTop10 } from "../../_lib/schemas/top10.js";
 import { validateBody, ValidationError } from "../../_lib/validate.js";
 
@@ -37,7 +37,7 @@ async function handler(req, res) {
       throw err;
     }
     const { status, body } = await reorderTop10(Top10, { region, userId: auth.user._id }, "tmdbId", move);
-    if (status === 200 && LEGEND_LISTS.includes(region)) await noteRanking(auth.user._id, region);
+    if (status === 200 && LEGEND_LISTS.includes(region)) await noteRanking(auth.user._id, region, dayOf(req));
     return res.status(status).json(body);
   }
 

@@ -4,7 +4,7 @@ import { useState, useMemo, useRef, useCallback, useEffect } from 'react'
 import { useNavigate, useLocation } from 'react-router-dom'
 import axios from 'axios'
 import { useAuth } from '../../../context/AuthContext'
-import { changedFields } from '../../../utils/changedFields'
+import { fieldsToSave } from '../../../utils/changedFields'
 import { isoDay } from '../../../utils/releaseDates'
 import { IMG_BASE, normKind } from '../entryShared'
 import { safeCoverUrl } from '../../../utils/safeUrl'
@@ -20,6 +20,8 @@ export function useEntryForm({ tmdbData, existingEntry: existingProp, kind, onCo
   // Normally the prop; replaced by the stored entry if adding finds a duplicate
   const [found, setFound] = useState(null)
   const existingEntry = found ? myList.resolve(found) : existingProp
+  // As the form opened with it: the list may read another device's changes meanwhile
+  const [opened, setOpened] = useState(existingProp)
   const [notice, setNotice] = useState('')
   const entryKind = normKind(kind ?? existingEntry?.tmdbKind)
   const isFilm = entryKind === 'movie'
@@ -138,8 +140,9 @@ export function useEntryForm({ tmdbData, existingEntry: existingProp, kind, onCo
       const payload = { ...form, platforms, coverImage: coverSrc, rating: form.rating ? Number(form.rating) : null }
       // The offline outbox's own marker isn't part of the entry
       delete payload.pendingSync
-      const res = existingEntry?._id
-        ? await axios.put(`${API}/${existingEntry._id}`, changedFields(payload, existingEntry))
+      const url = existingEntry?._id && `${API}/${existingEntry._id}`
+      const res = url
+        ? await axios.put(url, await fieldsToSave(url, payload, opened || existingEntry, initialForm))
         : await axios.post(API, payload)
       const saved = res?.data && res.data._id ? res.data : null
       if (saved) myList.upsert(saved)
@@ -155,7 +158,7 @@ export function useEntryForm({ tmdbData, existingEntry: existingProp, kind, onCo
             const stored = build(entry)
             const kept = keepEdits({ ...form, platforms }, initialForm, stored)
             autoFilled.current = {}
-            setFound(entry)
+            setFound(entry); setOpened(entry)
             setInitialForm(stored)
             setForm(kept.form)
             setNotice(kept.any || coverTyped

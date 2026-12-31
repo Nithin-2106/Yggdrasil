@@ -147,7 +147,10 @@ export function buildStory(seen, rootId) {
   }
 }
 
-const loadMedia = ids => anilistFetchCached(QUERY, { ids }, { ttl: TTL }).then(d => d?.Page?.media || [])
+const loadMedia = ids => anilistFetchCached(QUERY, { ids }, { ttl: TTL }).then(d => {
+  if (!d) throw new Error('AniList couldn’t be reached')
+  return d.Page?.media || []
+})
 
 /** The story a title belongs to; null when it stands alone. Rejects when AniList can't be reached. */
 export async function fetchStory(rawId, load = loadMedia) {

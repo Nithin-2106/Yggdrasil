@@ -162,6 +162,7 @@ export default function LegendsPage() {
     const was = bench.includes(i), k = key
     try {
       const seat = await change({ do: 'seat', list: k, id: i, name, photo })
+      if (!seat && was) { toast.show(`All ten seats are taken, so ${name} stays on the bench`); return }
       undoable(seat ? `${name} took seat ${seat}` : `All ten seats are taken, so ${name} waits on the bench`, async () => {
         if (seat) await change({ do: 'bench', list: k, id: i })
         if (!was) await change({ do: 'drop', list: k, id: i })
@@ -206,7 +207,7 @@ export default function LegendsPage() {
           <p className="lg-words">The ones who made you stay for one more episode</p>
           <Switch value={key} onChange={setKey} />
         </div>
-        <div className="lg-first" data-mid data-ground key={first}>
+        <div className="lg-first" data-mid key={first}>
           <Doorway look={LOOK} cover={first && hall.photo(first) ? tmdbPosterProps(hall.photo(first), '220px') : null} title={first ? hall.name(first) : ''} />
           <p><small>Your first seat</small><b>{first ? hall.name(first) : all ? 'Still empty' : ' '}</b>{first && hall.title(first) && <q>{hall.title(first)}</q>}</p>
         </div>
@@ -216,6 +217,7 @@ export default function LegendsPage() {
         {!all ? <Card look={LOOK} title={`Top 10 ${listName(key)}`} rune="ᛏ">{store.failed ? <Alert onRetry={reload}>Couldn’t load your Legends. Your data is safe.</Alert> : <p className="ip-note" role="status">Opening the hall…</p>}</Card> : <>
           <Sums seated={seated} waiting={waiting} />
           {own.failed && <Alert onRetry={own.retry}>Couldn’t load all of your lists, so some numbers here are too low. Your data is safe.</Alert>}
+          {!waiting && seated.some(i => lost.has(i)) && <Alert onRetry={again}>Couldn’t load everyone in this list, so some numbers here are too low.</Alert>}
           <Card look={LOOK} title={`Top 10 ${listName(key)}`} rune="ᛏ" end={<>{!compact && list.length > 0 && <small className="lg-hint">Drag to reorder, press to read more</small>}<Link className="ip-link" to={`/legends?list=${key}&past=1`}>Past rankings</Link></>}>
             <div className="lg-board">
               <DashThemeContext.Provider value={DASH}><Top10Board key={key} adapter={adapter} given={boardList} onChange={onBoard} showUndo={undoable} isCompact={compact} /></DashThemeContext.Provider>

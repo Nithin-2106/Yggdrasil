@@ -212,11 +212,11 @@
 .lg-stop .lg-poster { filter: brightness(.5) saturate(.55); }
 .is-done .lg-poster { filter: none !important; box-shadow: 0 0 0 1px var(--ip-black), 0 0 0 2px var(--yf-gold); }
 .is-plan .lg-poster { filter: brightness(.78); }
-.lg .lg-stop button { position: absolute; right: -8px; top: -8px; display: grid; place-items: center; width: 44px; height: 44px; color: #fff; }
-.lg-stop button::before { content: ""; position: absolute; width: 26px; height: 26px; border-radius: 50%; background: #a3324c; box-shadow: 0 0 0 1px #ffc4b8; }
-.lg-stop button svg { position: relative; width: 13px; height: 13px; stroke-width: 3; }
-.lg-journey li > b { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; margin-top: 9px; font-size: 13px; font-weight: 600; line-height: 1.3; color: var(--yf-muted); overflow-wrap: anywhere; }
-.lg-journey .is-done > b { color: var(--yf-text); }
+.lg .lg-hide { position: absolute; right: 4px; top: 36px; display: grid; place-items: center; width: 44px; height: 44px; color: #fff; }
+.lg-hide::before { content: ""; position: absolute; width: 26px; height: 26px; border-radius: 50%; background: #a3324c; box-shadow: 0 0 0 1px #ffc4b8; }
+.lg-hide svg { position: relative; width: 13px; height: 13px; stroke-width: 3; }
+.lg-journey li b { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; margin-top: 9px; font-size: 13px; font-weight: 600; line-height: 1.3; color: var(--yf-muted); overflow-wrap: anywhere; }
+.lg-journey .is-done b { color: var(--yf-text); }
 .lg-journey li > small { font-size: 12.5px; color: var(--yf-dim); }
 .lg-journey .is-done > small { color: var(--yf-gold); font-weight: 600; }
 
@@ -344,6 +344,11 @@
 /* the board while it can't be reached, and what couldn't load */
 .lg-alert { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px 20px; padding: 14px 18px; border-radius: 4px; background: rgba(255, 157, 157, .09); box-shadow: inset 0 0 0 1px rgba(255, 157, 157, .4); }
 .lg-lost { color: var(--yf-text); }
+
+/* what the Top 10's own pieces ask of a page (see Top10Card, Top10SearchModal) */
+@keyframes lg-rise { from { opacity: 0; transform: translateY(14px); } }
+.t10-act { position: relative; }
+.t10-act::after { content: ""; position: absolute; inset: -8px -3px; }
 
 .lg .ip-note + .lg-acts { margin-top: 16px; }
 .lg-hall > div:empty { display: none; }

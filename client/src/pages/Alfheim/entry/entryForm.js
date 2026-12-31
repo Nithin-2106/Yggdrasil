@@ -64,6 +64,7 @@ export function buildForm(entry, animeData, { title, cover, format, year }) {
 // in place. Switching to another status takes it back out, so trying a
 // status on doesn't leave stray dates or episodes behind.
 export function applyStatus(form, newStatus, auto, today) {
+  if (newStatus === form.status) return form
   const next  = { ...form, status: newStatus }
   for (const k of ['dateStarted', 'dateCompleted']) {
     if (auto[k] && next[k] === auto[k]) next[k] = null

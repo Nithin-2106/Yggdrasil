@@ -20,7 +20,7 @@ import { validateBody, ValidationError } from '../_lib/validate.js'
 import { rateLimitKey, countRecentAttempts, recordAttempt, removeAttempts, overLimit } from '../_lib/rateLimit.js'
 import { HttpError, issueCode, consumeCode, CODE_TTL_MIN } from '../_lib/codes.js'
 import { EmailNotConfigured, EmailSendFailed } from '../_lib/email.js'
-import { changeLegends, findPhoto, forgetLegends, getLegends, legendIds, legendsChange, photoUpload, savePhoto } from '../_lib/legends.js'
+import { changeLegends, dayOf, findPhoto, forgetLegends, getLegends, legendIds, legendsChange, photoUpload, savePhoto } from '../_lib/legends.js'
 import { tooManyBursts } from '../_lib/burstLimit.js'
 import { withSentry } from '../_lib/sentry.js'
 import * as Sentry from '@sentry/node'
@@ -271,7 +271,7 @@ async function handler(req, res) {
       return res.json(await (req.query.ids ? legendIds(user._id) : getLegends(user._id)))
     }
     if (action === 'legends' && req.method === 'PUT') {
-      const position = await changeLegends(user._id, validateBody(legendsChange, req.body))
+      const position = await changeLegends(user._id, validateBody(legendsChange, req.body), dayOf(req))
       return res.json({ ...await getLegends(user._id), position })
     }
 
@@ -322,7 +322,7 @@ async function handler(req, res) {
       const data = copy ? openCopy(copy) : openUpload(file)
       const before = mode === 'replace' ? await saveCopy(user, 'before', { keepAll: true }) : null
       try {
-        const result = await restore(user, data, mode, !!copy)
+        const result = await restore(user, data, mode, !!copy, dayOf(req))
         // Only now: a restore that failed must not cost an older copy
         if (before) await dropOldCopies(user, 'before')
         return res.json(result)

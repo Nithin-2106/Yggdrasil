@@ -17,7 +17,7 @@ import axios from 'axios'
 import { idbGet, idbSet, idbClearPrefix } from './offlineStore'
 
 const MEDIA = /^\/api\/media\/(anime|manga|drama|screen)(?:\/([^/?#]+))?$/
-const READ_ONLY = /^\/api\/(animetop10|mangatop10|top10)(\/|$)|^\/api\/account\/(summary|history|smart-lists)$/
+const READ_ONLY = /^\/api\/(animetop10|mangatop10|top10)(\/|$)|^\/api\/account\/(summary|history|smart-lists|legends)$/
 const TOP10_WRITE = /^\/api\/(animetop10|mangatop10|top10)(\/|$)/
 // Lookups on a list by AniList/TMDB id: answered from the cached list
 const ID_FIELDS = { anime: 'anilistId', manga: 'anilistId', drama: 'tmdbId', screen: 'tmdbId' }
@@ -344,6 +344,7 @@ export function flushOutbox() {
           // Deleted already: that's what was asked for
           if (s === 409 && op.method === 'post') saved = await alreadyAdded(op)
           if (!saved && !(s === 404 && op.method === 'delete')) throw err
+          if (!saved) await patchList(uid, op.type, l => l.filter(e => e._id !== id)).catch(() => {})
           if (saved) edits = op.edits
         }
         if (op.method === 'post' && saved?._id) {
@@ -457,6 +458,10 @@ export function installOffline() {
           await idbSet(`${prefix(uid)}/api/${kind}/${kind === 'top10' ? region : 'list'}`, { data: res.data })
         } else if (method === 'put' && path === '/api/account/smart-lists' && Array.isArray(res.data?.lists)) {
           await idbSet(prefix(uid) + path, { data: res.data })
+        } else if (method === 'put' && path === '/api/account/legends' && res.data?.lists) {
+          const data = { ...res.data }
+          delete data.position // of the change, not part of the lists
+          await idbSet(prefix(uid) + path, { data })
         } else if (m) {
           // Keep the device copy in step with changes the server accepted
           const type = m[1]

@@ -6,7 +6,7 @@ import { useNavigate, useLocation } from 'react-router-dom'
 import { useAuth } from '../../../context/AuthContext'
 import { detectMangaType, detectMangaFormat, getTitle, getYear, getCover } from '../../../utils/anilistSearch'
 import { safeCoverUrl } from '../../../utils/safeUrl'
-import { changedFields } from '../../../utils/changedFields'
+import { fieldsToSave } from '../../../utils/changedFields'
 import { upsertCachedEntry, removeCachedEntry, resolveEntryId, liveCachedEntry, useCachedList } from '../listCache'
 import { announceRemoved } from '../listActions'
 import { EDITABLE, same, formError, withStatus, buildInitialForm } from './entryForm'
@@ -111,7 +111,7 @@ export function useEntryForm({ mangaData = null, existingEntry, onClose, onSaved
       const id = entry?._id ? await resolveEntryId(entry) : null
       delete payload.pendingSync
       const res = id
-        ? await axios.put(`${API}/${id}`, changedFields(payload, entry))
+        ? await axios.put(`${API}/${id}`, await fieldsToSave(`${API}/${id}`, payload, entry, initial))
         : await axios.post(API, payload)
       upsertCachedEntry(res?.data)
       onSaved(res?.data)

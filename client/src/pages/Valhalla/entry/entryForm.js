@@ -40,6 +40,7 @@ export function formError(form) {
 // `auto` is what this filled in by itself, updated in place: picking another
 // status takes it back out, unless the reader changed it since.
 export function withStatus(f, newStatus, today = todayYMD(), auto = {}) {
+  if (newStatus === f.status) return f
   const next = { ...f, status: newStatus }
   for (const k of ['dateStarted', 'dateCompleted']) {
     if (auto[k] && next[k] === auto[k]) next[k] = null

@@ -20,7 +20,7 @@ export default function EpisodeList({ tvId, seasons, specials, total, entry, pro
   const { look } = useRealm()
   // Until one is picked, the season you're in (your list may load after this)
   const [picked, setPicked] = useState(null)
-  const season = picked ?? (seasons.length ? seasonAt(entry, seasons) : 0)
+  const own = seasons.length ? seasonAt(entry, seasons) : 0, season = picked ?? own
   const [loads, setLoads] = useState({}) // { [n]: episodes, or 'error' }
   const [attempt, setAttempt] = useState(0)
   const load = loads[season]
@@ -54,7 +54,7 @@ export default function EpisodeList({ tvId, seasons, specials, total, entry, pro
   const mark = (n, watched) => { setPicked(season); progress.goTo(placeAt(season, watched ? n - 1 : n, entry, seasons)) }
   return (
     <Episodes
-      look={look} full={full} onAll={onAll} list={list} upTo={upTo} tracking={!!entry && season > 0} here={season === seasonAt(entry, seasons)} count={total}
+      look={look} full={full} onAll={onAll} list={list} upTo={upTo} tracking={!!entry && season > 0} here={season === own} count={total}
       onMark={progress && season > 0 && mark}
       picker={several && (
         <select className="ip-pick" aria-label="Season" value={season} onChange={e => setPicked(Number(e.target.value))}>

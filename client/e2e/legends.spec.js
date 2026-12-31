@@ -34,6 +34,23 @@ test('Legends: fill a seat, read about them, give a title, and bench with Undo',
   await page.getByRole('button', { name: 'Undo' }).click()
   await expect(seats(page)).toHaveText(['Son Ye-jin'])
 
+  // Taken off the bench, and back on it with Undo
+  await about.getByRole('button', { name: 'Move to the bench' }).click()
+  await expect(seats(page)).toHaveCount(0)
+  await about.getByRole('button', { name: 'Remove', exact: true }).click()
+  await expect(page.locator('.lg-bench').getByText('Son Ye-jin')).toHaveCount(0)
+  await page.getByRole('button', { name: 'Undo' }).click()
+  await page.locator('.lg-bench').getByRole('button', { name: 'Give Son Ye-jin a seat' }).click()
+  await expect(seats(page)).toHaveText(['Son Ye-jin'])
+
+  // A title of theirs hidden from the journey
+  const road = page.getByRole('region', { name: 'Journey' }), before = await road.getByRole('listitem').count()
+  await road.getByRole('button', { name: 'Hide titles' }).click()
+  const hide = road.getByRole('button', { name: /^Hide (?!titles)/ }).first()
+  expect((await hide.boundingBox()).width).toBeGreaterThanOrEqual(44)
+  await hide.click()
+  await expect(road.getByRole('listitem')).toHaveCount(before - 1)
+
   // Kept on the server
   await page.reload()
   await expect(page.locator('.lg-first q')).toHaveText('Keeper of the Northern Fire')
