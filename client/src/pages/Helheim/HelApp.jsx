@@ -94,7 +94,7 @@ export default function HelApp() {
           links={[link('dashboard', 'Dashboard'), link('myList', 'My List')]}
           menu={{ label: 'Discover', groups: [
             { key: 'explore', label: 'Explore', items: [
-              { ...link('archive', 'Archive'), note: 'Trending, top rated, upcoming and more' },
+              { ...link('archive', 'Archive'), note: 'Trending, top rated, by language and more' },
               { ...link('compare', 'Compare'), to: compare, onNavigate: () => navigate(compareHref('hel', readCompareSet('hel'))), note: 'Up to three titles side by side' },
             ] },
             { key: 'gate', label: 'The gate', items: [{ key: 'seal', label: 'Seal the gate', note: 'Close Helheim and go back to the hall', rune: 'ᚺ', accent: C.primary, to: '/', onNavigate: shutHel }] },

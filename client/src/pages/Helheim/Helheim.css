@@ -32,10 +32,14 @@
 .hel-root .hs { display: flex; justify-content: center; margin: 34px 0 0; }
 .hel-root .hs button { display: flex; align-items: center; gap: 10px; min-height: 46px; padding: 0 24px; border: 0; border-radius: 4px; background: rgba(17,23,27,.92); box-shadow: 0 0 0 1px #050708, 0 0 0 2px rgba(169,223,232,.32); font: 700 14px/1 "Cinzel", serif; color: #A9DFE8; cursor: pointer; }
 .hel-root .hs button:hover { background: #1B252B; }
+/* The Dashboard without This week, Currently watching and Coming soon */
+.hel-root .dv :is([data-box=week], [data-box=soon], .dv-now) { display: none; }
+.hel-root .dv-land > .dv-pair:first-child { grid-template-columns: minmax(0, 1fr); }
 /* Nothing here leads to Oracle or the Story map, its search has no 18+ choice
    (every title is), and its titles keep no history */
 .hel-root .is-end > .ip-link[aria-expanded],
 .hel-root [data-box=liked] .dv-all, .hel-root .se-fields > :last-child, .hel-root a[href*="page=Story"] { display: none; }
+@media (max-width: 767px) { .hel-root :is(.ar-tabs, .ar-filters) { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 @media (max-width: 640px) {
   .hel-root .hk { width: auto; } .hel-root .hk button { flex: 1; padding: 0 6px; }
   .hel-root .hl .hk { margin: 0 0 26px; }

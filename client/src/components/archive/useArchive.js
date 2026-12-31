@@ -47,7 +47,7 @@ export function useArchive(realm, source, view) {
   const key = `${realm}|${viewKey(view)}`
   const [st, setSt] = useState(() => startView(key, false))
   if (st.key !== key) setSt(startView(key, true))
-  const { tab, type, genre, year } = view
+  const { tab, type, genre, year, lang } = view
 
   // Cancels what the view on screen has in flight once it is left
   const leaving = useRef(null)
@@ -65,7 +65,7 @@ export function useArchive(realm, source, view) {
     const timer = setTimeout(async () => {
       let next
       try {
-        const res = await loadBatch(source, { tab, type, genre, year }, { items: [], cursor: null }, ctrl.signal)
+        const res = await loadBatch(source, { tab, type, genre, year, lang }, { items: [], cursor: null }, ctrl.signal)
         next = { items: res.items, cursor: res.cursor, done: res.done, status: 'ready' }
       } catch (err) {
         if (!ctrl.signal.aborted) console.error('Archive load error:', err)
@@ -74,7 +74,7 @@ export function useArchive(realm, source, view) {
       if (!ctrl.signal.aborted) setSt(s => (s.key === key && s.status === 'loading' ? { ...s, ...next } : s))
     }, st.settle ? SETTLE_MS : 0)
     return () => { clearTimeout(timer); ctrl.abort() }
-  }, [waiting, st.settle, key, source, tab, type, genre, year])
+  }, [waiting, st.settle, key, source, tab, type, genre, year, lang])
 
   const retry = () => setSt(s => ({ ...s, status: 'loading', settle: false }))
 

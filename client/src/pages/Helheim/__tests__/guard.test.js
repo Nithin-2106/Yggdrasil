@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { BARRED, mustStayOut, tellsOfMinors } from '../guard'
+import { BARRED, BL, mustStayOut, tellsOfBl, tellsOfMinors } from '../guard'
 
 describe('what Helheim never shows', () => {
   it.each([
@@ -12,11 +12,15 @@ describe('what Helheim never shows', () => {
     'A university student rents a room', 'Two college students', 'a 27-year-old widow', 'a minor official', 'with a minor role in it', 'only 12 days left', 'a young woman', 'a 100-year-old inn', 'Seventeen rooms', 'an old school friend', 'canteen',
   ])('may stay: %s', text => expect(tellsOfMinors(text)).toBe(false))
 
+  it.each(['a boys’ love story', 'Boys Love', 'yaoi', 'a BL drama', 'a gay couple', 'ボーイズラブ'])('boys’ love stays out: %s', text => expect(tellsOfBl(text)).toBe(true))
+  it.each(['a lesbian couple', 'able', 'Gaya', 'two men and a widow'])('is not boys’ love: %s', text => expect(tellsOfBl(text)).toBe(false))
+
   it('reads the keywords, and leaves out what says nothing', () => {
     const film = { title: 'Lantern', overview: 'A widow keeps an inn.' }
     expect(mustStayOut(film)).toBe(false)
     expect(mustStayOut({ ...film, overview: ' ' })).toBe(true)
     expect(mustStayOut({ ...film, keywords: { results: [{ id: BARRED[0], name: 'x' }] } })).toBe(true)
+    expect(mustStayOut({ ...film, keywords: { results: [{ id: BL[0], name: 'x' }] } })).toBe(true)
     expect(mustStayOut({ ...film, keywords: { keywords: [{ id: 1, name: 'teenage love' }] } })).toBe(true)
   })
 })

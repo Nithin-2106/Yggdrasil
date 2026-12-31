@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 vi.mock('../Backdrop', () => ({ default: () => null }))
 import { REALM_KEYS, REALM_META, infoHref } from '../../../components/featureTheme'
 import { EROTIC, TMDB_REALMS, TMDB_RULES, isTmdbRealm } from '../../../utils/tmdbRules'
-import { BARRED } from '../guard'
+import { BARRED, BL } from '../guard'
 import { helheim } from '../realm'
 import { helUrl } from '../requests'
 
@@ -32,7 +32,9 @@ describe('Helheim as a realm', () => {
     expect(items.map(i => i.id)).toEqual([1])
     const q = asked[0]
     expect(q.with_keywords.split('|').map(Number)).toEqual(EROTIC)
-    for (const id of BARRED) expect(q.without_keywords.split(',').map(Number)).toContain(id)
+    for (const id of [...BARRED, ...BL]) expect(q.without_keywords.split(',').map(Number)).toContain(id)
+    await helheim.source.loadPage({ tab: 'popular', type: 'films', genre: '', year: '', lang: 'zh' }, null)
+    expect(asked[1].with_original_language).toBe('zh|cn')
     expect(q.include_adult).toBe('false')
     expect(q.with_original_language).toBe('ko|zh|cn|ja|en')
     expect(q.without_genres.split(',')).toEqual(expect.arrayContaining(['16', '10770']))

@@ -10,7 +10,7 @@ import { mergeQueues } from '../TmdbRealm/archiveSource'
 import { createTmdbFinder } from '../TmdbRealm/finder'
 import { tmdbImg } from '../TmdbRealm/entryShared'
 import { HOUR, MINUTE, isoDay, tmdbGet } from '../TmdbRealm/tmdb'
-import { BARRED, mustStayOut } from './guard'
+import { BARRED, BL, mustStayOut } from './guard'
 
 const KINDS = ['tv', 'movie'], MAX_PAGES = 500, AT_ONCE = 6
 const SPECIAL = 10770 // made for TV
@@ -18,6 +18,9 @@ const dateField = kind => (kind === 'movie' ? 'primary_release_date' : 'first_ai
 const dateOf = i => i.first_air_date || i.release_date || ''
 
 const LANGUAGES = ['ko', 'zh', 'cn', 'ja', 'en']
+// The Archive's Language filter; TMDB files Cantonese apart
+const CODES = { ko: 'ko', zh: 'zh|cn', ja: 'ja', en: 'en' }
+const LANGUAGE_GROUPS = [{ id: 'lang', options: [['', 'Any language'], ['ko', 'Korean'], ['zh', 'Chinese'], ['ja', 'Japanese'], ['en', 'English']].map(([value, label]) => ({ value, label })) }]
 
 const formatOf = (item, kind) => (kind !== 'movie' ? 'Series' : (item.genre_ids || (item.genres || []).map(g => g.id)).includes(SPECIAL) ? 'Special' : 'Movie')
 /** The rules (utils/tmdbRules.js) its titles go by. */
@@ -35,10 +38,12 @@ export const HIDDEN = {
 // TMDB's lists don't carry keywords. What a list was asked for by keyword is
 // known already; anything else (a search, a recommendation) is looked up.
 const known = new Map() // itemKey → is it one of Helheim's
+const barred = new Set() // itemKeys whose keywords keep them out
 const knownAs = (kind, id) => known.get(`${kind}:${id}`)
 const lookUp = (kind, id) => withCache(`hel:keywords:${kind}:${id}`, 24 * HOUR, async () => {
   const d = await tmdbGet(`${kind}/${id}/keywords`), words = d.keywords || d.results || []
-  const own = words.some(k => EROTIC.includes(k.id)) && !mustStayOut({ overview: '-', keywords: { results: words } })
+  const out = mustStayOut({ overview: '-', keywords: { results: words } }), own = !out && words.some(k => EROTIC.includes(k.id))
+  if (out) barred.add(`${kind}:${id}`)
   known.set(`${kind}:${id}`, own)
   return own
 })
@@ -48,13 +53,15 @@ export async function learn(titles) {
 }
 /** Has this title been told apart yet? */
 export const isKnown = (kind, id) => knownAs(kind, id) !== undefined
+/** May it be shown? Not before its keywords have been read. */
+export const mayShow = (kind, id) => isKnown(kind, id) && !barred.has(`${kind}:${id}`)
 /** Is this list item one of its titles, as far as is known? */
 export const isHidden = item => !!item?.poster_path && inRealm(HIDDEN, item) && known.get(itemKey(item)) === true
 
 // ── Lists ───────────────────────────────────────────────────────────────────
 function baseParams(base, kind, type, genres) {
   const p = base.baseParams(kind, type, genres)
-  return { ...p, with_original_language: LANGUAGES.join('|'), without_keywords: [p.without_keywords, ...BARRED].filter(Boolean).join(',') }
+  return { ...p, with_original_language: LANGUAGES.join('|'), without_keywords: [p.without_keywords, ...BARRED, ...BL].filter(Boolean).join(',') }
 }
 
 const RANK = { popular: i => i.vote_count || 0, toprated: i => i.vote_average || 0, recent: dateOf }
@@ -65,26 +72,23 @@ const ENOUGH = { tv: 5, movie: 20 }
 function viewParams(base, kind, view, page) {
   const p = { ...baseParams(base, kind, view.type, view.genre ? [view.genre] : []), with_keywords: EROTIC.join('|') }
   const date = dateField(kind), today = isoDay()
-  let from = null, to = view.tab === 'upcoming' ? null : today
+  let from = null, to = today
   switch (view.tab) {
-    case 'airing':
-      if (kind === 'tv') { p['air_date.gte'] = isoDay(-7); p['air_date.lte'] = isoDay(7) } else from = isoDay(-60)
-      break
     // (one year holds too few of these)
     case 'trending': if (!view.year) from = isoDay(-3 * 365); break
     case 'popular': p.sort_by = 'vote_count.desc'; if (view.since) from = isoDay(-view.since); break
     case 'toprated': p.sort_by = 'vote_average.desc'; p['vote_count.gte'] = ENOUGH[kind]; break
-    case 'recent': p.sort_by = `${date}.desc`; break
-    default: from = today
+    default: p.sort_by = `${date}.desc` // recent
   }
   const range = yearRange(view.year)
   if (range) {
     const first = `${range[0]}-01-01`, last = `${range[1]}-12-31`
     if (!from || first > from) from = first
-    if (!to || last < to) to = last
+    if (last < to) to = last
   }
   if (from) p[`${date}.gte`] = from
-  if (to) p[`${date}.lte`] = to
+  p[`${date}.lte`] = to
+  if (view.lang) p.with_original_language = CODES[view.lang]
   p.page = page
   return p
 }
@@ -102,6 +106,8 @@ export function hiddenSource(base) {
   const params = (kind, view, page) => viewParams(base, kind, view, page)
   return {
     ...base,
+    tabs: ['trending', 'popular', 'toprated', 'recent'],
+    languageGroups: LANGUAGE_GROUPS,
     baseParams: (kind, type, genres) => baseParams(base, kind, type, genres),
     params,
     async loadPage(view, cursor, signal) {
@@ -119,18 +125,16 @@ export function hiddenSource(base) {
 
 // ── The Dashboard's boxes ───────────────────────────────────────────────────
 const TYPE = { tv: 'series', movie: 'all' }
-/** Loaders for the kinds shown: { trending, recent, soon, explore }, each resolving to TMDB's items. */
-export function hiddenRails(base, kinds = KINDS) {
+/** Its loaders: { trending, recent, explore }, each resolving to TMDB's items. */
+export function hiddenRails(base) {
   const pull = async (tab, page = 1) => {
-    const asked = await Promise.allSettled(kinds.map(kind => listPage(kind, viewParams(base, kind, { tab, type: TYPE[kind], genre: '', year: '' }, page))))
+    const asked = await Promise.allSettled(KINDS.map(kind => listPage(kind, viewParams(base, kind, { tab, type: TYPE[kind], genre: '', year: '' }, page))))
     if (asked.every(r => r.status === 'rejected')) throw asked[0].reason
     return asked.flatMap(r => r.value?.items || []).sort((a, b) => (rankOf(tab, b) > rankOf(tab, a) ? 1 : -1))
   }
   return {
     trending: () => pull('trending').then(l => l.slice(0, 20)),
     recent: () => pull('recent').then(l => l.slice(0, 20)),
-    // The nearest first
-    soon: () => pull('upcoming').then(l => l.filter(i => dateOf(i) > isoDay()).sort((a, b) => (dateOf(a) < dateOf(b) ? -1 : 1)).slice(0, 20)),
     explore: async () => {
       const asked = await Promise.allSettled([pull('popular'), pull('popular', 2), pull('popular', 3), pull('toprated'), pull('toprated', 2)])
       if (asked.every(r => r.status === 'rejected')) throw asked[0].reason

@@ -13,15 +13,25 @@ import { useMyList } from '../TmdbRealm/myListStore'
 import { creditWorks } from '../TmdbRealm/personCredits'
 import { HOUR, ageFrom, formatDay, tmdbGet } from '../TmdbRealm/tmdb'
 import { useRealmList } from '../TmdbRealm/useRealmList'
+import { itemKey, itemKind } from '../../utils/tmdbRules'
 import { mustStayOut } from './guard'
 import { helheim } from './realm'
+import { learn, mayShow } from './source'
 
 const { look, path, source, STATUS_CONFIG } = helheim
-const allowed = list => (list || []).filter(c => !c.adult && !mustStayOut(c))
+const LOOKS = 150 // the best known of someone's titles; each one's keywords are read first
+async function allowed(credits) {
+  const open = list => (list || []).filter(c => !c.adult && !mustStayOut(c))
+  const cast = open(credits?.cast), crew = open(credits?.crew)
+  const titles = [...new Map([...cast, ...crew].map(c => [itemKey(c), c])).values()].sort((a, b) => (b.vote_count || 0) - (a.vote_count || 0)).slice(0, LOOKS)
+  await learn(titles.map(c => ({ kind: itemKind(c), id: c.id })))
+  const may = c => mayShow(itemKind(c), c.id)
+  return { cast: cast.filter(may), crew: crew.filter(may) }
+}
 const fetchPerson = id => withCache(`hel:person:${id}`, HOUR, async () => {
   const d = await tmdbGet(`person/${id}`, { append_to_response: 'combined_credits,images' })
   if (!d?.id) throw new Error(`Failed to load person/${id}`)
-  return { ...d, combined_credits: { cast: allowed(d.combined_credits?.cast), crew: allowed(d.combined_credits?.crew) } }
+  return { ...d, combined_credits: await allowed(d.combined_credits) }
 }).catch(err => { if (err.status === 404) return null; throw err })
 const covers = cover => ({ thumb: cover ? tmdbImg(cover, 'w92') : null, poster: tmdbPosterProps(cover, '150px') })
 

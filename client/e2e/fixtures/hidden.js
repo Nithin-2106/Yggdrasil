@@ -1,5 +1,5 @@
-// Made-up titles for Helheim: TMDB calls them erotic, two of them must never
-// be shown (one says so in its words, one only in its keywords). They are in
+// Made-up titles for Helheim: TMDB calls them erotic, three of them must
+// never be shown (one says so in its words, two only in their keywords). They are in
 // no other realm's lists; a search finds them everywhere, as TMDB's would.
 const BASE = 91000
 const NAMES = ['Lantern House', 'The Night Ledger', 'Salt and Silk', 'Velvet Tide', 'The Glass Orchard', 'Slow Embers', 'Harbour of Moths', 'The Quiet Tenant', 'Red Umbrella', 'After the Rain Bell', 'A Room for Winter', 'The Painter’s Wife']
@@ -20,12 +20,13 @@ export const HIDDEN = [
   ...NAMES.slice(0, 6).map((n, i) => item(BASE + 100 + i, `${n}: The Series`, 'tv', i)),
   item(BASE + 200, 'Lantern Barred', 'movie', 3, 'A teacher and a high school student.'),
   item(BASE + 201, 'Lantern Untold', 'movie', 4),
+  item(BASE + 202, 'Lantern Brothers', 'movie', 4),
 ]
 const ofKind = kind => HIDDEN.filter(i => i.media_type === kind)
-/** What discover answers when Helheim asks (it leaves the school-age keywords out itself). */
+/** What discover answers when Helheim asks (it leaves the barred keywords out itself). */
 export const hiddenList = (kind, q) => {
-  const date = i => i.release_date || i.first_air_date, field = kind === 'movie' ? 'primary_release_date' : 'first_air_date'
-  return ofKind(kind).filter(i => i.id !== BASE + 201 && (!q[`${field}.gte`] || date(i) >= q[`${field}.gte`]) && (!q[`${field}.lte`] || date(i) <= q[`${field}.lte`]))
+  const date = i => i.release_date || i.first_air_date, langs = (q.with_original_language || '').split('|'), field = kind === 'movie' ? 'primary_release_date' : 'first_air_date'
+  return ofKind(kind).filter(i => i.id <= BASE + 200 && langs.includes(i.original_language) && (!q[`${field}.gte`] || date(i) >= q[`${field}.gte`]) && (!q[`${field}.lte`] || date(i) <= q[`${field}.lte`]))
 }
 export const hiddenItem = (kind, id) => ofKind(kind).find(i => i.id === id)
-export const hiddenKeywords = id => (id >= BASE && id < BASE + 300 ? [EROTIC, ...(id === BASE + 201 ? [{ id: 6270, name: 'high school' }] : [])] : null)
+export const hiddenKeywords = id => (id >= BASE && id < BASE + 300 ? [EROTIC, ...(id === BASE + 201 ? [{ id: 6270, name: 'high school' }] : []), ...(id === BASE + 202 ? [{ id: 289844, name: "boys' love (bl)" }] : [])] : null)

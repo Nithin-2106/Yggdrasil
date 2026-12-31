@@ -18,7 +18,7 @@ import { usePageTitle } from '../../hooks/usePageTitle'
 import { useAniListBusy } from '../../hooks/useAniListBusy'
 import { themeVars } from '../featureTheme'
 import PopSelect from '../PopSelect'
-import { TABS, readView, withView, yearGroups } from './archiveModel'
+import { readView, tabsOf, withView, yearGroups } from './archiveModel'
 import { useArchive } from './useArchive'
 import '../Features.css'
 import './Archive.css'
@@ -40,10 +40,10 @@ export default function ArchivePage({ realm, name, C, source, Card, ornaments })
     const now = paramsNow(prev)
     return withView(now, readView(withView(now, patch), source))
   }, { replace: true })
-  const filtered = view.type !== 'all' || !!view.genre || !!view.year
-  const clear = () => change({ type: 'all', genre: '', year: '' })
+  const filtered = view.type !== 'all' || !!view.genre || !!view.year || !!view.lang
+  const clear = () => change({ type: 'all', genre: '', year: '', lang: '' })
 
-  const active = TABS.find(t => t.key === view.tab)
+  const tabs = tabsOf(source), active = tabs.find(t => t.key === view.tab)
   const typeOption = source.typeGroups.flatMap(g => g.options).find(o => o.value === view.type)
   const genreGroups = [{ id: 'genre', options: [{ value: '', label: 'All genres' }, ...source.genresFor(view.type)] }]
   const loading = status === 'loading'
@@ -51,7 +51,7 @@ export default function ArchivePage({ realm, name, C, source, Card, ornaments })
   return (
     <div className="yf ar" style={{ ...themeVars(C), '--ar-veil': C.veil }}>
       <div className="ar-tabs" role="group" aria-label="Show">
-        {TABS.map(t => (
+        {tabs.map(t => (
           <button key={t.key} type="button" className="ar-tab" aria-pressed={t.key === view.tab} aria-label={t.label} onClick={() => change({ tab: t.key })}>
             <span className="ar-tab-rune"><RuneStone rune={t.rune} color={t.key === view.tab ? C.gold : C.textMuted} size={isCompact ? 22 : 24} /></span>
             <span className="ar-long">{t.label}</span>
@@ -71,6 +71,7 @@ export default function ArchivePage({ realm, name, C, source, Card, ornaments })
             <PopSelect label="Type" groups={source.typeGroups} value={view.type} onChange={type => change({ type })} display={view.type === 'all' ? 'All types' : typeOption.full || typeOption.label} className={view.type !== 'all' ? 'is-set' : ''} />
             <PopSelect label="Genre" groups={genreGroups} value={view.genre} onChange={genre => change({ genre })} display={view.genre || 'All genres'} className={view.genre ? 'is-set' : ''} />
             <PopSelect label="Year" groups={yearGroups(view.tab)} value={view.year} onChange={year => change({ year })} display={view.year || 'Any year'} className={view.year ? 'is-set' : ''} />
+            {source.languageGroups && <PopSelect label="Language" groups={source.languageGroups} value={view.lang} onChange={lang => change({ lang })} display={source.languageGroups[0].options.find(o => o.value === view.lang).label} className={view.lang ? 'is-set' : ''} />}
             {filtered && (
               <button type="button" className="yf-btn ar-clear" onClick={clear}>
                 <svg className="yf-i" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" /></svg>

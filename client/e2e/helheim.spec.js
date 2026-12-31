@@ -127,6 +127,7 @@ async function enter(page, request, account) {
   await door(page).click({ timeout: 15_000 })
   await expect(page.locator('.hel-root')).toBeVisible()
 }
+const walk = (page, to) => page.evaluate(t => { window.history.pushState(null, '', t); window.dispatchEvent(new PopStateEvent('popstate', { state: null })) }, to)
 const box = (page, name) => page.locator(`[data-box="${name}"]`)
 /** Most popular asks for its list once it is nearly in view. */
 const popular = async page => {
@@ -140,9 +141,17 @@ test('inside: real lists of films and series, a list of its own, and nothing lef
   await enter(page, request, signedIn)
   await expect(await popular(page)).toContainText('Lantern House')
   await expect(page.locator('main')).not.toContainText('Lantern Barred')
-  await show(page, 'Series').click()
-  await expect(await popular(page)).toContainText('Lantern House: The Series')
-  await expect((await popular(page)).getByText('The Quiet Tenant')).toHaveCount(0)
+  await expect(page.getByRole('group', { name: 'Show', exact: true })).toHaveCount(0)
+  for (const gone of ['This week', 'Currently watching', 'Coming soon']) await expect(page.getByRole('heading', { name: gone })).toHaveCount(0)
+
+  // Archive: four tabs, and a language to choose
+  await walk(page, '/helheim?page=Archive')
+  await expect(page.getByRole('group', { name: 'Show' }).getByRole('button')).toHaveText([/Trending/, /Popular/, /Top Rated/, /Recent/])
+  await walk(page, '/helheim?page=Archive&tab=popular&lang=ko')
+  await expect(page.getByRole('link', { name: 'Lantern House', exact: true })).toBeVisible()
+  await expect(page.getByRole('link', { name: 'Salt and Silk', exact: true })).toHaveCount(0)
+  await page.getByRole('button', { name: 'Clear' }).click()
+  await expect(page.getByRole('link', { name: 'Salt and Silk', exact: true })).toBeVisible()
 
   // Search: its own titles only, and never a barred one
   const field = page.getByRole('combobox', { name: 'Search Helheim' })
@@ -150,7 +159,7 @@ test('inside: real lists of films and series, a list of its own, and nothing lef
   await field.press('Enter')
   const cards = page.locator('.se-grid')
   await expect(cards).toContainText('Lantern House')
-  await expect(page.locator('main')).not.toContainText(/Lantern (Barred|Untold)/)
+  await expect(page.locator('main')).not.toContainText(/Lantern (Barred|Untold|Brothers)/)
   await cards.getByRole('link', { name: /^Lantern House(?!:)/ }).first().click()
   await expect(page.getByRole('heading', { name: 'Lantern House', level: 1 })).toBeVisible()
 
@@ -187,8 +196,8 @@ test('inside: a barred title has no page, and the Top 10 holds films and series 
     await expect(picker).toBeHidden()
     await expect(page.getByRole('link', { name: `${n}. ${title}`, exact: true })).toBeVisible()
   }
-  for (const id of [91200, 91201]) {
-    await page.evaluate(to => { window.history.pushState(null, '', to); window.dispatchEvent(new PopStateEvent('popstate', { state: null })) }, `/helheim?page=Info&id=${id}&kind=movie`)
+  for (const id of [91200, 91201, 91202]) {
+    await walk(page, `/helheim?page=Info&id=${id}&kind=movie`)
     await expect(page.getByRole('heading', { name: 'This link leads nowhere' })).toBeVisible()
   }
 })

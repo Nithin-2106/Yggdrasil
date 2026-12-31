@@ -1,13 +1,18 @@
 // What Helheim never shows: anything sexual that may involve someone under
 // age. TMDB's keywords and a title's own words are both read, and what can't
 // be told (no description at all) stays out. Some harmless titles go with
-// them; that is the right way round.
+// them; that is the right way round. Boys' love stays out as well, by choice.
 
 /** TMDB's keywords for school-age and under-age characters. */
 export const BARRED = [
   170389, 312313, 171341, 190372, 41525, 158752, 160089, 2337, 2087, 229706, 235790, 156777, 190116, 10873,
   10683, 516, 2086, 295738, 41355, 6270, 33910, 41172, 259337, 285902, 173186, 6271, 3551,
 ]
+
+/** TMDB's keywords for boys' love and love between men, which Helheim leaves out too. */
+export const BL = [289844, 258533, 240305, 265777, 346492, 10180, 171808]
+const BL_WORDS = /\b(?:boy'?s'?[ -]love|yaoi|sh[oō]u?nen[ -]ai|gay (?:romance|love|lovers?|couple|relationship|affair|m[ae]n|sex|erotic\w*|porn\w*|film|movie|drama|series))\b|ボーイズ・?ラブ|보이즈 ?러브/i
+const BL_SHORT = /\bBL\b/
 
 const NUMBERS = 'ten|eleven|twelve|thirteen|fourteen|fifteen|sixteen|seventeen|1[0-7]'
 const WORDS = new RegExp(`\\b(?:${[
@@ -24,14 +29,17 @@ const GROWN = /\b(?:university|college|graduate|grad|medical|law|art|film|doctor
 
 /** Do these words name someone who may be under age? */
 export function tellsOfMinors(...texts) {
-  const said = texts.filter(Boolean).join(' . ').replace(/[‘’]/g, '\'').replace(/[‐‑–]/g, '-')
+  const said = plain(texts)
   return FOREIGN.test(said) || WORDS.test(said.replace(GROWN, ' '))
 }
+
+const plain = texts => texts.filter(Boolean).join(' . ').replace(/[‘’]/g, '\'').replace(/[‐‑–]/g, '-')
+/** Do these words call it boys' love? */
+export const tellsOfBl = (...texts) => { const said = plain(texts); return BL_WORDS.test(said) || BL_SHORT.test(said) }
 
 /** Must this title (a TMDB list item, or its page with its keywords) stay out? */
 export function mustStayOut(item) {
   const keywords = item.keywords?.results || item.keywords?.keywords || []
-  return !(item.overview || '').trim()
-    || keywords.some(k => BARRED.includes(k.id))
-    || tellsOfMinors(item.name, item.title, item.original_name, item.original_title, item.tagline, item.overview, ...keywords.map(k => k.name))
+  const words = [item.name, item.title, item.original_name, item.original_title, item.tagline, item.overview, ...keywords.map(k => k.name)]
+  return !(item.overview || '').trim() || keywords.some(k => BARRED.includes(k.id) || BL.includes(k.id)) || tellsOfMinors(...words) || tellsOfBl(...words)
 }

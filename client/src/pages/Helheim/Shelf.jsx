@@ -1,5 +1,4 @@
-// The pieces the Dashboard and My List share: which kind is shown, and the
-// strip that chooses it (?show=)
+// Which kind My List shows, and the strip that chooses it (?show=)
 import { useSearchParams } from 'react-router-dom'
 import { SHELVES } from './shelves'
 

@@ -15,6 +15,8 @@ export const TABS = [
   { key: 'upcoming', label: 'Upcoming',          short: 'Upcoming',  rune: 'ᚾ', note: 'Not out yet, the most awaited first' },
 ]
 const DEFAULT_TAB = TABS[0].key
+/** The tabs a realm's Archive shows: all of them, unless its source names some. */
+export const tabsOf = source => (source.tabs ? TABS.filter(t => source.tabs.includes(t.key)) : TABS)
 
 // AniList's genres (the adult-only one left out)
 export const ANILIST_GENRES = [
@@ -51,7 +53,7 @@ const has = (groups, value) => groups.some(g => g.options.some(o => o.value === 
 // ── The view in the URL (?tab=&type=&genre=&year=) ───────────────────────────
 /** What the URL asks for; anything the page doesn't offer falls back. */
 export function readView(params, source) {
-  const tab = TABS.some(t => t.key === params.get('tab')) ? params.get('tab') : DEFAULT_TAB
+  const tabs = tabsOf(source), tab = tabs.some(t => t.key === params.get('tab')) ? params.get('tab') : tabs[0].key
   const type = has(source.typeGroups, params.get('type')) ? params.get('type') : 'all'
   const genre = params.get('genre') || ''
   const year = params.get('year') || ''
@@ -60,12 +62,14 @@ export function readView(params, source) {
     type,
     genre: source.genresFor(type).some(g => g.value === genre) ? genre : '',
     year: has(yearGroups(tab), year) ? year : '',
+    // Only for a source with languages to choose from
+    ...(source.languageGroups && { lang: has(source.languageGroups, params.get('lang')) ? params.get('lang') : '' }),
   }
 }
 
 // (the Dashboard's Most popular also asks for a view with `since`: only what
 // came out in that many days)
-export const viewKey = v => [v.tab, v.type, v.genre, v.year].join('|')
+export const viewKey = v => [v.tab, v.type, v.genre, v.year, ...(v.lang ? [v.lang] : [])].join('|')
 
 /** The params with `patch` applied; default values are left out. */
 export function withView(params, patch) {
