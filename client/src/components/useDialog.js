@@ -6,6 +6,7 @@
 // Returns a ref for the dialog element (give it tabIndex={-1}).
 import { useEffect, useRef } from 'react'
 import { featureDialogOpen } from './useFeatureDialog'
+import { rememberFocus } from '../utils/rememberFocus'
 
 const FOCUSABLE = [
   'a[href]', 'button:not([disabled])', 'input:not([disabled])', 'select:not([disabled])',
@@ -26,7 +27,7 @@ export function useDialog(onClose, initialFocus = null) {
   const focusFirst = useRef(initialFocus)
 
   useEffect(() => {
-    const opener = document.activeElement
+    const before = rememberFocus()
     const target = focusFirst.current?.current || ref.current
     target?.focus({ preventScroll: true })
 
@@ -59,9 +60,7 @@ export function useDialog(onClose, initialFocus = null) {
     return () => {
       window.removeEventListener('keydown', onKey)
       document.body.style.overflow = prev
-      if (opener && opener.isConnected && typeof opener.focus === 'function') {
-        opener.focus({ preventScroll: true })
-      }
+      before.giveBack()
     }
   }, [])
 

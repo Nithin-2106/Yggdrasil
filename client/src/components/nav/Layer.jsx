@@ -4,6 +4,7 @@
 // open and returns afterwards; the page behind doesn't scroll.
 import { useEffect, useRef } from 'react'
 import { useKeyboardRoom } from '../../hooks/useKeyboardRoom'
+import { rememberFocus } from '../../utils/rememberFocus'
 
 const calm = () => window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
 
@@ -26,7 +27,7 @@ export default function Layer({ id, label, full = false, focusRef, onClose, chil
   useEffect(() => { shutRef.current = shut })
 
   useEffect(() => {
-    const el = box.current, before = document.activeElement
+    const el = box.current, before = rememberFocus()
     closing.current = false
     ;(focusRef?.current || el).focus({ preventScroll: true })
     const overflow = document.body.style.overflow
@@ -58,7 +59,7 @@ export default function Layer({ id, label, full = false, focusRef, onClose, chil
       window.removeEventListener('ygg:command', gone)
       document.body.style.overflow = overflow
       const at = document.activeElement
-      if (before?.isConnected && (!at || at === document.body || el.contains(at))) before.focus({ preventScroll: true })
+      if (!at || at === document.body || el.contains(at)) before.giveBack()
     }
   }, [focusRef])
 

@@ -52,6 +52,28 @@ for (const realm of REALMS) {
       expect(await menu.evaluate(el => el.getBoundingClientRect().bottom)).toBeLessThanOrEqual(400)
     })
 
+    test('leaving the search leaves no ring around its button, and the bars still hide', async ({ page }) => {
+      await page.goto(realm.path)
+      const dock = page.getByRole('navigation', { name: `${realm.name} navigation` })
+      const button = dock.getByRole('button', { name: /^Search/ })
+      const ring = () => button.evaluate(el => getComputedStyle(el).outlineStyle)
+      await button.click()
+      await page.keyboard.type('dash')
+      await page.keyboard.press('Escape') // what a phone's Back does: no tap
+      await expect(button).toBeFocused()
+      expect(await ring()).toBe('none')
+      await page.evaluate(() => { document.body.style.minHeight = '4000px'; window.scrollBy(0, 300) })
+      await expect(dock).not.toBeInViewport()
+      await page.evaluate(() => window.scrollTo(0, 0))
+      // Someone who came by keyboard still sees where they are
+      await page.keyboard.press('Tab')
+      await page.keyboard.press('Shift+Tab')
+      await page.keyboard.press('Enter')
+      await page.keyboard.press('Escape')
+      await expect(button).toBeFocused()
+      expect(await ring()).toBe('solid')
+    })
+
     test('the bars lead everywhere, and make way while you scroll', async ({ page }) => {
       await page.goto(realm.path)
       const dock = page.getByRole('navigation', { name: `${realm.name} navigation` })

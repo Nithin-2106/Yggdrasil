@@ -1,4 +1,5 @@
 import { useEffect, useRef } from 'react'
+import { rememberFocus } from '../utils/rememberFocus'
 
 // For the shared dialogs: Escape closes, the page behind stops scrolling,
 // focus moves into the dialog, stays inside it on Tab, and returns to where
@@ -22,7 +23,7 @@ export function useFeatureDialog(open, onClose) {
       document.body.style.overflow = 'hidden'
     }
     stack.push(token)
-    const before = document.activeElement
+    const before = rememberFocus()
     const focusables = () => [...(ref.current?.querySelectorAll('button:not(:disabled), [href], input:not(:disabled), select:not(:disabled), textarea:not(:disabled), iframe, [tabindex]:not([tabindex="-1"])') || [])]
       .filter(el => el.offsetParent !== null || el === document.activeElement)
     const t = setTimeout(() => {
@@ -55,7 +56,7 @@ export function useFeatureDialog(open, onClose) {
       const i = stack.indexOf(token)
       if (i >= 0) stack.splice(i, 1)
       if (!stack.length) document.body.style.overflow = savedOverflow
-      if (before && typeof before.focus === 'function' && before.isConnected) before.focus({ preventScroll: true })
+      before.giveBack()
     }
   }, [open])
 

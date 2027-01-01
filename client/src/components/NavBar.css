@@ -420,8 +420,8 @@
 .rn-gem i { width: 7px; height: 7px; background: var(--rn-gold); transform: rotate(45deg); }
 
 /* out of sight, unless someone moves through them with the keyboard */
-.nav-away .rn-bar.is-compact:not(:has(:focus-visible)) { transform: translateY(calc(-100% - 2px)); }
-.nav-away .rn-dock:not(:has(:focus-visible)) { transform: translateY(calc(100% + 12px)); }
+.nav-away .rn-bar.is-compact:not(:has(:focus-visible:not([data-tapped]))) { transform: translateY(calc(-100% - 2px)); }
+.nav-away .rn-dock:not(:has(:focus-visible:not([data-tapped]))) { transform: translateY(calc(100% + 12px)); }
 .nav-typing .rn-dock { display: none; }
 /* what sticks under the top bar follows it */
 .has-dock :is(.ip-tabs:not(.ip-page *), .cp-table thead) { transition: top .3s cubic-bezier(.16, 1, .3, 1); }
