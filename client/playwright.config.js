@@ -2,7 +2,7 @@ import { defineConfig, devices } from '@playwright/test'
 
 // End-to-end tests: the real app and API against an in-memory database, with
 // AniList, TMDB and the image hosts stubbed in the browser (e2e/fixtures).
-// Run with `npm run test:e2e`; see "End-to-end tests" in the root README.
+// Run with `npm run test:e2e`; see "Trial by combat" in the root README.
 const PORT = Number(process.env.E2E_PORT || 5199)
 const baseURL = `http://127.0.0.1:${PORT}`
 const CI = !!process.env.CI
