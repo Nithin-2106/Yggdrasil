@@ -10,9 +10,10 @@ html::-webkit-scrollbar, body::-webkit-scrollbar, *::-webkit-scrollbar { display
    Wide-set capitals draw closer together there too (--ls-max). */
 :root { --fs-min: 0px; --fs-badge: 0px; --ls-max: 1em; }
 @media (max-width: 1023px) { :root { --fs-min: 12px; --fs-badge: 11px; --ls-max: .06em; } }
-/* The navbar's height, and what a phone's bottom bar takes (see NavBar.css) */
+/* The navbar's height, and what a phone's bottom bar takes (see NavBar.css):
+   its 50px of tabs, held --lift clear of the edge, which a screen protector can hide */
 :root { --nav-h: 68px; --dock: 0px; }
-@media (max-width: 1023px) { :root { --nav-h: 48px; } :root.has-dock { --dock: 50px; } }
+@media (max-width: 1023px) { :root { --nav-h: 48px; } :root.has-dock { --lift: 8px; --dock: calc(50px + var(--lift)); } }
 
 /* A sideways swipe on a trackpad scrolls; it never leaves the page */
 html, body { overscroll-behavior-x: none; }
