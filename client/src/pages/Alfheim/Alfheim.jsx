@@ -137,7 +137,7 @@ export default function Alfheim() {
         position: 'relative',
         maxWidth: 1680, margin: '0 auto',
         padding: isCompact
-          ? `calc(92px + ${SAFE_TOP}) max(16px, env(safe-area-inset-right, 0px)) 64px max(16px, env(safe-area-inset-left, 0px))`
+          ? `calc(72px + ${SAFE_TOP}) max(16px, env(safe-area-inset-right, 0px)) calc(var(--dock) + 52px) max(16px, env(safe-area-inset-left, 0px))`
           : `calc(112px + ${SAFE_TOP}) 44px 96px`,
       }}>
         {!ownTitle && <PageTitle activePage={activePage} />}

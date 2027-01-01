@@ -1,6 +1,7 @@
-// The realms' one search field, in the navbar (desktop) and at the top of
-// the phone menu. Focused, it opens a dropdown under the field:
-//   empty      a few pages to jump to (desktop only)
+// The realms' one search field, in the navbar (desktop) and on a phone's
+// search screen. Focused, it opens a dropdown under the field (a phone's stays
+// open):
+//   empty      a few pages to jump to
 //   typing     the three likeliest titles of this realm, every result (what
 //              Enter does: the realm's own search), and matching pages (first,
 //              when named)
@@ -19,6 +20,7 @@ import { rankLikely } from '../utils/searchRank'
 import { pageOptions, realmPagePath } from './searchOptions'
 
 const SHOWS = 3
+const PHONE_PAGES = ['/oracle', '/chronicle', '/legends', '/analytics']
 
 const PATHS = {
   search: <><circle cx="10.5" cy="10.5" r="6.5" /><path d="M15.5 15.5 21 21" /></>,
@@ -40,8 +42,8 @@ function Glyph({ name, size = 16, strokeWidth = 1.8 }) {
  *   label      the field's accessible name ("Search anime")
  *   onSearch   q => runs the realm's own search
  *   find       q => { items }, the realm's finder (quick: its first page)
- *   mobile     the phone-menu version (larger, dropdown in the menu's flow)
- *   inputRef   optional ref to the <input> (the menu focuses it)
+ *   mobile     the phone's version (larger, the dropdown fills the screen)
+ *   inputRef   optional ref to the <input> (the search screen focuses it)
  */
 export default function NavSearch({ realmKey, label, onSearch, find, mobile = false, inputRef }) {
   const id = useId()
@@ -79,8 +81,8 @@ export default function NavSearch({ realmKey, label, onSearch, find, mobile = fa
     const out = []
     if (!text) {
       const archive = realmPagePath(realmKey, 'Archive')
-      if (!mobile && archive) {
-        const only = [archive, '/oracle', '/chronicle']
+      if (archive) {
+        const only = mobile ? [archive, realmPagePath(realmKey, 'My List'), ...PHONE_PAGES] : [archive, '/oracle', '/chronicle']
         out.push({ key: 'pages', label: 'Go to', options: pageOptions('', navigate, { only }) })
       }
       return out
@@ -101,7 +103,7 @@ export default function NavSearch({ realmKey, label, onSearch, find, mobile = fa
   // Each option knows its place in the flat list the arrow keys walk
   const flat = useMemo(() => groups.flatMap(g => g.options), [groups])
   const indexOf = useMemo(() => new Map(flat.map((o, i) => [o, i])), [flat])
-  const open = focused && !dismissed && flat.length > 0
+  const open = (focused || mobile) && !dismissed && flat.length > 0
   const idx = open ? Math.min(active, flat.length - 1) : -1
   const listId = `${id}-list`
   const optionId = i => `${id}-opt-${i}` // keep in step with the scroll effect below
@@ -135,8 +137,8 @@ export default function NavSearch({ realmKey, label, onSearch, find, mobile = fa
     } else if (e.key === 'Enter') {
       if (open && idx >= 0) { e.preventDefault(); run(flat[idx]) }
       else if (text) { e.preventDefault(); run({ run: () => onSearch(text) }) }
-    } else if (e.key === 'Escape' && open) {
-      // Only the dropdown closes, not the phone menu or anything around it
+    } else if (e.key === 'Escape' && open && !mobile) {
+      // Only the dropdown closes, not anything around it
       e.preventDefault()
       e.stopPropagation()
       setDismissed(true)

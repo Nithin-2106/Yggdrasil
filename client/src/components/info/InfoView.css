@@ -9,7 +9,7 @@
   --ip-black: #07080c;
   --ip-wood: repeating-linear-gradient(90deg, rgba(0, 0, 0, .2) 0 1px, rgba(255, 255, 255, .013) 1px 2px, transparent 2px 74px), linear-gradient(180deg, color-mix(in srgb, var(--yf-surface-2) 74%, transparent), color-mix(in srgb, var(--yf-surface) 94%, transparent) 90px);
   --ip-edge: 0 0 0 1px var(--ip-black), 0 0 0 2px color-mix(in srgb, var(--yf-gold) 30%, transparent), 0 14px 34px rgba(0, 0, 0, .38);
-  --ip-top: calc(68px + env(safe-area-inset-top, 0px)); /* under the navbar */
+  --ip-top: calc(var(--nav-h) + env(safe-area-inset-top, 0px)); /* under the navbar */
   font-size: 15px; line-height: 1.6;
 }
 .ip :is(h1, h2, h3, p, dl, dd, ul, ol) { margin: 0; padding: 0; }

@@ -1,4 +1,4 @@
-// The navbar of the pages about you: Oracle, Chronicle, Analytics, Legends, Account
+// The navbar of the pages about you: Oracle, Chronicle, Legends, Analytics, Account
 // and your profile. They belong to no realm, so they are Asgard, the seat from
 // which Odin sees all of them. The same bar as in a realm (NavBar.jsx), with
 // Realms ▾ where a realm has Discover. Its colours are the page's own.
@@ -7,22 +7,13 @@ import { useAuth } from '../context/AuthContext'
 import { useIsCompact } from '../hooks/useMediaQuery'
 import { REALM_META } from './featureTheme'
 import NavBar from './NavBar'
+import { Seat } from './nav/PhoneNav'
 
 const C = {
   bg: 'var(--sg-bg)', surface: 'color-mix(in srgb, var(--wood) 80%, var(--sg-bg))',
   primary: 'var(--sg-accent)', primarySoft: 'color-mix(in srgb, var(--sg-accent) 12%, transparent)', aurora: 'var(--sg-accent)',
   gold: '#f0c987', goldSoft: 'rgba(240,201,135,.13)', text: '#f4ecdc', textMuted: '#c3baae', textDim: '#998f86',
   borderPrimary: 'color-mix(in srgb, var(--sg-accent) 22%, transparent)', borderGold: 'rgba(214,176,112,.36)',
-}
-
-// Hlidskjalf, the high seat: a gabled roof over the bridge that leads to it
-function HighSeat({ size, color, style }) {
-  return (
-    <svg width={size} height={size} viewBox="0 0 24 24" style={{ flexShrink: 0, fill: 'none', stroke: color, strokeWidth: 1.5, strokeLinecap: 'round', strokeLinejoin: 'round', ...style }} aria-hidden="true">
-      <path d="M4 10.500 13.500 2.500M20 10.500 10.500 2.500M6.500 9v6M17.500 9v6M9.500 15v-3.500a2.500 2.500 0 0 1 5 0V15" />
-      <path d="M2 20c2.800-3.300 6-5 10-5s7.200 1.700 10 5M6 21.500c1.700-1.700 3.600-2.600 6-2.600s4.300.9 6 2.600" />
-    </svg>
-  )
 }
 
 function Tree({ size }) {
@@ -33,7 +24,7 @@ function Tree({ size }) {
   )
 }
 
-const PAGES = [['oracle', 'Oracle'], ['chronicle', 'Chronicle'], ['analytics', 'Analytics'], ['legends', 'Legends']]
+const PAGES = [['oracle', 'Oracle'], ['chronicle', 'Chronicle'], ['legends', 'Legends'], ['analytics', 'Analytics']]
 const realm = key => { const m = REALM_META[key]; return { key, label: m.name, note: m.sub, rune: m.rune, accent: m.accent, to: m.path } }
 const REALMS = {
   label: 'Realms',
@@ -51,9 +42,10 @@ export default function AsgardNav() {
   const links = user || loading ? PAGES.map(([key, label]) => ({ key, label, icon: key, to: `/${key}`, active: pathname === `/${key}` })) : []
   return (
     <NavBar
-      C={C} name="Asgard" runes="ᚨᛊᚷᚨᚱᛞ" Emblem={HighSeat} Tree={Tree} isCompact={isCompact}
+      C={C} name="Asgard" runes="ᚨᛊᚷᚨᚱᛞ" Emblem={Seat} Tree={Tree} isCompact={isCompact}
       home={{ to: '/profile', label: user ? 'Asgard, your profile' : 'Asgard, sign in' }}
       links={links} menu={REALMS} searchLabel="Search"
+      phone={{ tabs: links.length ? links : REALMS.groups.flatMap(g => g.items) }}
     />
   )
 }

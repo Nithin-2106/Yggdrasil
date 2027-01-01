@@ -61,7 +61,7 @@ test('leaving for another realm closes it behind you', async ({ page, request, s
   await door(page).click({ timeout: 15_000 })
   await expect(page.locator('.hel-root')).toBeVisible()
   await page.evaluate(() => { window.history.pushState(null, '', '/midgard'); window.dispatchEvent(new PopStateEvent('popstate', { state: null })) })
-  await expect(page.getByRole('heading', { name: 'DASHBOARD', level: 1 })).toBeVisible()
+  await expect(page.getByRole('navigation', { name: 'Midgard navigation' })).toBeVisible() // (Helheim has a Dashboard too)
   await page.goBack()
   await expect(crack(page)).toBeVisible()
   await expect(door(page)).toHaveCount(0)

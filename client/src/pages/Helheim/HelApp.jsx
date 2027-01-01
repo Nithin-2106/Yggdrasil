@@ -69,7 +69,11 @@ export default function HelApp() {
   }, [entries, showUndo, navigate])
 
   const link = (key, label, to = label) => ({ key, label, icon: key, to: pageTo(to), active: page === to })
-  const compare = compareHref('hel', readCompareSet('hel'))
+  const dashboard = link('dashboard', 'Dashboard'), myList = link('myList', 'My List')
+  const archive = { ...link('archive', 'Archive'), note: 'Trending, top rated, by language and more' }
+  const compare = () => compareHref('hel', readCompareSet('hel'))
+  const compared = { ...link('compare', 'Compare'), to: compare(), onNavigate: () => navigate(compare()), note: 'Up to three titles side by side' }
+  const gate = { key: 'gate', label: 'The gate', items: [{ key: 'seal', label: 'Seal the gate', note: 'Close Helheim and go back to the hall', rune: 'ᚺ', accent: C.primary, to: '/', onNavigate: shutHel }] }
   return (
     <RealmContext.Provider value={helheim}>
     <MyListContext.Provider value={my}>
@@ -78,14 +82,9 @@ export default function HelApp() {
         <NavBar
           C={C} name="Helheim" runes={helheim.runes} Emblem={HelFace} Tree={TreeGlyph} isCompact={isCompact}
           home={{ to: pageTo('Dashboard'), label: 'Helheim dashboard' }}
-          links={[link('dashboard', 'Dashboard'), link('myList', 'My List')]}
-          menu={{ label: 'Discover', groups: [
-            { key: 'explore', label: 'Explore', items: [
-              { ...link('archive', 'Archive'), note: 'Trending, top rated, by language and more' },
-              { ...link('compare', 'Compare'), to: compare, onNavigate: () => navigate(compareHref('hel', readCompareSet('hel'))), note: 'Up to three titles side by side' },
-            ] },
-            { key: 'gate', label: 'The gate', items: [{ key: 'seal', label: 'Seal the gate', note: 'Close Helheim and go back to the hall', rune: 'ᚺ', accent: C.primary, to: '/', onNavigate: shutHel }] },
-          ] }}
+          links={[dashboard, myList]}
+          menu={{ label: 'Discover', groups: [{ key: 'explore', label: 'Explore', items: [archive, compared] }, gate] }}
+          phone={{ tabs: [{ ...dashboard, label: 'Home' }, myList, archive], more: [{ key: 'explore', label: 'Explore', items: [compared] }, gate] }}
           searchLabel="Search Helheim"
           searchField={(mobile, inputRef) => <NavSearch key={mobile ? 'mobile' : 'bar'} realmKey="hel" label="Search Helheim" onSearch={words => go('Search', words)} find={quickFind} mobile={mobile} inputRef={inputRef} />}
         />
@@ -93,7 +92,7 @@ export default function HelApp() {
         <main style={{
           position: 'relative', maxWidth: 1680, margin: '0 auto',
           padding: isCompact
-            ? `calc(92px + ${SAFE_TOP}) max(16px, env(safe-area-inset-right, 0px)) 64px max(16px, env(safe-area-inset-left, 0px))`
+            ? `calc(72px + ${SAFE_TOP}) max(16px, env(safe-area-inset-right, 0px)) calc(var(--dock) + 52px) max(16px, env(safe-area-inset-left, 0px))`
             : `calc(112px + ${SAFE_TOP}) 44px 96px`,
         }}>
           {['Dashboard', 'Archive', 'Compare'].includes(page) && <Heading title={page} />}

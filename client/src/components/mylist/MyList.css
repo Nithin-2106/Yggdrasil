@@ -7,7 +7,7 @@
   --ml-black: #07080c;
   --ml-caps: "Cinzel", Georgia, serif;
   --ml-rune: "Segoe UI Historic", "Noto Sans Runic", serif;
-  --ml-top: calc(68px + env(safe-area-inset-top, 0px)); /* under the navbar */
+  --ml-top: calc(var(--nav-h) + env(safe-area-inset-top, 0px)); /* under the navbar */
   max-width: 1400px; min-width: 0; margin: -14px auto 0; font-size: 14.5px; line-height: 1.5; color: var(--yf-muted);
 }
 .ml *, .ml *::before, .ml *::after { box-sizing: border-box; }

@@ -179,7 +179,7 @@
   .cp-table tr { display: grid; grid-template-columns: repeat(var(--n), minmax(0, 1fr)); gap: 7px 10px; padding: 12px 0; }
   .cp-table tr > :is(th, td), .cp-table tr > :first-child { width: auto; padding: 0; }
   .cp-table tbody th { grid-column: 1 / -1; font-size: 13px; }
-  .cp-table thead { position: sticky; top: calc(67px + env(safe-area-inset-top, 0px)); z-index: 3; margin: 0 -16px; padding: 0 16px; background: var(--yf-bg); box-shadow: 0 1px 0 color-mix(in srgb, var(--yf-gold) 34%, transparent); }
+  .cp-table thead { position: sticky; top: calc(var(--nav-h) - 1px + env(safe-area-inset-top, 0px)); z-index: 3; margin: 0 -16px; padding: 0 16px; background: var(--yf-bg); box-shadow: 0 1px 0 color-mix(in srgb, var(--yf-gold) 34%, transparent); }
   .cp-table thead tr { padding: 10px 0; }
   .cp-table thead td { display: none; }
   .cp-table thead th { font-size: 13px; line-height: 1.35; }

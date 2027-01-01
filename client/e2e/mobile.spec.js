@@ -32,10 +32,11 @@ for (const realm of REALMS) {
       await expectNoSideways(page)
     })
 
-    test('the menu’s search scrolls above the keyboard', async ({ page }) => {
+    test('the search stays above the keyboard', async ({ page }) => {
       await page.goto(realm.path)
-      await page.getByRole('button', { name: 'Open menu' }).click()
-      const menu = page.getByRole('dialog', { name: `${realm.name} menu` })
+      await page.getByRole('navigation', { name: `${realm.name} navigation` }).getByRole('button', { name: /^Search/ }).click()
+      const menu = page.getByRole('dialog', { name: /^Search/ })
+      await expect(menu.getByRole('combobox')).toBeFocused()
       // A phone's keyboard leaves this much to see
       await page.evaluate(() => {
         Object.defineProperty(window.visualViewport, 'height', { get: () => 400 })
@@ -51,17 +52,38 @@ for (const realm of REALMS) {
       expect(await menu.evaluate(el => el.getBoundingClientRect().bottom)).toBeLessThanOrEqual(400)
     })
 
-    test('the phone menu opens and navigates', async ({ page }) => {
+    test('the bars lead everywhere, and make way while you scroll', async ({ page }) => {
       await page.goto(realm.path)
-      await page.getByRole('button', { name: 'Open menu' }).click()
-      const menu = page.getByRole('dialog', { name: `${realm.name} menu` })
-      await expect(menu).toBeVisible()
-      await menu.getByRole('link', { name: 'Archive', exact: true }).click()
+      const dock = page.getByRole('navigation', { name: `${realm.name} navigation` })
+      await expect(dock.getByRole('link', { name: 'Home' })).toHaveAttribute('aria-current', 'page')
+      await dock.getByRole('link', { name: 'Archive', exact: true }).click()
       await expect(page).toHaveURL(/page=Archive/)
-      await expect(menu).toBeHidden()
       await expect(page.getByRole('heading', { name: 'ARCHIVE', level: 1 })).toBeVisible()
       await expect(page.locator('.ar-card').first()).toBeVisible()
       await expectNoSideways(page)
+
+      // Down the page they slide away, and a little way up they are back
+      await page.evaluate(() => { document.body.style.minHeight = '4000px' })
+      await page.evaluate(() => window.scrollBy(0, 300))
+      await expect(dock).not.toBeInViewport()
+      await page.evaluate(() => window.scrollBy(0, -60))
+      await expect(dock).toBeInViewport({ ratio: 0.9 })
+
+      await dock.getByRole('button', { name: 'More' }).click()
+      const more = page.getByRole('dialog', { name: 'More' })
+      await expect(more.getByRole('link', { name: 'Oracle' })).toBeVisible()
+      await page.keyboard.press('Escape')
+      await expect(more).toBeHidden()
+      await dock.getByRole('button', { name: 'More' }).click()
+      await more.getByRole('link', { name: /^Compare/ }).click()
+      await expect(page).toHaveURL(/page=Compare/)
+      await expect(more).toBeHidden()
+
+      const other = realm.name === 'Alfheim' ? 'Midgard' : 'Alfheim'
+      await page.getByRole('button', { name: `${realm.name}, change realm` }).click()
+      await page.getByRole('dialog', { name: 'Change realm' }).getByRole('link', { name: new RegExp(`^${other}`) }).click()
+      await expect(page.getByRole('navigation', { name: `${other} navigation` })).toBeVisible()
+      await expect(page.getByRole('dialog')).toHaveCount(0)
     })
   })
 }
