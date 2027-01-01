@@ -20,7 +20,6 @@ import ListGate from '../../components/mylist/ListGate'
 import { C, FONT, STATUS_COLOR } from './theme'
 import { ShieldEmblem, TreeGlyph, KnotRule } from './ornaments'
 import { pagePath } from './links'
-import { useRecentSearches } from '../../hooks/useRecentSearches'
 import { useScrollMemory } from '../../hooks/useScrollMemory'
 import './valhalla.css'
 
@@ -84,9 +83,6 @@ export default function Valhalla() {
   // reader's edits aren't thrown away; the dialog says how to get back in.
   const [listDialogOpen, setListDialogOpen] = useState(false)
 
-  // Recent searches (this device only), shared by the navbar field and the
-  // Search page's own field; every search that runs is remembered.
-  const recentSearches = useRecentSearches('valhalla')
   const runSearch = q => handleNavigate('Search', q)
 
   // The realm's one Undo toast (removed entries, cleared Top 10 slots,
@@ -139,7 +135,7 @@ export default function Valhalla() {
           archive:   { to: pagePath('Archive') },
           myList:    { to: pagePath('My List') },
         }}
-        search={{ label: 'Search manga', onSearch: runSearch, find: quickFind, recents: recentSearches }}
+        search={{ label: 'Search manga', onSearch: runSearch, find: quickFind }}
       />
 
       {/* No z-index here: it would make <main> a stacking context and trap
@@ -174,7 +170,7 @@ export default function Valhalla() {
             <ListGate realm="manga" look={{ C, STATUS_COLOR, Emblem: ShieldEmblem }} />
           )}
           {activePage === 'Search' && (
-            <SearchPage recents={recentSearches} />
+            <SearchPage />
           )}
           {activePage === 'Info' && (
             <InfoPage

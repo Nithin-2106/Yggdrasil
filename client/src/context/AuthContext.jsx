@@ -32,10 +32,9 @@ function loginRanOut() {
   forgetLogin()
 }
 
-// What the person signed in was doing, kept on this device by the search
-// fields, Pick for me, Compare, and the lookups made
-// for titles in their lists
-const ACTIVITY = ['ygg:recent-search:', 'ygg:pick:shown', 'ygg:compare:', 'val:latest-ch:', 'mid:tv-slim:']
+// What the person signed in was doing, kept on this device by Pick for
+// me, Compare, and the lookups made for titles in their lists
+const ACTIVITY = ['ygg:pick:shown', 'ygg:compare:', 'val:latest-ch:', 'mid:tv-slim:']
 function forgetActivity() {
   // The titles opened lately, as the service worker keeps them (vite.config.js)
   window.caches?.delete('yggdrasil-tmdb-cache').catch(() => { /* storage blocked */ })

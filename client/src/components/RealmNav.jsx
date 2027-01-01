@@ -13,9 +13,9 @@ import NavSearch from './NavSearch'
  *   realmKey       a REALM_META key (Compare, the search)
  *   links          { dashboard, archive, myList } as { to }
  *   active         'dashboard' | 'archive' | 'myList' | 'compare' | null
- *   search         { label, onSearch(q), find(q), recents }: the realm's search
- *                  ("Search anime"), its own search runner, its finder's
- *                  quick search and its useRecentSearches() object
+ *   search         { label, onSearch(q), find(q) }: the realm's search
+ *                  ("Search anime"), its own search runner, and its
+ *                  finder's quick search
  */
 export default function RealmNav({ realmKey, links, active, search, ...bar }) {
   const navigate = useNavigate()

@@ -19,7 +19,6 @@ import { C, FONT, STATUS_COLOR } from './theme'
 import { ElvenStar, TreeGlyph, KnotRule } from './ornaments'
 import { useScrollMemory } from '../../hooks/useScrollMemory'
 import RealmUndo from './RealmUndo'
-import { useRecentSearches } from '../../hooks/useRecentSearches'
 import './alfheim.css'
 
 // The Story map brings its own scenery, so it loads when one is opened
@@ -72,8 +71,6 @@ export default function Alfheim() {
   const { user, loading } = useAuth()
   const isCompact   = useIsCompact()
   const [searchParams, setSearchParams] = useSearchParams()
-  // Recent searches (this device only), shared by the navbar and Search page
-  const recents = useRecentSearches('alfheim')
 
   const pageParam       = currentPage(searchParams.get('page'))
   const activePage      = PAGES.includes(pageParam) ? pageParam : 'Dashboard'
@@ -129,7 +126,7 @@ export default function Alfheim() {
           archive:   { to: pageTo('Archive') },
           myList:    { to: pageTo('My List') },
         }}
-        search={{ label: 'Search anime', onSearch: q => handleNavigate('Search', q), find: quickFind, recents }}
+        search={{ label: 'Search anime', onSearch: q => handleNavigate('Search', q), find: quickFind }}
       />
 
       {/* No z-index here: it would make <main> a stacking context and trap
@@ -164,7 +161,7 @@ export default function Alfheim() {
             <ListGate realm="anime" look={{ C, STATUS_COLOR, Emblem: ElvenStar }} />
           )}
           {activePage === 'Search' && (
-            <SearchPage recents={recents} />
+            <SearchPage />
           )}
           {activePage === 'Info' && (
             <InfoPage

@@ -18,7 +18,6 @@ import { RealmContext, useRealm } from './realmContext'
 import UndoToast from '../../components/UndoToast'
 import ListGate from '../../components/mylist/ListGate'
 import { MyListContext, useMyListState } from './myListStore'
-import { useRecentSearches } from '../../hooks/useRecentSearches'
 import { useScrollMemory } from '../../hooks/useScrollMemory'
 import './realm.css'
 
@@ -62,7 +61,7 @@ const PAGES = new Set(['Dashboard', 'Archive', 'My List', 'Search', 'Info', 'Per
 
 /** A whole TMDB realm: `realm` comes from createRealm(). */
 export default function RealmApp({ realm }) {
-  const { C, name, slug, pageTo, Emblem, Backdrop, words } = realm
+  const { C, name, pageTo, Emblem, Backdrop, words } = realm
   const quickFind = useCallback(q => realm.finder.find(q, { quick: true }), [realm])
 
   const { user, loading } = useAuth()
@@ -79,8 +78,6 @@ export default function RealmApp({ realm }) {
 
   // The user's list, fetched once and shared by every page of the realm
   const myList = useMyListState(realm)
-  // Recent searches (this device only), shared by the navbar and Search page
-  const recentSearches = useRecentSearches(slug)
 
   // An edit open on My List when the session ends keeps My List (and the
   // modal's form) on screen until the modal closes.
@@ -137,7 +134,7 @@ export default function RealmApp({ realm }) {
           archive:   { to: pageTo('Archive') },
           myList:    { to: pageTo('My List') },
         }}
-        search={{ label: `Search ${words.all}`, onSearch: q => handleNavigate('Search', q), find: quickFind, recents: recentSearches }}
+        search={{ label: `Search ${words.all}`, onSearch: q => handleNavigate('Search', q), find: quickFind }}
       />
 
       {/* No z-index here: it would make <main> a stacking context and trap
@@ -172,7 +169,7 @@ export default function RealmApp({ realm }) {
             <ListGate realm={realm.key} look={realm.list.look} />
           )}
           {activePage === 'Search' && (
-            <SearchPage recents={recentSearches} />
+            <SearchPage />
           )}
           {activePage === 'Person' && (
             <PersonPage key={selectedDramaId} id={selectedDramaId} />

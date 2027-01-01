@@ -28,7 +28,9 @@ test('Chronicle: the year wheel, the story, realms and removing a line', async (
   await expect(wheel).toHaveAttribute('aria-valuetext', /108 episodes and 5 chapters/)
   await wheel.focus()
   await page.keyboard.press('ArrowLeft')
-  await expect(wheel).toHaveAttribute('aria-valuetext', /Nothing logged/)
+  // (1 January has no day before it in its year)
+  const firstDay = await wheel.getAttribute('aria-valuemax') === '1'
+  await expect(wheel).toHaveAttribute('aria-valuetext', firstDay ? /108 episodes/ : /Nothing logged/)
   await page.keyboard.press('End')
   await page.getByRole('button', { name: 'Open this day' }).click()
   await expect(page.locator('.ch-date').first()).toBeFocused()

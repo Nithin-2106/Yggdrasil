@@ -1,6 +1,6 @@
 // Helheim's pages and the bar over them, laid out like the other realms
 // (TmdbRealm/RealmApp.jsx), with the gate in its menu
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useEffect } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import BackToTop from '../../components/BackToTop'
 import ErrorBoundary from '../../components/ErrorBoundary'
@@ -36,18 +36,6 @@ const SAFE_TOP = 'env(safe-area-inset-top, 0px)'
 const COLORS = { '--mid-bg': C.bg, '--mid-sea': C.primary, '--mid-gold': C.gold, '--mid-text': C.text, '--mid-sheen': C.sheen }
 const quickFind = q => finder.find(q, { quick: true })
 
-// The last searches, for as long as it is open
-function useSearches() {
-  const [recent, setRecent] = useState([])
-  const forget = useCallback(q => setRecent(l => l.filter(s => s.toLowerCase() !== q.toLowerCase())), [])
-  const remember = useCallback(said => {
-    const q = String(said || '').trim()
-    if (q.length > 1) setRecent(l => (l[0] === q ? l : [q, ...l.filter(s => s.toLowerCase() !== q.toLowerCase())].slice(0, 6)))
-  }, [])
-  const clear = useCallback(() => setRecent([]), [])
-  return useMemo(() => ({ recent, remember, forget, clear }), [recent, remember, forget, clear])
-}
-
 function Heading({ title }) {
   return (
     <div className="hh1" style={{ maxWidth: title === 'Dashboard' ? 1392 : undefined }}>
@@ -64,7 +52,6 @@ export default function HelApp() {
   const asked = currentPage(params.get('page')), page = PAGES.has(asked) ? asked : 'Dashboard'
   const id = params.get('id'), kind = params.get('kind') === 'movie' ? 'movie' : 'tv', q = params.get('q') || ''
   const my = useMyListState(helheim), { entries, showUndo } = my
-  const searches = useSearches()
   const go = (to, words) => setParams(to === 'Search' ? { page: to, q: words } : { page: to })
   useScrollMemory(page === 'Info' || page === 'Person' ? `hel:${page}:${kind}:${id}` : page === 'Search' ? `hel:Search:${q}` : `hel:${page}`)
 
@@ -100,7 +87,7 @@ export default function HelApp() {
             { key: 'gate', label: 'The gate', items: [{ key: 'seal', label: 'Seal the gate', note: 'Close Helheim and go back to the hall', rune: 'ᚺ', accent: C.primary, to: '/', onNavigate: shutHel }] },
           ] }}
           searchLabel="Search Helheim"
-          searchField={(mobile, inputRef) => <NavSearch key={mobile ? 'mobile' : 'bar'} realmKey="hel" label="Search Helheim" onSearch={words => go('Search', words)} find={quickFind} recents={searches} mobile={mobile} inputRef={inputRef} />}
+          searchField={(mobile, inputRef) => <NavSearch key={mobile ? 'mobile' : 'bar'} realmKey="hel" label="Search Helheim" onSearch={words => go('Search', words)} find={quickFind} mobile={mobile} inputRef={inputRef} />}
         />
         {page === 'Archive' && <BackToTop style={{ '--bt-c': C.gold, '--bt-bg': C.surface }} />}
         <main style={{
@@ -114,7 +101,7 @@ export default function HelApp() {
             {page === 'Dashboard' && <Dashboard isCompact={isCompact} />}
             {page === 'Archive' && <ArchivePage />}
             {page === 'My List' && <MyList />}
-            {page === 'Search' && <SearchPage recents={searches} />}
+            {page === 'Search' && <SearchPage />}
             {page === 'Compare' && <RealmCompare />}
             {page === 'Person' && <Person key={id} id={id} />}
             {page === 'Info' && <Info key={`${kind}-${id}`} id={id} kind={kind} />}

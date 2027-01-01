@@ -87,7 +87,18 @@ for (const realm of REALMS) {
     await expect(drop.locator('.rn-sopt.is-title').filter({ hasText: realm.title }).first()).toBeVisible()
     await expect(drop.getByRole('option', { name: /^All results for/ })).toBeVisible()
     await expect(page.locator('.rn-sdrop')).not.toContainText(/your list|other realms/i)
+    // What an older version remembered goes, and this search isn't kept
+    await page.evaluate(() => localStorage.setItem('ygg:recent-search:x', '["old words"]'))
     await box.press('Enter')
     await expect(page).toHaveURL(/page=Search/)
+    await expect(page.getByRole('main').locator('.se-grid')).toContainText(realm.title)
+    await page.goto(`${realm.path}?page=Search`)
+    await expect(page.getByRole('heading', { name: 'Search', exact: true })).toBeVisible()
+    await expect(page.getByText(/last searches/i)).toHaveCount(0)
+    await box.click()
+    await expect(page.locator('.rn-sdrop')).toBeVisible()
+    await expect(page.locator('.rn-sdrop')).not.toContainText(new RegExp(`recent|${realm.query}`, 'i'))
+    // (the Dashboard's saved lists may hold a title of that name)
+    expect(await page.evaluate(q => Object.entries(localStorage).filter(([k, v]) => k.includes('search') || !k.startsWith('ygg:cache:') && v.toLowerCase().includes(`"${q.toLowerCase()}"`)).map(([k]) => k), realm.query)).toEqual([])
   })
 }

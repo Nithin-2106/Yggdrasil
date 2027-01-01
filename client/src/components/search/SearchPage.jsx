@@ -8,9 +8,8 @@
 //              quickTypes: [{ value, label }] for the row of types
 //   useList()  its list, as useWorkList gives it, with STATUS_CONFIG
 //   poster(item)   its cover's image props
-//   recents    useRecentSearches(realm)
 //   label      what the field is called: "Search anime"
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useMemo, useRef, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { useIsCompact } from '../../hooks/useMediaQuery'
 import { useGrowingList } from '../../hooks/useGrowingList'
@@ -53,7 +52,7 @@ function Portrait({ p }) {
   )
 }
 
-export default function SearchPage({ realm, name, look, source, useList, poster, recents, label }) {
+export default function SearchPage({ realm, name, look, source, useList, poster, label }) {
   const { C, Emblem } = look
   const [params, setParams] = useSearchParams()
   const view = useMemo(() => readSearch(params, source), [params, source])
@@ -77,9 +76,6 @@ export default function SearchPage({ realm, name, look, source, useList, poster,
   const [seen, setSeen] = useState(q)
   if (seen !== q) { setSeen(q); setTyped(q) }
   const field = useRef(null)
-
-  const { remember } = recents
-  useEffect(() => { if (q) remember(q) }, [q, remember])
 
   // Choices replace the history entry, so Back leaves the page; new words add one
   const change = (patch, options = { replace: true }) => setParams(prev => {
@@ -128,21 +124,6 @@ export default function SearchPage({ realm, name, look, source, useList, poster,
           </button>
         </form>
         {open && <AdvancedPanel view={view} source={source} change={change} clear={clear} chosen={chosen} adult={adult} setAdult={setAdult} />}
-
-        {!s.active && recents.recent.length > 0 && (
-          <div className="se-recent" role="group" aria-label="Your last searches">
-            <h2>Last searches</h2>
-            <ul>
-              {recents.recent.map(r => (
-                <li key={r}>
-                  <button type="button" onClick={() => search(r)}>{r}</button>
-                  <button type="button" aria-label={`Forget “${r}”`} onClick={() => recents.forget(r)}>{CROSS}</button>
-                </li>
-              ))}
-            </ul>
-            <button type="button" className="ip-link" onClick={recents.clear}>Clear all</button>
-          </div>
-        )}
 
         {s.active && (
           <>

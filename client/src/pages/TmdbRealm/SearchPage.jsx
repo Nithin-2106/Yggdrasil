@@ -12,7 +12,7 @@ function useList() {
   return { ...useWorkList(useRealmList()), STATUS_CONFIG }
 }
 
-export default function SearchPage({ recents }) {
+export default function SearchPage() {
   const { key, name, look, finder, words } = useRealm()
-  return <Search realm={key} name={name} look={look} source={finder} useList={useList} poster={poster} recents={recents} label={`Search ${words.all}`} />
+  return <Search realm={key} name={name} look={look} source={finder} useList={useList} poster={poster} label={`Search ${words.all}`} />
 }

@@ -20,6 +20,10 @@ installOffline()
 // What older builds cached and nothing uses now: personal /api responses,
 // which mustn't linger on a shared device, and pictures, which take up room.
 if ('caches' in window) for (const old of ['yggdrasil-api-cache', 'yggdrasil-landing-art', 'yggdrasil-cover-images', 'yggdrasil-cover-images-v2']) caches.delete(old).catch(() => {})
+// So did the last searches; they aren't remembered any more
+try {
+  for (const k of Object.keys(localStorage)) if (k.startsWith('ygg:recent-search:')) localStorage.removeItem(k)
+} catch { /* storage blocked */ }
 
 // After a deploy, a tab that was already open still runs the old app, whose
 // page files no longer exist on the server — opening a realm then fails and
