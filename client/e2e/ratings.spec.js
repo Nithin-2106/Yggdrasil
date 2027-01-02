@@ -54,6 +54,24 @@ test('Jotunheim: Rotten Tomatoes stands beside IMDb, and a failed lookup can be 
   await expect(more.getByText('MDL')).toHaveCount(0)
 })
 
+test('Alfheim: IMDb opens under AniList, for the whole series', async ({ page, signedIn: _ }) => {
+  await answer(page, { state: 'ok', imdb: { score: 8.9, votes: 412345 }, rt: 97 })
+  const asked = page.waitForRequest(/account\/ratings\?/)
+  await page.goto(info('alfheim'))
+  await opener(page).click()
+  expect((await asked).url()).toMatch(/kind=anime&id=1001/)
+  const more = page.locator('.ip-more')
+  await expect(more.getByRole('group', { name: 'IMDb' })).toContainText('8.9 / 10412K votes · the whole series')
+  await expect(more.locator('> *')).toHaveCount(1)
+  for (const [width, height] of [[1366, 768], [412, 915], [320, 640]]) {
+    await page.setViewportSize({ width, height })
+    await page.reload()
+    await opener(page).click()
+    await expect(more).toContainText('the whole series')
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0)
+  }
+})
+
 for (const [key, api, ids] of [
   ['midgard', 'drama', [70001, 70002, 70003]],
   ['alfheim', 'anime', [1002, 1003, 1004]],

@@ -1,5 +1,5 @@
-// The other ratings of a Midgard or Jotunheim title: IMDb and Rotten Tomatoes
-// from the server, and the MyDramaList ones you typed in (see api/_lib/ratings.js)
+// The other ratings of a title: IMDb (Alfheim, Midgard and Jotunheim) and
+// Rotten Tomatoes from the server, and the MyDramaList ones you typed in (see api/_lib/ratings.js)
 import { useCallback, useEffect, useState } from 'react'
 import axios from 'axios'
 import { withCache, Uncached } from './apiCache'

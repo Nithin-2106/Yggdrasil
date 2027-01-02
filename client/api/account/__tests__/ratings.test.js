@@ -143,6 +143,28 @@ describe('IMDb and Rotten Tomatoes', () => {
   })
 })
 
+describe('an anime', () => {
+  const anime = () => act('ratings', { query: { kind: 'anime', id: '16498' } })
+  it('is found on IMDb by its AniList number', async () => {
+    const f = net(undefined, reply({ imdb: 'tt2560140' }))
+    expect((await anime())._json).toMatchObject({ state: 'ok', imdb: { score: 8.7 } })
+    expect(f.mock.calls.map(c => new URL(c[0]).host)).toEqual(['arm.haglund.dev', 'www.omdbapi.com'])
+    expect(f.mock.calls[0][0]).toContain('source=anilist&id=16498')
+    expect(f.mock.calls[0][0]).not.toMatch(/secret/)
+    expect(f.mock.calls[1][0]).toContain('i=tt2560140')
+  })
+  it('has no rating when nobody knows its IMDb number, and a refusal there doesn’t pause OMDb', async () => {
+    net(undefined, reply(null))
+    expect((await anime())._json).toEqual({ state: 'ok', imdb: null, rt: null })
+    await TitleRating.deleteMany({})
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+    net(undefined, reply({}, 429))
+    expect((await anime())._json.state).toBe('down')
+    net()
+    expect((await ask())._json.imdb.score).toBe(8.7)
+  })
+})
+
 describe('MyDramaList ratings', () => {
   const put = body => act('mdl', { method: 'PUT', body })
   const mine = async () => (await act('mdl'))._json

@@ -3,7 +3,7 @@ import mongoose, { Document, Model } from 'mongoose'
 // What IMDb and Rotten Tomatoes say of a title, kept so that one lookup serves
 // everyone for a few days (see ../ratings.js). Nobody's own.
 interface ITitleRating extends Document<string> {
-  _id: string // "tv:94796"
+  _id: string // "tv:94796", or "anime:16498" by AniList's number
   imdbId: string | null
   imdb: { score: number; votes: number } | null
   rt: number | null

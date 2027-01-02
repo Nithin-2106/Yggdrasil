@@ -102,6 +102,7 @@ export default function InfoPage({ anilistId }) {
     subtitles: [data.title?.romaji, data.title?.native],
     meta: [`Anime ${format.toLowerCase().replace('ova', 'OVA')}`, getYear(data) && String(getYear(data)), !isFilm && howMany(data.episodes, 'episode'), airing && { text: formatStatus(data.status), live: true }],
     crowd: { from: 'AniList', score: Number(score) > 0 && score },
+    ratings: { kind: 'anime', id: data.id, title, whole: ['TV', 'TV_SHORT', 'ONA'].includes(data.format), uid: user ? String(user.id ?? user._id) : null, signIn },
     mine: {
       state: lookupFailed ? 'failed' : !existingReady ? 'checking' : existing ? 'in' : 'out',
       entry: existing, status: STATUS_CONFIG[existing?.status], progress,

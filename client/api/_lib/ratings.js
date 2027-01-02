@@ -18,7 +18,7 @@ const TIMEOUT = 7000
 const PAUSE = 15 * 60 * 1000 // once the day's lookups are used up
 const MAX_MDL = 5000
 
-const kind = z.enum(['tv', 'movie'])
+const kind = z.enum(['tv', 'movie', 'anime']) // anime: AniList's number, the others TMDB's
 const titleKey = z.string().regex(/^(tv|movie):[1-9]\d{0,9}$/)
 const score = z.number().min(1).max(10).transform(n => Math.round(n * 10) / 10)
 const votes = z.number().int().min(0).max(99_999_999).default(0)
@@ -27,11 +27,12 @@ export const ratingsQuery = z.object({ kind, id: z.coerce.number().int().positiv
 export const manyQuery = z.object({ titles: z.string().max(2000).transform(s => [...new Set(s.split(','))]).pipe(z.array(titleKey).min(1).max(100)) })
 export const mdlChange = z.object({ title: titleKey, score: score.nullable(), votes })
 
+const OMDB = 'https://www.omdbapi.com/'
 // An address holds a key, so it must not end up in an error
 async function ask(url) {
   const res = await fetch(url, { signal: AbortSignal.timeout(TIMEOUT) })
   if (res.status === 404) return null
-  if (!res.ok) throw new Error(`HTTP ${res.status}`)
+  if (!res.ok) throw Object.assign(new Error(`HTTP ${res.status}`), { refused: url.startsWith(OMDB) && [401, 429].includes(res.status) })
   return res.json()
 }
 
@@ -46,14 +47,20 @@ export function readOmdb(d) {
 
 const hasSome = r => !!r?.imdb || r?.rt != null
 const fresh = (kept, keep) => !!kept?.at && Date.now() - kept.at < (hasSome(kept) ? keep.some : keep.none)
-/** Asks TMDB for the IMDb number (once), then OMDb, and keeps the answer. Throws when one doesn't answer. */
+/** IMDb's number for a title: TMDB knows its own, arm.haglund.dev AniList's (every season has its series' one). */
+async function imdbIdOf(_id) {
+  const [k, id] = _id.split(':')
+  if (k === 'anime') return (await ask(`https://arm.haglund.dev/api/v2/ids?source=anilist&id=${id}&include=imdb`))?.imdb
+  return (await ask(`https://api.themoviedb.org/3/${k}/${id}/external_ids?api_key=${encodeURIComponent(process.env.TMDB_KEY)}`))?.imdb_id
+}
+/** Asks for the IMDb number (once), then OMDb, and keeps the answer. Throws when one doesn't answer. */
 async function lookUp(_id, kept) {
-  const imdbId = kept?.imdbId || (await ask(`https://api.themoviedb.org/3/${_id.replace(':', '/')}/external_ids?api_key=${encodeURIComponent(process.env.TMDB_KEY)}`))?.imdb_id
+  const imdbId = kept?.imdbId || await imdbIdOf(_id)
   const known = /^tt\d{5,12}$/.test(imdbId || '') ? imdbId : null
   let found = { imdb: null, rt: null }
   if (known) {
     try {
-      const answer = await ask(`https://www.omdbapi.com/?i=${known}&apikey=${encodeURIComponent(process.env.OMDB_KEY)}`)
+      const answer = await ask(`${OMDB}?i=${known}&apikey=${encodeURIComponent(process.env.OMDB_KEY)}`)
       // (It also says 'False' when something went wrong: what we had stays)
       found = answer?.Response !== 'True' && hasSome(kept) ? { imdb: kept.imdb, rt: kept.rt } : readOmdb(answer)
     } catch (err) {
@@ -68,7 +75,7 @@ async function lookUp(_id, kept) {
 let quiet = { key: null, until: 0 }
 const isQuiet = () => quiet.key === process.env.OMDB_KEY && Date.now() < quiet.until
 const note = err => {
-  if (/^HTTP (401|429)$/.test(err?.message)) quiet = { key: process.env.OMDB_KEY, until: Date.now() + PAUSE }
+  if (err?.refused) quiet = { key: process.env.OMDB_KEY, until: Date.now() + PAUSE }
   console.error('Ratings lookup failed:', err?.name === 'TimeoutError' ? 'timed out' : /^HTTP \d+$/.test(err?.message) ? err.message : 'no answer')
 }
 const isOn = () => !!process.env.OMDB_KEY && !!process.env.TMDB_KEY

@@ -1,5 +1,5 @@
 // What other sites say, under the scores at the top of a title's page: IMDb,
-// and beside it MyDramaList (typed in by you) or Rotten Tomatoes.
+// and beside it MyDramaList (typed in by you) or Rotten Tomatoes, if either.
 import { useEffect, useRef, useState } from 'react'
 import { rememberFocus } from '../../utils/rememberFocus'
 import ForYou from './ForYou'
@@ -50,8 +50,8 @@ function MdlForm({ rating, onSave, onClose }) {
   )
 }
 
-/** more: { kind, id, title, beside: 'mdl' | 'rt', uid, signIn }; forYou: useForYou.js */
-export default function Ratings({ more: { kind, id, title, beside, uid, signIn }, forYou }) {
+/** more: { kind, id, title, beside: 'mdl' | 'rt' | none, whole: a season, which IMDb rates with its series, uid, signIn }; forYou: useForYou.js */
+export default function Ratings({ more: { kind, id, title, beside, whole, uid, signIn }, forYou }) {
   const [got, setGot] = useState(null), [tries, setTries] = useState(0), [typing, setTyping] = useState(false)
   const mdl = useMdl(beside === 'mdl' ? uid : null, `${kind}:${id}`), opener = useRef(null)
   useEffect(() => {
@@ -81,24 +81,23 @@ export default function Ratings({ more: { kind, id, title, beside, uid, signIn }
 
   return (
     <div className="ip-more" id="ip-more" aria-live="polite">
-      <Cell mark="IMDb" name="IMDb" mine={got?.imdb && forYou('imdb', got.imdb.score)} {...cell(got?.imdb, r => <Score n={r.score} />, r => (r.votes ? votesText(r.votes) : 'IMDb'), 'IMDb')} />
-      {beside === 'rt'
-        ? <Cell mark="RT" name="Rotten Tomatoes" {...cell(got?.rt != null && { rt: got.rt }, r => <b>{r.rt}%</b>, () => 'Rotten Tomatoes', 'Rotten Tomatoes')} />
-        : (
-          <div className="ip-mdl">
-            <button
-              type="button" aria-expanded={uid && mdl.state === 'ready' ? typing : undefined} aria-controls={typing ? 'ip-mdl' : undefined} disabled={!!uid && mdl.state === 'loading'}
-              aria-label={rating ? `MyDramaList rating: ${rating.score.toFixed(1)} out of 10${rating.votes ? `, ${votesText(rating.votes)}` : ''}, added by you. Change it` : undefined}
-              onClick={press}
-            >
-              <Mark>MDL</Mark>
-              {rating
-                ? <span><Score n={rating.score} /><small>{rating.votes ? votesText(rating.votes) : 'Added by you'}</small><ForYou score={forYou('mdl', rating.score)} /></span>
-                : <span><b className="ip-plain">{uid && mdl.state === 'failed' ? 'Try again' : 'Add rating'}</b><small>{uid && mdl.state === 'failed' ? 'Couldn’t load yours' : 'MyDramaList'}</small></span>}
-            </button>
-            <a href={`https://mydramalist.com/search?q=${encodeURIComponent(title)}`} target="_blank" rel="noopener noreferrer" aria-label={`Look up ${title} on MyDramaList (opens a new tab)`} title="Open on MDL"><Out /></a>
-          </div>
-        )}
+      <Cell mark="IMDb" name="IMDb" mine={got?.imdb && forYou('imdb', got.imdb.score)} {...cell(got?.imdb, r => <Score n={r.score} />, r => [r.votes ? votesText(r.votes) : 'IMDb', whole && 'the whole series'].filter(Boolean).join(' · '), 'IMDb')} />
+      {beside === 'rt' && <Cell mark="RT" name="Rotten Tomatoes" {...cell(got?.rt != null && { rt: got.rt }, r => <b>{r.rt}%</b>, () => 'Rotten Tomatoes', 'Rotten Tomatoes')} />}
+      {beside === 'mdl' && (
+        <div className="ip-mdl">
+          <button
+            type="button" aria-expanded={uid && mdl.state === 'ready' ? typing : undefined} aria-controls={typing ? 'ip-mdl' : undefined} disabled={!!uid && mdl.state === 'loading'}
+            aria-label={rating ? `MyDramaList rating: ${rating.score.toFixed(1)} out of 10${rating.votes ? `, ${votesText(rating.votes)}` : ''}, added by you. Change it` : undefined}
+            onClick={press}
+          >
+            <Mark>MDL</Mark>
+            {rating
+              ? <span><Score n={rating.score} /><small>{rating.votes ? votesText(rating.votes) : 'Added by you'}</small><ForYou score={forYou('mdl', rating.score)} /></span>
+              : <span><b className="ip-plain">{uid && mdl.state === 'failed' ? 'Try again' : 'Add rating'}</b><small>{uid && mdl.state === 'failed' ? 'Couldn’t load yours' : 'MyDramaList'}</small></span>}
+          </button>
+          <a href={`https://mydramalist.com/search?q=${encodeURIComponent(title)}`} target="_blank" rel="noopener noreferrer" aria-label={`Look up ${title} on MyDramaList (opens a new tab)`} title="Open on MDL"><Out /></a>
+        </div>
+      )}
       {uid && typing && <MdlForm key={uid} rating={rating} onClose={close} onSave={async next => { await mdl.save(next); close() }} />}
     </div>
   )
