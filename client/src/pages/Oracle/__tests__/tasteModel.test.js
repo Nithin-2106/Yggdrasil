@@ -101,7 +101,7 @@ describe('crowd', () => {
     const es = [d(1, 9), d(2, 7.5), d(3, 6.5), { ...d(1, 9), __type: 'screen' }]
     const c = crowdModel(es, tmdb, { imdb, mdl })
     expect(c.rows[0].scores).toEqual({ tmdb: 8, imdb: 8.5, mdl: 9 })
-    expect(c.rows[0].crowd).toBeCloseTo(8.5)
+    expect(c.rows[0].diff).toBeCloseTo(0.5)
     expect(c.rows[3].scores).toEqual({ tmdb: 9, imdb: 8.5 }) // MyDramaList is Midgard's only
     expect(c.sites.map(s => s.site)).toEqual(['mdl', 'imdb', 'tmdb'])
     expect(c.sites[0]).toMatchObject({ n: 3, near: 1 })
@@ -118,7 +118,7 @@ describe('crowd', () => {
     expect(crowdSentence(-0.24)).toMatch(/in step/)
     expect(crowdLean(-0.38)).toBe('harder') // shown as 0.4: says so
     expect(crowdLean(0.26)).toBe('kinder')
-    expect(crowdSentence(0.6)).toBe('You score 0.6 higher than the crowd on average: generous with your praise.')
+    expect(crowdSentence(0.6)).toBe('You score 0.6 higher than the crowd: generous with your praise.')
     expect(crowdSentence(-1)).toMatch(/^You score 1 lower/)
   })
 })

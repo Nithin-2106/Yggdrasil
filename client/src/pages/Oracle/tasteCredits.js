@@ -94,7 +94,7 @@ export function fromTmdb(d) {
   }
 }
 
-/** Which TMDB titles to look up: your highest and lowest rated (for hot takes). */
+/** Which TMDB titles to look up: your highest and lowest rated. */
 export function pickTmdb(entries, have, limit = TMDB_LIMIT) {
   const rated = entries
     .filter(e => isTmdbRealm(e.__type) && e.tmdbId && ratingOf(e) != null && !have(creditKey(e)))

@@ -74,7 +74,7 @@ export default function YearReview() {
   const at = years.indexOf(year)
   const goTo = y => setParams(prev => { const p = new URLSearchParams(prev); if (y === thisYear) p.delete('year'); else p.set('year', String(y)); return p }, { replace: true })
   const n = r?.finished.length || 0
-  const some = r && (n > 0 || r.added.length > 0)
+  const some = r && (n > 0 || r.added.length > 0 || r.activeDays > 0)
   return (
     <SagaShell className="yr">
       <div className="yr-page hs-page ip" style={VARS}>
@@ -89,6 +89,7 @@ export default function YearReview() {
             {failed ? 'Couldn’t load your lists. Your data is safe; the connection failed.'
               : !r ? 'Gathering the year…'
               : n ? <>You finished <em>{count(n, 'title')}</em>.{r.busiest && <> {MONTHS[r.busiest.n]} was your fullest month, with <em>{r.busiest.titles.length}</em> of them.</>}</>
+              : some && !r.added.length ? <>Nothing finished{year === thisYear && ' yet'}, but <em>{count(r.activeDays, 'day')}</em> of {year} {r.activeDays === 1 ? 'has' : 'have'} a story.</>
               : some ? <>You added <em>{count(r.added.length, 'title')}</em>. Every one you finish raises a stone here, in the month of its finish date.</>
               : `Nothing finished or added in ${year} yet. Finish a title and its month raises a stone here.`}
           </p>

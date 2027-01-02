@@ -70,6 +70,8 @@ export default function Layer({ id, label, full = false, focusRef, onClose, chil
     onPointerMove: e => {
       const p = pull.current
       if (!p) return
+      // A mouse let go outside the panel
+      if (!e.buttons) { pull.current = null; box.current.style.transition = ''; box.current.style.transform = ''; return }
       p.by = Math.max(0, e.clientY - p.y)
       if (!p.on && p.by > 8) { p.on = true; box.current.setPointerCapture(e.pointerId); box.current.style.transition = 'none' }
       if (p.on) box.current.style.transform = `translateY(${p.by}px)`

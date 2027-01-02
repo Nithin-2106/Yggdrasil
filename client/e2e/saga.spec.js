@@ -76,6 +76,9 @@ test('Chronicle: earlier years, and the way back up', async ({ page, signedIn: _
   const shown = page.getByRole('group', { name: 'Year' }).getByRole('heading')
   await expect(shown).toHaveText(String(year))
   await expect(page.getByRole('button', { name: `Nothing for ${year + 1}` })).toBeVisible()
+  // This day, also in the year before last, which isn't loaded
+  const leapDay = new Date().getMonth() === 1 && new Date().getDate() === 29
+  if (!leapDay) await expect(page.locator('.ch-past > li')).toHaveCount(2)
 
   await page.getByRole('button', { name: `Show ${year - 1}` }).click()
   await expect(shown).toHaveText(String(year - 1))
@@ -101,6 +104,18 @@ test('Chronicle: earlier years, and the way back up', async ({ page, signedIn: _
   await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight))
   await up.click()
   await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(0)
+})
+
+test('Year in Review tells of a year with episodes and nothing finished', async ({ page, signedIn: _ }) => {
+  const year = new Date().getFullYear() - 1
+  const events = [5, 4].map(d => ({
+    _id: String(d).padStart(24, '0'), realm: 'anime', entryId: 'a'.repeat(24), externalId: 1004, title: 'Cowboy Bebop', coverImage: '',
+    kind: 'progress', from: d, to: d + 1, at: new Date(year, 5, d, 12).toISOString(),
+  }))
+  await page.route(/\/api\/account\/history\?/, route => route.fulfill({ json: { events, more: false, first: events[1].at } }))
+  await page.goto(`/review?year=${year}`)
+  await expect(page.locator('.yr-words')).toContainText(`2 days of ${year} have a story`)
+  await expect(page.locator('.hs-sums')).toContainText('episodes')
 })
 
 test('Oracle: picks can be asked for again and hidden; realms switch', async ({ page, request, baseURL, signedIn }) => {

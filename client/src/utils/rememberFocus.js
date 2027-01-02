@@ -14,6 +14,8 @@ export function rememberFocus() {
         el.addEventListener('blur', () => el.removeAttribute('data-tapped'), { once: true })
       }
       el.focus({ preventScroll: true })
+      // (out of sight it can't take it)
+      if (document.activeElement !== el) el.removeAttribute('data-tapped')
     },
   }
 }

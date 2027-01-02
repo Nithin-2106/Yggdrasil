@@ -1,5 +1,6 @@
 // Helpers shared by the TMDB realms' pages, cards and entry form.
 // Kept out of the .jsx files so those only export components (fast refresh).
+import { isOfflineId } from '../../utils/offline'
 import { ASIAN } from '../../utils/tmdbRules'
 import { GENRE_NAME } from './tmdb'
 
@@ -55,8 +56,9 @@ export function quickAddPayload(item, kind, status, rules = ASIAN) {
 
 // A removed entry's data, ready to POST again (Undo)
 // (pendingSync is the offline outbox's own marker, never sent back).
-// createdAt goes back, so the entry keeps its place in the "Added" order.
+// createdAt goes back, so the entry keeps its place in the "Added" order (one
+// that never reached the server is simply added).
 const SERVER_FIELDS = new Set(['_id', 'userId', 'updatedAt', '__v', 'id', 'pendingSync'])
 export function restorable(entry) {
-  return Object.fromEntries(Object.entries(entry || {}).filter(([k, v]) => !SERVER_FIELDS.has(k) && v !== undefined))
+  return Object.fromEntries(Object.entries(entry || {}).filter(([k, v]) => !SERVER_FIELDS.has(k) && v !== undefined && !(k === 'createdAt' && isOfflineId(entry._id))))
 }

@@ -6,7 +6,7 @@ import { REALM_KEYS } from '../../components/featureTheme'
 import { announceListChange } from '../../utils/quickAdd'
 import { readTextFile, parseMalXml, malRowsToEntries, anilistUserEntries, countBackup, packText } from '../../utils/importers'
 import { Field, Note, SubmitButton } from '../Profile/AuthParts'
-import { API, REALM_OF, fail, titles } from './accountApi'
+import { API, REALM_OF, fail, sendUnsaved, titles } from './accountApi'
 import { RestoreChoice, Tiles } from './parts'
 import { LOOK } from './look'
 
@@ -74,6 +74,7 @@ export default function ImportTab({ onRestored }) {
   const runImport = async () => {
     setStatus({ busy: true, step: 'Importing…' })
     try {
+      await sendUnsaved()
       const results = []
       for (const b of plan.batches) {
         const r = await sendInChunks(b.type, b.entries, n => setStatus({ busy: true, step: `Importing ${REALM_OF[b.type]}… ${n} / ${b.entries.length}` }))

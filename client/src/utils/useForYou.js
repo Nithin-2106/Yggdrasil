@@ -14,10 +14,23 @@ const idle = run => {
 
 async function read(uid, realm) {
   // (This device's copy is as new as the last look at the list)
-  const kept = await deviceList(realm)
-  const list = Array.isArray(kept) ? kept : (await axios.get(`/api/media/${realm}`)).data
+  const mine = await deviceList(realm)
+  const list = Array.isArray(mine) ? mine : (await axios.get(`/api/media/${realm}`)).data
   const { readLeanings } = await import('../pages/Oracle/crowdSources')
   return readLeanings(uid, (Array.isArray(list) ? list : []).map(e => ({ ...e, __type: realm })))
+}
+
+// One reading does for every page opened in the next few minutes, until something is saved
+const KEEP = 5 * 60 * 1000
+const kept = new Map() // 'uid:realm' → { at, all: Promise }
+for (const ev of ['ygg:saved', 'ygg:list-changed', 'ygg:account-changed']) window.addEventListener(ev, () => kept.clear())
+function readOnce(uid, realm) {
+  const key = `${uid}:${realm}`, had = kept.get(key)
+  if (had && Date.now() - had.at < KEEP) return had.all
+  const mine = { at: Date.now(), all: read(uid, realm) }
+  kept.set(key, mine)
+  mine.all.catch(() => { if (kept.get(key) === mine) kept.delete(key) })
+  return mine.all
 }
 
 /** → (site, score) => 8.1, or null while there is nothing to go by. Nothing is read while `uid` is null. */
@@ -27,7 +40,7 @@ export function useForYou(uid, realm) {
   useEffect(() => {
     if (!key) return undefined
     let live = true
-    const stop = idle(() => read(uid, realm).then(r => { if (live) setGot({ key, ...r }) }, () => { /* the line just doesn't show */ }))
+    const stop = idle(() => readOnce(uid, realm).then(r => { if (live) setGot({ key, ...r }) }, () => { /* the line just doesn't show */ }))
     return () => { live = false; stop() }
   }, [key, uid, realm])
   return (site, score) => {

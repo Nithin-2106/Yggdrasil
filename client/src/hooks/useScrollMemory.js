@@ -8,6 +8,10 @@ import { useLocation, useNavigationType } from 'react-router-dom'
 const positions = new Map() // location.key -> scrollY
 const MAX_WAIT  = 4000      // ms to wait for content before settling
 let restoring   = false
+let jumped      = false     // the next scroll event is a restored position
+
+/** Whether the scroll event being handled is a page put back where it was. */
+export const justRestored = () => { const was = jumped; jumped = false; return was }
 
 /** Whether you were further down a page when you left this history entry. */
 export const wasBelow = key => positions.get(key) > 0
@@ -70,7 +74,9 @@ export function useScrollMemory(pageKey) {
       if (done) return
       const max = document.documentElement.scrollHeight - window.innerHeight
       if (max >= target || performance.now() - started > MAX_WAIT) {
+        const from = window.scrollY
         window.scrollTo({ top: Math.min(target, Math.max(0, max)), behavior: 'instant' })
+        jumped = window.scrollY !== from
         stop()
         positions.set(key, window.scrollY)
         return

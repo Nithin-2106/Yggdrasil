@@ -24,6 +24,8 @@ import '../../components/profile/Profile.css'
 import '../../components/mylist/MyList.css'
 import './Chronicle.css'
 
+const NONE = []
+
 function dayName(date) {
   const now = new Date()
   if (dayKey(date) === dayKey(now)) return 'Today'
@@ -89,7 +91,22 @@ export default function ChroniclePage() {
     const { current } = summariseHistory(now ? mine : shown)
     return { current, longest: Math.max(summariseHistory(shown).longest, now ? current : 0) }
   }, [now, mine, shown])
-  const past = useMemo(() => (now ? onThisDay(mine) : []), [now, mine])
+  // This day in the years that aren't loaded
+  const [older, setOlder] = useState(NONE)
+  const pastFrom = now && whole && more && !!lastAt ? new Date(lastAt).getFullYear() : null
+  useEffect(() => {
+    if (!pastFrom) return undefined
+    let live = true
+    const today = new Date(), years = Array.from({ length: Math.max(0, pastFrom - firstYear + 1) }, (_, i) => pastFrom - i)
+    Promise.all(years.map(y => fetchHistory({ before: new Date(y, today.getMonth(), today.getDate() + 1).toISOString(), limit: 50 }).then(r => r.events, () => [])))
+      .then(all => { if (live) setOlder(all.flat()) })
+    return () => { live = false }
+  }, [pastFrom, firstYear])
+  const past = useMemo(() => {
+    if (!now) return []
+    const unloaded = more ? older.filter(e => new Date(e.at) < new Date(lastAt) && (realm === 'all' || e.realm === realm)) : []
+    return onThisDay([...mine, ...unloaded])
+  }, [now, mine, older, more, lastAt, realm])
 
   // The month being read: the one asked for, or the latest with something in it
   const asked = params.has('month') ? Number(params.get('month')) - 1 : -1

@@ -22,13 +22,12 @@ function scoresOf(e, credits, { imdb, mdl } = {}) {
   return Object.fromEntries(ORDER.filter(s => Number.isFinite(all[s]) && all[s] > 0).map(s => [s, all[s]]))
 }
 
-/** Rows: { e, you, scores: { site: score }, crowd (their average), diff, spread } */
+/** Rows: { e, you, scores: { site: score }, diff (from their average), spread } */
 function rowsOf(entries, credits, extra) {
   return entries.flatMap(e => {
     const you = ratingOf(e), scores = scoresOf(e, credits, extra), theirs = Object.values(scores)
     if (you == null || !theirs.length) return []
-    const crowd = mean(theirs)
-    return [{ e, you, scores, crowd, diff: you - crowd, spread: Math.max(...theirs) - Math.min(...theirs) }]
+    return [{ e, you, scores, diff: you - mean(theirs), spread: Math.max(...theirs) - Math.min(...theirs) }]
   })
 }
 

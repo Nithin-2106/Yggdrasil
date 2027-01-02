@@ -60,7 +60,7 @@ export default function SearchPage({ realm, name, look, source, useList, poster,
   usePageTitle(q ? `Search: ${q} · ${name}` : `Search · ${name}`)
   const isCompact = useIsCompact()
   const busy = useAniListBusy()
-  const list = useList(), { find, adding, ready } = list
+  const list = useList(), { find } = list
   const statusOf = useCallback(item => find(item)?.status || null, [find])
   const [kept, setKept] = useState(readAdult)
   const adult = view.adult || kept
@@ -68,7 +68,7 @@ export default function SearchPage({ realm, name, look, source, useList, poster,
   const drawn = useGrowingList(s.items)
   // Kept, so typing in the field doesn't draw every card again
   const tile = item => <SearchTile key={item.key} item={item} list={list} poster={poster} Emblem={Emblem} />
-  const cards = useMemo(() => drawn.map(tile), [drawn, find, adding, ready]) // eslint-disable-line react-hooks/exhaustive-deps
+  const cards = useMemo(() => drawn.map(tile), [drawn, find]) // eslint-disable-line react-hooks/exhaustive-deps
   const chosen = countFilters(view)
   const [open, setOpen] = useState(chosen > 0)
   const [typed, setTyped] = useState(q)

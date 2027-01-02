@@ -4,8 +4,7 @@
 // On a realm page at desktop width the navbar has the same search as a field
 // (NavSearch.jsx, marked data-nav-search): there Ctrl K focuses that field
 // instead of opening this palette. Everywhere else (pages outside the
-// realms, phones where the field is tucked into the menu, or while a dialog
-// is open) it opens the palette. So does the search button of the pages
+// realms, phones, or while a dialog is open) it opens the palette. So does the search button of the pages
 // outside the realms (NavBar.jsx).
 import { useEffect, useId, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'

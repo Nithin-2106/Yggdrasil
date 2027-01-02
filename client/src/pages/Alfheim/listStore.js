@@ -193,11 +193,13 @@ export async function addEntry(fields) {
 
 // Server-owned fields are left out when an entry is put back (and the
 // device-only "waiting to sync" mark). createdAt goes back, so the entry
-// keeps its place in the "Added" order.
+// keeps its place in the "Added" order (one that never reached the server is
+// simply added).
 const SERVER_FIELDS = ['_id', 'userId', 'updatedAt', '__v', 'pendingSync']
 function restorableFields(entry) {
   const out = { ...entry }
   SERVER_FIELDS.forEach(k => delete out[k])
+  if (isOfflineId(entry._id)) delete out.createdAt
   return out
 }
 

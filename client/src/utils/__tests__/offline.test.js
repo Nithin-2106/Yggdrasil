@@ -295,6 +295,21 @@ describe('offline lists', () => {
     other.close()
   })
 
+  it('leaves alone a title added on another device while this one was offline', async () => {
+    const later = new Date(Date.now() + 60 * 60000).toISOString()
+    for (const [anilistId, gone] of [[970, false], [971, true]]) {
+      online = false
+      const { data } = await axios.post('/api/media/anime', { title: `Both ${anilistId}`, anilistId, rating: 9 })
+      await flushOutbox() // a try that didn't get through
+      if (gone) await axios.delete(`/api/media/anime/${data._id}`)
+      server = [{ _id: `laptop${anilistId}`, title: `Both ${anilistId}`, anilistId, rating: 4, createdAt: later }, ...server]
+      online = true
+      await flushOutbox()
+      expect(getOfflineStatus().pending).toBe(0)
+      expect(server.find(e => e._id === `laptop${anilistId}`)).toMatchObject({ rating: 4 })
+    }
+  })
+
   it('knows a film whose add had arrived, though its answer was lost', async () => {
     online = false
     await axios.post('/api/media/screen', { tmdbId: 7, tmdbKind: 'movie', title: 'Dune', status: 'Plan to Watch' })

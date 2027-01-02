@@ -7,6 +7,7 @@ import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react'
 import { flushSync } from 'react-dom'
 import { Link, useLocation } from 'react-router-dom'
 import { useAuth } from '../../context/AuthContext'
+import { justRestored } from '../../hooks/useScrollMemory'
 import { openCommandBar } from '../../utils/globalUi'
 import { preload } from '../../utils/pages'
 import { REALM_META } from '../featureTheme'
@@ -33,18 +34,18 @@ function useBarsOutOfTheWay(pageKey) {
   useEffect(() => {
     let last = window.scrollY, width = window.innerWidth, tallest = window.innerHeight
     const onScroll = () => {
-      const y = window.scrollY, by = y - last
+      const y = window.scrollY, by = y - last, back = justRestored()
       if (Math.abs(by) < 8) return
       last = y
       // Coming back to a page jumps to where you were: that isn't scrolling
-      if (by > window.innerHeight * .8 || document.body.style.overflow === 'hidden') return
+      if (back || by > window.innerHeight * .8 || document.body.style.overflow === 'hidden') return
       const foot = y + window.innerHeight > document.documentElement.scrollHeight - 60
       root.classList.toggle('nav-away', by > 0 && y > 90 && !foot)
     }
     const onResize = () => {
       if (window.innerWidth !== width) { width = window.innerWidth; tallest = 0 }
       tallest = Math.max(tallest, window.innerHeight)
-      root.classList.toggle('nav-typing', window.innerHeight < tallest * .75)
+      root.classList.toggle('nav-typing', window.innerHeight < tallest * .75 && !!document.activeElement?.matches('input, textarea, [contenteditable="true"]'))
     }
     window.addEventListener('scroll', onScroll, { passive: true })
     window.addEventListener('resize', onResize)

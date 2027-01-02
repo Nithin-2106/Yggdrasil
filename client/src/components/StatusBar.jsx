@@ -9,7 +9,7 @@ import './StatusBar.css'
 
 // Changes to the user's own data (not searches or lookups).
 const SAVE_URL = /^\/api\/(media|top10|animetop10|mangatop10|account)\//
-const WRITE = new Set(['post', 'put', 'patch', 'delete'])
+const WRITE = new Set(['post', 'put', 'delete'])
 // Account actions that only send an email aren't "saved"; and the fifth door keeps quiet.
 const NOT_A_SAVE = /^\/api\/account\/(email-start|gate)/
 

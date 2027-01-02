@@ -5,10 +5,10 @@
 const rtf = typeof Intl !== 'undefined' && Intl.RelativeTimeFormat
   ? new Intl.RelativeTimeFormat(undefined, { numeric: 'auto' })
   : null
-const STEPS = [
-  ['year', 365 * 24 * 3600], ['month', 30 * 24 * 3600], ['week', 7 * 24 * 3600],
-  ['day', 24 * 3600], ['hour', 3600], ['minute', 60],
-]
+const DAYS = [['year', 365], ['month', 30], ['week', 7], ['day', 1]]
+const midnight = d => new Date(d).setHours(0, 0, 0, 0)
+/** How many midnights lie between two times: negative when `to` is earlier. */
+export const daysApart = (from, to) => Math.round((midnight(to) - midnight(from)) / 864e5)
 
 /** "3 days ago", "yesterday", "in 2 weeks", "just now". '' for no date. */
 export function relativeTime(date, now = Date.now()) {
@@ -17,13 +17,13 @@ export function relativeTime(date, now = Date.now()) {
   if (Number.isNaN(t)) return ''
   const secs = Math.round((t - now) / 1000)
   if (Math.abs(secs) < 60) return 'just now'
-  for (const [unit, size] of STEPS) {
-    if (Math.abs(secs) >= size || unit === 'minute') {
-      const n = Math.round(secs / size)
-      return rtf ? rtf.format(n, unit) : `${Math.abs(n)} ${unit}${Math.abs(n) === 1 ? '' : 's'} ${n < 0 ? 'ago' : 'from now'}`
-    }
-  }
-  return ''
+  const say = (n, unit) => (rtf ? rtf.format(n, unit) : `${Math.abs(n)} ${unit}${Math.abs(n) === 1 ? '' : 's'} ${n < 0 ? 'ago' : 'from now'}`)
+  if (Math.abs(secs) < 3600) return say(Math.trunc(secs / 60), 'minute')
+  if (Math.abs(secs) < 86400) return say(Math.trunc(secs / 3600), 'hour')
+  // From a day on, by the calendar: the evening before last is two days ago
+  const days = daysApart(now, t) || Math.sign(secs)
+  const [unit, size] = DAYS.find(([, n]) => Math.abs(days) >= n)
+  return say(Math.round(days / size), unit)
 }
 
 /**

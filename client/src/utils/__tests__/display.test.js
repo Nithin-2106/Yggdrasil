@@ -8,6 +8,9 @@ describe('relativeTime', () => {
     expect(relativeTime(new Date(NOW - 20 * 1000), NOW)).toBe('just now')
     expect(relativeTime(new Date(NOW - 3 * 86400 * 1000), NOW)).toMatch(/3 days ago/)
     expect(relativeTime(new Date(NOW + 2 * 7 * 86400 * 1000), NOW)).toMatch(/2 weeks/)
+    // 27 hours ago, but two midnights
+    expect(relativeTime(new Date(2026, 11, 31, 22), new Date(2027, 0, 2, 1).getTime())).toBe('2 days ago')
+    expect(relativeTime(new Date(NOW - 23.8 * 3600 * 1000), NOW)).toBe('23 hours ago')
     expect(relativeTime(null, NOW)).toBe('')
     expect(relativeTime('not a date', NOW)).toBe('')
   })

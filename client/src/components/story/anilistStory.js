@@ -82,7 +82,7 @@ const coverOf = m => { const src = m.coverImage?.large || m.coverImage?.medium |
 
 const length = m => {
   if (m.status === 'NOT_YET_RELEASED') return ''
-  if (m.type === 'MANGA') return m.chapters ? `${m.chapters} chapters` : ''
+  if (m.type === 'MANGA') return m.chapters ? `${m.chapters} ${m.chapters === 1 ? 'chapter' : 'chapters'}` : ''
   if (m.format === 'MOVIE' || m.episodes === 1) return m.duration ? `${m.duration >= 60 ? `${Math.floor(m.duration / 60)}h ` : ''}${m.duration % 60 ? `${m.duration % 60}m` : ''}`.trim() : ''
   return m.episodes ? `${m.episodes} episodes` : ''
 }

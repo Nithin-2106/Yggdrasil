@@ -351,11 +351,6 @@
   font-family: var(--rn-display); font-size: max(9.5px, var(--fs-min)); font-weight: 600; letter-spacing: min(0.14em, var(--ls-max)); text-transform: uppercase;
   color: var(--rn-dim); overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
 }
-.rn-sopt-tag {
-  flex-shrink: 0; padding: 4px 8px; border-radius: 999px; border: 1px solid var(--rn-line);
-  font-family: var(--rn-display); font-size: max(9px, var(--fs-min)); font-weight: 600; letter-spacing: min(0.14em, var(--ls-max)); text-transform: uppercase;
-  color: var(--rn-muted);
-}
 .rn-sopt-go { flex-shrink: 0; width: 28px; display: grid; place-items: center; color: var(--rn-dim); opacity: 0; transition: opacity .2s ease; }
 .rn-sopt.is-active .rn-sopt-go { opacity: 1; color: var(--rn-gold); }
 
@@ -416,7 +411,7 @@
 .rn-tab.is-active { color: var(--rn-gold); }
 .rn-tab:focus-visible { outline-offset: -3px; }
 /* the diamond on the braid, over the page you are on */
-.rn-gem { position: absolute; top: -1px; left: 0; width: 20%; display: grid; place-items: center; pointer-events: none; transform: translateX(calc(var(--at) * 100%)); transition: transform .38s var(--rn-ease); }
+.rn-gem { position: absolute; top: -1px; left: env(safe-area-inset-left, 0px); width: calc((100% - env(safe-area-inset-left, 0px) - env(safe-area-inset-right, 0px)) / 5); display: grid; place-items: center; pointer-events: none; transform: translateX(calc(var(--at) * 100%)); transition: transform .38s var(--rn-ease); }
 .rn-gem i { width: 7px; height: 7px; background: var(--rn-gold); transform: rotate(45deg); }
 
 /* out of sight, unless someone moves through them with the keyboard */
@@ -478,6 +473,16 @@
 .rn-look .rn-sopt-title { font: 600 15.5px/1.25 var(--plain); }
 .rn-look .rn-sopt-sub { font: 400 13px/1.3 var(--plain); letter-spacing: 0; text-transform: none; color: var(--rn-muted); }
 .rn-look .rn-sdrop-head { padding-left: 4px; }
+/* a phone on its side: everything still fits, as these don't scroll */
+@media (max-height: 420px) {
+  .rn-sheet { padding-top: 24px; padding-bottom: calc(10px + env(safe-area-inset-bottom, 0px)); }
+  .rn-sheet h2 { margin-bottom: 8px; }
+  .rn-door img { max-width: 58px; }
+  .rn-door b { margin-top: 5px; }
+  .rn-ways, .rn-more.is-many { margin-top: 10px; }
+  .rn-way { min-height: 46px; padding-block: 4px; }
+  .rn-more.is-many .rn-way { height: 58px; gap: 5px; }
+}
 @media (max-width: 380px) { .rn-beast { width: 24px; height: 9px; } .rn-door b { font-size: 12.5px; } }
 
 /* ── Motion ──────────────────────────────────────────────────────────────── */

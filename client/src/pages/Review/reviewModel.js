@@ -13,10 +13,10 @@ const scoreOf = e => Number(e.rating) || 0
 const mean = list => { const r = list.map(scoreOf).filter(Boolean); return r.length ? Math.round(r.reduce((a, b) => a + b, 0) / r.length * 10) / 10 : null }
 const doneAt = e => (e.status === 'Completed' ? calendarDate(e.dateCompleted) : null)
 
-/** Every year with something finished or added, and the `first` one logged, oldest first; this one always. */
+/** Every year with something finished or added, and all since the `first` one logged, oldest first; this one always. */
 export function yearsOf(lists, first, now = new Date()) {
   const set = new Set([now.getFullYear()])
-  if (first) set.add(yearOf(first))
+  if (first) for (let y = yearOf(first); y < now.getFullYear(); y++) set.add(y)
   for (const e of Object.values(lists).flat()) for (const y of [yearOf(e.createdAt), yearOf(doneAt(e))]) if (y > 1900 && y <= now.getFullYear()) set.add(y)
   return [...set].sort((a, b) => a - b)
 }

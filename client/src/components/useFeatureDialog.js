@@ -1,7 +1,7 @@
 import { useEffect, useRef } from 'react'
 import { rememberFocus } from '../utils/rememberFocus'
 
-// For the shared dialogs: Escape closes, the page behind stops scrolling,
+// For the shared dialogs: Escape, or a phone's Back, closes, the page behind stops scrolling,
 // focus moves into the dialog, stays inside it on Tab, and returns to where
 // it was on close. Dialogs can stack (Ctrl+K over a smart-list editor):
 // only the top one answers keys, and scrolling comes back once all are shut.
@@ -35,7 +35,8 @@ export function useFeatureDialog(open, onClose) {
       if (e.key === 'Escape') {
         // An open dropdown (PopSelect) inside the dialog closes first, by itself
         if (e.target?.closest?.('[data-yf-pop-open]')) return
-        e.stopImmediatePropagation(); closeRef.current?.()
+        // (default prevented, or the browser would close the one under it too)
+        e.preventDefault(); e.stopImmediatePropagation(); closeRef.current?.()
       }
       if (e.key === 'Tab' && ref.current) {
         const list = focusables()
@@ -50,9 +51,17 @@ export function useFeatureDialog(open, onClose) {
       }
     }
     document.addEventListener('keydown', onKey, true)
+    // Back closes this first, where the browser lets it; elsewhere it leaves
+    // the page, and this goes with it
+    const shut = () => closeRef.current?.()
+    const watcher = window.CloseWatcher && new window.CloseWatcher()
+    if (watcher) watcher.onclose = shut
+    window.addEventListener('popstate', shut)
     return () => {
       clearTimeout(t)
       document.removeEventListener('keydown', onKey, true)
+      window.removeEventListener('popstate', shut)
+      if (watcher) { watcher.onclose = null; watcher.destroy() }
       const i = stack.indexOf(token)
       if (i >= 0) stack.splice(i, 1)
       if (!stack.length) document.body.style.overflow = savedOverflow

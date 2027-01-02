@@ -103,6 +103,8 @@ async function limitBackups(user, what) {
 
 async function handler(req, res) {
   try {
+    // All of it is someone's own (but for the pictures, which say so themselves)
+    res.setHeader('Cache-Control', 'no-store')
     // GET /api/account/backup-run — Vercel's daily call (vercel.json). Nobody is
     // signed in, but it only does work that is due and says nothing about it.
     if (req.query.action === 'backup-run' && req.method === 'GET') {
@@ -114,7 +116,6 @@ async function handler(req, res) {
         Sentry.captureMessage(`Monthly backup: ${failed} failed`)
         await Sentry.flush(2000).catch(() => {})
       }
-      res.setHeader('Cache-Control', 'no-store')
       return res.json({ ok: true })
     }
 
@@ -245,7 +246,6 @@ async function handler(req, res) {
         HistoryEvent.find(filter).sort({ at: -1, _id: -1 }).limit(q.limit).lean(),
         q.before || q.entryId ? null : HistoryEvent.findOne(filter, { at: 1 }).sort({ at: 1 }).lean(),
       ])
-      res.setHeader('Cache-Control', 'no-store')
       return res.json({ events, more: events.length === q.limit, ...(first && { first: first.at }) })
     }
 
@@ -260,7 +260,6 @@ async function handler(req, res) {
 
     // GET/PUT /api/account/smart-lists — the whole set is saved at once.
     if (action === 'smart-lists' && req.method === 'GET') {
-      res.setHeader('Cache-Control', 'no-store')
       return res.json({ lists: user.smartLists || [] })
     }
     if (action === 'smart-lists' && req.method === 'PUT') {
@@ -275,7 +274,6 @@ async function handler(req, res) {
     // and all that belongs to them (see _lib/legends.js). A change answers with
     // everything as it is now.
     if (action === 'legends' && req.method === 'GET') {
-      res.setHeader('Cache-Control', 'no-store')
       return res.json(await (req.query.ids ? legendIds(user._id) : getLegends(user._id)))
     }
     if (action === 'legends' && req.method === 'PUT') {
@@ -294,7 +292,6 @@ async function handler(req, res) {
     // GET /api/account/ratings?kind=&id= — what IMDb and Rotten Tomatoes say.
     if (action === 'ratings' && req.method === 'GET') {
       if (tooManyBursts(req, 'ratings', 60)) return res.status(429).json({ message: 'Too many requests. Please slow down.' })
-      res.setHeader('Cache-Control', 'no-store')
       return res.json(await getRatings(validateBody(ratingsQuery, req.query)))
     }
 
@@ -302,14 +299,12 @@ async function handler(req, res) {
     // scored. Looks a few up each time and says how many are left.
     if (action === 'imdb' && req.method === 'GET') {
       if (tooManyBursts(req, 'imdb', 60)) return res.status(429).json({ message: 'Too many requests. Please slow down.' })
-      res.setHeader('Cache-Control', 'no-store')
       return res.json(await getManyImdb(validateBody(manyQuery, req.query).titles))
     }
 
     // GET/PUT /api/account/mdl { title: 'tv:1', score, votes } — MyDramaList
     // ratings typed in by hand (score null: remove). Both answer with all of them.
     if (action === 'mdl' && req.method === 'GET') {
-      res.setHeader('Cache-Control', 'no-store')
       return res.json(await getMdl(user._id))
     }
     if (action === 'mdl' && req.method === 'PUT') return res.json(await changeMdl(user._id, validateBody(mdlChange, req.body)))
@@ -318,7 +313,6 @@ async function handler(req, res) {
     // a word, say it, choose the first; gate-forgot and gate-reset change it by
     // an emailed code; gate-inside answers only to its key.
     if (action.startsWith('gate')) {
-      res.setHeader('Cache-Control', 'no-store')
       const id = user._id, what = `${req.method} ${action}`
       if (what === 'GET gate') return res.json(await gateState(id))
       if (what === 'POST gate') return res.json(await speak(id, validateBody(speakSchema, req.body).word))
@@ -331,14 +325,12 @@ async function handler(req, res) {
     // GET /api/account/export — everything, as one JSON backup.
     if (action === 'export' && req.method === 'GET') {
       const file = await buildBackup(user, { historyCap: HISTORY_EXPORT_CAP, covers: false })
-      res.setHeader('Cache-Control', 'no-store')
       return res.json(file)
     }
 
     // GET /api/account/backups — the copies kept, newest first.
     if (action === 'backups' && req.method === 'GET') {
       const copies = await Backup.find({ userId: user._id }, { data: 0 }).sort({ at: -1, _id: -1 }).lean()
-      res.setHeader('Cache-Control', 'no-store')
       return res.json({ copies: copies.map(({ _id, at, kind, counts }) => ({ id: _id, at, kind, counts })), email: !!user.emailBackups })
     }
 

@@ -25,6 +25,11 @@ try {
   for (const k of Object.keys(localStorage)) if (k.startsWith('ygg:recent-search:')) localStorage.removeItem(k)
 } catch { /* storage blocked */ }
 
+// What the last visit had no time to clear away
+try {
+  if (localStorage.getItem('ygg:sweep')) import('./pages/Helheim/traces').then(m => m.sweep()).catch(() => {})
+} catch { /* storage blocked */ }
+
 // After a deploy, a tab that was already open still runs the old app, whose
 // page files no longer exist on the server — opening a realm then fails and
 // the screen went blank. Vite raises this event when such a file can't be

@@ -29,13 +29,14 @@ const titlesOf = works => [...new Map(works.map(w => [`${w.part.tmdbKind || ''}$
 /** The best known, most famous first. */
 export const bestKnown = works => titlesOf([...works].sort((a, b) => b.fame - a.fame))
 
-// Undated titles are still to come, so they are the newest
+// Undated titles are still to come, so they are the newest. null: no value,
+// which comes last whichever way it is sorted
 const VALUE = {
   year: w => w.year || 9999,
   title: w => w.title.toLowerCase(),
-  length: w => w.length || 0,
-  score: w => Number(w.score) || 0,
-  mine: (w, entry) => (entry ? entry.rating || 0.5 : 0),
+  length: w => w.length || null,
+  score: w => Number(w.score) || null,
+  mine: (w, entry) => entry?.rating || null,
 }
 const NEWEST = { key: 'year', dir: -1 }
 
@@ -43,8 +44,8 @@ const NEWEST = { key: 'year', dir: -1 }
 export function sorted(works, sort, find) {
   const { key, dir } = sort || NEWEST
   return works
-    .map(w => ({ w, v: VALUE[key](w, find(w)) }))
-    .sort((a, b) => (a.v < b.v ? -dir : a.v > b.v ? dir : 0) || b.w.fame - a.w.fame)
+    .map(w => { const entry = find(w); return { w, v: VALUE[key](w, entry), on: key === 'mine' && !!entry } })
+    .sort((a, b) => (a.v === null) - (b.v === null) || b.on - a.on || (a.v < b.v ? -dir : a.v > b.v ? dir : 0) || b.w.fame - a.w.fame)
     .map(({ w }) => w)
 }
 

@@ -15,6 +15,7 @@ const LOOKUPS = 12 // at most, for one call about many titles
 const AT_ONCE = 4
 const ENOUGH_TIME = 5000
 const TIMEOUT = 7000
+const PAUSE = 15 * 60 * 1000 // once the day's lookups are used up
 const MAX_MDL = 5000
 
 const kind = z.enum(['tv', 'movie'])
@@ -43,16 +44,33 @@ export function readOmdb(d) {
   return { imdb: imdb ? { score: imdb, votes: number(d.imdbVotes) } : null, rt: /^\d{1,3}%$/.test(rt || '') ? parseInt(rt, 10) : null }
 }
 
-const fresh = (kept, keep) => !!kept && Date.now() - kept.at < (kept.imdb || kept.rt != null ? keep.some : keep.none)
+const hasSome = r => !!r?.imdb || r?.rt != null
+const fresh = (kept, keep) => !!kept?.at && Date.now() - kept.at < (hasSome(kept) ? keep.some : keep.none)
 /** Asks TMDB for the IMDb number (once), then OMDb, and keeps the answer. Throws when one doesn't answer. */
 async function lookUp(_id, kept) {
   const imdbId = kept?.imdbId || (await ask(`https://api.themoviedb.org/3/${_id.replace(':', '/')}/external_ids?api_key=${encodeURIComponent(process.env.TMDB_KEY)}`))?.imdb_id
   const known = /^tt\d{5,12}$/.test(imdbId || '') ? imdbId : null
-  const found = known ? readOmdb(await ask(`https://www.omdbapi.com/?i=${known}&apikey=${encodeURIComponent(process.env.OMDB_KEY)}`)) : { imdb: null, rt: null }
+  let found = { imdb: null, rt: null }
+  if (known) {
+    try {
+      const answer = await ask(`https://www.omdbapi.com/?i=${known}&apikey=${encodeURIComponent(process.env.OMDB_KEY)}`)
+      // (It also says 'False' when something went wrong: what we had stays)
+      found = answer?.Response !== 'True' && hasSome(kept) ? { imdb: kept.imdb, rt: kept.rt } : readOmdb(answer)
+    } catch (err) {
+      if (!kept?.imdbId) await TitleRating.updateOne({ _id }, { $set: { imdbId: known } }, { upsert: true })
+      throw err
+    }
+  }
   await TitleRating.updateOne({ _id }, { $set: { imdbId: known, ...found, at: new Date() } }, { upsert: true })
   return found
 }
-const note = err => console.error('Ratings lookup failed:', err?.name === 'TimeoutError' ? 'timed out' : /^HTTP \d+$/.test(err?.message) ? err.message : 'no answer')
+// After a refusal (the key's, or the day's limit) nothing is asked for a while
+let quiet = { key: null, until: 0 }
+const isQuiet = () => quiet.key === process.env.OMDB_KEY && Date.now() < quiet.until
+const note = err => {
+  if (/^HTTP (401|429)$/.test(err?.message)) quiet = { key: process.env.OMDB_KEY, until: Date.now() + PAUSE }
+  console.error('Ratings lookup failed:', err?.name === 'TimeoutError' ? 'timed out' : /^HTTP \d+$/.test(err?.message) ? err.message : 'no answer')
+}
 const isOn = () => !!process.env.OMDB_KEY && !!process.env.TMDB_KEY
 
 /** → { state: 'ok' | 'off' (no key set) | 'down', imdb: { score, votes } | null, rt: 0–100 | null } */
@@ -62,17 +80,15 @@ export async function getRatings({ kind: k, id }) {
   if (!isOn()) return say('off')
   const kept = await TitleRating.findById(_id).lean()
   if (fresh(kept, KEEP)) return say('ok', kept)
-  try {
-    return say('ok', await lookUp(_id, kept))
-  } catch (err) {
-    note(err)
-    return kept ? say('ok', kept) : say('down')
+  if (!isQuiet()) {
+    try { return say('ok', await lookUp(_id, kept)) } catch (err) { note(err) }
   }
+  return kept?.at ? say('ok', kept) : say('down')
 }
 
 /**
  * IMDb's ratings of many titles: what is kept, and a few more looked up.
- * → { state, imdb: { 'tv:1': 8.6 }, left: how many are still to look up }
+ * → { state: 'down' when some couldn't be, imdb: { 'tv:1': 8.6 }, left: how many are still to look up }
  */
 export async function getManyImdb(titles) {
   if (!isOn()) return { state: 'off', imdb: {}, left: 0 }
@@ -80,15 +96,15 @@ export async function getManyImdb(titles) {
   const imdb = {}, put = (t, r) => { if (r?.imdb) imdb[t] = r.imdb.score }
   titles.forEach(t => put(t, kept.get(t)))
   const todo = titles.filter(t => !fresh(kept.get(t), KEEP_MANY)), until = Date.now() + ENOUGH_TIME
-  let next = 0, done = 0, down = false
+  let next = 0, done = 0, failed = 0
   const work = async () => {
-    while (!down && next < Math.min(todo.length, LOOKUPS) && Date.now() < until) {
+    while (!isQuiet() && next < Math.min(todo.length, LOOKUPS) && Date.now() < until) {
       const t = todo[next++]
-      try { put(t, await lookUp(t, kept.get(t))); done++ } catch (err) { if (!down) note(err); down = true }
+      try { put(t, await lookUp(t, kept.get(t))); done++ } catch (err) { if (!failed++) note(err); else if (!isQuiet()) note(err) }
     }
   }
   await Promise.all(Array.from({ length: AT_ONCE }, work))
-  return { state: down ? 'down' : 'ok', imdb, left: todo.length - done }
+  return { state: failed || (todo.length && isQuiet()) ? 'down' : 'ok', imdb, left: todo.length - done }
 }
 
 // ── MyDramaList, as typed in ────────────────────────────────────────────────

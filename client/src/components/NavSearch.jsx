@@ -27,6 +27,8 @@ const PATHS = {
   cross:  <path d="M6 6l12 12M18 6L6 18" />,
   arrow:  <path d="M5 12h14M13 6l6 6-6 6" />,
 }
+const NONE = []
+
 function Glyph({ name, size = 16, strokeWidth = 1.8 }) {
   return (
     <svg className="rn-icon" width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor"
@@ -60,6 +62,9 @@ export default function NavSearch({ realmKey, label, onSearch, find, mobile = fa
   const text = query.trim()
   const asked = text.length >= 2
   const searching = asked && found.q !== text
+  // Titles of an earlier search go once the words start differently
+  const start = s => s.slice(0, 2).toLowerCase()
+  const items = asked && start(found.q) === start(text) ? found.items : NONE
 
   // This realm's titles, a moment after the last key. Until they come, the
   // ones already shown stay, so the list doesn't jump.
@@ -90,7 +95,7 @@ export default function NavSearch({ realmKey, label, onSearch, find, mobile = fa
     out.push({
       key: 'here', label: meta.sub, shows: true,
       options: [
-        ...(asked ? found.items : []).map(i => ({ key: `t-${i.key}`, kind: 'title', title: i.title, sub: [i.type, i.year].filter(Boolean).join(' · '), cover: i.thumb, rune: meta.rune, run: () => navigate(i.to) })),
+        ...items.map(i => ({ key: `t-${i.key}`, kind: 'title', title: i.title, sub: [i.type, i.year].filter(Boolean).join(' · '), cover: i.thumb, rune: meta.rune, run: () => navigate(i.to) })),
         { key: 'all', kind: 'search', title: `All results for “${text}”`, run: () => onSearch(text) },
       ],
     })
@@ -98,7 +103,7 @@ export default function NavSearch({ realmKey, label, onSearch, find, mobile = fa
     // A page asked for by name comes first, where a phone's keyboard never hides it
     if (pages.length) out[pages[0].named ? 'unshift' : 'push']({ key: 'pages', label: 'Pages', options: pages })
     return out
-  }, [text, mobile, realmKey, navigate, onSearch, asked, found, meta])
+  }, [text, mobile, realmKey, navigate, onSearch, items, meta])
 
   // Each option knows its place in the flat list the arrow keys walk
   const flat = useMemo(() => groups.flatMap(g => g.options), [groups])
@@ -209,7 +214,7 @@ export default function NavSearch({ realmKey, label, onSearch, find, mobile = fa
                 <div className="rn-sdrop-head" role="presentation">
                   <span id={`${id}-${g.key}`}>{g.label}</span>
                 </div>
-                {g.shows && asked && !found.items.length && (searching
+                {g.shows && asked && !items.length && (searching
                   ? Array.from({ length: SHOWS }, (_, i) => <div key={i} role="presentation" className="rn-sopt is-wait"><span className="rn-sopt-ico has-cover" /><span className="rn-sopt-text"><i /><i /></span></div>)
                   : <div role="presentation" className="rn-sdrop-none">{found.failed ? 'The search didn’t answer. Try again in a moment.' : 'No title by that name here.'}</div>)}
                 {g.options.map(o => {
@@ -233,11 +238,7 @@ export default function NavSearch({ realmKey, label, onSearch, find, mobile = fa
                         <span className="rn-sopt-title">{o.title}</span>
                         {o.sub && <span className="rn-sopt-sub">{o.sub}</span>}
                       </span>
-                      {o.tag ? (
-                        <span className="rn-sopt-tag">{o.tag}</span>
-                      ) : (
-                        <span className="rn-sopt-go" aria-hidden="true"><Glyph name="arrow" size={14} /></span>
-                      )}
+                      <span className="rn-sopt-go" aria-hidden="true"><Glyph name="arrow" size={14} /></span>
                     </div>
                   )
                 })}

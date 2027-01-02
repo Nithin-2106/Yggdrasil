@@ -35,17 +35,18 @@ export function readVotes(text) {
 
 // ── Yours from MyDramaList ──────────────────────────────────────────────────
 const URL = '/api/account/mdl'
-let known = null // { uid, all: Promise<{ 'tv:1': { score, votes } }> }
+const KEEP = 10 * 60 * 1000 // another device may have added some
+let known = null // { uid, at, all: Promise<{ 'tv:1': { score, votes } }> }
 /** All of yours, as the server has them: { 'tv:1': { score, votes } } */
 export const loadMdl = uid => {
-  if (known?.uid !== uid) {
-    const mine = known = { uid, all: axios.get(URL).then(r => r.data || {}) }
+  if (known?.uid !== uid || Date.now() - known.at > KEEP) {
+    const mine = known = { uid, at: Date.now(), all: axios.get(URL).then(r => r.data || {}) }
     mine.all.catch(() => { if (known === mine) known = null })
   }
   return known.all
 }
 export const forgetMdl = () => { known = null }
-if (typeof window !== 'undefined') window.addEventListener('ygg:account-changed', forgetMdl)
+if (typeof window !== 'undefined') for (const ev of ['ygg:account-changed', 'online']) window.addEventListener(ev, forgetMdl)
 
 /**
  * The one of a title: { state: 'loading' | 'ready' | 'failed', rating: { score, votes } | null,
@@ -61,7 +62,7 @@ export function useMdl(uid, title) {
   }, [uid, tries])
   const save = useCallback(async rating => {
     const { data } = await axios.put(URL, { title, score: rating?.score ?? null, votes: rating?.votes || 0 })
-    known = { uid, all: Promise.resolve(data) }
+    known = { uid, at: Date.now(), all: Promise.resolve(data) }
     setGot({ uid, all: data })
   }, [uid, title])
   const mine = uid && got.uid === uid ? got : {}

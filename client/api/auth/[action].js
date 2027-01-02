@@ -86,6 +86,7 @@ async function freeUsername(name, email) {
 async function handler(req, res) {
   try {
     const { action } = req.query
+    res.setHeader('Cache-Control', 'no-store') // tokens and addresses
     if (action === 'config' && req.method === 'GET') {
       res.setHeader('Cache-Control', 'public, max-age=300')
       return res.json({ googleClientId: process.env.GOOGLE_CLIENT_ID || null })

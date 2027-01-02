@@ -135,8 +135,8 @@ export function crowdSentence(offset) {
   const d = Math.abs(offset)
   if (crowdLean(offset) === 'even') return 'You score right in step with the crowd.'
   return offset > 0
-    ? `You score ${fmtScore(d)} higher than the crowd on average: generous with your praise.`
-    : `You score ${fmtScore(d)} lower than the crowd on average: a tough critic.`
+    ? `You score ${fmtScore(d)} higher than the crowd: generous with your praise.`
+    : `You score ${fmtScore(d)} lower than the crowd: a tough critic.`
 }
 
 // ── sweet spot ──────────────────────────────────────────────────────────────

@@ -12,6 +12,8 @@ function initSentry() {
     // Error-only monitoring — no perf tracing, keeps this well within the
     // free tier for a hobby project.
     tracesSampleRate: 0,
+    // The trail of requests before an error: their queries hold API keys
+    beforeBreadcrumb: crumb => { if (crumb.data) delete crumb.data['http.query']; return crumb },
   })
   initialized = true
 }

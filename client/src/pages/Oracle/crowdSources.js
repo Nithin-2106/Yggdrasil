@@ -19,7 +19,7 @@ function imdbTitles(entries, most = MOST) {
 }
 
 const IDLE = { imdb: {}, mdl: {}, state: 'idle', done: 0, total: 0 }
-/** { imdb, mdl, state: 'idle' | 'loading' | 'done' | 'off' | 'failed' | 'offline' (IMDb's), done, total, retry } */
+/** { imdb, mdl, state: 'idle' | 'loading' | 'done' | 'more' (some left for next time) | 'off' | 'failed' | 'offline' (IMDb's), done, total, retry } */
 export function useExtraRatings(uid, entries) {
   const [got, setGot] = useState({ uid: null }), [tries, setTries] = useState(0)
   useEffect(() => {
@@ -31,19 +31,23 @@ export function useExtraRatings(uid, entries) {
     const run = async () => {
       if (!titles.length) return say({ state: 'done' })
       if (navigator.onLine === false) return say({ state: 'offline' })
-      let imdb = {}, rounds = 0
+      let imdb = {}, rounds = 0, failed = false, over = 0
       say({ state: 'loading', done: 0, total: titles.length })
       for (let i = 0; i < titles.length; i += PAGE) {
         const part = titles.slice(i, i + PAGE)
-        for (let left = 1; left && rounds < ROUNDS; rounds++) {
+        let left = part.length
+        // (Every part is asked about once, for what the server has already)
+        for (let first = true; first || (left && rounds < ROUNDS); rounds++, first = false) {
           const r = await fetchImdb(part)
           if (!live) return undefined
           imdb = { ...imdb, ...r.imdb }; left = r.left
-          if (r.state !== 'ok') return say({ imdb, state: r.state === 'off' ? 'off' : 'failed' })
+          if (r.state === 'off') return say({ imdb, state: 'off' })
           say({ imdb, done: i + part.length - left })
+          if (r.state !== 'ok') { failed = true; break }
         }
+        over += left
       }
-      return say({ state: 'done' })
+      return say({ state: failed ? 'failed' : over ? 'more' : 'done', over })
     }
     run().catch(() => say({ state: 'failed' }))
     return () => { live = false }

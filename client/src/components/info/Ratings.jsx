@@ -99,7 +99,7 @@ export default function Ratings({ more: { kind, id, title, beside, uid, signIn }
             <a href={`https://mydramalist.com/search?q=${encodeURIComponent(title)}`} target="_blank" rel="noopener noreferrer" aria-label={`Look up ${title} on MyDramaList (opens a new tab)`} title="Open on MDL"><Out /></a>
           </div>
         )}
-      {typing && <MdlForm rating={rating} onClose={close} onSave={async next => { await mdl.save(next); close() }} />}
+      {uid && typing && <MdlForm key={uid} rating={rating} onClose={close} onSave={async next => { await mdl.save(next); close() }} />}
     </div>
   )
 }

@@ -2,7 +2,7 @@
 // of episodes or chapters, status changes and ratings.
 import { useEffect, useMemo, useState } from 'react'
 import { fetchHistory, deleteHistoryEvent, describeEvent, mergeRuns } from '../../utils/history'
-import { fullDate, relativeTime } from '../../utils/display'
+import { daysApart, fullDate, relativeTime } from '../../utils/display'
 import { I } from '../FeatureIcons'
 
 const SHOWN = 8
@@ -38,7 +38,7 @@ export default function EntryHistory({ realm, entryId }) {
     if (!ev.length || state.more) return null
     const oldest = ev[ev.length - 1]
     const finished = ev.find(e => e.kind === 'status' && e.to === 'Completed')
-    const days = finished ? Math.max(1, Math.round((new Date(finished.at) - new Date(oldest.at)) / 86400000)) : null
+    const days = finished ? Math.max(1, daysApart(oldest.at, finished.at) + 1) : null
     const sessions = new Set(ev.filter(e => e.kind === 'progress').map(e => new Date(e.at).toDateString())).size
     return { first: oldest.at, finished: finished?.at || null, days, sessions }
   }, [state.events, state.more])

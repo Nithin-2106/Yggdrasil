@@ -112,11 +112,12 @@ describe('the tables', () => {
     expect(order(once)).toEqual([1, 3, 4, 2])
     const twice = nextSort(once, 'score')
     expect(twice).toEqual({ key: 'score', dir: 1 })
+    expect(order(twice)).toEqual([3, 1, 4, 2]) // no score stays last
     expect(nextSort(twice, 'score')).toBeNull()
     expect(nextSort(once, 'title')).toEqual({ key: 'title', dir: 1 })
   })
   it('put yours first by your score, one without a score after those with', () => {
-    expect(order({ key: 'mine', dir: -1 }).slice(0, 2)).toEqual([1, 3])
+    for (const dir of [-1, 1]) expect(order({ key: 'mine', dir }).slice(0, 2)).toEqual([1, 3])
   })
   it('count a title once, even in two tables, and average only what you scored', () => {
     const twice = [...works, work(1, 2010, { key: '1:x', group: 'Crew and music', fame: 5 })]

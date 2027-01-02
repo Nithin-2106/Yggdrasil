@@ -15,10 +15,21 @@ async function keptUrls() {
   return all
 }
 
+// Stands while there may be something to remove: if the browser is closed before
+// that is done, the next start does it (main.jsx)
+const FLAG = 'ygg:sweep'
+/** At a start with the flag up: everything the service worker kept of titles goes. */
+export async function sweep() {
+  drop(localStorage, k => OWN.test(k))
+  if ('caches' in window) await Promise.all((await caches.keys()).filter(n => KEPT.test(n)).map(n => caches.delete(n)))
+  localStorage.removeItem(FLAG)
+}
+
 /** Call as Helheim opens; what it returns removes everything left since. */
 export function watchTraces() {
   const slim = new Set(slims())
-  const before = keptUrls().catch(() => null)
+  const before = keptUrls().catch(() => null), mine = String(Math.random())
+  try { localStorage.setItem(FLAG, mine) } catch { /* storage blocked */ }
   return async () => {
     try {
       drop(sessionStorage, k => OWN.test(k) || (k.startsWith('mid:tv-slim:') && !slim.has(k)))
@@ -33,5 +44,6 @@ export function watchTraces() {
       const cache = await caches.open(name)
       await Promise.all([...urls].filter(u => !old.get(name)?.has(u)).map(u => cache.delete(u)))
     }
+    try { if (localStorage.getItem(FLAG) === mine) localStorage.removeItem(FLAG) } catch { /* storage blocked */ }
   }
 }

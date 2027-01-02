@@ -242,7 +242,7 @@ async function saveForLater(config, path, uid) {
 // sent on its own, the older ones would later be saved over it.
 async function mustWait(uid, method, m) {
   const ops = (await readOutbox(uid)).filter(o => o.type === m[1])
-  return method === 'post' ? ops.length > 0 : ops.some(o => o.id === m[2] || o.entry?._id === m[2])
+  return method === 'post' ? ops.length > 0 : ops.some(o => o.id === m[2] || o.entry?._id === m[2] || (idMap[m[2]] && o.id === idMap[m[2]]))
 }
 
 // ── sending the outbox ───────────────────────────────────────────────────────
@@ -287,7 +287,7 @@ function withoutSent(ops, op) {
 
 // An add can reach the server and its answer still be lost; sending it again
 // then finds the title already there. Returns that entry if it was made when
-// this add was sent (not on another device some other day), else null. A later
+// this add was sent (not on another device before or after), else null. A later
 // try is dated when the title was added here; an Undo carries the title's
 // original date, which then has to be the same.
 async function alreadyAdded(op) {
@@ -300,7 +300,7 @@ async function alreadyAdded(op) {
   if (!entry) return null
   if (op.data.createdAt) return +new Date(entry.createdAt) === +new Date(op.data.createdAt) ? entry : null
   const made = +new Date(entry.createdAt)
-  return made === +new Date(op.at) || made - new Date(op.sentAt || op.at) > -5 * 60000 ? entry : null
+  return made === +new Date(op.at) || Math.abs(made - new Date(op.sentAt || op.at)) < 5 * 60000 ? entry : null
 }
 
 /** Send everything saved offline. Safe to call any time. */
@@ -311,8 +311,10 @@ export function flushOutbox() {
     const uid = userId()
     if (!uid) { setStatus({ pending: 0, syncing: false }); return }
     let ops = await readOutbox(uid)
-    setStatus({ pending: ops.length, syncing: ops.length > 0 })
-    if (!ops.length) return
+    // (without a connection nothing goes out; 'online' starts this again)
+    const offline = navigator.onLine === false
+    setStatus({ pending: ops.length, syncing: ops.length > 0 && !offline })
+    if (!ops.length || offline) return
     const failed = []
     const types = new Set()
     let synced = 0

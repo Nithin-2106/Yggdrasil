@@ -1,5 +1,5 @@
 import { afterEach, expect, it, vi } from 'vitest'
-import { watchTraces } from '../traces'
+import { sweep, watchTraces } from '../traces'
 
 const store = start => {
   const s = { ...start }
@@ -25,4 +25,18 @@ it('removes what Helheim left, and nothing of the other realms', async () => {
   expect({ ...session }).toEqual({ 'mid:tv-slim:2:1': 'a', '/midgard:rail:recent': '9', 'ygg:compare:screen': 's', 'ygg:archive:v1': JSON.stringify([{ key: 'screen|popular' }]) })
   expect({ ...local }).toEqual({ 'ygg:midgard:listView': 'covers' })
   expect(Object.values(kept).map(c => [...c.urls])).toEqual([['/old'], ['/a.jpg'], ['/x', '/y']])
+})
+
+it('clears away at the next start what the browser was closed on', async () => {
+  const names = new Set(['yggdrasil-tmdb-cache', 'yggdrasil-cover-images-v3', 'other'])
+  const caches = { keys: async () => [...names], open: async () => cacheOf([]), delete: async n => names.delete(n) }
+  const local = store({ 'ygg:midgard:listView': 'covers' })
+  vi.stubGlobal('window', { caches }); vi.stubGlobal('caches', caches)
+  vi.stubGlobal('sessionStorage', store({})); vi.stubGlobal('localStorage', local)
+  watchTraces() // and never cleaned
+  local['ygg:helheim:listView'] = 'covers'
+  expect(local['ygg:sweep']).toBeTruthy()
+  await sweep()
+  expect([...names]).toEqual(['other'])
+  expect({ ...local }).toEqual({ 'ygg:midgard:listView': 'covers' })
 })

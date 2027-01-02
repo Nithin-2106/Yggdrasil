@@ -4,7 +4,7 @@ import mongoose from 'mongoose'
 import jwt from 'jsonwebtoken'
 import { mockReqRes } from '../../_lib/__tests__/testHelpers.js'
 
-let mongod, account, User, TitleRating, MdlRating, readOmdb, user, token
+let mongod, account, User, TitleRating, MdlRating, readOmdb, user, token, keys = 0
 beforeAll(async () => {
   mongod = await MongoMemoryReplSet.create({ replSet: { count: 1 } })
   process.env.MONGODB_URI = mongod.getUri()
@@ -23,7 +23,7 @@ beforeEach(async () => {
   await Promise.all([User, TitleRating, MdlRating].map(M => M.deleteMany({})))
   user = await User.create({ username: 'Runa', email: 'runa@example.com', password: 'hunter22', emailVerified: true })
   token = jwt.sign({ id: user._id, tv: 0 }, process.env.JWT_SECRET)
-  process.env.OMDB_KEY = 'omdb-secret'; process.env.TMDB_KEY = 'tmdb-secret'
+  process.env.OMDB_KEY = `omdb-secret-${++keys}`; process.env.TMDB_KEY = 'tmdb-secret'
 })
 afterEach(() => { vi.unstubAllGlobals(); vi.restoreAllMocks(); delete process.env.OMDB_KEY; delete process.env.TMDB_KEY })
 
@@ -57,10 +57,34 @@ describe('IMDb beside your scores', () => {
     expect((await many(Array.from({ length: 12 }, (_, i) => `tv:${i + 1}`)))._json).toMatchObject({ state: 'down', imdb: {} })
     expect(f.mock.calls.length).toBeLessThanOrEqual(8)
     expect(log).toHaveBeenCalledTimes(1)
+    await TitleRating.create({ _id: 'tv:50', imdb: { score: 7.5, votes: 9 }, at: new Date() })
+    const calls = f.mock.calls.length
+    expect((await many(['tv:50', 'tv:51']))._json).toEqual({ state: 'down', imdb: { 'tv:50': 7.5 }, left: 1 })
+    expect(f).toHaveBeenCalledTimes(calls)
     expect((await many(['tv:x'])).statusCode).toBe(400)
     expect((await act('imdb', { query: { titles: 'tv:1' }, auth: null })).statusCode).toBe(401)
     delete process.env.OMDB_KEY
     expect((await many(['tv:1']))._json).toEqual({ state: 'off', imdb: {}, left: 0 })
+  })
+})
+
+describe('a lookup that fails', () => {
+  it('doesn’t keep the others waiting, and TMDB isn’t asked twice', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+    const f = vi.fn(async url => (/tv\/2\//.test(url) ? reply({}, 500) : String(url).includes('omdbapi') ? reply({}, 503) : reply({ imdb_id: 'tt10850932' })))
+    vi.stubGlobal('fetch', f)
+    const many = () => act('imdb', { query: { titles: 'tv:1,tv:2,tv:3' } })
+    expect((await many())._json).toEqual({ state: 'down', imdb: {}, left: 3 })
+    expect((await act('ratings', { query: { kind: 'tv', id: '1' } }))._json.state).toBe('down')
+    const g = net()
+    expect((await many())._json).toMatchObject({ state: 'ok', left: 0, imdb: { 'tv:1': 8.7, 'tv:3': 8.7 } })
+    expect(g).toHaveBeenCalledTimes(4)
+  })
+  it('leaves the rating we had when OMDb answers with an error', async () => {
+    net(); await ask()
+    await TitleRating.updateOne({ _id: 'tv:94796' }, { $set: { at: new Date(Date.now() - 4 * 864e5) } })
+    net(reply({ Response: 'False', Error: 'Error getting data.' }))
+    expect((await ask())._json).toMatchObject({ state: 'ok', rt: 96, imdb: { score: 8.7 } })
   })
 })
 
@@ -84,7 +108,11 @@ describe('IMDb and Rotten Tomatoes', () => {
     vi.spyOn(console, 'error').mockImplementation(() => {})
     net(reply({}, 401))
     expect((await ask())._json).toMatchObject({ state: 'ok', rt: 96 })
+    // Refused: nothing is asked for a while, unless the key changes
     const f = net(reply({ ...OMDB, imdbRating: '8.9' }))
+    expect((await ask())._json.imdb.score).toBe(8.7)
+    expect(f).not.toHaveBeenCalled()
+    process.env.OMDB_KEY = `omdb-secret-${++keys}`
     expect((await ask())._json.imdb.score).toBe(8.9)
     expect(f).toHaveBeenCalledTimes(1)
   })

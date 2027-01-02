@@ -34,7 +34,7 @@ export default function Crowd({ crowd, cred, extra, realm }) {
       {!how.busy && !how.offline && (realm === 'all' || isTmdbRealm(realm)) && <ImdbStatus extra={extra} />}
       <div className="ip-scores or-sums">
         <div><p><b>{percent(crowd.agree)}</b><small>of your scores are within a point of everyone else’s</small></p></div>
-        <div><p><b>{signed(crowd.offset)}</b><small>{crowdSentence(crowd.offset).replace(/ on average/, '')}</small></p></div>
+        <div><p><b>{signed(crowd.offset)}</b><small>{crowdSentence(crowd.offset)}</small></p></div>
         <div><p><b>{crowd.n}</b><small>titles compared, with {listed(crowd.from.map(s => SITES[s].mark))}</small></p></div>
       </div>
       {sites.length > 0 && <div className="or-trust"><Trust sites={sites} /><Means sites={sites} /></div>}
@@ -56,8 +56,9 @@ export default function Crowd({ crowd, cred, extra, realm }) {
   )
 }
 
-function ImdbStatus({ extra: { state, done, total, retry } }) {
+function ImdbStatus({ extra: { state, done, total, over, retry } }) {
   if (state === 'loading' && done < total) return <p className="or-status" role="status">Looking up IMDb’s ratings, {done} of {total}</p>
+  if (state === 'more') return <p className="or-status" role="status">IMDb’s ratings of {plural(over, 'more title')} will be looked up on your next visit.</p>
   if (state !== 'failed') return null
   return <div className="or-alert" role="alert"><span>Couldn’t look up all of IMDb’s ratings.</span><button type="button" className="ip-btn" onClick={retry}>Try again</button></div>
 }
