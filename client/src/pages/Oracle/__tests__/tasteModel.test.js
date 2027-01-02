@@ -1,9 +1,10 @@
 import { describe, it, expect } from 'vitest'
 import {
-  bayes, fmtScore, entriesFor, creditKey, rankGroups, overview, creatorRanks, crowdModel, crowdSentence, crowdLean,
+  bayes, fmtScore, entriesFor, creditKey, rankGroups, overview, creatorRanks, crowdSentence, crowdLean,
   lengthBand, eraOf, originOf, formatOf, sweetSpots, comfortModel, genreHref,
   blindSpots, headline, personHref,
 } from '../tasteModel'
+import { VIEWS, crowdModel, forYou, siteLeanings } from '../siteScores'
 import { cleanRole, fromAniList, fromTmdb, pickTmdb } from '../tasteCredits'
 
 const a = (id, rating, extra = {}) => ({ __type: 'anime', anilistId: id, title: `A${id}`, rating, status: 'Completed', ...extra })
@@ -84,13 +85,33 @@ describe('crowd', () => {
   it('is not ready under three pairs', () => {
     expect(crowdModel([a(1, 9), a(2, 7)], credits).ready).toBe(false)
   })
-  it('finds the offset and hot takes', () => {
+  it('finds the offset and where you part', () => {
     const c = crowdModel([a(1, 9, { genres: ['Drama'] }), a(2, 7, { genres: ['Drama'] }), a(3, 6, { genres: ['Drama'] }), a(4, 8)], credits)
     expect(c.ready).toBe(true)
     expect(c.offset).toBeCloseTo((1 + 0 - 2.5 + 2) / 4)
-    expect(c.above.map(p => p.e.anilistId)).toEqual([4])
-    expect(c.below.map(p => p.e.anilistId)).toEqual([3])
+    const seen = key => c.rows.filter(VIEWS.find(v => v.key === key).only).sort(VIEWS.find(v => v.key === key).order).map(r => r.e.anilistId)
+    expect(seen('more')).toEqual([4, 1])
+    expect(seen('less')).toEqual([3])
+    expect(seen('split')).toEqual([])
     expect(c.agree).toBeCloseTo(0.5)
+  })
+  it('sets every site beside your scores, the closest to your taste first', () => {
+    const tmdb = { 'drama:tv:1': { crowd: 8 }, 'drama:tv:2': { crowd: 8 }, 'drama:tv:3': { crowd: 8 }, 'screen:tv:1': { crowd: 9 } }
+    const mdl = { 'tv:1': { score: 9 }, 'tv:2': { score: 8 }, 'tv:3': { score: 6.5 } }, imdb = { 'tv:1': 8.5, 'tv:2': 7.5 }
+    const es = [d(1, 9), d(2, 7.5), d(3, 6.5), { ...d(1, 9), __type: 'screen' }]
+    const c = crowdModel(es, tmdb, { imdb, mdl })
+    expect(c.rows[0].scores).toEqual({ tmdb: 8, imdb: 8.5, mdl: 9 })
+    expect(c.rows[0].crowd).toBeCloseTo(8.5)
+    expect(c.rows[3].scores).toEqual({ tmdb: 9, imdb: 8.5 }) // MyDramaList is Midgard's only
+    expect(c.sites.map(s => s.site)).toEqual(['mdl', 'imdb', 'tmdb'])
+    expect(c.sites[0]).toMatchObject({ n: 3, near: 1 })
+    expect(c.from).toEqual(['tmdb', 'imdb', 'mdl'])
+    // (IMDb has too few in one realm to go by)
+    expect(siteLeanings(es.slice(0, 2), tmdb, { imdb, mdl })).toEqual([])
+  })
+  it('turns a rating into yours', () => {
+    expect(forYou(8.5, 0.4)).toBe(8.1)
+    expect(forYou(9.8, -0.6)).toBe(10)
   })
   it('says how you compare', () => {
     expect(crowdSentence(0.1)).toMatch(/in step/)

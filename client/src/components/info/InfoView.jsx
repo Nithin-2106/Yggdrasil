@@ -22,7 +22,9 @@
 //   related     titles for Tiles in Lists.jsx
 //   recs        { state, items, onRetry, ref } for Tiles
 import { useState } from 'react'
+import { useAuth } from '../../context/AuthContext'
 import { useMediaQuery } from '../../hooks/useMediaQuery'
+import { useForYou } from '../../utils/useForYou'
 import { themeVars } from '../featureTheme'
 import { Doorway, End } from './Carving'
 import { Acts, Scores, Title } from './Head'
@@ -45,6 +47,9 @@ export default function InfoView({ view, children }) {
   const { C } = look
   const wide = useMediaQuery('(min-width: 1180px)'), phone = useMediaQuery('(max-width: 759px)')
   const [playing, setPlaying] = useState(false)
+  // Until you score it: what the sites' ratings would probably be from you
+  const { user } = useAuth(), unscored = mine.state === 'out' || (mine.state === 'in' && !mine.entry.rating)
+  const forYou = useForYou(user && unscored ? String(user.id ?? user._id) : null, view.realm)
   const people = groups.filter(g => g.items.length)
   const alike = recs && (recs.state !== 'ready' || recs.items.length > 0)
 
@@ -64,7 +69,7 @@ export default function InfoView({ view, children }) {
   const record = <Record look={look} realm={view.realm} mine={mine} />
   const details = <Details view={view} />
   const where = view.where && <WhereToWatch look={look} {...view.where} />
-  const scores = <Scores key={view.ratings && `${view.ratings.kind}:${view.ratings.id}`} crowd={view.crowd} more={view.ratings} mine={mine} phone={phone} />
+  const scores = <Scores key={view.ratings && `${view.ratings.kind}:${view.ratings.id}`} crowd={view.crowd} more={view.ratings} forYou={forYou} mine={mine} phone={phone} />
   const few = phone || wide ? 6 : 4
   const relatedTiles = limit => <Tiles look={look} title="Related titles" rune="ᚦ" items={related} limit={limit} onAll={() => seeAll('related')} />
   const alikeTiles = limit => alike && <Tiles look={look} title="You may also like" rune="ᚷ" {...recs} limit={limit} onAll={() => seeAll('related')} />

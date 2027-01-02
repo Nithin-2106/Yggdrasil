@@ -16,14 +16,17 @@ import Tabs from '../../components/info/Tabs'
 import { useTab } from '../../components/info/useTab'
 import { Roof } from '../../components/mylist/MyListControls'
 import { REALM_KEYS, REALM_META } from '../../components/featureTheme'
-import { MIN_RATED, creatorRanks, crowdModel, entriesFor, headline, overview, plural } from './tasteModel'
+import { MIN_RATED, creatorRanks, entriesFor, headline, overview, plural } from './tasteModel'
 import { listed } from '../../utils/display'
+import { crowdModel } from './siteScores'
+import { useExtraRatings } from './crowdSources'
 import { loadCredits } from './tasteCredits'
 import { useOracle } from './usePicks'
 import { C, LOOK, VARS } from './look'
 import Picks, { Star } from './Picks'
 import Taste from './Taste'
-import { Crowd, People } from './Company'
+import People from './Company'
+import Crowd from './Crowd'
 import '../../components/info/InfoView.css'
 import '../../components/profile/Profile.css'
 import '../../components/mylist/MyList.css'
@@ -88,19 +91,22 @@ export default function OraclePage() {
   const uid = user ? String(user.id ?? user._id) : null
   const { lists, failed, retry } = useLists(uid)
   const cred = useCredits(uid, lists)
+  const everything = useMemo(() => (lists ? entriesFor(lists, 'all') : null), [lists])
+  const extra = useExtraRatings(uid, everything)
   const [realm, setRealm] = useState('all')
 
   const entries = useMemo(() => (lists ? entriesFor(lists, realm) : []), [lists, realm])
   const seen = useMemo(() => overview(entries), [entries])
   const creators = useMemo(() => creatorRanks(entries, cred.credits, { prior: seen.mean }), [entries, cred.credits, seen])
-  const crowd = useMemo(() => crowdModel(entries, cred.credits), [entries, cred.credits])
+  const { imdb, mdl } = extra
+  const crowd = useMemo(() => crowdModel(entries, cred.credits, { imdb, mdl }), [entries, cred.credits, imdb, mdl])
   const words = useMemo(() => headline({ entries, crowd, creators, prior: seen.mean }), [entries, crowd, creators, seen])
 
   if (!loading && !user) return <Navigate to="/profile" replace state={{ from: '/oracle' }} />
 
   const missing = lists ? failed.filter(k => realm === 'all' || k === realm) : []
   const lost = missing.length > 0 && !entries.length
-  const page = { entries, seen, creators, crowd, words, cred, realm, compact }
+  const page = { entries, seen, creators, crowd, words, cred, extra, realm, compact }
   return (
     <SagaShell className="or">
       <div className="or-page ip" style={VARS}>
@@ -146,7 +152,7 @@ function Well({ realm, onRealm, title, note, over, children }) {
   )
 }
 
-function Reading({ entries, seen, creators, crowd, words, cred, realm, compact, lists, failed, uid, onRealm, alert }) {
+function Reading({ entries, seen, creators, crowd, words, cred, extra, realm, compact, lists, failed, uid, onRealm, alert }) {
   const toast = useUndoToast()
   const picks = useOracle({ lists, failed }, uid, realm, toast)
   const tabs = compact ? TABS.map(t => ({ ...t, label: t.short })) : TABS
@@ -181,7 +187,7 @@ function Reading({ entries, seen, creators, crowd, words, cred, realm, compact, 
           {open === 'next' && <Picks picks={picks} pick={pick} onHide={hide} entries={entries} seen={seen} realm={realm} compact={compact} />}
           {open === 'taste' && <Taste entries={entries} seen={seen} realm={realm} compact={compact} />}
           {open === 'people' && <People creators={creators} entries={entries} cred={cred} realm={realm} />}
-          {open === 'crowd' && <Crowd crowd={crowd} cred={cred} realm={realm} />}
+          {open === 'crowd' && <Crowd crowd={crowd} cred={cred} extra={extra} realm={realm} />}
         </div>
       </div>
       <UndoToast {...toast.props} accent={C.gold} />

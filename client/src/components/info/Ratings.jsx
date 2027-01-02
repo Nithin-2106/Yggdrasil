@@ -2,14 +2,15 @@
 // and beside it MyDramaList (typed in by you) or Rotten Tomatoes.
 import { useEffect, useRef, useState } from 'react'
 import { rememberFocus } from '../../utils/rememberFocus'
+import ForYou from './ForYou'
 import { fetchRatings, readScore, readVotes, useMdl, votesText } from '../../utils/ratings'
 
 const Out = () => <svg className="yf-i" viewBox="0 0 24 24" aria-hidden="true"><path d="M14 4h6v6M20 4l-9 9M18 14v6H4V6h6" /></svg>
 const Mark = ({ children }) => <span className="ip-mark" aria-hidden="true">{children}</span>
 const Score = ({ n }) => <b>{n.toFixed(1)}<em> / 10</em></b>
 
-function Cell({ mark, name, children, note, onClick }) {
-  const inside = <><Mark>{mark}</Mark><span>{children}<small>{note}</small></span></>
+function Cell({ mark, name, children, note, mine, onClick }) {
+  const inside = <><Mark>{mark}</Mark><span>{children}<small>{note}</small><ForYou score={mine} /></span></>
   return onClick ? <button type="button" onClick={onClick}>{inside}</button> : <div role="group" aria-label={name}>{inside}</div>
 }
 
@@ -49,8 +50,8 @@ function MdlForm({ rating, onSave, onClose }) {
   )
 }
 
-/** more: { kind, id, title, beside: 'mdl' | 'rt', uid, signIn } */
-export default function Ratings({ more: { kind, id, title, beside, uid, signIn } }) {
+/** more: { kind, id, title, beside: 'mdl' | 'rt', uid, signIn }; forYou: useForYou.js */
+export default function Ratings({ more: { kind, id, title, beside, uid, signIn }, forYou }) {
   const [got, setGot] = useState(null), [tries, setTries] = useState(0), [typing, setTyping] = useState(false)
   const mdl = useMdl(beside === 'mdl' ? uid : null, `${kind}:${id}`), opener = useRef(null)
   useEffect(() => {
@@ -80,7 +81,7 @@ export default function Ratings({ more: { kind, id, title, beside, uid, signIn }
 
   return (
     <div className="ip-more" id="ip-more" aria-live="polite">
-      <Cell mark="IMDb" name="IMDb" {...cell(got?.imdb, r => <Score n={r.score} />, r => (r.votes ? votesText(r.votes) : 'IMDb'), 'IMDb')} />
+      <Cell mark="IMDb" name="IMDb" mine={got?.imdb && forYou('imdb', got.imdb.score)} {...cell(got?.imdb, r => <Score n={r.score} />, r => (r.votes ? votesText(r.votes) : 'IMDb'), 'IMDb')} />
       {beside === 'rt'
         ? <Cell mark="RT" name="Rotten Tomatoes" {...cell(got?.rt != null && { rt: got.rt }, r => <b>{r.rt}%</b>, () => 'Rotten Tomatoes', 'Rotten Tomatoes')} />
         : (
@@ -92,7 +93,7 @@ export default function Ratings({ more: { kind, id, title, beside, uid, signIn }
             >
               <Mark>MDL</Mark>
               {rating
-                ? <span><Score n={rating.score} /><small>{rating.votes ? votesText(rating.votes) : 'Added by you'}</small></span>
+                ? <span><Score n={rating.score} /><small>{rating.votes ? votesText(rating.votes) : 'Added by you'}</small><ForYou score={forYou('mdl', rating.score)} /></span>
                 : <span><b className="ip-plain">{uid && mdl.state === 'failed' ? 'Try again' : 'Add rating'}</b><small>{uid && mdl.state === 'failed' ? 'Couldn’t load yours' : 'MyDramaList'}</small></span>}
             </button>
             <a href={`https://mydramalist.com/search?q=${encodeURIComponent(title)}`} target="_blank" rel="noopener noreferrer" aria-label={`Look up ${title} on MyDramaList (opens a new tab)`} title="Open on MDL"><Out /></a>

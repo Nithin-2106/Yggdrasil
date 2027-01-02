@@ -18,7 +18,8 @@ import { creditKey, ratingOf } from './tasteModel'
 const TTL = 30 * 24 * 60 * 60 * 1000
 const BATCH = 50
 const ANILIST_LIMIT = 300 // rated anime + manga looked up, highest scores first
-const TMDB_LIMIT = 40
+const TMDB_LIMIT = 100
+const ENOUGH = 20 // community scores an Info page needs to know your leanings
 const storeKey = uid => `u:${uid}:taste:credits:v2`
 
 const QUERY = `
@@ -129,6 +130,15 @@ async function save(uid, map) {
   const merged = { ...(memory.get(uid) || {}), ...map }
   memory.set(uid, merged)
   try { await idbSet(storeKey(uid), merged) } catch { /* storage full or blocked: memory only */ }
+}
+/** Just the records, for an Info page: what is stored, topped up with a few titles when that is too little. */
+export async function loadCrowd(uid, entries) {
+  const stored = valuesOf(await loadStored(uid))
+  if (entries.filter(e => stored[creditKey(e)]?.crowd).length >= ENOUGH) return stored
+  const missing = entries.filter(e => creditKey(e) && !stored[creditKey(e)]).slice(0, ENOUGH + 4)
+  let credits = stored
+  if (missing.length) await loadCredits(uid, missing, u => { credits = u.credits })
+  return credits
 }
 const valuesOf = map => Object.fromEntries(Object.entries(map).map(([k, r]) => [k, r.v]))
 

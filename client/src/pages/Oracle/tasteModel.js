@@ -125,37 +125,7 @@ export function creatorRanks(entries, credits, { prior, limit = 6 } = {}) {
 export const creditCoverage = (entries, credits) => entries.some(e => ratingOf(e) != null && credits?.[creditKey(e)])
 
 // ── you vs. the crowd ───────────────────────────────────────────────────────
-const HOT_TAKE = 1.5
-
-/** Your score beside the community's (AniList average / TMDB vote average). */
-export function crowdModel(entries, credits, { minGenre = 3 } = {}) {
-  const pairs = []
-  for (const e of entries) {
-    const you = ratingOf(e)
-    const crowd = credits?.[creditKey(e)]?.crowd
-    if (you == null || crowd == null || !Number.isFinite(crowd)) continue
-    pairs.push({ e, you, crowd, diff: you - crowd })
-  }
-  const n = pairs.length
-  if (n < MIN_RATED) return { n, ready: false }
-  const offset = mean(pairs.map(p => p.diff))
-  const above = pairs.filter(p => p.diff >= HOT_TAKE).sort((a, b) => b.diff - a.diff)
-  const below = pairs.filter(p => p.diff <= -HOT_TAKE).sort((a, b) => a.diff - b.diff)
-  const agree = pairs.filter(p => Math.abs(p.diff) <= 1).length / n
-  const g = new Map()
-  for (const p of pairs) for (const name of p.e.genres || []) {
-    const r = g.get(name) || { genre: name, diffs: [] }
-    r.diffs.push(p.diff); g.set(name, r)
-  }
-  const byGenre = [...g.values()]
-    .filter(r => r.diffs.length >= minGenre)
-    .map(r => ({ genre: r.genre, n: r.diffs.length, offset: mean(r.diffs) }))
-    // (One that comes out level with the crowd isn't a difference)
-    .filter(r => Math.abs(r.offset - offset) >= 0.4 && Math.abs(r.offset) >= 0.05)
-    .sort((a, b) => Math.abs(b.offset - offset) - Math.abs(a.offset - offset))
-  return { n, ready: true, offset, above, below, agree, byGenre }
-}
-
+// (the numbers: siteScores.js)
 /** 'kinder', 'harder' or 'even': the same call for the headline and the panel. */
 export function crowdLean(offset) {
   const r = Math.round(offset * 10) / 10

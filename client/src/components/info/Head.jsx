@@ -4,6 +4,7 @@ import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import SerpentScore from '../score/SerpentScore'
 import { ratingLabel } from '../../utils/display'
+import ForYou from './ForYou'
 import Ratings from './Ratings'
 
 const icon = d => () => <svg className="yf-i" viewBox="0 0 24 24" aria-hidden="true"><path d={d} /></svg>
@@ -29,15 +30,15 @@ export function Title({ view: { title, subtitles = [], meta, accent } }) {
 
 const short = new Intl.NumberFormat('en', { notation: 'compact', maximumFractionDigits: 0 })
 
-/** crowd: { from, score, votes }; your score opens the form to change it; `more` (Ratings.jsx) opens below */
-export function Scores({ crowd, more, mine: { state, entry, onOpen }, phone }) {
+/** crowd: { from, score, votes }; forYou(site, score): see ForYou; your score opens the form to change it; `more` (Ratings.jsx) opens below */
+export function Scores({ crowd, more, forYou, mine: { state, entry, onOpen }, phone }) {
   const [open, setOpen] = useState(false)
   const { from, score, votes } = crowd, rating = state === 'in' && entry.rating
   const count = votes > 0 && (phone && votes > (more ? 9999 : 99999) ? short.format(votes) : votes.toLocaleString())
   const crowds = (
     <>
       <Star blank={!score} />
-      <span>{score ? <b>{score}<em> / 10</em></b> : <b className="ip-word">No score yet</b>}<small>{[from, count && `${count} ${votes === 1 ? 'vote' : 'votes'}`].filter(Boolean).join(' · ')}</small></span>
+      <span>{score ? <b>{score}<em> / 10</em></b> : <b className="ip-word">No score yet</b>}<small>{[from, count && `${count} ${votes === 1 ? 'vote' : 'votes'}`].filter(Boolean).join(' · ')}</small><ForYou score={forYou(from === 'AniList' ? 'al' : 'tmdb', score)} /></span>
     </>
   )
   return (
@@ -54,7 +55,7 @@ export function Scores({ crowd, more, mine: { state, entry, onOpen }, phone }) {
         <SerpentScore rating={rating} blank="?" />
         <span><b className="ip-word">{rating ? ratingLabel(rating) : 'Not rated'}</b><small>My score</small></span>
       </button>
-      {more && open && <Ratings more={more} />}
+      {more && open && <Ratings more={more} forYou={forYou} />}
     </div>
   )
 }

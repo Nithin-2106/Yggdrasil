@@ -41,6 +41,29 @@ const net = (omdb = reply(OMDB), ids = reply({ imdb_id: 'tt10850932' })) => {
 }
 const ask = () => act('ratings', { query: { kind: 'tv', id: '94796' } })
 
+describe('IMDb beside your scores', () => {
+  const many = titles => act('imdb', { query: { titles: titles.join(',') } })
+  it('answers with what is kept and looks up a few more each time', async () => {
+    await TitleRating.create([{ _id: 'tv:1', imdb: { score: 7.1, votes: 9 }, at: new Date(Date.now() - 20 * 864e5) }, { _id: 'movie:2', at: new Date() }])
+    const f = net(), titles = ['tv:1', 'movie:2', ...Array.from({ length: 15 }, (_, i) => `tv:${i + 10}`)]
+    const first = (await many(titles))._json
+    expect(first).toMatchObject({ state: 'ok', left: 3, imdb: { 'tv:1': 7.1, 'tv:10': 8.7 } })
+    expect(first.imdb).not.toHaveProperty('movie:2')
+    expect(f).toHaveBeenCalledTimes(24)
+    expect((await many(titles))._json.left).toBe(0)
+  })
+  it('stops when OMDb has had enough, and needs a key and real titles', async () => {
+    const log = vi.spyOn(console, 'error').mockImplementation(() => {}), f = net(reply({}, 401))
+    expect((await many(Array.from({ length: 12 }, (_, i) => `tv:${i + 1}`)))._json).toMatchObject({ state: 'down', imdb: {} })
+    expect(f.mock.calls.length).toBeLessThanOrEqual(8)
+    expect(log).toHaveBeenCalledTimes(1)
+    expect((await many(['tv:x'])).statusCode).toBe(400)
+    expect((await act('imdb', { query: { titles: 'tv:1' }, auth: null })).statusCode).toBe(401)
+    delete process.env.OMDB_KEY
+    expect((await many(['tv:1']))._json).toEqual({ state: 'off', imdb: {}, left: 0 })
+  })
+})
+
 describe('IMDb and Rotten Tomatoes', () => {
   it('reads what OMDb answers', () => {
     expect(readOmdb(OMDB)).toEqual({ imdb: { score: 8.7, votes: 52345 }, rt: 96 })

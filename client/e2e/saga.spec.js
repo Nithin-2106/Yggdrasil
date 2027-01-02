@@ -139,7 +139,7 @@ test('Oracle: picks can be asked for again and hidden; realms switch', async ({ 
   await page.getByRole('tab', { name: 'You and the crowd' }).click()
   await expect(page).toHaveURL(/tab=crowd/)
   await page.reload()
-  await expect(page.getByRole('heading', { name: 'You liked these more' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Every rating side by side' })).toBeVisible()
   await page.getByRole('tab', { name: 'People you trust' }).click()
   await expect(page.getByRole('heading', { name: 'Actors' })).toBeVisible()
 

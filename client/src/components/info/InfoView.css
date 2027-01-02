@@ -71,6 +71,9 @@
 .ip-scores b { display: block; font-size: 22px; line-height: 1.2; color: var(--yf-text); }
 .ip-scores b em { font-style: normal; font-weight: 400; font-size: 14px; color: var(--yf-dim); }
 .ip-scores small { display: block; font-size: 13px; line-height: 1.35; color: var(--yf-muted); }
+.ip-scores small.ip-you { margin-top: 2px; color: var(--yf-gold); }
+.ip-you i { font-style: normal; }
+.ip-you strong { font-weight: 700; }
 .ip-scores .ip-word { font: 700 20px/1.3 var(--ip-head); }
 .ip-scores .score-ring { flex: none; width: 54px; height: 54px; }
 
@@ -403,6 +406,8 @@
   .ip-scores.has-more > :first-child { flex-grow: 1; gap: 5px; }
   .ip-chev { width: 12px; height: 12px; }
   .ip-scores.has-more > * > span > small { font-size: 12px; }
+  .ip-scores small.ip-you { font-size: 12px; white-space: nowrap; }
+  .ip-you i { display: none; }
   .ip-more > :not(form), .ip-mdl > button { gap: 6px; padding: 10px 7px !important; }
   .ip-scores .ip-more b.ip-plain { font-size: 13px; }
   .ip-scores .score-ring { width: 38px; height: 38px; }

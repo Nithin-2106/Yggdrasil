@@ -53,3 +53,28 @@ test('Jotunheim: Rotten Tomatoes stands beside IMDb, and a failed lookup can be 
   await expect(more.getByRole('group', { name: 'Rotten Tomatoes' })).toContainText('96%')
   await expect(more.getByText('MDL')).toHaveCount(0)
 })
+
+for (const [key, api, ids] of [
+  ['midgard', 'drama', [70001, 70002, 70003]],
+  ['alfheim', 'anime', [1002, 1003, 1004]],
+]) test(`${key}: what a rating means for you shows until the title has your score`, async ({ page, request, baseURL, signedIn }) => {
+  const send = (method, path, data) => request[method](`${baseURL}/api/media/${api}${path}`, { headers: { Authorization: `Bearer ${signedIn.token}` }, data })
+  const own = key === 'midgard' ? id => ({ tmdbId: id, type: 'Kdrama' }) : id => ({ anilistId: id })
+  for (const id of ids) expect((await send('post', '', { title: `Title ${id}`, format: 'Series', status: 'Completed', rating: 5, ...own(id) })).status()).toBe(201)
+  await page.goto(info(key))
+  const line = main(page).locator('.ip-scores .ip-you')
+  await expect(line).toHaveText(/^about \d\.\d for you$/)
+
+  const dialog = page.getByRole('dialog')
+  await main(page).getByRole('button', { name: 'Give it a score' }).click()
+  await dialog.getByRole('slider', { name: 'My score' }).fill('8')
+  await dialog.getByRole('button', { name: /^(Save|Add|Create)/ }).last().click()
+  await expect(main(page).getByRole('button', { name: /^My score: 8 out of 10/ })).toBeVisible()
+  await expect(line).toHaveCount(0)
+
+  // Taking the score away brings it back
+  await main(page).getByRole('button', { name: /^My score: 8 out of 10/ }).click()
+  await dialog.getByRole('button', { name: 'Clear my score' }).click()
+  await dialog.getByRole('button', { name: 'Save changes' }).click()
+  await expect(line).toHaveText(/^about \d\.\d for you$/)
+})

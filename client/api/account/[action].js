@@ -24,7 +24,7 @@ import { HttpError, issueCode, consumeCode, CODE_TTL_MIN } from '../_lib/codes.j
 import { EmailNotConfigured, EmailSendFailed } from '../_lib/email.js'
 import { changeLegends, dayOf, findPhoto, forgetLegends, getLegends, legendIds, legendsChange, photoUpload, savePhoto } from '../_lib/legends.js'
 import { choose, chooseSchema, forgot, gateState, requireKey, resetGate, resetGateSchema, speak, speakSchema } from '../_lib/gate.js'
-import { changeMdl, getMdl, getRatings, mdlChange, ratingsQuery } from '../_lib/ratings.js'
+import { changeMdl, getManyImdb, getMdl, getRatings, manyQuery, mdlChange, ratingsQuery } from '../_lib/ratings.js'
 import MdlRating from '../_lib/models/MdlRating.js'
 import { tooManyBursts } from '../_lib/burstLimit.js'
 import { withSentry } from '../_lib/sentry.js'
@@ -296,6 +296,14 @@ async function handler(req, res) {
       if (tooManyBursts(req, 'ratings', 60)) return res.status(429).json({ message: 'Too many requests. Please slow down.' })
       res.setHeader('Cache-Control', 'no-store')
       return res.json(await getRatings(validateBody(ratingsQuery, req.query)))
+    }
+
+    // GET /api/account/imdb?titles=tv:1,movie:2 — IMDb's ratings of titles you
+    // scored. Looks a few up each time and says how many are left.
+    if (action === 'imdb' && req.method === 'GET') {
+      if (tooManyBursts(req, 'imdb', 60)) return res.status(429).json({ message: 'Too many requests. Please slow down.' })
+      res.setHeader('Cache-Control', 'no-store')
+      return res.json(await getManyImdb(validateBody(manyQuery, req.query).titles))
     }
 
     // GET/PUT /api/account/mdl { title: 'tv:1', score, votes } — MyDramaList

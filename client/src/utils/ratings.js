@@ -11,6 +11,9 @@ export const fetchRatings = (kind, id) => withCache(`ratings:${kind}:${id}`, 6 *
   return data
 })
 
+/** IMDb's ratings of many titles: { state, imdb: { 'tv:1': 8.6 }, left: how many still to look up } */
+export const fetchImdb = titles => axios.get('/api/account/imdb', { params: { titles: titles.join(',') } }).then(r => r.data)
+
 const short = digits => new Intl.NumberFormat('en', { notation: 'compact', maximumFractionDigits: digits })
 const SMALL = short(1), LARGE = short(0)
 /** 1 → '1 vote', 8,400 → '8.4K votes', 45,210 → '45K votes' */
@@ -33,7 +36,8 @@ export function readVotes(text) {
 // ── Yours from MyDramaList ──────────────────────────────────────────────────
 const URL = '/api/account/mdl'
 let known = null // { uid, all: Promise<{ 'tv:1': { score, votes } }> }
-const load = uid => {
+/** All of yours, as the server has them: { 'tv:1': { score, votes } } */
+export const loadMdl = uid => {
   if (known?.uid !== uid) {
     const mine = known = { uid, all: axios.get(URL).then(r => r.data || {}) }
     mine.all.catch(() => { if (known === mine) known = null })
@@ -52,7 +56,7 @@ export function useMdl(uid, title) {
   useEffect(() => {
     if (!uid) return undefined
     let live = true
-    load(uid).then(all => { if (live) setGot({ uid, all }) }, () => { if (live) setGot({ uid, failed: true }) })
+    loadMdl(uid).then(all => { if (live) setGot({ uid, all }) }, () => { if (live) setGot({ uid, failed: true }) })
     return () => { live = false }
   }, [uid, tries])
   const save = useCallback(async rating => {
