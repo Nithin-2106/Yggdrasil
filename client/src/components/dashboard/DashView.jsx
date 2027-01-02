@@ -8,7 +8,7 @@ import { wasBelow } from '../../hooks/useScrollMemory'
 import { relativeTime } from '../../utils/display'
 import { weekListPath } from '../../utils/listFilters'
 import { Card, End } from '../info/Carving'
-import { entryHref, REALM_META, shortStatus, themeVars } from '../featureTheme'
+import { entryHref, REALM_META, themeVars } from '../featureTheme'
 import { knot } from '../info/infoFormat'
 import DashSpotlight, { SpotlightSkeleton } from '../DashSpotlight'
 import Rail from '../Rail'
@@ -36,16 +36,11 @@ function Mine({ realm, entry, onEdit, className, children }) {
 }
 
 // ── Titles from the catalogue ───────────────────────────────────────────────
-// Where it already is in your list
-function Have({ m, find }) {
-  const entry = find(m)
-  return entry ? <span className="dv-mine">{shortStatus(entry.status)}</span> : null
-}
-
-const Poster = ({ m, find, poster, look, sizes = SIZES.row }) => (
+// (only its rating stands on a cover, never where it is in your list)
+const Poster = ({ m, poster, look, sizes = SIZES.row }) => (
   <div className="dv-poster">
     <Link to={m.to}>
-      <span className="dv-art" data-rail-art=""><Cover image={poster(m, sizes)} Emblem={look.Emblem} /><Corners look={look} /><Score m={m} />{find && <Have m={m} find={find} />}</span>
+      <span className="dv-art" data-rail-art=""><Cover image={poster(m, sizes)} Emblem={look.Emblem} /><Corners look={look} /><Score m={m} /></span>
       <span><b>{m.title}</b><small>{about(m)}</small></span>
     </Link>
   </div>
@@ -84,7 +79,7 @@ const Trending = memo(function Trending({ box, words, to, ...row }) {
 
 // What's new, on the big display: five told in full, sliding from one to the
 // next (each stands to the left or right of the one shown), the others in a row
-const Recent = memo(function Recent({ box, words, look, to, find, poster, name }) {
+const Recent = memo(function Recent({ box, words, look, to, poster, name }) {
   const { told, items } = box, count = told.length, what = `recently released ${words.all}`
   const { i, pick, paused, props } = useCarousel(count)
   const side = n => { const d = (n - i + count) % count; return d > count / 2 ? d - count : d }
@@ -121,7 +116,7 @@ const Recent = memo(function Recent({ box, words, look, to, find, poster, name }
             ))}
           </ol>
         </div>
-        {items.length > 0 && <Row items={items} label={`More ${what}`} name={name} look={look} find={find} poster={poster} />}
+        {items.length > 0 && <Row items={items} label={`More ${what}`} name={name} look={look} poster={poster} />}
       </>}</Fill>
     </Card>
   )
@@ -160,16 +155,13 @@ const Soon = memo(function Soon({ box, words, look, to, poster }) {
 
 const Turn = () => <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19 8A8 8 0 1 0 20 13M20 4v4.5h-4.5" /></svg>
 // Four larger ones, sharing all the room there is down to the end of the box beside them
-const Explore = memo(function Explore({ box, words, look, find, poster }) {
+const Explore = memo(function Explore({ box, words, look, poster }) {
   return (
     <Card look={look} data-box="explore" title="Explore" rune="ᚱ" end={box.state === 'ready' && box.items.length > 0 && <button type="button" className="ip-link dv-all" onClick={box.cast} title="Show other titles"><Turn />{words.cast}</button>}>
       <Fill box={box} what={`${words.all} to explore`} as="tall" count={EXPLORE_COUNT} empty={!box.items.length && 'Nothing new to show: it’s all in your list.'}>{() => (
-        <ul className="dv-lines is-tall" aria-live="polite">{box.items.map(m => {
-          const entry = find(m)
-          return (
-            <li key={m.key}><Link className="dv-line" to={m.to}><Thumb image={poster(m, SIZES.tall)} look={look} /><span><b>{m.title}</b><small>{about(m)}</small><small>{m.genres.slice(0, 2).join(', ')}</small>{entry ? <em>{shortStatus(entry.status)}</em> : <Score m={m} />}</span></Link></li>
-          )
-        })}</ul>
+        <ul className="dv-lines is-tall" aria-live="polite">{box.items.map(m => (
+          <li key={m.key}><Link className="dv-line" to={m.to}><Thumb image={poster(m, SIZES.tall)} look={look} /><span><b>{m.title}</b><small>{about(m)}</small><small>{m.genres.slice(0, 2).join(', ')}</small><Score m={m} /></span></Link></li>
+        ))}</ul>
       )}</Fill>
     </Card>
   )
@@ -257,7 +249,6 @@ function SignIn({ words }) {
  * realm       'anime' | 'manga' | 'drama' | 'screen'
  * look        its colours and ornaments; words: { all, plan, cast, follow }
  * list        your list: { state: 'off' (signed out) | 'loading' | 'error' | 'ready', entries, retry }
- * find        a title's entry in your list
  * boxes       { trending, recent, soon, explore }: { state, retry, items }; `liked` has groups, or is null
  * airing      { state, retry, of(entry) → [{ ep, at, timed, season?, out?, guess? }], note? }: what comes out when
  * behindOf    (entry) → chapters out that you haven't read, null when unknown
@@ -267,13 +258,13 @@ function SignIn({ words }) {
  * form        (entry, close) → its edit form, for a title with no page
  * note        shown above the boxes while the catalogue is slow
  */
-export default function DashView({ realm, look, words, list, find, boxes, airing, behindOf, poster, entryPoster, statusColor, source, form, top10, note }) {
+export default function DashView({ realm, look, words, list, boxes, airing, behindOf, poster, entryPoster, statusColor, source, form, top10, note }) {
   const { C } = look, meta = REALM_META[realm], { path } = meta
   const now = useNow()
   const [editing, setEditing] = useState(null)
   const close = useCallback(() => setEditing(null), [])
   const own = { realm, look, words, path, entryPoster, onEdit: setEditing }
-  const sold = { look, words, find, poster }
+  const sold = { look, words, poster }
   const mine = list.state !== 'off', { entries } = list
 
   // Each keeps its place while you're here, also when one is edited

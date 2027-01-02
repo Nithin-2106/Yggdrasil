@@ -6,7 +6,6 @@ import { Link } from 'react-router-dom'
 import { useNear } from '../../hooks/useNear'
 import { archiveHref, loadBatch } from '../archive/archiveModel'
 import { Card } from '../info/Carving'
-import { shortStatus } from '../featureTheme'
 import PopSelect from '../PopSelect'
 import { about } from './dashKit'
 import { All, Fill, Score, Thumb } from './DashParts'
@@ -35,13 +34,8 @@ function usePopular(source, type, since, near) {
   }
 }
 
-// Which of them you have
-const Tick = ({ status }) => (
-  <span className="dv-in" role="img" aria-label={`In your list: ${status}`} title={shortStatus(status)}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5" /></svg></span>
-)
-
-/** source: the realm's Archive source; find: a title's entry in your list */
-export default memo(function Popular({ realm, source, look, words, find, poster }) {
+/** source: the realm's Archive source */
+export default memo(function Popular({ realm, source, look, words, poster }) {
   const [near, ref] = useNear('600px')
   const [time, setTime] = useState(TIMES[0]), [type, setType] = useState('all')
   const box = usePopular(source, type, time.since, near)
@@ -67,7 +61,6 @@ export default memo(function Popular({ realm, source, look, words, find, poster 
                   {m.following > 0 && <small>{m.following.toLocaleString()} {words.follow}</small>}
                 </span>
               </Link>
-              {find(m) && <Tick status={find(m).status} />}
             </li>
           ))}
         </ol>

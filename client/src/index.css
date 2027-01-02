@@ -18,6 +18,10 @@ html::-webkit-scrollbar, body::-webkit-scrollbar, *::-webkit-scrollbar { display
 :root { --nav-h: 68px; --dock: 0px; }
 @media (max-width: 1023px) { :root { --nav-h: 48px; } :root.has-dock { --lift: 8px; --dock: calc(50px + var(--lift)); } }
 
+/* The space beside a page on phones and tablets, in the realms and in Asgard */
+:root { --side: 16px; }
+@media (max-width: 767px) { :root { --side: 10px; } }
+
 /* A sideways swipe on a trackpad scrolls; it never leaves the page */
 html, body { overscroll-behavior-x: none; }
 /* Cinzel Decorative, the headings' font, would join LL and others into one

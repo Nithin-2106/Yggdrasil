@@ -78,7 +78,7 @@ export default function Dashboard({ isCompact = false }) {
   return (
     <DashView
       realm={key} look={look} words={useMemo(() => ({ all: words.all, plan: 'Plan to watch', cast: words.refresh, follow: 'votes' }), [words])}
-      list={list} find={find} boxes={boxes} airing={airing}
+      list={list} boxes={boxes} airing={airing}
       poster={poster} entryPoster={tmdbPosterProps} statusColor={STATUS_COLOR} source={source}
       form={(entry, close) => <EntryModal key={entry._id} tmdbData={null} existingEntry={resolve(entry)} onClose={close} onSaved={close} onDeleted={close} />}
       top10={<DashThemeContext.Provider value={dash}><Top10Section isCompact={isCompact} /></DashThemeContext.Provider>}

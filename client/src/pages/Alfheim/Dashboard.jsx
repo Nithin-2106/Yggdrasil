@@ -30,7 +30,7 @@ export default function Dashboard({ isCompact = false }) {
   const airing = useAiring(entries, status === 'ready')
   return (
     <DashView
-      realm="anime" look={look} words={words} list={list} find={find} boxes={boxes} airing={airing}
+      realm="anime" look={look} words={words} list={list} boxes={boxes} airing={airing}
       poster={anilistPoster} entryPoster={storedAnilistPosterProps} statusColor={STATUS_COLOR} form={form} source={source}
       top10={<DashThemeContext.Provider value={ALF_DASH}><Top10Section isCompact={isCompact} /></DashThemeContext.Provider>}
       note={<BusyNote active={boxes.trending.state === 'loading'} style={{ marginTop: 14 }} />}

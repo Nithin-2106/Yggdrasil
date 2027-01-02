@@ -92,7 +92,7 @@ export default function HelApp() {
         <main style={{
           position: 'relative', maxWidth: 1680, margin: '0 auto',
           padding: isCompact
-            ? `calc(72px + ${SAFE_TOP}) max(16px, env(safe-area-inset-right, 0px)) calc(var(--dock) + 52px) max(16px, env(safe-area-inset-left, 0px))`
+            ? `calc(72px + ${SAFE_TOP}) max(var(--side), env(safe-area-inset-right, 0px)) calc(var(--dock) + 52px) max(var(--side), env(safe-area-inset-left, 0px))`
             : `calc(112px + ${SAFE_TOP}) 44px 96px`,
         }}>
           {['Dashboard', 'Archive', 'Compare'].includes(page) && <Heading title={page} />}

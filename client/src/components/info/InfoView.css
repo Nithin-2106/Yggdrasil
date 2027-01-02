@@ -317,7 +317,7 @@
   .ip-when { margin-top: 14px !important; }
   .ip-when div { display: flex; gap: 7px; }
   .ip-when :is(dt, dd) { font-size: 13.5px; }
-  .ip-tabs { margin: 0 -16px; padding: 0 4px; border-radius: 0; }
+  .ip-tabs { margin: 0 calc(-1 * var(--side)); padding: 0 4px; border-radius: 0; }
   .ip .ip-tabs button { gap: 0; padding: 0 9px; font-size: 13px; letter-spacing: 0; }
   .ip-panel { gap: 18px; }
   .ip-story { font-size: 15.5px; }

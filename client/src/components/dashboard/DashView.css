@@ -66,9 +66,8 @@
 .dv .dv-poster > :is(a, button):first-child { display: block; width: 100%; text-align: left; }
 .dv-art { position: relative; display: block; aspect-ratio: 2 / 3; margin-bottom: 9px; border-radius: 3px; overflow: hidden; background: var(--yf-surface); box-shadow: 0 0 0 1px var(--ip-black), 0 0 0 2px color-mix(in srgb, var(--yf-gold) 24%, transparent), 0 8px 18px rgba(0, 0, 0, .4); }
 .dv-art img { width: 100%; height: 100%; object-fit: cover; }
-.dv-art em { position: absolute; left: 0; bottom: 0; display: flex; align-items: center; gap: 4px; padding: 3px 8px 3px 6px; border-radius: 0 4px 0 0; font: 600 12.5px/1.35 system-ui, sans-serif; color: var(--yf-text); background: rgba(6, 8, 12, .84); }
+.dv-art em { position: absolute; z-index: 3; left: 0; bottom: 0; display: flex; align-items: center; gap: 4px; padding: 3px 8px 3px 6px; border-radius: 0 4px 0 0; font: 600 12.5px/1.35 system-ui, sans-serif; color: var(--yf-text); background: rgba(6, 8, 12, .84); }
 .dv-poster b { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; font-size: 14px; font-weight: 600; line-height: 1.35; color: var(--yf-text); overflow-wrap: anywhere; }
-.dv-mine { position: absolute; left: 0; top: 0; padding: 3px 8px; border-radius: 3px 0 4px 0; font-size: 12px; font-weight: 600; line-height: 1.4; color: var(--yf-accent); background: rgba(6, 8, 12, .84); }
 
 /* the ones you're on: a little larger */
 .dv-poster.is-now { flex: 1 0 156px; max-width: 172px; }
@@ -152,8 +151,6 @@
 .dv-best small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .dv-best small + small { color: var(--yf-dim); }
 .dv-best u { display: inline-flex; align-items: center; gap: 4px; margin-right: 9px; text-decoration: none; font-weight: 600; color: var(--yf-text); }
-.dv-in { flex: none; display: grid; place-items: center; width: 32px; height: 32px; }
-.dv-in svg { width: 18px; height: 18px; fill: none; stroke: #7fd8a4; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
 
 /* fewer liked titles share the box between them */
 @media (min-width: 768px) {
@@ -196,16 +193,14 @@
    the small ones in the lines by less, as they have less room */
 .dv .rail { margin-top: -8px; }
 .dv-corners { opacity: 0; transition: opacity .3s; }
-.dv-art :is(em, .dv-mine) { transition: transform .3s; }
 .dv-art { transition: transform .45s cubic-bezier(.16, 1, .3, 1), box-shadow .3s; }
 .dv-art::after { content: ""; position: absolute; inset: 0; opacity: 0; transition: opacity .3s; background: linear-gradient(to top, color-mix(in srgb, var(--yf-gold) 25%, transparent), transparent 60%); pointer-events: none; }
 .dv-thumb { transition: transform .45s cubic-bezier(.16, 1, .3, 1), box-shadow .3s; }
 @media (any-hover: hover) {
   .dv-poster:hover .dv-art { transform: translateY(-10px); box-shadow: 0 0 0 1px var(--ip-black), 0 0 0 2px color-mix(in srgb, var(--yf-gold) 67%, transparent), 0 24px 54px rgba(0, 0, 0, .75), 0 0 30px color-mix(in srgb, var(--yf-gold) 20%, transparent); }
   .dv-poster:hover .dv-art::after, .dv :is(.dv-poster, .dv-line, .dv-best a, .dv-ranks button):hover .dv-corners { opacity: 1; }
-  /* (the notes on a cover step in, out of the corners) */
-  .dv-poster:hover .dv-art em { transform: translate(22px, -6px); border-radius: 4px; }
-  .dv-poster:hover .dv-mine { transform: translate(22px, 6px); border-radius: 4px; }
+  /* (the rating keeps its corner, in place of the ornament there) */
+  .dv-poster:hover .dv-art em { background: #06080c; }
   /* (the words stay above the shadow) */
   .dv-poster :is(b, small) { position: relative; z-index: 1; }
   .dv :is(.dv-line, .dv-best a, .dv-ranks button):hover .dv-thumb { transform: translateY(-4px); box-shadow: 0 0 0 1px var(--ip-black), 0 0 0 2px color-mix(in srgb, var(--yf-gold) 67%, transparent), 0 10px 20px rgba(0, 0, 0, .75), 0 0 16px color-mix(in srgb, var(--yf-gold) 20%, transparent); }

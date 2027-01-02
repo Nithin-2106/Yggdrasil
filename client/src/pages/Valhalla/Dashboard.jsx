@@ -35,7 +35,7 @@ export default function Dashboard({ isCompact = false }) {
   const behind = useCallback(entry => behindOf(entry, latest), [latest])
   return (
     <DashView
-      realm="manga" look={look} words={words} list={list} find={find} boxes={boxes} airing={releases} behindOf={behind}
+      realm="manga" look={look} words={words} list={list} boxes={boxes} airing={releases} behindOf={behind}
       poster={anilistPoster} entryPoster={storedAnilistPosterProps} statusColor={STATUS_COLOR} form={form} source={source}
       top10={<DashThemeContext.Provider value={VAL_DASH}><Top10Section isCompact={isCompact} /></DashThemeContext.Provider>}
       note={boxes.trending.state === 'loading' && <AniListBusyNote style={{ marginTop: 14 }} />}

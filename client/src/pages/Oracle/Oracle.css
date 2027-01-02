@@ -208,7 +208,6 @@
   .or-sky { width: min(100%, 560px); justify-self: center; }
 }
 @media (max-width: 639px) {
-  .or .sg-main > * { width: calc(100% - 24px); }
   .or-say h1 { font-size: 36px; }
   .or-words { font-size: 20px; }
   .or-say .sg-realms { margin-top: 16px; }

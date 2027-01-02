@@ -378,7 +378,7 @@
 }
 .rn-bar.is-compact {
   --rn-h: var(--nav-h); justify-content: space-between; gap: 10px; background: none;
-  padding-left: max(6px, env(safe-area-inset-left, 0px)); padding-right: max(10px, env(safe-area-inset-right, 0px));
+  padding-left: max(var(--side) - 10px, env(safe-area-inset-left, 0px)); padding-right: max(var(--side) - 6px, env(safe-area-inset-right, 0px)); /* the emblem and the seal stand on the page's edges */
 }
 .rn-bar.is-compact.is-solid { background: linear-gradient(0deg, var(--veil)); box-shadow: none; -webkit-backdrop-filter: blur(9px); backdrop-filter: blur(9px); }
 .rn-bar.is-compact::before { content: none; }
