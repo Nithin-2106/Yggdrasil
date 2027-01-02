@@ -1,0 +1,55 @@
+// The Info page's other ratings: IMDb, Rotten Tomatoes, and a MyDramaList one typed in by hand.
+import { test, expect } from './fixtures/test.js'
+import { REALMS } from './fixtures/realms.js'
+
+const info = key => { const r = Object.values(REALMS).find(x => x.key === key); return `${r.path}?page=Info&id=${r.infoId}` }
+const answer = (page, body) => page.route('**/api/account/ratings?*', route => route.fulfill({ json: body }))
+const main = page => page.getByRole('main')
+const opener = page => main(page).getByTitle('Other ratings')
+
+test('Midgard: IMDb opens under TMDB, and an MDL rating is added, changed and removed', async ({ page, signedIn: _ }) => {
+  await answer(page, { state: 'ok', imdb: { score: 8.6, votes: 52345 }, rt: null })
+  await page.goto(info('midgard'))
+  await expect(page.locator('.ip-more')).toHaveCount(0)
+  await opener(page).click()
+  const more = page.locator('.ip-more')
+  await expect(more.getByRole('group', { name: 'IMDb' })).toContainText('8.6 / 1052K votes')
+  await expect(more.getByRole('link', { name: /MyDramaList/ })).toHaveAttribute('href', 'https://mydramalist.com/search?q=Signal')
+
+  await more.getByRole('button', { name: /Add rating/ }).click()
+  const score = more.getByLabel('MDL rating', { exact: true }), votes = more.getByLabel(/^Votes/)
+  await expect(score).toBeFocused()
+  await score.fill('86'); await score.press('Enter')
+  await expect(more.getByRole('alert')).toContainText('from 1 to 10')
+  await score.fill('8,9'); await votes.fill('45,210')
+  await more.getByRole('button', { name: 'Save' }).click()
+  const mine = more.getByRole('button', { name: 'MyDramaList rating: 8.9 out of 10, 45K votes, added by you. Change it' })
+  await expect(mine).toBeVisible()
+  await expect(more.locator('form')).toHaveCount(0)
+  // (it was opened by a click: no keyboard ring is drawn around it)
+  await expect(mine).toBeFocused()
+  await expect(mine).toHaveCSS('outline-style', 'none')
+
+  // It is in the account
+  await page.reload()
+  await opener(page).click()
+  await mine.click()
+  await expect(votes).toHaveValue('45,210')
+  await more.getByRole('button', { name: 'Remove' }).click()
+  await expect(more.getByRole('button', { name: /Add rating/ })).toBeVisible()
+  await opener(page).click()
+  await expect(more).toHaveCount(0)
+})
+
+test('Jotunheim: Rotten Tomatoes stands beside IMDb, and a failed lookup can be tried again', async ({ page, signedIn: _ }) => {
+  await answer(page, { state: 'down', imdb: null, rt: null })
+  await page.goto(info('jotunheim'))
+  await opener(page).click()
+  const more = page.locator('.ip-more')
+  await expect(more.getByRole('button', { name: /Try again/ })).toHaveCount(2)
+  await answer(page, { state: 'ok', imdb: null, rt: 96 })
+  await more.getByRole('button', { name: /Try again/ }).first().click()
+  await expect(more.getByRole('group', { name: 'IMDb' })).toContainText('No rating')
+  await expect(more.getByRole('group', { name: 'Rotten Tomatoes' })).toContainText('96%')
+  await expect(more.getByText('MDL')).toHaveCount(0)
+})

@@ -216,6 +216,7 @@ Brevo sends the codes for signing up and resetting a password.
 |:--|:--|
 | `MAIL_FROM_NAME` | The name emails are sent from |
 | `GOOGLE_CLIENT_ID` | Turns on Google sign-in |
+| `OMDB_KEY` | IMDb and Rotten Tomatoes ratings on the Info pages, from [OMDb](https://www.omdbapi.com) |
 | `SENTRY_DSN` | Error reports from the API |
 | `VITE_SENTRY_DSN` | Error reports from the app |
 | `ALLOWED_ORIGINS` | Extra sites allowed to call `/api/tmdb`, separated by commas |

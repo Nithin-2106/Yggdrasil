@@ -17,7 +17,7 @@ import axios from 'axios'
 import { idbGet, idbSet, idbClearPrefix } from './offlineStore'
 
 const MEDIA = /^\/api\/media\/(anime|manga|drama|screen)(?:\/([^/?#]+))?$/
-const READ_ONLY = /^\/api\/(animetop10|mangatop10|top10)(\/|$)|^\/api\/account\/(summary|history|smart-lists|legends)$/
+const READ_ONLY = /^\/api\/(animetop10|mangatop10|top10)(\/|$)|^\/api\/account\/(summary|history|smart-lists|legends|mdl)$/
 const TOP10_WRITE = /^\/api\/(animetop10|mangatop10|top10)(\/|$)/
 // Lookups on a list by AniList/TMDB id: answered from the cached list
 const ID_FIELDS = { anime: 'anilistId', manga: 'anilistId', drama: 'tmdbId', screen: 'tmdbId' }
@@ -457,6 +457,8 @@ export function installOffline() {
           const [, , kind, region] = path.split('/')
           await idbSet(`${prefix(uid)}/api/${kind}/${kind === 'top10' ? region : 'list'}`, { data: res.data })
         } else if (method === 'put' && path === '/api/account/smart-lists' && Array.isArray(res.data?.lists)) {
+          await idbSet(prefix(uid) + path, { data: res.data })
+        } else if (method === 'put' && path === '/api/account/mdl') {
           await idbSet(prefix(uid) + path, { data: res.data })
         } else if (method === 'put' && path === '/api/account/legends' && res.data?.lists) {
           const data = { ...res.data }

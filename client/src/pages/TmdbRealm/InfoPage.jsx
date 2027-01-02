@@ -85,6 +85,10 @@ export default function InfoPage({ tmdbId, kind = 'tv' }) {
     subtitles: [data.original_name],
     meta: [typeLabel(type), kindWord !== typeLabel(type) && kindWord, data.first_air_date?.split('-')[0], isFilm ? length : howMany(data.number_of_episodes, 'episode'), live && { text: data.status, live }],
     crowd: { from: 'TMDB', score: Number(score) > 0 && score, votes: data.vote_count },
+    // (not Helheim's: its titles stay between you and TMDB)
+    ratings: { drama: 'mdl', screen: 'rt' }[realmKey] && {
+      kind: isFilm ? 'movie' : 'tv', id: data.id, title, beside: { drama: 'mdl', screen: 'rt' }[realmKey], uid: user ? String(user.id ?? user._id) : null, signIn,
+    },
     mine: {
       state: lookupFailed ? 'failed' : !entryKnown ? 'checking' : myEntry ? 'in' : 'out',
       entry: myEntry, status: STATUS_CONFIG[myEntry?.status], progress,

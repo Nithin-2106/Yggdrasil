@@ -24,6 +24,8 @@ import { HttpError, issueCode, consumeCode, CODE_TTL_MIN } from '../_lib/codes.j
 import { EmailNotConfigured, EmailSendFailed } from '../_lib/email.js'
 import { changeLegends, dayOf, findPhoto, forgetLegends, getLegends, legendIds, legendsChange, photoUpload, savePhoto } from '../_lib/legends.js'
 import { choose, chooseSchema, forgot, gateState, requireKey, resetGate, resetGateSchema, speak, speakSchema } from '../_lib/gate.js'
+import { changeMdl, getMdl, getRatings, mdlChange, ratingsQuery } from '../_lib/ratings.js'
+import MdlRating from '../_lib/models/MdlRating.js'
 import { tooManyBursts } from '../_lib/burstLimit.js'
 import { withSentry } from '../_lib/sentry.js'
 import * as Sentry from '@sentry/node'
@@ -221,6 +223,7 @@ async function handler(req, res) {
         HistoryEvent.deleteMany({ userId: user._id }),
         Backup.deleteMany({ userId: user._id }),
         forgetLegends(user._id),
+        MdlRating.deleteMany({ userId: user._id }),
         HelTitle.deleteMany({ userId: user._id }),
         HelTop10.deleteMany({ userId: user._id }),
         EmailCode.deleteMany({ email: user.email }),
@@ -287,6 +290,21 @@ async function handler(req, res) {
         return res.status(429).json({ message: 'That’s a lot of pictures. Please try again in an hour.' })
       return res.status(201).json({ url: await savePhoto(user._id, data) })
     }
+
+    // GET /api/account/ratings?kind=&id= — what IMDb and Rotten Tomatoes say.
+    if (action === 'ratings' && req.method === 'GET') {
+      if (tooManyBursts(req, 'ratings', 60)) return res.status(429).json({ message: 'Too many requests. Please slow down.' })
+      res.setHeader('Cache-Control', 'no-store')
+      return res.json(await getRatings(validateBody(ratingsQuery, req.query)))
+    }
+
+    // GET/PUT /api/account/mdl { title: 'tv:1', score, votes } — MyDramaList
+    // ratings typed in by hand (score null: remove). Both answer with all of them.
+    if (action === 'mdl' && req.method === 'GET') {
+      res.setHeader('Cache-Control', 'no-store')
+      return res.json(await getMdl(user._id))
+    }
+    if (action === 'mdl' && req.method === 'PUT') return res.json(await changeMdl(user._id, validateBody(mdlChange, req.body)))
 
     // The fifth door (see _lib/gate.js). GET/POST/PUT /api/account/gate: is there
     // a word, say it, choose the first; gate-forgot and gate-reset change it by

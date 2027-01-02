@@ -8,7 +8,7 @@
 //   art         { src, soft } behind the top (soft: a poster stands in)
 //   cover       the poster's <img> props
 //   title, subtitles: [text], meta: ['Anime series', '2026', '12 episodes', { text: 'Airing', live: true }]
-//   crowd       { from: 'AniList', score, votes }
+//   crowd       { from: 'AniList', score, votes }, ratings: other sites' (Ratings.jsx), if any
 //   mine        { state: 'checking' | 'failed' | 'out' | 'in', entry, status: { color, rune },
 //                 progress (useProgress.js), times: { label, count }, on, onOpen, onRetry }
 //   compareTo, storyTo (its Story map, if it has other parts), trailers: [{ key, name }]
@@ -64,7 +64,7 @@ export default function InfoView({ view, children }) {
   const record = <Record look={look} realm={view.realm} mine={mine} />
   const details = <Details view={view} />
   const where = view.where && <WhereToWatch look={look} {...view.where} />
-  const scores = <Scores crowd={view.crowd} mine={mine} phone={phone} />
+  const scores = <Scores key={view.ratings && `${view.ratings.kind}:${view.ratings.id}`} crowd={view.crowd} more={view.ratings} mine={mine} phone={phone} />
   const few = phone || wide ? 6 : 4
   const relatedTiles = limit => <Tiles look={look} title="Related titles" rune="ᚦ" items={related} limit={limit} onAll={() => seeAll('related')} />
   const alikeTiles = limit => alike && <Tiles look={look} title="You may also like" rune="ᚷ" {...recs} limit={limit} onAll={() => seeAll('related')} />

@@ -4,7 +4,7 @@
 // The file (also what "Download" gives and what the monthly email carries):
 //   { app, version, exportedAt, username, anime, manga, drama, screen,
 //     top10: { anime, manga, drama: { region: slots }, screen: {…}, legends: {…} },
-//     legends: { people, bench, history }, smartLists, history }
+//     legends: { people, bench, history }, mdl, smartLists, history }
 // Pictures uploaded in Legends are in it as addresses, not as pictures.
 import { gzipSync, gunzipSync } from 'node:zlib'
 import mongoose from 'mongoose'
@@ -19,6 +19,7 @@ import { MEDIA_MODELS, MEDIA_TYPES, EXTERNAL_ID, hasTmdbKind } from './models/me
 import { MEDIA_SCHEMAS } from './schemas/media.js'
 import { smartListSchema, MAX_SMART_LISTS } from './schemas/smartLists.js'
 import { legendsForBackup, readLegends, restoreLegends } from './legends.js'
+import { getMdl, readMdl, restoreMdl } from './ratings.js'
 import { animeSlotSchema, mangaSlotSchema, tmdbSlotSchema, byRealmAndRegion, isTop10Region, LEGEND_LISTS } from './schemas/top10.js'
 import { sendBackupEmail } from './email.js'
 import { HttpError } from './codes.js'
@@ -33,12 +34,13 @@ const strip = ({ _id, __v, userId, ...rest }) => rest // eslint-disable-line no-
 
 /** Everything in an account as one plain object. */
 export async function buildBackup(user, { historyCap = MAX_HISTORY, covers = true } = {}) {
-  const [lists, animeTop10, mangaTop10, tmdbTop10, legends, history] = await Promise.all([
+  const [lists, animeTop10, mangaTop10, tmdbTop10, legends, mdl, history] = await Promise.all([
     Promise.all(MEDIA_TYPES.map(type => MEDIA_MODELS[type].find({ userId: user._id }).sort({ title: 1 }).lean())),
     AnimeTop10.findOne({ userId: user._id }).lean(),
     MangaTop10.findOne({ userId: user._id }).lean(),
     Top10.find({ userId: user._id }).lean(),
     legendsForBackup(user._id),
+    getMdl(user._id),
     HistoryEvent.find({ userId: user._id }, { _id: 0, realm: 1, externalId: 1, tmdbKind: 1, film: 1, past: 1, title: 1, kind: 1, from: 1, to: 1, at: 1, ...(covers ? { coverImage: 1, status: 1 } : {}) })
       .sort({ at: -1 }).limit(historyCap + 1).lean(),
   ])
@@ -54,6 +56,7 @@ export async function buildBackup(user, { historyCap = MAX_HISTORY, covers = tru
       ...byRealmAndRegion(tmdbTop10),
     },
     legends,
+    mdl,
     smartLists: user.smartLists || [],
     history: history.slice(0, historyCap),
     ...(history.length > historyCap ? { historyTruncated: true } : {}),
@@ -63,7 +66,7 @@ export async function buildBackup(user, { historyCap = MAX_HISTORY, covers = tru
 const countsOf = file => Object.fromEntries([...MEDIA_TYPES, 'history'].map(k => [k, file[k].length]))
 const filled = slots => (Array.isArray(slots) ? slots : []).some(s => s?.title)
 const slotsOf = ({ top10: t }) => [t?.anime, t?.manga, ...Object.values({ ...t?.drama, ...t?.screen, ...t?.legends })]
-const isEmpty = file => !file.history.length && !file.smartLists.length && MEDIA_TYPES.every(t => !file[t].length) && !slotsOf(file).some(filled)
+const isEmpty = file => !file.history.length && !file.smartLists.length && !Object.keys(file.mdl).length && MEDIA_TYPES.every(t => !file[t].length) && !slotsOf(file).some(filled)
 
 /** Lets go of the oldest copies of a kind. */
 export async function dropOldCopies(user, kind) {
@@ -186,9 +189,10 @@ export async function restore(user, file, mode, own, day) {
   const invalid = lists.reduce((n, l) => n + l.invalid, 0)
   const top10s = readTop10s(file, userId)
   const legends = readLegends(file)
+  const mdl = readMdl(file)
   const smart = rows(file.smartLists, MAX_SMART_LISTS).map(l => smartListSchema.safeParse(l)).filter(r => r.success).map(r => r.data)
   const history = rows(file.history, MAX_HISTORY).map(e => historySchema.safeParse(e)).filter(r => r.success).map(r => r.data)
-  if (!history.length && !smart.length && !top10s.length && lists.every(l => !l.docs.length)) throw new HttpError(400, 'There is nothing in that backup to bring back.')
+  if (!history.length && !smart.length && !top10s.length && !mdl?.length && lists.every(l => !l.docs.length)) throw new HttpError(400, 'There is nothing in that backup to bring back.')
 
   // A big account's downloaded file holds only its newest history: what is
   // older than that isn't in question, and stays
@@ -237,6 +241,7 @@ export async function restore(user, file, mode, own, day) {
       back.push(where.region)
     }
     if (legends) await restoreLegends(userId, legends, { replace, lists: back, day }, opt)
+    if (mdl) await restoreMdl(userId, mdl, { replace }, opt)
 
     const mine = replace ? [] : user.smartLists || []
     const smartLists = [...mine, ...smart.filter(l => !mine.some(m => m.id === l.id))].slice(0, MAX_SMART_LISTS)

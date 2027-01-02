@@ -1,5 +1,5 @@
 // A realm's navbar: the shared bar (NavBar.jsx) with Dashboard, My List and
-// Discover ▾ (Archive and Compare; Oracle and Chronicle), and the realm's own
+// Discover ▾ (Archive, Compare and Analytics; Oracle, Chronicle and Legends), and the realm's own
 // search in it (NavSearch.jsx). A phone's bottom bar has Home (the Dashboard),
 // My List, Search, Archive and More.
 import { useNavigate } from 'react-router-dom'
@@ -37,7 +37,7 @@ export default function RealmNav({ realmKey, links, active, search, ...bar }) {
   const [oracle, chronicle, analytics, legends] = [
     { key: 'oracle', label: 'Oracle', note: 'Your taste, and what to watch next', icon: 'oracle', ...mine('/oracle') },
     { key: 'chronicle', label: 'Chronicle', note: 'Everything you watched and read', icon: 'chronicle', ...mine('/chronicle') },
-    { key: 'analytics', label: 'Analytics', icon: 'analytics', ...mine('/analytics') },
+    { key: 'analytics', label: 'Analytics', note: 'Your lists in numbers', icon: 'analytics', ...mine('/analytics') },
     { key: 'legends', label: 'Legends', note: 'Your Top 10 actresses and actors', icon: 'legends', ...mine('/legends') },
   ]
   const saga = { key: 'saga', label: 'Your saga', note: signedOut ? 'Sign in' : null }
@@ -47,10 +47,10 @@ export default function RealmNav({ realmKey, links, active, search, ...bar }) {
         {...bar}
         home={{ ...links.dashboard, label: `${bar.name} dashboard` }}
         links={[dashboard, myList]}
-        menu={{ label: 'Discover', groups: [{ key: 'explore', label: 'Explore', items: [archive, compared] }, { ...saga, items: [oracle, chronicle, legends] }] }}
+        menu={{ label: 'Discover', groups: [{ key: 'explore', label: 'Explore', items: [archive, compared, analytics] }, { ...saga, items: [oracle, chronicle, legends] }] }}
         phone={{
           tabs: [{ ...dashboard, label: 'Home' }, myList, archive],
-          more: [{ key: 'explore', label: 'Explore', items: [compared] }, { ...saga, items: [oracle, chronicle, legends, analytics] }],
+          more: [{ key: 'explore', label: 'Explore', items: [compared, analytics] }, { ...saga, items: [oracle, chronicle, legends] }],
         }}
         searchLabel={search.label}
         searchField={(mobile, inputRef) => (

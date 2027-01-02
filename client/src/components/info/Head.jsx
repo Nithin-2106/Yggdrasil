@@ -1,8 +1,10 @@
 // The top of a title's page: its names, everyone's score beside yours, and
 // what you can do with it
+import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import SerpentScore from '../score/SerpentScore'
 import { ratingLabel } from '../../utils/display'
+import Ratings from './Ratings'
 
 const icon = d => () => <svg className="yf-i" viewBox="0 0 24 24" aria-hidden="true"><path d={d} /></svg>
 const Play = icon('M8 5.5v13l11-6.5z')
@@ -27,20 +29,32 @@ export function Title({ view: { title, subtitles = [], meta, accent } }) {
 
 const short = new Intl.NumberFormat('en', { notation: 'compact', maximumFractionDigits: 0 })
 
-/** crowd: { from, score, votes }; your score opens the form to change it */
-export function Scores({ crowd, mine: { state, entry, onOpen }, phone }) {
+/** crowd: { from, score, votes }; your score opens the form to change it; `more` (Ratings.jsx) opens below */
+export function Scores({ crowd, more, mine: { state, entry, onOpen }, phone }) {
+  const [open, setOpen] = useState(false)
   const { from, score, votes } = crowd, rating = state === 'in' && entry.rating
-  const count = votes > 0 && (phone && votes > 99999 ? short.format(votes) : votes.toLocaleString())
+  const count = votes > 0 && (phone && votes > (more ? 9999 : 99999) ? short.format(votes) : votes.toLocaleString())
+  const crowds = (
+    <>
+      <Star blank={!score} />
+      <span>{score ? <b>{score}<em> / 10</em></b> : <b className="ip-word">No score yet</b>}<small>{[from, count && `${count} ${votes === 1 ? 'vote' : 'votes'}`].filter(Boolean).join(' · ')}</small></span>
+    </>
+  )
   return (
-    <div className="ip-scores">
-      <div>
-        <Star blank={!score} />
-        <span>{score ? <b>{score}<em> / 10</em></b> : <b className="ip-word">No score yet</b>}<small>{[from, count && `${count} ${votes === 1 ? 'vote' : 'votes'}`].filter(Boolean).join(' · ')}</small></span>
-      </div>
+    <div className={`ip-scores${more ? ' has-more' : ''}`}>
+      {more
+        ? (
+          <button type="button" aria-expanded={open} aria-controls={open ? 'ip-more' : undefined} title="Other ratings" onClick={() => setOpen(o => !o)}>
+            {crowds}
+            <svg className="yf-i ip-chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6" /></svg>
+          </button>
+        )
+        : <div>{crowds}</div>}
       <button type="button" onClick={onOpen} disabled={state === 'checking' || state === 'failed'} aria-label={rating ? `My score: ${rating} out of 10, ${ratingLabel(rating)}. Change it` : 'Give it a score'}>
         <SerpentScore rating={rating} blank="?" />
         <span><b className="ip-word">{rating ? ratingLabel(rating) : 'Not rated'}</b><small>My score</small></span>
       </button>
+      {more && open && <Ratings more={more} />}
     </div>
   )
 }
